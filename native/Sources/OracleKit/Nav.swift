@@ -1,4 +1,3 @@
-import AppKit
 import OracleCore
 import SwiftUI
 
@@ -34,6 +33,14 @@ import SwiftUI
   public private(set) var hit = 0
   /// the "@" name that Return would take
   public private(set) var mentionIndex = 0
+  /// where there is room for one column only (a phone): the chat is in front, not the list
+  public var isInChat = false
+  /// the list and the chat stand side by side: the open chat is marked in the list. On a phone nothing is marked
+  public internal(set) var isSplit = false
+  /// how a small screen shows what lies over the chat (Touch/Shell.swift)
+  @ObservationIgnored public var panelIsLayer = false
+  /// pages with a place of their own in this look (a tab), so they are not a sheet
+  @ObservationIgnored public var ownPages: Set<Page> = []
   /// a picture only: what the pointer would be over
   public internal(set) var hovered: String?
 
@@ -43,28 +50,37 @@ import SwiftUI
     folds = remembers ? UserDefaults.standard.dictionary(forKey: "folds") as? [String: Bool] ?? [:] : [:]
   }
 
-  /// open a chat and put the cursor into its text field
-  public func go(_ id: ChatID?) {
+  /// open a chat and put the cursor into its text field. inFront false: it is the chosen one, but on a phone the list stays
+  public func go(_ id: ChatID?, inFront: Bool = true) {
     page = .chat
     palette = false
+    if panelIsLayer { panel = nil }
+    if inFront { isInChat = id != nil }
+    #if os(iOS)
+    // a chat behind the list is not read; the shell opens it where both have room
+    if inFront, store.open != id { store.open = id }
+    #endif
     guard id != chat else { focus.take(); return }
     chat = id
     find = nil
+    #if os(macOS)
     store.open = id
+    #endif
     scroller.reset()
     if remembers, let id { UserDefaults.standard.set(id, forKey: "chat") }
     focus.take()
   }
   /// where to start: the chat of last time, else the one that waits, else the newest. purrbot's lists come a moment after
   /// the window; whoever opens something in the meantime has chosen already
-  public func start() {
+  /// inFront false: a phone starts with the list
+  public func start(inFront: Bool = true) {
     guard chat == nil else { return }
     let last = remembers ? UserDefaults.standard.string(forKey: "chat") : nil
-    if let last, store.chat(last) != nil { return go(last) }
+    if let last, store.chat(last) != nil { return go(last, inFront: inFront) }
     Task {
       for _ in 0..<100 where !store.isListed { try? await Task.sleep(for: .seconds(0.1)) }
       guard chat == nil, page == .chat, sheet == nil, !palette else { return }
-      go(last.flatMap { store.chat($0)?.id } ?? store.needsYou.first?.id ?? store.recent.first?.id)
+      go(last.flatMap { store.chat($0)?.id } ?? store.needsYou.first?.id ?? store.recent.first?.id, inFront: inFront)
     }
   }
   public var current: Chat? { chat.flatMap { store.chat($0) } }

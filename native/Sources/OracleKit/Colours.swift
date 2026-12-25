@@ -1,4 +1,3 @@
-import AppKit
 import SwiftUI
 
 /// a colour one can count with: contrast, mixing, and making it dark or light enough to read on
@@ -12,7 +11,13 @@ public struct RGB: Hashable, Sendable {
   }
   public static let white = RGB(1, 1, 1), black = RGB(0, 0, 0)
   public var color: Color { Color(.sRGB, red: r, green: g, blue: b) }
-  public var ns: NSColor { NSColor(srgbRed: r, green: g, blue: b, alpha: 1) }
+  var platform: PlatformColor {
+    #if os(macOS)
+    NSColor(srgbRed: r, green: g, blue: b, alpha: 1)
+    #else
+    UIColor(red: r, green: g, blue: b, alpha: 1)
+    #endif
+  }
   public var luminance: Double {
     func l(_ c: Double) -> Double { c <= 0.03928 ? c / 12.92 : pow((c + 0.055) / 1.055, 2.4) }
     return 0.2126 * l(r) + 0.7152 * l(g) + 0.0722 * l(b)
@@ -37,17 +42,18 @@ public struct RGB: Hashable, Sendable {
   /// white or black, whichever reads better on this
   public var text: RGB { contrast(.white) >= contrast(.black) ? .white : .black }
   /// 0...360, and 0...1
-  public var hue: Double { var h: CGFloat = 0, s: CGFloat = 0, v: CGFloat = 0, a: CGFloat = 0; ns.getHue(&h, saturation: &s, brightness: &v, alpha: &a); return Double(h) * 360 }
+  public var hue: Double { var h: CGFloat = 0, s: CGFloat = 0, v: CGFloat = 0, a: CGFloat = 0; platform.getHue(&h, saturation: &s, brightness: &v, alpha: &a); return Double(h) * 360 }
 }
 
 extension Color {
   /// one token, both appearances: Color(light: "#FFFFFF", dark: "#171717")
   public init(light: String, dark: String, lightAlpha: Double = 1, darkAlpha: Double = 1) { self.init(light: RGB(light), dark: RGB(dark), lightAlpha: lightAlpha, darkAlpha: darkAlpha) }
-  public init(light: RGB, dark: RGB, lightAlpha: Double = 1, darkAlpha: Double = 1) { self.init(nsColor: .init(light: light, dark: dark, lightAlpha: lightAlpha, darkAlpha: darkAlpha)) }
-}
-extension NSColor {
-  public convenience init(light: RGB, dark: RGB, lightAlpha: Double = 1, darkAlpha: Double = 1) {
-    let l = light.ns.withAlphaComponent(lightAlpha), d = dark.ns.withAlphaComponent(darkAlpha)
-    self.init(name: nil) { $0.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? d : l }
+  public init(light: RGB, dark: RGB, lightAlpha: Double = 1, darkAlpha: Double = 1) { 
+    let l = light.platform.withAlphaComponent(lightAlpha), d = dark.platform.withAlphaComponent(darkAlpha)
+    #if os(macOS)
+    self.init(nsColor: NSColor(name: nil) { $0.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? d : l })
+    #else
+    self.init(uiColor: UIColor { $0.userInterfaceStyle == .dark ? d : l })
+    #endif
   }
 }

@@ -1,3 +1,4 @@
+#if os(macOS)
 import AppKit
 import OracleCore
 import SwiftUI
@@ -30,20 +31,6 @@ import UniformTypeIdentifiers
     v.insertText("@\(name) ", replacementRange: NSRange(location: end - n, length: n))
     mention = nil
   }
-}
-
-/// what the field does with keys it does not use itself; true = done
-public struct ComposerKeys {
-  public var send: () -> Void
-  /// ↑ in an empty field
-  public var up: () -> Bool = { false }
-  public var escape: () -> Bool = { false }
-  /// 1...9 in an empty field: a menu card takes them
-  public var digit: (Int) -> Bool = { _ in false }
-  /// ↑ ↓ return tab while a list of names is open
-  public var pick: (Pick) -> Bool = { _ in false }
-  public enum Pick { case up, down, take }
-  public init(send: @escaping () -> Void) { self.send = send }
 }
 
 /// the text field of a chat: grows with its text, Return sends, Shift-Return makes a line, Thai typing is never cut
@@ -197,3 +184,4 @@ private final class PasteTextView: NSTextView {
   override func performDragOperation(_ s: any NSDraggingInfo) -> Bool { owner?.take(s.draggingPasteboard) == true || super.performDragOperation(s) }
   override var acceptableDragTypes: [NSPasteboard.PasteboardType] { super.acceptableDragTypes + [.fileURL, .png, .tiff] }
 }
+#endif

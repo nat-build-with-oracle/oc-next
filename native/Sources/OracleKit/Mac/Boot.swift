@@ -1,3 +1,4 @@
+#if os(macOS)
 import AppKit
 import OracleCore
 import SwiftUI
@@ -82,3 +83,4 @@ public final class KitDelegate: NSObject, NSApplicationDelegate {
   public func applicationShouldTerminateAfterLastWindowClosed(_ a: NSApplication) -> Bool { false }
   public func applicationShouldHandleReopen(_ a: NSApplication, hasVisibleWindows: Bool) -> Bool { true }
 }
+#endif

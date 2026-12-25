@@ -9,13 +9,32 @@ public struct Role: Sendable {
   /// for the text-size setting: Role.chat.plus(Prefs.shared.step)
   public func plus(_ n: CGFloat) -> Role { var r = self; r.size += n; r.line += (n * 1.3).rounded(); r.thai += (n * 1.5).rounded(); return r }
   public var font: Font { .system(size: size, weight: weight, design: mono ? .monospaced : .default) }
+  /// as large as the person set text in the system's settings
+  public func scaled(_ reader: DynamicTypeSize) -> Role { let k = Self.factor(reader); guard k != 1 else { return self }; var r = self; r.size *= k; r.line = (r.line * k).rounded(); r.thai = (r.thai * k).rounded(); return r }
+  public static func scaled(_ size: CGFloat, _ reader: DynamicTypeSize) -> CGFloat { size * factor(reader) }
+  /// 1 at the size a device comes with. A chat stays usable at the largest sizes, so it stops at double
+  public static func factor(_ reader: DynamicTypeSize) -> CGFloat {
+    switch reader {
+    case .xSmall: 0.88
+    case .small: 0.92
+    case .medium: 0.96
+    case .large: 1
+    case .xLarge: 1.1
+    case .xxLarge: 1.2
+    case .xxxLarge: 1.32
+    case .accessibility1: 1.5
+    case .accessibility2: 1.7
+    default: 2
+    }
+  }
 }
 
 /// words in a role. The line is as tall as its letters need, so Thai marks are never cut and never touch the line above.
 public struct Txt: View {
   let words: String, role: Role, color: Color
   public init(_ words: String, _ role: Role, _ color: Color = .primary) { self.words = words; self.role = role; self.color = color }
-  public var body: some View { Text(words).font(role.font).foregroundStyle(color).lineBox(words.isThai ? role.thai : role.line, size: role.size) }
+  @Environment(\.dynamicTypeSize) private var reader
+  public var body: some View { let r = role.scaled(reader); Text(words).font(r.font).foregroundStyle(color).lineBox(words.isThai ? r.thai : r.line, size: r.size) }
 }
 
 /// the menu bar's item: a sign, and how many wait for the person

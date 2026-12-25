@@ -1,5 +1,5 @@
-import AppKit
 import OracleCore
+import SwiftUI
 import UserNotifications
 
 /// tells the person when something waits or an answer is ready, and lets them answer right there. Also the Dock number.
@@ -14,8 +14,12 @@ import UserNotifications
   private let shared = UserDefaults(suiteName: "com.buildwithoracle.ocnext.shared")
   func cameToFront() { if works { shared?.set(Bundle.main.bundleIdentifier, forKey: "front") } }
   private var isMyTurn: Bool {
+    #if os(macOS)
     guard let f = shared?.string(forKey: "front"), f != Bundle.main.bundleIdentifier else { return true }
     return NSRunningApplication.runningApplications(withBundleIdentifier: f).isEmpty
+    #else
+    return true
+    #endif
   }
 
   func start(_ store: OracleStore, open: @escaping (ChatID) -> Void) {
@@ -41,7 +45,11 @@ import UserNotifications
   private func count() {
     guard let store else { return }
     let n = withObservationTracking { store.needsYou.count } onChange: { Task { @MainActor in self.count() } }
+    #if os(macOS)
     NSApp.dockTile.badgeLabel = n > 0 ? "\(n)" : nil
+    #else
+    if works { UNUserNotificationCenter.current().setBadgeCount(n) }
+    #endif
   }
   private func post(_ id: String, _ chat: Chat, _ body: String, category: String, ask: String? = nil) {
     guard isMyTurn else { return }
@@ -85,7 +93,9 @@ import UserNotifications
         if action == "deny" { return store.answer(a, in: chat, .deny(reason: said?.isEmpty == false ? said : nil)) }
         if action.hasPrefix("pick"), let n = Int(action.dropFirst(4)) { return store.answer(a, in: chat, .choose(n, text: nil)) }
       }
+      #if os(macOS)
       NSApp.activate()
+      #endif
       self.open(chat)
     }
   }

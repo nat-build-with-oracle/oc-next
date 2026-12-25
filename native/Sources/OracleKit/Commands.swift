@@ -7,6 +7,13 @@ import SwiftUI
   public internal(set) weak var nav: Nav?
 }
 
+/// there was nothing to do
+@MainActor private func beep() {
+  #if os(macOS)
+  NSSound.beep()
+  #endif
+}
+
 /// one line of the menu bar. Never grey: SwiftUI does not draw the menu bar anew when the store changes, and a line that was
 /// grey at the start would keep its shortcut dead. When there is nothing to do it beeps.
 private struct Line: View {
@@ -17,11 +24,13 @@ private struct Line: View {
   }
   var body: some View {
     Button(title()) {
+      #if os(macOS)
       // every window is closed: the main one comes back first
       if !NSApp.windows.contains(where: { ($0.isVisible || $0.isMiniaturized) && $0.styleMask.contains(.titled) }) { openWindow(id: "main") }
+      #endif
       // asked now, not when the line was drawn: the window in front and its chat have changed since
       let now = FrontWindow.shared.nav ?? main
-      if when(now) { run(now) } else { NSSound.beep() }
+      if when(now) { run(now) } else { beep() }
     }.keyboardShortcut(keys)
   }
 }
@@ -29,7 +38,7 @@ private struct OpenInWindow: View {
   let main: Nav
   @Environment(\.openWindow) private var openWindow
   var body: some View {
-    Button(L("เปิดแชทนี้ในหน้าต่างใหม่", "Open this chat in a new window")) { if let c = (FrontWindow.shared.nav ?? main).chat { openWindow(id: "chat", value: c) } else { NSSound.beep() } }
+    Button(L("เปิดแชทนี้ในหน้าต่างใหม่", "Open this chat in a new window")) { if let c = (FrontWindow.shared.nav ?? main).chat { openWindow(id: "chat", value: c) } else { beep() } }
       .keyboardShortcut("o", modifiers: [.command, .shift])
   }
 }
@@ -134,7 +143,11 @@ extension Nav {
     let found = store.find(words)
     let waits = found.filter(\.needsYou), rest = found.filter { !$0.needsYou && $0.kind != .session }, fleet = found.filter { !$0.needsYou && $0.kind == .session }
     let w = words.trimmingCharacters(in: .whitespaces).lowercased()
+    #if os(macOS)
     let dark = NSApp.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
+    #else
+    let dark = Prefs.shared.look == .dark || (Prefs.shared.look == .auto && UITraitCollection.current.userInterfaceStyle == .dark)
+    #endif
     var acts: [PaletteItem] = [
       PaletteItem(id: "topic", title: L("เรื่องใหม่กับ \(current.map(Say.name) ?? "oracle นี้")", "New topic with \(current.map(Say.name) ?? "this oracle")"), hint: "", symbol: "plus.bubble", keys: "⌘T") { [weak self] in self?.palette = false; self?.newTopic() },
       PaletteItem(id: "group", title: L("กลุ่มใหม่", "New group"), hint: L("คุยกับหลาย oracle พร้อมกัน", "Several oracles in one chat"), symbol: "person.2", keys: "⇧⌘N") { [weak self] in self?.palette = false; self?.sheet = .newGroup },
@@ -153,7 +166,7 @@ extension Nav {
       PaletteSection(title: L("รอคุณตอบ", "Waiting for you"), items: waits.map(item)),
       PaletteSection(title: w.isEmpty ? L("ล่าสุด", "Recent") : L("แชท", "Chats"), items: rest.prefix(w.isEmpty ? 6 : 12).map(item)),
       PaletteSection(title: L("สั่งงาน", "Commands"), items: acts),
-      PaletteSection(title: L("กำลังรันบนเครื่องนี้", "Running on this Mac"), items: w.isEmpty ? [] : fleet.prefix(8).map(item)),
+      PaletteSection(title: Say.runningHere, items: w.isEmpty ? [] : fleet.prefix(8).map(item)),
     ].filter { !$0.items.isEmpty }
   }
 

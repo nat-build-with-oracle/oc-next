@@ -1,4 +1,3 @@
-import AppKit
 import SwiftUI
 
 /// everything a look may decide about an answer. Behaviour (selection, copy, scrolling wide things) is the kit's.
@@ -32,7 +31,33 @@ public struct MarkdownView: View, @MainActor Equatable {
   /// find: words to mark (search in a chat)
   public init(_ text: String, style: MarkdownStyle, find: String = "") { self.text = text; self.style = style; self.find = find }
   public static func == (a: Self, b: Self) -> Bool { a.text == b.text && a.find == b.find && a.style.size == b.style.size }
-  public var body: some View { Blocks(blocks: Markdown.blocks(text), style: style, find: find) }
+  public var body: some View { Scaled(text: text, style: style, find: find) }
+}
+/// inside, so that a new text size draws again what is otherwise the same
+private struct Scaled: View {
+  let text: String, style: MarkdownStyle, find: String
+  @Environment(\.dynamicTypeSize) private var reader
+  var body: some View { Blocks(blocks: Markdown.blocks(text), style: style.scaled(Role.factor(reader)), find: find) }
+}
+
+extension MarkdownStyle {
+  public func scaled(_ k: CGFloat) -> MarkdownStyle {
+    guard k != 1 else { return self }
+    var s = self
+    s.size *= k; s.line = (line * k).rounded(); s.thaiLine = (thaiLine * k).rounded(); s.codeSize *= k; s.headings = headings.map { $0 * k }; s.indent *= k
+    return s
+  }
+}
+
+extension View {
+  /// on the Mac words are picked right in the message; on a phone a long press belongs to the message's menu, which has "select text"
+  func picksText() -> some View {
+    #if os(macOS)
+    textSelection(.enabled)
+    #else
+    self
+    #endif
+  }
 }
 
 struct Blocks: View {
@@ -75,7 +100,7 @@ public struct Words: View {
   public var body: some View {
     Text(styled).font(.system(size: size, weight: weight)).foregroundStyle(style.text).tint(style.link)
       .lineBox((s.isThai ? style.thaiLine : style.line) * size / style.size, size: size)
-      .textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
+      .picksText().fixedSize(horizontal: false, vertical: true)
   }
   private var styled: AttributedString {
     var a = Markdown.inline(s)
@@ -105,13 +130,13 @@ struct CodeBox: View {
       HStack {
         Text(lang ?? L("โค้ด", "code")).font(.system(size: 12, weight: .medium)).foregroundStyle(style.second)
         Spacer(minLength: 12)
-        Button { NSPasteboard.general.clearContents(); NSPasteboard.general.setString(code, forType: .string); copied = true; Task { try? await Task.sleep(for: .seconds(1.4)); copied = false } } label: {
+        Button { Clip.copy(code); copied = true; Task { try? await Task.sleep(for: .seconds(1.4)); copied = false } } label: {
           Label(copied ? L("คัดลอกแล้ว", "Copied") : L("คัดลอก", "Copy"), systemImage: copied ? "checkmark" : "doc.on.doc").font(.system(size: 12)).foregroundStyle(style.second).padding(.horizontal, 6).frame(height: 28).contentShape(Rectangle())
-        }.buttonStyle(.plain).pointerStyle(.link).help(L("คัดลอกโค้ด", "Copy code"))
+        }.buttonStyle(.plain).hand().help(L("คัดลอกโค้ด", "Copy code"))
       }.padding(.leading, 12).padding(.trailing, 6).frame(height: 30)
       Sideways {
         Text(coloured).font(.system(size: style.codeSize, design: .monospaced)).lineBox(code.isThai ? style.codeSize + 9 : style.codeSize + 6, size: style.codeSize)
-          .textSelection(.enabled).fixedSize().padding(.horizontal, 12).padding(.bottom, 12)
+          .picksText().fixedSize().padding(.horizontal, 12).padding(.bottom, 12)
       }
     }
     .background(style.codeFill, in: RoundedRectangle(cornerRadius: style.codeRadius, style: .continuous))

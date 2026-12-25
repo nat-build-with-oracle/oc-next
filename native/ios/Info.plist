@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>CFBundleDevelopmentRegion</key><string>th</string>
+  <key>CFBundleLocalizations</key><array><string>th</string><string>en</string></array>
+  <key>ITSAppUsesNonExemptEncryption</key><false/>
+  <key>LSApplicationCategoryType</key><string>public.app-category.productivity</string>
+  <key>NSAppTransportSecurity</key><dict><key>NSAllowsLocalNetworking</key><true/></dict>
+  <key>NSCameraUsageDescription</key><string>Scan the pairing code on your computer, and take photos for a chat.</string>
+  <key>NSLocalNetworkUsageDescription</key><string>Talk to purrbot on your computer when it is in the same network.</string>
+  <key>UIApplicationSceneManifest</key><dict><key>UIApplicationSupportsMultipleScenes</key><true/></dict>
+  <key>UILaunchScreen</key><dict><key>UIColorName</key><string>Launch</string></dict>
+  <key>UISupportedInterfaceOrientations</key>
+  <array><string>UIInterfaceOrientationPortrait</string><string>UIInterfaceOrientationPortraitUpsideDown</string><string>UIInterfaceOrientationLandscapeLeft</string><string>UIInterfaceOrientationLandscapeRight</string></array>
+</dict>
+</plist>

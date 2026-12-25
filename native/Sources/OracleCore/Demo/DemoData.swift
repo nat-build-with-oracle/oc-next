@@ -5,7 +5,7 @@ import Foundation
 enum DemoData {
   static let root = "/opt/Code/github.com"
   /// fourteen lines: the one that matters comes last, where a shortened card does not show it
-  static let longCommand = (["set -e", "cd ~/backup"] + (1...10).map { "rsync -a ~/data/part\($0)/ ./part\($0)/" } + ["git add -A && git commit -m backup", "git push origin main"]).joined(separator: "\n")
+  static let longCommand = (["set -e", "cd ~/backup"] + (1...40).map { "rsync -a ~/data/part\($0)/ ./part\($0)/" } + ["git add -A && git commit -m backup", "git push origin main"]).joined(separator: "\n")
   static func home(_ id: String) -> String { "\(root)/demo-co/\(id)-oracle" }
 
   static let contacts: [WireContact] = [

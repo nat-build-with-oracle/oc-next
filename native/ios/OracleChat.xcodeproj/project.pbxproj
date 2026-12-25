@@ -1,0 +1,759 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		5D66AC28CEDA810391F891BA /* OracleKit in Frameworks */ = {isa = PBXBuildFile; productRef = D5CB26483BD3F347961BA1F2 /* OracleKit */; };
+		780C9ED6D48A4778C7C50FF6 /* Open.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 10A4330254FAD5FC41665F78 /* Open.xcassets */; };
+		C39B4D43E831A7EA847D3B35 /* Maus.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = CCA237CD81FE8672C2B4DCF6 /* Maus.xcassets */; };
+		C61EDF25BC0E244F7FE38268 /* OracleCore in Frameworks */ = {isa = PBXBuildFile; productRef = 9435E823D4405B3C7F6F6E06 /* OracleCore */; };
+		CC35C56A515FAD377755C96F /* OracleKit in Frameworks */ = {isa = PBXBuildFile; productRef = 1E5F88DEB7AE25733B6093F2 /* OracleKit */; };
+		CF3D9AAB10A1E12FFF9168E9 /* Grok.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 9627778B86B120D7C2DAABDB /* Grok.xcassets */; };
+		DC012EB3736AAF47763BBDEB /* OracleCore in Frameworks */ = {isa = PBXBuildFile; productRef = 7AD4B852E734982716D2BB4A /* OracleCore */; };
+		F3C92F2BADC27518BC5CF774 /* OracleCore in Frameworks */ = {isa = PBXBuildFile; productRef = AD33DA56B19B7CFA14647089 /* OracleCore */; };
+		F7A60A08132FC7AE1D77574D /* OracleKit in Frameworks */ = {isa = PBXBuildFile; productRef = BBC767815091B317B0F6522A /* OracleKit */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		1895D75D36DFC223515432BD /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 6C1B44FD8A10221DBAE16774 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 25F4486B787916F0AC0A17F3;
+			remoteInfo = OracleMaus;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXFileReference section */
+		0E15EB858BD884E871067D4D /* native */ = {isa = PBXFileReference; lastKnownFileType = folder; name = native; path = ..; sourceTree = SOURCE_ROOT; };
+		10A4330254FAD5FC41665F78 /* Open.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Open.xcassets; sourceTree = "<group>"; };
+		385BFD4D9C4BEBE7C7E8616D /* Walk.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = Walk.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		457128BA1956FD15F0966CEF /* OracleGrok.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = OracleGrok.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		5E1871F30CFF1B0312482C41 /* OracleMaus.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = OracleMaus.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		9627778B86B120D7C2DAABDB /* Grok.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Grok.xcassets; sourceTree = "<group>"; };
+		B5F85DA8756BBA350C233CD4 /* OracleOpen.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = OracleOpen.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		CCA237CD81FE8672C2B4DCF6 /* Maus.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Maus.xcassets; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXFileSystemSynchronizedRootGroup section */
+		0CE3685B5C4EEADAD18CC5FA /* Open */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			explicitFileTypes = {
+			};
+			explicitFolders = (
+			);
+			path = Open;
+			sourceTree = "<group>";
+		};
+		89BB98F5F186C36AF6FC45AC /* Maus */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			explicitFileTypes = {
+			};
+			explicitFolders = (
+			);
+			path = Maus;
+			sourceTree = "<group>";
+		};
+		D0A675A2D08D35DE06756555 /* Shared */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			explicitFileTypes = {
+			};
+			explicitFolders = (
+			);
+			path = Shared;
+			sourceTree = "<group>";
+		};
+		DABFC2744577542D65B9C008 /* Walk */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			explicitFileTypes = {
+			};
+			explicitFolders = (
+			);
+			path = Walk;
+			sourceTree = "<group>";
+		};
+		E94AA9633602D3A7065A8558 /* Grok */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			explicitFileTypes = {
+			};
+			explicitFolders = (
+			);
+			path = Grok;
+			sourceTree = "<group>";
+		};
+/* End PBXFileSystemSynchronizedRootGroup section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		38183407917A6D2DE09F53A9 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				C61EDF25BC0E244F7FE38268 /* OracleCore in Frameworks */,
+				5D66AC28CEDA810391F891BA /* OracleKit in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A3946173BA30A97E9DDE8861 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				F3C92F2BADC27518BC5CF774 /* OracleCore in Frameworks */,
+				CC35C56A515FAD377755C96F /* OracleKit in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		E3DB467241AFDCD601815725 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				DC012EB3736AAF47763BBDEB /* OracleCore in Frameworks */,
+				F7A60A08132FC7AE1D77574D /* OracleKit in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		0EB4055821EDBEDA31669291 /* Icons */ = {
+			isa = PBXGroup;
+			children = (
+				9627778B86B120D7C2DAABDB /* Grok.xcassets */,
+				CCA237CD81FE8672C2B4DCF6 /* Maus.xcassets */,
+				10A4330254FAD5FC41665F78 /* Open.xcassets */,
+			);
+			path = Icons;
+			sourceTree = "<group>";
+		};
+		4F8D241560385907577B3801 = {
+			isa = PBXGroup;
+			children = (
+				E94AA9633602D3A7065A8558 /* Grok */,
+				0EB4055821EDBEDA31669291 /* Icons */,
+				89BB98F5F186C36AF6FC45AC /* Maus */,
+				0CE3685B5C4EEADAD18CC5FA /* Open */,
+				F91CE710A0919BF9E7DCF295 /* Packages */,
+				D0A675A2D08D35DE06756555 /* Shared */,
+				DABFC2744577542D65B9C008 /* Walk */,
+				AD2809CCCE00927592AA0091 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		AD2809CCCE00927592AA0091 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				457128BA1956FD15F0966CEF /* OracleGrok.app */,
+				5E1871F30CFF1B0312482C41 /* OracleMaus.app */,
+				B5F85DA8756BBA350C233CD4 /* OracleOpen.app */,
+				385BFD4D9C4BEBE7C7E8616D /* Walk.xctest */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		F91CE710A0919BF9E7DCF295 /* Packages */ = {
+			isa = PBXGroup;
+			children = (
+				0E15EB858BD884E871067D4D /* native */,
+			);
+			name = Packages;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		04632C273F0AF8311DC4E740 /* OracleOpen */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = E8FD0E207BCA5C816BDDA387 /* Build configuration list for PBXNativeTarget "OracleOpen" */;
+			buildPhases = (
+				29899E3AD29D30444BFDB967 /* Sources */,
+				A47BCCBE31BD01978464AB85 /* Resources */,
+				A3946173BA30A97E9DDE8861 /* Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				0CE3685B5C4EEADAD18CC5FA /* Open */,
+				D0A675A2D08D35DE06756555 /* Shared */,
+			);
+			name = OracleOpen;
+			packageProductDependencies = (
+				AD33DA56B19B7CFA14647089 /* OracleCore */,
+				1E5F88DEB7AE25733B6093F2 /* OracleKit */,
+			);
+			productName = OracleOpen;
+			productReference = B5F85DA8756BBA350C233CD4 /* OracleOpen.app */;
+			productType = "com.apple.product-type.application";
+		};
+		25F4486B787916F0AC0A17F3 /* OracleMaus */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 851376083EBA86BE7F19E757 /* Build configuration list for PBXNativeTarget "OracleMaus" */;
+			buildPhases = (
+				5308277EE4B96FEC27724E9F /* Sources */,
+				ABA62BF257ED26846D3290F2 /* Resources */,
+				E3DB467241AFDCD601815725 /* Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				89BB98F5F186C36AF6FC45AC /* Maus */,
+				D0A675A2D08D35DE06756555 /* Shared */,
+			);
+			name = OracleMaus;
+			packageProductDependencies = (
+				7AD4B852E734982716D2BB4A /* OracleCore */,
+				BBC767815091B317B0F6522A /* OracleKit */,
+			);
+			productName = OracleMaus;
+			productReference = 5E1871F30CFF1B0312482C41 /* OracleMaus.app */;
+			productType = "com.apple.product-type.application";
+		};
+		544A387903493A8BA3CB2FF2 /* Walk */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 8B65812DFF34DA0EFA9A5C32 /* Build configuration list for PBXNativeTarget "Walk" */;
+			buildPhases = (
+				916D6222A3B956CF302D586B /* Sources */,
+				92DCB1EAC0AEC174257F8CCE /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				078E457D1BAFAA502816FA75 /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				DABFC2744577542D65B9C008 /* Walk */,
+			);
+			name = Walk;
+			packageProductDependencies = (
+			);
+			productName = Walk;
+			productReference = 385BFD4D9C4BEBE7C7E8616D /* Walk.xctest */;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
+		630F426BE2C2BD4BBC5C518A /* OracleGrok */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = ED68E8186F61E1B3EBFA50B4 /* Build configuration list for PBXNativeTarget "OracleGrok" */;
+			buildPhases = (
+				7D0A8DAC8AB3938BD47D8A60 /* Sources */,
+				9EB31B43342D6A9F18331070 /* Resources */,
+				38183407917A6D2DE09F53A9 /* Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				E94AA9633602D3A7065A8558 /* Grok */,
+				D0A675A2D08D35DE06756555 /* Shared */,
+			);
+			name = OracleGrok;
+			packageProductDependencies = (
+				9435E823D4405B3C7F6F6E06 /* OracleCore */,
+				D5CB26483BD3F347961BA1F2 /* OracleKit */,
+			);
+			productName = OracleGrok;
+			productReference = 457128BA1956FD15F0966CEF /* OracleGrok.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		6C1B44FD8A10221DBAE16774 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = YES;
+				LastUpgradeCheck = 2700;
+				TargetAttributes = {
+					04632C273F0AF8311DC4E740 = {
+						DevelopmentTeam = "";
+						ProvisioningStyle = Automatic;
+					};
+					25F4486B787916F0AC0A17F3 = {
+						DevelopmentTeam = "";
+						ProvisioningStyle = Automatic;
+					};
+					544A387903493A8BA3CB2FF2 = {
+						DevelopmentTeam = "";
+						ProvisioningStyle = Automatic;
+						TestTargetID = 25F4486B787916F0AC0A17F3;
+					};
+					630F426BE2C2BD4BBC5C518A = {
+						DevelopmentTeam = "";
+						ProvisioningStyle = Automatic;
+					};
+				};
+			};
+			buildConfigurationList = C410EBF18F4629692CF39414 /* Build configuration list for PBXProject "OracleChat" */;
+			developmentRegion = th;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				Base,
+				th,
+			);
+			mainGroup = 4F8D241560385907577B3801;
+			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+				191EF2F5DCA8E525433E328C /* XCLocalSwiftPackageReference ".." */,
+			);
+			preferredProjectObjectVersion = 77;
+			productRefGroup = AD2809CCCE00927592AA0091 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				630F426BE2C2BD4BBC5C518A /* OracleGrok */,
+				25F4486B787916F0AC0A17F3 /* OracleMaus */,
+				04632C273F0AF8311DC4E740 /* OracleOpen */,
+				544A387903493A8BA3CB2FF2 /* Walk */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		92DCB1EAC0AEC174257F8CCE /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		9EB31B43342D6A9F18331070 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				CF3D9AAB10A1E12FFF9168E9 /* Grok.xcassets in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A47BCCBE31BD01978464AB85 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				780C9ED6D48A4778C7C50FF6 /* Open.xcassets in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		ABA62BF257ED26846D3290F2 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				C39B4D43E831A7EA847D3B35 /* Maus.xcassets in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		29899E3AD29D30444BFDB967 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		5308277EE4B96FEC27724E9F /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		7D0A8DAC8AB3938BD47D8A60 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		916D6222A3B956CF302D586B /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		078E457D1BAFAA502816FA75 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 25F4486B787916F0AC0A17F3 /* OracleMaus */;
+			targetProxy = 1895D75D36DFC223515432BD /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		0726B3D3401CE4BD470EA103 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.buildwithoracle.ocnext.walk;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_TARGET_NAME = OracleMaus;
+			};
+			name = Release;
+		};
+		3220A78F1D7C4C157767741A /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = "Oracle Open";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.buildwithoracle.ocnext.open;
+				PRODUCT_NAME = OracleOpen;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		4CB34EB3458032C8490C0667 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				CODE_SIGN_STYLE = Automatic;
+				COPY_PHASE_STRIP = NO;
+				CURRENT_PROJECT_VERSION = 1;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				DEVELOPMENT_TEAM = "";
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"$(inherited)",
+					"DEBUG=1",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				MARKETING_VERSION = 0.1;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SUPPORTS_MACCATALYST = NO;
+				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = NO;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		54EF0232F777ACD0E9D28791 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = "Oracle Open";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.buildwithoracle.ocnext.open;
+				PRODUCT_NAME = OracleOpen;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		7DAF845CF50A34A1BC834A2B /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = "Oracle Grok";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.buildwithoracle.ocnext.grok;
+				PRODUCT_NAME = OracleGrok;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		889C9E7734EFAF1428DACE32 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				CODE_SIGN_STYLE = Automatic;
+				COPY_PHASE_STRIP = NO;
+				CURRENT_PROJECT_VERSION = 1;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				DEVELOPMENT_TEAM = "";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				MARKETING_VERSION = 0.1;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SUPPORTS_MACCATALYST = NO;
+				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = NO;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		A09ED1815F0DE7D74E5E3467 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.buildwithoracle.ocnext.walk;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_TARGET_NAME = OracleMaus;
+			};
+			name = Debug;
+		};
+		B64D849DFE57691F241B007D /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = "Oracle Maus";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.buildwithoracle.ocnext.maus;
+				PRODUCT_NAME = OracleMaus;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		BC6D2723CE0B377917679F1F /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = "Oracle Maus";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.buildwithoracle.ocnext.maus;
+				PRODUCT_NAME = OracleMaus;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		DF79FDCF416958E5A597139A /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = "Oracle Grok";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.buildwithoracle.ocnext.grok;
+				PRODUCT_NAME = OracleGrok;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		851376083EBA86BE7F19E757 /* Build configuration list for PBXNativeTarget "OracleMaus" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				BC6D2723CE0B377917679F1F /* Debug */,
+				B64D849DFE57691F241B007D /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		8B65812DFF34DA0EFA9A5C32 /* Build configuration list for PBXNativeTarget "Walk" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				A09ED1815F0DE7D74E5E3467 /* Debug */,
+				0726B3D3401CE4BD470EA103 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		C410EBF18F4629692CF39414 /* Build configuration list for PBXProject "OracleChat" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				4CB34EB3458032C8490C0667 /* Debug */,
+				889C9E7734EFAF1428DACE32 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		E8FD0E207BCA5C816BDDA387 /* Build configuration list for PBXNativeTarget "OracleOpen" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				54EF0232F777ACD0E9D28791 /* Debug */,
+				3220A78F1D7C4C157767741A /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		ED68E8186F61E1B3EBFA50B4 /* Build configuration list for PBXNativeTarget "OracleGrok" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				7DAF845CF50A34A1BC834A2B /* Debug */,
+				DF79FDCF416958E5A597139A /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+/* End XCConfigurationList section */
+
+/* Begin XCLocalSwiftPackageReference section */
+		191EF2F5DCA8E525433E328C /* XCLocalSwiftPackageReference ".." */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = ..;
+		};
+/* End XCLocalSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		1E5F88DEB7AE25733B6093F2 /* OracleKit */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = OracleKit;
+		};
+		7AD4B852E734982716D2BB4A /* OracleCore */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = OracleCore;
+		};
+		9435E823D4405B3C7F6F6E06 /* OracleCore */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = OracleCore;
+		};
+		AD33DA56B19B7CFA14647089 /* OracleCore */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = OracleCore;
+		};
+		BBC767815091B317B0F6522A /* OracleKit */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = OracleKit;
+		};
+		D5CB26483BD3F347961BA1F2 /* OracleKit */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = OracleKit;
+		};
+/* End XCSwiftPackageProductDependency section */
+	};
+	rootObject = 6C1B44FD8A10221DBAE16774 /* Project object */;
+}

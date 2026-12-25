@@ -214,6 +214,14 @@ import OracleCore
   }
 
   // ── small things ──
+  /// the agents that run now and are nobody's chat yet
+  public static var runningHere: String {
+    #if os(macOS)
+    L("กำลังรันบนเครื่องนี้", "Running on this Mac")
+    #else
+    L("กำลังรันบนคอมของคุณ", "Running on your computer")
+    #endif
+  }
   public static func starters(_ c: Chat) -> [String] {
     c.kind == .group ? [L("ทุกคนทำอะไรอยู่บ้าง", "What is everyone doing?"), L("ช่วยกันคิดเรื่องนี้หน่อย", "Help me think about this")]
       : [L("ตอนนี้ทำอะไรค้างอยู่บ้าง", "What are you in the middle of?"), L("สรุปงานล่าสุดให้หน่อย", "Summarise your latest work"), L("ช่วยอะไรได้บ้าง", "What can you help with?")]

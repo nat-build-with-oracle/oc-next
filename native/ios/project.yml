@@ -1,0 +1,63 @@
+# The Xcode project of the iPhone and iPad apps. The made project is in the repo, so building needs only Xcode; run
+# `xcodegen` in this folder after changing this file. New Swift files need nothing: the folders are read as they are.
+name: OracleChat
+options:
+  deploymentTarget: { iOS: "26.0" }
+  developmentLanguage: th
+  xcodeVersion: "27.0"
+  groupSortPosition: top
+packages:
+  OracleChat: { path: .. }
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    TARGETED_DEVICE_FAMILY: "1,2"
+    MARKETING_VERSION: "0.1"
+    CURRENT_PROJECT_VERSION: "1"
+    ENABLE_USER_SCRIPT_SANDBOXING: true
+    CODE_SIGN_STYLE: Automatic
+    # your own team id, for a real phone: xcodebuild … DEVELOPMENT_TEAM=ABCDE12345, or pick it in Xcode
+    DEVELOPMENT_TEAM: ""
+    SUPPORTS_MACCATALYST: false
+    SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD: false
+targetTemplates:
+  App:
+    type: application
+    platform: iOS
+    sources:
+      - { path: "${look}", type: syncedFolder }
+      - { path: Shared, type: syncedFolder }
+      - { path: "Icons/${look}.xcassets" }
+    dependencies:
+      - { package: OracleChat, product: OracleCore }
+      - { package: OracleChat, product: OracleKit }
+    settings:
+      base:
+        PRODUCT_NAME: "Oracle${look}"
+        PRODUCT_BUNDLE_IDENTIFIER: "com.buildwithoracle.ocnext.${id}"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        GENERATE_INFOPLIST_FILE: true
+        INFOPLIST_FILE: Info.plist
+        INFOPLIST_KEY_CFBundleDisplayName: "Oracle ${look}"
+targets:
+  OracleMaus: { templates: [App], templateAttributes: { look: Maus, id: maus } }
+  OracleGrok: { templates: [App], templateAttributes: { look: Grok, id: grok } }
+  OracleOpen: { templates: [App], templateAttributes: { look: Open, id: open } }
+  # taps through an app like a person would; not a unit test
+  Walk:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [{ path: Walk, type: syncedFolder }]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.buildwithoracle.ocnext.walk
+        GENERATE_INFOPLIST_FILE: true
+        TEST_TARGET_NAME: OracleMaus
+    dependencies: [{ target: OracleMaus }]
+schemes:
+  OracleMaus: { build: { targets: { OracleMaus: all } }, run: { config: Debug } }
+  OracleGrok: { build: { targets: { OracleGrok: all } }, run: { config: Debug } }
+  OracleOpen: { build: { targets: { OracleOpen: all } }, run: { config: Debug } }
+  Walk:
+    build: { targets: { OracleMaus: all, Walk: [test] } }
+    test: { targets: [Walk] }

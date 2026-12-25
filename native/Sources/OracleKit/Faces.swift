@@ -1,12 +1,11 @@
-import AppKit
 import ImageIO
 import OracleCore
 import SwiftUI
 
 /// pictures at the size they are drawn, kept in memory. A face is small, so it is read at once and never flickers in.
 @MainActor public enum Pictures {
-  private static let cache = NSCache<NSString, NSImage>()
-  public static func image(_ url: URL, max side: CGFloat = 256) -> NSImage? {
+  private static let cache = NSCache<NSString, PlatformImage>()
+  public static func image(_ url: URL, max side: CGFloat = 256) -> PlatformImage? {
     // a picture out of a transcript is its own bytes as an address, megabytes long: its length and both ends name it
     let whole = url.absoluteString
     let key = "\(whole.count > 400 ? "\(whole.count):\(whole.prefix(80))\(whole.suffix(120))" : whole)@\(Int(side))" as NSString
@@ -17,7 +16,11 @@ import SwiftUI
     else { return nil }
     let options: [CFString: Any] = [kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceThumbnailMaxPixelSize: side * 2, kCGImageSourceCreateThumbnailWithTransform: true]
     guard let source, let cg = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary) else { return nil }
+    #if os(macOS)
     let img = NSImage(cgImage: cg, size: NSSize(width: CGFloat(cg.width) / 2, height: CGFloat(cg.height) / 2))
+    #else
+    let img = UIImage(cgImage: cg, scale: 2, orientation: .up)
+    #endif
     cache.setObject(img, forKey: key)
     return img
   }
@@ -32,7 +35,7 @@ public struct FaceView: View {
     let ground = RGB(face.color)
     ZStack {
       if let url = face.image, let img = Pictures.image(url, max: 192) {
-        Image(nsImage: img).resizable().interpolation(.high).aspectRatio(contentMode: .fill).frame(width: size, height: size)
+        Image(platform: img).resizable().interpolation(.high).aspectRatio(contentMode: .fill).frame(width: size, height: size)
       } else {
         ground.color
         Text(face.emoji).font(.system(size: size * (isLetter ? 0.44 : 0.52), weight: .semibold)).foregroundStyle(ground.text.color).fixedSize()

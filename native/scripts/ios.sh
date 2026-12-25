@@ -1,0 +1,112 @@
+#!/bin/bash
+# The iPhone and iPad apps, from the command line (ios/OracleChat.xcodeproj does the same in Xcode):
+#   scripts/ios.sh build [maus grok open]            for the simulator, each into its own .build-ios/LOOK, side by side
+#   scripts/ios.sh run LOOK DEVICE [ARGUMENTS]       install and open; e.g. run maus "iPhone 18 Pro" --demo
+#   scripts/ios.sh shot LOOK DEVICE OUT.png SCENE [ARGUMENTS]   a picture of a scene on made-up data (Scenes.swift)
+#        --do "…" adds steps, and shot=FILE among them takes more pictures in the same run
+#        --side landscapeLeft   --fold 180 (iPhone Duo: 0 closed, 180 flat)   --size accessibility-large (the reader's text)
+#        Without these it is upright, closed and at the usual text size, whatever the last picture was
+#   scripts/ios.sh walk LOOK DEVICE [TEST]           taps through the app like a person, pictures into out/walk
+#   scripts/ios.sh fold DEVICE DEGREES
+# DEVICE: a simulator's name or its id. It is started when it sleeps. One command at a time works on a device; the others wait.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+data="$PWD/.build-ios"; mkdir -p "$data"
+what="${1:-}"; [ $# = 0 ] || shift
+title() { echo "$(tr '[:lower:]' '[:upper:]' <<< "${1:0:1}")${1:1}"; }
+app() { echo "$data/$1/Build/Products/Debug-iphonesimulator/Oracle$(title "$1").app"; }
+bundle() { echo "com.buildwithoracle.ocnext.$1"; }
+make() { # what, which scheme, build or build-for-testing
+  local ok=0
+  xcodebuild -project ios/OracleChat.xcodeproj -scheme "$2" -destination 'generic/platform=iOS Simulator' -derivedDataPath "$data/$1" -skipMacroValidation ARCHS=arm64 ONLY_ACTIVE_ARCH=YES COMPILER_INDEX_STORE_ENABLE=NO "$3" > "$data/$1.log" 2>&1 || ok=$?
+  grep -Eo '[^/ ]+\.swift:[0-9]+:[0-9]+: (error|warning): .*|xcodebuild: error.*|\*\* .*(SUCCEEDED|FAILED) \*\*' "$data/$1.log" | sort -u | sed "s/^/$1: /" || true
+  return $ok
+}
+find_device() {
+  xcrun simctl list devices available -j | python3 -c '
+import json, sys
+all = [d for l in json.load(sys.stdin)["devices"].values() for d in l]
+hit = [d for d in all if sys.argv[1] in (d["udid"], d["name"])]
+if hit: d = sorted(hit, key=lambda d: d["state"] != "Booted")[0]; print(d["udid"], "duo" if "Duo" in d["deviceTypeIdentifier"] else "one")' "$1"
+}
+# from here on this device is ours until the script ends
+take() {
+  read -r id kind <<< "$(find_device "$1")" || true
+  [ -n "${id:-}" ] || { echo "no simulator called $1" >&2; exit 2; }
+  exec 9> "$data/$id.lock"; lockf -s -t 1200 9 || { echo "$1 is busy for 20 minutes" >&2; exit 2; }
+  xcrun simctl bootstatus "$id" -b > /dev/null
+}
+# installed again only when it was built again
+install() {
+  local a mark; a="$(app "$1")"; mark="$data/installed-$1-$id"
+  [ -d "$a" ] || { echo "build it first: scripts/ios.sh build $1" >&2; exit 2; }
+  if [ ! -f "$mark" ] || [ "$a/Oracle$(title "$1").debug.dylib" -nt "$mark" ] || [ "$a/Info.plist" -nt "$mark" ]; then xcrun simctl install "$id" "$a"; touch "$mark"; fi
+}
+# the walk is built once and does not hold the apps: it opens the one that is installed
+walk() { # look, which test, more settings for it
+  local products="$data/walk/Build/Products" from run ok=0
+  # two devices may want it at the same moment
+  lockf -k -s -t 900 "$data/walk.lock" "$PWD/scripts/ios.sh" tests >&2 || { echo "the walk does not build" >&2; exit 1; }
+  from="$(ls "$products"/Walk*.xctestrun | grep -v -- '-for-' | head -1)"; run="${from%.xctestrun}-for-$1-$id.xctestrun"
+  cp "$from" "$run"
+  # Xcode writes the app's path without ".app"
+  plutil -replace Walk.UITargetAppPath -string "$(app "$1")" "$run"
+  env "${@:3}" xcodebuild -xctestrun "$run" -destination "id=$id" -only-testing:"$2" test-without-building > "$data/$1-$id-walk.log" 2>&1 || ok=$?
+  return $ok
+}
+# what a device was set to last is written down, so nothing is done twice
+is() { [ "$(cat "$data/$id.$1" 2>/dev/null)" = "$2" ]; }
+now() { echo "$2" > "$data/$id.$1"; }
+fold() {
+  [ "$kind" = duo ] || return 0
+  is fold "$1" && return 0
+  local l any=""; for l in maus grok open; do [ -d "$(app $l)" ] && any=$l; done
+  walk "${any:?build an app first}" Walk/Fold "TEST_RUNNER_DEGREES=$1" || { grep -hE 'error|failed' "$data/$any-$id-walk.log" | head -5 >&2; echo "it does not fold" >&2; exit 1; }
+  now fold "$1"
+}
+turn() { is side "$1" || { xcrun devicectl device orientation set --device "$id" "$1" > /dev/null 2>&1 && now side "$1"; }; }
+size() { is size "$1" || { xcrun simctl ui "$id" content_size "$1" && now size "$1"; }; }
+picture() { # an iPhone Duo has two screens and the dark one gives a black picture: the larger file is the lit one
+  local to="$1" n
+  if [ "$kind" = duo ]; then
+    for n in 1 3; do xcrun simctl io "$id" screenshot --display=$n --type=png "$data/$id-$n.png" > /dev/null 2>&1 || : > "$data/$id-$n.png"; done
+    if [ "$(stat -f %z "$data/$id-1.png")" -gt "$(stat -f %z "$data/$id-3.png")" ]; then n=1; else n=3; fi
+    cp "$data/$id-$n.png" "$to.part"
+  else xcrun simctl io "$id" screenshot --type=png "$to.part" > /dev/null 2>&1 || echo "no picture" > "$to.part"; fi
+  mv "$to.part" "$to"; echo "$to"
+}
+case "$what" in
+  build)
+    [ $# -gt 0 ] || set -- maus grok open
+    all=(); for l in "$@"; do make "$l" "Oracle$(title "$l")" build & all+=($!); done
+    bad=0; for p in "${all[@]}"; do wait "$p" || bad=1; done; exit $bad ;;
+  tests)
+    [ -f "$data/walk.built" ] && [ -z "$(find ios/Walk ios/project.yml -newer "$data/walk.built")" ] && exit 0
+    make walk Walk build-for-testing && touch "$data/walk.built" ;;
+  run)
+    look="$1"; take "$2"; shift 2
+    install "$look"
+    xcrun simctl launch --terminate-running-process "$id" "$(bundle "$look")" "$@" ;;
+  shot)
+    look="$1"; take "$2"; out="$3"; scene="$4"; shift 4
+    more=(); steps=""; fold=0; side=portrait; size=large
+    while [ $# -gt 0 ]; do case "$1" in --do) steps="$2"; shift 2 ;; --fold) fold="$2"; shift 2 ;; --side) side="$2"; shift 2 ;; --size) size="$2"; shift 2 ;; *) more+=("$1"); shift ;; esac; done
+    case "$out" in /*) ;; *) out="$PWD/$out" ;; esac
+    install "$look"; fold "$fold"; turn "$side"; size "$size"
+    xcrun simctl launch --console-pty --terminate-running-process "$id" "$(bundle "$look")" --scene "$scene" ${more[@]+"${more[@]}"} --do "${steps:+$steps;}shot=$out" 2>&1 | while IFS= read -r line; do
+      line="${line%$'\r'}"
+      case "$line" in
+        "SHOT "*) to="${line#SHOT }"; mkdir -p "$(dirname "$to")"; picture "$to" ;;
+        "STAGE done") xcrun simctl terminate "$id" "$(bundle "$look")" > /dev/null 2>&1 || true ;;
+        STAGE*|DUMP*|NAV*|SCROLL*|"  "*|*atal\ error*) echo "$line" ;;
+      esac
+    done ;;
+  fold) take "$1"; now fold ""; fold "$2"; echo "folded to $2" ;;
+  walk)
+    look="$1"; take "$2"; only="Walk/Walk${3:+/$3}"
+    install "$look"; size large; now side ""; mkdir -p out/walk
+    walk "$look" "$only" "TEST_RUNNER_LOOK=$look" "TEST_RUNNER_PICTURES=$PWD/out/walk" && ok=0 || ok=$?
+    grep -E "^Test Case .*(passed|failed)|error: -\\[" "$data/$look-$id-walk.log" | sed 's/^.*error: /  /' | sort -u || true
+    exit $ok ;;
+  *) sed -n '2,14p' "$0"; exit 2 ;;
+esac

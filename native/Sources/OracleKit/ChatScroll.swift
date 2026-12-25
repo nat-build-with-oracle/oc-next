@@ -16,6 +16,8 @@ import SwiftUI
   var holdsEnd = true
   /// the person's own scrolling, told by the scroll view itself: everything else that moves is layout
   @ObservationIgnored var byHand = Date.distantPast
+  /// a finger is on the messages, or they still glide from its push
+  @ObservationIgnored var isHeld = false
   @ObservationIgnored private var sized = Date.distantPast
   @ObservationIgnored private var tries = 0
   @ObservationIgnored private var loading = false
@@ -72,7 +74,7 @@ import SwiftUI
       return
     }
     guard !loading else { return }
-    if byHand.timeIntervalSinceNow > -0.25 {
+    if isHeld || byHand.timeIntervalSinceNow > -0.25 {
       // the smallest pull upwards lets go of the end, also while an answer runs in; reaching the end takes hold again
       let hold = up ? foot < 4 : end
       if holdsEnd != hold { holdsEnd = hold }
@@ -90,21 +92,44 @@ public struct ChatScroll<Content: View>: View {
   let hasOlder: Bool, loadOlder: () -> Void
   let content: Content
   public init(_ scroller: ChatScroller, hasOlder: Bool, loadOlder: @escaping () -> Void, @ViewBuilder content: () -> Content) { self.scroller = scroller; self.hasOlder = hasOlder; self.loadOlder = loadOlder; self.content = content() }
+  /// view: how much of the messages can be seen, without the bars over them (a text field that grows, a keyboard)
   private struct Seen: Equatable { var offset: CGFloat, height: CGFloat, view: CGFloat, foot: CGFloat }
   public var body: some View {
     let _ = scroller.asked
-    ScrollView(.vertical) { VStack(spacing: 0) { content }.scrollTargetLayout().thinScrollers().background(HandScroll { scroller.byHand = .now }.frame(width: 0, height: 0)) }
+    ScrollView(.vertical) { VStack(spacing: 0) { content }.scrollTargetLayout().thinScrollers().hearsHand(scroller) }
       .scrollPosition(Binding(get: { scroller.position }, set: { scroller.position = $0 }))
       .defaultScrollAnchor(.bottom, for: .initialOffset)
       .defaultScrollAnchor(.bottom, for: .alignment)
       // when the content grows: hold the lower edge while reading the end, the upper edge while reading further up
       .defaultScrollAnchor(scroller.holdsEnd ? .bottom : .top, for: .sizeChanges)
       .onScrollGeometryChange(for: Seen.self) { g in
-        Seen(offset: g.contentOffset.y, height: g.contentSize.height, view: g.containerSize.height, foot: g.contentSize.height + g.contentInsets.bottom - (g.contentOffset.y + g.containerSize.height))
+        Seen(offset: g.contentOffset.y, height: g.contentSize.height, view: g.containerSize.height - Self.bars(g.contentInsets), foot: g.contentSize.height + g.contentInsets.bottom - (g.contentOffset.y + g.containerSize.height))
       } action: { old, new in scroller.saw(offset: new.offset, foot: new.foot, moved: new.height == old.height && new.view == old.view, up: new.offset < old.offset, height: new.height, view: new.view, hasOlder: hasOlder, loadOlder: loadOlder) }
+      #if os(iOS)
+      .onScrollPhaseChange { _, now in scroller.isHeld = now == .tracking || now == .interacting || now == .decelerating }
+      .scrollDismissesKeyboard(.interactively)
+      #endif
+  }
+  private static func bars(_ i: EdgeInsets) -> CGFloat {
+    #if os(iOS)
+    i.top + i.bottom
+    #else
+    0
+    #endif
   }
 }
 
+extension View {
+  fileprivate func hearsHand(_ scroller: ChatScroller) -> some View {
+    #if os(macOS)
+    background(HandScroll { scroller.byHand = .now }.frame(width: 0, height: 0))
+    #else
+    self
+    #endif
+  }
+}
+
+#if os(macOS)
 /// tells when a person scrolls: wheel, trackpad or the scroller's knob
 private struct HandScroll: NSViewRepresentable {
   let then: () -> Void
@@ -121,3 +146,4 @@ private struct HandScroll: NSViewRepresentable {
   func makeNSView(context: Context) -> Ear { let v = Ear(); v.then = then; return v }
   func updateNSView(_ v: Ear, context: Context) { v.then = then }
 }
+#endif

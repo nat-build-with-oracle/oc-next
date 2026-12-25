@@ -1,4 +1,3 @@
-import AppKit
 import SwiftUI
 
 /// Markdown as blocks. Written for answers that are still being typed: an open code fence or half a table is fine.

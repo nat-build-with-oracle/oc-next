@@ -1,4 +1,3 @@
-import AppKit
 import SwiftUI
 
 public enum Lang: String, CaseIterable, Sendable { case th, en }
@@ -30,11 +29,17 @@ public enum TextSize: Int, CaseIterable, Sendable { case small, normal, large }
   }
   private func save(_ key: String, _ value: Any) { if saves { UserDefaults.standard.set(value, forKey: key) } }
   func apply() {
+    #if os(macOS)
     switch look {
     case .auto: NSApp.appearance = nil
     case .light: NSApp.appearance = NSAppearance(named: .aqua)
     case .dark: NSApp.appearance = NSAppearance(named: .darkAqua)
     }
+    #else
+    // on the windows, not with preferredColorScheme: sheets and menus follow too
+    let style: UIUserInterfaceStyle = look == .light ? .light : look == .dark ? .dark : .unspecified
+    for s in UIApplication.shared.connectedScenes { (s as? UIWindowScene)?.windows.forEach { $0.overrideUserInterfaceStyle = style } }
+    #endif
   }
   /// small, normal, large: what to add to a font size
   public var step: CGFloat { textSize == .small ? -1 : textSize == .large ? 2 : 0 }

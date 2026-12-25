@@ -1,6 +1,6 @@
 // Draws the three app icons: one mark (a chat bubble that holds the oracle's four-point star) on three tiles, so the
-// apps are told apart in the Dock at a glance. swift scripts/icon.swift <maus|grok|open> <out.png>; scripts/icons.sh
-// turns the pictures into icons/<app>.icns.
+// apps are told apart in the Dock at a glance. swift scripts/icon.swift <maus|grok|open> <out.png> [phone]; scripts/icons.sh
+// turns the pictures into icons/<app>.icns, and into the icons of the iPhone and iPad apps (phone: the whole square).
 import AppKit
 import CoreGraphics
 
@@ -12,13 +12,16 @@ let looks: [String: Look] = [
   "open": Look(top: rgb(0x6C9BFF), bottom: rgb(0x1F55C4), bubble: rgb(0xFFFFFF), star: rgb(0x2D6BE8), rim: rgb(0xFFFFFF, 0.18)),
 ]
 let args = CommandLine.arguments
-guard args.count == 3, let look = looks[args[1]] else { print("usage: icon.swift maus|grok|open out.png"); exit(2) }
+let phone = args.count == 4 && args[3] == "phone"
+guard args.count == 3 || phone, let look = looks[args[1]] else { print("usage: icon.swift maus|grok|open out.png [phone]"); exit(2) }
 
 let size = 1024
 let c = CGContext(data: nil, width: size, height: size, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
-// the tile: Apple's grid, 824 of 1024, with its own soft shadow
+// the tile: Apple's grid, 824 of 1024, with its own soft shadow. A phone's icon is the same drawing with the tile's edge
+// cut away, 824 made as large as the square
+if phone { c.translateBy(x: 512, y: 512); c.scaleBy(x: 1024 / 824, y: 1024 / 824); c.translateBy(x: -512, y: -512) }
 let tile = CGRect(x: 100, y: 100, width: 824, height: 824)
-let shape = CGPath(roundedRect: tile, cornerWidth: 186, cornerHeight: 186, transform: nil)
+let shape = phone ? CGPath(rect: tile.insetBy(dx: -2, dy: -2), transform: nil) : CGPath(roundedRect: tile, cornerWidth: 186, cornerHeight: 186, transform: nil)
 c.saveGState()
 c.setShadow(offset: CGSize(width: 0, height: -12), blur: 28, color: rgb(0x000000, 0.28))
 c.addPath(shape); c.setFillColor(look.bottom); c.fillPath()
@@ -27,7 +30,7 @@ c.saveGState()
 c.addPath(shape); c.clip()
 c.drawLinearGradient(CGGradient(colorsSpace: nil, colors: [look.top, look.bottom] as CFArray, locations: [0, 1])!, start: CGPoint(x: 0, y: tile.maxY), end: CGPoint(x: 0, y: tile.minY), options: [])
 c.restoreGState()
-c.addPath(CGPath(roundedRect: tile.insetBy(dx: 2, dy: 2), cornerWidth: 184, cornerHeight: 184, transform: nil)); c.setStrokeColor(look.rim); c.setLineWidth(4); c.strokePath()
+if !phone { c.addPath(CGPath(roundedRect: tile.insetBy(dx: 2, dy: 2), cornerWidth: 184, cornerHeight: 184, transform: nil)); c.setStrokeColor(look.rim); c.setLineWidth(4); c.strokePath() }
 
 // the bubble, with its tail at the lower left
 let body = CGRect(x: 262, y: 356, width: 500, height: 384)
