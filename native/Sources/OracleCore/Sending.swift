@@ -1,0 +1,228 @@
+import Foundation
+
+// What a person sends: into the line, out of it, into a pane or a turn, and Stop.
+extension OracleStore {
+  /// send what is in the text field. It is on the screen at once; when the oracle is busy it waits in line.
+  public func send(_ id: ChatID) {
+    let c = conversation(id)
+    guard c.canSend else { return }
+    c.sendsWhenUp = c.isUploading
+    if c.sendsWhenUp { return }
+    var text = c.draft.trimmingCharacters(in: .whitespacesAndNewlines)
+    if let q = c.quote { text = q.text.split(separator: "\n", omittingEmptySubsequences: false).prefix(6).map { "> \($0)" }.joined(separator: "\n") + "\n\n" + text }
+    let item = Queued(text: text, files: c.files.filter { !$0.path.isEmpty })
+    // a topic without a name takes it from its first message
+    if let t = chats[id], t.kind == .topic, t.name.isEmpty { rename(id, to: Transcript.oneLine(Transcript.plain(c.draft.isEmpty ? item.files.first?.name ?? "" : c.draft), 40)) }
+    c.draft = ""
+    c.files = []
+    c.quote = nil
+    c.problem = nil
+    c.newFrom = nil
+    c.queue.append(item)
+    saveLocal()
+    pump(id)
+  }
+  /// send these words now, without the text field (a suggestion, Try again)
+  public func say(_ text: String, to id: ChatID) {
+    conversation(id).queue.append(Queued(text: text, files: []))
+    saveLocal()
+    pump(id)
+  }
+  public func edit(_ item: Queued, in id: ChatID, to text: String) {
+    let c = conversation(id)
+    if let i = c.queue.firstIndex(where: { $0.id == item.id }) { c.queue[i].text = text; saveLocal() }
+  }
+  /// put the newest waiting message back into the text field, to change it
+  public func takeBack(_ id: ChatID) {
+    let c = conversation(id)
+    guard let q = c.queue.popLast() else { return }
+    c.draft = q.text + (c.draft.isEmpty ? "" : "\n" + c.draft)
+    c.files = q.files + c.files
+    saveLocal()
+    rebuild()
+  }
+  public func unqueue(_ item: Queued, in id: ChatID) { conversation(id).queue.removeAll { $0.id == item.id }; saveLocal(); rebuild() }
+  /// a message that did not arrive goes back in line, because the person says so. Nothing is sent a second time by itself
+  public func sendAgain(_ m: Message, in id: ChatID) {
+    let c = conversation(id)
+    c.pending.removeAll { $0.id == m.id }
+    c.show()
+    c.queue.insert(Queued(id: m.id, text: m.text, files: m.files), at: 0)
+    pump(id)
+  }
+  public func forget(_ m: Message, in id: ChatID) { let c = conversation(id); c.pending.removeAll { $0.id == m.id }; c.show(); saveLocal() }
+  /// ask again after a failure: the last thing the person said
+  public func retry(_ id: ChatID) {
+    Task {
+      let c = conversation(id)
+      // asked from a list: the chat was never open
+      if c.phase != .ready { await sync(id) }
+      guard let m = c.messages.last(where: { $0.author == .me }) else { return }
+      c.queue.append(Queued(text: m.text, files: m.files.filter { !$0.path.isEmpty }))
+      saveLocal()
+      pump(id)
+    }
+  }
+
+  func pump(_ id: ChatID) {
+    let c = conversation(id)
+    guard running[id] == nil, !c.queue.isEmpty else { return }
+    rebuild()
+    guard connection.isOnline else { return }
+    // a menu is on the pane's screen: words typed now would answer it
+    if let ses = chats[id]?.session, menus[ses] != nil { return }
+    let items = c.queue
+    c.queue = []
+    running[id] = Task { [weak self] in
+      await self?.deliver(items, id, c)
+      guard let self else { return }
+      self.running[id] = nil
+      self.saveLocal()
+      if !c.queue.isEmpty && c.problem == nil { self.pump(id) } else { self.rebuild() }
+    }
+  }
+  private func deliver(_ items: [Queued], _ id: ChatID, _ c: Conversation) async {
+    let text = items.map(\.text).filter { !$0.isEmpty }.joined(separator: "\n\n")
+    let attached = items.flatMap(\.files)
+    let mine = items.map { q in var m = Message(id: q.id, author: .me, text: q.text, at: q.at); m.files = q.files; m.delivery = .sending; return m }
+    c.pending += mine
+    // each step is saved when it happens: whenever the app is closed, the next start knows where these messages are
+    func now() { c.show(); saveLocal() }
+    now()
+    func mark(_ d: Message.Delivery) { for i in c.pending.indices where items.contains(where: { $0.id == c.pending[i].id }) { c.pending[i].delivery = d }; now() }
+    func back() { c.pending.removeAll { p in items.contains { $0.id == p.id } }; c.queue = items + c.queue; now() }
+    func arrived() { mark(.sent) }
+    func lost(_ why: String) { c.problem = why; mark(.notSent) }
+
+    if id.hasPrefix("g:") {
+      do { try await api.post(text, room: String(id.dropFirst(2))); arrived(); await sync(id) } catch { lost(error.localizedDescription) }
+      return
+    }
+    guard let chat = chats[id], let cwd = chat.place?.cwd else { return lost("no folder") }
+    let typed = text + (attached.isEmpty ? "" : (text.isEmpty ? "" : "\n\n") + "(attached: \(attached.map(\.path).joined(separator: ", ")))")
+    if let ses = chat.session, let w = try? await api.writer(ses) {
+      if w.by == "chat" { back(); try? await Task.sleep(for: .seconds(1.5)); return }
+      do {
+        try await api.type(typed, into: ses)
+        arrived()
+        c.expecting = .now
+        running[id] = nil
+        await sync(id)
+      } catch let e as PurrError where e.status == 0 { lost(e.message) } catch { back(); c.problem = error.localizedDescription }
+      return
+    }
+    await stream(id, c, TurnRequest(prompt: text.isEmpty ? "(see the attached files)" : text, cwd: cwd, sessionId: chat.session, workspace: chat.kind == .bot ? chat.team : nil,
+      bot: chat.kind == .bot ? chat.bot?.split(separator: "/", maxSplits: 1).last.map(String.init) : nil, model: files.state.models[id], engine: chat.kind == .oracle ? Self.engine : nil,
+      attachments: attached.isEmpty ? nil : attached.map { TurnFile(path: $0.path, mediaType: $0.mediaType) }, turnId: UUID().uuidString, queuedAt: items.first.map { $0.at.timeIntervalSince1970 * 1000 }), arrived, back, lost)
+  }
+
+  private func stream(_ id: ChatID, _ c: Conversation, _ r: TurnRequest, _ arrived: () -> Void, _ back: () -> Void, _ lost: (String) -> Void) async {
+    var fold = TurnFold(id: r.turnId)
+    var live = LiveTurn(id: r.turnId, since: .now, doing: Doing(.think), own: true)
+    var failure: Failure?
+    var ms: Double?
+    var begun = false, said = false
+    var flushed = Date.distantPast
+    c.turn = live
+    rebuild()
+    func flush(_ force: Bool = false) {
+      guard force || Date.now.timeIntervalSince(flushed) > 0.045 else { return }
+      flushed = .now
+      let was = live.doing
+      live.text = fold.answer
+      live.steps = fold.folded
+      live.plan = fold.plan
+      live.doing = fold.doing
+      if c.turn != live { c.turn = live }
+      if was != live.doing { setNeedsRebuild() }
+    }
+    do {
+      for try await e in api.turn(r) {
+        if !begun { begun = true; arrived() }
+        switch e.type {
+        case "init": if let s = e.sessionId { remember(s, for: id) }
+        case "phase": if e.phase == "writing" { fold.endThinking() }
+        case "thinking_delta": fold.think(e.text ?? "")
+        case "delta": fold.write(e.text ?? ""); said = true
+        case "assistant":
+          let blocks = (e.blocks ?? []).filter { $0.type == "tool_use" || ($0.type == "text" && !said) }
+          fold.add(blocks)
+          if blocks.allSatisfy({ $0.type != "tool_use" }) { fold.gap() }
+          said = false
+          flush(true)
+        case "user": fold.results((e.blocks ?? []).filter { $0.type == "tool_result" }); flush(true)
+        case "approval": await loadAsks(); flush(true)
+        case "approval_done": if let a = e.id { answered.insert(a) }; await loadAsks()
+        case "result": ms = e.ms; if e.isError == true && failure == nil { failure = Transcript.failure(from: e.message ?? e.subtype ?? "") }
+        case "error": failure = Transcript.failure(from: e.message ?? "")
+        default: break
+        }
+        flush()
+      }
+    } catch let e as PurrError where e.status == 409 {
+      c.turn = nil
+      back()
+      if e.writer == nil { c.problem = e.message } else { try? await Task.sleep(for: .seconds(1.5)); await loadStates() }
+      return
+    } catch {
+      c.turn = nil
+      if !begun { return lost(error.localizedDescription) }
+      // the line broke after it began: the turn goes on without us, so follow the transcript
+      c.expecting = .now
+      return
+    }
+    if files.state.marks[id] == nil { files.update { $0.marks[id] = "" } }
+    await finish(id, c, fold, failure, ms)
+  }
+  /// the live answer becomes a message in one step, so nothing jumps
+  private func finish(_ id: ChatID, _ c: Conversation, _ fold: TurnFold, _ failure: Failure?, _ ms: Double?) async {
+    if let ses = chats[id]?.session, let got = try? await api.transcript(ses, etag: nil) {
+      let messages = await Task.detached(priority: .userInitiated) { Transcript.messages(got.messages) }.value
+      let old = Set(c.all.map(\.id))
+      for m in messages.suffix(8) where !old.contains(m.id) { c.seen[m.id] = .now }
+      if let m = messages.last, m.author == .oracle, let ms { c.took[m.id] = ms / 1000 }
+      c.etag = got.etag
+      c.all = messages
+      c.pending.removeAll { $0.delivery != .notSent }
+      learn(ses, messages, sessions[ses]?.lastModified ?? 0)
+    } else if var m = fold.message() { m.at = .now; m.took = ms.map { $0 / 1000 }; c.all.append(m) }
+    if let failure, c.all.last?.failure == nil {
+      var m = Message(id: "fail-\(fold.id)", author: .oracle, text: "", at: .now)
+      m.failure = failure
+      c.pending.append(m)
+    }
+    c.turn = nil
+    c.show()
+    rebuild()
+    if let m = c.messages.last, m.author == .oracle { answered(id, m) }
+    if open == id && isFront { markRead(id) }
+  }
+
+  /// the session a first message started
+  private func remember(_ s: String, for id: ChatID) {
+    guard let c = chats[id], c.session != s else { return }
+    files.update { f in
+      if c.kind == .topic {
+        if let i = f.topics.firstIndex(where: { $0.id == id }) { f.topics[i].session = s } else { f.topics.append(Topic(id: id, oracle: c.parent ?? "", title: c.name, session: s, at: Date.now.timeIntervalSince1970 * 1000)) }
+      } else { f.sessions[id] = s }
+    }
+    rebuild()
+    if c.kind == .topic, !c.name.isEmpty { Task { try? await Task.sleep(for: .seconds(1)); try? await api.rename(s, to: c.name) } }
+  }
+
+  /// an oracle's own chat keeps its process warm between turns, as the live Oracle Chat does (OC_NEXT_ENGINE: another, for a test)
+  static let engine = ProcessInfo.processInfo.environment["OC_NEXT_ENGINE"] ?? "pool"
+
+  /// purrbot stops a chat turn by its turn id, else by its session: so also one that another app started. In a group it
+  /// stops the one who answers now; the round goes on with the next.
+  public func stopTurn(_ id: ChatID) {
+    guard let t = conversation(id).turn, t.own || t.stopBy != nil else { return }
+    Task {
+      try? await api.stop(turn: t.own ? t.id : "", session: t.own ? chats[id]?.session : t.stopBy)
+      guard !t.own else { return }
+      try? await Task.sleep(for: .seconds(0.6))
+      await sync(id)
+    }
+  }
+
+}

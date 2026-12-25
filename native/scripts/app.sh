@@ -1,0 +1,38 @@
+#!/bin/bash
+# Builds a real .app: scripts/app.sh maus|grok|open|all  →  dist/Oracle Maus.app
+# Signed with the Apple Development identity when there is one (macOS then remembers what you allowed), else ad hoc.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+[ "${1:-all}" = all ] && set -- maus grok open
+sign="$(security find-identity -v -p codesigning | sed -n 's/.*"\(Apple Development: [^"]*\)".*/\1/p' | head -1)"
+for app in "$@"; do
+  style="$(tr '[:lower:]' '[:upper:]' <<< "${app:0:1}")${app:1}"; name="Oracle $style"; exe="Oracle$style"
+  swift build -c release --scratch-path .build-release --product "$exe"
+  to="dist/$name.app/Contents"
+  mkdir -p "$to/MacOS" "$to/Resources"
+  # a new file in its place, never the old one overwritten: an app that is open would crash
+  cp ".build-release/release/$exe" "$to/MacOS/$exe.new" && mv "$to/MacOS/$exe.new" "$to/MacOS/$exe"
+  [ -f "icons/$app.icns" ] && cp "icons/$app.icns" "$to/Resources/app.icns"
+  cat > "$to/Info.plist" <<PLIST
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+  <key>CFBundleName</key><string>$name</string>
+  <key>CFBundleDisplayName</key><string>$name</string>
+  <key>CFBundleIdentifier</key><string>com.buildwithoracle.ocnext.$app</string>
+  <key>CFBundleExecutable</key><string>$exe</string>
+  <key>CFBundleIconFile</key><string>app</string>
+  <key>CFBundlePackageType</key><string>APPL</string>
+  <key>CFBundleShortVersionString</key><string>0.1</string>
+  <key>CFBundleVersion</key><string>$(git rev-list --count HEAD)</string>
+  <key>LSMinimumSystemVersion</key><string>26.0</string>
+  <key>LSApplicationCategoryType</key><string>public.app-category.productivity</string>
+  <key>CFBundleDevelopmentRegion</key><string>th</string>
+  <key>CFBundleLocalizations</key><array><string>th</string><string>en</string></array>
+  <key>NSHighResolutionCapable</key><true/>
+  <key>NSAppTransportSecurity</key><dict><key>NSAllowsLocalNetworking</key><true/></dict>
+</dict></plist>
+PLIST
+  codesign --force --sign "${sign:--}" "dist/$name.app"
+  echo "dist/$name.app"
+done

@@ -1,0 +1,156 @@
+import AppKit
+import SwiftUI
+
+/// everything a look may decide about an answer. Behaviour (selection, copy, scrolling wide things) is the kit's.
+public struct MarkdownStyle {
+  public var size: CGFloat = 15
+  /// height of one line, for Latin and for Thai text
+  public var line: CGFloat = 22
+  public var thaiLine: CGFloat = 25
+  public var text = Color.primary
+  public var second = Color.secondary
+  public var link = Color.accentColor
+  public var codeText = Color.primary
+  public var codeFill = Color.primary.opacity(0.06)
+  /// `code` inside a sentence
+  public var inlineFill = Color.primary.opacity(0.07)
+  public var grid = Color.primary.opacity(0.14)
+  public var headFill = Color.primary.opacity(0.04)
+  public var codeSize: CGFloat = 13
+  public var codeRadius: CGFloat = 8
+  public var tableRadius: CGFloat = 8
+  /// h1, h2, h3 and below
+  public var headings: [CGFloat] = [18, 16, 15]
+  public var gap: CGFloat = 8
+  public var indent: CGFloat = 20
+  public var wide: CGFloat = .infinity
+  public init() {}
+}
+
+public struct MarkdownView: View, @MainActor Equatable {
+  let text: String, style: MarkdownStyle, find: String
+  /// find: words to mark (search in a chat)
+  public init(_ text: String, style: MarkdownStyle, find: String = "") { self.text = text; self.style = style; self.find = find }
+  public static func == (a: Self, b: Self) -> Bool { a.text == b.text && a.find == b.find && a.style.size == b.style.size }
+  public var body: some View { Blocks(blocks: Markdown.blocks(text), style: style, find: find) }
+}
+
+struct Blocks: View {
+  let blocks: [Block], style: MarkdownStyle, find: String
+  var body: some View {
+    VStack(alignment: .leading, spacing: style.gap) {
+      ForEach(Array(blocks.enumerated()), id: \.offset) { i, b in block(b).padding(.top, i > 0 && isHeading(b) ? style.gap * 0.75 : 0) }
+    }
+  }
+  private func isHeading(_ b: Block) -> Bool { if case .heading = b { return true }; return false }
+  @ViewBuilder private func block(_ b: Block) -> some View {
+    switch b {
+    case .text(let s): Words(s, style: style, find: find)
+    case .heading(let n, let s): Words(s, style: style, find: find, size: style.headings[min(n, style.headings.count) - 1], weight: .semibold)
+    case .rule: Rectangle().fill(style.grid).frame(height: 1).padding(.vertical, 4)
+    case .quote(let inner):
+      Blocks(blocks: inner, style: style.quoted, find: find).padding(.horizontal, 10).padding(.vertical, 7).fixedSize(horizontal: false, vertical: true)
+       .background(style.inlineFill, in: .rect(cornerRadius: style.codeRadius, style: .continuous))
+    case .list(let items):
+      VStack(alignment: .leading, spacing: style.gap / 2) {
+        ForEach(Array(items.enumerated()), id: \.offset) { _, it in
+          HStack(alignment: .firstTextBaseline, spacing: 6) {
+            if let done = it.done { Image(systemName: done ? "checkmark.square.fill" : "square").font(.system(size: style.size - 1)).foregroundStyle(done ? style.link : style.second).frame(minWidth: style.indent - 6, alignment: .leading) }
+            else { Text(it.marker).font(.system(size: style.size)).monospacedDigit().lineBox(style.line, size: style.size).foregroundStyle(style.second).frame(minWidth: style.indent - 6, alignment: it.marker == "•" ? .center : .leading) }
+            Blocks(blocks: it.blocks, style: style, find: find)
+          }
+        }
+      }
+    case .code(let s, let lang): CodeBox(code: s, lang: lang, style: style)
+    case .table(let head, let align, let rows): TableBox(head: head, align: align, rows: rows, style: style, find: find)
+    }
+  }
+}
+extension MarkdownStyle { var quoted: MarkdownStyle { var s = self; s.text = second; return s } }
+
+/// one paragraph: its line height fits the script it is written in
+public struct Words: View {
+  let s: String, style: MarkdownStyle, find: String, size: CGFloat, weight: Font.Weight
+  public init(_ s: String, style: MarkdownStyle, find: String = "", size: CGFloat? = nil, weight: Font.Weight = .regular) { self.s = s; self.style = style; self.find = find; self.size = size ?? style.size; self.weight = weight }
+  public var body: some View {
+    Text(styled).font(.system(size: size, weight: weight)).foregroundStyle(style.text).tint(style.link)
+      .lineBox((s.isThai ? style.thaiLine : style.line) * size / style.size, size: size)
+      .textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
+  }
+  private var styled: AttributedString {
+    var a = Markdown.inline(s)
+    for r in a.runs {
+      if r.inlinePresentationIntent?.contains(.code) == true { a[r.range].font = .system(size: size * 0.92, design: .monospaced); a[r.range].backgroundColor = style.inlineFill }
+      if r.link != nil { a[r.range].foregroundColor = style.link; a[r.range].underlineStyle = .single }
+    }
+    if !find.isEmpty {
+      var from = a.startIndex
+      while let hit = a[from...].range(of: find, options: .caseInsensitive) { a[hit].backgroundColor = .yellow.opacity(0.45); from = hit.upperBound }
+    }
+    return a
+  }
+}
+
+/// a wide thing scrolls sideways inside itself; the chat never does
+struct Sideways<C: View>: View {
+  @ViewBuilder var content: C
+  var body: some View { ScrollView(.horizontal, showsIndicators: true) { content.thinScrollers() }.scrollBounceBehavior(.basedOnSize, axes: .horizontal).fixedSize(horizontal: false, vertical: true) }
+}
+
+struct CodeBox: View {
+  let code: String, lang: String?, style: MarkdownStyle
+  @State private var copied = false
+  var body: some View {
+    VStack(alignment: .leading, spacing: 0) {
+      HStack {
+        Text(lang ?? L("โค้ด", "code")).font(.system(size: 12, weight: .medium)).foregroundStyle(style.second)
+        Spacer(minLength: 12)
+        Button { NSPasteboard.general.clearContents(); NSPasteboard.general.setString(code, forType: .string); copied = true; Task { try? await Task.sleep(for: .seconds(1.4)); copied = false } } label: {
+          Label(copied ? L("คัดลอกแล้ว", "Copied") : L("คัดลอก", "Copy"), systemImage: copied ? "checkmark" : "doc.on.doc").font(.system(size: 12)).foregroundStyle(style.second).padding(.horizontal, 6).frame(height: 28).contentShape(Rectangle())
+        }.buttonStyle(.plain).pointerStyle(.link).help(L("คัดลอกโค้ด", "Copy code"))
+      }.padding(.leading, 12).padding(.trailing, 6).frame(height: 30)
+      Sideways {
+        Text(coloured).font(.system(size: style.codeSize, design: .monospaced)).lineBox(code.isThai ? style.codeSize + 9 : style.codeSize + 6, size: style.codeSize)
+          .textSelection(.enabled).fixedSize().padding(.horizontal, 12).padding(.bottom, 12)
+      }
+    }
+    .background(style.codeFill, in: RoundedRectangle(cornerRadius: style.codeRadius, style: .continuous))
+  }
+  private var coloured: AttributedString {
+    var a = AttributedString(code)
+    a.foregroundColor = style.codeText
+    for (r, k) in CodeColour.spans(code, lang) {
+      guard let ar = Range(r, in: a) else { continue }
+      switch k {
+      case .comment: a[ar].foregroundColor = style.second
+      case .string: a[ar].foregroundColor = Color(light: "#0B6B3A", dark: "#7FD39B")
+      case .number: a[ar].foregroundColor = Color(light: "#8A4B00", dark: "#E9B36B")
+      case .word: a[ar].foregroundColor = Color(light: "#7A2E9E", dark: "#CFA2F2")
+      }
+    }
+    return a
+  }
+}
+
+struct TableBox: View {
+  let head: [String], align: [Block.Align], rows: [[String]], style: MarkdownStyle, find: String
+  var body: some View {
+    Sideways {
+      Grid(alignment: .leading, horizontalSpacing: 0, verticalSpacing: 0) {
+        GridRow { ForEach(head.indices, id: \.self) { cell(head[$0], $0, head: true).background { Rectangle().fill(style.headFill) } } }
+        ForEach(rows.indices, id: \.self) { r in
+          Rectangle().fill(style.grid).frame(height: 1).gridCellUnsizedAxes(.horizontal)
+          GridRow { ForEach(head.indices, id: \.self) { cell(rows[r][$0], $0, head: false) } }
+        }
+      }
+      .clipShape(RoundedRectangle(cornerRadius: style.tableRadius, style: .continuous))
+      .overlay(RoundedRectangle(cornerRadius: style.tableRadius, style: .continuous).strokeBorder(style.grid))
+    }
+  }
+  private func cell(_ s: String, _ c: Int, head: Bool) -> some View {
+    let a: HorizontalAlignment = align[c] == .right ? .trailing : align[c] == .center ? .center : .leading
+    return Words(s, style: style, find: find, size: style.size - 1, weight: head ? .semibold : .regular).monospacedDigit()
+      .frame(maxWidth: 320, alignment: Alignment(horizontal: a, vertical: .center))
+      .gridColumnAlignment(a).padding(.horizontal, 12).padding(.vertical, 6)
+  }
+}

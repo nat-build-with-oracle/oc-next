@@ -1,0 +1,29 @@
+import OracleCore
+import OracleKit
+import SwiftUI
+
+@main struct OracleMausApp: App {
+  @NSApplicationDelegateAdaptor(KitDelegate.self) private var delegate
+  init() { thinScrollers(); Boot.begin("maus") }
+  /// Scrollers that lie over the content, also with a mouse: grey bars in every list, code box and table take 17 points and
+  /// look foreign here. Said once for this run of the app, before the first window asks; nothing is saved.
+  private func thinScrollers() {
+    var d = UserDefaults.standard.volatileDomain(forName: UserDefaults.argumentDomain)
+    d["AppleShowScrollBars"] = "WhenScrolling"
+    UserDefaults.standard.setVolatileDomain(d, forName: UserDefaults.argumentDomain)
+  }
+  var body: some Scene {
+    let nav = Boot.shared.nav
+    Window("Oracle Maus", id: "main") {
+      Root(nav: nav).frame(minWidth: 760, minHeight: 520).followsWindow(nav).trafficLights(x: 16, y: 26)
+    }
+    .windowStyle(.hiddenTitleBar).defaultSize(width: 1220, height: 800)
+    .commands { KitCommands(nav: nav) { ListOrder.ids(nav) } }
+    // a chat in a window of its own
+    WindowGroup(id: "chat", for: ChatID.self) { $id in OwnWindow(id) { ChatWindow(nav: $0) } }
+      .windowStyle(.hiddenTitleBar).defaultSize(width: 640, height: 720)
+    MenuBarExtra(isInserted: .constant(!Boot.shared.isStage)) { MenuBarPanel(nav: nav) } label: { MenuBarMark(nav.store, symbol: "bubble.left.fill") }
+      .menuBarExtraStyle(.window)
+    Settings { SettingsView() }
+  }
+}

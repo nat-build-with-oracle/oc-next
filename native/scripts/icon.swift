@@ -1,0 +1,59 @@
+// Draws the three app icons: one mark (a chat bubble that holds the oracle's four-point star) on three tiles, so the
+// apps are told apart in the Dock at a glance. swift scripts/icon.swift <maus|grok|open> <out.png>; scripts/icons.sh
+// turns the pictures into icons/<app>.icns.
+import AppKit
+import CoreGraphics
+
+struct Look { var top: CGColor, bottom: CGColor, bubble: CGColor, star: CGColor, rim: CGColor }
+func rgb(_ hex: UInt32, _ a: CGFloat = 1) -> CGColor { CGColor(red: CGFloat((hex >> 16) & 255) / 255, green: CGFloat((hex >> 8) & 255) / 255, blue: CGFloat(hex & 255) / 255, alpha: a) }
+let looks: [String: Look] = [
+  "maus": Look(top: rgb(0xFFFFFF), bottom: rgb(0xE9E6DF), bubble: rgb(0x126FD4), star: rgb(0xFFFFFF), rim: rgb(0x000000, 0.08)),
+  "grok": Look(top: rgb(0x2A2A2C), bottom: rgb(0x060607), bubble: rgb(0xFAFAFA), star: rgb(0x0A0A0A), rim: rgb(0xFFFFFF, 0.10)),
+  "open": Look(top: rgb(0x6C9BFF), bottom: rgb(0x1F55C4), bubble: rgb(0xFFFFFF), star: rgb(0x2D6BE8), rim: rgb(0xFFFFFF, 0.18)),
+]
+let args = CommandLine.arguments
+guard args.count == 3, let look = looks[args[1]] else { print("usage: icon.swift maus|grok|open out.png"); exit(2) }
+
+let size = 1024
+let c = CGContext(data: nil, width: size, height: size, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+// the tile: Apple's grid, 824 of 1024, with its own soft shadow
+let tile = CGRect(x: 100, y: 100, width: 824, height: 824)
+let shape = CGPath(roundedRect: tile, cornerWidth: 186, cornerHeight: 186, transform: nil)
+c.saveGState()
+c.setShadow(offset: CGSize(width: 0, height: -12), blur: 28, color: rgb(0x000000, 0.28))
+c.addPath(shape); c.setFillColor(look.bottom); c.fillPath()
+c.restoreGState()
+c.saveGState()
+c.addPath(shape); c.clip()
+c.drawLinearGradient(CGGradient(colorsSpace: nil, colors: [look.top, look.bottom] as CFArray, locations: [0, 1])!, start: CGPoint(x: 0, y: tile.maxY), end: CGPoint(x: 0, y: tile.minY), options: [])
+c.restoreGState()
+c.addPath(CGPath(roundedRect: tile.insetBy(dx: 2, dy: 2), cornerWidth: 184, cornerHeight: 184, transform: nil)); c.setStrokeColor(look.rim); c.setLineWidth(4); c.strokePath()
+
+// the bubble, with its tail at the lower left
+let body = CGRect(x: 262, y: 356, width: 500, height: 384)
+let bubble = CGMutablePath()
+bubble.addRoundedRect(in: body, cornerWidth: 132, cornerHeight: 132)
+bubble.move(to: CGPoint(x: 330, y: 372))
+bubble.addQuadCurve(to: CGPoint(x: 296, y: 262), control: CGPoint(x: 336, y: 300))
+bubble.addQuadCurve(to: CGPoint(x: 452, y: 362), control: CGPoint(x: 382, y: 282))
+bubble.closeSubpath()
+c.saveGState()
+c.setShadow(offset: CGSize(width: 0, height: -8), blur: 22, color: rgb(0x000000, 0.18))
+c.addPath(bubble); c.setFillColor(look.bubble); c.fillPath()
+c.restoreGState()
+
+// the star: four points, drawn in from the corners
+let mid = CGPoint(x: body.midX, y: body.midY), long: CGFloat = 138, waist: CGFloat = 30
+let star = CGMutablePath()
+for i in 0..<4 {
+  let a = CGFloat(i) * .pi / 2, b = a + .pi / 4
+  let tip = CGPoint(x: mid.x + cos(a) * long, y: mid.y + sin(a) * long)
+  let dip = CGPoint(x: mid.x + cos(b) * waist, y: mid.y + sin(b) * waist)
+  if i == 0 { star.move(to: tip) } else { star.addLine(to: tip) }
+  star.addLine(to: dip)
+}
+star.closeSubpath()
+c.addPath(star); c.setFillColor(look.star); c.fillPath()
+
+let rep = NSBitmapImageRep(cgImage: c.makeImage()!)
+try! rep.representation(using: .png, properties: [:])!.write(to: URL(fileURLWithPath: args[2]))

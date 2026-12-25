@@ -1,0 +1,99 @@
+import Foundation
+
+/// one turn being read or made: blocks go in, steps and the answer come out. The live stream and the transcript use the
+/// same fold, so a finished answer looks exactly like it looked while it was written.
+public struct TurnFold: Sendable {
+  public let id: String
+  public var at: Date?
+  public private(set) var steps: [Step] = []
+  public private(set) var plan: [Todo] = []
+  /// words since the last tool: the answer, unless another tool follows
+  public private(set) var tail = ""
+  private var thinking = ""
+  private var says = 0
+  private var created = 0
+
+  public init(id: String, at: Date? = nil) { self.id = id; self.at = at }
+
+  public mutating func add(_ blocks: [WireBlock]) {
+    for b in blocks {
+      switch b.type {
+      case "text": if let t = b.text, !t.isEmpty { tail += (tail.isEmpty ? "" : "\n\n") + t }
+      case "thinking": if let t = b.text, !t.isEmpty { steps.append(Step(id: "\(id)-t\(steps.count)", kind: .think, text: String(t.prefix(4000)))) }
+      case "tool_use": if let name = b.name { tool(id: b.id ?? "\(id)-\(steps.count)", name: name, input: b.input) }
+      default: break
+      }
+    }
+  }
+  /// the live stream's pieces
+  public mutating func write(_ text: String) { endThinking(); tail += text }
+  public mutating func think(_ text: String) {
+    if thinking.isEmpty { steps.append(Step(id: "\(id)-t\(steps.count)", kind: .think, text: "", state: .running)) }
+    thinking += text
+    if let i = steps.lastIndex(where: { $0.kind == .think }) { steps[i].text = String(thinking.suffix(4000)) }
+  }
+  public mutating func endThinking() {
+    guard !thinking.isEmpty else { return }
+    thinking = ""
+    if let i = steps.lastIndex(where: { $0.kind == .think }) { steps[i].state = .ok }
+  }
+  /// words are about to start anew after a tool in the live stream: keep a paragraph between them
+  public mutating func gap() { if !tail.isEmpty && !tail.hasSuffix("\n\n") { tail += "\n\n" } }
+
+  public mutating func tool(id toolID: String, name: String, input: JSON?) {
+    endThinking()
+    if steps.contains(where: { $0.id == toolID }) { return }
+    if !tail.isEmpty { steps.append(Step(id: "\(id)-s\(says)", kind: .say, text: tail)); says += 1; tail = "" }
+    if name == "TodoWrite", let todos = input?["todos"]?.array {
+      plan = todos.enumerated().map { i, t in Todo(id: "\(i)", text: t["content"]?.string ?? "", state: Self.todo(t["status"]?.string)) }
+      return
+    }
+    if name == "TaskCreate", let subject = input?["subject"]?.string {
+      created += 1
+      plan.append(Todo(id: "\(created)", text: subject, state: .todo))
+      return
+    }
+    if name == "TaskUpdate", let task = input?["taskId"]?.line {
+      if input?["status"]?.string == "deleted" { plan.removeAll { $0.id == task } }
+      else if let i = plan.firstIndex(where: { $0.id == task }), let s = input?["status"]?.string { plan[i].state = Self.todo(s) }
+      return
+    }
+    var s = Step(id: toolID, kind: .tool, tool: name, detail: Transcript.detail(name, input), state: .running)
+    let whole = name == "Bash" ? input?["command"]?.string : input?.line
+    if let whole, !whole.isEmpty { s.input = String(whole.prefix(4000)) }
+    steps.append(s)
+  }
+  public mutating func results(_ blocks: [WireBlock]) {
+    for b in blocks {
+      guard let i = steps.firstIndex(where: { $0.id == b.toolUseId }) else { continue }
+      steps[i].state = b.isError == true ? .failed : .ok
+      if let t = b.text, !t.isEmpty { steps[i].text = String(t.prefix(4000)) }
+    }
+  }
+  static func todo(_ s: String?) -> Todo.State { s == "completed" ? .done : s == "in_progress" ? .doing : .todo }
+
+  /// the answer: long reports written on the way, then the words after the last tool; with neither, the last words
+  public var answer: String {
+    let long = steps.filter { $0.kind == .say && ($0.text?.count ?? 0) >= Transcript.longSay }.compactMap(\.text)
+    let end = tail.trimmingCharacters(in: .whitespacesAndNewlines)
+    if long.isEmpty && end.isEmpty { return steps.last { $0.kind == .say }?.text ?? "" }
+    return (long + (end.isEmpty ? [] : [end])).joined(separator: "\n\n")
+  }
+  /// what it did, without the words that are the answer
+  public var folded: [Step] {
+    let shown = answer
+    return steps.filter { s in !(s.kind == .say && s.text.map { shown.contains($0) } == true) }
+  }
+  public func message() -> Message? {
+    if answer.isEmpty && steps.isEmpty && plan.isEmpty { return nil }
+    var m = Message(id: id, author: .oracle, text: answer, at: at)
+    m.steps = folded.map { s in var x = s; if x.state == .running { x.state = .ok }; return x }
+    m.plan = plan
+    return m
+  }
+  /// what it does now, for the working line
+  public var doing: Doing {
+    if let s = steps.last, s.kind == .tool, s.state == .running, tail.isEmpty { return Doing(.tool, tool: s.tool, detail: s.detail) }
+    return tail.isEmpty ? Doing(.think) : Doing(.write)
+  }
+}

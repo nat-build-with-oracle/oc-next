@@ -1,0 +1,67 @@
+# oc-next
+
+Native apps for talking to a team of AI agents ("oracles") that run on your own computer. You write to an oracle the way
+you write to a person, see what it is doing, and allow or deny what it wants to run.
+
+There are three apps with the same abilities and three different looks. They are thin clients: a
+[purrbot](https://github.com/nat-build-with-oracle/purrbot) on your computer runs the agents (Claude Code), and the apps show
+them and pass on what you say.
+
+| Oracle Maus | Oracle Grok | Oracle Open |
+|---|---|---|
+| ![Oracle Maus: light paper, faces first](docs/pictures/maus.jpg) | ![Oracle Grok: quiet, one conversation](docs/pictures/grok.jpg) | ![Oracle Open: a rail of teams, then chats](docs/pictures/open.jpg) |
+| light paper, faces first: see who does what | quiet and large: long conversations | a rail of teams: many teams at once |
+
+The pictures show made-up chats.
+
+## Try it
+
+Needs a Mac with macOS 26 or later and Xcode 27.
+
+```bash
+git clone https://github.com/nat-build-with-oracle/oc-next
+cd oc-next/native
+scripts/app.sh maus                                                      # or grok, open, all
+"dist/Oracle Maus.app/Contents/MacOS/OracleMaus" --demo                  # made-up chats, no server needed
+```
+
+With your own agents:
+
+1. Get [purrbot](https://github.com/nat-build-with-oracle/purrbot) and start it: `bun install`, then `bun server.ts`. It
+   listens on `127.0.0.1:4747` (another address goes into `PURRBOT_URL`).
+2. Open `dist/Oracle Maus.app`. The folders you used Claude Code in lately are in the list, each as one oracle; its chat goes
+   on in the newest session of that folder. With three or more folders called `something-oracle`, only those are shown.
+3. For teams, groups and tasks make a team, in purrbot's folder: `bun bin/purrbot.ts ws new home`, then
+   `bun bin/purrbot.ts add <folder> --ws home`.
+
+## What it does
+
+- **One list of what waits for you.** A request can be answered in the list, in the chat or from the menu bar.
+- **A long command is read before it is allowed.** A card that shows only a part of it says "Read it all first"
+  where "Allow" would be; the list and the notifications offer "Allow" only under a request that stands there in full.
+- **Nothing typed is lost, nothing goes out twice.** Messages written while an oracle works wait in line; drafts stay. One
+  that did not get through says so and waits for you.
+- **You see the work.** Steps, plan, time and failures fold above each answer. Stop works in the
+  middle, except for an answer that runs in a terminal pane.
+- **Teams, groups and tasks**, topics per oracle, search, pictures and files, notifications.
+- Thai and English (the language of your Mac, or pick one in the settings), light and dark, a shortcut for the daily things.
+
+## Inside
+
+| Folder | What |
+|---|---|
+| `native/Sources/OracleCore` | purrbot client, conversations, queue, state |
+| `native/Sources/OracleKit` | parts that behave but have no look: text field, chat scroll, Markdown, notifications |
+| `native/Sources/Oracle{Maus,Grok,Open}` | one look each |
+| `native/docs/kit.md` | how a look is built on the kit, how to take pictures of it and prove it works |
+
+More in [native/README.md](native/README.md).
+
+## Thanks
+
+The looks were learned from three apps we like: [OpenMausBot](https://github.com/milind-soni/OpenMausBot), Grok Bot and
+[OpenBot](https://github.com/openbot-hub/openbot). No code, text, icons or sounds of theirs are in here. The colours of
+Oracle Maus follow OpenMausBot's daylight and midnight themes (Apache-2.0). This project has no connection to them, to xAI or
+to Oracle Corporation.
+
+MIT licence, for what is in this repository. Written by AI agents, with a human deciding.
