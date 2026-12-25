@@ -21,6 +21,21 @@ extension View {
   public func readingWidth(_ most: CGFloat = 720) -> some View { frame(maxWidth: most).frame(maxWidth: .infinity) }
 }
 
+/// the line to purrbot is broken: what to say in one line, and the one button that helps. nil while all is well.
+/// Shown on top of the list, so that it is seen before anything is written.
+@MainActor public struct LineTrouble {
+  public let words: String, button: String, symbol: String, run: () -> Void
+  public static func now(_ store: OracleStore) -> LineTrouble? {
+    guard case .offline(let why) = store.connection else { return nil }
+    if why == PurrError.unpaired {
+      return LineTrouble(words: L("\(name) ไม่รู้จักเครื่องนี้แล้ว", "\(name) does not know this device any more"), button: L("จับคู่ใหม่", "Pair again"), symbol: "qrcode.viewfinder") { Boot.shared.pairAgain() }
+    }
+    return LineTrouble(words: L("ต่อ \(name) ไม่ติด กำลังลองใหม่ให้เอง", "No connection to \(name). It keeps trying."), button: L("ลองตอนนี้", "Try now"), symbol: "wifi.slash") { store.reconnect() }
+  }
+  /// the computer, by the name a person knows
+  private static var name: String { Boot.shared.server?.name ?? "purrbot" }
+}
+
 /// text of a message to pick words from: a bubble's own text can only be copied whole on a phone
 public struct SelectText: UIViewRepresentable {
   let text: String, size: CGFloat

@@ -40,6 +40,8 @@ own network. Nothing runs on the phone.
   words, `Say.part(kind)` the small title. `AskGate.shared.mayAllow(ask)` decides whether Allow may be offered; if not, the
   button reads "Read it all first" and opens `AskReader(ask, chat:, store:, style:) { close }`, where Allow wakes up when the
   last line was on the screen. In a list row Allow may stand only for an approval that is `whole`.
+- `LineTrouble.now(store)`: what to say when purrbot cannot be reached or no longer knows this device, with the one button that
+  helps (`words button symbol run`). On top of the list; nil while all is well.
 - `SelectText(text)`: the words of a message in a sheet, to pick from (a bubble only copies all of it).
 - `.mark(.send)` and the other `Mark`s name the controls, for `ios/Walk`, the same in all three looks. Every one of them must be
   there: list chat composer send stop attach back search newChat newTopic details needs tasks settings readAll allow allowAlways
@@ -97,7 +99,14 @@ scripts/ios.sh shot open "iPhone Duo" out/b.png approval --fold 180 --side lands
 scripts/ios.sh shot grok "iPad Pro 13-inch (M5)" out/c.png home --side landscapeLeft --size accessibility-large
 scripts/ios.sh shot maus "iPhone 18 Pro" out/chat.png home --do "column=list;shot=$PWD/out/list.png;column=chat;up=600;shot=$PWD/out/up.png;bottom"
 scripts/ios.sh walk maus "iPhone 18 Pro"                             # taps through the app
+scripts/ios.sh tap maus "iPhone 18 Pro" "tap=Solis;type=hello;tap=send;wait=2;see=/tmp/a.png;audit" --demo --lang en
+scripts/real-ios.sh maus "iPhone 18 Pro"                             # against a separate test purrbot, never a live one
 ```
+
+A scene shows a state; `tap` uses the app as a hand does, and says for each step whether it found its target, whether it was
+covered, and what Apple's accessibility check finds (`audit`). The words of all its steps are at the top of `ios/Walk/Taps.swift`.
+It opens the app with the arguments that follow (no spaces inside one of them), upright; the Duo stays folded as it was, so say
+`fold=0` or `fold=180` first when it matters.
 
 Scenes are those of the Mac (kit.md) and `connect`. Steps are in `Sources/OracleKit/Scenes.swift` and at the top of
 `Sources/OracleKit/Touch/TouchStage.swift`: `column=list|chat` says which one a phone shows, `key=on|off` moves the cursor in or

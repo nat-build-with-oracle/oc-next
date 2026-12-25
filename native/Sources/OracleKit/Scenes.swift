@@ -39,17 +39,49 @@ extension Stage {
   }
 
 
+  /// waits for something to happen, not for a number of seconds: on a busy computer everything takes longer.
+  ///   until=listed   answered (the oracle has the last word, nothing waits)   busy   words (the answer has begun)
+  ///   ask   job (one runs)   jobdone   here=WORDS (somebody said them in this chat)   offline   unpaired
+  private static func until(_ v: String, _ boot: Boot) async {
+    let nav = boot.nav, store = boot.store
+    let p = v.split(separator: "=", maxSplits: 1).map(String.init)
+    func there() -> Bool {
+      switch p.first {
+      case "listed": store.isListed
+      case "answered": nav.conversation.map { !$0.isBusy && $0.queue.isEmpty && $0.messages.last.map { $0.author != .me } == true } ?? false
+      case "busy": nav.conversation?.isBusy == true
+      case "words": nav.conversation?.turn?.text.isEmpty == false
+      case "ask": nav.current?.asks.isEmpty == false
+      case "job": store.jobs.contains(where: \.canStop)
+      case "jobdone": store.jobs.contains { $0.state == .done } && !store.jobs.contains(where: \.canStop)
+      case "offline": if case .offline = store.connection { true } else { false }
+      case "unpaired": store.connection == .offline(PurrError.unpaired)
+      case "here": nav.conversation?.messages.contains { $0.text.contains(p.last ?? "") } == true
+      default: true
+      }
+    }
+    for _ in 0..<900 where !there() { try? await Task.sleep(for: .seconds(0.1)) }
+    if !there() { print("STAGE waited in vain until \(v)") }
+    // and a moment for the screen
+    try? await Task.sleep(for: .seconds(0.3))
+  }
+
   /// one step that needs no pointer and no keyboard: what a button would do. false: not one of these
   static func step(_ name: String, _ v: String, _ boot: Boot) async -> Bool {
     let nav = boot.nav, store = boot.store
     switch name {
-    case "open": nav.go(v)
+    case "open":
+      // the list may still be on its way
+      for _ in 0..<200 where store.chat(v) == nil { try? await Task.sleep(for: .seconds(0.1)) }
+      nav.go(v)
     case "start": nav.start()
     case "model": if let c = nav.chat { store.setModel(v, for: c) }
     case "say": if let c = nav.chat { store.say(v, to: c) }
     case "draft": nav.conversation?.draft = v
     case "send": if let c = nav.chat { store.send(c) }
     case "wait": try? await Task.sleep(for: .seconds(Double(v) ?? 1))
+    case "until": await until(v, boot)
+    case "note": print("NOTE \(v)")
     case "panel": nav.panel = Nav.Panel(rawValue: v)
     case "page": nav.page = Nav.Page(rawValue: v) ?? .chat
     case "sheet": nav.sheet = ["group": .newGroup, "job": .newJob(nav.chat), "rename": nav.chat.map { .rename($0) }, "look": nav.chat.map { .look($0) }][v] ?? nil

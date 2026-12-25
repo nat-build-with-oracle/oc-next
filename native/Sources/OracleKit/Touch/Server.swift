@@ -77,6 +77,8 @@ public struct Server: Equatable, Sendable {
   public private(set) var problem: Problem?
   @ObservationIgnored private var asking: Task<Void, Never>?
   public init() {}
+  /// purrbot there wants to be paired once more
+  init(again s: Server?) { if let s { words = s.address.absoluteString; problem = .notPaired } }
   public var canTry: Bool { !isBusy && !words.trimmingCharacters(in: .whitespaces).isEmpty }
   /// said: what a camera read; nil = the text field
   public func connect(_ said: String? = nil) {

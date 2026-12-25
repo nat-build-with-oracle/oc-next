@@ -29,6 +29,8 @@ import UIKit
   @ObservationIgnored private let arguments: [String]
   @ObservationIgnored private var isLaunched = false
   @ObservationIgnored private var left: Date?
+  /// drawn for a picture, on made-up data: it does not mind being in front or behind
+  private var isPicture: Bool { isStage && server == nil }
   @ObservationIgnored private var finishing = UIBackgroundTaskIdentifier.invalid
 
   /// call it first, in the App's init
@@ -80,6 +82,7 @@ import UIKit
   // ── whom to talk to ──
   public func connect(_ s: Server) {
     if !isStage { s.save() }
+    refused = nil
     server = s
     isDemo = false
     demo = nil
@@ -93,9 +96,14 @@ import UIKit
     demo = d
     swap(s, remembers: false)
   }
+  /// purrbot no longer takes this device's key (`purrbot pair --new` on the computer): back to the first screen, which
+  /// already has the address and says what to do. What was written and waits stays kept for that computer.
+  public func pairAgain() { refused = server; leave() }
+  /// the computer that wants to be paired again
+  @ObservationIgnored private(set) var refused: Server?
   /// away from this computer (or the demo), back to the first screen
   public func leave() {
-    if server != nil { Server.forget() }
+    if server != nil, !isStage { Server.forget() }
     server = nil
     isDemo = false
     demo = nil
@@ -128,16 +136,16 @@ import UIKit
   }
   func cameToFront() {
     store.isFront = true
-    guard !isStage, isOpen, let since = left else { return }
+    guard !isPicture, isOpen, let since = left else { return }
     left = nil
     // iOS lets a line sleep and then die without a word: after a moment away a new one is quicker than finding out
     if since.timeIntervalSinceNow < -5 || !store.connection.isOnline { store.comeBack() }
   }
-  func wentAway() { if !isStage { store.isFront = false } }
+  func wentAway() { if !isPicture { store.isFront = false } }
   /// in the background iOS gives about half a minute: an answer that ends in it is still told. After that purrbot goes on
   /// alone and the app reads what it missed when it is opened again.
   func isBehind() {
-    guard !isStage else { return }
+    guard !isPicture else { return }
     left = .now
     guard isOpen, !store.working.isEmpty, finishing == .invalid else { return }
     finishing = UIApplication.shared.beginBackgroundTask { [weak self] in MainActor.assumeIsolated { self?.finished() } }

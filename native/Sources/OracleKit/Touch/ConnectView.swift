@@ -29,7 +29,7 @@ public struct ConnectStyle {
 struct ConnectView: View {
   let style: ConnectStyle
   init(_ style: ConnectStyle) { self.style = style }
-  @State private var link = Connector()
+  @State private var link = Connector(again: Boot.shared.refused)
   @State private var scans = false
   @State private var showsHow = false
   @FocusState private var typing: Bool

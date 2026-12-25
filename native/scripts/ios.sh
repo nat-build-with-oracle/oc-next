@@ -7,6 +7,8 @@
 #        --side landscapeLeft   --fold 180 (iPhone Duo: 0 closed, 180 flat)   --size accessibility-large (the reader's text)
 #        Without these it is upright, closed and at the usual text size, whatever the last picture was
 #   scripts/ios.sh walk LOOK DEVICE [TEST]           taps through the app like a person, pictures into out/walk
+#   scripts/ios.sh tap LOOK DEVICE "STEPS" [ARGUMENTS]   taps, types, swipes, turns, folds and looks as you say (ios/Walk/Taps.swift)
+#        e.g. tap maus "iPhone 18 Pro" "tap=needs;see=/tmp/needs.png;audit" --scene home --lang en
 #   scripts/ios.sh fold DEVICE DEGREES
 # DEVICE: a simulator's name or its id. It is started when it sleeps. One command at a time works on a device; the others wait.
 set -euo pipefail
@@ -108,5 +110,12 @@ case "$what" in
     walk "$look" "$only" "TEST_RUNNER_LOOK=$look" "TEST_RUNNER_PICTURES=$PWD/out/walk" && ok=0 || ok=$?
     grep -E "^Test Case .*(passed|failed)|error: -\\[" "$data/$look-$id-walk.log" | sed 's/^.*error: /  /' | sort -u || true
     exit $ok ;;
-  *) sed -n '2,14p' "$0"; exit 2 ;;
+  tap)
+    look="$1"; take "$2"; steps="$3"; shift 3
+    # it may turn and fold the device itself: what is written down is no longer known
+    install "$look"; size large; now side ""; now fold ""
+    walk "$look" Walk/Taps "TEST_RUNNER_LOOK=$look" "TEST_RUNNER_STEPS=$steps" "TEST_RUNNER_ARGUMENTS=${*:---demo}" && ok=0 || ok=$?
+    grep -aE "^TAPS |error: -\\[" "$data/$look-$id-walk.log" | sed 's/^TAPS //; s/^.*error: /  /'
+    exit $ok ;;
+  *) sed -n '2,16p' "$0"; exit 2 ;;
 esac
