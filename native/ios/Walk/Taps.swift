@@ -39,8 +39,10 @@ final class Taps: XCTestCase {
     }
     guard let e = find(name) else { return say("NOT FOUND \(name)") }
     guard e.isHittable else { return say("COVERED \(name) \(e.frame)") }
+    // read before the tap: a button that closes its sheet is gone after it, and asking it then ends the test
+    let words = e.label.prefix(60), kind = e.elementType.rawValue
     switch how { case "hold": e.press(forDuration: 1.1); case "twice": e.doubleTap(); default: e.tap() }
-    say("\(how) \(name) (\(e.elementType.rawValue)) \"\(e.exists ? e.label.prefix(60) : "")\"")
+    say("\(how) \(name) (\(kind)) \"\(words)\"")
   }
   @MainActor private func key(_ v: String) {
     var parts = v.split(separator: "+").map { $0.lowercased() }
@@ -108,9 +110,10 @@ final class Taps: XCTestCase {
       case "wait": try await Task.sleep(for: .seconds(Double(v) ?? 1))
       case "see":
         try await Task.sleep(for: .seconds(0.5))
-        let lit = XCUIScreen.screens.map { $0.screenshot().pngRepresentation }.max { $0.count < $1.count }
+        // an iPhone Duo has two displays and `main` is the lit one; asking the dark one for a picture ends the test
+        let picture = XCUIScreen.main.screenshot().pngRepresentation
         try? FileManager.default.createDirectory(at: URL(fileURLWithPath: v).deletingLastPathComponent(), withIntermediateDirectories: true)
-        try? lit?.write(to: URL(fileURLWithPath: v))
+        try? picture.write(to: URL(fileURLWithPath: v))
         say("SEE \(v)")
       case "tree": try? app.debugDescription.write(toFile: v, atomically: true, encoding: .utf8); say("TREE \(v)")
       case "audit": audit(v)

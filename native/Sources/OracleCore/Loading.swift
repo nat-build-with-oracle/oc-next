@@ -16,6 +16,7 @@ extension OracleStore {
       // messages that were on their way at the last quit: look now whether they arrived, not when their chat is opened
       for c in conversations.values where !c.pending.isEmpty { Task { await sync(c.id) } }
     }
+    keepLists()
     // the model list may take Claude Code many seconds: nothing waits for it
     guard models.isEmpty, !askingModels else { return }
     askingModels = true
@@ -23,6 +24,14 @@ extension OracleStore {
       if let m = try? await api.models() { models = m.map { ModelChoice(id: $0.value, name: $0.displayName ?? $0.value, about: $0.description) } }
       askingModels = false
     }
+  }
+
+  /// the lists as they are now, for the next start
+  private func keepLists() {
+    guard !hasOwnList else { return }
+    let used = Set(chats.values.filter { $0.kind != .session }.compactMap(\.session))
+    let groups = rooms.map { r in var r = r; r.last = r.last ?? r.messages?.last; r.messages = nil; return r }
+    files.save(Known(sessions: sessions.values.filter { used.contains($0.sessionId) }.sorted { $0.sessionId < $1.sessionId }, teams: teamRows, rooms: groups, looks: looks))
   }
 
   func loadSessions() async {
@@ -116,6 +125,7 @@ extension OracleStore {
       out.append(t)
     }
     teamRows = out
+    meet(Array(sessions.values))
     rebuild()
     // the bots' sessions are known only now
     readLasts()
@@ -142,8 +152,8 @@ extension OracleStore {
     sessions[s]?.lastModified = Date.now.timeIntervalSince1970 * 1000
     if let c = conversations.values.first(where: { chats[$0.id]?.session == s }) { if running[c.id] == nil { Task { await sync(c.id) } }; return }
     guard chats.values.contains(where: { $0.session == s && $0.kind != .session }) else { return }
-    // a chat nobody looks at: its last line, not more often than every 20 s
-    let wait = max(0, 20 - Date.now.timeIntervalSince(lastRead[s] ?? .distantPast))
+    // a chat nobody looks at: its last line, not more often than every 20 s, and seldom when it takes purrbot long to read
+    let wait = max(0, max(20, 15 * (cost[s] ?? 0)) - Date.now.timeIntervalSince(lastRead[s] ?? .distantPast))
     guard reading.insert(s).inserted else { return }
     Task { try? await Task.sleep(for: .seconds(wait)); reading.remove(s); await readLast(s) }
   }
@@ -151,6 +161,7 @@ extension OracleStore {
     lastRead[s] = .now
     let modified = sessions[s]?.lastModified ?? 0
     guard let got = try? await api.transcript(s, etag: nil) else { return }
+    cost[s] = Date.now.timeIntervalSince(lastRead[s] ?? .now)
     let messages = await Task.detached(priority: .utility) { Transcript.messages(got.messages) }.value
     learn(s, messages, modified)
   }

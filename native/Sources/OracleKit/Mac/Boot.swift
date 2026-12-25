@@ -32,6 +32,7 @@ import SwiftUI
     arguments = args
     let scene = args.firstIndex(of: "--scene").flatMap { $0 + 1 < args.count ? args[$0 + 1] : nil }
     isStage = scene != nil || args.contains("--do")
+    if isStage || args.contains("--demo") { LastWords.listen() }
     if (isStage || args.contains("--demo")) && !args.contains("--live") {
       let d = DemoPurr(Stage.options(scene))
       let f = Files(app: app, folder: d.folder)

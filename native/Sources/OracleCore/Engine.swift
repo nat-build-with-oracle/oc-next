@@ -42,7 +42,13 @@ extension OracleStore {
     let c = conversation(id)
     if c.syncing { c.again = true; return }
     c.syncing = true
-    repeat { c.again = false; await read(id, c) } while c.again
+    repeat {
+      c.again = false
+      let start = Date.now
+      await read(id, c)
+      // an agent writes on while it is read, and some transcripts take purrbot seconds: then it rests three times as long
+      if c.again { try? await Task.sleep(for: .seconds(min(20, 3 * Date.now.timeIntervalSince(start)))) }
+    } while c.again
     c.syncing = false
   }
   private func read(_ id: ChatID, _ c: Conversation) async {
@@ -130,14 +136,15 @@ extension OracleStore {
   }
 
   // ── cards ──
-  public func answer(_ ask: Ask, in id: ChatID, _ a: AskAnswer) {
-    guard let ses = chats[id]?.session else { return }
+  /// the task ends when purrbot has the answer (or it did not get through, and the card is back)
+  @discardableResult public func answer(_ ask: Ask, in id: ChatID, _ a: AskAnswer) -> Task<Void, Never>? {
+    guard let ses = chats[id]?.session else { return nil }
     answered.insert(ask.id)
     asks[ses]?.removeAll { $0.id == ask.id }
     if menus[ses]?.id == ask.id { menus[ses] = nil }
     onAskGone?(ask.id)
     rebuild()
-    Task {
+    return Task {
       do {
         switch a {
         case .allow: try await api.approve(ask.id, allow: true, always: false, reason: nil)

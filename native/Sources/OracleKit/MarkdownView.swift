@@ -16,6 +16,8 @@ public struct MarkdownStyle {
   public var grid = Color.primary.opacity(0.14)
   public var headFill = Color.primary.opacity(0.04)
   public var codeSize: CGFloat = 13
+  /// false: a look without colours. Code then reads by weight, with quieter comments
+  public var codeColours = true
   public var codeRadius: CGFloat = 8
   public var tableRadius: CGFloat = 8
   /// h1, h2, h3 and below
@@ -125,15 +127,23 @@ struct Sideways<C: View>: View {
 struct CodeBox: View {
   let code: String, lang: String?, style: MarkdownStyle
   @State private var copied = false
+  #if os(iOS)
+  /// a finger needs 44 points: the first line of code moves up into the empty part of them
+  private static let head: CGFloat = 44, pulled: CGFloat = -6
+  private var small: CGFloat { style.codeSize }
+  #else
+  private static let head: CGFloat = 30, pulled: CGFloat = 0
+  private var small: CGFloat { 12 }
+  #endif
   var body: some View {
     VStack(alignment: .leading, spacing: 0) {
       HStack {
-        Text(lang ?? L("โค้ด", "code")).font(.system(size: 12, weight: .medium)).foregroundStyle(style.second)
+        Text(lang ?? L("โค้ด", "code")).font(.system(size: small, weight: .medium)).foregroundStyle(style.second)
         Spacer(minLength: 12)
         Button { Clip.copy(code); copied = true; Task { try? await Task.sleep(for: .seconds(1.4)); copied = false } } label: {
-          Label(copied ? L("คัดลอกแล้ว", "Copied") : L("คัดลอก", "Copy"), systemImage: copied ? "checkmark" : "doc.on.doc").font(.system(size: 12)).foregroundStyle(style.second).padding(.horizontal, 6).frame(height: 28).contentShape(Rectangle())
+          Label(copied ? L("คัดลอกแล้ว", "Copied") : L("คัดลอก", "Copy"), systemImage: copied ? "checkmark" : "doc.on.doc").font(.system(size: small)).foregroundStyle(style.second).padding(.horizontal, 6).frame(minWidth: 44, minHeight: Self.head - 2).contentShape(Rectangle())
         }.buttonStyle(.plain).hand().help(L("คัดลอกโค้ด", "Copy code"))
-      }.padding(.leading, 12).padding(.trailing, 6).frame(height: 30)
+      }.padding(.leading, 12).padding(.trailing, 6).frame(minHeight: Self.head).padding(.bottom, Self.pulled)
       Sideways {
         Text(coloured).font(.system(size: style.codeSize, design: .monospaced)).lineBox(code.isThai ? style.codeSize + 9 : style.codeSize + 6, size: style.codeSize)
           .picksText().fixedSize().padding(.horizontal, 12).padding(.bottom, 12)
@@ -146,6 +156,11 @@ struct CodeBox: View {
     a.foregroundColor = style.codeText
     for (r, k) in CodeColour.spans(code, lang) {
       guard let ar = Range(r, in: a) else { continue }
+      guard style.codeColours else {
+        if k == .comment { a[ar].foregroundColor = style.second }
+        if k == .word { a[ar].font = .system(size: style.codeSize, weight: .semibold, design: .monospaced) }
+        continue
+      }
       switch k {
       case .comment: a[ar].foregroundColor = style.second
       case .string: a[ar].foregroundColor = Color(light: "#0B6B3A", dark: "#7FD39B")

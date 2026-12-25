@@ -43,6 +43,8 @@ import Observation
   @ObservationIgnored var doing: [String: Doing] = [:]
   @ObservationIgnored var since: [String: Date] = [:]
   @ObservationIgnored var lastRead: [String: Date] = [:]
+  /// how many seconds it took to read a session's transcript
+  @ObservationIgnored var cost: [String: Double] = [:]
   @ObservationIgnored var reading: Set<String> = []
   @ObservationIgnored private var loop: [Task<Void, Never>] = []
   @ObservationIgnored private var rebuilding = false
@@ -65,6 +67,11 @@ import Observation
     self.contacts = list
     lasts = files.lasts()
     oldTopics = files.oldTopics()
+    if !hasOwnList, let k = files.known() {
+      sessions = Dictionary(k.sessions.map { ($0.sessionId, $0) }, uniquingKeysWith: { a, _ in a })
+      (teamRows, rooms, looks) = (k.teams, k.rooms, k.looks)
+      self.contacts = people(k.sessions)
+    }
     let l = files.local()
     for (id, q) in l.queue where !q.isEmpty { conversation(id).queue = q }
     for (id, d) in l.drafts where !d.isEmpty { conversation(id).draft = d }
@@ -92,7 +99,8 @@ import Observation
   public var unread: [Chat] { chats.values.filter { $0.unread && !$0.muted }.sorted(by: Self.newest) }
   /// oracles, topics and groups by last activity: one list of everything a person talks to
   public var recent: [Chat] { chats.values.filter { [.oracle, .topic, .group].contains($0.kind) || ($0.kind == .bot && $0.last != nil) }.sorted(by: Self.newest) }
-  public func chat(_ id: ChatID) -> Chat? { chats[id] }
+  /// by its id, or by its name in a team ("b:<team>/<bot>")
+  public func chat(_ id: ChatID) -> Chat? { chats[id] ?? alias[id].flatMap { chats[$0] } }
   public func bots(of team: String) -> [Chat] { teams.first { $0.id == team }?.bots.compactMap { chats[$0] } ?? [] }
   public func jobs(of bot: ChatID) -> [Job] { jobs.filter { $0.bot == bot } }
   /// for the command palette: every chat whose name, work or last words match, best first

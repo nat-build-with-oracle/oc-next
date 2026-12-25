@@ -18,7 +18,6 @@ import SwiftUI
   static func run(_ boot: Boot, _ script: String) async {
     setvbuf(stdout, nil, _IOLBF, 0)
     watchdog(Double(boot.argument("limit") ?? "") ?? 40)
-    let nav = boot.nav, store = boot.store
     for _ in 0..<80 where window == nil { try? await Task.sleep(for: .seconds(0.1)) }
     guard let w = window else { print("STAGE no window"); exit(2) }
     try? await Task.sleep(for: .seconds(0.2))

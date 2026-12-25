@@ -25,7 +25,7 @@ own network. Nothing runs on the phone.
   `.form(Sheet)` (new group, new task, rename, look), `.palette`, `.page(.tasks/.new/.settings)`, `.panel(.details/.needs)`.
   Open them the same way as on the Mac (`nav.page = .tasks`, `nav.toggle(.details)`, `nav.sheet = .rename(id)`,
   `nav.palette = true`); close with `nav.closeLayers()`, or `nav.closeForm()` to go back from a form. A look that gives a page
-  its own tab names it in `nav.ownPages`. Never add a second `.sheet` beside it, except from inside that sheet's content or
+  or a panel its own tab names it in `nav.ownPages` or `nav.ownPanels`. Never add a second `.sheet` beside it, except from inside that sheet's content or
   for the reader below: two at once and iOS shows none.
 - `ChatScroll` keeps the end in sight while an answer grows, holds the place while one reads further up, and goes under the bars.
   `nav.scroller.atBottom`, `.below`, `.jump()`. Put the text field into `.safeAreaInset(edge: .bottom)` (or `.safeAreaBar`): the

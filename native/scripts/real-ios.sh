@@ -7,14 +7,20 @@
 set -uo pipefail
 cd "$(dirname "$0")/.."
 look="${1:?maus|grok|open}"; device="${2:?a simulator}"
-case "$look" in maus) n=0 ;; grok) n=1 ;; open) n=2 ;; *) echo "maus, grok or open" >&2; exit 2 ;; esac
-# a phone lists the folders one worked in, but not throw-away ones: so this box is not under /tmp
-export BOX="${BOX:-$HOME/.cache/oc-next-real-$look}" PORT="${PORT:-$((4980 + n))}"
-door=$((PORT + 10)); url="http://127.0.0.1:$PORT"; app="com.buildwithoracle.ocnext.$look"
+case "$look" in maus | grok | open) ;; *) echo "maus, grok or open" >&2; exit 2 ;; esac
+# Every run starts from nothing: a box and an address of its own (the app keeps what it knows per address). A phone lists
+# the folders one worked in, but not throw-away ones: so the box is not under /tmp. It stays, for its logs.
+export BOX="$HOME/.cache/oc-next-real/$look-$(date +%m%d-%H%M%S)" PORT
+free() { local p; while :; do p=$((20000 + RANDOM % 20000)); lsof -nP -iTCP:$p -sTCP:LISTEN > /dev/null 2>&1 || { echo "$p"; return; }; done; }
+PORT="$(free)"; door="$(free)"
+# the fake engine answers once and ends: no process to keep warm (simctl hands this on to the app as OC_NEXT_ENGINE)
+export SIMCTL_CHILD_OC_NEXT_ENGINE=cli
+url="http://127.0.0.1:$PORT"; app="com.buildwithoracle.ocnext.$look"
 up() { curl -s -o /dev/null --max-time 2 "$url/api/workspaces"; }
-serve() { HERDR=stub nohup bun scripts/real/run.ts > "$BOX.log" 2>&1 & for _ in $(seq 1 120); do up && return 0; sleep 0.5; done; echo "the test purrbot did not start, see $BOX.log"; exit 2; }
-mkdir -p "$BOX"; up || serve
-curl -s -o /dev/null --max-time 2 "http://127.0.0.1:$door/" || { nohup bun scripts/real/front.ts "$door" "$PORT" > "$BOX-door.log" 2>&1 & }
+serve() { HERDR=stub nohup bun scripts/real/run.ts > "$BOX/run.log" 2>&1 & for _ in $(seq 1 120); do up && return 0; sleep 0.5; done; echo "the test purrbot did not start, see $BOX/run.log"; exit 2; }
+mkdir -p "$BOX"; serve
+nohup bun scripts/real/front.ts "$door" "$PORT" > "$BOX/door.log" 2>&1 & front=$!
+trap 'kill "$front" "$(cat "$BOX/pid")" 2> /dev/null' EXIT
 python3 - "$BOX" <<'PY'
 import struct, sys, zlib
 def chunk(t, d): return struct.pack('>I', len(d)) + t + d + struct.pack('>I', zlib.crc32(t + d) & 0xffffffff)
@@ -23,16 +29,17 @@ open(sys.argv[1] + '/pic.png', 'wb').write(b'\x89PNG\r\n\x1a\n' + chunk(b'IHDR',
 open(sys.argv[1] + '/note.csv', 'w').write('at,kwh\n1,2\n')
 PY
 # work done on the computer earlier, in a folder no team has: the phone must find it by itself
-curl -sN -X POST "$url/api/turn" -H 'content-type: application/json' -d "{\"prompt\":\"งานที่ทำบนคอมเมื่อเช้า\",\"cwd\":\"$BOX/folders/argus\",\"turnId\":\"real-$RANDOM$RANDOM\",\"engine\":\"cli\"}" > /dev/null
+curl -sN -X POST "$url/api/turn" -H 'content-type: application/json' -d "{\"prompt\":\"งานที่ทำบนคอมเมื่อวาน\",\"cwd\":\"$BOX/folders/argus\",\"turnId\":\"real-$RANDOM$RANDOM\",\"engine\":\"cli\"}" > /dev/null
 scripts/ios.sh run "$look" "$device" --do "wait=0" > /dev/null || exit 2
 id="$(xcrun simctl list devices booted -j | python3 -c 'import json,sys; print(next(d["udid"] for l in json.load(sys.stdin)["devices"].values() for d in l if sys.argv[1] in (d["udid"], d["name"])))' "$device")"
 data="$(xcrun simctl get_app_container "$id" "$app" data)/Library/Application Support/oc-next/127.0.0.1-$PORT"
 exec 9> ".build-ios/$id.lock"; lockf -s -t 1200 9 || exit 2
-fails=0; s="b:demo-team/solis"
+fails=0; s=solis
 # opens the app, does the steps, and ends at the app's own word that they are done
-run() { # steps, address
-  xcrun simctl launch --console-pty --terminate-running-process "$id" "$app" --server "${2:-$url}" --do "until=listed;$1" 2>&1 | while IFS= read -r l; do l="${l%$'\r'}"; echo "$l"; [ "$l" = "STAGE done" ] && { xcrun simctl terminate "$id" "$app" > /dev/null 2>&1; break; }; done
+begin() { # steps, address
+  xcrun simctl launch --console-pty --terminate-running-process "$id" "$app" --server "${2:-$url}" --do "$1" 2>&1 | while IFS= read -r l; do l="${l%$'\r'}"; echo "$l"; [ "$l" = "STAGE done" ] && { xcrun simctl terminate "$id" "$app" > /dev/null 2>&1; break; }; done
 }
+run() { begin "until=listed;$1" "${2:-}"; }
 # until a file has these words, two minutes at most
 sees() { for _ in $(seq 1 400); do grep -qrs -- "$2" "$1" && return 0; sleep 0.3; done; echo "FAIL  waited in vain for: $2"; fails=$((fails + 1)); }
 check() {
@@ -43,20 +50,24 @@ answer='oracle sent .*steps=\[think/ok tool:Read/ok[^]]*\] ได้ยินแ
 
 # a phone does not come from this computer: it needs the key of `purrbot pair`
 key="$(tr -d '\n' < "$BOX/config/pair-token" 2>/dev/null)"; [ -n "$key" ] || { curl -s -o /dev/null "http://127.0.0.1:$door/api/info"; key="$(tr -d '\n' < "$BOX/config/pair-token")"; }
-o="$(xcrun simctl launch --console-pty --terminate-running-process "$id" "$app" --server "http://127.0.0.1:$door" --do "until=unpaired;list;note=refused" 2>&1 | while IFS= read -r l; do echo "${l%$'\r'}"; [[ "$l" == "STAGE done"* ]] && { xcrun simctl terminate "$id" "$app" > /dev/null 2>&1; break; }; done)"
+o="$(begin "until=unpaired;list;note=refused" "http://127.0.0.1:$door")"
 check "a phone without the key sees nothing, and is told why" "$o" 'NOTE refused' 'ROW|in vain'
 o="$(run "open=argus;until=answered;say=จากมือถือที่จับคู่แล้ว;until=answered;dump" "http://127.0.0.1:$door/?pair=$key")"
 check "with the link of 'purrbot pair' it is let in" "$o" "$answer: \*\*จากมือถือที่จับคู่แล้ว"
 
 o="$(run "list;open=argus;until=answered;dump")"
-check "the phone lists the team and the folder worked in on the computer" "$o" 'ROW argus '
-check "and shows what was said there" "$o" 'me sent .* งานที่ทำบนคอมเมื่อเช้า'
+check "the phone lists the folder worked in on the computer" "$o" 'ROW argus\.[a-z0-9]+ \[oracle\]'
+check "and the team, each of its bots once" "$(grep -c 'ROW .* \[bot\]' <<< "$o")" '^3$'
+check "and shows what was said there" "$o" 'me sent .* งานที่ทำบนคอมเมื่อวาน'
 o="$(run "open=argus;until=answered;say=ต่อจากมือถือ;until=answered;dump")"
 check "it goes on in the same conversation" "$o" "$answer: \*\*ต่อจากมือถือ"
-check "with everything that was said before" "$o" 'me sent .* งานที่ทำบนคอมเมื่อเช้า'
-o="$(run "open=$s;say=ช่วย push ให้หน่อย;until=ask;dump;allow;until=answered;dump")"
+check "with everything that was said before" "$o" 'me sent .* งานที่ทำบนคอมเมื่อวาน'
+# purrbot marks a bot's new session as the bot's only when its first turn has ended; the chat must not change meanwhile
+o="$(run "open=$s;say=ช่วย push ให้หน่อย;until=ask;wait=2;list;dump;allow;until=answered;dump")"
+check "a team's bot stays the same chat during its first answer" "$(grep -E '^(ROW|DUMP) solis' <<< "$o" | awk '{ print $2 }' | sort -u | grep -c .) $(grep -c 'ROW solis.* \[bot\]' <<< "$o")" '^1 1$'
 check "a command that needs a yes shows its card" "$o" 'PART main git push origin main'
 check "allowing it lets it go on" "$o" 'tool:Bash/ok'
+sid="$(grep -oE 'DUMP solis\.[a-z0-9]+' <<< "$o" | head -1 | cut -c6-)"
 o="$(run "open=$s;until=answered;say=push อีกรอบ;until=ask;deny=ยังไม่พร้อม;until=answered;dump")"
 check "a no stops that command and the oracle says so" "$o" 'tool:Bash/failed'
 o="$(run "open=$s;until=answered;say=แอบเขียนไฟล์;until=ask;dump;deny=;until=answered")"
@@ -80,7 +91,7 @@ check "and the message went out once" "$(grep -c 'me sent .* slow ตอบต�
 run "open=$s;until=answered;say=slow ปิดแอปกลางคัน;until=words" > /dev/null
 o="$(run "open=$s;until=here=ปิดแอปกลางคัน;wait=3;dump;stop;until=answered")"
 check "closed in the middle of an answer: the message is not sent a second time" "$(grep -c 'me sent .* slow ปิดแอปกลางคัน' <<< "$o") time $(grep -c 'QUEUED' <<< "$o") waiting" '^1 time 0 waiting$'
-python3 - "$data/local-$look.json" "$s" <<'PY'
+python3 - "$data/local-$look.json" "$sid" <<'PY'
 import json, sys, time
 try: d = json.load(open(sys.argv[1]))
 except OSError: d = {"queue": {}, "drafts": {}}
@@ -94,5 +105,7 @@ sees "$BOX/offline.txt" "NOTE ready"; kill "$(cat "$BOX/pid")"; sees "$BOX/offli
 o="$(cat "$BOX/offline.txt")"
 check "the server goes away: the app says so and keeps the message" "$o" 'QUEUED พิมพ์ตอนเซิร์ฟเวอร์ดับ'
 check "the server comes back: the message is answered" "$o" "$answer: \*\*พิมพ์ตอนเซิร์ฟเวอร์ดับ"
+kill "$(cat "$BOX/pid")"; o="$(begin "until=offline;list")"
+check "opened while the computer is away: the list is there as it was" "$(grep -cE '^ROW (argus|solis|alpha|beta)\.' <<< "$o")" '^4$'
 echo "$fails failed · app state in $data · server log $BOX/server.log"
 exit "$fails"

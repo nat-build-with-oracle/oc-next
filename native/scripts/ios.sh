@@ -9,7 +9,7 @@
 #   scripts/ios.sh walk LOOK DEVICE [TEST]           taps through the app like a person, pictures into out/walk
 #   scripts/ios.sh tap LOOK DEVICE "STEPS" [ARGUMENTS]   taps, types, swipes, turns, folds and looks as you say (ios/Walk/Taps.swift)
 #        e.g. tap maus "iPhone 18 Pro" "tap=needs;see=/tmp/needs.png;audit" --scene home --lang en
-#   scripts/ios.sh fold DEVICE DEGREES
+#   scripts/ios.sh fold DEVICE DEGREES [SIDE]
 # DEVICE: a simulator's name or its id. It is started when it sleeps. One command at a time works on a device; the others wait.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -38,11 +38,12 @@ take() {
   exec 9> "$data/$id.lock"; lockf -s -t 1200 9 || { echo "$1 is busy for 20 minutes" >&2; exit 2; }
   xcrun simctl bootstatus "$id" -b > /dev/null
 }
-# installed again only when it was built again
+# installed again only when the one on the device is not the one built last (another checkout may have put its own there)
 install() {
-  local a mark; a="$(app "$1")"; mark="$data/installed-$1-$id"
+  local a b on f; a="$(app "$1")"; b="Oracle$(title "$1").debug.dylib"
   [ -d "$a" ] || { echo "build it first: scripts/ios.sh build $1" >&2; exit 2; }
-  if [ ! -f "$mark" ] || [ "$a/Oracle$(title "$1").debug.dylib" -nt "$mark" ] || [ "$a/Info.plist" -nt "$mark" ]; then xcrun simctl install "$id" "$a"; touch "$mark"; fi
+  on="$(xcrun simctl get_app_container "$id" "$(bundle "$1")" app 2>/dev/null || true)"
+  for f in "$b" Info.plist; do [ -n "$on" ] && cmp -s "$a/$f" "$on/$f" || { xcrun simctl install "$id" "$a"; return; }; done
 }
 # the walk is built once and does not hold the apps: it opens the one that is installed
 walk() { # look, which test, more settings for it
@@ -53,20 +54,28 @@ walk() { # look, which test, more settings for it
   cp "$from" "$run"
   # Xcode writes the app's path without ".app"
   plutil -replace Walk.UITargetAppPath -string "$(app "$1")" "$run"
+  # and the file also names the app the walk was built with: Xcode would put that one over the one installed here
+  plutil -remove Walk.DependentProductPaths.0 "$run"; plutil -insert Walk.DependentProductPaths.0 -string "$(app "$1")" "$run"
   env "${@:3}" xcodebuild -xctestrun "$run" -destination "id=$id" -only-testing:"$2" test-without-building > "$data/$1-$id-walk.log" 2>&1 || ok=$?
   return $ok
+}
+# what the app said when it died in a run whose output nobody sees (LastWords.swift)
+words() {
+  local f; f="$(xcrun simctl get_app_container "$id" "$(bundle "$1")" data 2>/dev/null || true)/tmp/last-words.txt"
+  [ ! -s "$f" ] || { cat "$f"; mv "$f" "$data/$1-$id-last-words.txt"; }
 }
 # what a device was set to last is written down, so nothing is done twice
 is() { [ "$(cat "$data/$id.$1" 2>/dev/null)" = "$2" ]; }
 now() { echo "$2" > "$data/$id.$1"; }
-fold() {
-  [ "$kind" = duo ] || return 0
-  is fold "$1" && return 0
-  local l any=""; for l in maus grok open; do [ -d "$(app $l)" ] && any=$l; done
-  walk "${any:?build an app first}" Walk/Fold "TEST_RUNNER_DEGREES=$1" || { grep -hE 'error|failed' "$data/$any-$id-walk.log" | head -5 >&2; echo "it does not fold" >&2; exit 1; }
-  now fold "$1"
+# how it is held and, on an iPhone Duo, how far it is open. A Duo is only moved by a UI test, the others by devicectl
+pose() { # degrees, side
+  if [ "$kind" = duo ]; then
+    is fold "$1" && is side "$2" && return 0
+    local l any=""; for l in maus grok open; do [ -d "$(app $l)" ] && any=$l; done
+    walk "${any:?build an app first}" Walk/Fold "TEST_RUNNER_DEGREES=$1" "TEST_RUNNER_SIDE=$2" || { grep -hE 'error|failed' "$data/$any-$id-walk.log" | head -5 >&2; echo "it does not fold" >&2; exit 1; }
+    now fold "$1"; now side "$2"
+  else is side "$2" || { xcrun devicectl device orientation set --device "$id" "$2" > /dev/null 2>&1 && now side "$2"; }; fi
 }
-turn() { is side "$1" || { xcrun devicectl device orientation set --device "$id" "$1" > /dev/null 2>&1 && now side "$1"; }; }
 size() { is size "$1" || { xcrun simctl ui "$id" content_size "$1" && now size "$1"; }; }
 picture() { # an iPhone Duo has two screens and the dark one gives a black picture: the larger file is the lit one
   local to="$1" n
@@ -94,28 +103,35 @@ case "$what" in
     more=(); steps=""; fold=0; side=portrait; size=large
     while [ $# -gt 0 ]; do case "$1" in --do) steps="$2"; shift 2 ;; --fold) fold="$2"; shift 2 ;; --side) side="$2"; shift 2 ;; --size) size="$2"; shift 2 ;; *) more+=("$1"); shift ;; esac; done
     case "$out" in /*) ;; *) out="$PWD/$out" ;; esac
-    install "$look"; fold "$fold"; turn "$side"; size "$size"
-    xcrun simctl launch --console-pty --terminate-running-process "$id" "$(bundle "$look")" --scene "$scene" ${more[@]+"${more[@]}"} --do "${steps:+$steps;}shot=$out" 2>&1 | while IFS= read -r line; do
-      line="${line%$'\r'}"
-      case "$line" in
-        "SHOT "*) to="${line#SHOT }"; mkdir -p "$(dirname "$to")"; picture "$to" ;;
-        "STAGE done") xcrun simctl terminate "$id" "$(bundle "$look")" > /dev/null 2>&1 || true ;;
-        STAGE*|DUMP*|NAV*|SCROLL*|"  "*|*atal\ error*) echo "$line" ;;
-      esac
-    done ;;
-  fold) take "$1"; now fold ""; fold "$2"; echo "folded to $2" ;;
+    install "$look"; pose "$fold" "$side"; size "$size"
+    xcrun simctl launch --console-pty --terminate-running-process "$id" "$(bundle "$look")" --scene "$scene" ${more[@]+"${more[@]}"} --do "${steps:+$steps;}shot=$out" 2>&1 | {
+      end="" last=""
+      while IFS= read -r line; do
+        line="${line%$'\r'}"; last="$line"
+        case "$line" in
+          "SHOT "*) to="${line#SHOT }"; mkdir -p "$(dirname "$to")"; picture "$to" ;;
+          "STAGE done") end=done; xcrun simctl terminate "$id" "$(bundle "$look")" > /dev/null 2>&1 || true ;;
+          "STAGE crashed"*) end=crashed; echo "$line" ;;
+          STAGE*|DUMP*|NAV*|SCROLL*|"  "*|*atal\ error*) echo "$line" ;;
+          *) [ "$end" != crashed ] || echo "  $line" ;;
+        esac
+      done
+      [ -n "$end" ] || echo "the app ended before its steps were done: $last" >&2
+      [ "$end" = done ]
+    } ;;
+  fold) take "$1"; now fold ""; pose "$2" "${3:-portrait}"; echo "folded to $2" ;;
   walk)
     look="$1"; take "$2"; only="Walk/Walk${3:+/$3}"
     install "$look"; size large; now side ""; mkdir -p out/walk
     walk "$look" "$only" "TEST_RUNNER_LOOK=$look" "TEST_RUNNER_PICTURES=$PWD/out/walk" && ok=0 || ok=$?
     grep -E "^Test Case .*(passed|failed)|error: -\\[" "$data/$look-$id-walk.log" | sed 's/^.*error: /  /' | sort -u || true
-    exit $ok ;;
+    words "$look"; exit $ok ;;
   tap)
     look="$1"; take "$2"; steps="$3"; shift 3
     # it may turn and fold the device itself: what is written down is no longer known
     install "$look"; size large; now side ""; now fold ""
     walk "$look" Walk/Taps "TEST_RUNNER_LOOK=$look" "TEST_RUNNER_STEPS=$steps" "TEST_RUNNER_ARGUMENTS=${*:---demo}" && ok=0 || ok=$?
-    grep -aE "^TAPS |error: -\\[" "$data/$look-$id-walk.log" | sed 's/^TAPS //; s/^.*error: /  /'
-    exit $ok ;;
+    grep -aE "^TAPS |error: -\\[" "$data/$look-$id-walk.log" | sed 's/^TAPS //; s/^.*error: /  /' || true
+    words "$look"; exit $ok ;;
   *) sed -n '2,16p' "$0"; exit 2 ;;
 esac

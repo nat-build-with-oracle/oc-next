@@ -30,13 +30,18 @@ import UserNotifications
     let c = UNUserNotificationCenter.current()
     c.delegate = self
     c.requestAuthorization(options: [.alert, .sound, .badge]) { _, _ in }
-    let allow = UNNotificationAction(identifier: "allow", title: L("อนุญาต", "Allow"))
-    let deny = UNTextInputNotificationAction(identifier: "deny", title: L("ไม่อนุญาต", "Deny"), options: [.destructive], textInputButtonTitle: L("ส่ง", "Send"), textInputPlaceholder: L("เหตุผล (ไม่ใส่ก็ได้)", "Reason (optional)"))
-    let choices = (1...4).map { UNNotificationAction(identifier: "pick\($0)", title: L("ข้อ \($0)", "Choice \($0)")) }
-    c.setNotificationCategories([
-      UNNotificationCategory(identifier: "approval", actions: [allow, deny], intentIdentifiers: []),
-      UNNotificationCategory(identifier: "menu", actions: choices, intentIdentifiers: []),
-    ])
+    // an answer goes to a computer that then does something: the one who gives it has to unlock this device first. A "no" too,
+    // because its reason is read by the oracle as the person's own words
+    let own: UNNotificationActionOptions = [.authenticationRequired]
+    let allow = UNNotificationAction(identifier: "allow", title: L("อนุญาต", "Allow"), options: own)
+    let deny = UNTextInputNotificationAction(identifier: "deny", title: L("ไม่อนุญาต", "Deny"), options: [.authenticationRequired, .destructive], textInputButtonTitle: L("ส่ง", "Send"), textInputPlaceholder: L("เหตุผล (ไม่ใส่ก็ได้)", "Why (you may leave it empty)"))
+    let choices = (1...4).map { UNNotificationAction(identifier: "pick\($0)", title: L("ข้อ \($0)", "Choice \($0)"), options: own) }
+    // what a locked device shows to somebody who keeps previews hidden
+    func kind(_ id: String, _ actions: [UNNotificationAction], _ hidden: String) -> UNNotificationCategory {
+      UNNotificationCategory(identifier: id, actions: actions, intentIdentifiers: [], hiddenPreviewsBodyPlaceholder: hidden, options: [])
+    }
+    let waits = L("มีเรื่องรอคุณ", "Something waits for you")
+    c.setNotificationCategories([kind("approval", [allow, deny], waits), kind("menu", choices, waits), kind("open", [], waits), kind("answer", [], L("มีคำตอบใหม่", "A new answer"))])
     store.onNeed = { [weak self] chat, ask in self?.need(chat, ask) }
     store.onAnswer = { [weak self] chat, m in self?.answer(chat, m) }
     store.onAskGone = { UNUserNotificationCenter.current().removeDeliveredNotifications(withIdentifiers: [$0]) }
@@ -67,14 +72,15 @@ import UserNotifications
     }
     UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: id, content: n, trigger: nil))
   }
-  private func need(_ chat: Chat, _ ask: Ask) {
-    guard Prefs.shared.tellNeeds else { return }
+  private func need(_ chat: Chat, _ ask: Ask, again: Bool = false) {
+    guard Prefs.shared.tellNeeds || again else { return }
+    let first = again ? L("คำตอบของคุณยังไปไม่ถึงคอม ลองอีกครั้ง", "Your answer did not reach the computer. Try again") + "\n" : ""
     if case .menu(let q, let options) = ask.kind {
       let list = options.prefix(4).map { "\($0.id). \($0.label)" }.joined(separator: "\n")
-      post(ask.id, chat, [q, list].joined(separator: "\n"), category: options.count <= 4 && !options.contains(where: \.takesText) ? "menu" : "open", ask: ask.id)
+      post(ask.id, chat, first + [q, list].joined(separator: "\n"), category: options.count <= 4 && !options.contains(where: \.takesText) ? "menu" : "open", ask: ask.id)
     } else if case .approval(_, _, _, let whole) = ask.kind {
       // "Allow" only under a request that stands there in full; a longer one is read in the chat first
-      post(ask.id, chat, Say.ask(ask), category: whole ? "approval" : "open", ask: ask.id)
+      post(ask.id, chat, first + Say.ask(ask), category: whole ? "approval" : "open", ask: ask.id)
     }
   }
   private func answer(_ chat: Chat, _ m: Message) {
@@ -84,19 +90,33 @@ import UserNotifications
 
   public nonisolated func userNotificationCenter(_ c: UNUserNotificationCenter, willPresent n: UNNotification) async -> UNNotificationPresentationOptions { [.banner, .list, .sound] }
   public nonisolated func userNotificationCenter(_ c: UNUserNotificationCenter, didReceive r: UNNotificationResponse) async {
-    let info = r.notification.request.content.userInfo, action = r.actionIdentifier, said = (r as? UNTextInputNotificationResponse)?.userText
-    let chat = info["chat"] as? String ?? "", ask = info["ask"] as? String ?? ""
-    await MainActor.run {
-      guard let store = self.store else { return }
-      if let a = store.chat(chat)?.asks.first(where: { $0.id == ask }) {
-        if action == "allow" { return store.answer(a, in: chat, .allow) }
-        if action == "deny" { return store.answer(a, in: chat, .deny(reason: said?.isEmpty == false ? said : nil)) }
-        if action.hasPrefix("pick"), let n = Int(action.dropFirst(4)) { return store.answer(a, in: chat, .choose(n, text: nil)) }
-      }
-      #if os(macOS)
-      NSApp.activate()
-      #endif
-      self.open(chat)
+    let info = r.notification.request.content.userInfo, said = (r as? UNTextInputNotificationResponse)?.userText
+    await did(r.actionIdentifier, chat: info["chat"] as? String ?? "", ask: info["ask"] as? String ?? "", said: said)
+  }
+  /// iOS wakes the app for this, or starts it, and lets it sleep again as soon as this returns: so it returns when purrbot
+  /// has the answer
+  private func did(_ action: String, chat: ChatID, ask: String, said: String?) async {
+    for _ in 0..<50 where store == nil { try? await Task.sleep(for: .seconds(0.1)) }
+    guard let store else { return }
+    var waiting: Ask? { store.chat(chat)?.asks.first { $0.id == ask } }
+    let answer: AskAnswer? = switch action {
+    case "allow": .allow
+    case "deny": .deny(reason: said?.isEmpty == false ? said : nil)
+    default: action.hasPrefix("pick") ? Int(action.dropFirst(4)).map { .choose($0, text: nil) } : nil
     }
+    if let answer {
+      // just started: what waits is not known yet
+      for _ in 0..<150 where waiting == nil && !store.isListed { try? await Task.sleep(for: .seconds(0.1)) }
+      if let a = waiting {
+        await store.answer(a, in: chat, answer)?.value
+        // no connection: the question stands again, and is told again, with why
+        if waiting != nil, !store.isFront, let c = store.chat(chat) { need(c, a, again: true) }
+        return
+      }
+    }
+    #if os(macOS)
+    NSApp.activate()
+    #endif
+    open(chat)
   }
 }

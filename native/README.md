@@ -22,6 +22,16 @@ open "dist/Oracle Maus.app"
 
 Needs Xcode 27 and macOS 26 or later. Try one without purrbot: `"dist/Oracle Maus.app/Contents/MacOS/OracleMaus" --demo`.
 
+## iPhone, iPad and iPhone Duo
+
+```bash
+scripts/ios.sh build                                           # all three for the simulator, side by side
+scripts/ios.sh run maus "iPhone 18 Pro" --demo                 # made-up chats
+```
+
+`ios/OracleChat.xcodeproj` is the same in Xcode, and the way onto a real device (pick your team there). A device is paired once
+with the code of `purrbot pair`; each of the three apps is paired by itself and keeps its own pins, topics and drafts.
+
 ## Good to know
 
 - Messages typed while an oracle works wait in line and go out together. The line is kept on this Mac: it moves on only while
@@ -33,4 +43,5 @@ Needs Xcode 27 and macOS 26 or later. Try one without purrbot: `"dist/Oracle Mau
   stopped from here.
 
 Inside: `Sources/OracleCore` (purrbot client, sessions, queue), `Sources/OracleKit` (parts without a look),
-`Sources/Oracle{Maus,Grok,Open}` (one look each). How to build a look, take pictures and prove it: [docs/kit.md](docs/kit.md).
+`Sources/Oracle{Maus,Grok,Open}` (one look each on the Mac), `ios/{Maus,Grok,Open}` (the same for touch). How to build a look,
+take pictures and prove it: [docs/kit.md](docs/kit.md) for the Mac, [docs/ios.md](docs/ios.md) for iPhone and iPad.

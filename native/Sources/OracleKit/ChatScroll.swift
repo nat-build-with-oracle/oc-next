@@ -103,12 +103,21 @@ public struct ChatScroll<Content: View>: View {
       // when the content grows: hold the lower edge while reading the end, the upper edge while reading further up
       .defaultScrollAnchor(scroller.holdsEnd ? .bottom : .top, for: .sizeChanges)
       .onScrollGeometryChange(for: Seen.self) { g in
-        Seen(offset: g.contentOffset.y, height: g.contentSize.height, view: g.containerSize.height - Self.bars(g.contentInsets), foot: g.contentSize.height + g.contentInsets.bottom - (g.contentOffset.y + g.containerSize.height))
+        let tall = Self.tall(g)
+        return Seen(offset: g.contentOffset.y, height: g.contentSize.height, view: tall - Self.bars(g.contentInsets), foot: g.contentSize.height + g.contentInsets.bottom - (g.contentOffset.y + tall))
       } action: { old, new in scroller.saw(offset: new.offset, foot: new.foot, moved: new.height == old.height && new.view == old.view, up: new.offset < old.offset, height: new.height, view: new.view, hasOlder: hasOlder, loadOlder: loadOlder) }
       #if os(iOS)
       .onScrollPhaseChange { _, now in scroller.isHeld = now == .tracking || now == .interacting || now == .decelerating }
       .scrollDismissesKeyboard(.interactively)
       #endif
+  }
+  /// on iOS containerSize is what is left between the bars; the messages also run on behind them
+  private static func tall(_ g: ScrollGeometry) -> CGFloat {
+    #if os(iOS)
+    g.visibleRect.height
+    #else
+    g.containerSize.height
+    #endif
   }
   private static func bars(_ i: EdgeInsets) -> CGFloat {
     #if os(iOS)

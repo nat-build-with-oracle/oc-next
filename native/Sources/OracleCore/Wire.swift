@@ -96,7 +96,7 @@ public struct TurnRequest: Encodable, Sendable {
 }
 public struct TurnFile: Encodable, Sendable { public var path: String; public var mediaType: String }
 
-public struct WireSession: Decodable, Sendable {
+public struct WireSession: Codable, Sendable {
   public var sessionId: String
   public var summary: String?
   public var customTitle: String?
@@ -126,13 +126,13 @@ public struct WireHealthCheck: Decodable, Sendable { public var key: String; pub
 public struct WireHealth: Decodable, Sendable { public var level: String; public var checks: [WireHealthCheck] }
 public struct WireStatus: Decodable, Sendable { public var kind: String?; public var status: String?; public var model: String? }
 public struct WireModel: Decodable, Sendable { public var value: String; public var displayName: String?; public var description: String? }
-public struct WireBot: Decodable, Sendable { public var id: String; public var name: String; public var title: String?; public var team: String?; public var chief: Bool?; public var model: String?; public var cwd: String?; public var mainSession: String? }
-public struct WireTeam: Decodable, Sendable { public var id: String; public var name: String; public var kind: String?; public var bots: [WireBot]?; public var teams: [WireTeamBrief]? }
-public struct WireTeamBrief: Decodable, Sendable { public var name: String?; public var brief: String? }
+public struct WireBot: Codable, Sendable { public var id: String; public var name: String; public var title: String?; public var team: String?; public var chief: Bool?; public var model: String?; public var cwd: String?; public var mainSession: String? }
+public struct WireTeam: Codable, Sendable { public var id: String; public var name: String; public var kind: String?; public var bots: [WireBot]?; public var teams: [WireTeamBrief]? }
+public struct WireTeamBrief: Codable, Sendable { public var name: String?; public var brief: String? }
 /// GET /api/workspaces gives counts, not bots
 public struct WireTeamRow: Decodable, Sendable { public var id: String; public var name: String; public var kind: String?; public var bots: Int? }
-public struct WireRoomMessage: Decodable, Sendable { public var id: String; public var at: Double; public var from: String; public var name: String; public var text: String; public var error: Bool? }
-public struct WireRoom: Decodable, Sendable {
+public struct WireRoomMessage: Codable, Sendable { public var id: String; public var at: Double; public var from: String; public var name: String; public var text: String; public var error: Bool? }
+public struct WireRoom: Codable, Sendable {
   public var id: String; public var name: String; public var workspace: String; public var members: [String]
   public var sessions: [String: String]?; public var busy: String?; public var createdAt: Double
   public var messages: [WireRoomMessage]?; public var last: WireRoomMessage?
@@ -143,7 +143,7 @@ public struct WireTask: Decodable, Sendable {
   public var createdAt: Double; public var finishedAt: Double?
 }
 /// what purrbot shows for the bot of a folder
-public struct WireLook: Decodable, Sendable { public var name: String?; public var color: String?; public var iconUrl: String? }
+public struct WireLook: Codable, Sendable { public var name: String?; public var color: String?; public var iconUrl: String? }
 public struct WireInfo: Decodable, Sendable { public var machine: String?; public var version: String? }
 public struct WireUpload: Decodable, Sendable { public var path: String; public var mediaType: String? }
 /// one line of GET /api/events: a name and ids, never data

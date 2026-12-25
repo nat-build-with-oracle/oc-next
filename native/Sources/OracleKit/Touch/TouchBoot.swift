@@ -2,6 +2,7 @@
 import OracleCore
 import SwiftUI
 import UIKit
+import UserNotifications
 
 /// starts an app on an iPhone or iPad: with the purrbot it was connected to, or with nobody yet (the app then shows how to
 /// connect). Arguments as on the Mac: `--demo`, `--scene NAME`, `--do STEPS`, `--lang`, `--look`, `--text`; and
@@ -44,6 +45,7 @@ import UIKit
     arguments = args
     func value(_ name: String) -> String? { args.firstIndex(of: "--" + name).flatMap { $0 + 1 < args.count ? args[$0 + 1] : nil } }
     isStage = value("scene") != nil || value("do") != nil
+    if isStage || args.contains("--demo") || value("server") != nil { LastWords.listen() }
     let p = Prefs.shared
     if isStage {
       p.saves = false
@@ -117,7 +119,8 @@ import UIKit
     guard isOpen else { return }
     s.start()
     nav.start(inFront: startsInChat)
-    if !isStage { Notifier.shared.start(s) { [nav] in nav.go($0) } }
+    // nobody who only looks around is asked for anything
+    if !isStage, !isDemo { Notifier.shared.start(s) { [nav] in nav.go($0) } }
   }
 
   // ── the app's life ──
@@ -132,7 +135,7 @@ import UIKit
     Prefs.shared.apply()
     guard isOpen else { return }
     nav.start(inFront: startsInChat)
-    Notifier.shared.start(store) { [weak self] in self?.nav.go($0) }
+    if !isDemo { Notifier.shared.start(store) { [weak self] in self?.nav.go($0) } }
   }
   func cameToFront() {
     store.isFront = true
@@ -171,6 +174,9 @@ public final class KitDelegate: NSObject, UIApplicationDelegate {
     on(UIApplication.didBecomeActiveNotification) { $0.cameToFront() }
     on(UIApplication.willResignActiveNotification) { $0.wentAway() }
     on(UIApplication.didEnterBackgroundNotification) { $0.isBehind() }
+    // iOS may start the app without a window, only to hand it what somebody answered to a notification
+    UNUserNotificationCenter.current().delegate = Notifier.shared
+    if !Boot.shared.isStage { Boot.shared.launched() }
     return true
   }
 }

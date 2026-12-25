@@ -1,0 +1,20 @@
+{
+  "sourceLanguage" : "th",
+  "strings" : {
+    "NSCameraUsageDescription" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "To scan the pairing code on your computer, and to take a photo for a chat." } },
+        "th" : { "stringUnit" : { "state" : "translated", "value" : "ใช้สแกน QR จากคอมเพื่อจับคู่ และถ่ายรูปส่งในแชท" } }
+      }
+    },
+    "NSLocalNetworkUsageDescription" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "To reach purrbot on your computer when both are in the same network." } },
+        "th" : { "stringUnit" : { "state" : "translated", "value" : "ใช้คุยกับ purrbot บนคอมของคุณ เมื่ออยู่ในเครือข่ายเดียวกัน" } }
+      }
+    }
+  },
+  "version" : "1.0"
+}

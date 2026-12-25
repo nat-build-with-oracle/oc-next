@@ -50,6 +50,8 @@ extension OracleStore {
       byFolder[Self.trim(o.cwd)] = face
       var c = Chat(id: o.id, kind: .oracle, name: Self.short(o.name), face: face, about: o.blurb)
       c.session = o.session ?? s.sessions[o.id]
+      // a list this device made follows the newest work in a folder, but never under the hands of somebody who writes there
+      if !hasOwnList, isHeld(o.id), let now = chats[o.id]?.session { c.session = now }
       c.place = Place(cwd: o.cwd)
       finish(c)
     }
@@ -67,22 +69,28 @@ extension OracleStore {
     // sessions a group's round or a task runs in: they are that group's or task's, never a chat of their own
     for i in jobs.indices where jobs[i].session == nil && jobs[i].state == .doing { if let s = early(task: jobs[i].id) { jobs[i].session = s } }
     let elsewhere = Set(rooms.flatMap { ($0.sessions ?? [:]).values }).union(jobs.compactMap(\.session)).union(rooms.compactMap { speaker($0) })
-    let folders = Dictionary(contacts.map { (Self.trim($0.cwd), $0.id) }, uniquingKeysWith: { a, _ in a })
+    var folders = Dictionary(contacts.map { (Self.trim($0.cwd), $0.id) }, uniquingKeysWith: { a, _ in a })
     var teams: [Team] = []
     for t in teamRows {
       var members: [ChatID] = []
+      var names: [ChatID: String] = [:]
       for b in (t.bots ?? []).sorted(by: { ($0.chief == true ? 0 : 1, $0.name) < ($1.chief == true ? 0 : 1, $1.name) }) {
-        let id = "b:\(t.id)/\(b.id)"
-        // an oracle of the list that is also in a team: one chat, not two
-        if let o = b.cwd.flatMap({ folders[Self.trim($0)] }) {
-          alias[id] = o
-          if out[o]?.bot == nil { out[o]?.bot = id; out[o]?.team = t.id; out[o]?.leads = b.chief == true }
-          members.append(o)
+        let bot = "b:\(t.id)/\(b.id)", folder = b.cwd.map(Self.trim)
+        // an oracle of the list that is also in a team: one chat, not two. Another name in its folder is somebody else
+        if let o = folder.flatMap({ folders[$0] }), names[o] ?? b.name == b.name {
+          names[o] = b.name
+          alias[bot] = o
+          if out[o]?.bot == nil { out[o]?.bot = bot; out[o]?.team = t.id; out[o]?.leads = b.chief == true }
+          if !members.contains(o) { members.append(o) }
           continue
         }
+        // in a list this device made the folder names the chat, so it stays the same one when somebody works there by hand
+        var id = bot
+        if !hasOwnList, let folder, folders[folder] == nil { id = People.id(folder); folders[folder] = id; names[id] = b.name; alias[bot] = id }
         members.append(id)
-        var c = Chat(id: id, kind: .bot, name: Self.title(b.name), face: Face(emoji: String(Self.title(b.name).prefix(1)), color: Self.colour(b.name)), about: b.title)
-        c.bot = id
+        let look = folder.flatMap { looks[$0] }
+        var c = Chat(id: id, kind: .bot, name: Self.title(b.name), face: Face(emoji: String(Self.title(b.name).prefix(1)), color: look?.color ?? Self.colour(b.name), image: files.picture(id)), about: b.title)
+        c.bot = bot
         c.team = t.id
         c.leads = b.chief == true
         c.session = s.sessions[id] ?? b.mainSession ?? sessions.values.filter { $0.tag == "purrbot:\(t.id):\(b.id)" && !elsewhere.contains($0.sessionId) }.max { $0.lastModified < $1.lastModified }?.sessionId

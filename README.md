@@ -1,7 +1,7 @@
 # oc-next
 
-Native apps for talking to a team of AI agents ("oracles") that run on your own computer. You write to an oracle the way
-you write to a person, see what it is doing, and allow or deny what it wants to run.
+Native apps for Mac, iPhone, iPad and iPhone Duo, for talking to a team of AI agents ("oracles") that run on your own computer.
+You write to an oracle the way you write to a person, see what it is doing, and allow or deny what it wants to run.
 
 There are three apps with the same abilities and three different looks. They are thin clients: a
 [purrbot](https://github.com/nat-build-with-oracle/purrbot) on your computer runs the agents (Claude Code), and the apps show
@@ -34,6 +34,36 @@ With your own agents:
 3. For teams, groups and tasks make a team, in purrbot's folder: `bun bin/purrbot.ts ws new home`, then
    `bun bin/purrbot.ts add <folder> --ws home`.
 
+## On an iPhone, an iPad or an iPhone Duo
+
+The same three looks, each one app for all three devices (iOS 26 or later). The agents stay on your computer; the phone talks
+to purrbot over your own network.
+
+In a simulator, with made-up chats:
+
+```bash
+cd oc-next/native
+scripts/ios.sh build maus                                                # or grok, open
+scripts/ios.sh run maus "iPhone 18 Pro" --demo
+```
+
+On a real device: open `native/ios/OracleChat.xcodeproj` in Xcode, pick the scheme `OracleMaus` (or `OracleGrok`,
+`OracleOpen`), your own team under Signing & Capabilities, your device, and press Run.
+
+To reach your own agents, both the computer and the phone are in your [Tailscale](https://tailscale.com) network. On the
+computer, once, in purrbot's folder:
+
+```bash
+tailscale serve --bg --https=4748 http://127.0.0.1:4747                  # inside your own network only
+bun bin/purrbot.ts pair                                                  # shows a code
+```
+
+Then open the app and scan the code (or paste the link under it). The link is the key to your computer's agents: keep it to
+yourself. `bun bin/purrbot.ts pair --new` makes a new one and locks out every device paired before.
+
+An iPhone puts an app to sleep about half a minute after you leave it, and purrbot has no way to wake it. So notifications
+come only until then; what was missed is there when you open the app again.
+
 ## What it does
 
 - **One list of what waits for you.** A request can be answered in the list, in the chat or from the menu bar.
@@ -44,7 +74,7 @@ With your own agents:
 - **You see the work.** Steps, plan, time and failures fold above each answer. Stop works in the
   middle, except for an answer that runs in a terminal pane.
 - **Teams, groups and tasks**, topics per oracle, search, pictures and files, notifications.
-- Thai and English (the language of your Mac, or pick one in the settings), light and dark, a shortcut for the daily things.
+- Thai and English (the language of your device, or pick one in the settings), light and dark, a shortcut for the daily things.
 
 ## Inside
 
@@ -52,8 +82,9 @@ With your own agents:
 |---|---|
 | `native/Sources/OracleCore` | purrbot client, conversations, queue, state |
 | `native/Sources/OracleKit` | parts that behave but have no look: text field, chat scroll, Markdown, notifications |
-| `native/Sources/Oracle{Maus,Grok,Open}` | one look each |
-| `native/docs/kit.md` | how a look is built on the kit, how to take pictures of it and prove it works |
+| `native/Sources/Oracle{Maus,Grok,Open}` | one look each, on the Mac |
+| `native/ios/{Maus,Grok,Open}` | the same looks for touch, on iPhone, iPad and iPhone Duo |
+| `native/docs/kit.md`, `native/docs/ios.md` | how a look is built on the kit, how to take pictures of it and prove it works |
 
 More in [native/README.md](native/README.md).
 

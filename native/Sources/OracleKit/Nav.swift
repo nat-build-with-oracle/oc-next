@@ -37,10 +37,14 @@ import SwiftUI
   public var isInChat = false
   /// the list and the chat stand side by side: the open chat is marked in the list. On a phone nothing is marked
   public internal(set) var isSplit = false
-  /// how a small screen shows what lies over the chat (Touch/Shell.swift)
-  @ObservationIgnored public var panelIsLayer = false
-  /// pages with a place of their own in this look (a tab), so they are not a sheet
-  @ObservationIgnored public var ownPages: Set<Page> = []
+  /// how a small screen shows what lies over the chat (Touch/Shell.swift). Seen by SwiftUI, all four: they are set after the
+  /// first look at `layer`, and a sheet that was not told would never come
+  public var panelIsLayer = false
+  /// pages and panels with a place of their own in this look (a tab), so they are not a sheet
+  public var ownPages: Set<Page> = []
+  public var ownPanels: Set<Panel> = []
+  /// and the same for the search
+  public var ownsPalette = false
   /// a picture only: what the pointer would be over
   public internal(set) var hovered: String?
 
@@ -76,7 +80,7 @@ import SwiftUI
   public func start(inFront: Bool = true) {
     guard chat == nil else { return }
     let last = remembers ? UserDefaults.standard.string(forKey: "chat") : nil
-    if let last, store.chat(last) != nil { return go(last, inFront: inFront) }
+    if let last = last.flatMap({ store.chat($0)?.id }) { return go(last, inFront: inFront) }
     Task {
       for _ in 0..<100 where !store.isListed { try? await Task.sleep(for: .seconds(0.1)) }
       guard chat == nil, page == .chat, sheet == nil, !palette else { return }

@@ -66,14 +66,17 @@ extension Stage {
     try? await Task.sleep(for: .seconds(0.3))
   }
 
+  /// a chat by its id, by its name in a team, or by its folder's name in a list this device made ("solis" is "solis.1k3f9a")
+  private static func named(_ v: String, _ store: OracleStore) -> Chat? { store.chat(v) ?? store.chats.values.first { $0.id.hasPrefix(v + ".") } }
+
   /// one step that needs no pointer and no keyboard: what a button would do. false: not one of these
   static func step(_ name: String, _ v: String, _ boot: Boot) async -> Bool {
     let nav = boot.nav, store = boot.store
     switch name {
     case "open":
       // the list may still be on its way
-      for _ in 0..<200 where store.chat(v) == nil { try? await Task.sleep(for: .seconds(0.1)) }
-      nav.go(v)
+      for _ in 0..<200 where named(v, store) == nil { try? await Task.sleep(for: .seconds(0.1)) }
+      nav.go(named(v, store)?.id ?? v)
     case "start": nav.start()
     case "model": if let c = nav.chat { store.setModel(v, for: c) }
     case "say": if let c = nav.chat { store.say(v, to: c) }

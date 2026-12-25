@@ -1,4 +1,6 @@
 import Foundation
+import ImageIO
+import UniformTypeIdentifiers
 
 // What the three apps remember, in ~/.config/oc-next (OC_NEXT_DATA for a test; OC_NEXT_CONTACTS: another folder to read
 // the oracles, topics and pictures from, in place of the live Oracle Chat's). state.json is shared by all of them, so a
@@ -42,6 +44,8 @@ public struct SharedState: Codable, Equatable, Sendable {
 
 /// what a list needs of a transcript, kept so a start does not read them all again. ids: the newest answers, oldest first
 public struct SavedLast: Codable, Sendable { public var modified: Double; public var last: LastLine; public var ids: [String]? }
+/// what purrbot's lists said last. A device that made its own list opens with it, at once and also when the computer is away
+struct Known: Codable { var sessions: [WireSession]; var teams: [WireTeam]; var rooms: [WireRoom]; var looks: [String: WireLook] }
 /// left: messages that went out of the line and are not known to have arrived
 struct LocalState: Codable { var queue: [ChatID: [Queued]] = [:]; var drafts: [ChatID: String] = [:]; var left: [ChatID: [Queued]]? }
 
@@ -51,6 +55,11 @@ public final class Files: @unchecked Sendable {
   /// the live Oracle Chat's folder: its oracles, topics and pictures (nil in a demo)
   let old: URL?
   private var seen: Date?
+  private var knownBefore = 0
+  private var avatars: [String: URL] = [:]
+  private var looked = Date.distantPast
+  /// chat -> the address its icon came from
+  private lazy var icons: [ChatID: String] = read("icons.json") ?? [:]
   public private(set) var state = SharedState()
 
   public init(app: String, folder: URL? = nil, old: URL? = nil) {
@@ -109,6 +118,15 @@ public final class Files: @unchecked Sendable {
   func lasts() -> [String: SavedLast] { read("lasts.json") ?? [:] }
   func save(_ l: [String: SavedLast]) { write(l, "lasts.json") }
 
+  func known() -> Known? { read("known.json") }
+  func save(_ k: Known) {
+    let e = JSONEncoder()
+    e.outputFormatting = [.sortedKeys]
+    guard let d = try? e.encode(k), d.hashValue != knownBefore else { return }
+    knownBefore = d.hashValue
+    write(k, "known.json")
+  }
+
   func contacts() -> [WireContact] { old.flatMap { read("oracles.json", in: $0) } ?? [] }
   func oldTopics() -> [WireTopic] { old.flatMap { read("rooms.json", in: $0) } ?? [] }
   /// keep a copy of a picture a person chose
@@ -119,14 +137,36 @@ public final class Files: @unchecked Sendable {
     let to = dir.appending(path: "\(safe)-\(Int(Date.now.timeIntervalSince1970)).\(from.pathExtension.isEmpty ? "png" : from.pathExtension)")
     return (try? FileManager.default.copyItem(at: from, to: to)) == nil ? nil : to
   }
+  /// a chat's picture. Every row of every list asks for one, so the disk is not asked each time
   func picture(_ id: String) -> URL? {
-    [old?.appending(path: "avatars"), icons].compactMap { $0 }.flatMap { dir in ["png", "jpg", "jpeg", "webp"].map { dir.appending(path: "\(id).\($0)") } }.first { FileManager.default.fileExists(atPath: $0.path) }
+    if let old, Date.now.timeIntervalSince(looked) > 60 {
+      looked = .now
+      let all = (try? FileManager.default.contentsOfDirectory(at: old.appending(path: "avatars"), includingPropertiesForKeys: nil)) ?? []
+      avatars = Dictionary(all.filter { ["png", "jpg", "jpeg", "webp"].contains($0.pathExtension) }.map { ($0.deletingPathExtension().lastPathComponent, $0) }, uniquingKeysWith: { a, b in a.pathExtension == "png" ? a : b })
+    }
+    return avatars[id] ?? icons[id].map { iconFile(id, $0) }
   }
-  /// icons that came from purrbot, for a list this device made itself
-  private var icons: URL { folder.appending(path: "icons") }
-  func keepIcon(_ d: Data, for id: ChatID) {
-    try? FileManager.default.createDirectory(at: icons, withIntermediateDirectories: true)
-    // the name says png; what draws it looks at the bytes
-    try? d.write(to: icons.appending(path: "\(id).png"), options: .atomic)
+
+  // ── icons that came from purrbot, for a list this device made itself ──
+  /// Its address carries a picture's version: the same address is the same picture, and it is fetched once, not at every
+  /// start. One that is gone from the disk is fetched again.
+  func hasIcon(_ id: ChatID, from: String) -> Bool { icons[id] == from && FileManager.default.fileExists(atPath: iconFile(id, from).path) }
+  func keepIcon(_ d: Data, for id: ChatID, from: String) {
+    let had = icons[id].map { iconFile(id, $0) }, to = iconFile(id, from)
+    try? FileManager.default.createDirectory(at: to.deletingLastPathComponent(), withIntermediateDirectories: true)
+    guard (try? d.write(to: to, options: .atomic)) != nil else { return }
+    icons[id] = from
+    write(icons, "icons.json")
+    if let had, had != to { try? FileManager.default.removeItem(at: had) }
+  }
+  private func iconFile(_ id: ChatID, _ from: String) -> URL { folder.appending(path: "icons/\(id)-\(People.sum(from)).png") }
+  /// some oracles have a picture of megabytes; a face is never drawn larger than this
+  static func small(_ d: Data) -> Data? {
+    let options: [CFString: Any] = [kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceCreateThumbnailWithTransform: true, kCGImageSourceThumbnailMaxPixelSize: 512]
+    let out = NSMutableData()
+    guard let from = CGImageSourceCreateWithData(d as CFData, nil), let img = CGImageSourceCreateThumbnailAtIndex(from, 0, options as CFDictionary),
+      let to = CGImageDestinationCreateWithData(out, UTType.png.identifier as CFString, 1, nil) else { return nil }
+    CGImageDestinationAddImage(to, img, nil)
+    return CGImageDestinationFinalize(to) ? out as Data : nil
   }
 }
