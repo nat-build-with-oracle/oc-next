@@ -72,7 +72,9 @@ walk() { # look, which test, more settings for it
   plutil -replace Walk.UITargetAppPath -string "$(app "$1")" "$run"
   # and the file also names the app the walk was built with: Xcode would put that one over the one installed here
   plutil -remove Walk.DependentProductPaths.0 "$run"; plutil -insert Walk.DependentProductPaths.0 -string "$(app "$1")" "$run"
-  env "${@:3}" xcodebuild -xctestrun "$run" -destination "id=$id" -only-testing:"$2" test-without-building > "$data/$1-$id-walk.log" 2>&1 || ok=$?
+  # without a place of its own every run leaves a folder of some megabytes in Xcode's DerivedData; here the last one of a device stays
+  rm -rf "${data:?}/runs/${id:?}"
+  env "${@:3}" xcodebuild -xctestrun "$run" -destination "id=$id" -derivedDataPath "$data/runs/$id" -only-testing:"$2" test-without-building > "$data/$1-$id-walk.log" 2>&1 || ok=$?
   return $ok
 }
 # what the app said when it died in a run whose output nobody sees (LastWords.swift)
