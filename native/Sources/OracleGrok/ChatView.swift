@@ -76,7 +76,7 @@ private struct ChatDone: View {
   var body: some View {
     let find = nav.find?.trimmingCharacters(in: .whitespaces) ?? "", hits = find.isEmpty ? [] : nav.hits
     let hit = hits.isEmpty ? nil : hits[hits.count - 1 - min(nav.hit, hits.count - 1)]
-    ForEach(c.rows) { r in ChatMessage(row: r, chat: chat, nav: nav, find: find, isHit: hit == r.id).id(r.id) }
+    ForEach(c.rows) { r in ChatMessage(row: r, chat: chat, nav: nav, find: find, isHit: hit == r.id).message(r.id) }
       // the steps one opened while it worked stay open when the answer is done
       .onChange(of: c.turn?.id) { old, new in if new == nil, let old, nav.openSteps.contains(old), let last = c.messages.last?.id { nav.openSteps.insert(last) } }
   }

@@ -50,7 +50,8 @@ import UserNotifications
     isStage = value("scene") != nil || value("do") != nil
     if isStage || args.contains("--demo") || value("server") != nil { LastWords.listen() }
     let p = Prefs.shared
-    if isStage {
+    // before the made-up chats, which are written in the language of the app. What is asked for with an argument is not kept
+    if isStage || (args.contains("--demo") && value("lang") != nil) {
       p.saves = false
       p.lang = Lang(rawValue: value("lang") ?? "") ?? .th
       p.textSize = ["small": .small, "large": .large][value("text") ?? ""] ?? .normal

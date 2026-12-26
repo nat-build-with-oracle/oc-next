@@ -4,21 +4,26 @@ import SwiftUI
 // What a Stage can show, on the Mac and on a phone: a scene is a list of steps on made-up data.
 extension Stage {
   static func options(_ scene: String?) -> DemoPurr.Options {
+    var o = made(scene)
+    o.english = Prefs.shared.lang == .en
+    return o
+  }
+  private static func made(_ scene: String?) -> DemoPurr.Options {
     switch scene { case "live", "queue": .init(hold: true); case "bare": .init(bare: true); case "fresh": .init(fresh: true); case "crowd": .init(crowd: true); case "longask", "longmenu": .init(long: true); case "late": .init(late: true); default: .init() }
   }
-  static let scenes: [String: String] = [
+  static var scenes: [String: String] { [
     "home": "open=solis",
-    "live": "open=odin;say=เช็กตารางสำรองข้อมูล แล้วเพิ่มแจ้งเตือนให้ด้วย;wait=1.4",
-    "queue": "open=odin;say=เช็กตารางสำรองข้อมูล แล้วเพิ่มแจ้งเตือนให้ด้วย;wait=1.4;say=เสร็จแล้วสรุปเป็น 3 บรรทัด;say=แล้วส่งให้ทีมบ้านดูด้วยนะ;draft=อีกเรื่องหนึ่ง",
+    "live": L("open=odin;say=เช็กตารางสำรองข้อมูล แล้วเพิ่มแจ้งเตือนให้ด้วย;wait=1.4", "open=odin;say=Check the backup schedule, then add an alert for it;wait=1.4"),
+    "queue": L("open=odin;say=เช็กตารางสำรองข้อมูล แล้วเพิ่มแจ้งเตือนให้ด้วย;wait=1.4;say=เสร็จแล้วสรุปเป็น 3 บรรทัด;say=แล้วส่งให้ทีมบ้านดูด้วยนะ;draft=อีกเรื่องหนึ่ง", "open=odin;say=Check the backup schedule, then add an alert for it;wait=1.4;say=Then sum it up in 3 lines;say=And show it to the home team;draft=One more thing"),
     "working": "open=petkeeper", "approval": "open=homekeeper", "longask": "open=homekeeper", "menu": "open=pulse", "longmenu": "open=pulse", "late": "open=homekeeper;wait=.8;allow;wait=.6", "limit": "open=argus", "empty": "open=affa",
     "group": "open=g:newyear", "topic": "open=solis~bill", "fleet": "open=s:d-fl1;fold=fleet",
-    "attach": "open=pigment;wait=.5;quote;attach;draft=เอาแบบที่ 2 แต่ขอฟ้าเข้มขึ้นอีกนิด",
-    "offline": "open=solis;wait=.6;offline;draft=ส่งให้หน่อยเมื่อเน็ตกลับมา",
+    "attach": L("open=pigment;wait=.5;quote;attach;draft=เอาแบบที่ 2 แต่ขอฟ้าเข้มขึ้นอีกนิด", "open=pigment;wait=.5;quote;attach;draft=Take number 2, but make the blue a little deeper"),
+    "offline": L("open=solis;wait=.6;offline;draft=ส่งให้หน่อยเมื่อเน็ตกลับมา", "open=solis;wait=.6;offline;draft=Send this when the network is back"),
     "tasks": "open=solis;page=tasks", "newtask": "open=homekeeper;sheet=job", "newgroup": "open=solis;sheet=group", "picker": "open=solis;page=new",
     "details": "open=solis;panel=details", "needs": "open=solis;panel=needs", "palette": "open=solis;palette",
-    "settings": "page=settings", "menubar": "page=menu", "find": "open=solis;wait=.5;find=ครับ", "steps": "open=solis;wait=.5;steps",
+    "settings": "page=settings", "menubar": "page=menu", "find": L("open=solis;wait=.5;find=ครับ", "open=solis;wait=.5;find=inverter"), "steps": "open=solis;wait=.5;steps",
     "up": "open=solis;wait=.6;up=700", "crowd": "open=solis", "bare": "", "fresh": "",
-  ]
+  ] }
   static func steps(_ scene: String?) -> String { scene.map { (scenes[$0] ?? "open=\($0)") + ";" } ?? "" }
 
   /// what the open chat holds, one line each

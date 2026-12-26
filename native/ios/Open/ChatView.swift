@@ -52,7 +52,7 @@ private struct Lane: View {
     ChatScroll(nav.scroller, hasOlder: c.hasOlder, loadOlder: { nav.store.loadOlder(c.id) }) {
       VStack(spacing: 0) {
         if c.hasOlder { Button(L("ดูข้อความก่อนหน้า", "Older messages")) { nav.store.loadOlder(c.id) }.buttonStyle(SoftButton(kind: .plain, height: 36)).padding(.vertical, 4) }
-        ForEach(rows) { MessageRow(nav: nav, chat: chat, row: $0, lane: lane, isHit: $0.id == hit, pick: pick).id($0.id) }
+        ForEach(rows) { MessageRow(nav: nav, chat: chat, row: $0, lane: lane, isHit: $0.id == hit, pick: pick).message($0.id) }
         LiveRow(nav: nav, c: c, chat: chat, lane: lane)
         ForEach(chat.asks) { AskCard(ask: $0, chat: chat, nav: nav).frame(maxWidth: 520, alignment: .leading).frame(maxWidth: .infinity, alignment: .leading).padding(.top, 14).id($0.id) }
         WorkingLine(nav: nav, c: c, chat: chat)

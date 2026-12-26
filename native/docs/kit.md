@@ -74,8 +74,9 @@ is nearest to what you want.
   On an iPad ⌘F and ⌘I do nothing as the very first key after a start; after any other key they work. Seen in the simulator only.
 - `conversation.rows` = the messages with `first last stamp isNew`: grouping, time lines and the "new" line are decided there.
 - `ChatScroll(nav.scroller, hasOlder:, loadOlder:) { … }`: opens at the end, stays there while text grows, stays still while
-  one reads further up. Give every message `.id(message.id)`; a stack of your own around the messages needs
-  `.scrollTargetLayout()`. `scroller.atBottom below flash jump() show(id)`. `nav.findOlder()` searches in older messages too.
+  one reads further up. Give every message `.message(message.id)`; a stack of your own around the messages needs
+  `.scrollTargetLayout()`. `scroller.atBottom below flash jump() show(id)`. A search goes on to the marked words when the message
+  is taller than the screen. `nav.findOlder()` searches in older messages too.
 - `ComposerField(text:focus:placeholder:size:color:hint:maxHeight:keys:onFiles:)` with `keys: nav.keys`: Return sends, Shift-Return a
   new line, safe with Thai typing, paste and drop files, 1 to 9 answer a menu, ↑ takes the last waiting message back, `@` names
   (`nav.mentions`, `nav.mentionIndex`, `focus.complete(name)`). `ComposerField.line(size)` is the height of one line.
@@ -128,6 +129,10 @@ there; fresh = a computer just connected: one team, nobody has written to anybod
 late = Allow for a request that somebody else has answered already). Steps for `--do` are at the top of `Sources/OracleKit/Mac/Stage.swift`.
 Windows open past the edge of the last screen and never take the focus. Demo data only: never start an app without
 `--scene`, `--do` or `--demo` while building.
+
+The made-up chats (`Sources/OracleCore/Demo`) are in Thai and English: `T("…", "…")` there, picked by the language of the app at the
+moment they start. A language changed afterwards shows in them the next time they are opened. Write every new sentence in both; ids and
+names stay the same.
 
 ## Does it really work
 

@@ -40,7 +40,7 @@ extension DemoPurr {
     Task {
       try? await Task.sleep(for: .seconds(1.2))
       add(s, DemoData.got("h7", allow ? "main -> main" : reason ?? "\(Transcript.refused).", failed: !allow))
-      add(s, DemoData.says("h8", allow ? "ดันขึ้น GitHub แล้วครับ กฎใหม่เริ่มใช้คืนนี้ 02:00" : "ได้ครับ ยังไม่ดันขึ้น GitHub งานเก็บอยู่ในเครื่อง", .now))
+      add(s, DemoData.says("h8", allow ? DemoData.T("ดันขึ้น GitHub แล้วครับ กฎใหม่เริ่มใช้คืนนี้ 02:00", "Pushed to GitHub. The new rules start tonight at 02:00") : DemoData.T("ได้ครับ ยังไม่ดันขึ้น GitHub งานเก็บอยู่ในเครื่อง", "All right, not pushed. The work stays on this computer"), .now))
       lock.withLock { if let i = rows.firstIndex(where: { $0.session == s }) { rows[i].state = "idle" } }
       tell("working.changed")
     }
@@ -54,7 +54,7 @@ extension DemoPurr {
     tell("working.changed")
     guard !cancel else { return }
     try? await Task.sleep(for: .seconds(2.4))
-    add(s, DemoData.says("u-\(UUID().uuidString.prefix(6))", "เริ่มเรื่อง \"\(said)\" เลยครับ เสร็จแล้วจะบอก", .now))
+    add(s, DemoData.says("u-\(UUID().uuidString.prefix(6))", DemoData.T("เริ่มเรื่อง \"\(said)\" เลยครับ เสร็จแล้วจะบอก", "Starting on \"\(said)\" now. I'll tell you when it is done"), .now))
     lock.withLock { if let i = rows.firstIndex(where: { $0.session == s }) { rows[i].state = "idle" } }
     tell("working.changed")
   }
@@ -66,7 +66,7 @@ extension DemoPurr {
       lock.withLock { if let i = rows.firstIndex(where: { $0.session == s }) { rows[i].state = "work"; rows[i].since = DemoData.ms(.now) } }
       tell("working.changed")
       try? await Task.sleep(for: .seconds(3))
-      add(s, DemoData.says("x-\(UUID().uuidString.prefix(6))", "รับทราบครับ ทำต่อให้เลย", .now))
+      add(s, DemoData.says("x-\(UUID().uuidString.prefix(6))", DemoData.T("รับทราบครับ ทำต่อให้เลย", "Got it, carrying on"), .now))
       lock.withLock { if let i = rows.firstIndex(where: { $0.session == s }) { rows[i].state = "idle" } }
       tell("working.changed")
     }
@@ -95,7 +95,7 @@ extension DemoPurr {
         var cut = false
         for _ in 0..<22 where !cut { try? await Task.sleep(for: .seconds(0.1)); cut = lock.withLock { stopped.contains(ses) } }
         // stopped before a word: purrbot calls it a failure and the round goes on
-        change { $0.busy = nil; $0.messages?.append(WireRoomMessage(id: UUID().uuidString, at: DemoData.ms(.now), from: m, name: m, text: cut ? "could not answer: the turn failed" : "ได้ครับ ผมดูส่วนของผมแล้ว ไม่มีอะไรติด", error: cut ? true : nil)) }
+        change { $0.busy = nil; $0.messages?.append(WireRoomMessage(id: UUID().uuidString, at: DemoData.ms(.now), from: m, name: m, text: cut ? "could not answer: the turn failed" : DemoData.T("ได้ครับ ผมดูส่วนของผมแล้ว ไม่มีอะไรติด", "Fine. I looked at my part and nothing is in the way"), error: cut ? true : nil)) }
       }
     }
   }
@@ -116,7 +116,7 @@ extension DemoPurr {
     guard !options.hold else { return }
     Task {
       try? await Task.sleep(for: .seconds(4))
-      lock.withLock { if let i = jobs.firstIndex(where: { $0.id == id && $0.status == "doing" }) { jobs[i].status = "done"; jobs[i].result = "เสร็จแล้วครับ ตรวจซ้ำหนึ่งรอบ ไม่พบปัญหา"; jobs[i].finishedAt = DemoData.ms(.now) } }
+      lock.withLock { if let i = jobs.firstIndex(where: { $0.id == id && $0.status == "doing" }) { jobs[i].status = "done"; jobs[i].result = DemoData.T("เสร็จแล้วครับ ตรวจซ้ำหนึ่งรอบ ไม่พบปัญหา", "Done. Checked once more, no problems found"); jobs[i].finishedAt = DemoData.ms(.now) } }
       tell("tasks.changed")
     }
   }
@@ -153,7 +153,7 @@ extension DemoPurr {
     out(WireTurnEvent(type: "init", sessionId: s, model: "claude-opus-5-6"))
     add(s, DemoData.me("m-" + r.turnId, r.prompt + ((r.attachments ?? []).isEmpty ? "" : "\n\n(attached: \(r.attachments!.map(\.path).joined(separator: ", ")))"), .now))
     out(WireTurnEvent(type: "phase", phase: "thinking"))
-    for w in ["ดูก่อนว่ามีอะไรอยู่แล้ว ", "แล้วค่อยลงมือ ", "จะได้ไม่ทำซ้ำ"] { out(WireTurnEvent(type: "thinking_delta", text: w)); await pause(0.35) }
+    for w in [DemoData.T("ดูก่อนว่ามีอะไรอยู่แล้ว ", "First see what is there already, "), DemoData.T("แล้วค่อยลงมือ ", "then do the work, "), DemoData.T("จะได้ไม่ทำซ้ำ", "so nothing is done twice")] { out(WireTurnEvent(type: "thinking_delta", text: w)); await pause(0.35) }
     func use(_ id: String, _ tool: String, _ input: [String: JSON], _ result: String, _ t: Double) async {
       let m = DemoData.uses(id + r.turnId, tool, input)
       out(WireTurnEvent(type: "assistant", blocks: m.blocks)); add(s, m)
@@ -161,12 +161,12 @@ extension DemoPurr {
       let g = DemoData.got(id + r.turnId, result)
       out(WireTurnEvent(type: "user", blocks: g.blocks)); add(s, g)
     }
-    let plan = DemoData.plan("pl" + r.turnId, [("อ่านของเดิม", "completed"), ("แก้และลองรัน", "in_progress"), ("สรุปให้ฟัง", "pending")])
+    let plan = DemoData.plan("pl" + r.turnId, [(DemoData.T("อ่านของเดิม", "Read what is there"), "completed"), (DemoData.T("แก้และลองรัน", "Change it and try it"), "in_progress"), (DemoData.T("สรุปให้ฟัง", "Sum it up"), "pending")])
     out(WireTurnEvent(type: "assistant", blocks: plan.blocks)); add(s, plan)
     await use("a", "Read", ["file_path": .string(r.cwd + "/README.md")], "ok", 0.9)
     await use("b", "Grep", ["pattern": .string("schedule")], "4 matches", 0.7)
     if gone() { return end(s, r, out, started, stopped: true) }
-    if r.prompt.lowercased().contains("push") || r.prompt.contains("ลบ") {
+    if r.prompt.lowercased().contains("push") || r.prompt.contains("ลบ") || r.prompt.lowercased().contains("delete") {
       let id = "ap-\(UUID().uuidString.prefix(6))"
       let m = DemoData.uses("p" + r.turnId, "Bash", ["command": .string("git push origin main")])
       out(WireTurnEvent(type: "assistant", blocks: m.blocks)); add(s, m)
@@ -180,7 +180,7 @@ extension DemoPurr {
     } else { await use("c", "Bash", ["command": .string("bun test")], "41 pass", 1.4) }
     if gone() { return end(s, r, out, started, stopped: true) }
     out(WireTurnEvent(type: "phase", phase: "writing"))
-    let answer = "ดูให้แล้วครับ มี **2 เรื่อง** ที่ควรรู้\n\n- ของเดิมใช้ได้ ไม่ต้องแก้\n- เพิ่มการแจ้งเตือนให้แล้ว ลองรันผ่านทั้ง 41 ข้อ\n\nรายละเอียดอยู่ใน `docs/alerts.md` ถ้าอยากให้เตือนถี่กว่านี้ บอกได้เลยครับ"
+    let answer = DemoData.T("ดูให้แล้วครับ มี **2 เรื่อง** ที่ควรรู้\n\n- ของเดิมใช้ได้ ไม่ต้องแก้\n- เพิ่มการแจ้งเตือนให้แล้ว ลองรันผ่านทั้ง 41 ข้อ\n\nรายละเอียดอยู่ใน `docs/alerts.md` ถ้าอยากให้เตือนถี่กว่านี้ บอกได้เลยครับ", "I had a look. There are **2 things** to know\n\n- What we have works and needs no change\n- The alert is added, and all 41 checks pass\n\nThe details are in `docs/alerts.md`. If you want it to tell you more often, just say so.")
     let words = Array(answer)
     var i = 0
     while i < words.count {

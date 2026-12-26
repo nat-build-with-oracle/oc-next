@@ -36,6 +36,12 @@ import SwiftUI
     let scene = args.firstIndex(of: "--scene").flatMap { $0 + 1 < args.count ? args[$0 + 1] : nil }
     isStage = scene != nil || args.contains("--do")
     if isStage || args.contains("--demo") { LastWords.listen() }
+    let p = Prefs.shared
+    // before the made-up chats, which are written in the language of the app. What is asked for with an argument is not kept
+    if isStage || (args.contains("--demo") && args.contains("--lang")) {
+      p.saves = false
+      p.lang = args.firstIndex(of: "--lang").flatMap { $0 + 1 < args.count ? Lang(rawValue: args[$0 + 1]) : nil } ?? .th
+    }
     if (isStage || args.contains("--demo")) && !args.contains("--live") {
       let d = DemoPurr(Stage.options(scene))
       let f = Files(app: app, folder: d.folder)
@@ -53,12 +59,7 @@ import SwiftUI
       store = OracleStore(api: HTTPPurr(), files: Files(app: app))
     }
     nav = Nav(store: store, remembers: demo == nil && !isStage)
-    let p = Prefs.shared
-    if isStage {
-      p.saves = false
-      p.lang = Lang(rawValue: argument("lang") ?? "") ?? .th
-      p.textSize = ["small": .small, "large": .large][argument("text") ?? ""] ?? .normal
-    }
+    if isStage { p.textSize = ["small": .small, "large": .large][argument("text") ?? ""] ?? .normal }
     store.start()
   }
 

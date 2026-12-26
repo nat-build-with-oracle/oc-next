@@ -63,7 +63,7 @@ private struct ChatDone: View {
     let hit = hits.isEmpty ? nil : hits[hits.count - 1 - min(nav.hit, hits.count - 1)]
     // what one can do with an answer goes away with the next message, in the same step
     let last = c.turn == nil && chat.asks.isEmpty ? c.messages.last { $0.author != .note }.flatMap { $0.author == .oracle ? $0.id : nil } : nil
-    ForEach(c.rows) { r in MessageRow(row: r, chat: chat, nav: nav, find: find, isHit: hit == r.id, isLast: last == r.id).id(r.id) }
+    ForEach(c.rows) { r in MessageRow(row: r, chat: chat, nav: nav, find: find, isHit: hit == r.id, isLast: last == r.id).message(r.id) }
       // the steps one opened while it worked stay open when the answer is done
       .onChange(of: c.turn?.id) { old, new in if new == nil, let old, nav.openSteps.contains(old), let last = c.messages.last?.id { nav.openSteps.insert(last) } }
   }

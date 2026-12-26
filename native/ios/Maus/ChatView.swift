@@ -59,7 +59,7 @@ struct ChatView: View {
       if isWhole { Txt(L("จุดเริ่มต้นของแชท", "The start of this chat"), .small, T.text2).padding(.top, 20) }
       else if c.hasOlder { ProgressView().padding(.vertical, 20).accessibilityLabel(L("กำลังเปิดข้อความเก่า", "Loading older messages")) }
       ForEach(rows) { r in
-        MessageRow(nav: nav, row: r, chat: who, width: column, find: nav.find ?? "", isHit: r.id == now) { picks = $0 }.equatable().lane(column).id(r.id)
+        MessageRow(nav: nav, row: r, chat: who, width: column, find: nav.find ?? "", isHit: r.id == now) { picks = $0 }.equatable().lane(column).message(r.id)
       }
       if let m = rows.last?.message, let f = m.failure, chat.asks.isEmpty, c.turn == nil { FailureCard(failure: f, at: m.at, chat: chat, nav: nav).padding(.top, 16).lane(column) }
       if let t = c.turn { LiveRow(nav: nav, turn: t, chat: chat, width: column).lane(column) }
