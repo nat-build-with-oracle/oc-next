@@ -88,7 +88,7 @@ struct Blocks: View {
           }
         }
       }
-    case .code(let s, let lang): CodeBox(code: s, lang: lang, style: style)
+    case .code(let s, let lang): CodeBox(code: s, lang: lang, style: style, find: find)
     case .table(let head, let align, let rows): TableBox(head: head, align: align, rows: rows, style: style, find: find)
     }
   }
@@ -100,12 +100,14 @@ public struct Words: View {
   let s: String, style: MarkdownStyle, find: String, size: CGFloat, weight: Font.Weight
   public init(_ s: String, style: MarkdownStyle, find: String = "", size: CGFloat? = nil, weight: Font.Weight = .regular) { self.s = s; self.style = style; self.find = find; self.size = size ?? style.size; self.weight = weight }
   public var body: some View {
-    let a = styled
+    let a = styled, all = a.characters.count, hit = find.isEmpty || all == 0 ? nil : a.range(of: find, options: .caseInsensitive)
     Group {
       let t = Text(a).font(.system(size: size, weight: weight)).foregroundStyle(style.text).tint(style.link)
       if Self.forgets, a.runs.contains(where: { $0.link != nil }) { t.lineSpacing(room).padding(.vertical, room / 2) } else { t.lineBox(line, size: size) }
     }
     .picksText().fixedSize(horizontal: false, vertical: true)
+    // (letters before it: a paragraph taller than the screen is rare, and there this is near enough)
+    .tellsMark(hit.map { CGFloat(a.characters.distance(from: a.startIndex, to: $0.lowerBound)) / CGFloat(all) })
   }
   /// before 27 the system forgets the line height of a paragraph with a link in it: there the room goes between the lines
   private static let forgets = if #available(iOS 27, macOS 27, *) { false } else { true }
@@ -137,7 +139,7 @@ struct Sideways<C: View>: View {
 }
 
 struct CodeBox: View {
-  let code: String, lang: String?, style: MarkdownStyle
+  let code: String, lang: String?, style: MarkdownStyle, find: String
   @State private var copied = false
   #if os(iOS)
   /// a finger needs 44 points: the first line of code moves up into the empty part of them
@@ -158,14 +160,24 @@ struct CodeBox: View {
       }.padding(.leading, 12).padding(.trailing, 6).frame(minHeight: Self.head).padding(.bottom, Self.pulled)
       Sideways {
         Text(coloured).font(.system(size: style.codeSize, design: .monospaced)).lineBox(code.isThai ? style.codeSize + 9 : style.codeSize + 6, size: style.codeSize)
-          .picksText().fixedSize().padding(.horizontal, 12).padding(.bottom, 12)
+          .picksText().fixedSize().tellsMark(hit).padding(.horizontal, 12).padding(.bottom, 12)
       }
     }
     .background(style.codeFill, in: RoundedRectangle(cornerRadius: style.codeRadius, style: .continuous))
   }
+  /// the line of the first match: the middle of it, as a part of all lines
+  private var hit: CGFloat? {
+    guard !find.isEmpty, let r = code.range(of: find, options: .caseInsensitive) else { return nil }
+    let above = code[..<r.lowerBound].count { $0 == "\n" }, all = code.count { $0 == "\n" } + 1
+    return (CGFloat(above) + 0.5) / CGFloat(all)
+  }
   private var coloured: AttributedString {
     var a = AttributedString(code)
     a.foregroundColor = style.codeText
+    if !find.isEmpty {
+      var from = a.startIndex
+      while let hit = a[from...].range(of: find, options: .caseInsensitive) { a[hit].backgroundColor = .yellow.opacity(0.45); from = hit.upperBound }
+    }
     for (r, k) in CodeColour.spans(code, lang) {
       guard let ar = Range(r, in: a) else { continue }
       guard style.codeColours else {

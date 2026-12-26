@@ -9,6 +9,8 @@ public final class DemoPurr: PurrAPI, @unchecked Sendable {
   /// a long script, and the terminal's question a page; late = somebody else has answered the request already
   public struct Options: Sendable {
     public var hold = false, offline = false, bare = false, fresh = false, crowd = false, long = false, late = false
+    /// the made-up people and oracles write English, not Thai
+    public var english = false
     public init(hold: Bool = false, offline: Bool = false, bare: Bool = false, fresh: Bool = false, crowd: Bool = false, long: Bool = false, late: Bool = false) { self.hold = hold; self.offline = offline; self.bare = bare; self.fresh = fresh; self.crowd = crowd; self.long = long; self.late = late }
     /// nothing was ever said
     var isSilent: Bool { bare || fresh }
@@ -32,6 +34,7 @@ public final class DemoPurr: PurrAPI, @unchecked Sendable {
 
   public init(_ options: Options = Options()) {
     self.options = options
+    DemoData.english = options.english
     folder = FileManager.default.temporaryDirectory.appending(path: "oc-next-demo-\(ProcessInfo.processInfo.processIdentifier)")
     try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
     talks = DemoData.transcripts(picture: Self.paint(folder.appending(path: "warm.png")))
@@ -44,11 +47,11 @@ public final class DemoPurr: PurrAPI, @unchecked Sendable {
       WireSessionState(session: "d-solis", state: "idle", title: nil, bot: "solis", cwd: DemoData.home("solis"), pane: nil),
     ] + DemoData.fleet.map { WireSessionState(session: $0.0, state: $0.3, title: $0.1, bot: nil, cwd: "\(DemoData.root)/demo-co/\($0.2)", pane: "w9:p\($0.0.suffix(1))", hsession: "work", since: now - 200_000) }
     open = [WireApproval(id: "ap-1", session: "d-homekeeper", cwd: DemoData.home("homekeeper"), tool: "Bash", input: .object(["command": .string(options.long ? DemoData.longCommand : "git push origin main")]), at: now - 95_000)]
-    menus = ["d-pulse": WireMenu(question: options.long ? DemoData.longQuestion : ["เริ่มจากงานไหนก่อนดี"], options: [
-      WireAskOption(n: 1, label: "ปิดงานค้าง 4 ใบ", sub: "ราว 20 นาที"),
-      WireAskOption(n: 2, label: "เตรียมสรุปให้ทีม", sub: "ใช้ก่อนประชุมบ่ายสอง"),
-      WireAskOption(n: 3, label: "แก้หน้าชำระเงิน", sub: "งานที่ช้าที่สุด"),
-      WireAskOption(n: 4, label: "พิมพ์บอกเอง", text: true),
+    menus = ["d-pulse": WireMenu(question: options.long ? DemoData.longQuestion : [DemoData.T("เริ่มจากงานไหนก่อนดี", "Which job should come first?")], options: [
+      WireAskOption(n: 1, label: DemoData.T("ปิดงานค้าง 4 ใบ", "Close 4 open issues"), sub: DemoData.T("ราว 20 นาที", "About 20 minutes")),
+      WireAskOption(n: 2, label: DemoData.T("เตรียมสรุปให้ทีม", "Prepare the team summary"), sub: DemoData.T("ใช้ก่อนประชุมบ่ายสอง", "Needed before the 2 pm meeting")),
+      WireAskOption(n: 3, label: DemoData.T("แก้หน้าชำระเงิน", "Fix the payment page"), sub: DemoData.T("งานที่ช้าที่สุด", "The slowest job")),
+      WireAskOption(n: 4, label: DemoData.T("พิมพ์บอกเอง", "Type my own answer"), text: true),
     ])]
     chatRooms = DemoData.rooms()
     chatRooms[0].busy = "home-garden"
@@ -113,7 +116,7 @@ public final class DemoPurr: PurrAPI, @unchecked Sendable {
     let limited = s == "d-argus"
     return WireHealth(level: limited ? "bad" : "ok", checks: [
       WireHealthCheck(key: "context", level: "ok", text: "", vars: ["pct": s == "d-petkeeper" ? "84" : "38", "used": s == "d-petkeeper" ? "840000" : "381000", "window": "1000000"]),
-      WireHealthCheck(key: "quota", level: limited ? "bad" : "ok", text: "ครบโควตาสัปดาห์นี้แล้ว ใช้ได้อีกครั้ง 28 ธ.ค. 02:00", vars: ["kind": "weekly", "resets": "Dec 28 at 2am"]),
+      WireHealthCheck(key: "quota", level: limited ? "bad" : "ok", text: DemoData.T("ครบโควตาสัปดาห์นี้แล้ว ใช้ได้อีกครั้ง 28 ธ.ค. 02:00", "This week's quota is used up. It works again on Dec 28 at 02:00"), vars: ["kind": "weekly", "resets": "Dec 28 at 2am"]),
     ])
   }
   public func picture(_ path: String) async throws -> Data { try guarded { try Data(contentsOf: URL(fileURLWithPath: path)) } }

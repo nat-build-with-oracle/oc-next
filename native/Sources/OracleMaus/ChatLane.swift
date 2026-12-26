@@ -16,7 +16,7 @@ struct ChatLane: View {
         if !c.hasOlder, !unread { Txt(L("จุดเริ่มต้นของแชท", "The start of this chat"), .small, T.text3).padding(.vertical, 6).lane(column, top: 0, .center) }
         ForEach(rows) { r in
           BubbleRow(nav: nav, row: r, chat: BubbleChat(chat), column: column, find: nav.find ?? "", isHit: r.id == now).equatable()
-            .lane(column, top: 0).id(r.id)
+            .lane(column, top: 0).message(r.id)
         }
         if let f = failed(rows), chat.asks.isEmpty, c.turn == nil { FailureCard(message: f, chat: chat, nav: nav).lane(column) }
         LiveView(nav: nav, c: c, chat: chat, column: column).lane(column, top: 0)

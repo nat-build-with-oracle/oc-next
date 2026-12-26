@@ -37,16 +37,33 @@ import SwiftUI
   }
   /// a chat was opened
   func reset() { loading = false; jump(animated: false) }
-  /// to one message, and light it up
-  public func show(_ message: String) {
+  /// To one message, and light it up. words: to the words a search marked in it, which in a message taller than the screen may lie
+  /// far from its middle
+  public func show(_ message: String, words: Bool = false) {
     holdsEnd = false
     withAnimation(.easeOut(duration: 0.25)) { ask { $0.scrollTo(id: message, anchor: .center) } }
     setOut = .now
     let mine = asked
+    if words { Task { await toWords(of: message, mine) } }
     // there: when the message is one of the last, the chat is at its end again
     Task { try? await Task.sleep(for: .seconds(0.5)); if asked == mine, !isHeld, atBottom, !holdsEnd { holdsEnd = true } }
     flash = message
     Task { try? await Task.sleep(for: .seconds(1.2)); if self.flash == message { withAnimation(.easeOut(duration: 0.3)) { self.flash = nil } } }
+  }
+  /// Where the words a search marked lie in the whole of the messages: message -> piece of text -> how far down
+  @ObservationIgnored private var marks: [String: [UUID: CGFloat]] = [:]
+  func marked(_ message: String, _ piece: UUID, at y: CGFloat?) {
+    marks[message, default: [:]][piece] = y
+    if marks[message]?.isEmpty == true { marks[message] = nil }
+  }
+  /// The way to the message has ended. Its first marked words are still out of sight: on to them
+  private func toWords(of message: String, _ mine: Int) async {
+    try? await Task.sleep(for: .seconds(0.35))
+    guard asked == mine, !isHeld, byHand.timeIntervalSinceNow < -0.4, let y = marks[message]?.values.min() else { return }
+    let room = min(40, last.view / 4)
+    guard last.view > 0, y < last.offset + room || y > last.offset + last.view - room else { return }
+    withAnimation(.easeOut(duration: 0.2)) { ask { $0.scrollTo(y: max(0, min(y - last.view / 2, last.height - last.view))) } }
+    setOut = .now
   }
   /// further up (or down, below zero)
   public func move(by points: CGFloat) { holdsEnd = false; ask { $0.scrollTo(y: max(0, last.offset - points)) } }
@@ -124,7 +141,7 @@ import SwiftUI
 }
 
 /// the messages of one chat. Opens at the newest one, stays there while an answer grows, stays still when the person
-/// reads further up, and asks for older messages near the top without a jump. Give every message `.id(message.id)`; messages in
+/// reads further up, and asks for older messages near the top without a jump. Give every message `.message(message.id)`; messages in
 /// a stack of the look's own need `.scrollTargetLayout()` on that stack, else a turned device loses the place.
 public struct ChatScroll<Content: View>: View {
   @Bindable var scroller: ChatScroller
@@ -135,7 +152,8 @@ public struct ChatScroll<Content: View>: View {
   private struct Seen: Equatable { var offset: CGFloat, height: CGFloat, view: CGFloat, foot: CGFloat, width: CGFloat }
   public var body: some View {
     let _ = scroller.asked
-    ScrollView(.vertical) { VStack(spacing: 0) { content }.scrollTargetLayout().thinScrollers().hearsHand(scroller) }
+    ScrollView(.vertical) { VStack(spacing: 0) { content }.coordinateSpace(.named(MarkedWords.space)).scrollTargetLayout().thinScrollers().hearsHand(scroller) }
+      .environment(\.marking, scroller)
       .scrollPosition(Binding(get: { scroller.position }, set: { scroller.position = $0 }))
       .defaultScrollAnchor(.bottom, for: .initialOffset)
       .defaultScrollAnchor(.bottom, for: .alignment)
@@ -173,6 +191,30 @@ public struct ChatScroll<Content: View>: View {
     #else
     0
     #endif
+  }
+}
+
+extension EnvironmentValues {
+  @Entry fileprivate var marking: ChatScroller?
+  @Entry fileprivate var messageID: String?
+}
+extension View {
+  /// one message of a chat: what scrolls to it finds it by this, and the words a search marks in it know whose they are
+  public func message(_ id: String) -> some View { environment(\.messageID, id).id(id) }
+  /// tells the chat where the first marked words of a piece of text are. part: how far down in it, 0 its top, 1 its foot; nil: none in it
+  func tellsMark(_ part: CGFloat?) -> some View { background { if let part { MarkedWords(part: part) } } }
+}
+private struct MarkedWords: View {
+  static let space = "messages"
+  let part: CGFloat
+  @Environment(\.marking) private var scroller
+  @Environment(\.messageID) private var message
+  @State private var me = UUID()
+  var body: some View {
+    let part = part
+    Color.clear.accessibilityHidden(true)
+      .onGeometryChange(for: CGFloat.self) { let f = $0.frame(in: .named(Self.space)); return f.minY + f.height * part } action: { if let message { scroller?.marked(message, me, at: $0) } }
+      .onDisappear { if let message { scroller?.marked(message, me, at: nil) } }
   }
 }
 

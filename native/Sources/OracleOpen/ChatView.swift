@@ -70,7 +70,7 @@ private struct Lane: View {
     ChatScroll(nav.scroller, hasOlder: c.hasOlder, loadOlder: { nav.store.loadOlder(c.id) }) {
       VStack(spacing: 0) {
         if c.hasOlder { Button(L("ดูข้อความก่อนหน้า", "Older messages")) { nav.store.loadOlder(c.id) }.buttonStyle(SoftButton(kind: .plain, height: 28)).padding(.vertical, 4) }
-        ForEach(rows) { r in MessageRow(nav: nav, chat: chat, row: r, lane: lane, isHit: r.id == hit).id(r.id) }
+        ForEach(rows) { r in MessageRow(nav: nav, chat: chat, row: r, lane: lane, isHit: r.id == hit).message(r.id) }
         LiveTurnView(nav: nav, c: c, chat: chat, lane: lane)
         ForEach(chat.asks) { AskCard(ask: $0, chat: chat, nav: nav).frame(maxWidth: 520, alignment: .leading).frame(maxWidth: .infinity, alignment: .leading).padding(.top, 12).id($0.id) }
         WorkingLine(nav: nav, c: c, chat: chat)

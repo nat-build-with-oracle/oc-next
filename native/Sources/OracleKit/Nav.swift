@@ -158,7 +158,7 @@ import SwiftUI
   public typealias ID = String
   /// the newest hit first; +1 goes further up
   public func findNext(_ by: Int = 1) { let n = hits.count; guard n > 0 else { return }; hit = (hit + by + n) % n; showHit() }
-  private func showHit() { let h = hits; if !h.isEmpty { scroller.show(h[h.count - 1 - min(hit, h.count - 1)]) } }
+  private func showHit() { let h = hits; if !h.isEmpty { scroller.show(h[h.count - 1 - min(hit, h.count - 1)], words: true) } }
   /// search also in what was said before: older messages come in, and the next match further up is shown
   public func findOlder() {
     guard let c = chat else { return }
