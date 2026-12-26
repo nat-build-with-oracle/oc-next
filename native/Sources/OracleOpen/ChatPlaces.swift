@@ -60,7 +60,7 @@ struct NoChat: View {
     VStack(spacing: 0) {
       HStack { if nav.listHidden { IconButton(symbol: "sidebar.left", words: L("แสดงรายชื่อ  ⌃⌘S", "Show the list  ⌃⌘S")) { nav.listHidden = false } }; Spacer() }.padding(.leading, max(8, lead)).frame(height: 38).background(Color.clear.dragsWindow())
       Spacer()
-      if nav.store.connection == .connecting { PulseDots(T.text3, size: 6) }
+      if nav.store.connection == .connecting || none && !offline && !nav.store.isListed { PulseDots(T.text3, size: 6) }
       else {
         VStack(spacing: 6) {
           Image(systemName: offline ? "wifi.slash" : none ? "person.crop.circle.badge.plus" : "bubble.left.and.bubble.right").font(.system(size: 34, weight: .light)).foregroundStyle(T.text3).padding(.bottom, 10)

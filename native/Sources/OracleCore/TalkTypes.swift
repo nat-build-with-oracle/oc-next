@@ -21,7 +21,8 @@ public struct Attachment: Identifiable, Hashable, Codable, Sendable {
 /// one thing an oracle did on the way to its answer
 public struct Step: Identifiable, Equatable, Sendable {
   public enum Kind: String, Sendable { case think, say, tool }
-  public enum State: String, Sendable { case running, ok, failed }
+  /// denied: it never ran, because somebody or a rule did not allow it
+  public enum State: String, Sendable { case running, ok, failed, denied }
   public var id: String
   /// say: words it wrote between two tools, not the final answer
   public var kind: Kind
@@ -56,6 +57,11 @@ public struct Failure: Equatable, Sendable {
   /// a limit: when it opens again, as the engine wrote it ("Dec 26 at 2am")
   public var resets: String?
   public init(kind: FailKind, detail: String, resets: String? = nil) { self.kind = kind; self.detail = detail; self.resets = resets }
+}
+
+extension [Step] {
+  /// the same when nothing runs any more
+  var over: [Step] { contains { $0.state == .running } ? map { var s = $0; if s.state == .running { s.state = .ok }; return s } : self }
 }
 
 /// one finished bubble
@@ -103,6 +109,8 @@ public struct Queued: Identifiable, Equatable, Codable, Sendable {
   public var text: String
   public var files: [Attachment]
   public var at: Date
+  /// the newest own message that was there when this one went out (Conversation.after)
+  var after: String?
   public init(id: String = UUID().uuidString, text: String, files: [Attachment], at: Date = Date()) { self.id = id; self.text = text; self.files = files; self.at = at }
 }
 
@@ -144,11 +152,22 @@ public struct Ask: Identifiable, Equatable, Sendable {
   public var id: String
   public var kind: Kind
   public var at: Date
-  /// an approval, taken apart for reading. Nothing the tool was given is left out: what a card does not show of these
-  /// has to be opened before it may be allowed
+  /// an approval, taken apart for reading. What a card does not show of these has to be opened before it may be allowed.
+  /// Left out are only a command's own description and time limit, and known switches that are off
   public var parts: [AskPart]
+  /// the purrbot session it waits in ("": one so new that it has no id yet), and the folder it works in
+  public var session = ""
+  public var cwd: String?
+  /// the request in purrbot that takes the answer. nil: a menu on a terminal's screen
+  public var request: String?
+  /// it came up in a group's round: the name of the oracle that asks
+  public var from: String?
+  /// it came up in a task: the task's title
+  public var job: String?
   public init(id: String, kind: Kind, at: Date, parts: [AskPart] = []) { self.id = id; self.kind = kind; self.at = at; self.parts = parts }
   public var isApproval: Bool { if case .approval = kind { return true }; return false }
+  /// its short line says all there is: it may be allowed wherever that line stands, and there the line is never cut
+  public var isWhole: Bool { if case .approval(_, _, _, true) = kind { return true }; return false }
 }
 
 public enum AskAnswer: Equatable, Sendable {
@@ -158,6 +177,8 @@ public enum AskAnswer: Equatable, Sendable {
   case deny(reason: String?)
   case choose(Int, text: String?)
   case cancel
+  /// something happens because of it
+  public var isYes: Bool { switch self { case .allow, .allowAlways, .choose: true; case .deny, .cancel: false } }
 }
 
 // ── around a conversation ──
@@ -209,4 +230,5 @@ public enum Connection: Equatable, Sendable {
   /// what the last try said
   case offline(String)
   public var isOnline: Bool { self == .online }
+  public var isOff: Bool { if case .offline = self { true } else { false } }
 }

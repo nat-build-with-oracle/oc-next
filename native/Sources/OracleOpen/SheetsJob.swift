@@ -47,9 +47,11 @@ struct JobSheet: View {
       if let c {
         ChatFace(chat: c, size: 32)
         VStack(alignment: .leading, spacing: 0) { Txt(c.name, Role.preview.weight(.semibold), T.text).lineLimit(1); if let a = c.about { Txt(a, .small, T.text3).lineLimit(1) } }
+      } else {
+        VStack(alignment: .leading, spacing: 0) { Txt(Say.noWorker, Role.preview.weight(.semibold), T.text2); Txt(Say.whoCan, .small, T.text3) }
       }
       Spacer(minLength: 0)
-      if form.workers.count > 1 { Button(L("เปลี่ยน", "Change")) { words = ""; picking = true }.buttonStyle(SoftButton(height: 28)).help(L("ให้คนอื่นทำ", "Give it to somebody else")) }
+      if form.workers.count > 1 { Button(c == nil ? L("เลือก", "Choose") : L("เปลี่ยน", "Change")) { words = ""; picking = true }.buttonStyle(SoftButton(height: 28)).help(L("ให้คนอื่นทำ", "Give it to somebody else")) }
     }.padding(.horizontal, 10).padding(.vertical, 6).background(T.page, in: .rect(cornerRadius: 10, style: .continuous))
   }
   private var found: [Chat] { let w = words.trimmingCharacters(in: .whitespaces).lowercased(); return form.workers.filter { w.isEmpty || $0.name.lowercased().contains(w) || ($0.about ?? "").lowercased().contains(w) } }

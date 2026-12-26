@@ -1,0 +1,151 @@
+import XCTest
+
+/// Uses an app the way a hand does, from a line of steps:  scripts/ios.sh tap LOOK DEVICE "tap=needs;see=/tmp/a.png" [ARGUMENTS]
+///   tap=NAME   hold=NAME   twice=NAME      NAME: a `Mark`, else the words on (or read out for) a control; or @x,y in points
+///   type=WORDS                             into the field that has the cursor
+///   swipe=up|down|left|right[,NAME]        over the middle of the app, or over one thing
+///   drag=x1,y1,x2,y2                       with a finger; slow, so that a list or a sheet follows
+///   back                                   a swipe from the left edge
+///   key=return|up|down|tab|delete|cmd+k|cmd+shift+n …   a real keyboard; Escape cannot be sent (a UI test has no way to on iOS)
+///   turn=landscapeLeft|landscapeRight|portrait|portraitUpsideDown     fold=DEGREES (iPhone Duo)
+///   home   front                           away from the app, and back to it
+///   ios=WORDS   ioshold=WORDS              what iOS itself shows over the app: its question for a permission, a notification.
+///                                          Held on a phone and pulled down on an iPad, a notification shows its buttons
+///   has=WORDS   on=NAME                    says whether they can be seen; whether a control is there and works
+///   wait=SECONDS   see=FILE.png            a picture
+///   tree=FILE                              everything VoiceOver could find, with places
+///   audit[=contrast,clipped,size,words,target,traits]   Apple's own check of the screen as it is now
+final class Taps: XCTestCase {
+  private var app: XCUIApplication!
+  private func say(_ s: String) { print("TAPS \(s)") }
+
+  @MainActor private func find(_ name: String) -> XCUIElement? {
+    let byMark = app.descendants(matching: .any).matching(identifier: name).firstMatch
+    if byMark.waitForExistence(timeout: 1.5) { return byMark }
+    for q in [app.buttons, app.cells, app.staticTexts, app.descendants(matching: .any)] {
+      for how in ["label == %@", "label BEGINSWITH[c] %@", "label CONTAINS[c] %@"] {
+        let all = q.matching(NSPredicate(format: how, name))
+        if all.count > 0 { return (0..<min(all.count, 6)).map { all.element(boundBy: $0) }.first { $0.isHittable } ?? all.firstMatch }
+      }
+    }
+    return nil
+  }
+  @MainActor private func at(_ x: Double, _ y: Double) -> XCUICoordinate { app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: x, dy: y)) }
+  @MainActor private func touch(_ name: String, _ how: String) {
+    if name.hasPrefix("@") {
+      let p = name.dropFirst().split(separator: ",").compactMap { Double($0) }
+      guard p.count == 2 else { return say("BAD PLACE \(name)") }
+      let c = at(p[0], p[1])
+      switch how { case "hold": c.press(forDuration: 1.1); case "twice": c.doubleTap(); default: c.tap() }
+      return say("\(how) \(name)")
+    }
+    guard let e = find(name) else { return say("NOT FOUND \(name)") }
+    guard e.isHittable else { return say("COVERED \(name) \(e.frame)") }
+    // read before the tap: a button that closes its sheet is gone after it, and asking it then ends the test
+    let words = e.label.prefix(60), kind = e.elementType.rawValue
+    switch how { case "hold": e.press(forDuration: 1.1); case "twice": e.doubleTap(); default: e.tap() }
+    say("\(how) \(name) (\(kind)) \"\(words)\"")
+  }
+  @MainActor private func key(_ v: String) {
+    var parts = v.split(separator: "+").map { $0.lowercased() }
+    let last = parts.removeLast()
+    let with = parts.reduce(into: XCUIElement.KeyModifierFlags()) { r, m in switch m { case "cmd": r.insert(.command); case "shift": r.insert(.shift); case "alt": r.insert(.option); case "ctrl": r.insert(.control); default: break } }
+    // iOS hears a line feed as Return, and Delete only as typed text; XCUIKeyboardKey's own two are a Mac's
+    if last == "return" { app.typeKey("\n", modifierFlags: with); return say("key \(v)") }
+    if last == "delete", with.isEmpty { app.typeText(XCUIKeyboardKey.delete.rawValue); return say("key \(v)") }
+    let named: [String: XCUIKeyboardKey] = ["up": .upArrow, "down": .downArrow, "left": .leftArrow, "right": .rightArrow, "tab": .tab, "space": .space]
+    if let k = named[last] { app.typeKey(k, modifierFlags: with) } else { app.typeKey(last, modifierFlags: with) }
+    say("key \(v)")
+  }
+  @MainActor private func audit(_ v: String) {
+    let kinds: [String: XCUIAccessibilityAuditType] = ["contrast": .contrast, "clipped": .textClipped, "size": .dynamicType, "words": .sufficientElementDescription, "target": .hitRegion, "traits": .trait, "find": .elementDetection]
+    let which = v.isEmpty ? XCUIAccessibilityAuditType.all : v.split(separator: ",").reduce(into: XCUIAccessibilityAuditType()) { if let k = kinds[String($1)] { $0.insert(k) } }
+    var n = 0
+    do {
+      try app.performAccessibilityAudit(for: which) { i in
+        n += 1
+        self.say("AUDIT \(i.compactDescription) | \(i.element.map { "\"\($0.label.prefix(70))\" \($0.identifier) \($0.frame)" } ?? "-")")
+        return true
+      }
+    } catch { say("AUDIT failed: \(error.localizedDescription)") }
+    say("AUDIT \(n) found")
+  }
+
+  @MainActor func testTaps() async throws {
+    let env = ProcessInfo.processInfo.environment
+    continueAfterFailure = true
+    app = XCUIApplication(bundleIdentifier: "com.buildwithoracle.ocnext.\(env["LOOK"] ?? "maus")")
+    app.launchArguments = (env["ARGUMENTS"] ?? "--demo").split(separator: " ").map(String.init)
+    // with a test purrbot (SIMCTL_CHILD_OC_NEXT_ENGINE, as for an app that is not opened by a test)
+    if let e = env["ENGINE"], !e.isEmpty { app.launchEnvironment["OC_NEXT_ENGINE"] = e }
+    app.launch()
+    XCTAssert(app.wait(for: .runningForeground, timeout: 20))
+    if XCUIDevice.shared.orientation != .portrait { XCUIDevice.shared.orientation = .portrait; try await Task.sleep(for: .seconds(1)) }
+    say("open, \(Int(app.frame.width)) x \(Int(app.frame.height))")
+    for part in (env["STEPS"] ?? "").split(separator: ";", omittingEmptySubsequences: true) {
+      let p = part.split(separator: "=", maxSplits: 1).map(String.init)
+      let name = p[0].trimmingCharacters(in: .whitespaces), v = p.count > 1 ? p[1] : ""
+      switch name {
+      case "tap", "hold", "twice": touch(v, name)
+      case "type": app.write(v); say("typed")
+      case "swipe":
+        let q = v.split(separator: ",", maxSplits: 1).map(String.init)
+        guard let e = q.count > 1 ? find(q[1]) : app else { say("NOT FOUND \(v)"); continue }
+        switch q.first { case "up": e.swipeUp(); case "down": e.swipeDown(); case "left": e.swipeLeft(); case "right": e.swipeRight(); default: say("swipe where?") }
+        say("swipe \(v)")
+      case "drag":
+        let q = v.split(separator: ",").compactMap { Double($0) }
+        if q.count == 4 { at(q[0], q[1]).press(forDuration: 0.05, thenDragTo: at(q[2], q[3]), withVelocity: .slow, thenHoldForDuration: 0.1); say("drag \(v)") }
+      case "back": at(2, app.frame.height / 2).press(forDuration: 0.05, thenDragTo: at(app.frame.width * 0.8, app.frame.height / 2)); say("back")
+      case "key": key(v)
+      case "turn":
+        let sides: [String: UIDeviceOrientation] = ["portrait": .portrait, "landscapeLeft": .landscapeLeft, "landscapeRight": .landscapeRight, "portraitUpsideDown": .portraitUpsideDown]
+        XCUIDevice.shared.orientation = sides[v] ?? .portrait
+        try await Task.sleep(for: .seconds(1))
+        say("turned, now \(app.frame.size)")
+      case "fold":
+        guard #available(iOS 27.1, *), let hinge = XCUIDevice.shared.hinge else { say("does not fold"); continue }
+        let to = Double(v) ?? 180
+        hinge.angle = to * .pi / 180
+        for _ in 0..<40 where abs(hinge.angle * 180 / .pi - to) > 3 { try await Task.sleep(for: .seconds(0.25)) }
+        try await Task.sleep(for: .seconds(1))
+        say("folded to \(Int((hinge.angle * 180 / .pi).rounded())), now \(app.frame.size)")
+      case "home": XCUIDevice.shared.press(.home); say("home")
+      case "ios", "ioshold":
+        let system = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        let exact = system.buttons.matching(NSPredicate(format: "label == %@", v)).firstMatch
+        let near = system.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS[c] %@", v)).firstMatch
+        // a notification leaves after five seconds: take what is there first, but "Allow" before "Don't Allow"
+        var there: XCUIElement?
+        let end = Date.now + 12
+        while there == nil, Date.now < end {
+          if near.exists { there = exact.exists ? exact : near } else { try await Task.sleep(for: .seconds(0.2)) }
+        }
+        guard let e = there else { say("NOT FOUND in iOS: \(v)"); continue }
+        let words = e.label.prefix(120)
+        // held while it still slides in, it takes the finger for a push
+        if name == "ios" { e.tap() } else {
+          try await Task.sleep(for: .seconds(0.7))
+          let middle = e.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+          if UIDevice.current.userInterfaceIdiom == .pad { middle.press(forDuration: 0.1, thenDragTo: middle.withOffset(CGVector(dx: 0, dy: 260))) } else { e.press(forDuration: 1.2) }
+        }
+        say("\(name) \(v) \"\(words)\"")
+      case "front": app.activate(); _ = app.wait(for: .runningForeground, timeout: 10); say("front")
+      case "has": say("HAS \(v): \(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS[c] %@ OR value CONTAINS[c] %@", v, v)).firstMatch.waitForExistence(timeout: 2) ? "yes" : "no")")
+      case "on": if let e = find(v) { say("ON \(v): \(e.isEnabled ? "works" : "does not work yet") \(e.isHittable ? "" : "covered ")\(e.frame)") } else { say("ON \(v): not there") }
+      case "wait": try await Task.sleep(for: .seconds(Double(v) ?? 1))
+      case "see":
+        try await Task.sleep(for: .seconds(0.5))
+        // an iPhone Duo has two displays and `main` is the lit one; asking the dark one for a picture ends the test
+        let picture = XCUIScreen.main.screenshot().pngRepresentation
+        try? FileManager.default.createDirectory(at: URL(fileURLWithPath: v).deletingLastPathComponent(), withIntermediateDirectories: true)
+        try? picture.write(to: URL(fileURLWithPath: v))
+        say("SEE \(v)")
+      case "tree": try? app.debugDescription.write(toFile: v, atomically: true, encoding: .utf8); say("TREE \(v)")
+      case "audit": audit(v)
+      default: say("UNKNOWN STEP \(name)")
+      }
+    }
+    say("done")
+  }
+}

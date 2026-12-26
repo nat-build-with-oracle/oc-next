@@ -2,11 +2,13 @@
 // folders, all under one box folder (BOX, default /tmp/oc-next-real); `claude` is fake.ts (REAL=1: the real one); no keeper, no hosted sites,
 // and no real herdr on its PATH, so it cannot see or touch any pane. Never this machine's ~/.config/purrbot, ~/.claude
 // or the live server on :4747.   bun scripts/real/run.ts   (PORT=4990, PURRBOT_SRC=<purrbot checkout>, HERDR=stub)
-import { chmodSync, mkdirSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 
 const HERE = import.meta.dir;
-const PURR = process.env.PURRBOT_SRC ?? join(Bun.spawnSync(["ghq", "root"]).stdout.toString().trim(), "github.com/nat-build-with-oracle/purrbot");
+const ghq = Bun.which("ghq") ? join(Bun.spawnSync(["ghq", "root"]).stdout.toString().trim(), "github.com/nat-build-with-oracle/purrbot") : "";
+const PURR = process.env.PURRBOT_SRC ?? ghq;
+if (!existsSync(join(PURR || "/nowhere", "server.ts"))) { console.error("set PURRBOT_SRC to your purrbot folder (git clone https://github.com/nat-build-with-oracle/purrbot, then bun install)"); process.exit(2); }
 const box = process.env.BOX ?? "/tmp/oc-next-real";
 const port = Number(process.env.PORT ?? 4990);
 for (const d of ["home", "config/workspaces", "claude/projects", "bin", "purrbot-home", "uploads", "contacts", "data", "folders/solis", "folders/argus", "folders/alpha", "folders/beta"]) mkdirSync(join(box, d), { recursive: true });

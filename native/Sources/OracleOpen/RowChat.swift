@@ -54,7 +54,7 @@ struct ChatRow: View {
           Txt(Say.time(chat.at), .small, quiet).monospacedDigit().lineLimit(1).fixedSize().opacity(over ? 0 : 1)
         }
         if answers {
-          Txt(chat.asks.first.map(Say.ask) ?? Say.state(chat), .preview, chat.needsYou ? T.needsText : quiet).lineLimit(3).fixedSize(horizontal: false, vertical: true)
+          Txt(chat.asks.first.map(Say.ask) ?? Say.state(chat), .preview, chat.needsYou ? T.needsText : quiet).lineLimit(chat.asks.first?.isWhole == true ? nil : 3).fixedSize(horizontal: false, vertical: true)
           Color.clear.frame(height: 30)
         } else {
           if !about.isEmpty { Txt(about, .about, quiet).lineLimit(1) }
@@ -76,7 +76,7 @@ struct RowLine: View {
     HStack(spacing: 4) {
       if case .working(let d, let since) = chat.state {
         Txt(Say.doing(d), role, quiet).lineLimit(1)
-        HStack(spacing: 4) { Text("·"); RunningClock(since: since) }.font(role.font).foregroundStyle(quiet).fixedSize()
+        if RunningClock.knows(since) { HStack(spacing: 4) { Text("·"); RunningClock(since: since) }.font(role.font).foregroundStyle(quiet).fixedSize() }
       } else if chat.last == nil, l.tone == .plain {
         Txt(chat.state == .asleep ? L("หลับอยู่", "Asleep") : Say.state(chat), role, quiet).lineLimit(1)
       } else {
@@ -109,8 +109,4 @@ private struct NeedButtons: View {
       }
     }
   }
-}
-private extension Ask {
-  /// a row shows all there is to allow
-  var isWhole: Bool { if case .approval(_, _, _, true) = kind { true } else { false } }
 }

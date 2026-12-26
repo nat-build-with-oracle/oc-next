@@ -73,6 +73,8 @@ struct SheetsJob: View {
         if let c {
           FaceView(c.face, size: 28)
           VStack(alignment: .leading, spacing: 1) { Txt(Say.name(c), .button, T.text).lineLimit(1); if let a = c.about { Txt(a, .small, T.text2).lineLimit(1) } }
+        } else {
+          VStack(alignment: .leading, spacing: 1) { Txt(Say.noWorker, .button, T.text2); Txt(Say.whoCan, .small, T.text2) }
         }
         Spacer(minLength: 4)
         Image(systemName: "chevron.up.chevron.down").font(.system(size: 10, weight: .semibold)).foregroundStyle(T.text2)

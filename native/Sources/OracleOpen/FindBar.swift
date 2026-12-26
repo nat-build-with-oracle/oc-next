@@ -22,7 +22,7 @@ struct FindBar: View {
       if words {
         Txt(n == 0 ? L("ไม่พบ", "None") : "\(nav.hit + 1)/\(n)", .small, n == 0 ? T.dangerText : T.text3).monospacedDigit().fixedSize()
         // only what is loaded is searched
-        if c.hasOlder { Button(L("ค้นเก่ากว่านี้", "Search older")) { nav.store.loadOlder(c.id) }.buttonStyle(SoftButton(height: 24)) }
+        if c.hasOlder { Button(L("ค้นเก่ากว่านี้", "Search older")) { nav.findOlder() }.buttonStyle(SoftButton(height: 24)) }
       }
       IconButton(symbol: "chevron.up", words: L("เก่ากว่า  ⌘G", "Older  ⌘G"), size: 26) { nav.findNext(1) }.disabled(n < 2)
       IconButton(symbol: "chevron.down", words: L("ใหม่กว่า  ⇧⌘G", "Newer  ⇧⌘G"), size: 26) { nav.findNext(-1) }.disabled(n < 2)

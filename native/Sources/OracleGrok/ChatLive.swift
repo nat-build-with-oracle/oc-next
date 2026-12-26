@@ -4,12 +4,7 @@ import SwiftUI
 
 extension LiveTurn {
   /// a tool that still runs says more than "is answering", which the core gives for a followed turn that already has words
-  var running: Step? {
-    guard var s = steps.last, s.kind == .tool else { return nil }
-    // followed through the transcript, a tool without a result still runs
-    if !own, s.state == .ok, s.text?.isEmpty != false { s.state = .running }
-    return s.state == .running ? s : nil
-  }
+  var running: Step? { steps.last.flatMap { $0.kind == .tool && $0.state == .running ? $0 : nil } }
   @MainActor var words: String { running.map { Say.step($0).text } ?? Say.doing(doing) }
 }
 extension Chat {

@@ -137,7 +137,7 @@ struct DetailsSwitches: View {
     VStack(alignment: .leading, spacing: 6) {
       FactsHead(title: L("แชทนี้", "This chat"))
       Facts {
-        toggle(L("ปักหมุดไว้บนสุด", "Pin to the top"), "pin", chat.pinned) { store.toggle(pin: chat.id) }
+        if chat.kind != .session { toggle(L("ปักหมุดไว้บนสุด", "Pin to the top"), "pin", chat.pinned) { store.toggle(pin: chat.id) } }
         toggle(L("ปิดเสียงแจ้งเตือน", "Mute notifications"), "bell.slash", chat.muted) { store.toggle(mute: chat.id) }
         if chat.kind != .group, chat.kind != .session, chat.session != nil {
           Fact(label: L("ให้ตื่นไว้ ตอบเร็วขึ้น", "Keep awake, answers faster"), symbol: awake ? "sun.max" : "moon.zzz") {

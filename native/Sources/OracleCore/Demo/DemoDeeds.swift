@@ -26,18 +26,24 @@ extension DemoPurr {
     }
   }
   public func approve(_ id: String, allow: Bool, always: Bool, reason: String?) async throws {
+    if options.late { lock.withLock { open.removeAll { $0.id == id } }; tell("approvals.changed"); throw PurrError(status: 404, message: "no such approval") }
     let a = lock.withLock { () -> WireApproval? in
       verdicts[id] = allow
       let a = open.first { $0.id == id }
       open.removeAll { $0.id == id }
       return a
     }
-    tell("approvals.changed")
-    guard id == "ap-1", let s = a?.session else { return }
-    // the card that was there from the start: its turn goes on
-    try? await Task.sleep(for: .seconds(1.2))
-    add(s, DemoData.got("h7", allow ? "main -> main" : "denied", failed: !allow))
-    add(s, DemoData.says("h8", allow ? "ดันขึ้น GitHub แล้วครับ กฎใหม่เริ่มใช้คืนนี้ 02:00" : "ได้ครับ ยังไม่ดันขึ้น GitHub งานเก็บอยู่ในเครื่อง", .now))
+    guard id == "ap-1", let s = a?.session else { return tell("approvals.changed") }
+    // the card that was there from the start: its turn goes on, when the answer has been taken
+    lock.withLock { if let i = rows.firstIndex(where: { $0.session == s }) { rows[i].state = "work"; rows[i].since = DemoData.ms(.now) } }
+    tell("approvals.changed"); tell("working.changed")
+    Task {
+      try? await Task.sleep(for: .seconds(1.2))
+      add(s, DemoData.got("h7", allow ? "main -> main" : reason ?? "\(Transcript.refused).", failed: !allow))
+      add(s, DemoData.says("h8", allow ? "ดันขึ้น GitHub แล้วครับ กฎใหม่เริ่มใช้คืนนี้ 02:00" : "ได้ครับ ยังไม่ดันขึ้น GitHub งานเก็บอยู่ในเครื่อง", .now))
+      lock.withLock { if let i = rows.firstIndex(where: { $0.session == s }) { rows[i].state = "idle" } }
+      tell("working.changed")
+    }
   }
   public func choose(_ s: String, option: Int?, text: String?, cancel: Bool) async throws {
     let said = lock.withLock { () -> String in
@@ -88,8 +94,8 @@ extension DemoPurr {
         change { $0.busy = m; $0.sessions = ($0.sessions ?? [:]).merging([m: ses]) { _, new in new } }
         var cut = false
         for _ in 0..<22 where !cut { try? await Task.sleep(for: .seconds(0.1)); cut = lock.withLock { stopped.contains(ses) } }
-        // stopped before a word: purrbot writes "(no answer)" and the round goes on
-        change { $0.busy = nil; $0.messages?.append(WireRoomMessage(id: UUID().uuidString, at: DemoData.ms(.now), from: m, name: m, text: cut ? "(no answer)" : "ได้ครับ ผมดูส่วนของผมแล้ว ไม่มีอะไรติด")) }
+        // stopped before a word: purrbot calls it a failure and the round goes on
+        change { $0.busy = nil; $0.messages?.append(WireRoomMessage(id: UUID().uuidString, at: DemoData.ms(.now), from: m, name: m, text: cut ? "could not answer: the turn failed" : "ได้ครับ ผมดูส่วนของผมแล้ว ไม่มีอะไรติด", error: cut ? true : nil)) }
       }
     }
   }
@@ -169,7 +175,7 @@ extension DemoPurr {
       while lock.withLock({ verdicts[id] }) == nil && !gone() { try? await Task.sleep(for: .seconds(0.15)) }
       let ok = lock.withLock { verdicts[id] } ?? false
       out(WireTurnEvent(type: "approval_done", id: id, allow: ok))
-      let g = DemoData.got("p" + r.turnId, ok ? "main -> main" : "denied", failed: !ok)
+      let g = DemoData.got("p" + r.turnId, ok ? "main -> main" : "\(Transcript.refused).", failed: !ok)
       out(WireTurnEvent(type: "user", blocks: g.blocks)); add(s, g)
     } else { await use("c", "Bash", ["command": .string("bun test")], "41 pass", 1.4) }
     if gone() { return end(s, r, out, started, stopped: true) }

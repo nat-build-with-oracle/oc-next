@@ -61,10 +61,10 @@ struct CardsShell<Content: View>: View {
 private struct CardsMeta: View {
   let ask: Ask, chat: Chat, small: Bool
   /// a narrow card has room for the last part of the folder only
-  private var folder: String? { chat.place.map { small ? ($0.folder as NSString).lastPathComponent : $0.folder } }
+  private var folder: String? { ask.place(in: chat).map { small ? ($0.folder as NSString).lastPathComponent : $0.folder } }
   var body: some View {
-    TimelineView(.periodic(from: ask.at, by: 30)) { t in
-      let parts = [folder, ask.isApproval ? L("รอมา \(Say.took(max(1, t.date.timeIntervalSince(ask.at))))", "waiting \(Say.took(max(1, t.date.timeIntervalSince(ask.at))))") : nil]
+    TimelineView(.periodic(from: ask.at, by: 60)) { t in
+      let parts = [folder, ask.isApproval ? Say.waits(ask.at, t.date) : nil]
       Txt(parts.compactMap { $0 }.joined(separator: " · "), .small, T.text2).lineLimit(1).truncationMode(.middle)
     }
   }
@@ -79,18 +79,20 @@ private struct CardsApproval: View {
   @State private var whole = false
   private var seen: Bool { whole || !CardsWhat.isLong(ask.parts, small: place != .chat) }
   private var height: CGFloat { place == .chat ? 36 : 28 }
-  /// the shortcuts answer the open chat's first question only
-  private var hasKeys: Bool { nav.chat == chat.id && chat.asks.first?.id == ask.id }
+  /// the shortcuts answer the open chat's last question only, the one at its end
+  private var hasKeys: Bool { nav.chat == chat.id && chat.asks.last?.id == ask.id }
   private var off: Bool { if case .offline = nav.store.connection { return true }; return false }
-  private func say(_ a: AskAnswer) { nav.store.answer(ask, in: chat.id, a); if place == .chat { nav.focus.take() } }
+  private func say(_ a: AskAnswer) { if nav.store.answer(ask, in: chat.id, a) != nil, place == .chat { nav.focus.take() } }
   /// nothing is allowed half read: until a long request is open, the button and the keys open it
   private func permit(_ a: AskAnswer) { if seen { say(a) } else { whole = true } }
   private func keys(_ k: String) -> String { hasKeys ? " \(k)" : "" }
 
   var body: some View {
-    CardsShell(title: Say.askTitle(tool, Say.name(chat)), symbol: Say.tool(tool).symbol, ask: ask, chat: chat, nav: nav, place: place) {
-      CardsWhat(parts: ask.parts, folder: chat.place?.cwd, small: place != .chat, whole: $whole)
-      if denying { why } else { ViewThatFits(in: .horizontal) { row(long: true, height); row(long: false, height); row(long: false, 24); stacked }.background { if hasKeys, place == .chat, nav.sheet == nil, !nav.palette { shortcuts } } }
+    CardsShell(title: Say.askTitle(tool, Say.asker(ask, chat)), symbol: Say.tool(tool).symbol, ask: ask, chat: chat, nav: nav, place: place) {
+      CardsWhat(parts: ask.parts, folder: ask.place(in: chat)?.cwd, small: place != .chat, whole: $whole)
+        // it has just changed under the pointer: a second click of the same hand is no answer
+        .onChange(of: whole) { if whole { nav.store.holdAnswers(); AskGate.shared.finished(ask) } }
+      if denying { why } else { ViewThatFits(in: .horizontal) { row(long: true, height); row(long: false, height); row(long: false, 24); stacked }.background { if hasKeys, place == .chat, nav.cardTakesKeys { shortcuts } } }
     }
   }
   /// the menu bar has these too, but its items stay grey when the question comes later, and in a chat's own window they
@@ -107,9 +109,9 @@ private struct CardsApproval: View {
       .help(L("ไม่ให้ทำ และบอกเหตุผลได้", "Say no, with a reason if you like") + (hasKeys ? L(" · ⇧⌘D ไม่อนุญาตทันที", " · ⇧⌘D says no at once") : ""))
   }
   private func always(_ long: Bool, _ height: CGFloat) -> some View {
-    Button(long ? L("อนุญาตตลอดแชทนี้", "Allow for this chat") : L("อนุญาตทั้งแชท", "Allow in chat")) { permit(.allowAlways) }.buttonStyle(Pill(kind: .quiet, height: height)).disabled(off || !seen)
-      .help(L("ให้ทำ และไม่ถามเรื่อง \(Say.toolName(tool)) อีกในแชทนี้", "Do it, and stop asking about \(Say.toolName(tool)) in this chat") + keys("⇧⌘↩"))
-      .accessibilityLabel(L("อนุญาตตลอดแชทนี้", "Allow for this chat"))
+    Button(Say.always(ask, short: !long)) { permit(.allowAlways) }.buttonStyle(Pill(kind: .quiet, height: height)).disabled(off || !seen)
+      .help(L("ให้ทำ แล้วไม่ถามอีก: ", "Do it, and do not ask again: ") + Say.always(ask) + keys("⇧⌘↩"))
+      .accessibilityLabel(Say.always(ask))
   }
   private func allow(_ height: CGFloat) -> some View {
     Button(seen ? L("อนุญาต", "Allow") : L("ดูทั้งหมดก่อน", "Read it all first")) { permit(.allow) }.buttonStyle(Pill(kind: .tint(.of(chat.face)), height: height)).disabled(off)

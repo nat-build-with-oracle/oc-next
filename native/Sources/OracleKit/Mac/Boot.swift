@@ -1,0 +1,92 @@
+#if os(macOS)
+import AppKit
+import OracleCore
+import SwiftUI
+
+/// starts an app: the real purrbot, or a demo with `--demo`, or a scene for a screenshot (Stage.swift)
+@MainActor public final class Boot {
+  public private(set) static var shared: Boot!
+  /// "maus", "grok", "open"
+  public let app: String
+  public let store: OracleStore
+  /// the main window
+  public let nav: Nav
+  /// drawing for a picture: no notifications, nothing saved, no focus taken
+  public let isStage: Bool
+  let demo: DemoPurr?
+  private let arguments: [String]
+
+  /// call it first, in the App's init
+  @discardableResult public static func begin(_ app: String) -> Boot {
+    // our own arguments are not files to open (AppKit would then start without a window)
+    UserDefaults.standard.register(defaults: ["NSTreatUnknownArgumentsAsOpen": "NO", "ApplePersistenceIgnoreState": CommandLine.arguments.contains("--do") || CommandLine.arguments.contains("--scene")])
+    shared = Boot(app)
+    return shared
+  }
+
+  func argument(_ name: String) -> String? { arguments.firstIndex(of: "--" + name).flatMap { $0 + 1 < arguments.count ? arguments[$0 + 1] : nil } }
+
+  private init(_ app: String) {
+    self.app = app
+    OracleStore.ownWords = { $0 ? L("หลายข้อ หรือตอบเอง", "Several, or my own words") : L("ตอบเอง", "My own words") }
+    OracleStore.stoppedWords = { $0 ? L("คุณกดหยุดงานนี้", "You stopped this task.") : L("คุณหยุดคำตอบนี้", "You stopped this answer") }
+    OracleStore.longWords = Say.long
+    let args = CommandLine.arguments
+    arguments = args
+    let scene = args.firstIndex(of: "--scene").flatMap { $0 + 1 < args.count ? args[$0 + 1] : nil }
+    isStage = scene != nil || args.contains("--do")
+    if isStage || args.contains("--demo") { LastWords.listen() }
+    if (isStage || args.contains("--demo")) && !args.contains("--live") {
+      let d = DemoPurr(Stage.options(scene))
+      let f = Files(app: app, folder: d.folder)
+      d.seed(f)
+      demo = d
+      store = OracleStore(api: d, files: f, demo: true, contacts: d.contacts)
+      // our own oracles' pictures, when this Mac has them (read only)
+      let pictures = FileManager.default.homeDirectoryForCurrentUser.appending(path: ".config/oracle-chat/avatars")
+      for c in d.contacts {
+        let p = pictures.appending(path: "\(c.id).png")
+        if FileManager.default.fileExists(atPath: p.path) { store.setFace(Face(emoji: c.emoji ?? "", color: c.color ?? "", image: p), for: c.id) }
+      }
+    } else {
+      demo = nil
+      store = OracleStore(api: HTTPPurr(), files: Files(app: app))
+    }
+    nav = Nav(store: store, remembers: demo == nil && !isStage)
+    let p = Prefs.shared
+    if isStage {
+      p.saves = false
+      p.lang = Lang(rawValue: argument("lang") ?? "") ?? .th
+      p.textSize = ["small": .small, "large": .large][argument("text") ?? ""] ?? .normal
+    }
+    store.start()
+  }
+
+  fileprivate func launched() {
+    let p = Prefs.shared
+    // a held ⌘↩ or ⇧⌘D answers one card, never the ones that come after it
+    NSEvent.addLocalMonitorForEvents(matching: .keyDown) { e in e.isARepeat && e.modifierFlags.contains(.command) && [36, 76, 2].contains(e.keyCode) ? nil : e }
+    if isStage { NSApp.setActivationPolicy(.accessory); p.look = Look(rawValue: argument("look") ?? "") ?? .light; Task { await Stage.run(self, Stage.steps(argument("scene")) + (argument("do") ?? "")) }; return }
+    NSApp.setActivationPolicy(.regular)
+    p.apply()
+    nav.start()
+    Notifier.shared.start(store) { [nav] in nav.go($0); Self.showMain() }
+  }
+  /// bring the main window back (closed, or behind)
+  public static func showMain() {
+    NSApp.activate()
+    if let w = NSApp.windows.first(where: { $0.identifier?.rawValue.hasPrefix("main") == true }) { w.makeKeyAndOrderFront(nil) }
+  }
+}
+
+/// `@NSApplicationDelegateAdaptor(KitDelegate.self) var delegate` in every app
+public final class KitDelegate: NSObject, NSApplicationDelegate {
+  public func applicationWillFinishLaunching(_ n: Notification) { NSWindow.allowsAutomaticWindowTabbing = false }
+  public func applicationDidFinishLaunching(_ n: Notification) { MainActor.assumeIsolated { Boot.shared.launched() } }
+  public func applicationDidBecomeActive(_ n: Notification) { MainActor.assumeIsolated { Boot.shared.store.isFront = true; if !Boot.shared.isStage { Notifier.shared.cameToFront() } } }
+  public func applicationDidResignActive(_ n: Notification) { MainActor.assumeIsolated { if !Boot.shared.isStage { Boot.shared.store.isFront = false } } }
+  /// the menu bar item keeps working when the window is closed
+  public func applicationShouldTerminateAfterLastWindowClosed(_ a: NSApplication) -> Bool { false }
+  public func applicationShouldHandleReopen(_ a: NSApplication, hasVisibleWindows: Bool) -> Bool { true }
+}
+#endif

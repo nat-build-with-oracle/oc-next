@@ -74,7 +74,7 @@ private struct Lane: View {
         LiveTurnView(nav: nav, c: c, chat: chat, lane: lane)
         ForEach(chat.asks) { AskCard(ask: $0, chat: chat, nav: nav).frame(maxWidth: 520, alignment: .leading).frame(maxWidth: .infinity, alignment: .leading).padding(.top, 12).id($0.id) }
         WorkingLine(nav: nav, c: c, chat: chat)
-      }
+      }.scrollTargetLayout()
       .frame(width: lane).frame(width: pane).padding(.top, 8).padding(.bottom, 20).background(alignment: .bottom) { EndMark(place: end).frame(height: 1) }
     }
     .id(c.id)

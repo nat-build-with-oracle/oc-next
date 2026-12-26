@@ -57,7 +57,7 @@ struct ChatList: View {
         }
       }
     }
-    if content.isEmpty, nav.store.connection.isOnline {
+    if content.isEmpty, nav.store.connection.isOnline, nav.store.isListed {
       Txt(L("ยังไม่มี oracle", "No oracles yet"), .body, T.text2).padding(12)
     }
   }

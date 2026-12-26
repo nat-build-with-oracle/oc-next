@@ -25,7 +25,8 @@ struct RowMenu: View {
       if home.bot != nil { Button { nav.sheet = .newJob(home.id) } label: { Label(L("มอบงานใหม่…", "New task…"), systemImage: "checklist") } }
     }
     Section {
-      Button { store.toggle(pin: chat.id) } label: { Label(chat.pinned ? L("เลิกปักหมุด", "Unpin") : L("ปักหมุด", "Pin"), systemImage: chat.pinned ? "pin.slash" : "pin") }
+      // a session's row goes with its session: a pin would keep nothing
+      if chat.kind != .session { Button { store.toggle(pin: chat.id) } label: { Label(chat.pinned ? L("เลิกปักหมุด", "Unpin") : L("ปักหมุด", "Pin"), systemImage: chat.pinned ? "pin.slash" : "pin") } }
       if !header, chat.pinned, let i = store.files.state.pinned.firstIndex(of: chat.id) {
         if i > 0 { Button { ListModel.shared.move(pin: chat.id, by: -1, store) } label: { Label(L("เลื่อนขึ้น", "Move up"), systemImage: "arrow.up") } }
         if i < store.files.state.pinned.count - 1 { Button { ListModel.shared.move(pin: chat.id, by: 1, store) } label: { Label(L("เลื่อนลง", "Move down"), systemImage: "arrow.down") } }

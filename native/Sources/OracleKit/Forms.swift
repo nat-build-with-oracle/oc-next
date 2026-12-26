@@ -1,11 +1,23 @@
 import OracleCore
 import SwiftUI
 
+/// a task somebody began to write. A key, another chat or iOS may close the form: opened again it still has the words
+@MainActor private enum HalfWritten {
+  static weak var store: OracleStore?
+  static var title = "", detail = ""
+  /// for this computer only
+  static func words(_ s: OracleStore) -> (String, String) {
+    if store !== s { store = s; title = ""; detail = "" }
+    return (title, detail)
+  }
+}
+
 /// "give an oracle a task": what the form holds, and doing it
 @MainActor @Observable public final class NewJobForm {
+  /// nil until somebody is picked: the chat one came from cannot take a task, and one that begins at once must not go to just anybody
   public var worker: ChatID?
-  public var title = ""
-  public var detail = ""
+  public var title = "" { didSet { HalfWritten.title = title } }
+  public var detail = "" { didSet { HalfWritten.detail = detail } }
   /// start right away instead of leaving it on the list
   public var run = true
   public private(set) var busy = false
@@ -15,7 +27,8 @@ import SwiftUI
   public init(_ store: OracleStore, for chat: ChatID?) {
     self.store = store
     let home = chat.flatMap { store.chat($0) }.flatMap { $0.kind == .topic ? $0.parent : $0.id }
-    worker = store.workers.first { $0.id == home }?.id ?? store.workers.first?.id
+    worker = store.workers.first { $0.id == home }?.id ?? (store.workers.count == 1 ? store.workers[0].id : nil)
+    (title, detail) = HalfWritten.words(store)
   }
   /// who can take a task: the oracles that are in a team
   public var workers: [Chat] { store.workers }
@@ -25,7 +38,7 @@ import SwiftUI
     busy = true
     problem = nil
     Task {
-      do { try await store.newJob(for: w.id, title: title.trimmingCharacters(in: .whitespacesAndNewlines), detail: detail, run: run); done() } catch { problem = Say.problem(error.localizedDescription) }
+      do { try await store.newJob(for: w.id, title: title.trimmingCharacters(in: .whitespacesAndNewlines), detail: detail, run: run); title = ""; detail = ""; done() } catch { problem = Say.problem(error.localizedDescription) }
       busy = false
     }
   }

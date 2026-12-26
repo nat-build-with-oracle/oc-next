@@ -55,7 +55,7 @@ struct ChatRow: View {
   private func glyph(_ s: String, _ words: String) -> some View { Image(systemName: s).font(.system(size: 10)).foregroundStyle(T.text2).help(words).accessibilityLabel(words) }
   private var tools: some View {
     HStack(spacing: 2) {
-      IconButton(symbol: chat.pinned ? "pin.slash" : "pin", words: chat.pinned ? L("เลิกปักหมุด", "Unpin") : L("ปักหมุด", "Pin"), size: 24) { nav.store.toggle(pin: chat.id) }
+      if chat.kind != .session { IconButton(symbol: chat.pinned ? "pin.slash" : "pin", words: chat.pinned ? L("เลิกปักหมุด", "Unpin") : L("ปักหมุด", "Pin"), size: 24) { nav.store.toggle(pin: chat.id) } }
       IconMenu(symbol: "ellipsis", words: L("เมนูของ \(Say.name(chat))", "Menu of \(Say.name(chat))"), size: 24) { RowMenu(chat: chat, nav: nav) }
     }.padding(.top, 10).padding(.trailing, 9)
   }

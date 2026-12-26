@@ -24,7 +24,7 @@ struct BubbleMenu: View {
   var body: some View {
     Button { nav.reply(to: m) } label: { Label(L("ตอบข้อความนี้", "Reply to this"), systemImage: "arrowshape.turn.up.left") }
     Divider()
-    Button { Mac.copy(Transcript.plain(m.text)) } label: { Label(L("คัดลอก", "Copy"), systemImage: "doc.on.doc") }
+    Button { Mac.copy(m.words) } label: { Label(L("คัดลอก", "Copy"), systemImage: "doc.on.doc") }
     Button { Mac.copy(m.text) } label: { Label(L("คัดลอกเป็น Markdown", "Copy as Markdown"), systemImage: "text.quote") }
     if !m.steps.isEmpty { Divider(); Button { nav.openSteps.formSymmetricDifference([m.id]) } label: { Label(nav.openSteps.contains(m.id) ? L("ปิดขั้นตอน", "Hide steps") : L("ดูขั้นตอน", "Show steps"), systemImage: "list.bullet") } }
   }

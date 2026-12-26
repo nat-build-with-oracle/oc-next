@@ -1,4 +1,3 @@
-import AppKit
 import SwiftUI
 
 /// everything a look may decide about an answer. Behaviour (selection, copy, scrolling wide things) is the kit's.
@@ -17,6 +16,8 @@ public struct MarkdownStyle {
   public var grid = Color.primary.opacity(0.14)
   public var headFill = Color.primary.opacity(0.04)
   public var codeSize: CGFloat = 13
+  /// false: a look without colours. Code then reads by weight, with quieter comments
+  public var codeColours = true
   public var codeRadius: CGFloat = 8
   public var tableRadius: CGFloat = 8
   /// h1, h2, h3 and below
@@ -32,7 +33,33 @@ public struct MarkdownView: View, @MainActor Equatable {
   /// find: words to mark (search in a chat)
   public init(_ text: String, style: MarkdownStyle, find: String = "") { self.text = text; self.style = style; self.find = find }
   public static func == (a: Self, b: Self) -> Bool { a.text == b.text && a.find == b.find && a.style.size == b.style.size }
-  public var body: some View { Blocks(blocks: Markdown.blocks(text), style: style, find: find) }
+  public var body: some View { Scaled(text: text, style: style, find: find) }
+}
+/// inside, so that a new text size draws again what is otherwise the same
+private struct Scaled: View {
+  let text: String, style: MarkdownStyle, find: String
+  @Environment(\.dynamicTypeSize) private var reader
+  var body: some View { Blocks(blocks: Markdown.blocks(text), style: style.scaled(Role.factor(reader)), find: find) }
+}
+
+extension MarkdownStyle {
+  public func scaled(_ k: CGFloat) -> MarkdownStyle {
+    guard k != 1 else { return self }
+    var s = self
+    s.size *= k; s.line = (line * k).rounded(); s.thaiLine = (thaiLine * k).rounded(); s.codeSize *= k; s.headings = headings.map { $0 * k }; s.indent *= k
+    return s
+  }
+}
+
+extension View {
+  /// on the Mac words are picked right in the message; on a phone a long press belongs to the message's menu, which has "select text"
+  func picksText() -> some View {
+    #if os(macOS)
+    textSelection(.enabled)
+    #else
+    self
+    #endif
+  }
 }
 
 struct Blocks: View {
@@ -73,15 +100,27 @@ public struct Words: View {
   let s: String, style: MarkdownStyle, find: String, size: CGFloat, weight: Font.Weight
   public init(_ s: String, style: MarkdownStyle, find: String = "", size: CGFloat? = nil, weight: Font.Weight = .regular) { self.s = s; self.style = style; self.find = find; self.size = size ?? style.size; self.weight = weight }
   public var body: some View {
-    Text(styled).font(.system(size: size, weight: weight)).foregroundStyle(style.text).tint(style.link)
-      .lineBox((s.isThai ? style.thaiLine : style.line) * size / style.size, size: size)
-      .textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
+    let a = styled
+    Group {
+      let t = Text(a).font(.system(size: size, weight: weight)).foregroundStyle(style.text).tint(style.link)
+      if Self.forgets, a.runs.contains(where: { $0.link != nil }) { t.lineSpacing(room).padding(.vertical, room / 2) } else { t.lineBox(line, size: size) }
+    }
+    .picksText().fixedSize(horizontal: false, vertical: true)
   }
+  /// before 27 the system forgets the line height of a paragraph with a link in it: there the room goes between the lines
+  private static let forgets = if #available(iOS 27, macOS 27, *) { false } else { true }
+  private var room: CGFloat { max(0, line - size * 1.21) }
+  private var line: CGFloat { (s.isThai ? style.thaiLine : style.line) * size / style.size }
   private var styled: AttributedString {
     var a = Markdown.inline(s)
     for r in a.runs {
       if r.inlinePresentationIntent?.contains(.code) == true { a[r.range].font = .system(size: size * 0.92, design: .monospaced); a[r.range].backgroundColor = style.inlineFill }
       if r.link != nil { a[r.range].foregroundColor = style.link; a[r.range].underlineStyle = .single }
+      // Thai letters do not lean: weight says there what a slant says in Latin
+      if let how = r.inlinePresentationIntent, how.contains(.emphasized), String(a[r.range].characters).isThai {
+        a[r.range].inlinePresentationIntent = how.subtracting(.emphasized)
+        a[r.range].font = .system(size: size, weight: how.contains(.stronglyEmphasized) ? .bold : .semibold)
+      }
     }
     if !find.isEmpty {
       var from = a.startIndex
@@ -100,18 +139,26 @@ struct Sideways<C: View>: View {
 struct CodeBox: View {
   let code: String, lang: String?, style: MarkdownStyle
   @State private var copied = false
+  #if os(iOS)
+  /// a finger needs 44 points: the first line of code moves up into the empty part of them
+  private static let head: CGFloat = 44, pulled: CGFloat = -6
+  private var small: CGFloat { style.codeSize }
+  #else
+  private static let head: CGFloat = 30, pulled: CGFloat = 0
+  private var small: CGFloat { 12 }
+  #endif
   var body: some View {
     VStack(alignment: .leading, spacing: 0) {
       HStack {
-        Text(lang ?? L("โค้ด", "code")).font(.system(size: 12, weight: .medium)).foregroundStyle(style.second)
+        Text(lang ?? L("โค้ด", "code")).font(.system(size: small, weight: .medium)).foregroundStyle(style.second)
         Spacer(minLength: 12)
-        Button { NSPasteboard.general.clearContents(); NSPasteboard.general.setString(code, forType: .string); copied = true; Task { try? await Task.sleep(for: .seconds(1.4)); copied = false } } label: {
-          Label(copied ? L("คัดลอกแล้ว", "Copied") : L("คัดลอก", "Copy"), systemImage: copied ? "checkmark" : "doc.on.doc").font(.system(size: 12)).foregroundStyle(style.second).padding(.horizontal, 6).frame(height: 28).contentShape(Rectangle())
-        }.buttonStyle(.plain).pointerStyle(.link).help(L("คัดลอกโค้ด", "Copy code"))
-      }.padding(.leading, 12).padding(.trailing, 6).frame(height: 30)
+        Button { Clip.copy(code); copied = true; Task { try? await Task.sleep(for: .seconds(1.4)); copied = false } } label: {
+          Label(copied ? L("คัดลอกแล้ว", "Copied") : L("คัดลอก", "Copy"), systemImage: copied ? "checkmark" : "doc.on.doc").font(.system(size: small)).foregroundStyle(style.second).padding(.horizontal, 6).frame(minWidth: 44, minHeight: Self.head - 2).contentShape(Rectangle())
+        }.buttonStyle(.plain).hand().help(L("คัดลอกโค้ด", "Copy code"))
+      }.padding(.leading, 12).padding(.trailing, 6).frame(minHeight: Self.head).padding(.bottom, Self.pulled)
       Sideways {
         Text(coloured).font(.system(size: style.codeSize, design: .monospaced)).lineBox(code.isThai ? style.codeSize + 9 : style.codeSize + 6, size: style.codeSize)
-          .textSelection(.enabled).fixedSize().padding(.horizontal, 12).padding(.bottom, 12)
+          .picksText().fixedSize().padding(.horizontal, 12).padding(.bottom, 12)
       }
     }
     .background(style.codeFill, in: RoundedRectangle(cornerRadius: style.codeRadius, style: .continuous))
@@ -121,6 +168,11 @@ struct CodeBox: View {
     a.foregroundColor = style.codeText
     for (r, k) in CodeColour.spans(code, lang) {
       guard let ar = Range(r, in: a) else { continue }
+      guard style.codeColours else {
+        if k == .comment { a[ar].foregroundColor = style.second }
+        if k == .word { a[ar].font = .system(size: style.codeSize, weight: .semibold, design: .monospaced) }
+        continue
+      }
       switch k {
       case .comment: a[ar].foregroundColor = style.second
       case .string: a[ar].foregroundColor = Color(light: "#0B6B3A", dark: "#7FD39B")

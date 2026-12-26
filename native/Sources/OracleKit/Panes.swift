@@ -1,33 +1,6 @@
-import AppKit
 import OracleCore
 import QuickLook
 import SwiftUI
-
-/// the line between two panes: drag it to resize, double-click it to go back
-public struct PaneDivider: View {
-  @Binding var width: Double
-  let range: ClosedRange<Double>, normal: Double, fromRight: Bool, line: Color, thickness: CGFloat
-  @State private var start: Double?
-  /// fromRight: the pane on the right side of the line gets the width
-  public init(width: Binding<Double>, range: ClosedRange<Double>, normal: Double, fromRight: Bool = false, line: Color, thickness: CGFloat = 1) {
-    _width = width; self.range = range; self.normal = normal; self.fromRight = fromRight; self.line = line; self.thickness = thickness
-  }
-  public var body: some View {
-    Rectangle().fill(line).frame(width: thickness).overlay {
-      Color.clear.frame(width: 9).contentShape(Rectangle()).pointerStyle(.columnResize)
-        .gesture(DragGesture(minimumDistance: 1, coordinateSpace: .global)
-          .onChanged { g in
-            let from = start ?? width
-            if start == nil { start = from }
-            width = min(range.upperBound, max(range.lowerBound, (from + g.translation.width * (fromRight ? -1 : 1)).rounded()))
-          }
-          .onEnded { _ in start = nil })
-        .simultaneousGesture(TapGesture(count: 2).onEnded { width = normal })
-        .accessibilityElement().accessibilityLabel(L("ปรับความกว้าง", "Resize")).accessibilityValue("\(Int(width))")
-        .accessibilityAdjustableAction { d in width = min(range.upperBound, max(range.lowerBound, width + (d == .increment ? 20 : -20))) }
-    }.zIndex(1)
-  }
-}
 
 /// draws its content anew when the pointer comes or goes. With an id, a stage can point at it too (`hover=ID`).
 public struct Hover<Content: View>: View {
@@ -40,50 +13,44 @@ public struct Hover<Content: View>: View {
 extension View {
   /// files dropped anywhere on this view
   public func takesFiles(over: Binding<Bool>, _ then: @escaping ([URL]) -> Void) -> some View {
+    #if os(iOS)
+    onDrop(of: [.item], delegate: FileDrop(over: over, then: then))
+    #else
     dropDestination(for: URL.self) { urls, _ in let f = urls.filter(\.isFileURL); if !f.isEmpty { then(f) }; return !f.isEmpty } isTargeted: { over.wrappedValue = $0 }
+    #endif
   }
-  /// on a window's root: the chat of the window in front is the one that counts as open (and gets read)
-  public func followsWindow(_ nav: Nav) -> some View { background(KeyWatcher { FrontWindow.shared.nav = nav; if nav.chat != nil { nav.store.open = nav.chat } }.frame(width: 0, height: 0)) }
 }
 
 /// a picture in a chat, cut to fill its box or fitted into it; a click shows it large
 public struct Picture: View {
   let file: Attachment, width: CGFloat, height: CGFloat, radius: CGFloat, crop: Bool
   @State private var shown: URL?
+  /// a copy of a picture that lies on the computer
+  @State private var copy: URL?
+  @State private var isGone = false
   public init(_ file: Attachment, width: CGFloat, height: CGFloat, radius: CGFloat = 12, crop: Bool = true) { self.file = file; self.width = width; self.height = height; self.radius = radius; self.crop = crop }
   public var body: some View {
-    if let url = file.local, let img = Pictures.image(url, max: max(width, height)) {
+    if let url = copy ?? file.local, let img = Pictures.image(url, max: max(width, height)) {
       let s = img.size, k = min(1, min(width / max(1, s.width), height / max(1, s.height)))
-      Button { shown = url } label: {
-        Image(nsImage: img).resizable().interpolation(.high).aspectRatio(contentMode: crop ? .fill : .fit)
+      Button { shown = Pictures.file(url, called: file.name) } label: {
+        Image(platform: img).resizable().interpolation(.high).aspectRatio(contentMode: crop ? .fill : .fit)
           .frame(width: crop ? width : s.width * k, height: crop ? height : s.height * k).clipShape(.rect(cornerRadius: radius, style: .continuous))
       }.buttonStyle(.plain).hand().help(file.name).accessibilityLabel(L("ดูรูป \(file.name)", "Look at \(file.name)")).quickLookPreview($shown)
+    } else {
+      #if os(iOS)
+      ZStack {
+        RoundedRectangle(cornerRadius: radius, style: .continuous).fill(Color.primary.opacity(0.06))
+        if isGone { Label(file.name, systemImage: "photo").font(.footnote).foregroundStyle(.secondary).lineLimit(1).padding(.horizontal, 10) } else { ProgressView() }
+      }
+      .frame(width: width, height: crop ? height : min(height, width * 0.62))
+      .accessibilityElement().accessibilityLabel(isGone ? L("เปิดรูป \(file.name) ไม่ได้", "\(file.name) cannot be shown") : L("กำลังโหลดรูป \(file.name)", "Loading \(file.name)"))
+      .task(id: [file.id, file.path]) {
+        // picked a moment ago and still on its way to this device: it says so until it is here
+        if file.path.isEmpty, file.local == nil { return }
+        copy = await Boot.shared.store.shown(file)
+        isGone = copy == nil
+      }
+      #endif
     }
   }
-}
-
-/// a chat in a window of its own, with its own state
-public struct OwnWindow<Content: View>: View {
-  let id: ChatID?, content: (Nav) -> Content
-  @State private var nav = Nav(store: Boot.shared.store)
-  public init(_ id: ChatID?, @ViewBuilder content: @escaping (Nav) -> Content) { self.id = id; self.content = content }
-  public var body: some View {
-    content(nav).followsWindow(nav).onAppear { if let id { nav.go(id) } }
-      .navigationTitle(nav.current.map(Say.name) ?? "")
-  }
-}
-
-private struct KeyWatcher: NSViewRepresentable {
-  let then: () -> Void
-  final class Watcher: NSView {
-    var then: () -> Void = {}
-    override func viewDidMoveToWindow() {
-      super.viewDidMoveToWindow()
-      NotificationCenter.default.removeObserver(self)
-      if let w = window { NotificationCenter.default.addObserver(self, selector: #selector(front), name: NSWindow.didBecomeKeyNotification, object: w); if w.isKeyWindow { then() } }
-    }
-    @objc func front() { then() }
-  }
-  func makeNSView(context: Context) -> Watcher { let v = Watcher(); v.then = then; return v }
-  func updateNSView(_ v: Watcher, context: Context) { v.then = then }
 }

@@ -49,7 +49,7 @@ struct SettingsKeys: View {
         (L("แชทที่ 1 ถึง 9", "Chat 1 to 9"), "⌘1 … 9"), (L("รายละเอียด", "Details"), "⌘I"), (L("รอคุณตอบ", "Waiting for you"), "⇧⌘I"), (L("งาน", "Tasks"), "⇧⌘K"), (L("ซ่อนหรือแสดงรายชื่อ", "Show or hide the list"), "⌃⌘S"),
       ]),
       (L("เริ่มใหม่", "Start something new"), [(L("เรื่องใหม่", "New topic"), "⌘T"), (L("แชทใหม่", "New chat"), "⌘N"), (L("กลุ่มใหม่", "New group"), "⇧⌘N"), (L("มอบงานใหม่", "New task"), "⇧⌘T"), (L("เปิดแชทในหน้าต่างใหม่", "Chat in its own window"), "⇧⌘O")]),
-      (L("ตอบ oracle", "Answer an oracle"), [(L("อนุญาต", "Allow"), "⌘↩"), (L("อนุญาตตลอดแชทนี้", "Allow for this chat"), "⇧⌘↩"), (L("ไม่อนุญาต", "Deny"), "⇧⌘D"), (L("เลือกข้อในเมนู", "Pick from a menu"), "1 … 9"), (L("หยุดคำตอบ", "Stop the answer"), "⌘.")]),
+      (L("ตอบ oracle", "Answer an oracle"), [(L("อนุญาต", "Allow"), "⌘↩"), (L("อนุญาตเครื่องมือนี้ทั้งแชท", "Allow this tool in this chat"), "⇧⌘↩"), (L("ไม่อนุญาต", "Deny"), "⇧⌘D"), (L("เลือกข้อในเมนู", "Pick from a menu"), "1 … 9"), (L("หยุดคำตอบ", "Stop the answer"), "⌘.")]),
       (L("ในแชท", "In a chat"), [(L("ส่ง", "Send"), "↩"), (L("ขึ้นบรรทัดใหม่", "New line"), "⇧↩"), (L("ค้นในแชทนี้", "Find in this chat"), "⌘F"), (L("ไปที่ช่องพิมพ์", "Go to the text field"), "⌘L"), (L("ไปข้อความล่าสุด", "Newest message"), "⌘↓")]),
     ]
     ForEach(groups, id: \.0) { g in

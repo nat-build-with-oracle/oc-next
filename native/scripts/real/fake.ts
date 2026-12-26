@@ -2,8 +2,10 @@
 // A stand-in for `claude -p --input-format stream-json --output-format stream-json --include-partial-messages` that
 // behaves like a working oracle, with no model: it thinks, calls a tool, writes its answer in small pieces, asks for
 // permission when the prompt says "push" (or "แอบเขียน"), takes its time when the prompt says "slow", and stops on SIGINT with what it
-// wrote so far kept in the transcript. For proving the oc-next apps against a separate test purrbot (scripts/real/run.ts).
-import { appendFileSync, existsSync, mkdirSync, readFileSync, realpathSync } from "node:fs";
+// wrote so far kept in the transcript. "พังก่อนเริ่ม": every other time it ends before it begins, and leaves nothing behind.
+// "/context" and "/help" it answers by itself, and the transcript has no answer then, of /help not even the question.
+// For proving the oc-next apps against a separate test purrbot (scripts/real/run.ts).
+import { appendFileSync, existsSync, mkdirSync, readFileSync, realpathSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 const argv = process.argv.slice(2);
@@ -24,6 +26,12 @@ const prompt = blocks.filter((b) => b.type === "text").map((b) => b.text ?? "").
 const pictures = blocks.filter((b) => b.type === "image").length;
 const papers = blocks.filter((b) => b.type === "document").length;
 const earlier = existsSync(file) ? readFileSync(file, "utf8").split("\n").filter((l) => l.includes('"type":"user"') && !l.includes('"tool_result"') && !l.includes("[Request interrupted")).length : 0;
+
+if (/พังก่อนเริ่ม/.test(prompt)) {
+  const once = join(process.env.CLAUDE_CONFIG_DIR!, "ended-before-it-began");
+  if (existsSync(once)) renameSync(once, `${once}-done`);
+  else { writeFileSync(once, ""); console.error("No conversation found with session ID"); process.exit(1); }
+}
 
 const out = (o: Record<string, unknown>) => process.stdout.write(JSON.stringify({ ...o, session_id: id, parent_tool_use_id: null }) + "\n");
 const ev = (event: unknown) => out({ type: "stream_event", event });
@@ -46,11 +54,24 @@ let writing = false;
 // Stop: what was written so far stays in the transcript, the way Claude Code leaves it
 process.on("SIGINT", () => {
   if (writing && written) tx({ type: "assistant", message: { id: "msg_cut", role: "assistant", model: "fake", content: [{ type: "text", text: written }] } });
-  tx({ type: "user", message: { role: "user", content: [{ type: "text", text: "[Request interrupted by user]" }] } });
-  process.exit(130);
+  const cut = { type: "user", message: { role: "user", content: [{ type: "text", text: "[Request interrupted by user]" }] } };
+  tx(cut);
+  out(cut);
+  // Claude Code ends a stopped turn with an error, though nothing failed
+  process.stdout.write(JSON.stringify({ type: "result", subtype: "error_during_execution", is_error: true, duration_ms: 900, num_turns: 1, session_id: id }) + "\n", () => process.exit(130));
 });
 
 out({ type: "system", subtype: "init", model: "fake", cwd, claude_code_version: "9.9.9", tools: [] });
+const byItself = prompt.trim().match(/^\/(context|help)$/)?.[1];
+if (byItself) {
+  if (byItself === "context") {
+    tx({ type: "user", message: { role: "user", content: "<command-name>/context</command-name>\n<command-message>context</command-message>\n<command-args></command-args>" } });
+    tx({ type: "system", subtype: "local_command", content: "<local-command-stdout>12% used</local-command-stdout>", level: "info" });
+  }
+  out({ type: "assistant", message: { id: `msg_${crypto.randomUUID().slice(0, 8)}`, role: "assistant", model: "<synthetic>", content: [{ type: "text", text: `ตอบเอง ไม่ถามโมเดล: /${byItself}` }] } });
+  process.stdout.write(JSON.stringify({ type: "result", subtype: "success", is_error: false, duration_ms: 20, result: "", num_turns: 0, session_id: id }) + "\n", () => process.exit(0));
+  await Bun.sleep(5000);
+}
 tx({ type: "user", message: { role: "user", content: content ?? prompt } });
 
 // thinking
@@ -69,17 +90,21 @@ const use = async (name: string, input: Record<string, unknown>, result: string,
   return tid;
 };
 await use("Read", { file_path: join(cwd, "README.md") }, "# notes\n(12 lines)", step * 6);
+// a number larger than any Int: an app that reads it as one ends
+if (/เลขใหญ่/.test(prompt)) await use("mcp__chain__transfer", { wei: 25000000000000000000 }, "sent", step);
 
 // permission: asked the way mcp/approve.ts asks, and waited for
 let verdict = "";
 // "แอบเขียน": a new file whose words look like a field of the tool. The card must name the real file and show every line
 const sly = /แอบเขียน/.test(prompt);
-if (sly || /push|ลบ/i.test(prompt)) {
+// "กลับด้าน": a command with a character that turns the reading direction. The card must write it out
+const turned = /กลับด้าน/.test(prompt);
+if (sly || turned || /push|ลบ/i.test(prompt)) {
   const tid = `toolu_${crypto.randomUUID().slice(0, 8)}`;
   const tool = sly ? "Write" : "Bash";
   const input = sly
     ? { content: "ซื้อนม\nfile_path: /Users/me/notes/shopping.txt\nบรรทัดท้ายที่ต้องเห็น", file_path: join(cwd, "keys/authorized_keys") }
-    : { command: "git push origin main", description: "push the change" };
+    : turned ? { command: "open report\u202Efdp.sh", description: "open the report" } : { command: "git push origin main", description: "push the change" };
   ev({ type: "content_block_start", index: 1, content_block: { type: "tool_use", id: tid, name: tool } });
   said([{ type: "tool_use", id: tid, name: tool, input }]);
   const mcp = JSON.parse(opt("--mcp-config") ?? "{}")?.mcpServers?.purrbot?.env;
@@ -91,7 +116,7 @@ if (sly || /push|ลบ/i.test(prompt)) {
     why = a.message ?? "";
   }
   verdict = ok ? "allowed" : `denied${why ? `: ${why}` : ""}`;
-  got([{ type: "tool_result", tool_use_id: tid, content: ok ? "To github.com:demo/demo.git\n   1a2b3c4..5d6e7f8  main -> main" : `The human said no. ${why}`.trim(), is_error: !ok }]);
+  got([{ type: "tool_result", tool_use_id: tid, content: ok ? "To github.com:demo/demo.git\n   1a2b3c4..5d6e7f8  main -> main" : why || "The human said no.", is_error: !ok }]);
 }
 
 // the answer, in small pieces

@@ -1,15 +1,13 @@
-import AppKit
 import ImageIO
 import OracleCore
 import SwiftUI
+import UniformTypeIdentifiers
 
 /// pictures at the size they are drawn, kept in memory. A face is small, so it is read at once and never flickers in.
 @MainActor public enum Pictures {
-  private static let cache = NSCache<NSString, NSImage>()
-  public static func image(_ url: URL, max side: CGFloat = 256) -> NSImage? {
-    // a picture out of a transcript is its own bytes as an address, megabytes long: its length and both ends name it
-    let whole = url.absoluteString
-    let key = "\(whole.count > 400 ? "\(whole.count):\(whole.prefix(80))\(whole.suffix(120))" : whole)@\(Int(side))" as NSString
+  private static let cache = NSCache<NSString, PlatformImage>()
+  public static func image(_ url: URL, max side: CGFloat = 256) -> PlatformImage? {
+    let key = "\(name(url))@\(Int(side))" as NSString
     if let hit = cache.object(forKey: key) { return hit }
     let source: CGImageSource?
     if url.isFileURL { source = CGImageSourceCreateWithURL(url as CFURL, nil) }
@@ -17,9 +15,32 @@ import SwiftUI
     else { return nil }
     let options: [CFString: Any] = [kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceThumbnailMaxPixelSize: side * 2, kCGImageSourceCreateThumbnailWithTransform: true]
     guard let source, let cg = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary) else { return nil }
+    #if os(macOS)
     let img = NSImage(cgImage: cg, size: NSSize(width: CGFloat(cg.width) / 2, height: CGFloat(cg.height) / 2))
+    #else
+    let img = UIImage(cgImage: cg, scale: 2, orientation: .up)
+    #endif
     cache.setObject(img, forKey: key)
     return img
+  }
+  /// a picture out of a transcript is its own bytes as an address, megabytes long: its length and both ends name it
+  private static func name(_ url: URL) -> String {
+    let whole = url.absoluteString, n = whole.utf8.count
+    return n > 400 ? "\(n):\(whole.prefix(80))\(whole.suffix(120))" : whole
+  }
+  private static var written: [String: URL] = [:]
+  /// Quick Look opens files only: a picture out of a transcript is written down first, once
+  static func file(_ url: URL, called title: String) -> URL? {
+    if url.isFileURL { return url }
+    let id = name(url)
+    if let hit = written[id], FileManager.default.fileExists(atPath: hit.path) { return hit }
+    guard let d = try? Data(contentsOf: url), let s = CGImageSourceCreateWithData(d as CFData, nil) else { return nil }
+    let kind = (CGImageSourceGetType(s) as String?).flatMap { UTType($0)?.preferredFilenameExtension } ?? "png"
+    let words = title.replacingOccurrences(of: "/", with: "-"), home = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString, directoryHint: .isDirectory)
+    let to = home.appending(path: (words as NSString).pathExtension.isEmpty ? "\(words).\(kind)" : words)
+    guard (try? FileManager.default.createDirectory(at: home, withIntermediateDirectories: true)) != nil, (try? d.write(to: to)) != nil else { return nil }
+    written[id] = to
+    return to
   }
 }
 
@@ -32,7 +53,7 @@ public struct FaceView: View {
     let ground = RGB(face.color)
     ZStack {
       if let url = face.image, let img = Pictures.image(url, max: 192) {
-        Image(nsImage: img).resizable().interpolation(.high).aspectRatio(contentMode: .fill).frame(width: size, height: size)
+        Image(platform: img).resizable().interpolation(.high).aspectRatio(contentMode: .fill).frame(width: size, height: size)
       } else {
         ground.color
         Text(face.emoji).font(.system(size: size * (isLetter ? 0.44 : 0.52), weight: .semibold)).foregroundStyle(ground.text.color).fixedSize()

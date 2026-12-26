@@ -27,15 +27,27 @@ public enum JSON: Codable, Sendable, Equatable {
   public subscript(key: String) -> JSON? { if case .object(let o) = self { return o[key] }; return nil }
   public var string: String? { if case .string(let s) = self { return s }; return nil }
   public var array: [JSON]? { if case .array(let a) = self { return a }; return nil }
-  /// a value on one line: a string as it is, a number without ".0"
+  /// all of it, for reading: a string as it is, a number without ".0", each field on a line of its own
   public var line: String {
     switch self {
     case .string(let s): return s
-    case .number(let n): return n == n.rounded() ? String(Int(n)) : String(n)
+    // any size of number: 1e300 is no Int
+    case .number(let n): return Int(exactly: n).map(String.init) ?? (n == n.rounded() && abs(n) < 1e21 ? String(format: "%.0f", n) : String(n))
     case .bool(let b): return String(b)
     case .null: return ""
-    case .array(let a): return a.map(\.line).joined(separator: ", ")
-    case .object(let o): return o.sorted { $0.key < $1.key }.map { "\($0.key): \($0.value.line)" }.joined(separator: "\n")
+    case .array(let a): return a.map(\.said).joined(separator: ", ")
+    case .object(let o): return o.sorted { $0.key < $1.key }.map { "\($0.key): \($0.value.said)" }.joined(separator: "\n")
+    }
+  }
+  /// beside a name or in a list: what is empty says so, and what has fields of its own stands further in
+  private var said: String {
+    switch self {
+    case .null: return "null"
+    case .string(let s) where s.isEmpty: return "\"\""
+    case .array(let a) where a.isEmpty: return "[]"
+    case .object(let o) where o.isEmpty: return "{}"
+    case .object: return "\n" + line.split(separator: "\n", omittingEmptySubsequences: false).map { "  " + $0 }.joined(separator: "\n")
+    default: return line
     }
   }
 }
@@ -96,7 +108,7 @@ public struct TurnRequest: Encodable, Sendable {
 }
 public struct TurnFile: Encodable, Sendable { public var path: String; public var mediaType: String }
 
-public struct WireSession: Decodable, Sendable {
+public struct WireSession: Codable, Sendable {
   public var sessionId: String
   public var summary: String?
   public var customTitle: String?
@@ -104,11 +116,24 @@ public struct WireSession: Decodable, Sendable {
   public var cwd: String?
   public var gitBranch: String?
   public var lastModified: Double
+  /// ms since epoch: its first line
+  public var createdAt: Double?
+  /// bytes of its transcript
+  public var fileSize: Double?
   public var tag: String?
   public var title: String {
     let t = [customTitle, summary, firstPrompt].compactMap { $0 }.first { !$0.isEmpty } ?? ""
     return t.replacingOccurrences(of: "\n", with: " ").trimmingCharacters(in: .whitespaces)
   }
+}
+extension WireSession {
+  /// The words purrbot begins a session with that it opens for a task or for a group's round (its server/workspaces/rooms.ts). It names
+  /// such a session itself only when the turn has ended well, and forgets it with the task or the group
+  private func begins(_ with: String, _ then: String) -> String? { [firstPrompt, summary].lazy.compactMap { $0 }.first { $0.hasPrefix(with) && $0.contains(then) } }
+  /// the id of the task it was opened for
+  var task: String? { begins("Task from ", "(purrbot task ").flatMap { t in t.range(of: "(purrbot task ").map { String(t[$0.upperBound...].prefix { $0 != ")" }) } } }
+  /// no chat of its own
+  var isErrand: Bool { begins("Task from ", "(purrbot task ") != nil || begins("You are ", " in the purrbot room \"") != nil }
 }
 public struct WireSessionState: Decodable, Sendable {
   public var session: String; public var state: String; public var title: String?; public var bot: String?; public var cwd: String?; public var pane: String?; public var hsession: String?
@@ -126,13 +151,13 @@ public struct WireHealthCheck: Decodable, Sendable { public var key: String; pub
 public struct WireHealth: Decodable, Sendable { public var level: String; public var checks: [WireHealthCheck] }
 public struct WireStatus: Decodable, Sendable { public var kind: String?; public var status: String?; public var model: String? }
 public struct WireModel: Decodable, Sendable { public var value: String; public var displayName: String?; public var description: String? }
-public struct WireBot: Decodable, Sendable { public var id: String; public var name: String; public var title: String?; public var team: String?; public var chief: Bool?; public var model: String?; public var cwd: String?; public var mainSession: String? }
-public struct WireTeam: Decodable, Sendable { public var id: String; public var name: String; public var kind: String?; public var bots: [WireBot]?; public var teams: [WireTeamBrief]? }
-public struct WireTeamBrief: Decodable, Sendable { public var name: String?; public var brief: String? }
+public struct WireBot: Codable, Sendable { public var id: String; public var name: String; public var title: String?; public var team: String?; public var chief: Bool?; public var model: String?; public var cwd: String?; public var mainSession: String? }
+public struct WireTeam: Codable, Sendable { public var id: String; public var name: String; public var kind: String?; public var bots: [WireBot]?; public var teams: [WireTeamBrief]? }
+public struct WireTeamBrief: Codable, Sendable { public var name: String?; public var brief: String? }
 /// GET /api/workspaces gives counts, not bots
 public struct WireTeamRow: Decodable, Sendable { public var id: String; public var name: String; public var kind: String?; public var bots: Int? }
-public struct WireRoomMessage: Decodable, Sendable { public var id: String; public var at: Double; public var from: String; public var name: String; public var text: String; public var error: Bool? }
-public struct WireRoom: Decodable, Sendable {
+public struct WireRoomMessage: Codable, Sendable { public var id: String; public var at: Double; public var from: String; public var name: String; public var text: String; public var error: Bool? }
+public struct WireRoom: Codable, Sendable {
   public var id: String; public var name: String; public var workspace: String; public var members: [String]
   public var sessions: [String: String]?; public var busy: String?; public var createdAt: Double
   public var messages: [WireRoomMessage]?; public var last: WireRoomMessage?
@@ -143,7 +168,7 @@ public struct WireTask: Decodable, Sendable {
   public var createdAt: Double; public var finishedAt: Double?
 }
 /// what purrbot shows for the bot of a folder
-public struct WireLook: Decodable, Sendable { public var name: String?; public var color: String?; public var iconUrl: String? }
+public struct WireLook: Codable, Sendable { public var name: String?; public var color: String?; public var iconUrl: String? }
 public struct WireInfo: Decodable, Sendable { public var machine: String?; public var version: String? }
 public struct WireUpload: Decodable, Sendable { public var path: String; public var mediaType: String? }
 /// one line of GET /api/events: a name and ids, never data

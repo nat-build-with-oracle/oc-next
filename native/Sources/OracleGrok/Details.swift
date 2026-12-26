@@ -48,7 +48,7 @@ struct DetailsWho: View {
         } else if let a = line, !a.isEmpty { Txt(a, .row, T.text2).lineLimit(3) }
       }.multilineTextAlignment(.center).frame(maxWidth: .infinity)
       HStack(spacing: 6) {
-        tile("pin", L("ปักหมุด", "Pin"), on: chat.pinned, L("ให้อยู่บนสุดของรายชื่อ", "Keep it at the top of the list")) { nav.store.toggle(pin: chat.id) }
+        if chat.kind != .session { tile("pin", L("ปักหมุด", "Pin"), on: chat.pinned, L("ให้อยู่บนสุดของรายชื่อ", "Keep it at the top of the list")) { nav.store.toggle(pin: chat.id) } }
         tile("bell.slash", L("ปิดเสียง", "Mute"), on: chat.muted, L("ไม่แจ้งเมื่อมีคำตอบใหม่", "No notice when an answer comes")) { nav.store.toggle(mute: chat.id) }
         switch chat.kind {
         case .oracle, .bot: tile("paintpalette", L("แก้หน้าตา", "Look"), L("รูป อีโมจิ และสี", "Picture, emoji and colour")) { nav.sheet = .look(chat.id) }

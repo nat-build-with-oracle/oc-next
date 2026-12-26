@@ -16,6 +16,7 @@ extension OracleStore {
       // messages that were on their way at the last quit: look now whether they arrived, not when their chat is opened
       for c in conversations.values where !c.pending.isEmpty { Task { await sync(c.id) } }
     }
+    keepLists()
     // the model list may take Claude Code many seconds: nothing waits for it
     guard models.isEmpty, !askingModels else { return }
     askingModels = true
@@ -25,26 +26,68 @@ extension OracleStore {
     }
   }
 
+  /// The lists as they are now, for the next start. Also as soon as a chat goes on in another session (`rebuild`): what somebody writes
+  /// there holds the chat where it is, and after a start from older lists that would be the talk before
+  func keepLists() {
+    guard !hasOwnList else { return }
+    let used = Set(chats.values.filter { $0.kind != .session }.compactMap(\.session))
+    onDisk = used
+    let groups = rooms.map { r in var r = r; r.last = r.last ?? r.messages?.last; r.messages = nil; return r }
+    files.save(Known(sessions: sessions.values.filter { used.contains($0.sessionId) }.sorted { $0.sessionId < $1.sessionId }, teams: teamRows, rooms: groups, looks: looks))
+  }
+
   func loadSessions() async {
     guard let rows = try? await api.sessions() else { return }
+    hasRows = true
     oldTopics = files.oldTopics()
     sessions = Dictionary(rows.map { ($0.sessionId, $0) }, uniquingKeysWith: { a, _ in a })
+    takeUp(rows)
     meet(rows)
-    setNeedsRebuild()
+    // at once: whose last line is asked for goes by who is in the list. The teams may have come before
+    rebuild()
     readLasts()
+    // who speaks in a group for the first time is found in this list
+    for c in conversations.values where c.speaks != nil && c.turn?.stopBy == nil { Task { await sync(c.id) } }
+  }
+  /// A new chat's first message that counts as not sent may run all the same: the line broke before purrbot named the session. It is the
+  /// one in this folder that began after the message and starts with its words.
+  private func takeUp(_ rows: [WireSession]) {
+    for c in conversations.values {
+      guard let chat = chats[c.id], chat.session == nil, let cwd = chat.place?.cwd, let p = c.pending.first(where: { $0.author == .me && $0.delivery == .notSent }), !p.text.isEmpty else { continue }
+      let words = String(Conversation.norm(p.text).prefix(60)), from = ((p.at ?? .now).timeIntervalSince1970 - 60) * 1000
+      // a short word begins many titles: then the title has to be just that
+      func fits(_ title: String?) -> Bool { let t = Conversation.norm(title ?? ""); return t == words || (words.count >= 12 && t.hasPrefix(words)) }
+      let taken = Set(files.state.topics.compactMap(\.session) + files.state.sessions.values)
+      if let s = rows.first(where: { Self.trim($0.cwd ?? "") == cwd && ($0.createdAt ?? 0) > from && !taken.contains($0.sessionId) && (fits($0.firstPrompt) || fits($0.summary)) }) { remember(s.sessionId, for: c.id); Task { await sync(c.id) } }
+    }
   }
   /// the last line of every chat whose session changed since it was read
   private func readLasts() {
+    guard !readsLasts else { readsAgain = true; return }
     let known = Set(chats.values.filter { $0.kind != .session }.compactMap(\.session))
-    let stale = known.filter { s in sessions[s].map { $0.lastModified != lasts[s]?.modified } ?? (lasts[s] == nil) }
-    // the lists come first; long transcripts are read behind them, three at a time
-    Task { await withTaskGroup(of: Void.self) { g in
-      var it = stale.makeIterator()
-      for _ in 0..<3 { if let s = it.next() { g.addTask { await self.readLast(s) } } }
-      while await g.next() != nil { if let s = it.next() { g.addTask { await self.readLast(s) } } }
-    } }
+    let size = Dictionary(uniqueKeysWithValues: known.map { ($0, sessions[$0]?.fileSize ?? 0) })
+    // (one that takes long and was read just now rests, as in `touched`)
+    let stale = known.filter { s in
+      (sessions[s].map { $0.lastModified != lasts[s]?.modified } ?? (lasts[s] == nil)) && Date.now.timeIntervalSince(lastRead[s] ?? .distantPast) >= 30 * (cost[s] ?? 0)
+    }.sorted { size[$0]! < size[$1]! }
+    guard !stale.isEmpty else { return }
+    let long = stale.firstIndex { size[$0]! > 50_000_000 } ?? stale.endIndex
+    readsLasts = true
+    // the lists come first; the transcripts are read behind them, the short ones before the long, three at a time. purrbot reads a long
+    // one for seconds and answers nobody meanwhile: those go one by one, and after each it has as long for everybody else
+    Task {
+      await withTaskGroup(of: Void.self) { g in
+        var it = stale[..<long].makeIterator()
+        for _ in 0..<3 { if let s = it.next() { g.addTask { await self.readLast(s) } } }
+        while await g.next() != nil { if let s = it.next() { g.addTask { await self.readLast(s) } } }
+      }
+      for s in stale[long...] { await readLast(s); try? await Task.sleep(for: .seconds(cost[s] ?? 0)) }
+      readsLasts = false
+      if readsAgain { readsAgain = false; readLasts() }
+    }
   }
   func loadStates() async {
+    let unseen = firstSight(), asked = Date.now
     async let s = api.states()
     async let a = api.agents()
     if let rows = try? await s { states = Dictionary(rows.map { ($0.session, $0) }, uniquingKeysWith: { x, _ in x }) } else if let busy {
@@ -53,43 +96,78 @@ extension OracleStore {
       for (id, st) in states where st.pane == nil && st.state == "work" && !busy.contains(id) { states[id] = nil }
       for id in busy where states[id] == nil { states[id] = WireSessionState(session: id, state: "work", title: nil, bot: nil, cwd: nil, pane: nil, hsession: nil, since: nil) }
     }
+    for (id, at) in ended where at > asked && states[id]?.state == "work" && states[id]?.pane == nil { states[id]?.state = "idle" }
     if let rows = try? await a { agents = Dictionary(rows.compactMap { r in r.sessionId.map { ($0, r) } }, uniquingKeysWith: { x, _ in x }) }
-    for (id, st) in states { if st.state == "work" { since[id] = st.since.map { Date(timeIntervalSince1970: $0 / 1000) } ?? since[id] ?? .now } else { since[id] = nil; doing[id] = nil } }
+    for (id, st) in states { if st.state == "work" { since[id] = st.since.map { Date(timeIntervalSince1970: $0 / 1000) } ?? since[id] ?? unseen } else { since[id] = nil; doing[id] = nil } }
     // a group's clock is kept under its chat id ("g:…"): it is not a session's
     for id in since.keys where states[id] == nil && !id.hasPrefix("g:") { since[id] = nil; doing[id] = nil }
     await loadMenus()
     rebuild()
-    for c in conversations.values where running[c.id] == nil && c.turn != nil && c.turn?.own == false { await sync(c.id) }
+    // a followed turn, and a chat that was read whose session began to work elsewhere
+    for c in conversations.values where running[c.id] == nil && (c.turn.map { !$0.own } ?? (c.phase == .ready && chats[c.id]?.session.map { states[$0]?.state == "work" } == true)) { Task { await sync(c.id) } }
     for c in conversations.values where running[c.id] == nil && !c.queue.isEmpty { pump(c.id) }
   }
   private func loadMenus() async {
     let waiting = states.values.filter { $0.state == "need" && $0.pane != nil }.map(\.session)
-    for s in Set(menus.keys).subtracting(waiting) { if let a = menus.removeValue(forKey: s) { onAskGone?(a.id) } }
-    for s in waiting {
-      guard let m = try? await api.menu(s) else { continue }
-      let q = (m.question ?? []).joined(separator: "\n")
-      let id = "menu:\(s):\(abs((q + m.options.map(\.label).joined()).hashValue))"
-      if menus[s]?.id == id || answered.contains(id) { continue }
-      menus[s] = Ask(id: id, kind: .menu(question: q, options: m.options.map { AskOption(id: $0.n, label: $0.label, sub: $0.sub, takesText: $0.text ?? false) }), at: .now)
-      tellNeed(s, menus[s]!)
-    }
+    for s in Set(menus.keys).subtracting(waiting) { show(nil, on: s) }
+    onAsks? { id in !id.hasPrefix("menu:") || waiting.contains { id.hasPrefix("menu:\($0):") } }
+    // purrbot does not answer: what was known stays. It answers "none": the question is gone
+    for s in waiting { do { show(try await menu(of: s), on: s) } catch {} }
+  }
+  /// What the terminal of a pane asks at this moment. The same question has the same id on every start (a phone may close the app while it
+  /// stands in a notification), also when the pane got another width and its lines break elsewhere.
+  func menu(of s: String) async throws -> Ask? {
+    guard let m = try await api.menu(s) else { return nil }
+    let q = (m.question ?? []).map { Transcript.bare($0) }.joined(separator: "\n")
+    let options = m.options.map { AskOption(id: $0.n, label: Transcript.bare($0.label), sub: $0.sub.map { Transcript.bare($0) }, takesText: $0.text ?? false) }
+    var a = Ask(id: "menu:\(s):" + People.sum((q + options.map { "\($0.id)\($0.label)" }.joined()).filter { !$0.isWhitespace }), kind: .menu(question: q, options: options), at: .now)
+    a.session = s
+    return a
+  }
+  /// this and nothing else stands on the screen of that pane
+  func show(_ now: Ask?, on s: String) {
+    let had = menus[s]
+    guard now?.id != had?.id else { return }
+    // purrbot still shows the question that was answered a moment ago
+    menus[s] = now.flatMap { answered.contains($0.id) ? nil : $0 }
+    if let had { onAskGone?(had.id) }
+    guard let a = menus[s] else { return }
+    appeared[a.id] = .now
+    tellNeed(a)
   }
   func loadAsks() async {
     guard let rows = try? await api.approvals() else { return }
+    // a task or a group's round runs in a session of its own: its first words tell whose it is
+    if isListed, rows.contains(where: { r in r.session.map { sessions[$0] == nil } ?? false }) { await loadSessions() }
     let before = Set(asks.values.flatMap { $0 }.map(\.id))
+    requests = Dictionary(rows.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
     var next: [String: [Ask]] = [:]
-    for a in rows where !answered.contains(a.id) {
-      next[a.session ?? "", default: []].append(Transcript.approval(a.id, a.tool, a.input, at: Date(timeIntervalSince1970: a.at / 1000)))
-      if let s = a.session, sessions[s] == nil, let cwd = a.cwd { sessions[s] = WireSession(sessionId: s, cwd: cwd, lastModified: a.at) }
+    for r in rows where !answered.contains(r.id) {
+      let a = card(r)
+      next[a.session, default: []].append(a)
+      if !before.contains(a.id) { appeared[a.id] = .now }
+      if let s = r.session, sessions[s] == nil, let cwd = r.cwd { sessions[s] = WireSession(sessionId: s, cwd: cwd, lastModified: r.at) }
     }
     asks = next
     rebuild()
-    for id in before.subtracting(rows.map(\.id)) { onAskGone?(id) }
-    for (s, list) in next { for a in list where !before.contains(a.id) { tellNeed(s, a) } }
+    let there = Set(rows.map(\.id)), now = next.values.flatMap { $0 }
+    if said.keys.contains(where: { !there.contains($0) }) { said = said.filter { there.contains($0.key) }; saveLocal() }
+    for id in before.subtracting(now.map(\.id)) { onAskGone?(id) }
+    onAsks? { id in id.hasPrefix("menu:") || there.contains(id.components(separatedBy: "·")[0]) }
+    for a in now where !before.contains(a.id) { tellNeed(a) }
   }
-  private func tellNeed(_ session: String, _ ask: Ask) {
+  /// a request as a card. An oracle's own questions come one after the other: this is the first without an answer
+  func card(_ r: WireApproval) -> Ask {
+    let at = Date(timeIntervalSince1970: r.at / 1000)
+    var a = Transcript.question(r.id, r.tool, r.input, at: at, after: said[r.id]?.count ?? 0, own: Self.ownWords) ?? Transcript.approval(r.id, r.tool, r.input, at: at)
+    (a.session, a.cwd) = (r.session ?? "", r.cwd)
+    return a
+  }
+  /// tell it from the chat it stands in, which for a group's round or a task is not the chat of its session
+  func tellNeed(_ ask: Ask) {
     rebuild()
-    if let c = chats.values.first(where: { $0.session == session }), !(isFront && open == c.id) { onNeed?(c, ask) }
+    guard !(isFront && open.flatMap { chats[$0] }?.asks.contains { $0.id == ask.id } == true), let w = waiting(ask.id) else { return }
+    onNeed?(w.chat, w.ask)
   }
   func loadRooms(_ id: String?) async {
     guard let rows = try? await api.rooms() else { return }
@@ -104,7 +182,7 @@ extension OracleStore {
     guard let rows = try? await api.tasks() else { return }
     jobs = rows.map { t in
       let bot = "b:\(t.workspace)/\(t.bot)"
-      return Job(id: t.id, title: t.title, detail: t.detail ?? "", state: Job.State(rawValue: t.status) ?? .todo, bot: alias[bot] ?? bot, by: t.by, result: t.result == "(no answer)" ? nil : t.result, session: t.sessionId,
+      return Job(id: t.id, title: t.title, detail: t.detail ?? "", state: Job.State(rawValue: t.status) ?? .todo, bot: alias[bot] ?? bot, by: t.by, result: t.status == "failed" && files.state.stopped.contains(t.id) ? Self.stoppedWords(true) : t.result == "(no answer)" ? nil : t.result, session: t.sessionId,
           created: Date(timeIntervalSince1970: t.createdAt / 1000), ended: ["done", "failed"].contains(t.status) ? t.finishedAt.map { Date(timeIntervalSince1970: $0 / 1000) } : nil)
     }
   }
@@ -116,22 +194,22 @@ extension OracleStore {
       out.append(t)
     }
     teamRows = out
+    meet(Array(sessions.values))
     rebuild()
     // the bots' sessions are known only now
     readLasts()
     await loadJobs()
   }
 
-  /// The session a task or a group's speaker runs in. purrbot names it only when the turn has ended (a task) or after the
-  /// bot's first answer there (a group); until then the turn's first words do, as purrbot wrote them. Without it the
-  /// turn would show as a chat of its own and could not be stopped.
-  func early(task id: String) -> String? { sessions.values.first { $0.title.contains("(purrbot task \(id))") }?.sessionId }
+  /// The session a group's speaker runs in. purrbot names it only after the bot's first answer there; until then the turn's first words
+  /// do, as purrbot wrote them. Without it the turn could not be stopped, and its request would stand nowhere.
   func speaker(_ r: WireRoom) -> String? {
     guard let who = r.busy else { return nil }
     if let s = r.sessions?[who] { return s }
     guard let name = teamRows.first(where: { $0.id == r.workspace })?.bots?.first(where: { $0.id == who })?.name else { return nil }
     let opening = "You are \(name) in the purrbot room \"\(r.name)\""
-    let found = sessions.values.filter { states[$0.sessionId]?.state == "work" && states[$0.sessionId]?.pane == nil && $0.title.hasPrefix(opening) }
+    // it works, or it waits for a person
+    let found = sessions.values.filter { ["work", "need"].contains(states[$0.sessionId]?.state) && states[$0.sessionId]?.pane == nil && $0.title.hasPrefix(opening) }
     return found.count == 1 ? found[0].sessionId : nil
   }
 
@@ -140,23 +218,26 @@ extension OracleStore {
     // a session nobody listed yet (another app started it): the list tells its folder and its first words
     if sessions[s] == nil { want(.sessions) }
     sessions[s]?.lastModified = Date.now.timeIntervalSince1970 * 1000
+    // it goes on: the question on its screen may have been answered there
+    if menus[s] != nil { want(.states) }
     if let c = conversations.values.first(where: { chats[$0.id]?.session == s }) { if running[c.id] == nil { Task { await sync(c.id) } }; return }
     guard chats.values.contains(where: { $0.session == s && $0.kind != .session }) else { return }
-    // a chat nobody looks at: its last line, not more often than every 20 s
-    let wait = max(0, 20 - Date.now.timeIntervalSince(lastRead[s] ?? .distantPast))
+    // a chat nobody looks at: its last line, not more often than every 20 s, and seldom when it takes purrbot long to read
+    let wait = max(0, max(20, 30 * (cost[s] ?? 0)) - Date.now.timeIntervalSince(lastRead[s] ?? .distantPast))
     guard reading.insert(s).inserted else { return }
     Task { try? await Task.sleep(for: .seconds(wait)); reading.remove(s); await readLast(s) }
   }
   private func readLast(_ s: String) async {
     lastRead[s] = .now
     let modified = sessions[s]?.lastModified ?? 0
-    guard let got = try? await api.transcript(s, etag: nil) else { return }
+    guard let got = try? await transcript(s, etag: nil) else { return }
+    cost[s] = Date.now.timeIntervalSince(lastRead[s] ?? .now)
     let messages = await Task.detached(priority: .utility) { Transcript.messages(got.messages) }.value
     learn(s, messages, modified)
   }
   /// what a transcript says for the list: the last line, and what a running session does
   func learn(_ s: String, _ messages: [Message], _ modified: Double) {
-    if states[s]?.state == "work", let m = messages.last, m.author == .oracle { doing[s] = m.steps.last.map { $0.kind == .tool ? Doing(.tool, tool: $0.tool, detail: $0.detail) : Doing(.think) } }
+    if states[s]?.state == "work", let m = messages.last, m.author == .oracle { doing[s] = m.steps.last.map { $0.kind == .tool && $0.state == .running ? Doing(.tool, tool: $0.tool, detail: $0.detail) : m.text.isEmpty ? Doing(.think) : Doing(.write) } }
     let ids = messages.suffix(40).filter { $0.author == .oracle }.map(\.id)
     if let l = Transcript.last(messages), lasts[s]?.last != l || lasts[s]?.modified != modified || lasts[s]?.ids != ids {
       lasts[s] = SavedLast(modified: modified, last: l, ids: ids)

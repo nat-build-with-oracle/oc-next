@@ -14,7 +14,9 @@ struct StepsFold: View {
     VStack(alignment: .leading, spacing: 6) {
       Button { nav.openSteps.formSymmetricDifference([id]) } label: {
         HStack(spacing: 7) {
-          if !live { Image(systemName: failed == nil ? "checkmark" : "exclamationmark").font(.system(size: 10, weight: .bold)).foregroundStyle(failed == nil ? T.success : T.needs) }
+          // what was not allowed is no fault, but it did not happen either: no green check over it
+          let no = steps.contains { $0.state == .denied }
+          if !live { Image(systemName: failed != nil ? "exclamationmark" : no ? "hand.raised" : "checkmark").font(.system(size: 10, weight: .bold)).foregroundStyle(failed != nil ? T.needs : no ? T.text2 : T.success) }
           Txt(words, .small.weight(.medium), T.text2)
           if let failed { Txt("· " + failed, .small, T.needs) }
           Chevron(open: open)
@@ -56,7 +58,7 @@ private struct StepLine: View {
         VStack(alignment: .leading, spacing: 8) {
           if step.kind == .tool {
             if let i = step.input, !i.isEmpty { StepBox(title: L("สั่งว่า", "Asked"), text: i) }
-            if let t = step.text, !t.isEmpty { StepBox(title: step.state == .failed ? L("ผิดพลาด", "Error") : L("ได้ผลว่า", "Result"), text: t) }
+            if let t = step.text, !t.isEmpty { StepBox(title: Say.outcome(step, L("ได้ผลว่า", "Result")), text: t) }
           } else if let t = step.text { MarkdownView(t, style: small).equatable().padding(.bottom, 2) }
         }.padding(.leading, 41).padding(.trailing, 12).padding(.top, 2).padding(.bottom, 10).frame(maxWidth: .infinity, alignment: .leading)
       }

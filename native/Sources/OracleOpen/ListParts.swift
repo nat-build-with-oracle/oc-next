@@ -120,7 +120,7 @@ struct OfflineStrip: View {
 struct ListEmpty: View {
   let nav: Nav, compact: Bool
   var body: some View {
-    if nav.store.connection == .connecting {
+    if nav.store.connection == .connecting || nav.store.connection.isOnline && !nav.store.isListed {
       ForEach(0..<6, id: \.self) { i in
         HStack(spacing: 8) {
           RoundedRectangle(cornerRadius: 15, style: .continuous).fill(T.hover).frame(width: 44, height: 44)

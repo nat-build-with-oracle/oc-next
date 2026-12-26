@@ -1,0 +1,170 @@
+#if os(macOS)
+import AppKit
+import OracleCore
+import SwiftUI
+
+/// drives an app from the command line and takes its picture, on made-up data and without taking the focus:
+///   OracleMaus --scene approval --look dark --lang en --size 1200x800 --do "wait=1;shot=/tmp/a.png"
+/// A scene is a list of steps; `--do` adds more. The app quits at the end.
+///   open=ID  say=TEXT  draft=TEXT  send  wait=SECONDS  panel=details|needs|none  page=chat|tasks|new|menu|settings
+///   sheet=group|job|rename|look|none  palette  search=TEXT  team=ID  find=TEXT  steps  fold=SECTION  quote  attach
+///   offline  up=POINTS  bottom  escape  look=dark|light  lang=th|en  text=small|normal|large  size=WxH
+///   click=X,Y (from the window's top left)  dclick=X,Y  rclick=X,Y  wheel=X,Y,DY (up is +)  key=cmd+k  type=TEXT  press=LABEL (a control by its name)
+///   mark=WORD (as a Japanese keyboard holds it before it is chosen)  field (what the text field shows)
+///   hover=ID (the pointer over a Hover with that id: a chat, a message)
+///   tree=FILE (every control: role, name, place, size)  shot=FILE.png
+@MainActor enum Stage {
+  /// a stage never outlives its script: a loop or a hang ends here, with its number
+  private static func watchdog(_ seconds: Double) { let t = Thread { Thread.sleep(forTimeInterval: seconds); print("STAGE stuck for \(Int(seconds)) s, stopped"); exit(3) }; t.start() }
+  static func run(_ boot: Boot, _ script: String) async {
+    setvbuf(stdout, nil, _IOLBF, 0)
+    watchdog(Double(boot.argument("limit") ?? "") ?? 40)
+    for _ in 0..<80 where window == nil { try? await Task.sleep(for: .seconds(0.1)) }
+    guard let w = window else { print("STAGE no window"); exit(2) }
+    try? await Task.sleep(for: .seconds(0.2))
+    let size = (boot.argument("size") ?? "").split(separator: "x").compactMap { Double($0) }
+    place(w, size.count == 2 ? CGSize(width: size[0], height: size[1]) : CGSize(width: 1280, height: 820))
+    try? await Task.sleep(for: .seconds(0.25))
+    for part in script.split(separator: ";", omittingEmptySubsequences: true) {
+      let p = part.split(separator: "=", maxSplits: 1).map(String.init)
+      let name = p[0].trimmingCharacters(in: .whitespaces), v = p.count > 1 ? p[1] : ""
+      let xy = v.split(separator: ",").compactMap { Double($0) }
+      switch name {
+      case "size": let s = v.split(separator: "x").compactMap { Double($0) }; if s.count == 2 { place(w, CGSize(width: s[0], height: s[1])) }
+      case "click": if xy.count == 2 { mouse(w, xy[0], xy[1], .leftMouseDown, .leftMouseUp) }
+      case "dclick": if xy.count == 2 { mouse(w, xy[0], xy[1], .leftMouseDown, .leftMouseUp, clicks: 2) }
+      case "rclick": if xy.count == 2 { mouse(w, xy[0], xy[1], .rightMouseDown, .rightMouseUp) }
+      case "wheel": if xy.count == 3 { await wheel(w, xy[0], xy[1], xy[2]) }
+      case "key": key(w, v)
+      case "type": (w.firstResponder as? NSTextView)?.insertText(v, replacementRange: NSRange(location: NSNotFound, length: 0))
+      case "mark": (w.firstResponder as? NSTextView)?.setMarkedText(v, selectedRange: NSRange(location: (v as NSString).length, length: 0), replacementRange: NSRange(location: NSNotFound, length: 0))
+      case "field": print("FIELD \"\((w.firstResponder as? NSTextView)?.string ?? "-")\" draft \"\(boot.nav.conversation?.draft ?? "-")\" files \((boot.nav.conversation?.files ?? []).map { "\($0.name) \($0.mediaType)\($0.path.isEmpty ? " on its way" : "")" }) \(boot.nav.conversation?.problem.map { "problem \"\(Say.problem($0))\"" } ?? "")")
+      case "press": let ok = press(v); print(ok ? "PRESSED \(v)" : "NOT FOUND \(v)")
+      case "tree": let t = tree(w); if v.isEmpty { print(t) } else { try? t.write(toFile: v, atomically: true, encoding: .utf8) }
+      case "shot": try? await Task.sleep(for: .seconds(0.45)); shoot(v)
+      // for proving the real client: do what a button does, and print what the store holds
+      case "menus": NSApp.mainMenu?.items.forEach { top in
+        top.submenu?.update()
+        top.submenu?.items.filter { !$0.isSeparatorItem && !$0.keyEquivalent.isEmpty }.forEach { print("MENU \(top.title) | \($0.title) | \($0.keyEquivalent.debugDescription) \($0.keyEquivalentModifierMask.rawValue >> 17) enabled=\($0.isEnabled)") }
+      }
+      default: if !(await step(name, v, boot)) { print("STAGE unknown step \(name)") }
+      }
+      await Task.yield()
+      if ["click", "dclick", "key", "press", "type", "open", "panel", "page", "look", "lang", "size"].contains(name) { try? await Task.sleep(for: .seconds(0.12)) }
+    }
+    exit(0)
+  }
+
+  private static var window: NSWindow? { NSApp.windows.filter { $0.isVisible && $0.frame.width > 200 && $0.styleMask.contains(.titled) }.max { $0.frame.width < $1.frame.width } }
+  private static func place(_ w: NSWindow, _ size: CGSize?) {
+    if let size { w.setContentSize(size) }
+    // behind everything, and past the edge of the last screen, so nobody is disturbed
+    let right = NSScreen.screens.map(\.frame.maxX).max() ?? 0
+    w.setFrameOrigin(NSPoint(x: right - 1, y: NSScreen.main?.visibleFrame.minY ?? 0))
+    w.orderBack(nil)
+  }
+  private static func mouse(_ w: NSWindow, _ x: Double, _ y: Double, _ down: NSEvent.EventType, _ up: NSEvent.EventType, clicks: Int = 1) {
+    let at = NSPoint(x: x, y: (w.contentView?.frame.height ?? 0) - y)
+    for c in 1...clicks { for t in [down, up] {
+      if let e = NSEvent.mouseEvent(with: t, location: at, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: w.windowNumber, context: nil, eventNumber: 0, clickCount: c, pressure: t == down ? 1 : 0) { w.sendEvent(e) }
+    } }
+  }
+  /// like two fingers on the trackpad: many small steps
+  private static func wheel(_ w: NSWindow, _ x: Double, _ y: Double, _ dy: Double) async {
+    guard let root = w.contentView, let v = root.hitTest(NSPoint(x: x, y: root.isFlipped ? y : root.frame.height - y)) else { return }
+    let target = (v as? NSScrollView) ?? v.enclosingScrollView ?? v
+    var left = dy
+    while abs(left) > 0.5 {
+      let d = max(-60, min(60, left))
+      left -= d
+      if let c = CGEvent(scrollWheelEvent2Source: nil, units: .pixel, wheelCount: 1, wheel1: Int32(d), wheel2: 0, wheel3: 0), let e = NSEvent(cgEvent: c) { target.scrollWheel(with: e) }
+      try? await Task.sleep(for: .seconds(0.012))
+    }
+  }
+  private static func key(_ w: NSWindow, _ s: String) {
+    var flags: NSEvent.ModifierFlags = []
+    var c = ""
+    for p in s.lowercased().split(separator: "+").map(String.init) {
+      switch p { case "cmd": flags.insert(.command); case "shift": flags.insert(.shift); case "alt", "opt": flags.insert(.option); case "ctrl": flags.insert(.control); default: c = p }
+    }
+    let codes: [String: (String, UInt16)] = ["return": ("\r", 36), "esc": ("\u{1b}", 53), "tab": ("\t", 48), "up": ("\u{F700}", 126), "down": ("\u{F701}", 125), "left": ("\u{F702}", 123), "right": ("\u{F703}", 124), "delete": ("\u{7f}", 51), "space": (" ", 49)]
+    let letters: [String: UInt16] = ["a": 0, "s": 1, "d": 2, "f": 3, "h": 4, "g": 5, "z": 6, "x": 7, "c": 8, "v": 9, "b": 11, "q": 12, "w": 13, "e": 14, "r": 15, "y": 16, "t": 17, "1": 18, "2": 19, "3": 20, "4": 21, "6": 22, "5": 23, "9": 25, "7": 26, "8": 28, "0": 29, "o": 31, "u": 32, "i": 34, "p": 35, "l": 37, "j": 38, "k": 40, "n": 45, "m": 46, ".": 47]
+    let (chars, code) = codes[c] ?? (c, letters[c] ?? 0)
+    // made the way the keyboard makes it: a shortcut with Shift is only found by a real key code and real modifier bits
+    guard let real = CGEvent(keyboardEventSource: nil, virtualKey: CGKeyCode(code), keyDown: true) else { return }
+    real.flags = CGEventFlags(rawValue: UInt64(flags.rawValue))
+    let typed = !flags.intersection([.command, .control]).isEmpty
+    guard let e = typed ? NSEvent(cgEvent: real) : NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: flags, timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: w.windowNumber, context: nil, characters: chars, charactersIgnoringModifiers: chars, isARepeat: false, keyCode: code) else { return }
+    // a shortcut goes to the view first, then to the menu bar, like a real key press
+    if typed { if !w.performKeyEquivalent(with: e), NSApp.mainMenu?.performKeyEquivalent(with: e) != true { print("KEY \(s) did nothing") } } else { w.sendEvent(e) }
+  }
+
+  // ── what the window says to a screen reader: also the quickest way to check names and sizes ──
+  /// asked the way VoiceOver asks, so SwiftUI builds its tree. On the main thread: an app that asks itself is answered
+  /// on the thread that asks, and from another one SwiftUI deadlocks.
+  private static func ask(_ visit: (AXUIElement, String, String, CGRect) -> Bool) {
+    func get<T>(_ e: AXUIElement, _ k: String) -> T? { var v: CFTypeRef?; return AXUIElementCopyAttributeValue(e, k as CFString, &v) == .success ? v as? T : nil }
+    func rect(_ e: AXUIElement) -> CGRect {
+      var p: CFTypeRef?, s: CFTypeRef?, at = CGPoint.zero, size = CGSize.zero
+      if AXUIElementCopyAttributeValue(e, kAXPositionAttribute as CFString, &p) == .success { AXValueGetValue(p as! AXValue, .cgPoint, &at) }
+      if AXUIElementCopyAttributeValue(e, kAXSizeAttribute as CFString, &s) == .success { AXValueGetValue(s as! AXValue, .cgSize, &size) }
+      return CGRect(origin: at, size: size)
+    }
+    func walk(_ e: AXUIElement, _ depth: Int) -> Bool {
+      let role: String = (get(e, kAXRoleAttribute) ?? "").replacingOccurrences(of: "AX", with: "")
+      let label = [get(e, kAXDescriptionAttribute), get(e, kAXTitleAttribute), get(e, kAXValueAttribute), get(e, kAXHelpAttribute)].compactMap { $0 as String? }.first { !$0.isEmpty } ?? ""
+      if visit(e, role, label, rect(e)) { return true }
+      guard depth < 60 else { return false }
+      for c in (get(e, kAXChildrenAttribute) as [AXUIElement]?) ?? [] { if walk(c, depth + 1) { return true } }
+      return false
+    }
+    let app = AXUIElementCreateApplication(getpid())
+    for w in (get(app, kAXWindowsAttribute) as [AXUIElement]?) ?? [] { if walk(w, 0) { break } }
+  }
+  static func tree(_ w: NSWindow) -> String {
+    var out = ""
+    // screen points from the top left of the first screen
+    let top = NSScreen.screens.first?.frame.height ?? 0, x = w.frame.minX, y = top - w.frame.maxY
+    ask { _, role, label, r in
+      // a control that is not laid out yet has no place that can be printed
+      let placed = [r.minX, r.minY, r.width, r.height].allSatisfy(\.isFinite)
+      if placed, !label.isEmpty || ["Button", "TextField", "TextArea", "PopUpButton", "MenuButton", "CheckBox"].contains(role) { out += "\(role) \"\(label.replacingOccurrences(of: "\n", with: " ").prefix(90))\" at \(Int(r.minX - x)),\(Int(r.minY - y)) size \(Int(r.width))x\(Int(r.height))\n" }
+      return false
+    }
+    return out
+  }
+  static func press(_ label: String) -> Bool {
+    // the control with just this name, else the first one that has it in its name
+    var hit: AXUIElement?
+    ask { e, role, name, _ in
+      guard ["Button", "PopUpButton", "MenuButton", "CheckBox", "RadioButton", "Link"].contains(role), name.localizedCaseInsensitiveContains(label) else { return false }
+      let same = name.trimmingCharacters(in: .whitespaces).localizedCaseInsensitiveCompare(label) == .orderedSame
+      if hit == nil || same { hit = e }
+      return same
+    }
+    guard let e = hit else { return false }
+    return AXUIElementPerformAction(e, kAXPressAction as CFString) == .success
+  }
+  /// the main window, then any other window of the app (a sheet, a popover) beside it as name-2.png …
+  private static func shoot(_ path: String) {
+    guard let main = window else { return }
+    let others = NSApp.windows.filter { $0.isVisible && $0 !== main && $0.frame.width > 40 && $0.frame.height > 40 && $0.level != .statusBar }
+    for (i, w) in ([main] + others).enumerated() {
+      let to = i == 0 ? path : path.replacingOccurrences(of: ".png", with: "-\(i + 1).png")
+      let p = Process()
+      p.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture")
+      p.arguments = ["-o", "-x", "-l\(w.windowNumber)", to]
+      try? p.run()
+      p.waitUntilExit()
+      // screencapture puts the screen's colour profile into the picture, with the serial number of the monitor in it
+      let plain = Process()
+      plain.executableURL = URL(fileURLWithPath: "/usr/bin/sips")
+      plain.arguments = ["--matchTo", "/System/Library/ColorSync/Profiles/sRGB Profile.icc", to]
+      plain.standardOutput = FileHandle.nullDevice
+      try? plain.run()
+      plain.waitUntilExit()
+      print("SHOT \(to) \(Int(w.frame.width))x\(Int(w.frame.height))")
+    }
+  }
+}
+#endif
