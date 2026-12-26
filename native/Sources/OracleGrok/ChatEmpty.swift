@@ -58,16 +58,19 @@ struct NoChat: View {
   @Environment(\.lightsRoom) private var lights
   var body: some View {
     let none = nav.store.recent.isEmpty
+    // nobody knows yet whether there are any
+    let waits = none && !nav.store.isListed && !nav.store.connection.isOff
     VStack(spacing: 0) {
       HStack { if lights > 0 { Color.clear.frame(width: lights, height: 1); ShowList(nav: nav) }; Spacer() }.padding(.horizontal, 10).frame(height: 52).background { Color.clear.dragsWindow() }
-      VStack(spacing: 6) {
+      if waits { HStack(spacing: 8) { SpinArc(T.text2).frame(width: 16, height: 16); Txt(L("กำลังต่อ purrbot", "Connecting to purrbot"), .row, T.text2) }.frame(maxWidth: .infinity, maxHeight: .infinity) }
+      else { VStack(spacing: 6) {
         Image(systemName: "bubble.left.and.bubble.right").font(.system(size: 30)).foregroundStyle(T.text2)
         Txt(none ? L("ยังไม่มี oracle", "No oracles yet") : L("เลือกแชทจากรายชื่อ", "Pick a chat from the list"), .empty, T.text).padding(.top, 8)
         Txt(none ? L("โฟลเดอร์ที่คุณใช้ Claude Code จะขึ้นในรายชื่อเอง เมื่อ purrbot เปิดอยู่", "Folders you use Claude Code in show up in the list by themselves while purrbot runs") : L("หรือกด ⌘K เพื่อค้นหา", "Or press ⌘K to search"), .preview, T.text2).multilineTextAlignment(.center).frame(maxWidth: 340)
         if case .offline = nav.store.connection { Button(L("ต่อเซิร์ฟเวอร์อีกครั้ง", "Connect again")) { nav.store.reconnect() }.buttonStyle(Capsuled(kind: .accent)).padding(.top, 12) }
         else if none { Button(L("ดูอีกครั้ง", "Look again")) { Task { await nav.store.refresh() } }.buttonStyle(Capsuled()).padding(.top, 12) }
         else { Button(L("แชทใหม่", "New chat")) { nav.page = .new }.buttonStyle(Capsuled(kind: .accent)).padding(.top, 12) }
-      }.padding(22).frame(maxWidth: .infinity, maxHeight: .infinity)
+      }.padding(22).frame(maxWidth: .infinity, maxHeight: .infinity) }
     }
   }
 }

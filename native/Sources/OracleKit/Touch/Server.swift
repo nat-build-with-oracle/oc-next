@@ -11,8 +11,11 @@ public struct Server: Equatable, Sendable {
   public var machine: String?
   public init(address: URL, token: String? = nil, machine: String? = nil) { self.address = address; self.token = token; self.machine = machine }
 
-  /// the name a person sees
-  public var name: String { machine ?? address.host().map { String($0.split(separator: ".").first ?? "") } ?? address.absoluteString }
+  /// the name a person sees. An address made of numbers has no first word: "127" says nothing
+  public var name: String {
+    guard machine == nil, let host = address.host() else { return machine ?? address.absoluteString }
+    return host.contains(where: \.isLetter) && !host.contains(":") ? String(host.split(separator: ".").first ?? "") : host
+  }
   var folder: String { (address.host() ?? "purrbot") + "-\(address.port ?? 443)" }
 
   /// what somebody typed, pasted or scanned: "mac.tail1234.ts.net", with or without https and a port, or the link of

@@ -50,7 +50,7 @@ struct StepRow: View {
         VStack(alignment: .leading, spacing: 8) {
           if step.kind == .tool {
             if let i = step.input, !i.isEmpty { part(L("สั่ง", "Input"), i) }
-            if let o = step.text, !o.isEmpty { part(step.state == .failed ? L("ผิดพลาด", "Error") : L("ผล", "Result"), o) }
+            if let o = step.text, !o.isEmpty { part(Say.outcome(step, L("ผล", "Result")), o) }
           } else if let t = step.text { LongText(text: t, mono: false) }
         }.padding(.leading, 34).padding(.trailing, 8).padding(.top, 2).padding(.bottom, 10)
       }

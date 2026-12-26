@@ -4,7 +4,8 @@ import Foundation
 // Shapes are exactly purrbot's, so the real reading, folding and list code runs on them.
 enum DemoData {
   static let root = "/opt/Code/github.com"
-  /// fourteen lines: the one that matters comes last, where a shortened card does not show it
+  /// 44 lines: the one that matters comes last, where a shortened card does not show it
+  static let longQuestion = ["จะเปลี่ยนวิธีเก็บงานค้างของทั้งทีม ก่อนเริ่มขอทวนให้ครบ"] + (1...22).map { "\($0). ใบที่ \($0) ย้ายจากกระดานเก่าไปกระดานใหม่ พร้อมชื่อคนรับงานและวันครบกำหนด" } + ["ใบที่ปิดไปแล้วจะถูกลบถาวร", "เริ่มจากงานไหนก่อนดี"]
   static let longCommand = (["set -e", "cd ~/backup"] + (1...40).map { "rsync -a ~/data/part\($0)/ ./part\($0)/" } + ["git add -A && git commit -m backup", "git push origin main"]).joined(separator: "\n")
   static func home(_ id: String) -> String { "\(root)/demo-co/\(id)-oracle" }
 

@@ -5,10 +5,13 @@ import ImageIO
 /// a purrbot that lives in memory. Turns really stream, approvals really wait, rooms really answer one by one.
 public final class DemoPurr: PurrAPI, @unchecked Sendable {
   /// scenes for screenshots: hold = a live answer stops half way and stays; offline = no connection; bare = no oracles;
-  /// crowd = many teams at once; long = the request that waits is a long script
+  /// fresh = one team, and nobody has written to anybody yet; crowd = many teams at once; long = the request that waits is
+  /// a long script, and the terminal's question a page; late = somebody else has answered the request already
   public struct Options: Sendable {
-    public var hold = false, offline = false, bare = false, crowd = false, long = false
-    public init(hold: Bool = false, offline: Bool = false, bare: Bool = false, crowd: Bool = false, long: Bool = false) { self.hold = hold; self.offline = offline; self.bare = bare; self.crowd = crowd; self.long = long }
+    public var hold = false, offline = false, bare = false, fresh = false, crowd = false, long = false, late = false
+    public init(hold: Bool = false, offline: Bool = false, bare: Bool = false, fresh: Bool = false, crowd: Bool = false, long: Bool = false, late: Bool = false) { self.hold = hold; self.offline = offline; self.bare = bare; self.fresh = fresh; self.crowd = crowd; self.long = long; self.late = late }
+    /// nothing was ever said
+    var isSilent: Bool { bare || fresh }
   }
   public private(set) var options: Options
   public let folder: URL
@@ -34,13 +37,14 @@ public final class DemoPurr: PurrAPI, @unchecked Sendable {
     talks = DemoData.transcripts(picture: Self.paint(folder.appending(path: "warm.png")))
     let now = DemoData.ms(.now)
     rows = [
+      WireSessionState(session: "d-homekeeper", state: "need", title: nil, bot: "homekeeper", cwd: DemoData.home("homekeeper"), pane: nil),
       WireSessionState(session: "d-petkeeper", state: "work", title: nil, bot: "petkeeper", cwd: DemoData.home("petkeeper"), pane: "w3:p1", hsession: "home", since: now - 102_000),
       WireSessionState(session: "d-pulse", state: "need", title: nil, bot: "pulse", cwd: DemoData.home("pulse"), pane: "w5:p1", hsession: "home"),
       WireSessionState(session: "d-viral", state: "idle", title: nil, bot: "viral", cwd: DemoData.home("viral"), pane: "w6:p1", hsession: "studio"),
       WireSessionState(session: "d-solis", state: "idle", title: nil, bot: "solis", cwd: DemoData.home("solis"), pane: nil),
     ] + DemoData.fleet.map { WireSessionState(session: $0.0, state: $0.3, title: $0.1, bot: nil, cwd: "\(DemoData.root)/demo-co/\($0.2)", pane: "w9:p\($0.0.suffix(1))", hsession: "work", since: now - 200_000) }
     open = [WireApproval(id: "ap-1", session: "d-homekeeper", cwd: DemoData.home("homekeeper"), tool: "Bash", input: .object(["command": .string(options.long ? DemoData.longCommand : "git push origin main")]), at: now - 95_000)]
-    menus = ["d-pulse": WireMenu(question: ["เริ่มจากงานไหนก่อนดี"], options: [
+    menus = ["d-pulse": WireMenu(question: options.long ? DemoData.longQuestion : ["เริ่มจากงานไหนก่อนดี"], options: [
       WireAskOption(n: 1, label: "ปิดงานค้าง 4 ใบ", sub: "ราว 20 นาที"),
       WireAskOption(n: 2, label: "เตรียมสรุปให้ทีม", sub: "ใช้ก่อนประชุมบ่ายสอง"),
       WireAskOption(n: 3, label: "แก้หน้าชำระเงิน", sub: "งานที่ช้าที่สุด"),
@@ -50,11 +54,11 @@ public final class DemoPurr: PurrAPI, @unchecked Sendable {
     chatRooms[0].busy = "home-garden"
     jobs = DemoData.tasks()
   }
-  public var contacts: [WireContact] { options.bare ? [] : DemoData.contacts }
+  public var contacts: [WireContact] { options.isSilent ? [] : DemoData.contacts }
   /// what a person did before: read marks, a pin, topics
   public func seed(_ files: Files) {
     files.update { s in
-      guard s.marks.isEmpty && !options.bare else { return }
+      guard s.marks.isEmpty && !options.isSilent else { return }
       s.marks = ["pigment": "", "viral": "v2·", "solis~bill": "", "g:cover": "c1"]
       s.pinned = ["solis", "homekeeper", "pigment"]
       s.topics = DemoData.topics
@@ -77,7 +81,7 @@ public final class DemoPurr: PurrAPI, @unchecked Sendable {
 
   public func sessions() async throws -> [WireSession] {
     try guarded {
-      if options.bare { return [] }
+      if options.isSilent { return [] }
       return talks.keys.map { id in WireSession(sessionId: id, summary: DemoData.fleet.first { $0.0 == id }?.1, gitBranch: "main", lastModified: at(id)) }
     }
   }
@@ -88,9 +92,9 @@ public final class DemoPurr: PurrAPI, @unchecked Sendable {
       return tag == etag ? nil : (m, tag)
     }
   }
-  public func states() async throws -> [WireSessionState] { try guarded { options.bare ? [] : rows } }
-  public func agents() async throws -> [WireAgent] { try guarded { options.bare ? [] : rows.filter { $0.pane != nil }.map { WireAgent(sessionId: $0.session, pane: $0.pane, hsession: $0.hsession, status: $0.state == "work" ? "working" : "idle", title: $0.title, cwd: $0.cwd) } } }
-  public func approvals() async throws -> [WireApproval] { try guarded { options.bare ? [] : open } }
+  public func states() async throws -> [WireSessionState] { try guarded { options.isSilent ? [] : rows } }
+  public func agents() async throws -> [WireAgent] { try guarded { options.isSilent ? [] : rows.filter { $0.pane != nil }.map { WireAgent(sessionId: $0.session, pane: $0.pane, hsession: $0.hsession, status: $0.state == "work" ? "working" : "idle", title: $0.title, cwd: $0.cwd) } } }
+  public func approvals() async throws -> [WireApproval] { try guarded { options.isSilent ? [] : open } }
   public func menu(_ s: String) async throws -> WireMenu? { try guarded { menus[s] } }
   public func writer(_ s: String) async throws -> WireWriter? {
     try guarded {
@@ -99,12 +103,12 @@ public final class DemoPurr: PurrAPI, @unchecked Sendable {
     }
   }
   public func models() async throws -> [WireModel] { try guarded { DemoData.models } }
-  private var allTeams: [WireTeam] { DemoData.teams + (options.crowd ? DemoData.crowd : []) }
+  private var allTeams: [WireTeam] { options.fresh ? DemoData.teams.prefix(1).map { var t = $0; t.bots = t.bots?.map { var b = $0; b.mainSession = nil; return b }; return t } : DemoData.teams + (options.crowd ? DemoData.crowd : []) }
   public func teams() async throws -> [WireTeamRow] { try guarded { options.bare ? [] : allTeams.map { WireTeamRow(id: $0.id, name: $0.name, kind: "team", bots: $0.bots?.count) } } }
   public func team(_ id: String) async throws -> WireTeam { try guarded { try allTeams.first { $0.id == id } ?? { throw PurrError(status: 404, message: "no team") }() } }
-  public func rooms() async throws -> [WireRoom] { try guarded { options.bare ? [] : chatRooms.map { var r = $0; r.last = $0.messages?.last; r.messages = nil; return r } } }
+  public func rooms() async throws -> [WireRoom] { try guarded { options.isSilent ? [] : chatRooms.map { var r = $0; r.last = $0.messages?.last; r.messages = nil; return r } } }
   public func room(_ id: String) async throws -> WireRoom { try guarded { try chatRooms.first { $0.id == id } ?? { throw PurrError(status: 404, message: "no room") }() } }
-  public func tasks() async throws -> [WireTask] { try guarded { options.bare ? [] : jobs } }
+  public func tasks() async throws -> [WireTask] { try guarded { options.isSilent ? [] : jobs } }
   public func health(_ s: String) async throws -> WireHealth {
     let limited = s == "d-argus"
     return WireHealth(level: limited ? "bad" : "ok", checks: [

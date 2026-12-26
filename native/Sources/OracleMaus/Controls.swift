@@ -64,8 +64,6 @@ struct Chevron: View {
 extension View {
   /// a card that asks or floats: sheet with a hair line, never a line on one side only
   func sheetCard(_ radius: CGFloat = 18) -> some View { background(T.sheet, in: .rect(cornerRadius: radius, style: .continuous)).overlay(RoundedRectangle(cornerRadius: radius, style: .continuous).strokeBorder(T.ink(0.12), lineWidth: 0.5)) }
-  /// a group of rows
-  func grouped(_ radius: CGFloat = 12) -> some View { background(T.card, in: .rect(cornerRadius: radius, style: .continuous)) }
 }
 
 /// a surface that can be clicked but is no button to the eye: it does not change while it is pressed

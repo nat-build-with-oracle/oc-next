@@ -20,10 +20,15 @@ import UniformTypeIdentifiers
     wanted = nil
     // asked long ago: the person may be typing somewhere else by now
     guard since.timeIntervalSinceNow > -1 else { return }
+    // whoever writes in it already keeps the place where they write
+    guard w.firstResponder !== v else { return }
     w.makeFirstResponder(v)
     v.setSelectedRange(NSRange(location: (v.string as NSString).length, length: 0))
   }
-  public func insert(_ s: String) { take(); Task { @MainActor in if let v = self.view { v.insertText(s, replacementRange: v.selectedRange()) } } }
+  public func insert(_ s: String) {
+    take()
+    Task { @MainActor in if let v = self.view { let at = v.selectedRange(); v.insertText(ComposerKeys.spaced(s, in: v.string, at: at.location), replacementRange: at) } }
+  }
   /// put a picked name where "@pe" stands
   public func complete(_ name: String) {
     guard let v = view, let m = mention else { return }
@@ -78,6 +83,7 @@ private struct Field: NSViewRepresentable {
     v.delegate = context.coordinator
     v.owner = context.coordinator
     v.string = text
+    context.coordinator.wrote = text
     v.registerForDraggedTypes([.fileURL, .png, .tiff])
     let s = NSScrollView()
     s.drawsBackground = false
@@ -97,7 +103,7 @@ private struct Field: NSViewRepresentable {
     if focus.view !== v { focus.view = v }
     // SwiftUI's label stays on the area around it: a screen reader reads the text view itself
     if v.accessibilityLabel() != name { v.setAccessibilityLabel(name) }
-    if v.string != text && !v.hasMarkedText() { v.string = text; context.coordinator.dress(v) }
+    if v.string != text, !v.hasMarkedText() || text != context.coordinator.wrote { context.coordinator.replace(v, text) }
     if v.font?.pointSize != size { context.coordinator.dress(v) }
     context.coordinator.measure()
   }
@@ -127,7 +133,20 @@ private struct Field: NSViewRepresentable {
       let h = ceil(m.usedRect(for: c).height)
       if abs(parent.height - h) > 0.5 { Task { @MainActor in self.parent.height = h } }
     }
-    func textDidChange(_ n: Notification) { guard let v = view else { return }; parent.text = v.string; measure(); mention(v) }
+    /// What the field said last. Anything else in the draft comes from outside: it was sent, or another chat was opened. That
+    /// counts also in the middle of a word on a Japanese or Chinese keyboard, which would go on with the old words.
+    var wrote = ""
+    private var isReplacing = false
+    func replace(_ v: NSTextView, _ text: String) {
+      isReplacing = true
+      if v.hasMarkedText() { v.inputContext?.discardMarkedText(); v.unmarkText() }
+      v.string = text
+      v.setSelectedRange(NSRange(location: (text as NSString).length, length: 0))
+      isReplacing = false
+      wrote = text
+      dress(v)
+    }
+    func textDidChange(_ n: Notification) { guard !isReplacing, let v = view else { return }; wrote = v.string; parent.text = v.string; measure(); mention(v) }
     func textViewDidChangeSelection(_ n: Notification) { if let v = view { mention(v) } }
     func textDidBeginEditing(_ n: Notification) { parent.focus.isOn = true }
     func textDidEndEditing(_ n: Notification) { parent.focus.isOn = false }
@@ -155,6 +174,8 @@ private struct Field: NSViewRepresentable {
     }
     func digit(_ e: NSEvent) -> Bool {
       guard view?.string.isEmpty == true, e.modifierFlags.intersection([.command, .option, .control]).isEmpty, let n = e.characters.flatMap({ Int($0) }), (1...9).contains(n) else { return false }
+      // held down: only its first press is an answer, and what follows is not text either
+      if e.isARepeat { return true }
       return parent.keys.digit(n)
     }
     /// files, or a picture out of another app (saved first), on a pasteboard
@@ -178,6 +199,11 @@ private final class PasteTextView: NSTextView {
   override func performKeyEquivalent(with e: NSEvent) -> Bool {
     if e.modifierFlags.intersection([.command, .shift, .option, .control]) == .command, e.keyCode == 47 { return NSApp.mainMenu?.performKeyEquivalent(with: e) == true }
     return super.performKeyEquivalent(with: e)
+  }
+  /// AppKit says nothing while a Japanese or Chinese word is still being chosen; the draft holds what one sees
+  override func setMarkedText(_ s: Any, selectedRange: NSRange, replacementRange: NSRange) {
+    super.setMarkedText(s, selectedRange: selectedRange, replacementRange: replacementRange)
+    owner?.textDidChange(Notification(name: NSText.didChangeNotification))
   }
   override func paste(_ sender: Any?) { if owner?.take(.general) != true { pasteAsPlainText(sender) } }
   override func keyDown(with e: NSEvent) { if owner?.digit(e) != true { super.keyDown(with: e) } }

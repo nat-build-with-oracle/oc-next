@@ -1,5 +1,6 @@
 import Foundation
 import ImageIO
+import Observation
 import UniformTypeIdentifiers
 
 // What the three apps remember, in ~/.config/oc-next (OC_NEXT_DATA for a test; OC_NEXT_CONTACTS: another folder to read
@@ -27,6 +28,8 @@ public struct SharedState: Codable, Equatable, Sendable {
   public var sessions: [ChatID: String] = [:]
   /// a look the person chose: a picture, an emoji, a colour
   public var faces: [ChatID: Face] = [:]
+  /// tasks, and speakers' messages in a group, that a person stopped here: purrbot calls such a one failed
+  public var stopped: [String] = []
   public init() {}
   /// a field that is missing (an older or newer app wrote the file) is its default, never a reason to lose the rest
   public init(from d: Decoder) throws {
@@ -39,6 +42,7 @@ public struct SharedState: Codable, Equatable, Sendable {
     models = (try? c.decode([ChatID: String].self, forKey: .models)) ?? [:]
     sessions = (try? c.decode([ChatID: String].self, forKey: .sessions)) ?? [:]
     faces = (try? c.decode([ChatID: Face].self, forKey: .faces)) ?? [:]
+    stopped = (try? c.decode([String].self, forKey: .stopped)) ?? []
   }
 }
 
@@ -46,20 +50,22 @@ public struct SharedState: Codable, Equatable, Sendable {
 public struct SavedLast: Codable, Sendable { public var modified: Double; public var last: LastLine; public var ids: [String]? }
 /// what purrbot's lists said last. A device that made its own list opens with it, at once and also when the computer is away
 struct Known: Codable { var sessions: [WireSession]; var teams: [WireTeam]; var rooms: [WireRoom]; var looks: [String: WireLook] }
-/// left: messages that went out of the line and are not known to have arrived
-struct LocalState: Codable { var queue: [ChatID: [Queued]] = [:]; var drafts: [ChatID: String] = [:]; var left: [ChatID: [Queued]]? }
+/// left: messages that went out of the line and are not known to have arrived. files, quotes: what lies in a text field beside its words.
+/// said: the answers so far to a request that asks several things
+struct LocalState: Codable { var said: [String: [String]]?; var queue: [ChatID: [Queued]] = [:]; var drafts: [ChatID: String] = [:]; var left: [ChatID: [Queued]]?; var files: [ChatID: [Attachment]]?; var quotes: [ChatID: Quote]? }
 
-public final class Files: @unchecked Sendable {
+/// A view that reads `state` (the order of the pins, a chosen model, an own look) hears when it changes
+@Observable public final class Files: @unchecked Sendable {
   public let folder: URL
   let app: String
   /// the live Oracle Chat's folder: its oracles, topics and pictures (nil in a demo)
   let old: URL?
-  private var seen: Date?
-  private var knownBefore = 0
-  private var avatars: [String: URL] = [:]
-  private var looked = Date.distantPast
+  @ObservationIgnored private var seen: Date?
+  @ObservationIgnored private var knownBefore = Data()
+  @ObservationIgnored private var avatars: [String: URL] = [:]
+  @ObservationIgnored private var looked = Date.distantPast
   /// chat -> the address its icon came from
-  private lazy var icons: [ChatID: String] = read("icons.json") ?? [:]
+  @ObservationIgnored private lazy var icons: [ChatID: String] = read("icons.json") ?? [:]
   public private(set) var state = SharedState()
 
   public init(app: String, folder: URL? = nil, old: URL? = nil) {
@@ -108,9 +114,13 @@ public final class Files: @unchecked Sendable {
     if lock >= 0 { flock(lock, LOCK_EX) }
     defer { if lock >= 0 { flock(lock, LOCK_UN); close(lock) } }
     reload()
-    let before = state
-    change(&state)
-    if state != before { write(state, "state.json"); seen = stamp }
+    var next = state
+    change(&next)
+    // nobody is told of a change that is none: a read chat is marked as read every few seconds
+    guard next != state else { return }
+    state = next
+    write(next, "state.json")
+    seen = stamp
   }
 
   func local() -> LocalState { read("local-\(app).json") ?? LocalState() }
@@ -122,8 +132,8 @@ public final class Files: @unchecked Sendable {
   func save(_ k: Known) {
     let e = JSONEncoder()
     e.outputFormatting = [.sortedKeys]
-    guard let d = try? e.encode(k), d.hashValue != knownBefore else { return }
-    knownBefore = d.hashValue
+    guard let d = try? e.encode(k), d != knownBefore else { return }
+    knownBefore = d
     write(k, "known.json")
   }
 

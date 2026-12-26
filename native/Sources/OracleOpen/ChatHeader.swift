@@ -32,7 +32,7 @@ struct ChatHeader: View {
   /// one line: what it does now, else whose topic it is and whether it sleeps
   @ViewBuilder private var state: some View {
     if case .working(let d, let since) = chat.state {
-      HStack(spacing: 4) { Txt(c.turn?.name.map { L("\($0) กำลังตอบ", "\($0) is answering") } ?? Say.doing(d), .headerSub, T.text3).lineLimit(1); HStack(spacing: 4) { Text("·"); RunningClock(since: since) }.font(Role.headerSub.font).foregroundStyle(T.text3).fixedSize() }
+      HStack(spacing: 4) { Txt(c.turn?.name.map { L("\($0) กำลังตอบ", "\($0) is answering") } ?? Say.doing(d), .headerSub, T.text3).lineLimit(1); if RunningClock.knows(since) { HStack(spacing: 4) { Text("·"); RunningClock(since: since) }.font(Role.headerSub.font).foregroundStyle(T.text3).fixedSize() } }
     } else {
       let who = chat.kind == .topic || chat.kind == .group || chat.kind == .session ? RowWords.about(chat, nav.store) : ""
       let how = (chat.kind == .group || chat.kind == .topic && chat.session == nil) && !chat.needsYou && chat.state != .failed ? "" : Say.state(chat)

@@ -13,6 +13,12 @@ public struct ComposerKeys {
   public var pick: (Pick) -> Bool = { _ in false }
   public enum Pick { case up, down, take }
   public init(send: @escaping () -> Void) { self.send = send }
+  /// what goes into the field at this place: an "@" calls somebody only after a space
+  static func spaced(_ s: String, in text: String, at place: Int) -> String {
+    guard s.hasPrefix("@"), place > 0, place <= (text as NSString).length else { return s }
+    if let u = UnicodeScalar((text as NSString).character(at: place - 1)), CharacterSet.whitespacesAndNewlines.contains(u) { return s }
+    return " " + s
+  }
 }
 
 /// the ⌘K list (or any other list under a KeyField): words, the chosen line, and what the keys do. The look only draws it.

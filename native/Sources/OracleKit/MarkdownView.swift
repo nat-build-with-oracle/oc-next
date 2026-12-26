@@ -100,15 +100,27 @@ public struct Words: View {
   let s: String, style: MarkdownStyle, find: String, size: CGFloat, weight: Font.Weight
   public init(_ s: String, style: MarkdownStyle, find: String = "", size: CGFloat? = nil, weight: Font.Weight = .regular) { self.s = s; self.style = style; self.find = find; self.size = size ?? style.size; self.weight = weight }
   public var body: some View {
-    Text(styled).font(.system(size: size, weight: weight)).foregroundStyle(style.text).tint(style.link)
-      .lineBox((s.isThai ? style.thaiLine : style.line) * size / style.size, size: size)
-      .picksText().fixedSize(horizontal: false, vertical: true)
+    let a = styled
+    Group {
+      let t = Text(a).font(.system(size: size, weight: weight)).foregroundStyle(style.text).tint(style.link)
+      if Self.forgets, a.runs.contains(where: { $0.link != nil }) { t.lineSpacing(room).padding(.vertical, room / 2) } else { t.lineBox(line, size: size) }
+    }
+    .picksText().fixedSize(horizontal: false, vertical: true)
   }
+  /// before 27 the system forgets the line height of a paragraph with a link in it: there the room goes between the lines
+  private static let forgets = if #available(iOS 27, macOS 27, *) { false } else { true }
+  private var room: CGFloat { max(0, line - size * 1.21) }
+  private var line: CGFloat { (s.isThai ? style.thaiLine : style.line) * size / style.size }
   private var styled: AttributedString {
     var a = Markdown.inline(s)
     for r in a.runs {
       if r.inlinePresentationIntent?.contains(.code) == true { a[r.range].font = .system(size: size * 0.92, design: .monospaced); a[r.range].backgroundColor = style.inlineFill }
       if r.link != nil { a[r.range].foregroundColor = style.link; a[r.range].underlineStyle = .single }
+      // Thai letters do not lean: weight says there what a slant says in Latin
+      if let how = r.inlinePresentationIntent, how.contains(.emphasized), String(a[r.range].characters).isThai {
+        a[r.range].inlinePresentationIntent = how.subtracting(.emphasized)
+        a[r.range].font = .system(size: size, weight: how.contains(.stronglyEmphasized) ? .bold : .semibold)
+      }
     }
     if !find.isEmpty {
       var from = a.startIndex

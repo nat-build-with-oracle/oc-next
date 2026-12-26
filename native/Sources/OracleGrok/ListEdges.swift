@@ -105,7 +105,7 @@ struct ListEmpty: View {
       if !nav.words.isEmpty {
         Txt(L("ไม่พบ “\(nav.words)”", "No match for “\(nav.words)”"), .preview, T.text2).multilineTextAlignment(.center)
         Button(L("ล้างการค้นหา", "Clear")) { nav.words = "" }.buttonStyle(Capsuled())
-      } else if nav.store.connection == .connecting {
+      } else if !nav.store.isListed, !nav.store.connection.isOff {
         SpinArc(T.text2).frame(width: 16, height: 16)
         Txt(L("กำลังเชื่อมต่อ", "Connecting"), .preview, T.text2)
       } else {

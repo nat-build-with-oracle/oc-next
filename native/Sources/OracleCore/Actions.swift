@@ -7,6 +7,8 @@ extension OracleStore {
     guard let l = chats[id]?.last, l.author != .me, files.state.marks[id] != l.id else { return }
     files.update { $0.marks[id] = l.id }
     rebuild()
+    onRead?(id)
+    if let ses = chats[id]?.session { onRead?("s:\(ses)") }
   }
   public func markUnread(_ id: ChatID) { files.update { $0.marks[id] = "" }; rebuild() }
   public func toggle(pin id: ChatID) { files.update { s in if let i = s.pinned.firstIndex(of: id) { s.pinned.remove(at: i) } else { s.pinned.append(id) } }; rebuild() }
@@ -56,27 +58,52 @@ extension OracleStore {
     _ = try await api.newTask(team: team, bot: String(bot), title: title, detail: detail, run: run)
     await loadJobs()
   }
-  public func run(_ job: Job) { Task { try? await api.runTask(job.id); await loadJobs() } }
+  public func run(_ job: Job) { files.update { $0.stopped.removeAll { $0 == job.id } }; Task { try? await api.runTask(job.id); await loadJobs() } }
   /// a task is a chat turn in a session of its own: purrbot stops it by that session. The task then ends as done, with
-  /// the words written so far or "(no answer)".
+  /// the words written so far, or as failed when there are none.
   public func stop(_ job: Job) {
     guard let s = jobs.first(where: { $0.id == job.id })?.session, job.state == .doing else { return }
+    files.update { $0.stopped = $0.stopped.suffix(200).filter { $0 != job.id } + [job.id] }
     Task { try? await api.stop(turn: "", session: s); try? await Task.sleep(for: .seconds(0.6)); await loadJobs() }
   }
 
   // ── files ──
   /// put a file into the text field: it shows at once and uploads behind
-  public func attach(_ urls: [URL], to id: ChatID) {
+  public func attach(_ urls: [URL], to id: ChatID) { for u in urls { attach(u.lastPathComponent, u, to: id) { u } } }
+  /// A file that is still on its way to this device (a photo out of iCloud): it shows at once, and the message waits for it.
+  /// The last word of `fetch` is where it lies then, or nil when it could not be had.
+  public func attach(_ name: String, to id: ChatID, from fetch: @escaping @Sendable () async -> URL?) { attach(name, nil, to: id, fetch) }
+  private func attach(_ name: String, _ local: URL?, to id: ChatID, _ fetch: @escaping @Sendable () async -> URL?) {
     let c = conversation(id)
-    for u in urls.prefix(max(0, 10 - c.files.count)) {
-      let a = Attachment(name: u.lastPathComponent, path: "", mediaType: Transcript.mediaType(u.lastPathComponent), local: u)
-      c.files.append(a)
-      Task {
-        do {
-          let r = try await api.upload(u, name: a.name, mediaType: a.mediaType)
-          if let i = c.files.firstIndex(where: { $0.id == a.id }) { c.files[i].path = r.path; c.files[i].mediaType = r.mediaType ?? a.mediaType }
-        } catch { c.files.removeAll { $0.id == a.id }; c.sendsWhenUp = false; c.problem = error.localizedDescription }
-        if c.sendsWhenUp, !c.isUploading { send(id) }
+    guard c.files.count < 10 else { c.problem = PurrError.tooMany.message; return }
+    // what was wrong with the last one is over with the next
+    c.problem = nil
+    let a = Attachment(name: name, path: "", mediaType: Transcript.mediaType(name), local: local)
+    c.files.append(a)
+    /// nil: the person took it out again
+    func at() -> Int? { c.files.firstIndex { $0.id == a.id } }
+    Task {
+      do {
+        guard let u = await fetch() else { throw PurrError.unreadable }
+        if let i = at() {
+          let type = Transcript.mediaType(u.lastPathComponent)
+          (c.files[i].local, c.files[i].name, c.files[i].mediaType) = (u, u.lastPathComponent, type)
+          let r = try await upload(u, type) { at() != nil }
+          if let i = at() { c.files[i].path = r.path; c.files[i].mediaType = r.mediaType ?? type }
+        }
+      } catch { if let i = at() { c.files.remove(at: i); c.sendsWhenUp = false; c.problem = error.localizedDescription } }
+      if c.sendsWhenUp, !c.isUploading { send(id) }
+    }
+  }
+
+  /// Without a connection a file waits, like a message does, and goes up when there is one again
+  private func upload(_ u: URL, _ type: String, wanted: () -> Bool) async throws -> WireUpload {
+    var tries = 0
+    while true {
+      do { return try await api.upload(u, name: u.lastPathComponent, mediaType: type) } catch let e as PurrError where e == .noConnection && tries < 3 && isRunning && wanted() {
+        repeat { try await Task.sleep(for: .seconds(1)) } while !connection.isOnline && isRunning && wanted()
+        // a line that is there and still takes nothing: say so in the end
+        tries = connection.isOnline ? tries + 1 : 0
       }
     }
   }

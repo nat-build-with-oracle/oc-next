@@ -25,7 +25,8 @@ public indirect enum Block: Equatable, Sendable {
 
   private static func indent(_ l: String) -> Int { l.prefix { $0 == " " || $0 == "\t" }.reduce(0) { $0 + ($1 == "\t" ? 4 : 1) } }
   private static func marker(_ l: String) -> (indent: Int, marker: String, rest: String)? {
-    guard let m = l.firstMatch(of: /^([ \t]*)([-*+•]|\d{1,4}[.)])[ \t]+(.*)$/) else { return nil }
+    // (one look at the first letter spares most lines the pattern, which is slow)
+    guard let c = l.first(where: { $0 != " " && $0 != "\t" }), c.isNumber || "-*+•".contains(c), let m = l.firstMatch(of: /^([ \t]*)([-*+•]|\d{1,4}[.)])[ \t]+(.*)$/) else { return nil }
     return (indent(l), String(m.2), String(m.3))
   }
   private static func cells(_ l: String) -> [String] {
@@ -44,9 +45,11 @@ public indirect enum Block: Equatable, Sendable {
     while i < lines.count {
       let l = lines[i], t = l.trimmingCharacters(in: .whitespaces)
       if t.isEmpty { close(); i += 1; continue }
-      if t.hasPrefix("```") || t.hasPrefix("~~~") {
+      // (```words``` in one line is no block)
+      if t.hasPrefix("~~~") || (t.hasPrefix("```") && !t.drop { $0 == "`" }.contains("`")) {
         close()
-        let fence = String(t.prefix(3)), pad = indent(l)
+        // four of them hold a block with three inside
+        let fence = String(t.prefix { $0 == t.first }), pad = indent(l)
         let lang = t.drop { $0 == fence.first }.trimmingCharacters(in: .whitespaces)
         var body: [String] = []
         i += 1
@@ -55,8 +58,8 @@ public indirect enum Block: Equatable, Sendable {
         out.append(.code(body.joined(separator: "\n"), lang.isEmpty ? nil : lang.split(separator: " ").first.map(String.init)))
         continue
       }
-      if let h = t.firstMatch(of: /^(#{1,6})\s+(.+?)\s*#*$/) { close(); out.append(.heading(h.1.count, String(h.2))); i += 1; continue }
-      if t.wholeMatch(of: /(\*\s*){3,}|(-\s*){3,}|(_\s*){3,}/) != nil { close(); out.append(.rule); i += 1; continue }
+      if t.hasPrefix("#"), let h = t.firstMatch(of: /^(#{1,6})\s+(.+?)\s*#*$/) { close(); out.append(.heading(h.1.count, String(h.2))); i += 1; continue }
+      if "*-_".contains(t.first!), t.wholeMatch(of: /(\*\s*){3,}|(-\s*){3,}|(_\s*){3,}/) != nil { close(); out.append(.rule); i += 1; continue }
       if t.hasPrefix(">") {
         close()
         var inner: [String] = []
@@ -102,7 +105,7 @@ public indirect enum Block: Equatable, Sendable {
             inner.append(n); i += 1
           }
           var done: Bool?
-          if let c = inner[0].firstMatch(of: /^\[([ xX])\]\s+/) { done = c.1 != " "; inner[0] = String(inner[0].dropFirst(c.0.count)) }
+          if inner[0].hasPrefix("["), let c = inner[0].firstMatch(of: /^\[([ xX])\]\s+/) { done = c.1 != " "; inner[0] = String(inner[0].dropFirst(c.0.count)) }
           items.append(Block.Item(marker: m.marker.first?.isNumber == true ? m.marker : "•", done: done, blocks: parse(inner)))
           // one blank line between items keeps the list together
           if i < lines.count, lines[i].trimmingCharacters(in: .whitespaces).isEmpty, i + 1 < lines.count, let n = marker(lines[i + 1]), n.indent < first.indent + 2, (n.marker.first?.isNumber == true) == (first.marker.first?.isNumber == true) { i += 1 }
@@ -120,6 +123,41 @@ public indirect enum Block: Equatable, Sendable {
   // ── words inside a block ──
   private static let lines = NSCache<NSString, Line>()
   private final class Line { let s: AttributedString; init(_ s: AttributedString) { self.s = s } }
+  /// An answer may quote anybody. What opens in a browser or writes a mail is a link; a file, a program or another app's own
+  /// address is not, its words stay.
+  private static let opens: Set<String> = ["http", "https", "mailto"]
+  /// endings that are file names far more often than countries: "kit.md" and "main.rs" are no addresses
+  private static let endings: Set<String> = ["md", "rs", "sh", "py", "js", "ts", "cc", "pl", "so", "ps", "vb", "kt", "go", "gz", "xz", "db", "mm", "hs", "ex", "ml", "mo", "po", "cs", "rb", "am", "la", "tf", "nu", "ph", "sc", "st", "id"]
+  private static let names: Set<String> = ["com", "net", "org", "app", "dev", "info", "biz", "xyz", "gov", "edu", "shop", "online", "site", "store", "cloud", "tech", "page", "link", "live"]
+  /// the place a link goes to, when its own words name another one: "mybank.com" that opens somewhere else
+  private static func elsewhere(_ words: String, _ u: URL) -> String? {
+    let t = words.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+    if u.scheme?.lowercased() == "mailto" {
+      let to = u.absoluteString.dropFirst(7).prefix { $0 != "?" }
+      return t.contains("@") && t != to.lowercased() ? String(to) : nil
+    }
+    // (URL writes a Thai or Chinese name down in Latin letters: both sides are compared that way)
+    func bare(_ h: String) -> String { let n = URL(string: "http://\(h)")?.host()?.lowercased() ?? h; return n.hasPrefix("www.") ? String(n.dropFirst(4)) : n }
+    guard let real = u.host()?.lowercased() else { return nil }
+    var said: String?
+    if let m = t.firstMatch(of: /(?:[a-z][a-z0-9+.\-]*:\/\/|\bwww\.)([^\s\/:?#]+)/) { said = String(m.1) }
+    else if let m = t.wholeMatch(of: /((?:[^\s\/:?#.]+\.)+([^\s\/:?#.\d]{2,}))(?:[\/:?#]\S*)?/), names.contains(String(m.2)) || (m.2.count == 2 && !endings.contains(String(m.2))) { said = String(m.1) }
+    // "https://mybank.com@somewhere.else": what stands before the @ is a name to log in with, not the place
+    guard let said, said.contains("@") || bare(said) != bare(real) else { return nil }
+    return real
+  }
+  private static func honest(_ a: AttributedString) -> AttributedString {
+    guard a.runs[\.link].contains(where: { $0.0 != nil }) else { return a }
+    var out = AttributedString()
+    for (link, range) in a.runs[\.link] {
+      var piece = AttributedString(a[range])
+      guard let u = link else { out += piece; continue }
+      guard opens.contains(u.scheme?.lowercased() ?? "") else { piece.link = nil; out += piece; continue }
+      out += piece
+      if let real = elsewhere(String(piece.characters), u) { out += AttributedString(" (\(real))") }
+    }
+    return out
+  }
   /// bold, italic, `code` and links, without colours: the view adds them. Bare addresses become links too.
   public static func inline(_ s: String) -> AttributedString {
     if let hit = lines.object(forKey: s as NSString) { return hit.s }
@@ -127,10 +165,11 @@ public indirect enum Block: Equatable, Sendable {
     if s.contains("://") || s.contains("www."), let find = try? NSDataDetector(types: NSTextCheckingResult.CheckingType.link.rawValue) {
       let plain = String(a.characters)
       for m in find.matches(in: plain, range: NSRange(plain.startIndex..., in: plain)) {
-        guard let u = m.url, u.scheme?.hasPrefix("http") == true, let r = Range(m.range, in: plain), let ar = Range(r, in: a), a[ar].link == nil else { continue }
+        guard let u = m.url, u.scheme?.hasPrefix("http") == true, let r = Range(m.range, in: plain), plain[r].contains("://") || plain[r].lowercased().hasPrefix("www."), let ar = Range(r, in: a), a[ar].link == nil else { continue }
         a[ar].link = u
       }
     }
+    a = honest(a)
     lines.setObject(Line(a), forKey: s as NSString)
     return a
   }

@@ -2,28 +2,6 @@
 import OracleCore
 import SwiftUI
 
-/// how much of a request a card on a phone shows
-public enum Asked {
-  /// a card shows this many lines of a part; more is read in the sheet
-  public static let limit = 7
-  static func lines(_ text: String) -> Int { text.split(separator: "\n", omittingEmptySubsequences: false).reduce(0) { $0 + max(1, Int((Double($1.count) / 34).rounded(.up))) } }
-  /// how many lines a card leaves out of this part; 0 = the card shows all of it, whatever the text size
-  public static func hidden(_ p: AskPart) -> Int { let n = lines(p.text); return n > limit + 1 ? n - limit : 0 }
-  /// some part does not fit on a card: it has to be read in the sheet first
-  public static func isLong(_ a: Ask) -> Bool { a.parts.contains { hidden($0) > 0 } }
-  /// a part as it is shown: a file without the chat's folder, which the card names already
-  @MainActor public static func text(_ p: AskPart, in folder: String?) -> String { p.kind == .file ? Say.path(p.text, in: folder) : p.text }
-}
-
-/// Nothing is allowed half read. A request that a card can only show in part must be read to its end in the sheet; only
-/// then may it be allowed, wherever its buttons are. All three looks ask this one place.
-@MainActor @Observable public final class AskGate {
-  public static let shared = AskGate()
-  private var read: Set<String> = []
-  public func mayAllow(_ a: Ask) -> Bool { read.contains(a.id) || !Asked.isLong(a) }
-  func finished(_ a: Ask) { read.insert(a.id) }
-}
-
 /// how the sheet that shows a whole request looks
 public struct AskStyle {
   public var ground: Color, text: Color, second: Color
@@ -44,7 +22,7 @@ public struct AskReader: View {
   public init(_ ask: Ask, chat: Chat, store: OracleStore, style: AskStyle, done: @escaping () -> Void) { self.ask = ask; self.chat = chat; self.store = store; self.style = style; self.done = done }
   private var isOff: Bool { if case .offline = store.connection { return true }; return false }
   private var may: Bool { atEnd || AskGate.shared.mayAllow(ask) }
-  private func say(_ a: AskAnswer) { store.answer(ask, in: chat.id, a); done() }
+  private func say(_ a: AskAnswer) { if store.answer(ask, in: chat.id, a) != nil { done() } }
   public var body: some View {
     NavigationStack {
       ScrollView {
@@ -62,28 +40,34 @@ public struct AskReader: View {
             .onScrollVisibilityChange(threshold: 0.5) { if $0 { atEnd = true; AskGate.shared.finished(ask) } }
         }.padding(16)
       }
-      .background(style.ground).navigationTitle(title).navigationBarTitleDisplayMode(.inline).navigationSubtitle(chat.place?.folder ?? "")
+      .scrollEdgeEffectStyle(.hard, for: .top).background(style.ground).navigationTitle(title).navigationBarTitleDisplayMode(.inline).navigationSubtitle(ask.place(in: chat)?.folder ?? "")
       .toolbar { ToolbarItem(placement: .cancellationAction) { Button(L("ปิด", "Close"), systemImage: "xmark", action: done).mark(.close) } }
-      .safeAreaBar(edge: .bottom) { VStack(spacing: 10) { if denying { why } else { answers } }.padding(.horizontal, 16).padding(.vertical, 10) }
-    }
+      // on a ground of its own: the lines of a command must not run through the question whether it may run
+      .safeAreaInset(edge: .bottom, spacing: 0) {
+        VStack(spacing: 10) { if denying { why } else { answers } }.padding(.horizontal, 16).padding(.top, 12).padding(.bottom, 10).frame(maxWidth: .infinity)
+          .background(style.ground).overlay(alignment: .top) { Divider() }
+      }
+    }.tint(style.text)
     .presentationDetents([.large]).presentationSizing(.page)
-    // answered somewhere else, or it went away
-    .onChange(of: chat.asks.contains { $0.id == ask.id }) { _, still in if !still { done() } }
+    .onAppear { AskGate.shared.isReading = true; store.holdAnswers() }.onDisappear { AskGate.shared.isReading = false }
+    // answered somewhere else, or it went away. Asked of the store: the chat given here is as old as the sheet
+    .onChange(of: store.chat(chat.id)?.asks.contains { $0.id == ask.id } ?? false) { _, still in if !still { done() } }
   }
-  private var title: String { if case .approval(let tool, _, _, _) = ask.kind { return Say.askTitle(tool, Say.name(chat)) }; return "" }
+  private var title: String { if case .approval(let tool, _, _, _) = ask.kind { return Say.askTitle(tool, Say.asker(ask, chat, called: chat.kind == .topic ? chat.about : nil)) }; return "" }
   private func ground(_ k: AskPart.Kind) -> Color { switch k { case .before, .removed: style.before; case .after, .content: style.after; default: style.code } }
   @ViewBuilder private var answers: some View {
     if isOff { Txt(L("ต่อ purrbot ไม่ได้ ตอบได้เมื่อกลับมาออนไลน์", "Not connected to purrbot. Answer when it is back."), Role(13, line: 18, thai: 21), style.second) }
     else if !may { Txt(L("เลื่อนอ่านจนจบ แล้วจึงอนุญาตได้", "Scroll to the end, then you can allow it"), Role(13, line: 18, thai: 21), style.second) }
     HStack(spacing: 10) {
       Button { denying = true } label: { Text(L("ไม่อนุญาต", "Deny")).foregroundStyle(style.danger).frame(maxWidth: .infinity, minHeight: 34) }.buttonStyle(.glass).mark(.deny)
-      Button { say(.allow) } label: { Text(L("อนุญาต", "Allow")).foregroundStyle(may ? style.onTint : style.second).frame(maxWidth: .infinity, minHeight: 34) }.buttonStyle(.glassProminent).tint(style.tint).disabled(!may).mark(.allow)
+      Button { say(.allow) } label: { Text(L("อนุญาต", "Allow")).foregroundStyle(may ? style.onTint : style.second).frame(maxWidth: .infinity, minHeight: 34) }.buttonStyle(.glassProminent).tint(may ? style.tint : style.code).disabled(!may).mark(.allow)
     }.font(.body.weight(.semibold)).disabled(isOff)
-    Button(L("อนุญาตตลอดแชทนี้", "Allow for this chat")) { say(.allowAlways) }.font(.subheadline.weight(.medium)).frame(minHeight: 40).disabled(!may || isOff).mark(.allowAlways)
+    Button(Say.always(ask)) { say(.allowAlways) }.font(.subheadline.weight(.medium)).foregroundStyle(may && !isOff ? style.text : style.second).frame(minHeight: 40).disabled(!may || isOff).mark(.allowAlways)
   }
   private var why: some View {
     HStack(spacing: 10) {
-      TextField(L("เหตุผล (ไม่ใส่ก็ได้)", "Reason (optional)"), text: $reason).font(.body).submitLabel(.send).onSubmit(deny).padding(.horizontal, 16).frame(minHeight: 46).background(style.code, in: .capsule)
+      Button(L("กลับไปที่คำตอบ", "Back to the answers"), systemImage: "chevron.backward") { denying = false }.labelStyle(.iconOnly).font(.body.weight(.semibold)).touchable()
+      TextField("", text: $reason, prompt: Text(L("เหตุผล (ไม่ใส่ก็ได้)", "Reason (optional)")).foregroundStyle(style.second)).accessibilityLabel(L("เหตุผล", "Reason")).font(.body).submitLabel(.send).onSubmit(deny).padding(.horizontal, 16).frame(minHeight: 46).background(style.code, in: .capsule)
       Button(action: deny) { Text(L("ไม่อนุญาต", "Deny")).font(.body.weight(.semibold)).frame(minHeight: 34) }.buttonStyle(.glassProminent).tint(style.danger).mark(.denySend)
     }
   }

@@ -41,6 +41,9 @@ import UserNotifications
 
   private init(_ app: String) {
     self.app = app
+    OracleStore.ownWords = { $0 ? L("หลายข้อ หรือตอบเอง", "Several, or my own words") : L("ตอบเอง", "My own words") }
+    OracleStore.stoppedWords = { $0 ? L("คุณกดหยุดงานนี้", "You stopped this task.") : L("คุณหยุดคำตอบนี้", "You stopped this answer") }
+    OracleStore.longWords = Say.long
     let args = CommandLine.arguments
     arguments = args
     func value(_ name: String) -> String? { args.firstIndex(of: "--" + name).flatMap { $0 + 1 < args.count ? args[$0 + 1] : nil } }
@@ -112,15 +115,17 @@ import UserNotifications
     swap(Self.nobody(app), remembers: false)
   }
   private func swap(_ s: OracleStore, remembers: Bool) {
-    store.stop()
+    store.end()
+    s.isFront = store.isFront
     store = s
     nav = Nav(store: s, remembers: remembers)
     round += 1
+    if !isStage { Notifier.shared.stop() }
     guard isOpen else { return }
     s.start()
     nav.start(inFront: startsInChat)
     // nobody who only looks around is asked for anything
-    if !isStage, !isDemo { Notifier.shared.start(s) { [nav] in nav.go($0) } }
+    if !isStage, !isDemo { Notifier.shared.start(s) { [weak self] in self?.lookedAt.go($0) } }
   }
 
   // ── the app's life ──
@@ -135,24 +140,55 @@ import UserNotifications
     Prefs.shared.apply()
     guard isOpen else { return }
     nav.start(inFront: startsInChat)
-    if !isDemo { Notifier.shared.start(store) { [weak self] in self?.nav.go($0) } }
+    if !isDemo { Notifier.shared.start(store) { [weak self] in self?.lookedAt.go($0) } }
   }
+  /// what somebody tapped in a notification opens here: in the window in front, for the first one may be closed or lie behind
+  private var lookedAt: Nav { if let n = FrontWindow.shared.nav, n.store === store { n } else { nav } }
+  @ObservationIgnored private var opened = Date.now
+  /// what comes up now was there before somebody opened the app
+  var isJustOpened: Bool { opened.timeIntervalSinceNow > -8 }
   func cameToFront() {
     store.isFront = true
-    guard !isPicture, isOpen, let since = left else { return }
+    opened = .now
+    guard !isPicture, let since = left else { return }
     left = nil
-    // iOS lets a line sleep and then die without a word: after a moment away a new one is quicker than finding out
-    if since.timeIntervalSinceNow < -5 || !store.connection.isOnline { store.comeBack() }
+    guard isOpen else { return }
+    // After a sleep every line is dead without having said a word: new ones are quicker than finding out. Without one they are
+    // alive, and an answer under way goes on letter by letter
+    if hasSlept || max(since, ticked).timeIntervalSinceNow < -4 { store.comeBack() } else if case .offline = store.connection { store.comeBack() }
+  }
+  /// iOS stops the app some seconds after it was left, later when work goes on, and never says so. A clock that ticks every
+  /// second finds out: a hole in it is a sleep
+  @ObservationIgnored private var ticked = Date.now
+  @ObservationIgnored private var hasSlept = false
+  private func isAway() {
+    left = .now
+    ticked = .now
+    hasSlept = false
+    Task { while left != nil { try? await Task.sleep(for: .seconds(1)); if ticked.timeIntervalSinceNow < -4 { hasSlept = true }; ticked = .now } }
+  }
+  /// iOS woke the app for an answer from the lock screen, or started it without a window: nobody looks at it. After a sleep its lines
+  /// are dead without having said a word, and the answer would wait on one of them: new ones first
+  func wokenBehind() {
+    guard UIApplication.shared.applicationState == .background else { return }
+    store.isFront = false
+    if left == nil { isAway() } else if hasSlept || ticked.timeIntervalSinceNow < -4 { (hasSlept, ticked) = (false, .now); store.comeBack() }
   }
   func wentAway() { if !isPicture { store.isFront = false } }
   /// in the background iOS gives about half a minute: an answer that ends in it is still told. After that purrbot goes on
   /// alone and the app reads what it missed when it is opened again.
   func isBehind() {
     guard !isPicture else { return }
-    left = .now
-    guard isOpen, !store.working.isEmpty, finishing == .invalid else { return }
+    isAway()
+    if isBusy { staysAwhile() }
+  }
+  /// an oracle works, or something of the person's own is still on its way out: a file, and the message that waits for it
+  private var isBusy: Bool { !store.working.isEmpty || store.isSending }
+  /// also after somebody answered a request from its notification: the work goes on, and its end is told too
+  func staysAwhile() {
+    guard isOpen, finishing == .invalid else { return }
     finishing = UIApplication.shared.beginBackgroundTask { [weak self] in MainActor.assumeIsolated { self?.finished() } }
-    Task { while finishing != .invalid, !store.working.isEmpty { try? await Task.sleep(for: .seconds(1)) }; finished() }
+    Task { repeat { try? await Task.sleep(for: .seconds(1)) } while finishing != .invalid && isBusy; finished() }
   }
   private func finished() { if finishing != .invalid { UIApplication.shared.endBackgroundTask(finishing); finishing = .invalid } }
 
@@ -174,6 +210,10 @@ public final class KitDelegate: NSObject, UIApplicationDelegate {
     on(UIApplication.didBecomeActiveNotification) { $0.cameToFront() }
     on(UIApplication.willResignActiveNotification) { $0.wentAway() }
     on(UIApplication.didEnterBackgroundNotification) { $0.isBehind() }
+    // the menu bar of an iPad comes with a "Find" for views we do not have: it does nothing here, and it keeps ⌘F and ⌘G
+    let menu = UIMainMenuSystem.Configuration()
+    menu.findingPreference = .removed
+    UIMainMenuSystem.shared.setBuildConfiguration(menu)
     // iOS may start the app without a window, only to hand it what somebody answered to a notification
     UNUserNotificationCenter.current().delegate = Notifier.shared
     if !Boot.shared.isStage { Boot.shared.launched() }
@@ -198,17 +238,34 @@ public struct Doorway<Content: View>: View {
 }
 
 extension View {
-  /// on a window's root: the chat of the window one touches is the one the menus act on
-  public func followsWindow(_ nav: Nav) -> some View { background(KeyWatcher { FrontWindow.shared.nav = nav }.frame(width: 0, height: 0).accessibilityHidden(true)) }
+  /// on a window's root: the chat of the window one touches is the one the menus act on, and the one that is read
+  public func followsWindow(_ nav: Nav) -> some View {
+    background(KeyWatcher { FrontWindow.shared.nav = nav; if let c = nav.inView { nav.shows(c); nav.store.front(c) } else { nav.store.open = nil } }.frame(width: 0, height: 0).accessibilityHidden(true)).background(Follower(nav: nav))
+  }
 }
 
-/// a chat in a window of its own (iPad), with its own state
+/// A chat in a window of its own (iPad), with its own state: the whole app with its list closed. iPadOS opens an app again in the
+/// window that was last on the screen, and whoever finds only this one needs a way to the other chats
 public struct OwnWindow<Content: View>: View {
-  let id: ChatID?, content: (Nav) -> Content
-  @State private var nav = Nav(store: Boot.shared.store)
-  public init(_ id: ChatID?, @ViewBuilder content: @escaping (Nav) -> Content) { self.id = id; self.content = content }
+  @Binding var id: ChatID?
+  let content: (Nav) -> Content
+  public init(_ id: Binding<ChatID?>, @ViewBuilder content: @escaping (Nav) -> Content) { _id = id; self.content = content }
   public var body: some View {
-    content(nav).followsWindow(nav).onAppear { Prefs.shared.apply(); if let id { nav.go(id) } }
+    let boot = Boot.shared!
+    // another computer, or none any more: the window begins anew, and nothing of the old one stays on it
+    if boot.isOpen { Inside(id: $id, content: content).id(boot.round) }
+    else { ContentUnavailableView(L("ยังไม่ได้เชื่อมต่อ", "Not connected"), systemImage: "wifi.slash", description: Text(L("เชื่อมต่อกับคอมของคุณที่หน้าต่างหลักก่อน", "Connect to your computer in the main window first."))) }
+  }
+  private struct Inside: View {
+    @Binding var id: ChatID?
+    let content: (Nav) -> Content
+    @State private var nav = { let n = Nav(store: Boot.shared.store); n.listHidden = true; return n }()
+    var body: some View {
+      content(nav).followsWindow(nav)
+        .onAppear { Prefs.shared.apply(); if let id { nav.go(id) } }
+        // The window is the chat's it shows now: iPadOS brings it back with that one, and the first can have a window again
+        .onChange(of: nav.chat) { if let c = nav.chat { id = c } }
+    }
   }
 }
 
@@ -216,6 +273,15 @@ private struct KeyWatcher: UIViewRepresentable {
   let then: () -> Void
   final class Watcher: UIView {
     var then: () -> Void = {}
+    override init(frame: CGRect) {
+      super.init(frame: frame)
+      // Every window of an iPad keeps a key window of its own. One that iPadOS itself brings to the front (for a notification, or
+      // because the window over it was put away) says so only by how it is drawn, and ⌘↩ would answer for the one that is gone
+      registerForTraitChanges([UITraitActiveAppearance.self]) { (v: Watcher, _) in
+        if v.traitCollection.activeAppearance == .active, v.window?.windowScene?.activationState == .foregroundActive { v.then() }
+      }
+    }
+    required init?(coder: NSCoder) { nil }
     override func didMoveToWindow() {
       super.didMoveToWindow()
       NotificationCenter.default.removeObserver(self)

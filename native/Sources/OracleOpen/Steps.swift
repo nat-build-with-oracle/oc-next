@@ -60,7 +60,7 @@ struct StepLine: View {
         VStack(alignment: .leading, spacing: 8) {
           if step.kind == .tool {
             if !input.isEmpty { box(L("สั่ง", "Input"), input) }
-            if !result.isEmpty { box(L("ผลลัพธ์", "Result"), result, bad: step.state == .failed) }
+            if !result.isEmpty { box(Say.outcome(step, L("ผลลัพธ์", "Result")), result, bad: step.state == .failed) }
           } else { LongText(text: result, mono: false) }
         }.padding(10).frame(maxWidth: 620, alignment: .leading).background(T.codeBlock, in: .rect(cornerRadius: 8, style: .continuous)).padding(.leading, 32).padding(.bottom, 6)
       }

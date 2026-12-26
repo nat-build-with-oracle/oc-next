@@ -9,11 +9,8 @@ struct Composer: View {
   let chat: Chat
   /// one line became two at this many letters; it goes back below that, so the card cannot flip to and fro
   @State private var tallAt: Int?
-  /// Return while a file was still uploading: it goes out when the file is there
-  @State private var waitsForFiles = false
   @State private var cursor = false
 
-  private var uploading: Bool { c.files.contains { $0.path.isEmpty } }
   private var tall: Bool { !c.files.isEmpty || c.quote != nil || c.draft.contains("\n") || tallAt != nil }
   private var offline: Bool { if case .offline = nav.store.connection { true } else { false } }
   /// one writes to the oracle, whatever the topic is called; and a topic nobody has written in has not begun
@@ -45,14 +42,13 @@ struct Composer: View {
     .onChange(of: c.draft) { if let n = tallAt, c.draft.count < n { tallAt = nil } }
     // what failed for want of a connection says so at the message itself
     .onChange(of: offline) { if !offline { c.problem = nil } }
-    .onChange(of: uploading) { if !uploading, waitsForFiles { waitsForFiles = false; nav.send() } }
   }
 
   private var card: some View {
     VStack(alignment: .leading, spacing: 0) {
       if let q = c.quote { QuoteStrip(quote: q) { c.quote = nil }.padding([.horizontal, .top], 10) }
       if !c.files.isEmpty { FileStrip(c: c).padding(.top, 10) }
-      ComposerField(text: $c.draft, focus: nav.focus, placeholder: words, size: Role.chat.size, color: T.text, hint: T.text3, maxHeight: 180, keys: keys, onFiles: { nav.store.attach($0, to: c.id) })
+      ComposerField(text: $c.draft, focus: nav.focus, placeholder: words, size: Role.chat.size, color: T.text, hint: T.text3, maxHeight: 180, keys: nav.keys, onFiles: { nav.store.attach($0, to: c.id) })
         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { if $0 > ComposerField.line(Role.chat.size) * 1.5, tallAt == nil { tallAt = max(1, c.draft.count) } }
         // one field in both layouts: only its margins change, so it keeps the cursor
         .padding(.leading, tall ? 14 : 46).padding(.trailing, tall ? 14 : buttonsWidth).padding(.top, tall ? 10 : 11).padding(.bottom, tall ? 46 : 11)
@@ -69,8 +65,6 @@ struct Composer: View {
     .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(cursor ? T.focusLine : T.strongLine))
   }
 
-  private var keys: ComposerKeys { var k = nav.keys; k.send = send; return k }
-  private func send() { if uploading { waitsForFiles = c.canSend || !c.files.isEmpty } else { nav.send() } }
   private var buttonsWidth: CGFloat { c.canStop && c.canSend ? 80 : 46 }
 
   /// send; or stop, while it works and nothing is typed; both when there is something to put in line
@@ -78,10 +72,11 @@ struct Composer: View {
     HStack(spacing: 6) {
       if c.canStop, c.canSend { round("stop.fill", L("หยุดคำตอบ  ⌘.", "Stop the answer  ⌘."), size: 11, filled: false) { nav.store.stopTurn(c.id) } }
       if c.canStop, !c.canSend { round("stop.fill", L("หยุดคำตอบ  ⌘.", "Stop the answer  ⌘."), size: 11) { nav.store.stopTurn(c.id) } }
-      else if waitsForFiles { SpinArc(T.text3, width: 2).frame(width: 16, height: 16).frame(width: 28, height: 28).help(L("ส่งเมื่ออัปโหลดเสร็จ", "Goes out when the upload is done")) }
+      // Return while a file was still on its way: it goes out when the file is there
+      else if c.sendsWhenUp { SpinArc(T.text3, width: 2).frame(width: 16, height: 16).frame(width: 28, height: 28).help(L("ส่งเมื่ออัปโหลดเสร็จ", "Goes out when the upload is done")) }
       else {
         let line = c.isBusy || offline || !chat.asks.isEmpty
-        round("arrow.up", line ? L("เข้าคิวไว้ ส่งให้เองเมื่อว่าง  ↩", "Put in line, goes out by itself  ↩") : L("ส่ง  ↩", "Send  ↩"), size: 14, action: send).disabled(!c.canSend && !uploading).opacity(c.canSend || uploading ? 1 : 0.35)
+        round("arrow.up", line ? L("เข้าคิวไว้ ส่งให้เองเมื่อว่าง  ↩", "Put in line, goes out by itself  ↩") : L("ส่ง  ↩", "Send  ↩"), size: 14) { nav.send() }.disabled(!c.canSend).opacity(c.canSend ? 1 : 0.35)
       }
     }
   }

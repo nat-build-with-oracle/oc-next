@@ -8,13 +8,11 @@ struct Composer: View {
   @Bindable var c: Conversation
   let chat: Chat
   @State private var tall = false
-  /// Return was pressed while a file was still on its way: it goes out as soon as the file is there
-  @State private var goes = false
   private var offline: Bool { if case .offline = nav.store.connection { return true }; return false }
-  private var uploading: Bool { c.files.contains { $0.path.isEmpty } }
   /// one writes to the oracle, not to the topic's name
   private var placeholder: String { var to = chat; if chat.kind == .topic, let p = chat.parent.flatMap({ nav.store.chat($0) }) { to.name = p.name }; return Say.placeholder(to, busy: c.isBusy) }
-  private var typed: Bool { c.canSend || uploading }
+  /// Return was pressed while a file was still on its way: it goes out as soon as the file is there
+  private var goes: Bool { c.sendsWhenUp }
   var body: some View {
     VStack(alignment: .leading, spacing: 8) {
       if nav.focus.mention != nil, !nav.mentions.isEmpty { MentionList(nav: nav) }
@@ -26,8 +24,6 @@ struct Composer: View {
         shell
       }
     }
-    .onChange(of: c.files) { if goes, !uploading { goes = false; nav.send() } }
-    .onChange(of: c.id) { goes = false }
     // at the start, and back from a page, the cursor stands here and not in the list's search
     .onAppear { if nav.words.isEmpty, !nav.palette, nav.sheet == nil { nav.focus.take() } }
   }
@@ -39,10 +35,10 @@ struct Composer: View {
       if !c.files.isEmpty { ComposerFiles(c: c) }
       HStack(alignment: .bottom, spacing: 8) {
         plus
-        ComposerField(text: $c.draft, focus: nav.focus, placeholder: placeholder, size: Role.chat.size, color: T.text, hint: T.text2, maxHeight: ComposerField.line(Role.chat.size) * 8, keys: keys, onFiles: { nav.store.attach($0, to: c.id) })
+        ComposerField(text: $c.draft, focus: nav.focus, placeholder: placeholder, size: Role.chat.size, color: T.text, hint: T.text2, maxHeight: ComposerField.line(Role.chat.size) * 8, keys: nav.keys, onFiles: { nav.store.attach($0, to: c.id) })
           .padding(.vertical, max(0, (28 - ComposerField.line(Role.chat.size)) / 2))
-        if typed, c.canStop { stop(filled: false) }
-        if !typed, c.canStop { stop(filled: true) } else { send }
+        if c.canSend, c.canStop { stop(filled: false) }
+        if !c.canSend, c.canStop { stop(filled: true) } else { send }
       }
     }
     .padding(8)
@@ -53,8 +49,6 @@ struct Composer: View {
     .shadow(color: Floating.shadow, radius: 8, y: 2)
     .onGeometryChange(for: Bool.self) { $0.size.height > 56 } action: { tall = $0 }
   }
-  private var keys: ComposerKeys { var k = nav.keys; k.send = submit; return k }
-  private func submit() { if uploading { goes = true } else { nav.send() } }
 
   /// one click to the files; pictures are files too. In a group the button also knows whom one can call.
   @ViewBuilder private var plus: some View {
@@ -71,11 +65,11 @@ struct Composer: View {
   }
   private func pick() { Mac.pickFiles { nav.store.attach($0, to: c.id) } }
   private var send: some View {
-    let t = Tint.of(chat.face), words = !typed ? L("ส่ง ↩", "Send ↩") : goes ? L("จะส่งเมื่อไฟล์พร้อม", "Goes out when the file is ready") : c.isBusy || !chat.asks.isEmpty ? L("ต่อคิวไว้ ส่งเองเมื่อว่าง ↩", "Wait in line, goes out by itself ↩") : L("ส่ง ↩", "Send ↩")
-    return Button(action: submit) {
-      Image(systemName: "arrow.up").font(.system(size: 14, weight: .semibold)).foregroundStyle(typed ? t.onFill : T.text3).opacity(goes ? 0 : 1).frame(width: 28, height: 28)
-        .background(typed ? t.fill : T.ink(0.07), in: .circle).overlay { if goes { SpinArc(t.onFill, width: 2).padding(7) } }.contentShape(Circle())
-    }.buttonStyle(.plain).hand().disabled(!typed).help(words).accessibilityLabel(words)
+    let t = Tint.of(chat.face), on = c.canSend, words = !on ? L("ส่ง ↩", "Send ↩") : goes ? L("จะส่งเมื่อไฟล์พร้อม", "Goes out when the file is ready") : c.isBusy || !chat.asks.isEmpty ? L("ต่อคิวไว้ ส่งเองเมื่อว่าง ↩", "Wait in line, goes out by itself ↩") : L("ส่ง ↩", "Send ↩")
+    return Button { nav.send() } label: {
+      Image(systemName: "arrow.up").font(.system(size: 14, weight: .semibold)).foregroundStyle(on ? t.onFill : T.text3).opacity(goes ? 0 : 1).frame(width: 28, height: 28)
+        .background(on ? t.fill : T.ink(0.07), in: .circle).overlay { if goes { SpinArc(t.onFill, width: 2).padding(7) } }.contentShape(Circle())
+    }.buttonStyle(.plain).hand().disabled(!on).help(words).accessibilityLabel(words)
   }
   private func stop(filled: Bool) -> some View {
     let t = Tint.of(chat.face), words = L("หยุดคำตอบ ⌘.", "Stop the answer ⌘.")

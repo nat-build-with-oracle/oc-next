@@ -8,6 +8,16 @@ public struct PurrError: Error, Equatable, Sendable, LocalizedError {
   public var errorDescription: String? { message }
   /// purrbot did not answer at all. The kit has the words for a person (Say.problem)
   public static let noConnection = PurrError(status: 0, message: "no connection")
+  /// a file that was picked, but cannot be read
+  public static let unreadable = PurrError(status: 0, message: "no file")
+  /// purrbot leaves out what comes after the tenth
+  public static let tooMany = PurrError(status: 0, message: "too many files")
+  /// purrbot's own words for it. Asked here first: nobody waits for a film to be sent, only to have it refused
+  public static let tooLarge = PurrError(status: 0, message: "file over 20 MB")
+  /// a yes that did nothing: somebody answered first, or it had waited too long
+  public static let late = PurrError(status: 0, message: "answered already")
+  /// the terminal asks something else by now: the answer was kept back
+  public static let another = PurrError(status: 0, message: "another question")
   /// what `message` says when purrbot wants this device to be paired (again)
   public static let unpaired = "not paired"
 }
@@ -51,29 +61,43 @@ public protocol PurrAPI: Sendable {
   func icon(_ address: String) async throws -> Data
   /// a name and ids for everything that changes; ends when the connection does
   func events() -> AsyncThrowingStream<WireEvent, Error>
+  /// drop every open line and begin with new ones
+  func renew()
 }
+extension PurrAPI { public func renew() {} }
 
 public final class HTTPPurr: PurrAPI, @unchecked Sendable {
   public let base: URL
   /// a device that is not the computer itself shows this pairing key with every request
   private let token: String?
-  private let quick: URLSession
-  private let long: URLSession
+  private var _quick: URLSession
+  private var _long: URLSession
   /// PURRBOT_URL when it is an address, else this Mac's purrbot
   public static var home: URL { ProcessInfo.processInfo.environment["PURRBOT_URL"].flatMap { URL(string: $0) }.flatMap { $0.host == nil ? nil : $0 } ?? URL(string: "http://127.0.0.1:4747")! }
   public init(base: URL = HTTPPurr.home, token: String? = nil) {
     self.base = base
     self.token = token
+    (_quick, _long) = Self.lines()
+  }
+  private static func lines() -> (URLSession, URLSession) {
     let q = URLSessionConfiguration.ephemeral
     q.timeoutIntervalForRequest = 30
     q.httpMaximumConnectionsPerHost = 8
-    quick = URLSession(configuration: q)
     // a turn may be silent for many minutes while a command runs
     let l = URLSessionConfiguration.ephemeral
     l.timeoutIntervalForRequest = 24 * 3600
     l.timeoutIntervalForResource = 48 * 3600
     l.httpMaximumConnectionsPerHost = 40
-    long = URLSession(configuration: l)
+    return (URLSession(configuration: q), URLSession(configuration: l))
+  }
+  private let lock = NSLock()
+  private var quick: URLSession { lock.withLock { _quick } }
+  private var long: URLSession { lock.withLock { _long } }
+  public func renew() {
+    let new = Self.lines(), old = lock.withLock { let o = (_quick, _long); (_quick, _long) = new; return o }
+    for s in [old.0, old.1] { s.getAllTasks { $0.forEach { $0.cancel() } } }
+    // closed a little later: a request that took the old lines in this very moment would end the app if they were closed already
+    Task { try? await Task.sleep(for: .seconds(2)); old.0.invalidateAndCancel(); old.1.invalidateAndCancel() }
   }
 
   private func request(_ method: String, _ path: String, _ body: Data? = nil, type: String = "application/json") -> URLRequest {
@@ -97,10 +121,13 @@ public final class HTTPPurr: PurrAPI, @unchecked Sendable {
       return (d, h)
     } catch let e as PurrError { throw e } catch { throw PurrError.noConnection }
   }
-  private func get<T: Decodable>(_ path: String) async throws -> T { try JSONDecoder().decode(T.self, from: await send(request("GET", path)).0) }
+  private func get<T: Decodable>(_ path: String, wait: Double = 30) async throws -> T { var r = request("GET", path); r.timeoutInterval = wait; return try JSONDecoder().decode(T.self, from: await send(r).0) }
   private struct Empty: Encodable {}
-  @discardableResult private func post<B: Encodable>(_ path: String, _ body: B, method: String = "POST") async throws -> Data {
-    try await send(request(method, path, JSONEncoder().encode(body))).0
+  /// wait: a yes or a no is given from the lock screen too, and there iOS gives about half a minute for all of it
+  @discardableResult private func post<B: Encodable>(_ path: String, _ body: B, method: String = "POST", wait: Double = 30) async throws -> Data {
+    var r = try request(method, path, JSONEncoder().encode(body))
+    r.timeoutInterval = wait
+    return try await send(r).0
   }
   private func esc(_ s: String) -> String { s.addingPercentEncoding(withAllowedCharacters: .alphanumerics.union(.init(charactersIn: "-_.~"))) ?? s }
 
@@ -116,7 +143,7 @@ public final class HTTPPurr: PurrAPI, @unchecked Sendable {
   public func states() async throws -> [WireSessionState] { try await get("/api/session-states") }
   public func agents() async throws -> [WireAgent] { try await get("/api/herdr") }
   public func approvals() async throws -> [WireApproval] { try await get("/api/approvals") }
-  public func menu(_ s: String) async throws -> WireMenu? { (try await get("/api/sessions/\(esc(s))/ask") as WireAskAnswer).ask }
+  public func menu(_ s: String) async throws -> WireMenu? { (try await get("/api/sessions/\(esc(s))/ask", wait: 10) as WireAskAnswer).ask }
   public func writer(_ s: String) async throws -> WireWriter? { (try await get("/api/sessions/\(esc(s))/writer") as WireWriterAnswer).writer }
   public func turn(_ t: TurnRequest) -> AsyncThrowingStream<WireTurnEvent, Error> {
     AsyncThrowingStream { c in
@@ -144,9 +171,9 @@ public final class HTTPPurr: PurrAPI, @unchecked Sendable {
   private struct Typed: Encodable { var text: String; var origin = "human"; var via = "oc-next" }
   public func type(_ text: String, into s: String) async throws { try await post("/api/sessions/\(esc(s))/send", Typed(text: text)) }
   private struct Verdict: Encodable { var allow: Bool; var always: Bool?; var reason: String? }
-  public func approve(_ id: String, allow: Bool, always: Bool, reason: String?) async throws { try await post("/api/approvals/\(esc(id))", Verdict(allow: allow, always: always ? true : nil, reason: reason)) }
+  public func approve(_ id: String, allow: Bool, always: Bool, reason: String?) async throws { try await post("/api/approvals/\(esc(id))", Verdict(allow: allow, always: always ? true : nil, reason: reason), wait: 15) }
   private struct Choice: Encodable { var choose: Int?; var text: String?; var cancel: Bool? }
-  public func choose(_ s: String, option: Int?, text: String?, cancel: Bool) async throws { try await post("/api/sessions/\(esc(s))/ask", Choice(choose: option, text: text, cancel: cancel ? true : nil)) }
+  public func choose(_ s: String, option: Int?, text: String?, cancel: Bool) async throws { try await post("/api/sessions/\(esc(s))/ask", Choice(choose: option, text: text, cancel: cancel ? true : nil), wait: 15) }
   private struct Title: Encodable { var title: String }
   public func rename(_ s: String, to title: String) async throws { try await post("/api/sessions/\(esc(s))/rename", Title(title: title)) }
   private struct Summon: Encodable { var show = false }
@@ -168,7 +195,9 @@ public final class HTTPPurr: PurrAPI, @unchecked Sendable {
   public func newTask(team: String, bot: String, title: String, detail: String, run: Bool) async throws -> WireTask { try JSONDecoder().decode(WireTask.self, from: await post("/api/tasks", NewTask(workspace: team, bot: bot, title: title, detail: detail, run: run))) }
   public func runTask(_ id: String) async throws { try await post("/api/tasks/\(esc(id))/run", Empty()) }
   public func upload(_ file: URL, name: String, mediaType: String) async throws -> WireUpload {
-    let d = try Data(contentsOf: file)
+    guard let size = (try? FileManager.default.attributesOfItem(atPath: file.resolvingSymlinksInPath().path))?[.size] as? Int else { throw PurrError.unreadable }
+    guard size <= 20 << 20 else { throw PurrError.tooLarge }
+    guard let d = try? Data(contentsOf: file) else { throw PurrError.unreadable }
     return try JSONDecoder().decode(WireUpload.self, from: await send(request("POST", "/api/upload?name=\(esc(name))&type=\(esc(mediaType))", d, type: "application/octet-stream")).0)
   }
   public func picture(_ path: String) async throws -> Data { try await send(request("GET", "/api/file?path=\(esc(path))")).0 }

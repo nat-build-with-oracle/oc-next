@@ -1,6 +1,7 @@
 // Draws the three app icons: one mark (a chat bubble that holds the oracle's four-point star) on three tiles, so the
-// apps are told apart in the Dock at a glance. swift scripts/icon.swift <maus|grok|open> <out.png> [phone]; scripts/icons.sh
-// turns the pictures into icons/<app>.icns, and into the icons of the iPhone and iPad apps (phone: the whole square).
+// apps are told apart in the Dock at a glance. swift scripts/icon.swift <maus|grok|open> <out.png> [phone|dark|tinted];
+// scripts/icons.sh turns the pictures into icons/<app>.icns, and into the icons of the iPhone and iPad apps: the whole
+// square (phone), only the mark for a dark home screen (dark), and in greys for one that is tinted (tinted).
 import AppKit
 import CoreGraphics
 
@@ -11,9 +12,16 @@ let looks: [String: Look] = [
   "grok": Look(top: rgb(0x2A2A2C), bottom: rgb(0x060607), bubble: rgb(0xFAFAFA), star: rgb(0x0A0A0A), rim: rgb(0xFFFFFF, 0.10)),
   "open": Look(top: rgb(0x6C9BFF), bottom: rgb(0x1F55C4), bubble: rgb(0xFFFFFF), star: rgb(0x2D6BE8), rim: rgb(0xFFFFFF, 0.18)),
 ]
+/// on a dark home screen iOS lays its own dark ground under the mark; a tinted one takes only how light it is
+let dark: [String: Look] = [
+  "maus": Look(top: rgb(0, 0), bottom: rgb(0, 0), bubble: rgb(0x3D8FEF), star: rgb(0xFFFFFF), rim: rgb(0, 0)),
+  "grok": Look(top: rgb(0, 0), bottom: rgb(0, 0), bubble: rgb(0xF2F2F2), star: rgb(0x0A0A0A), rim: rgb(0, 0)),
+  "open": Look(top: rgb(0, 0), bottom: rgb(0, 0), bubble: rgb(0x9DBDFF), star: rgb(0x123A8C), rim: rgb(0, 0)),
+]
+let tinted = Look(top: rgb(0x2C2C2C), bottom: rgb(0x0E0E0E), bubble: rgb(0xE8E8E8), star: rgb(0x1A1A1A), rim: rgb(0, 0))
 let args = CommandLine.arguments
-let phone = args.count == 4 && args[3] == "phone"
-guard args.count == 3 || phone, let look = looks[args[1]] else { print("usage: icon.swift maus|grok|open out.png [phone]"); exit(2) }
+let kind = args.count == 4 ? args[3] : "", phone = ["phone", "dark", "tinted"].contains(kind)
+guard args.count == 3 || phone, let look = kind == "tinted" ? tinted : (kind == "dark" ? dark : looks)[args[1]] else { print("usage: icon.swift maus|grok|open out.png [phone|dark|tinted]"); exit(2) }
 
 let size = 1024
 let c = CGContext(data: nil, width: size, height: size, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
@@ -23,7 +31,7 @@ if phone { c.translateBy(x: 512, y: 512); c.scaleBy(x: 1024 / 824, y: 1024 / 824
 let tile = CGRect(x: 100, y: 100, width: 824, height: 824)
 let shape = phone ? CGPath(rect: tile.insetBy(dx: -2, dy: -2), transform: nil) : CGPath(roundedRect: tile, cornerWidth: 186, cornerHeight: 186, transform: nil)
 c.saveGState()
-c.setShadow(offset: CGSize(width: 0, height: -12), blur: 28, color: rgb(0x000000, 0.28))
+if !phone { c.setShadow(offset: CGSize(width: 0, height: -12), blur: 28, color: rgb(0x000000, 0.28)) }
 c.addPath(shape); c.setFillColor(look.bottom); c.fillPath()
 c.restoreGState()
 c.saveGState()

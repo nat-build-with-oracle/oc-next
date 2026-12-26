@@ -13,21 +13,24 @@ struct AskCard: View {
   @State private var whole = false
   @State private var cut = false
   private var wide: Bool { place == .chat }
-  /// the menu bar's shortcuts answer the first request of the open chat, so only its card names them
-  private var hasKeys: Bool { place != .menuBar && nav.chat == chat.id && chat.asks.first?.id == ask.id }
+  /// the menu bar's shortcuts answer the last request of the open chat, the one at its end, so only its card names them
+  private var hasKeys: Bool { place != .menuBar && nav.chat == chat.id && chat.asks.last?.id == ask.id }
 
   var body: some View {
     VStack(alignment: .leading, spacing: 12) {
       head
       switch ask.kind {
-      case .approval(let tool, _, _, _):
-        CardsRequest(parts: ask.parts, folder: chat.place?.cwd, whole: $whole).onPreferenceChange(IsCut.self) { cut = $0 }
-        CardsVerdict(tool: tool, height: wide ? 30 : 26, hasKeys: hasKeys, takesKeys: wide && hasKeys && nav.sheet == nil && !nav.palette, offline: isOffline, seen: !cut, read: { whole = true }, answer: answer)
+      case .approval:
+        CardsRequest(parts: ask.parts, folder: ask.place(in: chat)?.cwd, whole: $whole).onPreferenceChange(IsCut.self) { cut = $0 }
+        CardsVerdict(ask: ask, height: wide ? 30 : 26, hasKeys: hasKeys, takesKeys: wide && hasKeys && nav.cardTakesKeys, offline: isOffline, seen: !cut, read: { whole = true }, answer: answer)
       case .menu(let question, let options):
-        if !question.isEmpty { SurfaceText(text: question, role: .cardTitle, lines: 8) }
-        CardsMenu(options: options, height: wide ? 30 : 26, hasKeys: hasKeys, offline: isOffline, answer: answer)
+        if !question.isEmpty { SurfaceText(text: question, role: .cardTitle, lines: Asked.isLong(question: question) ? 8 : 60, whole: $whole) }
+        // some questions are a whole plan: nobody agrees to one by its first lines
+        CardsMenu(options: options, height: wide ? 30 : 26, hasKeys: hasKeys, offline: isOffline, isShut: !AskGate.shared.mayAllow(ask), answer: answer)
       }
     }
+    // it has just changed under the pointer: a second click of the same hand is no answer
+    .onChange(of: whole) { if whole { nav.store.holdAnswers(); AskGate.shared.finished(ask) } }
     .padding(wide ? 16 : 12).frame(maxWidth: wide ? 560 : .infinity, alignment: .leading)
     .raisedCard(wide ? 16 : 12, line: T.needs)
     .accessibilityElement(children: .contain).accessibilityLabel(Say.ask(ask))
@@ -35,19 +38,20 @@ struct AskCard: View {
 
   private var isOffline: Bool { if case .offline = nav.store.connection { return true }; return false }
   private func answer(_ a: AskAnswer) {
-    nav.store.answer(ask, in: chat.id, a)
-    if wide { nav.focus.take() }
+    if nav.store.answer(ask, in: chat.id, a) != nil, wide { nav.focus.take() }
   }
   private func open() {
     nav.go(chat.id)
     if place == .menuBar { openWindow(id: "main"); Boot.showMain() }
   }
 
-  private var title: String { if case .approval(let tool, _, _, _) = ask.kind { return Say.askTitle(tool, Say.name(chat)) }; return L("\(Say.name(chat)) ให้คุณเลือก", "\(Say.name(chat)) asks you to pick") }
+  private var title: String { if case .approval(let tool, _, _, _) = ask.kind { return Say.askTitle(tool, who) }; return L("\(who) ให้คุณเลือก", "\(who) asks you to pick") }
+  private var who: String { Say.asker(ask, chat) }
   /// where it happens: the same command means another thing in another folder
   private var ground: String {
-    if wide { return [chat.place?.folder, chat.place?.branch].compactMap { $0 }.joined(separator: " · ") }
-    return [Say.time(ask.at), chat.place.map { ($0.folder as NSString).lastPathComponent }].compactMap { $0 }.joined(separator: " · ")
+    let at = ask.place(in: chat)
+    if wide { return [at?.folder, at?.branch].compactMap { $0 }.joined(separator: " · ") }
+    return [Say.time(ask.at), at.map { ($0.folder as NSString).lastPathComponent }].compactMap { $0 }.joined(separator: " · ")
   }
   private var head: some View {
     HStack(spacing: 10) {
@@ -57,7 +61,7 @@ struct AskCard: View {
       } else { SurfaceFace(chat: chat, size: 28, ground: T.raised, dot: false) }
       VStack(alignment: .leading, spacing: 1) {
         Txt(title, .cardTitle, T.text).fixedSize(horizontal: false, vertical: true)
-        if ask.isApproval, !ground.isEmpty { Txt(ground, .small, T.text2).lineLimit(1).truncationMode(.middle).help(chat.place?.cwd ?? "") }
+        if ask.isApproval, !ground.isEmpty { Txt(ground, .small, T.text2).lineLimit(1).truncationMode(.middle).help(ask.place(in: chat)?.cwd ?? "") }
       }
       Spacer(minLength: 4)
       if wide, ask.isApproval { Txt(Say.time(ask.at), .small, T.text2).monospacedDigit().fixedSize() }

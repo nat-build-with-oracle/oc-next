@@ -5,10 +5,12 @@
 import { appendFileSync, existsSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-interface Pane { session: string; cwd: string; status?: "idle" | "working" | "blocked"; cursor?: number; tool?: string }
+interface Pane { session: string; cwd: string; status?: "idle" | "working" | "blocked"; cursor?: number; tool?: string; nth?: number; more?: boolean }
 const PANE = "w1:p1";
-const QUESTION = "เอาแบบไหนดี";
-const CHOICES = [{ label: "แบบแรก", description: "สั้นกว่า" }, { label: "แบบที่สอง", description: "ละเอียดกว่า" }];
+const ASKS = [
+  { question: "เอาแบบไหนดี", choices: [{ label: "แบบแรก", description: "สั้นกว่า" }, { label: "แบบที่สอง", description: "ละเอียดกว่า" }] },
+  { question: "แล้วส่งให้ใคร", choices: [{ label: "ทีมบ้าน", description: "ทุกคนในบ้าน" }, { label: "ทีมสื่อ", description: "คนทำหนังสือ" }] },
+];
 
 const [box = "", ...all] = process.argv.slice(2);
 const argv = all[0] === "--session" ? all.slice(2) : all;
@@ -31,6 +33,12 @@ function line(o: Record<string, unknown>) {
 const said = (content: unknown[]) => line({ type: "assistant", message: { id: `msg_${crypto.randomUUID().slice(0, 8)}`, role: "assistant", model: "fake", content } });
 const got = (content: unknown) => line({ type: "user", message: { role: "user", content } });
 const text = (t: string) => [{ type: "text", text: t }];
+/** stops at a question, as Claude Code does. Nothing in between when one follows another: herdr says "blocked" before and after */
+function ask(nth: number, more: boolean) {
+  const tool = `toolu_${crypto.randomUUID().slice(0, 8)}`, q = ASKS[nth]!;
+  said([{ type: "tool_use", id: tool, name: "AskUserQuestion", input: { questions: [{ question: q.question, header: "แบบ", options: q.choices, multiSelect: false }] } }]);
+  keep({ status: "blocked", cursor: 1, tool, nth, more });
+}
 
 const [a, b, c = "", ...rest] = argv;
 switch (`${a} ${b}`) {
@@ -43,19 +51,20 @@ switch (`${a} ${b}`) {
     break;
   }
   case "pane read": {
-    const p = pane(), cursor = p?.cursor ?? 1;
+    const p = pane(), cursor = p?.cursor ?? 1, q = ASKS[p?.nth ?? 0]!;
     if (p?.status !== "blocked") { console.log("❯ "); break; }
-    const choices = CHOICES.map((o, i) => `${cursor === i + 1 ? "❯" : " "} ${i + 1}. ${o.label}\n     ${o.description}`).join("\n");
-    console.log(`${"─".repeat(60)}\n${QUESTION}\n\n${choices}\n\nEnter to select · ↑/↓ to navigate · Esc to cancel`);
+    const choices = q.choices.map((o, i) => `${cursor === i + 1 ? "❯" : " "} ${i + 1}. ${o.label}\n     ${o.description}`).join("\n");
+    console.log(`${"─".repeat(60)}\n${q.question}\n\n${choices}\n\nEnter to select · ↑/↓ to navigate · Esc to cancel`);
     break;
   }
   case "agent prompt": later("then", "answer", rest.join(" ")); break;
   case "pane send-keys": {
+    const choices = ASKS[pane()?.nth ?? 0]!.choices;
     let cursor = pane()?.cursor ?? 1;
     for (const k of rest) {
       if (k === "Down") cursor++;
       else if (k === "Up") cursor--;
-      else if (pane()?.status === "blocked") later("then", "picked", k === "Enter" ? CHOICES[cursor - 1]?.label ?? "" : "");
+      else if (pane()?.status === "blocked") later("then", "picked", k === "Enter" ? choices[cursor - 1]?.label ?? "" : "");
     }
     keep({ cursor });
     break;
@@ -65,19 +74,15 @@ switch (`${a} ${b}`) {
     keep({ status: "working" });
     got(c);
     await Bun.sleep(c.includes("ช้า") ? 7000 : 1500);
-    if (c.includes("ให้เลือก")) {
-      const tool = `toolu_${crypto.randomUUID().slice(0, 8)}`;
-      said([{ type: "tool_use", id: tool, name: "AskUserQuestion", input: { questions: [{ question: QUESTION, header: "แบบ", options: CHOICES, multiSelect: false }] } }]);
-      keep({ status: "blocked", cursor: 1, tool });
-      break;
-    }
+    if (c.includes("ให้เลือก")) { ask(0, c.includes("สองข้อ")); break; }
     said(text(`จาก pane ใน herdr ครับ: **${c.slice(0, 80)}**`));
     keep({ status: "idle" });
     break;
   case "then picked": {
-    const tool = pane()?.tool;
-    keep({ status: "working" });
-    got([{ type: "tool_result", tool_use_id: tool, content: c ? `User has answered your questions: "${QUESTION}"="${c}"` : "The user doesn't want to proceed with this tool use.", is_error: !c }]);
+    const { tool, nth = 0, more = false } = pane() ?? {};
+    if (!more) keep({ status: "working" });
+    got([{ type: "tool_result", tool_use_id: tool, content: c ? `User has answered your questions: "${ASKS[nth]!.question}"="${c}"` : "The user doesn't want to proceed with this tool use.", is_error: !c }]);
+    if (more) { ask(nth + 1, false); break; }
     await Bun.sleep(1000);
     said(text(c ? `ได้ครับ เลือก **${c}**` : "ไม่เลือกก็ได้ครับ"));
     keep({ status: "idle" });

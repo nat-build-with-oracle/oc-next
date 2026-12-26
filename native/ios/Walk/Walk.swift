@@ -21,9 +21,8 @@ final class Walk: XCTestCase {
   @MainActor private func see(_ name: String) {
     n += 1
     guard let dir = ProcessInfo.processInfo.environment["PICTURES"] else { return }
-    // an iPhone Duo has two screens; the dark one is a small black picture
-    let lit = XCUIScreen.screens.map { $0.screenshot().pngRepresentation }.max { $0.count < $1.count }
-    try? lit?.write(to: URL(fileURLWithPath: "\(dir)/\(look)-\(n)-\(name).png"))
+    // an iPhone Duo has two displays: `main` is the lit one
+    try? XCUIScreen.main.screenshot().pngRepresentation.write(to: URL(fileURLWithPath: "\(dir)/\(look)-\(n)-\(name).png"))
   }
   @MainActor private func it(_ mark: String) -> XCUIElement { app.descendants(matching: .any).matching(identifier: mark).firstMatch }
   @MainActor @discardableResult private func tap(_ mark: String, _ why: String = "") -> XCUIElement {
@@ -40,7 +39,7 @@ final class Walk: XCTestCase {
     let field = it("address")
     XCTAssert(field.waitForExistence(timeout: 8))
     field.tap()
-    field.typeText("not an address")
+    app.write("not an address")
     tap("connect")
     says("not an address", 4)
     see("wrong-address")
@@ -53,8 +52,8 @@ final class Walk: XCTestCase {
   @MainActor func testTalk() {
     start("--demo")
     open("Solis")
-    let field = tap("composer")
-    field.typeText("How much sun did we get today?")
+    tap("composer")
+    app.write("How much sun did we get today?")
     see("typed")
     tap("send")
     says("How much sun did we get today?")

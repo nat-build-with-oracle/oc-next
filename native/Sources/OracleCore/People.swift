@@ -5,15 +5,16 @@ import Foundation
 /// oracles by that name: then the other folders stay out, and their running sessions show below the list as before.
 @MainActor enum People {
   static let most = 40
-  /// keep: chats somebody uses here stay, whatever else is newer
-  static func contacts(_ sessions: [WireSession], looks: [String: WireLook] = [:], keep: (ChatID) -> Bool = { _ in false }) -> [WireContact] {
+  /// keep: chats somebody uses here stay, whatever else is newer. aside: the sessions of topics, each a chat of its own
+  static func contacts(_ sessions: [WireSession], looks: [String: WireLook] = [:], aside: Set<String> = [], keep: (ChatID) -> Bool = { _ in false }) -> [WireContact] {
     var newest: [String: WireSession] = [:]
+    // a session of a worktree makes its folder known, and so does a topic, but neither is that folder's own chat
+    func isOwn(_ s: WireSession, _ folder: String) -> Bool { OracleStore.trim(s.cwd ?? "") == folder && !aside.contains(s.sessionId) }
     for s in sessions {
       // a team's bot has a chat of its own; a throw-away folder is nobody
       guard s.tag?.hasPrefix("purrbot:") != true, let cwd = s.cwd.map(OracleStore.trim), let folder = repo(cwd), !folder.isEmpty, !isScratch(folder) else { continue }
-      // a session of a worktree makes its folder known, but it is not that folder's own chat
-      let own = cwd == folder
-      if let had = newest[folder], OracleStore.trim(had.cwd ?? "") == folder, !own || had.lastModified >= s.lastModified { continue }
+      let own = isOwn(s, folder)
+      if let had = newest[folder], isOwn(had, folder), !own || had.lastModified >= s.lastModified { continue }
       if own || newest[folder] == nil { newest[folder] = s }
     }
     var all = newest.sorted { $0.value.lastModified > $1.value.lastModified }
@@ -22,7 +23,7 @@ import Foundation
     return all.map { folder, s in
       let last = (folder as NSString).lastPathComponent, look = looks[folder]
       return WireContact(id: id(folder), name: look?.name ?? OracleStore.title(last), emoji: String(OracleStore.title(look?.name ?? last).prefix(1)), color: look?.color, cwd: folder,
-        session: OracleStore.trim(s.cwd ?? "") == folder ? s.sessionId : nil, blurb: nil)
+        session: isOwn(s, folder) ? s.sessionId : nil, blurb: nil)
     }
   }
   /// One folder is one chat with one id, for good. It says nothing about what else there is: two folders of one name differ,
@@ -47,7 +48,9 @@ import Foundation
 
 extension OracleStore {
   /// a chat in use here: it stays in the list and on its session, whatever is newer in its folder
-  func isHeld(_ id: ChatID) -> Bool { id == open || conversations[id].map { !$0.draft.isEmpty || !$0.queue.isEmpty || !$0.pending.isEmpty || $0.turn != nil } == true }
+  func isHeld(_ id: ChatID) -> Bool { (id != arriving && (id == open || id.hasPrefix("s:") && shown.contains(id))) || running[id] != nil || conversations[id].map { !$0.draft.isEmpty || !$0.files.isEmpty || !$0.queue.isEmpty || !$0.pending.isEmpty || $0.turn != nil } == true }
+  /// a running session's own row: open, or this app is at work there. What is only written goes along when its session gets a chat
+  func isInUse(_ id: ChatID) -> Bool { id == open || shown.contains(id) || running[id] != nil || conversations[id]?.isUploading == true }
   /// who is in the list, from the sessions purrbot knows
   func people(_ rows: [WireSession]) -> [WireContact] {
     let bots = Set(teamRows.flatMap { $0.bots ?? [] }.compactMap { $0.cwd.map(Self.trim) })
@@ -57,10 +60,10 @@ extension OracleStore {
     let byHand = rows.filter { s in
       guard let at = s.cwd.map(Self.trim), let folder = People.repo(at), bots.contains(folder) else { return true }
       let id = People.id(folder)
-      return at == folder && busy?.contains(s.sessionId) != true && !elsewhere.contains(s.sessionId) && !(chats[id]?.kind == .bot && isHeld(id))
+      return at == folder && busy?.contains(s.sessionId) != true && !s.isErrand && !elsewhere.contains(s.sessionId) && !(chats[id]?.kind == .bot && isHeld(id))
     }
     let kept = Set(files.state.pinned + files.state.topics.map(\.oracle))
-    return People.contacts(byHand, looks: looks) { kept.contains($0) || isHeld($0) }
+    return People.contacts(byHand, looks: looks, aside: Set(files.state.topics.compactMap(\.session))) { kept.contains($0) || isHeld($0) }
   }
   /// make the list anew from what purrbot knows; a list that a person wrote is never touched
   func meet(_ rows: [WireSession]) {

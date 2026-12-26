@@ -4,20 +4,20 @@ import SwiftUI
 // What a Stage can show, on the Mac and on a phone: a scene is a list of steps on made-up data.
 extension Stage {
   static func options(_ scene: String?) -> DemoPurr.Options {
-    switch scene { case "live", "queue": .init(hold: true); case "bare": .init(bare: true); case "crowd": .init(crowd: true); case "longask": .init(long: true); default: .init() }
+    switch scene { case "live", "queue": .init(hold: true); case "bare": .init(bare: true); case "fresh": .init(fresh: true); case "crowd": .init(crowd: true); case "longask", "longmenu": .init(long: true); case "late": .init(late: true); default: .init() }
   }
   static let scenes: [String: String] = [
     "home": "open=solis",
     "live": "open=odin;say=เช็กตารางสำรองข้อมูล แล้วเพิ่มแจ้งเตือนให้ด้วย;wait=1.4",
     "queue": "open=odin;say=เช็กตารางสำรองข้อมูล แล้วเพิ่มแจ้งเตือนให้ด้วย;wait=1.4;say=เสร็จแล้วสรุปเป็น 3 บรรทัด;say=แล้วส่งให้ทีมบ้านดูด้วยนะ;draft=อีกเรื่องหนึ่ง",
-    "working": "open=petkeeper", "approval": "open=homekeeper", "longask": "open=homekeeper", "menu": "open=pulse", "limit": "open=argus", "empty": "open=affa",
+    "working": "open=petkeeper", "approval": "open=homekeeper", "longask": "open=homekeeper", "menu": "open=pulse", "longmenu": "open=pulse", "late": "open=homekeeper;wait=.8;allow;wait=.6", "limit": "open=argus", "empty": "open=affa",
     "group": "open=g:newyear", "topic": "open=solis~bill", "fleet": "open=s:d-fl1;fold=fleet",
     "attach": "open=pigment;wait=.5;quote;attach;draft=เอาแบบที่ 2 แต่ขอฟ้าเข้มขึ้นอีกนิด",
     "offline": "open=solis;wait=.6;offline;draft=ส่งให้หน่อยเมื่อเน็ตกลับมา",
     "tasks": "open=solis;page=tasks", "newtask": "open=homekeeper;sheet=job", "newgroup": "open=solis;sheet=group", "picker": "open=solis;page=new",
     "details": "open=solis;panel=details", "needs": "open=solis;panel=needs", "palette": "open=solis;palette",
     "settings": "page=settings", "menubar": "page=menu", "find": "open=solis;wait=.5;find=ครับ", "steps": "open=solis;wait=.5;steps",
-    "up": "open=solis;wait=.6;up=700", "crowd": "open=solis", "bare": "",
+    "up": "open=solis;wait=.6;up=700", "crowd": "open=solis", "bare": "", "fresh": "",
   ]
   static func steps(_ scene: String?) -> String { scene.map { (scenes[$0] ?? "open=\($0)") + ";" } ?? "" }
 
@@ -48,26 +48,32 @@ extension Stage {
     func there() -> Bool {
       switch p.first {
       case "listed": store.isListed
-      case "answered": nav.conversation.map { !$0.isBusy && $0.queue.isEmpty && $0.messages.last.map { $0.author != .me } == true } ?? false
+      // (what did not get through stands at the end until somebody sends it again: nothing answers that)
+      case "answered": nav.conversation.map { !$0.isBusy && $0.queue.isEmpty && $0.messages.last { $0.delivery != .notSent }.map { $0.author != .me } == true } ?? false
       case "busy": nav.conversation?.isBusy == true
       case "words": nav.conversation?.turn?.text.isEmpty == false
       case "ask": nav.current?.asks.isEmpty == false
+      case "lost": nav.conversation?.messages.contains { $0.delivery == .notSent } == true
       case "job": store.jobs.contains(where: \.canStop)
-      case "jobdone": store.jobs.contains { $0.state == .done } && !store.jobs.contains(where: \.canStop)
+      case "jobdone": store.jobs.contains { $0.state == .done || $0.state == .failed } && !store.jobs.contains { $0.state == .doing }
       case "offline": if case .offline = store.connection { true } else { false }
       case "unpaired": store.connection == .offline(PurrError.unpaired)
       case "here": nav.conversation?.messages.contains { $0.text.contains(p.last ?? "") } == true
       default: true
       }
     }
-    for _ in 0..<900 where !there() { try? await Task.sleep(for: .seconds(0.1)) }
+    // (between a message taken out of the line and the start of its answer there is a moment in which all looks done)
+    let calm = p.first == "answered" ? 5 : 1
+    var seen = 0
+    for _ in 0..<900 { seen = there() ? seen + 1 : 0; if seen >= calm { break }; try? await Task.sleep(for: .seconds(0.1)) }
     if !there() { print("STAGE waited in vain until \(v)") }
     // and a moment for the screen
     try? await Task.sleep(for: .seconds(0.3))
   }
 
   /// a chat by its id, by its name in a team, or by its folder's name in a list this device made ("solis" is "solis.1k3f9a")
-  private static func named(_ v: String, _ store: OracleStore) -> Chat? { store.chat(v) ?? store.chats.values.first { $0.id.hasPrefix(v + ".") } }
+  /// by its id, or by the name an oracle's id begins with; its topics begin with the same, and come after it
+  private static func named(_ v: String, _ store: OracleStore) -> Chat? { store.chat(v) ?? store.chats.values.filter { $0.id.hasPrefix(v + ".") }.min { $0.id < $1.id } }
 
   /// one step that needs no pointer and no keyboard: what a button would do. false: not one of these
   static func step(_ name: String, _ v: String, _ boot: Boot) async -> Bool {
@@ -76,8 +82,11 @@ extension Stage {
     case "open":
       // the list may still be on its way
       for _ in 0..<200 where named(v, store) == nil { try? await Task.sleep(for: .seconds(0.1)) }
+      if named(v, store) == nil { print("STAGE no chat and no scene called \(v)") }
       nav.go(named(v, store)?.id ?? v)
     case "start": nav.start()
+    case "topic": nav.newTopic()
+    case "retry": if let c = nav.chat { store.retry(c) }
     case "model": if let c = nav.chat { store.setModel(v, for: c) }
     case "say": if let c = nav.chat { store.say(v, to: c) }
     case "draft": nav.conversation?.draft = v
@@ -109,8 +118,8 @@ extension Stage {
     case "text": Prefs.shared.textSize = ["small": .small, "large": .large][v] ?? .normal
     case "stop": if let c = nav.chat { store.stopTurn(c) }
     case "nav": print("NAV chat=\(nav.chat ?? "-") page=\(nav.page) panel=\(nav.panel.map { "\($0)" } ?? "-") sheet=\(nav.sheet.map { "\($0)" } ?? "-") palette=\(nav.palette) find=\(nav.find ?? "-") asks=\(nav.current?.asks.count ?? 0) \(nav.scroller.numbers)")
-    case "allow", "deny": if let c = nav.current, let a = c.asks.first { store.answer(a, in: c.id, name == "allow" ? .allow : .deny(reason: v.isEmpty ? nil : v)) } else { print("NO ASK") }
-    case "choose": if let c = nav.current, let a = c.asks.first, case .menu(_, let options) = a.kind, let o = options.first(where: { $0.label.contains(v) }) { store.answer(a, in: c.id, .choose(o.id, text: nil)) } else { print("NO CHOICE \(v)") }
+    case "allow", "deny": if let c = nav.current, let a = c.asks.first { store.answer(a, in: c.id, name == "allow" ? .allow : .deny(reason: v.isEmpty ? nil : v), sure: true) } else { print("NO ASK") }
+    case "choose": if let c = nav.current, let a = c.asks.first, case .menu(_, let options) = a.kind, let o = options.first(where: { $0.label.contains(v) }) { store.answer(a, in: c.id, .choose(o.id, text: nil), sure: true) } else { print("NO CHOICE \(v)") }
     case "file": if let c = nav.chat { store.attach([URL(fileURLWithPath: v)], to: c) }
     case "group": let m = v.split(separator: ",").map(String.init); if let t = store.chat(m.first ?? "")?.team { nav.go((try? await store.newGroup(team: t, members: m, name: "stage room")) ?? "") }
     case "job": if let c = nav.chat { try? await store.newJob(for: c, title: v, detail: "", run: true) }

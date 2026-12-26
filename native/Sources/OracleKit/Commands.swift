@@ -31,7 +31,8 @@ private struct Line: View {
       // asked now, not when the line was drawn: the window in front and its chat have changed since
       let now = FrontWindow.shared.nav ?? main
       if when(now) { run(now) } else { beep() }
-    }.keyboardShortcut(keys)
+      // a key held down is one press: the next card must not get the answer to this one
+    }.keyboardShortcut(keys).buttonRepeatBehavior(.disabled)
   }
 }
 private struct OpenInWindow: View {
@@ -43,21 +44,30 @@ private struct OpenInWindow: View {
   }
 }
 
-/// the menu bar and its shortcuts, the same in all three apps. `order` = the chats as the list shows them, top to bottom.
+/// the menu bar and its shortcuts, the same in all three apps. `order` = the chats as the list of that window shows them, top to bottom.
 public struct KitCommands: Commands {
   let nav: Nav
-  let order: () -> [ChatID]
-  public init(nav: Nav, order: @escaping () -> [ChatID]) { self.nav = nav; self.order = order }
-  /// keys answer a request only while its card can be seen: the chat is open and nothing lies over it
+  let order: (Nav) -> [ChatID]
+  public init(nav: Nav, order: @escaping (Nav) -> [ChatID]) { self.nav = nav; self.order = order }
+  /// Keys answer a request only while its chat is open, nothing lies over it and nothing is half written. Of several it is the last:
+  /// its card stands at the end, the only one that is surely on the screen there
   private static func asked(_ n: Nav) -> Ask? {
-    guard n.page == .chat, !n.palette, n.sheet == nil, let a = n.current?.asks.first, a.isApproval else { return nil }
+    guard n.isCalm, let a = n.current?.asks.last, a.isApproval else { return nil }
     return a
   }
-  private static func answer(_ n: Nav, _ a: AskAnswer, no: Bool = false) {
+  private static func answer(_ n: Nav, _ a: AskAnswer) {
     guard let c = n.chat, let ask = asked(n) else { return }
-    // the card shows a long command only in part: it is read there first, not allowed from a menu
-    if !no, case .approval(_, _, _, let whole) = ask.kind, !whole { n.scroller.jump(); return }
+    // further down, or a long command that nobody has read to its end: the card comes onto the screen first
+    guard n.scroller.atBottom, !a.isYes || may(ask) else { n.scroller.jump(); return }
     n.store.answer(ask, in: c, a)
+  }
+  private static func may(_ a: Ask) -> Bool {
+    #if os(iOS)
+    AskGate.shared.mayAllow(a)
+    #else
+    // a card on the Mac opens a long command in its own place and answers to the keys itself
+    a.isWhole
+    #endif
   }
 
   public var body: some Commands {
@@ -69,11 +79,9 @@ public struct KitCommands: Commands {
       Divider()
       OpenInWindow(main: nav)
     }
-    CommandGroup(after: .textEditing) {
-      Line(nav, L("ค้นในแชทนี้", "Find in this chat"), "f") { $0.find = $0.find ?? "" }
-      Line(nav, L("ผลถัดไป", "Next match"), "g", when: { $0.find != nil }) { $0.findNext(1) }
-      Line(nav, L("ผลก่อนหน้า", "Previous match"), "g", [.command, .shift], when: { $0.find != nil }) { $0.findNext(-1) }
-    }
+    #if os(macOS)
+    CommandGroup(after: .textEditing) { finding }
+    #endif
     CommandGroup(replacing: .toolbar) {
       Line(nav, L("ค้นหาและสั่งงาน", "Search and commands"), "k") { $0.palette.toggle() }
       Line(nav, L("รายละเอียด", "Details"), "i") { $0.toggle(.details) }
@@ -87,18 +95,46 @@ public struct KitCommands: Commands {
     }
     CommandMenu(L("แชท", "Chat")) {
       Line(nav, L("อนุญาต", "Allow"), .return, when: { Self.asked($0) != nil }) { Self.answer($0, .allow) }
-      Line(nav, L("อนุญาตตลอดแชทนี้", "Allow for this chat"), .return, [.command, .shift], when: { Self.asked($0) != nil }) { Self.answer($0, .allowAlways) }
-      Line(nav, L("ไม่อนุญาต", "Deny"), "d", [.command, .shift], when: { Self.asked($0) != nil }) { Self.answer($0, .deny(reason: nil), no: true) }
-      Line(nav, L("หยุดคำตอบ", "Stop the answer"), ".", when: { $0.conversation?.canStop == true }) { n in if let c = n.chat { n.store.stopTurn(c) } }
+      Line(nav, L("อนุญาตเครื่องมือนี้ทุกครั้งในแชทนี้", "Allow this tool every time in this chat"), .return, [.command, .shift], when: { Self.asked($0) != nil }) { Self.answer($0, .allowAlways) }
+      Line(nav, L("ไม่อนุญาต", "Deny"), "d", [.command, .shift], when: { Self.asked($0) != nil }) { Self.answer($0, .deny(reason: nil)) }
+      Line(nav, L("หยุดคำตอบ", "Stop the answer"), ".", when: { $0.isInSight && $0.conversation?.canStop == true }) { n in if let c = n.chat { n.store.stopTurn(c) } }
       Divider()
       Line(nav, L("แชทที่รอคุณ", "Next chat that waits for you"), "j", when: { !$0.store.needsYou.isEmpty }) { $0.nextNeed() }
-      Line(nav, L("แชทก่อนหน้า", "Previous chat"), .upArrow, [.command, .option]) { $0.step(-1, in: order()) }
-      Line(nav, L("แชทถัดไป", "Next chat"), .downArrow, [.command, .option]) { $0.step(1, in: order()) }
-      Line(nav, L("ไปที่ช่องพิมพ์", "Go to the text field"), "l") { $0.focus.take() }
+      Line(nav, L("แชทก่อนหน้า", "Previous chat"), .upArrow, [.command, .option]) { $0.step(-1, in: order($0)) }
+      Line(nav, L("แชทถัดไป", "Next chat"), .downArrow, [.command, .option]) { $0.step(1, in: order($0)) }
+      Line(nav, L("ไปที่ช่องพิมพ์", "Go to the text field"), "l") { n in
+        #if os(iOS)
+        guard n.layer?.isWritten != true else { return }
+        n.closeLayers()
+        // a search bar in the place of the text field makes room for it
+        if n.focus.view?.window == nil { n.find = nil }
+        n.isInChat = n.chat != nil
+        n.focus.call()
+        #else
+        n.focus.take()
+        #endif
+      }
       Line(nav, L("ไปข้อความล่าสุด", "Go to the newest message"), .downArrow) { $0.scroller.jump() }
       Divider()
-      ForEach(1..<10) { n in Line(nav, L("แชทที่ \(n)", "Chat \(n)"), KeyEquivalent(Character("\(n)"))) { let o = order(); if n <= o.count { $0.go(o[n - 1]) } } }
+      #if os(iOS)
+      // the group that has them on the Mac does not exist in the menu bar of an iPad, and what hangs on it is never made
+      finding
+      Divider()
+      #endif
+      ForEach(1..<10) { n in Line(nav, L("แชทที่ \(n)", "Chat \(n)"), KeyEquivalent(Character("\(n)"))) { let o = order($0); if n <= o.count { $0.go(o[n - 1]) } } }
     }
+  }
+  @ViewBuilder private var finding: some View {
+    Line(nav, L("ค้นในแชทนี้", "Find in this chat"), "f") { n in
+      #if os(iOS)
+      // the details may lie over the chat as a sheet, and the search would open behind them. A form somebody writes in stays
+      guard n.layer?.isWritten != true else { return }
+      n.closeLayers()
+      #endif
+      n.find = n.find ?? ""
+    }
+    Line(nav, L("ผลถัดไป", "Next match"), "g", when: { $0.find != nil }) { $0.findNext(1) }
+    Line(nav, L("ผลก่อนหน้า", "Previous match"), "g", [.command, .shift], when: { $0.find != nil }) { $0.findNext(-1) }
   }
   private func size(_ by: Int) { if let s = TextSize(rawValue: Prefs.shared.textSize.rawValue + by) { Prefs.shared.textSize = s } }
 }
@@ -127,6 +163,9 @@ public struct PaletteSection: Identifiable {
 }
 
 extension Nav {
+  /// a group needs two of one team, a task somebody of a team
+  public var canGroup: Bool { store.teams.contains { $0.bots.count > 1 } }
+  public var canGiveJob: Bool { !store.workers.isEmpty }
   /// everything ⌘K can do for these words: what waits first, then chats, then commands
   public func paletteSections(_ words: String) -> [PaletteSection] {
     func item(_ c: Chat) -> PaletteItem {
@@ -148,8 +187,10 @@ extension Nav {
     #else
     let dark = Prefs.shared.look == .dark || (Prefs.shared.look == .auto && UITraitCollection.current.userInterfaceStyle == .dark)
     #endif
+    // a topic belongs to its oracle, and so does the next one
+    let home = current.flatMap { $0.kind == .topic ? $0.parent.flatMap { store.chat($0) } : $0 }
     var acts: [PaletteItem] = [
-      PaletteItem(id: "topic", title: L("เรื่องใหม่กับ \(current.map(Say.name) ?? "oracle นี้")", "New topic with \(current.map(Say.name) ?? "this oracle")"), hint: "", symbol: "plus.bubble", keys: "⌘T") { [weak self] in self?.palette = false; self?.newTopic() },
+      PaletteItem(id: "topic", title: L("เรื่องใหม่กับ \(home?.name ?? "")", "New topic with \(home?.name ?? "")"), hint: "", symbol: "plus.bubble", keys: "⌘T") { [weak self] in self?.palette = false; self?.newTopic() },
       PaletteItem(id: "group", title: L("กลุ่มใหม่", "New group"), hint: L("คุยกับหลาย oracle พร้อมกัน", "Several oracles in one chat"), symbol: "person.2", keys: "⇧⌘N") { [weak self] in self?.palette = false; self?.sheet = .newGroup },
       PaletteItem(id: "job", title: L("มอบงานใหม่", "New task"), hint: L("ให้ไปทำแล้วมาบอกผล", "Done on its own, then reported"), symbol: "checklist", keys: "⇧⌘T") { [weak self] in self?.palette = false; self?.sheet = .newJob(self?.chat) },
       PaletteItem(id: "tasks", title: L("ดูงานทั้งหมด", "All tasks"), hint: "", symbol: "list.bullet.rectangle", keys: "⇧⌘K") { [weak self] in self?.palette = false; self?.page = .tasks },
@@ -157,6 +198,8 @@ extension Nav {
       PaletteItem(id: "look", title: dark ? L("ใช้หน้าจอสว่าง", "Light appearance") : L("ใช้หน้าจอมืด", "Dark appearance"), hint: "", symbol: dark ? "sun.max" : "moon") { [weak self] in Prefs.shared.look = dark ? .light : .dark; self?.palette = false },
       PaletteItem(id: "lang", title: Prefs.shared.lang == .th ? "English" : "ภาษาไทย", hint: L("เปลี่ยนภาษา", "Change language"), symbol: "globe") { [weak self] in Prefs.shared.lang = Prefs.shared.lang == .th ? .en : .th; self?.palette = false },
     ]
+    // nothing that leads nowhere
+    acts.removeAll { switch $0.id { case "topic": home?.kind != .oracle; case "details": current == nil; case "group": !canGroup; case "job": !canGiveJob; default: false } }
     if let c = chat, let ses = current, ses.session != nil {
       if ses.state == .asleep || ses.state == .failed { acts.append(PaletteItem(id: "wake", title: L("ปลุก \(ses.name) ให้ตื่นไว้", "Keep \(ses.name) awake"), hint: L("ตอบเร็วขึ้น", "Answers faster"), symbol: "sunrise") { [weak self] in self?.palette = false; self?.wake(c) }) }
       if ses.state == .awake { acts.append(PaletteItem(id: "sleep", title: L("ให้ \(ses.name) หลับ", "Let \(ses.name) sleep"), hint: L("แชทยังอยู่ พิมพ์เมื่อไหร่ก็ตื่น", "The chat stays; a message wakes it"), symbol: "moon.zzz") { [weak self] in self?.palette = false; self?.sleep(c) }) }

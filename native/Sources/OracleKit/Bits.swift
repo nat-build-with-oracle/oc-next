@@ -1,11 +1,13 @@
 import OracleCore
 import SwiftUI
 
-/// 0:42, counting
+/// 0:42, counting. Nothing for a turn that was under way before this app came: nobody knows when that began
 public struct RunningClock: View {
   let since: Date
   public init(since: Date) { self.since = since }
-  public var body: some View { TimelineView(.periodic(from: since, by: 1)) { Text(Say.clock($0.date.timeIntervalSince(since))).monospacedDigit() } }
+  public static func knows(_ since: Date) -> Bool { since > .distantPast }
+  public var body: some View { if Self.knows(since) { ticking } }
+  private var ticking: some View { TimelineView(.periodic(from: since, by: 1)) { Text(Say.clock($0.date.timeIntervalSince(since))).monospacedDigit() } }
 }
 
 /// time left, counting down: "2 ชม. 14 นาที"

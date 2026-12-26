@@ -13,7 +13,11 @@ public struct Hover<Content: View>: View {
 extension View {
   /// files dropped anywhere on this view
   public func takesFiles(over: Binding<Bool>, _ then: @escaping ([URL]) -> Void) -> some View {
+    #if os(iOS)
+    onDrop(of: [.item], delegate: FileDrop(over: over, then: then))
+    #else
     dropDestination(for: URL.self) { urls, _ in let f = urls.filter(\.isFileURL); if !f.isEmpty { then(f) }; return !f.isEmpty } isTargeted: { over.wrappedValue = $0 }
+    #endif
   }
 }
 
@@ -28,7 +32,7 @@ public struct Picture: View {
   public var body: some View {
     if let url = copy ?? file.local, let img = Pictures.image(url, max: max(width, height)) {
       let s = img.size, k = min(1, min(width / max(1, s.width), height / max(1, s.height)))
-      Button { shown = url } label: {
+      Button { shown = Pictures.file(url, called: file.name) } label: {
         Image(platform: img).resizable().interpolation(.high).aspectRatio(contentMode: crop ? .fill : .fit)
           .frame(width: crop ? width : s.width * k, height: crop ? height : s.height * k).clipShape(.rect(cornerRadius: radius, style: .continuous))
       }.buttonStyle(.plain).hand().help(file.name).accessibilityLabel(L("ดูรูป \(file.name)", "Look at \(file.name)")).quickLookPreview($shown)
@@ -40,7 +44,12 @@ public struct Picture: View {
       }
       .frame(width: width, height: crop ? height : min(height, width * 0.62))
       .accessibilityElement().accessibilityLabel(isGone ? L("เปิดรูป \(file.name) ไม่ได้", "\(file.name) cannot be shown") : L("กำลังโหลดรูป \(file.name)", "Loading \(file.name)"))
-      .task(id: file.id) { copy = await Boot.shared.store.shown(file); isGone = copy == nil }
+      .task(id: [file.id, file.path]) {
+        // picked a moment ago and still on its way to this device: it says so until it is here
+        if file.path.isEmpty, file.local == nil { return }
+        copy = await Boot.shared.store.shown(file)
+        isGone = copy == nil
+      }
       #endif
     }
   }

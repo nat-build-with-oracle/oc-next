@@ -119,7 +119,7 @@ struct StateChip: View {
       case .asleep: Image(systemName: "moon.fill").font(.system(size: 10))
       }
       Txt(Say.state(chat), .small, ink).lineLimit(1).truncationMode(.middle)
-      if case .working(_, let since) = chat.state { Text("·"); RunningClock(since: since).font(.system(size: 12)).fixedSize() }
+      if case .working(_, let since) = chat.state, RunningClock.knows(since) { Text("·"); RunningClock(since: since).font(.system(size: 12)).fixedSize() }
     }.foregroundStyle(ink).padding(.horizontal, 10).frame(minHeight: 26).background(ground, in: .capsule)
   }
 }

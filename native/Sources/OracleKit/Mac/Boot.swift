@@ -28,6 +28,9 @@ import SwiftUI
 
   private init(_ app: String) {
     self.app = app
+    OracleStore.ownWords = { $0 ? L("หลายข้อ หรือตอบเอง", "Several, or my own words") : L("ตอบเอง", "My own words") }
+    OracleStore.stoppedWords = { $0 ? L("คุณกดหยุดงานนี้", "You stopped this task.") : L("คุณหยุดคำตอบนี้", "You stopped this answer") }
+    OracleStore.longWords = Say.long
     let args = CommandLine.arguments
     arguments = args
     let scene = args.firstIndex(of: "--scene").flatMap { $0 + 1 < args.count ? args[$0 + 1] : nil }
@@ -61,6 +64,8 @@ import SwiftUI
 
   fileprivate func launched() {
     let p = Prefs.shared
+    // a held ⌘↩ or ⇧⌘D answers one card, never the ones that come after it
+    NSEvent.addLocalMonitorForEvents(matching: .keyDown) { e in e.isARepeat && e.modifierFlags.contains(.command) && [36, 76, 2].contains(e.keyCode) ? nil : e }
     if isStage { NSApp.setActivationPolicy(.accessory); p.look = Look(rawValue: argument("look") ?? "") ?? .light; Task { await Stage.run(self, Stage.steps(argument("scene")) + (argument("do") ?? "")) }; return }
     NSApp.setActivationPolicy(.regular)
     p.apply()

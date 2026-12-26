@@ -60,13 +60,14 @@ public struct TurnFold: Sendable {
     }
     var s = Step(id: toolID, kind: .tool, tool: name, detail: Transcript.detail(name, input), state: .running)
     let whole = name == "Bash" ? input?["command"]?.string : input?.line
-    if let whole, !whole.isEmpty { s.input = String(whole.prefix(4000)) }
+    if let whole, !whole.isEmpty { s.input = Transcript.bare(String(whole.prefix(4000)), command: name == "Bash") }
     steps.append(s)
   }
   public mutating func results(_ blocks: [WireBlock]) {
     for b in blocks {
       guard let i = steps.firstIndex(where: { $0.id == b.toolUseId }) else { continue }
-      steps[i].state = b.isError == true ? .failed : .ok
+      // the answer to an oracle's own question comes back as a no with a reason (Transcript.question)
+      steps[i].state = b.isError != true || steps[i].tool == "AskUserQuestion" ? .ok : Transcript.isRefusal(b.text ?? "") ? .denied : .failed
       if let t = b.text, !t.isEmpty { steps[i].text = String(t.prefix(4000)) }
     }
   }
@@ -84,10 +85,11 @@ public struct TurnFold: Sendable {
     let shown = answer
     return steps.filter { s in !(s.kind == .say && s.text.map { shown.contains($0) } == true) }
   }
-  public func message() -> Message? {
+  /// open: it may go on. A tool without a result is at work then, or waits for a yes; else it is over, whatever came of it
+  public func message(open: Bool = false) -> Message? {
     if answer.isEmpty && steps.isEmpty && plan.isEmpty { return nil }
     var m = Message(id: id, author: .oracle, text: answer, at: at)
-    m.steps = folded.map { s in var x = s; if x.state == .running { x.state = .ok }; return x }
+    m.steps = open ? folded : folded.over
     m.plan = plan
     return m
   }

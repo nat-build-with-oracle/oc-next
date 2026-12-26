@@ -9,7 +9,6 @@ enum T {
   static let panel = side
   /// a selected row
   static let raised = Color(light: "#E1E0DB", dark: "#202020")
-  static let raisedHover = Color(light: "#D6D5CF", dark: "#2C2C2C")
   /// an oracle's bubble, grouped rows
   static let card = Color(light: "#EEEDE9", dark: "#1F1F1F")
   /// composer, floating pills, menus, cards that ask

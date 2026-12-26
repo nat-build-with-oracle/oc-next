@@ -31,7 +31,6 @@ struct ConnectView: View {
   init(_ style: ConnectStyle) { self.style = style }
   @State private var link = Connector(again: Boot.shared.refused)
   @State private var scans = false
-  @State private var showsHow = false
   @FocusState private var typing: Bool
   private var canScan: Bool { DataScannerViewController.isSupported }
   var body: some View {

@@ -26,7 +26,7 @@ extension View {
     if pictures { p.allowedContentTypes = [.image] }
     p.begin { if $0 == .OK { then(p.urls) } }
   }
-  public static func reveal(_ path: String) { NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: path)]) }
+  public static func reveal(_ path: String) { if !path.isEmpty { NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: path)]) } }
   public static func open(_ url: URL) { NSWorkspace.shared.open(url) }
 }
 

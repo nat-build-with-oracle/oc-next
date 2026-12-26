@@ -39,6 +39,9 @@ With your own agents:
 The same three looks, each one app for all three devices (iOS 26 or later). The agents stay on your computer; the phone talks
 to purrbot over your own network.
 
+![On an iPhone: Oracle Maus, Oracle Grok and Oracle Open, each with its list and a chat](docs/pictures/phone.jpg)
+![On an iPad: Oracle Maus with a request that waits. On an iPhone Duo: Oracle Open unfolded, Oracle Grok closed](docs/pictures/tablet.jpg)
+
 In a simulator, with made-up chats:
 
 ```bash
@@ -48,7 +51,8 @@ scripts/ios.sh run maus "iPhone 18 Pro" --demo
 ```
 
 On a real device: open `native/ios/OracleChat.xcodeproj` in Xcode, pick the scheme `OracleMaus` (or `OracleGrok`,
-`OracleOpen`), your own team under Signing & Capabilities, your device, and press Run.
+`OracleOpen`). Under Signing & Capabilities choose your own team and write a Bundle Identifier of your own, choose your
+device, and press Run.
 
 To reach your own agents, both the computer and the phone are in your [Tailscale](https://tailscale.com) network. On the
 computer, once, in purrbot's folder:
@@ -59,10 +63,13 @@ bun bin/purrbot.ts pair                                                  # shows
 ```
 
 Then open the app and scan the code (or paste the link under it). The link is the key to your computer's agents: keep it to
-yourself. `bun bin/purrbot.ts pair --new` makes a new one and locks out every device paired before.
+yourself. `bun bin/purrbot.ts pair --new` makes a new one; every device that was paired with the old one has to pair again. A
+device that is signed in to Tailscale with your own account needs no code, so when you lose one, remove it from your Tailscale
+network as well.
 
 An iPhone puts an app to sleep about half a minute after you leave it, and purrbot has no way to wake it. So notifications
-come only until then; what was missed is there when you open the app again.
+come only until then; what was missed is there when you open the app again. For the same reason a message that waits in line
+goes out when the oracle is free and the app is open.
 
 ## What it does
 

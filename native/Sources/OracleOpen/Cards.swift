@@ -21,14 +21,17 @@ struct AskCard: View {
       switch ask.kind {
       case .approval(let tool, _, _, _):
         head("shield.lefthalf.filled", Say.askTitle(tool, who), above: nil)
-        AskInput(parts: ask.parts, folder: chat.place?.cwd, perLine: perLine, whole: $whole)
+        AskInput(parts: ask.parts, folder: ask.place(in: chat)?.cwd, perLine: perLine, whole: $whole)
+          // it has just changed under the pointer: a second click of the same hand is no answer
+          .onChange(of: whole) { if whole { nav.store.holdAnswers(); AskGate.shared.finished(ask) } }
         if denying { reason } else {
           let seen = whole || !AskInput.isLong(ask.parts, perLine)
-          decisions(tool, seen: seen).background { if hasKeys, place == .chat, nav.sheet == nil, !nav.palette { keys(long: AskInput.isLong(ask.parts, perLine)) } }
+          decisions(seen: seen).background { if hasKeys, place == .chat, nav.cardTakesKeys { keys(long: AskInput.isLong(ask.parts, perLine)) } }
         }
       case .menu(let question, let options):
         head("list.bullet", question.isEmpty ? L("\(who) ให้คุณเลือก", "\(who) asks you to pick") : question, above: question.isEmpty ? nil : L("\(who) ให้คุณเลือก", "\(who) asks you to pick"))
-        choices(options)
+        // the question is the title, and a title is never cut here: whoever sees the choices has it before them
+        choices(options).onAppear { AskGate.shared.finished(ask) }
       }
     }
     .padding(place == .chat ? 14 : 10).frame(maxWidth: place == .chat ? 480 : .infinity, alignment: .leading)
@@ -38,14 +41,14 @@ struct AskCard: View {
     .accessibilityElement(children: .contain).accessibilityLabel(Say.ask(ask))
   }
 
-  private var who: String { Who.name(chat, nav.store) }
+  private var who: String { Say.asker(ask, chat, called: Who.name(chat, nav.store)) }
   /// its chat is already on the screen: nothing to open
   private var here: Bool { place == .chat || (place == .panel && nav.chat == chat.id && nav.page == .chat) }
   private var perLine: Int { place == .chat ? 52 : 31 }
-  /// the menu bar's shortcuts answer the first request of the open chat only
-  private var hasKeys: Bool { nav.chat == chat.id && chat.asks.first?.id == ask.id && place != .menuBar }
+  /// the menu bar's shortcuts answer the last request of the open chat only, the one at its end
+  private var hasKeys: Bool { nav.chat == chat.id && chat.asks.last?.id == ask.id && place != .menuBar }
   private func tip(_ words: String, _ keys: String) -> String { hasKeys ? words + "  " + keys : words }
-  private func answer(_ a: AskAnswer) { nav.store.answer(ask, in: chat.id, a); if place == .chat { nav.focus.take() } }
+  private func answer(_ a: AskAnswer) { if nav.store.answer(ask, in: chat.id, a) != nil, place == .chat { nav.focus.take() } }
   private func back() { denying = false; typing = nil; words = ""; if place == .chat { nav.focus.take() } }
 
   // ── who, and what about ──
@@ -68,17 +71,17 @@ struct AskCard: View {
   private var context: String? {
     var parts: [String] = []
     if place != .chat, chat.kind == .topic || chat.kind == .session { parts.append(Say.name(chat)) }
-    if ask.isApproval, let p = chat.place { parts.append(place == .chat ? p.folder : Who.folder(p)) }
+    if ask.isApproval, let p = ask.place(in: chat) { parts.append(place == .chat ? p.folder : Who.folder(p)) }
     if ask.isApproval, place != .chat { parts.append(Say.time(ask.at)) }
     return parts.isEmpty ? nil : parts.joined(separator: " · ")
   }
 
   // ── allow or deny ──
-  private func decisions(_ tool: String, seen: Bool) -> some View {
+  private func decisions(seen: Bool) -> some View {
     ViewThatFits(in: .horizontal) {
-      HStack(spacing: 8) { allow(seen); if seen { always(tool, short: false) }; Spacer(minLength: 8); deny }
-      HStack(spacing: 0) { allow(seen); if seen { always(tool, short: true).padding(.leading, 6) }; Spacer(minLength: 6); deny }
-      VStack(alignment: .leading, spacing: 8) { HStack(spacing: 8) { allow(seen); Spacer(minLength: 0); deny }; if seen { always(tool, short: false) } }
+      HStack(spacing: 8) { allow(seen); if seen { always(short: false) }; Spacer(minLength: 8); deny }
+      HStack(spacing: 0) { allow(seen); if seen { always(short: true).padding(.leading, 6) }; Spacer(minLength: 6); deny }
+      VStack(alignment: .leading, spacing: 8) { HStack(spacing: 8) { allow(seen); Spacer(minLength: 0); deny }; if seen { always(short: false) } }
     }
   }
   /// the menu bar's keys do not know that a long command was opened here, so the card in the chat answers to them itself:
@@ -94,9 +97,9 @@ struct AskCard: View {
     if seen { Button(L("อนุญาต", "Allow")) { answer(.allow) }.buttonStyle(SoftButton(kind: .primary)).help(tip(L("ให้ทำครั้งนี้ครั้งเดียว", "Let it do this once"), "⌘↩")) }
     else { Button(L("ดูทั้งหมดก่อน", "Read it all first")) { whole = true }.buttonStyle(SoftButton(kind: .primary)).help(L("เปิดดูจนจบ แล้วค่อยอนุญาต", "Open it to the end, then allow")) }
   }
-  private func always(_ tool: String, short: Bool) -> some View {
-    Button(short ? L("ตลอดแชทนี้", "For this chat") : L("อนุญาตตลอดแชทนี้", "Allow for this chat")) { answer(.allowAlways) }.buttonStyle(SoftButton())
-      .help(tip(L("อนุญาต และไม่ถามเรื่อง \(tool) อีกในแชทนี้", "Allow, and stop asking about \(tool) in this chat"), "⇧⌘↩"))
+  private func always(short: Bool) -> some View {
+    Button(Say.always(ask, short: short)) { answer(.allowAlways) }.buttonStyle(SoftButton()).accessibilityLabel(Say.always(ask))
+      .help(tip(L("อนุญาต แล้วไม่ถามอีก: ", "Allow, and do not ask again: ") + Say.always(ask), "⇧⌘↩"))
   }
   private var deny: some View {
     Button(L("ไม่อนุญาต", "Deny")) { denying = true }.buttonStyle(SoftButton()).help(tip(L("ไม่ให้ทำ จะบอกเหตุผลด้วยก็ได้", "Say no, with a reason if you like"), "⇧⌘D"))

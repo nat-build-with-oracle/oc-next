@@ -45,11 +45,13 @@ struct SheetsJob: View {
         if let now {
           FaceView(now.face, size: 28)
           VStack(alignment: .leading, spacing: 0) { Txt(now.name, .cardTitle, T.text).lineLimit(1); if let a = now.about { Txt(a, .small, T.text2).lineLimit(1) } }
+        } else {
+          VStack(alignment: .leading, spacing: 0) { Txt(Say.noWorker, .cardTitle, T.text2); Txt(Say.whoCan, .small, T.text2) }
         }
         Spacer(minLength: 0)
         Image(systemName: "chevron.up.chevron.down").font(.system(size: 11, weight: .semibold)).foregroundStyle(T.text2)
       }.padding(.vertical, 4)
-    }.opensMenu(L("ให้ใครทำ: \(now?.name ?? "")", "Who does it: \(now?.name ?? "")"), L("เลือก oracle", "Pick an oracle")) {
+    }.opensMenu(L("ให้ใครทำ: \(now?.name ?? Say.noWorker)", "Who does it: \(now?.name ?? Say.noWorker)"), L("เลือก oracle", "Pick an oracle")) {
       ForEach(nav.store.teams.filter { !$0.bots.isEmpty }) { t in
         let bots = nav.store.bots(of: t.id).filter { $0.bot != nil }
         if nav.store.teams.count > 4 { Menu(t.name) { ForEach(bots) { choice($0) } } } else { Section(t.name) { ForEach(bots) { choice($0) } } }

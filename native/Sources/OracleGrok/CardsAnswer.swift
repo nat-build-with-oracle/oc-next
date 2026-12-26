@@ -24,7 +24,7 @@ struct CardsRequest: View {
 
 /// Deny on the left, both kinds of Allow on the right. Deny first asks why, in the same place; the reason may stay empty.
 struct CardsVerdict: View {
-  let tool: String, height: CGFloat, hasKeys: Bool
+  let ask: Ask, height: CGFloat, hasKeys: Bool
   /// this card itself listens to the keys. They are the menu bar's, but its three items stay grey after the start (the
   /// kit's Commands are not drawn again when a request comes), so the card in the chat answers to them too
   var takesKeys = false
@@ -49,9 +49,9 @@ struct CardsVerdict: View {
       }
     } else {
       ViewThatFits(in: .horizontal) {
-        HStack(spacing: 8) { no; Spacer(minLength: 4); always(L("อนุญาตตลอดแชทนี้", "Allow for this chat")); yes }
-        HStack(spacing: 6) { no; Spacer(minLength: 2); always(L("อนุญาตทั้งแชท", "Allow for chat")); yes }
-        VStack(alignment: .trailing, spacing: 8) { HStack(spacing: 8) { no; Spacer(minLength: 4); yes }; always(L("อนุญาตตลอดแชทนี้", "Allow for this chat")) }
+        HStack(spacing: 8) { no; Spacer(minLength: 4); always(short: false); yes }
+        HStack(spacing: 6) { no; Spacer(minLength: 2); always(short: true); yes }
+        VStack(alignment: .trailing, spacing: 8) { HStack(spacing: 8) { no; Spacer(minLength: 4); yes }; always(short: false) }
       }.disabled(offline)
     }
   }
@@ -62,26 +62,30 @@ struct CardsVerdict: View {
     Button(L("ไม่อนุญาต", "Deny")) { denying = true }.buttonStyle(Capsuled(kind: .bordered, height: height))
       .keyboardShortcut(key("d", [.command, .shift])).help(tip(L("ไม่ให้ทำ และบอกเหตุผลได้", "Do not let it, and say why if you like"), "⇧⌘D"))
   }
-  private func always(_ words: String) -> some View {
-    Button(words) { answer(.allowAlways) }.buttonStyle(Capsuled(kind: .bordered, height: height)).disabled(!seen).keyboardShortcut(seen ? key(.return, [.command, .shift]) : nil)
+  private func always(short: Bool) -> some View {
+    Button(Say.always(ask, short: short)) { answer(.allowAlways) }.buttonStyle(Capsuled(kind: .bordered, height: height)).disabled(!seen).keyboardShortcut(seen ? key(.return, [.command, .shift]) : nil)
       .background { if !seen { Button("") { read() }.keyboardShortcut(key(.return, [.command, .shift])).opacity(0).accessibilityHidden(true) } }
-      .help(tip(L("ไม่ต้องถามเรื่อง \(tool) อีกในแชทนี้", "Do not ask about \(tool) again in this chat"), "⇧⌘↩"))
+      .accessibilityLabel(Say.always(ask)).help(tip(L("ให้ทำ แล้วไม่ถามอีก: ", "Do it, and do not ask again: ") + Say.always(ask), "⇧⌘↩"))
   }
   private var yes: some View { Button(seen ? L("อนุญาต", "Allow") : L("ดูทั้งหมดก่อน", "Read it all first")) { seen ? answer(.allow) : read() }.buttonStyle(Capsuled(kind: .needs, height: height)).keyboardShortcut(key(.return, .command)).help(tip(seen ? L("อนุญาตครั้งนี้ครั้งเดียว", "Allow it this once") : L("เปิดดูจนจบ แล้วค่อยอนุญาต", "Open it to the end, then allow"), "⌘↩")) }
 }
 
 /// the choices of a menu: a click answers. A choice that takes words opens a field in its own row.
 struct CardsMenu: View {
-  let options: [AskOption], height: CGFloat, hasKeys: Bool, offline: Bool, answer: (AskAnswer) -> Void
+  let options: [AskOption], height: CGFloat, hasKeys: Bool, offline: Bool
+  /// the question has to be opened first
+  var isShut = false
+  let answer: (AskAnswer) -> Void
   @State private var writing: Int?
   @State private var words = ""
   var body: some View {
     VStack(alignment: .leading, spacing: 6) {
-      ForEach(options) { o in if writing == o.id { field(o) } else { row(o) } }
+      Group { ForEach(options) { o in if writing == o.id { field(o) } else { row(o) } } }.disabled(isShut)
       HStack(spacing: 8) {
         Button(L("ยกเลิก", "Cancel")) { answer(.cancel) }.buttonStyle(Capsuled(kind: .bordered, height: height)).help(L("ปิดเมนูนี้โดยไม่เลือก", "Close this menu without a choice"))
         Spacer(minLength: 4)
-        if hasKeys, writing == nil { Txt(L("คลิก หรือกดเลข", "Click, or press a number"), .small, T.text3).lineLimit(1) }
+        if isShut { Txt(L("อ่านคำถามให้หมดก่อน", "Read all of the question first"), .small, T.text2).lineLimit(1) }
+        else if hasKeys, writing == nil { Txt(L("คลิก หรือกดเลข", "Click, or press a number"), .small, T.text3).lineLimit(1) }
       }.padding(.top, 6)
     }.disabled(offline)
   }

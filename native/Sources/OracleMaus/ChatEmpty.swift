@@ -65,6 +65,8 @@ struct ChatNone: View {
         DetailsEmpty("bubble.left.and.bubble.right", L("เลือกแชทจากรายชื่อ", "Pick a chat from the list"), L("หรือเริ่มแชทใหม่", "Or start a new one")) { Button(L("แชทใหม่", "New chat")) { nav.page = .new }.buttonStyle(Pill(kind: .primary, height: 36)).help("⌘N") }
       } else if offline {
         DetailsEmpty("wifi.slash", L("ต่อ purrbot ไม่ได้", "Not connected to purrbot"), L("กำลังลองใหม่ให้เอง พอต่อติดรายชื่อจะขึ้น", "It keeps trying. The list appears once it is connected.")) { Button(L("ลองเลย", "Try now")) { nav.store.reconnect() }.buttonStyle(Pill(kind: .primary, height: 36)) }
+      } else if !nav.store.isListed {
+        HStack(spacing: 8) { SpinArc(T.text2).frame(width: 16, height: 16); Txt(L("กำลังต่อ purrbot", "Connecting to purrbot"), .body, T.text2) }
       } else {
         DetailsEmpty("bubble.left.and.bubble.right", L("ยังไม่มี oracle", "No oracles yet"), L("โฟลเดอร์ที่คุณใช้ Claude Code จะขึ้นในรายชื่อเอง เมื่อ purrbot เปิดอยู่", "Folders you use Claude Code in show up in the list by themselves while purrbot runs"))
       }

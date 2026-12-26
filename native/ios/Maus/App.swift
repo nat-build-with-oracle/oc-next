@@ -9,14 +9,14 @@ import SwiftUI
     WindowGroup {
       Doorway(.maus) { Root(nav: $0) }
     }
-    .commands { KitCommands(nav: Boot.shared.nav) { Boot.shared.store.recent.map(\.id) } }
+    .commands { KitCommands(nav: Boot.shared.nav) { ListModel.ids($0) } }
     // a chat in a window of its own (iPad)
-    WindowGroup(id: "chat", for: ChatID.self) { $id in OwnWindow(id) { nav in NavigationStack { if let id = nav.chat { ChatView(nav: nav, id: id) } } } }
+    WindowGroup(id: "chat", for: ChatID.self) { $id in OwnWindow($id) { Root(nav: $0) } }
   }
 }
 
 extension ConnectStyle {
-  @MainActor static var maus: ConnectStyle { ConnectStyle(name: "Oracle Maus", about: L("คุยกับ oracle ของคุณ จากมือถือ", "Your oracles, on your phone"), tint: T.accent, ground: T.side, card: T.sheet, text: T.text, second: T.text2) {
-    Image(systemName: "bubble.left.fill").font(.system(size: 56)).foregroundStyle(T.accent)
+  @MainActor static var maus: ConnectStyle { ConnectStyle(name: "Oracle Maus", about: L("คุยกับ oracle ของคุณ ได้ทุกที่", "Chat with your oracles, wherever you are"), tint: T.accent, ground: T.side, card: T.sheet, text: T.text, second: T.text2) {
+    AppMark().fill(T.accent).frame(width: 88, height: 84)
   } }
 }

@@ -9,10 +9,6 @@ struct RowMenu: View {
   @Environment(\.openWindow) private var openWindow
   private var store: OracleStore { nav.store }
   var body: some View {
-    if let ask = chat.asks.first, case .approval(_, _, _, let whole) = ask.kind, whole {
-      Button { store.answer(ask, in: chat.id, .allow) } label: { Label(L("อนุญาต", "Allow"), systemImage: "checkmark") }
-      Divider()
-    }
     Button { openWindow(id: "chat", value: chat.id) } label: { Label(L("เปิดในหน้าต่างใหม่", "Open in a new window"), systemImage: "macwindow") }
     if chat.kind == .oracle || chat.kind == .topic { Button { nav.newTopic(with: chat.id) } label: { Label(L("เรื่องใหม่", "New topic"), systemImage: "plus.bubble") } }
     if chat.bot != nil { Button { nav.sheet = .newJob(chat.id) } label: { Label(L("มอบงานใหม่…", "New task…"), systemImage: "checklist") } }

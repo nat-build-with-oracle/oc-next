@@ -12,23 +12,36 @@ import UIKit
   /// "@pe" at the cursor: what comes after the @, else nil
   public internal(set) var mention: String?
   @ObservationIgnored private var wanted: Date?
+  /// when the app put the cursor into the field, not the person
+  @ObservationIgnored private var took: Date?
   public init() {}
-  /// a real keyboard is there: the cursor may go into the field at any time, because no keyboard comes up over the chat
-  public static var hasKeys: Bool { GCKeyboard.coalesced != nil }
+  /// a real keyboard is there: the cursor may go into the field at any time, because no keyboard comes up over the chat.
+  /// What is connected may only call itself one (a simulator always has one), so iOS has the last word: `showsOwn`.
+  public static var hasKeys: Bool { GCKeyboard.coalesced != nil && !showsOwn }
+  /// iOS brought up its own keyboard although one is connected
+  fileprivate static var showsOwn = false
   /// a chat was opened, a card was answered: the cursor goes back into the field, unless that would bring the on-screen keyboard up
-  public func take() { if Self.hasKeys { call() } }
+  public func take() { if Self.hasKeys { took = .now; want() } }
   /// the person wants to type now (a reply, a suggestion to change)
-  public func call() { wanted = .now; Task { @MainActor in self.settle() } }
+  public func call() { took = nil; want() }
+  private func want() { wanted = .now; Task { @MainActor in self.settle() } }
+  /// a keyboard comes up: iOS's own, or only the small bar that goes with a real one. Nobody asked for the former: away with it.
+  fileprivate func keyboardComes(whole: Bool) {
+    Self.showsOwn = whole
+    if whole, let t = took, t.timeIntervalSinceNow > -3 { took = nil; Task { @MainActor in self.drop() } }
+  }
   /// the on-screen keyboard goes away
   public func drop() { wanted = nil; view?.resignFirstResponder() }
   func settle() {
     guard let since = wanted, let v = view, v.window != nil else { return }
     wanted = nil
     guard since.timeIntervalSinceNow > -1 else { return }
+    // whoever writes in it already keeps the place where they write
+    guard !v.isFirstResponder else { return }
     v.becomeFirstResponder()
     v.selectedRange = NSRange(location: (v.text as NSString).length, length: 0)
   }
-  public func insert(_ s: String) { call(); Task { @MainActor in if let v = self.view { v.insertText(s) } } }
+  public func insert(_ s: String) { call(); Task { @MainActor in if let v = self.view { v.insertText(ComposerKeys.spaced(s, in: v.text, at: v.selectedRange.location)) } } }
   /// put a picked name where "@pe" stands
   public func complete(_ name: String) {
     guard let v = view, let m = mention else { return }
@@ -75,7 +88,9 @@ private struct Field: UIViewRepresentable {
     v.accessibilityIdentifier = Mark.composer.rawValue
     v.delegate = context.coordinator
     v.owner = context.coordinator
+    v.watchKeyboards()
     v.text = text
+    context.coordinator.wrote = text
     context.coordinator.view = v
     context.coordinator.dress(v)
     focus.view = v
@@ -87,7 +102,7 @@ private struct Field: UIViewRepresentable {
     c.parent = self
     if focus.view !== v { focus.view = v }
     if v.accessibilityLabel != name { v.accessibilityLabel = name }
-    if v.text != text, v.markedTextRange == nil { v.text = text; c.dress(v) } else if sized { c.dress(v) }
+    if v.text != text, v.markedTextRange == nil || text != c.wrote { c.replace(v, text) } else if sized { c.dress(v) }
   }
   func sizeThatFits(_ p: ProposedViewSize, uiView v: PasteTextView, context: Context) -> CGSize? {
     guard let w = p.width, w > 0, w.isFinite else { return nil }
@@ -116,7 +131,19 @@ private struct Field: UIViewRepresentable {
       v.selectedRange = at
       v.invalidateIntrinsicContentSize()
     }
-    func textViewDidChange(_ v: UITextView) { parent.text = v.text; mention(v) }
+    /// What the field said last. Anything else in the draft comes from outside: it was sent, or another chat was opened. That
+    /// counts also in the middle of a word on a Japanese or Chinese keyboard, which would go on with the old words.
+    var wrote = ""
+    private var isReplacing = false
+    func replace(_ v: UITextView, _ text: String) {
+      isReplacing = true
+      if v.markedTextRange != nil { v.unmarkText() }
+      v.text = text
+      isReplacing = false
+      wrote = text
+      dress(v)
+    }
+    func textViewDidChange(_ v: UITextView) { if !isReplacing { wrote = v.text; parent.text = v.text; mention(v) } }
     func textViewDidChangeSelection(_ v: UITextView) { mention(v) }
     func textViewDidBeginEditing(_ v: UITextView) { parent.focus.isOn = true }
     func textViewDidEndEditing(_ v: UITextView) { parent.focus.isOn = false }
@@ -148,12 +175,8 @@ private struct Field: UIViewRepresentable {
       }
     }
     func paste() -> Bool {
-      let b = UIPasteboard.general
-      guard !b.hasStrings, b.hasImages, let d = b.image?.pngData() else { return false }
-      let to = FileManager.default.temporaryDirectory.appending(path: "picture-\(Attacher.stamp()).png")
-      guard (try? d.write(to: to)) != nil else { return false }
-      parent.onFiles([to])
-      return true
+      let then = parent.onFiles
+      return Attacher.take(UIPasteboard.general.itemProviders) { then($0) }
     }
   }
 }
@@ -161,11 +184,20 @@ private struct Field: UIViewRepresentable {
 private final class PasteTextView: UITextView {
   weak var owner: Field.Coordinator?
   override func didMoveToWindow() { super.didMoveToWindow(); if window != nil { Task { @MainActor [weak self] in self?.owner?.parent.focus.settle() } } }
+  func watchKeyboards() {
+    NotificationCenter.default.addObserver(self, selector: #selector(keyboardComes(_:)), name: UIResponder.keyboardWillShowNotification, object: nil)
+    NotificationCenter.default.addObserver(self, selector: #selector(keysConnected), name: .GCKeyboardDidConnect, object: nil)
+  }
+  @objc private func keyboardComes(_ n: Notification) {
+    guard let h = (n.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect)?.height, h > 0 else { return }
+    owner?.parent.focus.keyboardComes(whole: h > 140)
+  }
+  @objc private func keysConnected() { Task { @MainActor in ComposerFocus.showsOwn = false } }
   override func pressesBegan(_ presses: Set<UIPress>, with event: UIPressesEvent?) {
     if let k = presses.first?.key, owner?.key(k) == true { return }
     super.pressesBegan(presses, with: event)
   }
-  override func canPerformAction(_ a: Selector, withSender s: Any?) -> Bool { (a == #selector(paste(_:)) && UIPasteboard.general.hasImages) || super.canPerformAction(a, withSender: s) }
+  override func canPerformAction(_ a: Selector, withSender s: Any?) -> Bool { (a == #selector(paste(_:)) && Attacher.file(UIPasteboard.general.types, named: false) != nil) || super.canPerformAction(a, withSender: s) }
   override func paste(_ sender: Any?) { if owner?.paste() != true { super.paste(sender) } }
 }
 
@@ -184,8 +216,10 @@ public struct KeyField: View {
     TextField("", text: $text, prompt: Text(placeholder).foregroundStyle(hint)).focused($on)
       .font(.system(size: Role.scaled(size, reader))).foregroundStyle(color).textInputAutocapitalization(.never).autocorrectionDisabled().submitLabel(.done)
       .onSubmit { _ = keys(.take) }
-      .onKeyPress(.upArrow) { keys(.up) ? .handled : .ignored }
-      .onKeyPress(.downArrow) { keys(.down) ? .handled : .ignored }
+      // with ⌘ or ⌥ held an arrow is the menu's: the next chat, not the next hit
+      .onKeyPress(keys: [.upArrow, .downArrow]) { p in
+        p.modifiers.isDisjoint(with: [.command, .option, .control, .shift]) && keys(p.key == .upArrow ? .up : .down) ? .handled : .ignored
+      }
       .onKeyPress(.escape) { keys(.escape) ? .handled : .ignored }
       .accessibilityLabel(placeholder)
       .onAppear { if takesFocus { on = true } }

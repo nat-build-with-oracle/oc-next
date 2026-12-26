@@ -103,7 +103,7 @@ private struct DetailsActions: View {
       case .bot: tile("checklist", L("มอบงาน", "New task"), L("ให้ไปทำแล้วมาบอกผล ⇧⌘T", "Done on its own, then reported ⇧⌘T")) { nav.sheet = .newJob(chat.id) }
       case .group, .session: EmptyView()
       }
-      tile(chat.pinned ? "pin.fill" : "pin", chat.pinned ? L("เลิกปัก", "Unpin") : L("ปักหมุด", "Pin"), chat.pinned ? L("เอาออกจากด้านบนของรายชื่อ", "Take it from the top of the list") : L("ให้อยู่บนสุดของรายชื่อ", "Keep it at the top of the list"), on: chat.pinned) { nav.store.toggle(pin: chat.id) }
+      if chat.kind != .session { tile(chat.pinned ? "pin.fill" : "pin", chat.pinned ? L("เลิกปัก", "Unpin") : L("ปักหมุด", "Pin"), chat.pinned ? L("เอาออกจากด้านบนของรายชื่อ", "Take it from the top of the list") : L("ให้อยู่บนสุดของรายชื่อ", "Keep it at the top of the list"), on: chat.pinned) { nav.store.toggle(pin: chat.id) } }
       tile(chat.muted ? "bell.slash.fill" : "bell", chat.muted ? L("เปิดเสียง", "Unmute") : L("ปิดเสียง", "Mute"), chat.muted ? L("แจ้งเตือนอีกครั้ง", "Tell me about it again") : L("ไม่ต้องแจ้งเตือนเรื่องนี้", "No notifications from this chat"), on: chat.muted) { nav.store.toggle(mute: chat.id) }
       if chat.session != nil {
         if busy { tile("ellipsis", L("รอสักครู่", "One moment"), "") {}.disabled(true) }

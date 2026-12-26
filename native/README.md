@@ -29,7 +29,8 @@ scripts/ios.sh build                                           # all three for t
 scripts/ios.sh run maus "iPhone 18 Pro" --demo                 # made-up chats
 ```
 
-`ios/OracleChat.xcodeproj` is the same in Xcode, and the way onto a real device (pick your team there). A device is paired once
+`ios/OracleChat.xcodeproj` is the same in Xcode, and the way onto a real device: pick your team there, and give the app a Bundle
+Identifier of your own when Xcode says that ours is taken. A device is paired once
 with the code of `purrbot pair`; each of the three apps is paired by itself and keeps its own pins, topics and drafts.
 
 ## Good to know
@@ -38,9 +39,9 @@ with the code of `purrbot pair`; each of the three apps is paired by itself and 
   the app you typed them in is open.
 - ⌘K finds chats and commands. ⌘J goes to the next chat that waits for you, ⌘↩ allows, ⌘. stops.
 - The menu bar item shows who waits, who works and who answered.
-- A question with choices can be answered here only when its session runs in a pane of [herdr](https://herdr.dev), a terminal
-  that keeps many agents running side by side (purrbot has no other way yet). An answer that runs in such a pane cannot be
-  stopped from here.
+- What an oracle asks in a chat of these apps is answered there, a question with choices too. A question on a terminal's screen
+  can be answered from here when that terminal is a pane of [herdr](https://herdr.dev), which keeps many agents running side
+  by side. An answer that runs in such a pane cannot be stopped from here.
 
 Inside: `Sources/OracleCore` (purrbot client, sessions, queue), `Sources/OracleKit` (parts without a look),
 `Sources/Oracle{Maus,Grok,Open}` (one look each on the Mac), `ios/{Maus,Grok,Open}` (the same for touch). How to build a look,

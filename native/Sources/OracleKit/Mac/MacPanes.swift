@@ -31,7 +31,7 @@ public struct PaneDivider: View {
 
 extension View {
   /// on a window's root: the chat of the window in front is the one that counts as open (and gets read)
-  public func followsWindow(_ nav: Nav) -> some View { background(KeyWatcher { FrontWindow.shared.nav = nav; if nav.chat != nil { nav.store.open = nav.chat } }.frame(width: 0, height: 0)) }
+  public func followsWindow(_ nav: Nav) -> some View { background(KeyWatcher { FrontWindow.shared.nav = nav; if let c = nav.inView { nav.shows(c); nav.store.front(c) } }.frame(width: 0, height: 0)).background(Follower(nav: nav)) }
 }
 
 /// a chat in a window of its own, with its own state

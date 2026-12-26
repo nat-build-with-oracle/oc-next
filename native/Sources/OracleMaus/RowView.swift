@@ -46,7 +46,8 @@ struct RowView: View {
     guard let a = chat.asks.first, chat.asks.count == 1, case .approval(let tool, let detail, _, true) = a.kind else { return nil }
     func fits(_ s: String, _ extra: CGFloat) -> Bool { (s as NSString).size(withAttributes: [.font: NSFont.systemFont(ofSize: Role.preview.size)]).width + extra <= width - 16 - 22 - 46 }
     if fits(words, 0) { return Quick(ask: a, words: words, symbol: "", short: false) }
-    return !detail.isEmpty && fits(detail, 20) ? Quick(ask: a, words: detail, symbol: Say.tool(tool).symbol, short: true) : nil
+    // the bare command does not say who asks: enough for the chat itself, not for one of a group or for a task
+    return !detail.isEmpty && a.from == nil && a.job == nil && fits(detail, 20) ? Quick(ask: a, words: detail, symbol: Say.tool(tool).symbol, short: true) : nil
   }
   @ViewBuilder private func trailing(over: Bool, quick: Bool) -> some View {
     if quick { Text(L("อนุญาต", "Allow")).font(.system(size: 12, weight: .medium)).padding(.horizontal, 9).fixedSize().hidden() }
