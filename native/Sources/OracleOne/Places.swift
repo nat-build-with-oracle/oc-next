@@ -16,7 +16,7 @@ struct PlacesPage: View {
             head(soul)
             ForEach(Spot.all(soul, nav)) { p in
               VStack(alignment: .leading, spacing: 6) {
-                HStack(alignment: .firstTextBaseline, spacing: 6) { Txt(p.name, Role(14, .semibold, line: 20, thai: 22), T.text); if !p.name.hasSuffix(p.session) { Txt(p.session, .body, T.text2) } }.padding(.leading, 2).accessibilityElement(children: .combine).accessibilityAddTraits(.isHeader)
+                HStack(alignment: .firstTextBaseline, spacing: 6) { Txt(p.name, Role(14, .semibold, line: 20, thai: 22), T.text); if p.session != "default" { Txt(p.session, .body, T.text2) } }.padding(.leading, 2).accessibilityElement(children: .combine).accessibilityAddTraits(.isHeader)
                 VStack(spacing: 0) { ForEach(Array(p.rows.enumerated()), id: \.element.id) { i, r in PlaceLine(nav: nav, row: r, title: p.title(r)).overlay(alignment: .top) { if i > 0 { Rectangle().fill(T.ink(0.09)).frame(height: 1) } } } }
                   .clipShape(.rect(cornerRadius: 14, style: .continuous)).overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(T.ink(0.12), lineWidth: 1).allowsHitTesting(false))
               }
@@ -66,6 +66,7 @@ private struct PlaceLine: View {
     switch status {
     case "blocked": L("รอคุณตอบ", "waiting for you")
     case "working": L("กำลังทำ", "working")
+    case "done": L("เสร็จแล้ว", "finished")
     case "asleep": L("หลับ", "asleep")
     default: L("ว่าง", "free")
     }

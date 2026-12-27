@@ -35,6 +35,10 @@ import SwiftUI
   public var asTree: Bool { didSet { if remembers { UserDefaults.standard.set(asTree, forKey: "tree") } } }
   /// messages whose steps are open
   public var openSteps: Set<String> = []
+  /// the list tells side jobs too (Oracle One: what runs in a worktree), not only one chat for each place
+  public var showsJobs: Bool { didSet { if remembers { UserDefaults.standard.set(showsJobs, forKey: "jobs") } } }
+  /// ⌘J and ⌘L where a message can go to several chats at once; the text field sets it. true: ⌘L
+  @ObservationIgnored public var wide: ((_ family: Bool) -> Void)?
   /// search in the open chat; nil = closed
   public var find: String? { didSet { if find != oldValue { hit = 0; showHit() } } }
   public private(set) var hit = 0
@@ -58,6 +62,7 @@ import SwiftUI
   public init(store: OracleStore, remembers: Bool = false) {
     self.store = store
     self.remembers = remembers
+    showsJobs = remembers && UserDefaults.standard.bool(forKey: "jobs")
     asTree = remembers && UserDefaults.standard.bool(forKey: "tree")
     folds = remembers ? UserDefaults.standard.dictionary(forKey: "folds") as? [String: Bool] ?? [:] : [:]
   }

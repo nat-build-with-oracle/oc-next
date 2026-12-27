@@ -17,8 +17,12 @@ go many "open=$(s 1);wait=2;press=All 3 chats;wait=1;nav"
 go pick "open=$(s 1);wait=2;press=All 3 chats;wait=.6;press=move db, ada@garden;wait=1;nav"
 go screen "open=$(s 4);wait=2;page=screen;wait=2"
 go tree "open=$(s 1);wait=2;press=Tree;wait=.8"
-go leaf "open=$(s 1);wait=2;press=Tree;wait=.8;press=move db, ;wait=1;nav"
+go leaf "open=$(s 1);wait=2;press=Tree;wait=.8;press=garden ada, home;wait=1;nav"
 go panel "open=$(s 1);panel=details;wait=2.5"
+go jobs "open=$(s 1);wait=2;press=Tree;wait=.6;tree=$out/jobs1.tree;press=Show side jobs;wait=.6"
+go wide "open=$(s 1);wait=2;key=cmd+j;key=cmd+j;key=cmd+j;wait=.3;tree=$out/wide1.tree;type=How are you?;key=return;wait=5;press=See the answers;wait=2.5"
+go family "open=$(s 1);wait=2;key=cmd+l;wait=.3;tree=$out/family1.tree;key=cmd+l;wait=.3;tree=$out/family2.tree;key=esc;wait=.2;type=Only you;key=return;until=answered;wait=1;dump;open=$(s 4);wait=1;dump"
+go command "open=$(s 1);wait=2;key=cmd+j;key=cmd+j;type=/rrr;key=return;wait=.6;tree=$out/command1.tree;note=asked;field;key=return;wait=3;dump"
 go twin "open=$(s 7);wait=2.5"
 go others "open=$(s 1);wait=2;press=Homekeeper wrote;wait=.6"
 go long "open=$(s 4);wait=2;draft=' && touch /tmp/no \$(id) \`id\`;send;wait=4;dump"
@@ -49,9 +53,17 @@ check "one computer shows only who is there" place.tree 'Button "Homekeeper' 'Bu
 check "an oracle in many places shows all its chats" many.tree 'Solis has 3 chats'
 check "and one of them opens with a click" pick "NAV chat=$(s 3) page=chat"
 check "the tree has an oracle once, and its computers under it" tree.tree 'Button "Solis, studio, attic, garden ada"'
-check "a computer in the tree says what its chat does" tree.tree 'Button "attic, working"'
+check "a computer in the tree says what its chat does" tree.tree 'Button "attic, river, working"'
 check "a chat opens from the tree" leaf "NAV chat=$(s 3) page=chat"
 check "the details stand beside the chat, with the terminal and the other chats" panel.tree 'Solis has 3 chats'
+check "without side jobs a computer has one line" jobs1.tree 'Button "garden ada, home, finished"'
+check "and with them they are told" jobs.tree 'Button "garden ada, move db, finished"'
+check "Cmd-J three times is the whole session" wide1.tree 'Button "Whole session home 4"'
+check "its words reach everybody there, and the answers stand on one page" wide.tree 'Sent to 4 chats at .* 4 answered'
+check "Cmd-L is this oracle here, twice also elsewhere" family2.tree 'Button "With side jobs, everywhere 2"'
+check "after Esc a message goes to the open chat alone" family 'me sent .*Only you'
+check "a command for several is asked for once more" command1.tree 'This command runs in 2 chats'
+check "and then arrives bare" command 'me sent .* /rrr$' 'from studio home'
 check "the terminal stands in the place of the messages" screen.tree 'kim@attic'
 check "one conversation in two panes is marked" twin.tree 'open in two places'
 check "what another oracle wrote is not the person's: one line, that opens" others.tree "I need yesterday's numbers for the morning report\."

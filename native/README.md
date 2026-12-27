@@ -9,7 +9,7 @@ several computers itself. The apps start no agent.
 | Oracle Maus | light paper, faces first, one wide list | seeing who does what |
 | Oracle Grok | quiet, light or dark, narrow list, large text | long conversations |
 | Oracle Open | a rail of teams, then chats, then the talk | many teams at once |
-| Oracle One | one list of chats in the order you talked, or a tree of oracles and computers; the terminal beside the chat | the same oracle on many computers ([design-one.md](docs/design-one.md)) |
+| Oracle One | one list of chats in the order you talked, or a tree of oracles and computers; the terminal beside the chat; one message to a whole herdr session | the same oracle on many computers ([design-one.md](docs/design-one.md)) |
 
 They share pins, topics, looks and what was read (`~/.config/oc-next`), so you can change from one to the other in the
 middle of a conversation. Drafts and waiting messages stay in the app where they were typed. With several open, only the

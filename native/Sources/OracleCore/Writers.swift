@@ -27,6 +27,8 @@ extension Transcript {
     }
     return (.person, text)
   }
+  /// Words that went to several chats at once say so: "[⌘J from studio home w1:p1 → session] …" is "session". nil: only to this one
+  public static func scope(_ text: String) -> String? { text.hasPrefix("[⌘") ? text.prefixMatch(of: /\[⌘[^\]\n]{1,100}→ ([^\]\n]{1,60})\]/).map { String($0.1) } : nil }
   /// "Homekeeper Oracle, w4:p1" is Homekeeper; "river-3d" is River 3d
   private static func sender(_ s: String) -> String? {
     let name = s.replacing(/[,(]?\s*\bw\w+:p\w+.*$/, with: "").split(separator: ",").first.map { $0.trimmingCharacters(in: .whitespaces) } ?? ""

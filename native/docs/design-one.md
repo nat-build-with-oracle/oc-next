@@ -31,15 +31,35 @@ sent to "the oracle": the text field names the place.
 - **Computers**, one word each: only who is there.
 - **Waiting for you**, only when somebody does. Then **Recent**: the last eight chats the person wrote in (or opened), and always the open one.
   Then **All**, by name. An oracle in one place opens there; one in many shows its chats first.
-- **As a tree** (the two small buttons over the list): every oracle once, the computers it is on as its branches, side jobs a step further in, as
-  herdr draws a repo and its worktrees. Its marks are herdr's: ◐ works, ✓ has finished, ○ free. A branch is open where something went on in the
-  last two days.
+- **As a tree** (the two small buttons over the list): every oracle once, the computers it is on as its branches, each with its herdr session. The
+  marks are herdr's: ◐ works, ✓ has finished, ○ free. A branch is open where something went on in the last two days.
+- **Side jobs** (the button with the fork) are not told at first, only how many there are (`+2`). Switched on they hang under their computer, as herdr
+  draws a repo and its worktrees; in the other layout they get lines of their own.
 - A mark in the list means something: a ring works, an orange dot waits, a blue dot is an answer nobody read. Free is no news and has no mark.
 - **The chat's head**: name, place, what it does. The place is a button when there are more chats. *Chat | Screen* (⇧⌘I) puts the terminal in
   the place of the messages, with the text field still under it.
 - **Details** (⌘I): terminal, place, transcript and the oracle's other chats beside the chat, wherever 440 points are left for it. In a narrower
   window it lies over the chat, and only when it is called.
 - The version stands at the foot of the list (`just calver`).
+
+## To several at once
+
+The keys of the terminal (`herdr-ask`, `herdr-wtcast`), press by press:
+
+| Keys | To |
+|---|---|
+| ⌘J | this chat; the bar with the choices opens |
+| ⌘J ⌘J | the same oracle on every computer |
+| ⌘J ⌘J ⌘J | its whole herdr session, on every computer that has one of that name (and `~/.config/herdr/peers-also.tsv`, as in the terminal) |
+| ⌘L | this oracle here with its side jobs |
+| ⌘L ⌘L | and on the other computers |
+
+The bar names everybody; a click takes one out. Return sends to all of them at once, also to those at work, and the bar closes: the next message goes
+to the open chat alone again. The words carry the terminal's own mark, `[⌘J from studio home w1:p1 → session] …`, so an oracle knows who wrote and to
+whom. A command (`/rrr`) has to arrive bare to be one: it goes without the mark, and is asked for once more first, because `/clear` in twenty chats
+cannot be taken back. *See the answers* is one page with what everybody said to it, as it comes in.
+
+Words for several do not bring twenty chats to the top of *Recent*.
 
 ## Whose words
 

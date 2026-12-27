@@ -60,6 +60,7 @@ struct ChatHeader: View {
         .opensMenu(L("เพิ่มเติม", "More")) {
           Button { nav.page = .chat; nav.find = nav.find ?? "" } label: { Label(L("ค้นในแชทนี้", "Find in this chat"), systemImage: "magnifyingglass") }
           RowMenu(nav: nav, body_: b)
+          if Casts.shared.last != nil { Button { nav.about = Casts.page; nav.page = .places } label: { Label(L("คำตอบของข้อความที่ส่งหลายแชท", "Answers to the message for several"), systemImage: "bubble.left.and.bubble.right") } }
           if Here.reach.canRest(b.id) {
             let up = !b.pane.isEmpty
             Button { Task { do { if up { try await Here.reach.sleep(b.id) } else { try await Here.reach.wake(b.id) } } catch { nav.conversation?.problem = error.localizedDescription } } } label: { Label(up ? L("ให้หลับ", "Let it sleep") : L("ปลุก", "Wake it"), systemImage: up ? "moon.zzz" : "sunrise") }.disabled(b.status == "working")

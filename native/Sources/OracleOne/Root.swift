@@ -42,6 +42,7 @@ struct Root: View {
   @ViewBuilder private func page(alone: Bool) -> some View {
     let lead: CGFloat = alone ? 74 : 0
     switch nav.page {
+    case .places where nav.about == Casts.page: CastPage(nav: nav, lead: lead, showsList: alone)
     case .places: PlacesPage(nav: nav, lead: lead, showsList: alone)
     case .chat, .tasks, .new, .screen: ChatView(nav: nav, lead: lead, showsList: alone)
     // for pictures only: their real place is the menu bar and the settings window
@@ -59,7 +60,7 @@ struct ChatWindow: View {
     GeometryReader { g in
       let room = g.size.width - panelWidth >= Root.chatMin
       HStack(spacing: 0) {
-        Group { if nav.page == .places { PlacesPage(nav: nav, lead: 84, showsList: false) } else { ChatView(nav: nav, lead: 84) } }.frame(maxWidth: .infinity, maxHeight: .infinity).background(T.page)
+        Group { if nav.page == .places, nav.about == Casts.page { CastPage(nav: nav, lead: 84, showsList: false) } else if nav.page == .places { PlacesPage(nav: nav, lead: 84, showsList: false) } else { ChatView(nav: nav, lead: 84) } }.frame(maxWidth: .infinity, maxHeight: .infinity).background(T.page)
         if nav.panel != nil, room {
           PaneDivider(width: $panelWidth, range: 300...520, normal: 340, fromRight: true, line: T.edge, thickness: 0.5)
           DetailsPanel(nav: nav).frame(width: panelWidth)

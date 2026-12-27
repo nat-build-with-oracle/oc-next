@@ -8,11 +8,13 @@ struct Composer: View {
   @Bindable var c: Conversation
   let chat: Chat
   @State private var tall = false
+  @State private var to = SendTo()
   private var offline: Bool { if case .offline = nav.store.connection { return true }; return false }
   /// the place always stands in the field: the same oracle somewhere else would not hear it
   private var placeholder: String {
     guard let b = Here.board.body(chat.id), let s = Here.board.soul(of: chat.id) else { return L("แชทนี้ไม่อยู่แล้ว", "This chat is not there any more") }
     let at = Here.spot(b, s)
+    if to.isWide, let scope = to.scope { let n = to.targets(nav).count; return L("ถึง \(n) แชท: \(SendTo.words(scope, nav))", "To \(n) chats: \(SendTo.words(scope, nav))") }
     return b.pane.isEmpty ? L("ปลุก \(s.name) ที่ \(at)", "Wake \(s.name) at \(at)") : L("ถึง \(s.name) ที่ \(at)", "To \(s.name) at \(at)")
   }
   /// Return was pressed while a file was still on its way: it goes out as soon as the file is there
@@ -24,13 +26,30 @@ struct Composer: View {
       // one reason at a time: without a connection every other trouble is only its echo
       if Here.board.body(chat.id)?.isTwin == true { notice("rectangle.on.rectangle", L("แชทเดียวกันนี้เปิดอยู่สองที่ พิมพ์ที่เดียวพอ อีกที่จะไม่รู้เรื่อง", "This same chat is open in two places. Write in one only: the other does not hear of it."), T.needs) }
       if !offline, let p = c.problem { notice("exclamationmark.triangle", Say.problem(p), T.danger) { c.problem = nil } }
+      if let cast = Casts.shared.last, !Casts.shared.isShut, to.scope == nil { CastNote(nav: nav, cast: cast) }
+      if to.scope != nil { SendBar(nav: nav, to: to) }
       VStack(spacing: -14) {
         if !c.queue.isEmpty { WaitingTray(nav: nav, c: c).padding(.horizontal, 12) }
         shell
       }
     }
     // at the start, and back from a page, the cursor stands here and not in the list's search
-    .onAppear { if nav.words.isEmpty, !nav.palette, nav.sheet == nil { nav.focus.take() } }
+    .onAppear {
+      if nav.words.isEmpty, !nav.palette, nav.sheet == nil { nav.focus.take() }
+      nav.wide = { [to] family in to.press(family); nav.focus.take() }
+    }
+    .onDisappear { nav.wide = nil }
+    .onChange(of: c.id) { to.close() }
+    .onChange(of: c.draft) { to.changed() }
+  }
+
+  /// Return sends to whom the bar says, Esc closes the bar first
+  private var keys: ComposerKeys {
+    var k = nav.keys
+    let usual = k.escape
+    k.send = { if to.scope == nil { nav.send() } else { to.send(nav) } }
+    k.escape = { if to.scope != nil { to.close(); return true }; return usual() }
+    return k
   }
 
   private var shell: some View {
@@ -39,10 +58,10 @@ struct Composer: View {
       if let q = c.quote { ComposerQuote(q: q) { c.quote = nil } }
       if !c.files.isEmpty { ComposerFiles(c: c) }
       HStack(alignment: .bottom, spacing: 8) {
-        ComposerField(text: $c.draft, focus: nav.focus, placeholder: placeholder, size: Role.chat.size, color: T.text, hint: T.text2, maxHeight: ComposerField.line(Role.chat.size) * 8, keys: nav.keys, onFiles: { _ in c.problem = L("ยังส่งไฟล์ข้ามเครื่องไม่ได้ พิมพ์ที่อยู่ไฟล์บนเครื่องนั้นแทนได้", "Files cannot go to another computer yet. Write the path of one that is there.") })
+        ComposerField(text: $c.draft, focus: nav.focus, placeholder: placeholder, size: Role.chat.size, color: T.text, hint: T.text2, maxHeight: ComposerField.line(Role.chat.size) * 8, keys: keys, onFiles: { _ in c.problem = L("ยังส่งไฟล์ข้ามเครื่องไม่ได้ พิมพ์ที่อยู่ไฟล์บนเครื่องนั้นแทนได้", "Files cannot go to another computer yet. Write the path of one that is there.") })
           .padding(.vertical, max(0, (28 - ComposerField.line(Role.chat.size)) / 2))
         if c.canSend, c.canStop { stop(filled: false) }
-        if !c.canSend, c.canStop { stop(filled: true) } else { send }
+        if to.isWide { sendWide } else if !c.canSend, c.canStop { stop(filled: true) } else { send }
       }
     }
     .padding(8).padding(.leading, 8)
@@ -54,6 +73,10 @@ struct Composer: View {
     .onGeometryChange(for: Bool.self) { $0.size.height > 56 } action: { tall = $0 }
   }
 
+  private var sendWide: some View {
+    let n = to.targets(nav).count
+    return Button(to.isAsked ? L("รันใน \(n) แชท", "Run in \(n)") : L("ส่ง \(n)", "Send \(n)")) { to.send(nav) }.buttonStyle(Pill(kind: to.isAsked ? .danger : .primary, height: 28)).disabled(!c.canSend || n == 0).help(L("ส่งถึง \(n) แชท ↩", "Send to \(n) chats ↩"))
+  }
   private var send: some View {
     let t = Tint.of(Here.face(chat)), on = c.canSend, words = !on ? L("ส่ง ↩", "Send ↩") : goes ? L("จะส่งเมื่อไฟล์พร้อม", "Goes out when the file is ready") : c.isBusy || !chat.asks.isEmpty ? L("ต่อคิวไว้ ส่งเองเมื่อว่าง ↩", "Wait in line, goes out by itself ↩") : L("ส่ง ↩", "Send ↩")
     return Button { nav.send() } label: {
