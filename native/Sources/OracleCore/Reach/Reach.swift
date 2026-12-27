@@ -64,6 +64,7 @@ public final class Reach: Reaching, @unchecked Sendable {
   public init(shell: Shell, file: URL?, places: Places? = nil, every: Double = 4, connect: @escaping @Sendable (URL) -> PurrAPI = { HTTPPurr(base: $0) }) {
     self.shell = shell
     self.file = file
+    sent = Self.folder(file == nil)
     self.every = every
     self.connect = connect
     _places = places ?? file.flatMap { try? JSONDecoder().decode(Places.self, from: Data(contentsOf: $0)) } ?? Places()
@@ -305,22 +306,23 @@ public final class Reach: Reaching, @unchecked Sendable {
   }
 
   // ── files ──
-  /// what was sent from here, or came from an iPad: one copy of each, under its name
-  private static let sent: URL = {
+  /// What was sent from here, or came from an iPad: one copy of each, under its name. (With made-up computers nothing of it stays)
+  private let sent: URL
+  private static func folder(_ isMadeUp: Bool) -> URL {
     #if os(macOS)
-    let home = FileManager.default.homeDirectoryForCurrentUser.appending(path: ".cache/oc-next/sent")
+    let to = isMadeUp ? FileManager.default.temporaryDirectory.appending(path: "sent-\(UUID().uuidString.prefix(8))") : FileManager.default.homeDirectoryForCurrentUser.appending(path: ".cache/oc-next/sent")
     #else
-    let home = FileManager.default.temporaryDirectory.appending(path: "sent")
+    let to = FileManager.default.temporaryDirectory.appending(path: "sent")
     #endif
-    try? FileManager.default.createDirectory(at: home, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
-    return home
-  }()
+    try? FileManager.default.createDirectory(at: to, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
+    return to
+  }
   /// kept here under a name of its own, until a message takes it along
   func keep(_ d: Data, _ name: String) throws -> String {
     guard d.count <= SentFile.most else { throw PurrError.tooLarge }
     let (d, name) = SentFile.ready(d, name), mine = SentFile.name(name)
-    try d.write(to: Self.sent.appending(path: mine), options: .atomic)
-    try? FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: Self.sent.appending(path: mine).path)
+    try d.write(to: sent.appending(path: mine), options: .atomic)
+    try? FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: sent.appending(path: mine).path)
     return mine
   }
   public func upload(_ file: URL, name: String, mediaType: String) async throws -> WireUpload {
@@ -338,7 +340,7 @@ public final class Reach: Reaching, @unchecked Sendable {
   private var placed: [String: Task<String, Error>] = [:]
   private var carrying: [Account: Int] = [:]
   private func place(_ name: String, in a: Account) async throws -> String {
-    let mine = Self.sent.appending(path: name)
+    let mine = sent.appending(path: name)
     guard SentFile.isName(name), FileManager.default.fileExists(atPath: mine.path) else { throw PurrError(status: 404, message: PurrError.unreadable.message) }
     if a.isHere { return mine.path }
     let key = "\(a.target)/\(name)", way = lock.withLock { () -> Task<String, Error> in

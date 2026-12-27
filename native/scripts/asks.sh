@@ -57,12 +57,14 @@ def png(name, w, h, wild):
     rows = b"".join(b"\0" + (random.randbytes(w * 3) if wild else bytes(3 * w)) for _ in range(h))
     part = lambda t, d: struct.pack(">I", len(d)) + t + d + struct.pack(">I", zlib.crc32(t + d))
     open(f"{sys.argv[1]}/{name}.png", "wb").write(b"\x89PNG\r\n\x1a\n" + part(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 2, 0, 0, 0)) + part(b"IDAT", zlib.compress(rows, 1)) + part(b"IEND", b""))
-png("small", 640, 400, False); png("heavy", 1900, 1300, True)
+png("asks-small", 640, 400, False); png("asks-heavy", 1900, 1300, True)
 P
-  sips -s format jpeg "$out/small.png" --out "$out/photo.jpg" > /dev/null
-  app pictures "only=$s;file=$out/photo.jpg;wait=0.8;draft=Look at this;send;until=here=I see 1;only=$s;file=$out/heavy.png;file=$out/small.png;wait=2;draft=Heavy ones;send;until=here=I see 2;only=$s;draft=SLOW, please;send;wait=1.5;only=$s;file=$out/photo.jpg;wait=0.8;draft=Meanwhile;send;wait=12;dump"
+  sips -s format jpeg "$out/asks-small.png" --out "$out/asks-photo.jpg" > /dev/null
+  app pictures "only=$s;file=$out/asks-photo.jpg;wait=0.8;draft=Look at this;send;until=here=I see 1;only=$s;file=$out/asks-heavy.png;file=$out/asks-small.png;wait=2;draft=Heavy ones;send;until=here=I see 2;only=$s;draft=SLOW, please;send;wait=1.5;only=$s;file=$out/asks-photo.jpg;wait=0.8;draft=Meanwhile;send;wait=12;dump"
   # from the transcript alone, as another device sees it
   app again "wait=1;dump;pictures"
+  # what the app kept of them
+  mv "$HOME"/.cache/oc-next/sent/*-asks-* "$out/" 2> /dev/null
 }
 runs=""; for part in ${*:-one two pictures}; do $part & runs="$runs $!"; done; wait $runs
 
