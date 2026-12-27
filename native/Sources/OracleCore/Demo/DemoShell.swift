@@ -8,6 +8,31 @@ public final class DemoShell: Shell, @unchecked Sendable {
   private var agents: [Agent] = []
   private var talks: [String: [String]] = [:]
   private var stamp = 1
+  /// what Claude Code shows for a question with several answers, and what its keys do there
+  private struct Boxes {
+    var all: [String], on: Set<Int> = [], own = "", cursor = 1, said: [String]? = nil
+    private var last: Int { all.count + 2 }
+    mutating func press(_ keys: [String]) {
+      for k in keys {
+        switch k {
+        case "Down": cursor = min(last, cursor + 1)
+        case "Up": cursor = max(1, cursor - 1)
+        case "Space" where cursor <= all.count: on.formSymmetricDifference([cursor])
+        case "Enter" where cursor == last: said = on.sorted().map { all[$0 - 1] } + (own.isEmpty ? [] : [own])
+        case "esc": said = []
+        default: break
+        }
+      }
+    }
+    /// words, and Return after them
+    mutating func write(_ s: String) { if cursor == all.count + 1 { own = s; cursor = last } }
+    func screen(_ T: (String, String) -> String) -> String {
+      func row(_ n: Int, _ s: String, _ on: Bool) -> String { "  \(cursor == n ? "❯" : " ") \(n). [\(on ? "✔" : " ")] \(s)" }
+      let rows = all.enumerated().flatMap { [row($0 + 1, $1, on.contains($0 + 1)), "           " + T("หยิบได้ทันที", "at hand")] }
+      return ([String(repeating: "─", count: 60), "  Ask · Bag", "", "  " + T("จะเอาอะไรไปบ้าง", "What do you take along?"), ""] + rows + [row(all.count + 1, own.isEmpty ? "Type something else" : own, !own.isEmpty), "  \(cursor == last ? "❯" : " ")    Submit", "", "  ↑/↓ to navigate · space to toggle · esc to cancel"]).joined(separator: "\n") + "\n"
+    }
+  }
+  private var boxes: [String: Boxes] = [:]
   private func T(_ th: String, _ en: String) -> String { DemoData.T(th, en) }
   private static func sid(_ n: Int) -> String { String(format: "00000000-0000-4000-8000-%012d", n) }
 
@@ -71,12 +96,35 @@ public final class DemoShell: Shell, @unchecked Sendable {
       }
       guard let s = script.firstMatch(of: /'"([0-9a-f-]{36})"'/), let i = agents.firstIndex(where: { $0.sid == s.1 && $0.at == account.target }) else { throw PurrError(status: 9, message: "it is not in that pane any more") }
       let sid = agents[i].sid
-      if script.contains("pane read") {
+      if script.contains("pane read"), !script.contains("agent prompt") {
+        if let b = boxes[sid] { return Data(b.screen(T).utf8) }
         return Data((agents[i].status == "blocked" ? "\(String(repeating: "─", count: 40))\n \(T("จะส่งอะไรขึ้นไปก่อน", "What goes up first?"))\n\n ❯ 1. \(T("เฉพาะที่แก้วันนี้", "Only today's changes"))\n   2. \(T("ทั้งหมด", "Everything"))\n   3. \(T("ยังไม่ส่ง", "Nothing yet"))\n\n Enter to select · Esc to cancel\n" : "\(agents[i].title)\n\n> \n").utf8)
+      }
+      if boxes[sid] != nil {
+        if let b = script.firstMatch(of: /printf %s '([A-Za-z0-9+\/=]*)'/), let d = Data(base64Encoded: String(b.1)) {
+          // (words sent as a message are refused there, as the script itself does it on a real computer)
+          if script.contains("agent prompt") { throw PurrError(status: 8, message: "agent_blocked") }
+          boxes[sid]!.write(String(decoding: d, as: UTF8.self))
+        } else if let k = script.firstMatch(of: /send-keys \S+ (.*?) <\/dev\/null/) { boxes[sid]!.press(k.1.split(separator: " ").map(String.init)) }
+        if let done = boxes[sid]!.said {
+          boxes[sid] = nil
+          talks[sid, default: []].append(Self.text(["type": "user", "uuid": UUID().uuidString, "timestamp": Self.iso(.now), "message": ["role": "user", "content": [["type": "tool_result", "tool_use_id": "boxes-\(sid)", "content": "ok"]]]]))
+          agents[i].status = "working"
+          answer(sid, done.isEmpty ? T("ได้ครับ ไม่เอาอะไรเลย", "All right, nothing then.") : T("ได้เลย เตรียม \(done.joined(separator: ", ")) แล้วครับ", "All right, packed: \(done.joined(separator: ", ")).") )
+        }
+        return Data()
       }
       if script.contains("send-keys") { agents[i].status = "working"; answer(sid, T("ได้เลย ทำตามที่เลือกแล้วครับ", "All right, done as you chose.")); return Data() }
       if let b = script.firstMatch(of: /printf %s '([A-Za-z0-9+\/=]*)'/), let d = Data(base64Encoded: String(b.1)) {
-        talks[sid, default: []].append(Self.line("user", UUID().uuidString, String(decoding: d, as: UTF8.self), .now))
+        let said = String(decoding: d, as: UTF8.self)
+        talks[sid, default: []].append(Self.line("user", UUID().uuidString, said, .now))
+        // Claude Code's question with boxes: herdr calls the pane "done" while it stands there
+        if said.contains("several things") || said.contains("หลายอย่าง") {
+          boxes[sid] = Boxes(all: [T("ร่ม", "Umbrella"), T("รองเท้าบูต", "Boots"), T("แผนที่", "Map")])
+          talks[sid]!.append(Self.text(["type": "assistant", "uuid": UUID().uuidString, "timestamp": Self.iso(.now), "message": ["role": "assistant", "content": [["type": "tool_use", "id": "boxes-\(sid)", "name": "AskUserQuestion", "input": ["questions": []]]]]]))
+          agents[i].status = "done"
+          return Data()
+        }
         agents[i].status = "working"
         answer(sid, T("รับทราบครับ ผมอยู่ที่ \(agents[i].at.isEmpty ? "เครื่องนี้" : agents[i].at) ใน \(agents[i].session)", "Got it. I am at \(agents[i].at.isEmpty ? "this computer" : agents[i].at), in \(agents[i].session)."))
       }

@@ -27,9 +27,24 @@ public enum Asked {
   public func mayAllow(_ a: Ask) -> Bool { read.contains(a.id) || !Asked.isLong(a) }
   /// it was opened, or its end was on the screen
   public func finished(_ a: Ask) { if !read.contains(a.id) { read.insert(a.id) } }
+
+  // ── a question with boxes: what is ticked on its card, wherever that stands, and the words of one's own. Nothing of it is sent yet ──
+  private var ticks: [String: Set<Int>] = [:]
+  public var own: [String: String] = [:]
+  public func ticked(_ a: Ask) -> Set<Int> { ticks[a.id] ?? Set(a.boxes.filter { $0.isOn == true }.map(\.id)) }
+  public func tick(_ n: Int, _ a: Ask) { ticks[a.id] = ticked(a).symmetricDifference([n]) }
+  private func words(_ a: Ask) -> String { (own[a.id] ?? "").trimmingCharacters(in: .whitespacesAndNewlines) }
+  /// what goes out: nil while nothing is ticked, or while the box for words has none
+  public func several(_ a: Ask) -> AskAnswer? {
+    let all = ticked(a), takes = a.boxes.first { $0.takesText }?.id
+    guard !all.isEmpty, takes.map({ !all.contains($0) || !words(a).isEmpty }) ?? true else { return nil }
+    return .several(all.sorted(), text: takes.map { all.contains($0) } == true ? words(a) : nil)
+  }
 }
 
 extension Ask {
+  /// the choices, when several of them may be ticked
+  public var boxes: [AskOption] { if case .menu(_, let o) = kind, o.contains(where: { $0.isOn != nil }) { return o }; return [] }
   /// where it happens. In a group or a task that is not the chat's own folder
   public func place(in c: Chat) -> Place? { cwd.flatMap { $0 == c.place?.cwd ? nil : Place(cwd: $0) } ?? c.place }
 }

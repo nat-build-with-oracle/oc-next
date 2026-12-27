@@ -106,8 +106,8 @@ import Observation
       case "POST /one/choose":
         let c: DoorChoice = try said()
         // an answer may take many seconds to get here, and the terminal asks for something else by then
-        guard try await reach.menu(c.id) == c.menu else { throw PurrError(status: 409, message: "it does not ask any more") }
-        try await reach.choose(c.id, option: c.option, text: c.text, cancel: c.cancel)
+        guard c.menu.asks(try await reach.menu(c.id)) else { throw PurrError(status: 409, message: "it does not ask any more") }
+        if let s = c.several, !c.cancel { try await reach.choose(c.id, several: s, text: c.text) } else { try await reach.choose(c.id, option: c.option, text: c.text, cancel: c.cancel) }
       case "POST /one/allow": let v: DoorVerdict = try said(); try await reach.approve(v.id, allow: v.allow, always: v.always, reason: v.reason)
       case "POST /one/esc": let w: DoorWords = try said(); try await reach.interrupt(w.id)
       case "POST /one/wake": let w: DoorWords = try said(); try await reach.wake(w.id)

@@ -19,7 +19,7 @@ code() { "$@" -o /dev/null -w '%{http_code}'; }
 check() { if grep -Eq -- "$3" "$out/$2" 2>/dev/null && { [ -z "${4:-}" ] || ! grep -Eq -- "$4" "$out/$2"; }; then echo "ok    $1"; else echo "FAIL  $1"; n=$((n + 1)); fi; }
 
 devices=("$@")
-mac 440 "wait=$([ ${#devices[@]} -gt 0 ] && echo 420 || echo 34);list" mac.txt
+mac 440 "wait=$([ ${#devices[@]} -gt 0 ] && echo 420 || echo 60);list" mac.txt
 word="$(curl -s "$url/one/door?n=1" | jq -r .word)"
 # ── the door ──
 yes='{"id":"'$(s 4)'","text":"yes"}'; no='{"id":"'$(s 5)'","text":"no"}'; old='{"id":"'$(s 6)'","menu":{"question":["Another one"],"options":[{"n":1,"label":"Yes"},{"n":2,"label":"No"}]},"option":1,"cancel":false}'
@@ -41,6 +41,12 @@ ask "/one/talk?id=$(s 1)&after=1-5" > "$out/after"
 ask "/one/screen?id=$(s 4)" > "$out/screen"; ask "/one/menu?id=$(s 6)" > "$out/menu"
 ask "/one/talk?id=$(s 1)" "" --compressed -D "$out/head" -o "$out/zip"
 sleep 2.5; ask "/one/talk?id=$(s 4)" > "$out/answer"
+# a question with boxes: herdr calls the pane done, and words sent there would go into it
+ask /one/say "{\"id\":\"$(s 5)\",\"text\":\"Ask me several things\"}" > /dev/null
+for _ in $(seq 30); do ask "/one/menu?id=$(s 5)" > "$out/boxes"; grep -q Umbrella "$out/boxes" && break; sleep 0.5; done
+torch='{"id":"'$(s 5)'","text":"And a torch"}'; say meanwhile "$(code ask /one/say "$torch")"
+ask /one/choose "{\"id\":\"$(s 5)\",\"menu\":$(jq -c .ask "$out/boxes"),\"several\":[1,4],\"text\":\"a good\\nbook\",\"cancel\":false}" > "$out/chose"
+sleep 3; ask "/one/talk?id=$(s 5)" > "$out/packed"
 # more callers than it has places for, who say nothing
 if [ ${#devices[@]} = 0 ]; then for _ in $(seq 70); do (sleep 16 | nc 127.0.0.1 "$port" > /dev/null 2>&1) & done; sleep 1; echo "full $(code ask /one/hello "" -m 2)" > "$out/places"; sleep 11; echo "then $(code ask /one/hello "" -m 4)" >> "$out/places"; else echo "then 200" > "$out/places"; fi
 jq -r 'if .isAll then "all \(.bodies|length) bodies, \(.lasts|length) last lines, \([.accounts[]|.host]|join(" "))" else "then \(keys|join(" "))" end' "$out/live" > "$out/lines" 2>/dev/null
@@ -55,6 +61,9 @@ check "there are no files" codes '^file 404'
 check "nonsense is refused" codes '^junk 400'
 check "words for a chat that is gone are refused" codes '^gone 404'
 check "an answer to a question that is not asked any more is refused" codes '^late 409'
+check "a question with several answers comes with its boxes" boxes '"on":false.*Umbrella|Umbrella.*"on":false'
+check "words for a chat that asks are refused" codes '^meanwhile 409'
+check "boxes and words of one's own answer it" packed 'packed: Umbrella, a good book\.'
 check "a pin comes, and another one goes, without touching the rest" pins '^\["b"\]$'
 check "who only holds a place loses it" places '^then 200'
 check "it listens on this computer alone" listen "127\.0\.0\.1:$port" "\*:$port"
@@ -79,6 +88,7 @@ if [ ${#devices[@]} -gt 0 ]; then
   first() {
     go "$a" talk1 "list;open=s:$(s 5);wait=1.5;draft=Is the camera on?;send;until=answered;wait=1;dump;open=s:$(s 4);wait=1;dump"
     go "$a" ask1 "open=s:$(s 6);until=ask;choose=Everything;until=here=done as you chose;dump"
+    go "$a" boxes1 "open=s:$(s 4);wait=1.5;draft=Ask me several things;send;until=ask;wait=.6;boxes=Umbrella,Map+a good book;until=here=packed;dump"
   }
   second() { go "$b" others "open=s:$(s 1);wait=2;dump;page=screen;wait=2.5;nav"; go "$b" lost "open=s:$(s 7);wait=2;note=before;list;until=offline;note=lost;wait=2.5;list;wait=12;note=back;list"; }
   if [ "$a" = "$b" ]; then { first; second; } & runs=$!; else first & runs=$!; second & runs="$runs $!"; fi
@@ -90,6 +100,7 @@ if [ ${#devices[@]} -gt 0 ]; then
   check "a message goes through the Mac into that chat, and its answer comes back" talk1 'oracle sent .*I am at this computer, in home'
   check "the same oracle in the other place heard nothing of it" talk1 'oracle sent .*Up 4 cm in one hour'
   check "a terminal's question becomes a card, and a choice answers it" ask1 'done as you chose'
+  check "a question with several answers becomes boxes, and they answer it" boxes1 'packed: Umbrella, Map, a good book\.'
   check "a transcript is read, with what other oracles wrote" others 'me sent .*I need yesterday'
   check "the terminal stands in the place of the messages" others 'page=screen'
   check "what was read on the device is read on the Mac" marks "$(s 5)"

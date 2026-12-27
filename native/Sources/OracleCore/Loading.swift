@@ -122,7 +122,7 @@ extension OracleStore {
   func menu(of s: String) async throws -> Ask? {
     guard let m = try await api.menu(s) else { return nil }
     let q = (m.question ?? []).map { Transcript.bare($0) }.joined(separator: "\n")
-    let options = m.options.map { AskOption(id: $0.n, label: Transcript.bare($0.label), sub: $0.sub.map { Transcript.bare($0) }, takesText: $0.text ?? false) }
+    let options = m.options.map { AskOption(id: $0.n, label: Transcript.bare($0.label), sub: $0.sub.map { Transcript.bare($0) }, takesText: $0.text ?? false, isOn: $0.on) }
     var a = Ask(id: "menu:\(s):" + People.sum((q + options.map { "\($0.id)\($0.label)" }.joined()).filter { !$0.isWhitespace }), kind: .menu(question: q, options: options), at: .now)
     a.session = s
     return a

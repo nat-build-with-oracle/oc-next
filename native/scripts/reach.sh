@@ -10,6 +10,8 @@ go list "open=$(s 1);wait=2.5"
 go send "open=$(s 4);wait=2;type=Is the camera on?;key=return;wait=.6;until=answered;wait=1;dump;open=$(s 5);wait=1;dump"
 go news "open=$(s 4);wait=2;type=Is the camera on?;key=return;wait=.3;open=$(s 5);wait=4;list"
 go ask "open=$(s 6);until=ask;wait=1;dump;key=2;wait=5;dump"
+go boxes "open=$(s 1);wait=2;type=Ask me several things;key=return;until=ask;wait=.6;tree=$out/boxes1.tree;list;type=And a torch;key=return;wait=1;note=queued;list;key=1;key=3;wait=.3;key=return;until=here=packed;until=here=I am at;wait=.5;dump"
+go own "open=$(s 4);wait=2;type=Ask me several things;key=return;until=ask;wait=.6;boxes=Boots+a good book;until=here=packed;dump"
 go find "wait=2;search=river attic;wait=1"
 go keys "open=$(s 1);wait=2;key=cmd+k;wait=.4;type=river attic;wait=.4;key=return;wait=1;note=found;nav;key=cmd+shift+i;wait=1.5;note=screen;nav;key=esc;wait=.4;note=back;nav"
 go place "wait=2;team=garden;wait=1"
@@ -46,6 +48,13 @@ check "the same oracle in the other place heard nothing of it" other 'sends a pi
 check "an answer that came meanwhile is news" news "ROW $(s 4) .* unread=true"
 check "a terminal's question becomes a card" ask 'ASK menu:.*What goes up first'
 check "and a key answers it" ask 'done as you chose'
+awk '/^NOTE queued/{on=1} on' "$out/boxes" > "$out/queued"
+check "a question with several answers is noticed, though herdr calls that pane done" boxes "ROW $(s 1) .*needsYou .*asks=1"
+check "its card has boxes, and a button that sends them" boxes1.tree 'asks you to pick one or more'
+check "words written meanwhile wait, and do not go into the question" queued "ROW $(s 1) .*queued=1"
+check "1, 3 and Return answer it" boxes 'packed: Umbrella, Map\.'
+check "and then those words go out" boxes 'me sent .*And a torch'
+check "words of one's own go along with the boxes" own 'packed: Boots, a good book\.'
 check "search takes a name and a computer" find.tree 'Button "River, attic' 'Button "River, studio'
 check "Cmd-K, some letters and Return open a chat" keys "NAV chat=$(s 4) page=chat"
 check "Shift-Cmd-I shows its terminal, Esc brings the messages back" keys 'NAV chat=.* page=screen'

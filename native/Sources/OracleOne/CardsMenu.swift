@@ -15,17 +15,23 @@ struct CardsMenu: View {
   private func say(_ a: AskAnswer) { if nav.store.answer(ask, in: chat.id, a) != nil, place == .chat { nav.focus.take() } }
   /// some questions are a whole plan: nobody agrees to one by its first lines
   private var isShut: Bool { !AskGate.shared.mayAllow(ask) }
+  private var gate: AskGate { .shared }
+  private var isSeveral: Bool { !ask.boxes.isEmpty }
 
   var body: some View {
-    CardsShell(title: L("\(Say.asker(ask, chat, called: Here.name(chat))) ให้คุณเลือก", "\(Say.asker(ask, chat, called: Here.name(chat))) asks you to pick"), symbol: "list.number", ask: ask, chat: chat, nav: nav, place: place) {
+    CardsShell(title: isSeveral ? L("\(Say.asker(ask, chat, called: Here.name(chat))) ให้คุณเลือก ได้หลายข้อ", "\(Say.asker(ask, chat, called: Here.name(chat))) asks you to pick one or more") : L("\(Say.asker(ask, chat, called: Here.name(chat))) ให้คุณเลือก", "\(Say.asker(ask, chat, called: Here.name(chat))) asks you to pick"), symbol: "list.number", ask: ask, chat: chat, nav: nav, place: place) {
       text
-      VStack(spacing: 6) { ForEach(options) { o in if writing == o.id { field(o) } else { row(o) } } }.disabled(off || isShut)
+      VStack(spacing: 6) { ForEach(options) { o in if isSeveral { box(o) } else if writing == o.id { field(o) } else { row(o) } } }.disabled(off || isShut)
       HStack(spacing: 8) {
         if isShut { Txt(L("อ่านคำถามให้หมดก่อน แล้วจึงเลือกได้", "Read all of the question, then you can choose"), .small, T.text2) }
-        else if hasKeys, let last = options.last(where: { !$0.takesText && $0.id < 10 })?.id, last > 1 { Txt(L("คลิก หรือกด 1 ถึง \(last)", "Click, or press 1 to \(last)"), .small, T.text3) }
+        else if hasKeys, let last = options.last(where: { !$0.takesText && $0.id < 10 })?.id, last > 1 { Txt(isSeveral ? L("คลิก หรือกด 1 ถึง \(last) แล้ว ↩", "Click, or press 1 to \(last), then ↩") : L("คลิก หรือกด 1 ถึง \(last)", "Click, or press 1 to \(last)"), .small, T.text3) }
         Spacer(minLength: 0)
         Button(L("ไม่เลือก", "Cancel")) { say(.cancel) }.buttonStyle(Pill(kind: .quiet, height: small ? 24 : 28)).disabled(off)
           .help(L("ปิดคำถามนี้ \(Here.name(chat)) จะหยุดรอ", "Close this question. \(Here.name(chat)) stops waiting."))
+        if isSeveral {
+          let all = gate.several(ask), n = gate.ticked(ask).count
+          Button(n == 0 ? L("ส่งคำตอบ", "Send") : L("ส่ง \(n) ข้อ", "Send \(n)")) { if let all { say(all) } }.buttonStyle(Pill(kind: .tint(.of(Here.face(chat))), height: small ? 24 : 28)).disabled(off || isShut || all == nil)
+        }
       }
     }
   }
@@ -40,6 +46,21 @@ struct CardsMenu: View {
     Button { if o.takesText { words = ""; writing = o.id } else { say(.choose(o.id, text: nil)) } } label: { CardsChoice(option: o, small: small, key: hasKeys && !o.takesText && o.id < 10) }
       .buttonStyle(CardsChoiceStyle()).accessibilityLabel("\(o.id). \(o.label)")
       .help(o.takesText ? L("เปิดช่องให้พิมพ์", "Opens a field to type in") : L("ตอบข้อนี้", "Answer with this") + (hasKeys && o.id < 10 ? " (\(o.id))" : ""))
+  }
+  /// one of several: a click ticks it, and nothing is sent before the button. The one for words opens a field under it
+  private func box(_ o: AskOption) -> some View {
+    let on = gate.ticked(ask).contains(o.id)
+    return VStack(alignment: .leading, spacing: 0) {
+      Button { gate.tick(o.id, ask) } label: { CardsChoice(option: o, small: small, key: false, on: on) }.buttonStyle(CardsChoiceStyle())
+        .accessibilityLabel(o.label).accessibilityValue(on ? L("เลือกอยู่", "ticked") : L("ยังไม่เลือก", "not ticked")).help(on ? L("เอาออก", "Take it out") : L("เลือกข้อนี้ด้วย", "Pick this one, too"))
+      if o.takesText, on {
+        SheetField(height: small ? 30 : 36) {
+          KeyField(L("พิมพ์คำตอบ", "Type your answer"), text: Binding(get: { gate.own[ask.id] ?? "" }, set: { gate.own[ask.id] = $0 }), size: small ? 13 : 14, color: T.text, hint: T.text3) { k in
+            switch k { case .take: if let all = gate.several(ask) { say(all) }; return true; case .escape: gate.tick(o.id, ask); if place == .chat { nav.focus.take() }; return true; default: return false }
+          }
+        }.padding(.top, 6)
+      }
+    }
   }
   private func field(_ o: AskOption) -> some View {
     VStack(alignment: .leading, spacing: 8) {
@@ -62,9 +83,12 @@ struct CardsMenu: View {
 
 private struct CardsChoice: View {
   let option: AskOption, small: Bool, key: Bool
+  /// a box, and whether it is ticked
+  var on: Bool?
   var body: some View {
     HStack(spacing: 10) {
-      Text("\(option.id)").font(.system(size: 12, weight: .semibold)).monospacedDigit().foregroundStyle(T.text2).frame(width: 24, height: 24).background(T.ink(0.08), in: .rect(cornerRadius: 6, style: .continuous))
+      if let on { Image(systemName: on ? "checkmark.square.fill" : "square").font(.system(size: 17, weight: .medium)).foregroundStyle(on ? T.accent : T.text2).frame(width: 24, height: 24) }
+      else { Text("\(option.id)").font(.system(size: 12, weight: .semibold)).monospacedDigit().foregroundStyle(T.text2).frame(width: 24, height: 24).background(T.ink(0.08), in: .rect(cornerRadius: 6, style: .continuous)) }
       VStack(alignment: .leading, spacing: 0) {
         Txt(option.label, Role(small ? 13 : 14, .medium, line: 19, thai: 22), T.text).fixedSize(horizontal: false, vertical: true)
         if let s = option.sub, !s.isEmpty { Txt(s, small ? .small : .body, T.text2).fixedSize(horizontal: false, vertical: true) }
