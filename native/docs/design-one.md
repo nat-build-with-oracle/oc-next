@@ -97,7 +97,8 @@ Not there yet: files to another computer, topics, groups and tasks (they belong 
 
 An iPad has no ssh, and should not have the keys to every computer. The Mac is at every place already, so the iPad asks the Mac: Oracle One has a
 **door** (`Sources/OracleCore/Door`), and the app on the iPad comes in through it (`FarReach`, the same protocol as `Reach`). Nothing else has to
-run on any computer. While the Mac or its Oracle One is off, the iPad has nobody to ask and says so.
+run on any computer. While the Mac has nobody at the door, the iPad says which of three things it is: Oracle One is not open there (Tailscale answers
+502 in its place), Tailscale is off on this iPad, or the Mac does not answer at all.
 
 ```
 iPad ── https, Tailscale ── Mac: Oracle One ── ssh ── every computer
@@ -119,10 +120,12 @@ loses it after ten seconds.
 | `POST /one/say`, `/choose`, `/allow`, `/esc`, `/wake`, `/sleep` | what a tap or Return does. A choice names the question it is for: another one that stands there by then is not answered |
 | `POST /one/done` | what was read, pinned or written on the device |
 
-What was read, what is pinned and whom one talked with last is the same on both: read it on the iPad, and it is read on the Mac.
+What was read, what is pinned and whom one talked with last is the same on both: read it on the iPad, and it is read on the Mac. Before iOS puts
+the app to sleep it hangs up: a line that stays open for nobody would have the Mac look around once a second all night.
 
 **The look** (`ios/One`) is that of the Mac for a finger: 340 points of list, rows of 44 and more, the details beside the chat from 1100 points on. Whom one
 can talk to and to whom a message goes are the Mac's own files (`Souls`, `Spots`, `SendTo`), and how a chat looks are the parts of
-Oracle Maus (`ios/Maus`), not copies of them. The megaphone at the text field does what ⌘J does; with a keyboard ⌘J and ⌘L work as on the Mac.
+Oracle Maus (`ios/Maus`), not copies of them. The megaphone at the text field does what ⌘J does; with a keyboard ⌘J and ⌘L work as on the Mac. In a window of its own (iPadOS 26) the name of the
+oracle stays at the top down to 375 points: first the switch between chat and terminal becomes one button, then a line of the menu.
 
 `scripts/far.sh` proves the door on made-up computers, and with a simulator's name the app behind it.

@@ -16,12 +16,13 @@ struct TreeOracle: View {
       HStack(spacing: 12) {
         FaceView(Here.face(soul), size: 32).opacity(n.rows.allSatisfy { $0.body.pane.isEmpty } ? 0.5 : 1)
         Txt(soul.name, Role(17, .medium, line: 22, thai: 26), T.text).lineLimit(1).layoutPriority(1)
-        Spacer(minLength: 4)
+        // (a spacer would take half of the room that is left, and the place would be cut)
         if let alone {
-          ViewThatFits(in: .horizontal) { Txt([n.spots[0].name, n.spots[0].session].filter { !$0.isEmpty }.joined(separator: "  "), .preview, T.text2).lineLimit(1).fixedSize(); Txt(n.spots[0].name, .preview, T.text2).lineLimit(1) }
+          ViewThatFits(in: .horizontal) { Txt([n.spots[0].name, n.spots[0].session].filter { !$0.isEmpty }.joined(separator: "  "), .preview, T.text2).lineLimit(1).fixedSize(); Txt(n.spots[0].name, .preview, T.text2).lineLimit(1) }.frame(maxWidth: .infinity, alignment: .trailing)
           StateMark(row: alone)
         }
         else {
+          Spacer(minLength: 4)
           if !n.isOpen { if let r = n.pressing { StateMark(row: r) }; Txt(soul.hosts.count > 2 ? L("\(soul.hosts.count) เครื่อง", "\(soul.hosts.count) computers") : soul.hosts.joined(separator: " · "), .preview, T.text2).lineLimit(1) }
           Chevron(open: n.isOpen)
         }

@@ -21,7 +21,7 @@ struct ChatView: View {
     .onGeometryChange(for: CGSize.self) { $0.size } action: { size = $0 }
     .sheet(item: $picks) { m in SelectSheet(message: m) { picks = nil } }
     .navigationTitle(chat?.name ?? "").navigationBarTitleDisplayMode(.inline)
-    .toolbar { if let chat { ChatTools(nav: nav, chat: chat, isNarrow: size.width < 560) }; OthersWait(nav: nav, id: id) }
+    .toolbar { if let chat { ChatTools(nav: nav, chat: chat, isNarrow: size.width < (nav.isSplit && !nav.listHidden ? 560 : 720), isTight: size.width < 450 && UIDevice.current.userInterfaceIdiom == .pad) }; OthersWait(nav: nav, id: id) }
     // a chat opened before its last line was known is read once the line is there
     .onChange(of: chat?.last?.id) { if nav.store.open == id, nav.store.isFront { nav.store.markRead(id) } }
   }

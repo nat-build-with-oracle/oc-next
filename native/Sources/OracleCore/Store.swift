@@ -109,6 +109,7 @@ import Observation
   @ObservationIgnored var readsLasts = false
   /// they are written down in a moment (`take`)
   @ObservationIgnored var keepsLasts = false
+  @ObservationIgnored public private(set) var isResting = false
   @ObservationIgnored var readsAgain = false
   @ObservationIgnored private var loop: [Task<Void, Never>] = []
   @ObservationIgnored private var rebuilding = false
@@ -200,6 +201,7 @@ import Observation
   // ── running ──
   public func start() {
     guard loop.isEmpty else { return }
+    isResting = false
     loop.append(Task { [weak self] in
       var wait = 0.5
       while !Task.isCancelled {
@@ -211,7 +213,8 @@ import Observation
           self.lostLine("")
         } catch { if Task.isCancelled { return }; self.lostLine(error.localizedDescription) }
         try? await Task.sleep(for: .seconds(wait))
-        wait = min(wait * 2, 15)
+        // on an iPad somebody looks at it, and is waiting for the Mac
+        wait = min(wait * 2, readsRows ? 4 : 15)
       }
     })
     // panes are followed by reading; and once a minute everything is asked again, in case an event was lost
@@ -232,6 +235,8 @@ import Observation
   public func end() { stop(); isMade = false; (onNeed, onAnswer, onAskGone, onRead, onAsks, onSent) = (nil, nil, nil, nil, nil, nil) }
   private func lostLine(_ why: String) { connection = .offline(why); for c in conversations.values { c.missed = true } }
   var isRunning: Bool { !loop.isEmpty }
+  /// nobody looks: the line is closed, and nothing says so on the screen. `comeBack` opens it again
+  public func rest() { let was = connection; stop(); connection = was; isResting = true }
   /// try the connection now instead of at the end of the wait
   public func reconnect() { stop(); connection = .connecting; api.renew(); start() }
   /// the app was away (a phone suspends it, and its line is dead without saying so): a new line, and what was missed.

@@ -20,6 +20,8 @@ public struct PurrError: Error, Equatable, Sendable, LocalizedError {
   public static let another = PurrError(status: 0, message: "another question")
   /// what `message` says when purrbot wants this device to be paired (again)
   public static let unpaired = "not paired"
+  /// and what it says when a person can do something about it (FarReach): the app is not open on the Mac, or Tailscale is off on this device
+  public static let shut = "not open", noTailnet = "Tailscale is off"
 }
 
 /// everything the apps ask of purrbot. HTTPPurr is the real one; DemoPurr answers from made-up data.

@@ -139,7 +139,8 @@ scripts/real-ios.sh maus "iPhone 18 Pro"                             # against a
 A scene shows a state; `tap` uses the app as a hand does, and says for each step whether it found its target, whether it was
 covered, and what Apple's accessibility check finds (`audit`). The words of all its steps are at the top of `ios/Walk/Taps.swift`.
 It opens the app with the arguments that follow (no spaces inside one of them), upright; the Duo stays folded as it was, so say
-`fold=0` or `fold=180` first when it matters. `see` takes a picture of the lit display.
+`fold=0` or `fold=180` first when it matters. `see` takes a picture of the lit display. `window=700x800` pulls the window of the app to
+about that size, on an iPad with windows (iPadOS 26); iPadOS keeps the size for the next start, so end with one as large as the screen.
 
 With `--scene` or `--do` an app never notifies and never asks whether it may. To see that, open it with `--server ADDRESS` alone
 (a test purrbot: `scripts/real/run.ts`; the bots of its team answer as they are, the oracle of a folder needs
