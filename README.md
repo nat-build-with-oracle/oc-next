@@ -14,8 +14,8 @@ them and pass on what you say.
 
 The pictures show made-up chats.
 
-**Oracle One** is the fourth, for the Mac: when the same oracle runs on several computers, accounts and
-herdr sessions, you see every one of them, and always which one you are talking to. How it works:
+**Oracle One** is the fourth, for the Mac, the iPad and the iPhone: when the same oracle runs on several computers, accounts
+and herdr sessions, you see every one of them, and always which one you are talking to. It needs no purrbot. How it works:
 [native/docs/design-one.md](native/docs/design-one.md).
 
 ![Oracle One: every oracle with the computers it is on, the chat, and its terminal beside it](docs/pictures/one.jpg)
@@ -72,6 +72,11 @@ Then open the app and scan the code (or paste the link under it). The link is th
 yourself. `bun bin/purrbot.ts pair --new` makes a new one; every device that was paired with the old one has to pair again. A
 device that is signed in to Tailscale with your own account needs no code, so when you lose one, remove it from your Tailscale
 network as well.
+
+Oracle One (scheme `OracleOne`) comes in another way: open Oracle One on your Mac, Settings > iPad, turn it on, and scan the code it
+shows. It reaches every computer your Mac reaches, and works while Oracle One is open there.
+
+![Oracle One on an iPad: a tree of oracles and the computers they are on, a chat, and beside it its terminal](docs/pictures/one-ipad.jpg)
 
 An iPhone puts an app to sleep about half a minute after you leave it, and purrbot has no way to wake it. So notifications
 come only until then; what was missed is there when you open the app again. For the same reason a message that waits in line

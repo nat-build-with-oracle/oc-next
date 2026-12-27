@@ -15,7 +15,9 @@ import Observation
   /// devices that listen right now
   public private(set) var guests = 0
   public private(set) var key = ""
-  public nonisolated let port: UInt16
+  /// where it listens on this computer, and the port of https before it. Two numbers: once Tailscale holds one, macOS gives it to nobody else,
+  /// also not on 127.0.0.1
+  public nonisolated let port: UInt16, outside: UInt16
   /// how the person has the app here
   @ObservationIgnored public var hello: () -> DoorHello = { DoorHello(app: "one", machine: "") }
 
@@ -27,8 +29,8 @@ import Observation
   @ObservationIgnored private var awake: NSObjectProtocol?
   private struct Kept: Codable { var key: String; var isOn: Bool }
 
-  public init(store: OracleStore, reach: Reach, port: UInt16 = 4749) {
-    (self.store, self.reach, self.port) = (store, reach, port)
+  public init(store: OracleStore, reach: Reach, port: UInt16 = 4750, outside: UInt16 = 4749) {
+    (self.store, self.reach, self.port, self.outside) = (store, reach, port, outside)
     file = store.files.folder.appending(path: "door.json")
     if let k = try? JSONDecoder().decode(Kept.self, from: Data(contentsOf: file)) { key = k.key; if k.isOn { open() } }
   }

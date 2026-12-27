@@ -57,7 +57,7 @@ import SwiftUI
       store = s
       let asked = args.firstIndex(of: "--door").flatMap { $0 + 1 < args.count ? UInt16(args[$0 + 1]) : nil }
       if asked != nil { try? Data(#"{"key":"stage","isOn":true}"#.utf8).write(to: f.folder.appending(path: "door.json")) }
-      door = asked.map { Door(store: s, reach: r, port: $0) } ?? (isMadeUp || isStage ? nil : Door(store: s, reach: r))
+      door = asked.map { Door(store: s, reach: r, port: $0, outside: $0) } ?? (isMadeUp || isStage ? nil : Door(store: s, reach: r))
     } else if isMadeUp {
       (reach, door) = (nil, nil)
       let d = DemoPurr(Stage.options(scene))

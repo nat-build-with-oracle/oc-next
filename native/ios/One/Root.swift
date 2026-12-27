@@ -8,6 +8,8 @@ struct Root: View {
   @State private var isTight = false
   /// the details stand beside the chat wherever there is room for them, as on the Mac, until somebody closes them
   @AppStorage("panel") private var wants = true
+  /// the app itself opens or closes them now, because the window has got another width: that is nobody's wish
+  @State private var turns = false
   var body: some View {
     Shell(nav: nav, sideWidth: isTight ? 300 : 340) { ListView(nav: nav) } main: { id in ChatView(nav: nav, id: id) } empty: { ChatNone(nav: nav) } beside: { p in
       NavigationStack { PanelView(nav: nav, panel: p) }.environment(\.closes, Closer(nav: nav, layer: nil))
@@ -19,8 +21,14 @@ struct Root: View {
     .tint(T.accent)
     // the terminal stands in the place of the messages, and the search is in the list
     .onAppear { nav.ownPages = [.screen]; nav.ownsPalette = true }
-    .onChange(of: nav.panelIsLayer) { if !Boot.shared.isStage { nav.panel = !nav.panelIsLayer && wants ? .details : nil } }
-    .onChange(of: nav.panel) { if !nav.panelIsLayer, nav.panel != .needs, !Boot.shared.isStage { wants = nav.panel != nil } }
+    .onGeometryChange(for: Bool.self) { $0.size.width >= 1100 } action: { room in
+      // (a picture shows what its script says)
+      guard !Boot.shared.isStage else { return }
+      turns = true
+      // once the shell knows whether they are a column or a sheet
+      Task { nav.panel = room && wants ? .details : nil; try? await Task.sleep(for: .seconds(0.3)); turns = false }
+    }
+    .onChange(of: nav.panel) { if !turns, !nav.panelIsLayer, nav.panel != .needs, !Boot.shared.isStage { wants = nav.panel != nil } }
     // somebody one looked at stands in the list of lately, too
     .onChange(of: nav.chat, initial: true) { if let b = Here.board.body(nav.chat), let s = Here.board.soul(of: nav.chat), Talked.time(b, nav.current, in: s) == 0 { Talked.touch(b) } }
   }

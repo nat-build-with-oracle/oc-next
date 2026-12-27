@@ -1,4 +1,4 @@
-# The three looks on iPhone, iPad and iPhone Duo
+# The looks on iPhone, iPad and iPhone Duo
 
 The same core and the same kit as on the Mac ([kit.md](kit.md): the store, conversations, `Nav`, `Say`, forms, palette), with
 a touch layer in `Sources/OracleKit/Touch`. A look is one folder: `ios/Maus`, `ios/Grok`, `ios/Open`. One app for all
@@ -7,6 +7,10 @@ needs nothing).
 
 purrbot stays on the computer. The app is another thin client: it is paired once with a code, then talks to purrbot over your
 own network. Nothing runs on the phone.
+
+The fourth, `ios/One`, talks to the Oracle One of a Mac and not to a purrbot ([design-one.md](design-one.md)): `Boot.begin("one", places: true)`, and
+`Boot.shared.reach` is every place at once. It shares the parts of a chat with `ios/Maus` and the lists behind it with `Sources/OracleOne`; both are
+named file by file in `ios/project.yml`, so a new one there needs a line and `xcodegen`.
 
 ## What the touch layer does, so that a look does not
 

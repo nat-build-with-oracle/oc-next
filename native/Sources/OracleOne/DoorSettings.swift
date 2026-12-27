@@ -11,7 +11,7 @@ struct DoorSettings: View {
   @State private var busy = false
   @State private var copied = false
   @State private var asks = false
-  private var link: String? { name.map { "https://\($0):\(door.port)/?pair=\(door.key)" } }
+  private var link: String? { name.map { "https://\($0):\(door.outside)/?pair=\(door.key)" } }
   var body: some View {
     VStack(alignment: .leading, spacing: 14) {
       DetailsRows([0], ground: T.card) { _, _ in
@@ -54,11 +54,11 @@ struct DoorSettings: View {
     busy = true
     Task {
       await find()
-      if name != nil { do { try await Tailnet.serve(door.port); door.open() } catch { why = error.localizedDescription } }
+      if name != nil { do { door.open(); try await Tailnet.serve(door.outside, to: door.port) } catch { why = error.localizedDescription } }
       busy = false
     }
   }
-  private func close() { door.close(); Task { await Tailnet.stop(door.port) } }
+  private func close() { door.close(); Task { await Tailnet.stop(door.outside) } }
   private func step(_ n: Int, _ s: String) -> some View {
     HStack(alignment: .firstTextBaseline, spacing: 8) { Txt("\(n)", .body.weight(.semibold), T.accentText); Txt(s, .body, T.text).fixedSize(horizontal: false, vertical: true) }
   }
@@ -66,13 +66,14 @@ struct DoorSettings: View {
     let words: String
     init(_ words: String) { self.words = words }
     var body: some View {
-      if let i = image { Image(nsImage: i).resizable().interpolation(.none).scaledToFit() }
+      if let i = image { Image(nsImage: i).resizable().interpolation(.high).scaledToFit() }
     }
     private var image: NSImage? {
       let f = CIFilter.qrCodeGenerator()
       f.message = Data(words.utf8)
       f.correctionLevel = "M"
-      guard let out = f.outputImage, let c = CIContext().createCGImage(out, from: out.extent) else { return nil }
+      // each square of it many points large: enlarged on the screen its edges would be soft
+      guard let out = f.outputImage?.transformed(by: CGAffineTransform(scaleX: 16, y: 16)), let c = CIContext().createCGImage(out, from: out.extent) else { return nil }
       return NSImage(cgImage: c, size: out.extent.size)
     }
   }

@@ -206,12 +206,21 @@ import OracleCore
   /// the line above the text field. What purrbot said itself is shown as it said it
   public static func problem(_ s: String) -> String {
     switch s {
+    // Oracle One: the line to one of many computers broke, or to the Mac that goes there. Nobody knows whether the words arrived
+    case "no connection" where Boot.shared?.reach != nil: return L("ต่อเครื่องนั้นไม่ติด ข้อความอาจไปไม่ถึง ดูในแชทก่อนส่งซ้ำ", "No connection to that computer. The message may not have arrived: look before you send it again.")
+    case PurrError.unpaired where Boot.shared?.reach != nil: return L("Mac ไม่รู้จักเครื่องนี้แล้ว สแกน QR ใหม่จาก Oracle One บน Mac", "The Mac does not know this device any more. Scan the code of Oracle One on the Mac again.")
+    case "it is not there any more": return L("แชทนี้ไม่อยู่แล้ว", "This chat is not there any more.")
+    case "it is not in that pane any more": return L("pane นี้เปลี่ยนไปเป็นเซสชันอื่นแล้ว ยังไม่ได้ส่งอะไร", "Another session runs in that pane by now. Nothing was sent.")
+    case "it sleeps": return L("มันหลับอยู่", "It sleeps.")
+    case "needs a purrbot there": return L("ปลุกหรือให้หลับได้เมื่อมี purrbot บนเครื่องนั้น", "Only a purrbot on that computer can wake it, or let it sleep.")
+    case "too long to read while it sleeps": return L("แชทนี้ยาวเกินไปที่จะอ่านตอนหลับ", "This chat is too long to read while it sleeps.")
+    case "no transcript": return L("ยังไม่มีบทสนทนาในแชทนี้", "There is no transcript of this chat yet.")
     case "no connection": return L("ต่อ purrbot ไม่ติด กำลังลองใหม่ให้เอง", "No connection to purrbot. It keeps trying by itself.")
     case PurrError.unpaired: return L("purrbot ไม่รู้จักเครื่องนี้ สั่ง purrbot pair บนคอมที่มันทำงานอยู่ แล้วจับคู่ใหม่", "purrbot does not know this device. Run purrbot pair on its computer and pair again.")
     case PurrError.unreadable.message: return L("อ่านไฟล์นั้นไม่ได้ ลองเลือกใหม่", "That file could not be read. Try choosing it again.")
     case PurrError.tooMany.message: return L("ข้อความหนึ่งแนบได้ไม่เกิน 10 ไฟล์ ที่เหลือส่งในข้อความถัดไป", "One message takes up to 10 files. Send the rest with the next one.")
     case PurrError.tooLarge.message: return L("ไฟล์นั้นใหญ่เกินไป purrbot รับได้ไม่เกิน 20 MB", "That file is too large. purrbot takes up to 20 MB.")
-    case PurrError.late.message: return L("ตอบไปแล้ว หรือรอนานเกินไป คำตอบนี้ไม่มีผลอะไร", "It was answered already, or it waited too long. This answer changed nothing.")
+    case PurrError.late.message, "it does not ask any more": return L("ตอบไปแล้ว หรือรอนานเกินไป คำตอบนี้ไม่มีผลอะไร", "It was answered already, or it waited too long. This answer changed nothing.")
     case PurrError.another.message: return L("จอถามเรื่องอื่นแล้ว คำตอบนี้ยังไม่ได้ส่ง อ่านคำถามใหม่ก่อน", "It asks something else by now. Your answer was not sent. Read the new question first.")
     case "no folder": return L("ยังไม่รู้ว่า oracle นี้อยู่โฟลเดอร์ไหน", "The folder of this oracle is not known")
     case "not in a team": return L("มอบงานได้เฉพาะ oracle ที่อยู่ในทีม", "Only an oracle in a team can take a task")

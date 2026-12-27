@@ -9,8 +9,14 @@ struct ChatTools: ToolbarContent {
   var body: some ToolbarContent {
     let b = Here.board.body(chat.id), soul = Here.board.soul(of: chat.id), hasPane = b?.pane.isEmpty == false
     ToolbarItem(placement: .principal) { ChatTitle(nav: nav, chat: chat, b: b, soul: soul) }
+    if hasPane, !isNarrow {
+      ToolbarItem(placement: .topBarTrailing) {
+        Picker(L("แชทหรือหน้าจอเทอร์มินัล", "Chat or terminal"), selection: Binding(get: { nav.page == .screen }, set: { nav.page = $0 ? .screen : .chat })) { Text(L("แชท", "Chat")).tag(false); Text(L("หน้าจอ", "Screen")).tag(true) }.pickerStyle(.segmented).frame(width: 150)
+      }
+      ToolbarSpacer(.fixed, placement: .topBarTrailing)
+    }
     ToolbarItemGroup(placement: .topBarTrailing) {
-      if hasPane { Button(nav.page == .screen ? L("ดูข้อความ", "Show the messages") : L("ดูหน้าจอเทอร์มินัล", "Show the terminal"), systemImage: nav.page == .screen ? "bubble.left.and.text.bubble.right" : "terminal") { nav.page = nav.page == .screen ? .chat : .screen }.tint(T.text) }
+      if hasPane, isNarrow { Button(nav.page == .screen ? L("ดูข้อความ", "Show the messages") : L("ดูหน้าจอเทอร์มินัล", "Show the terminal"), systemImage: nav.page == .screen ? "bubble.left.and.text.bubble.right" : "terminal") { nav.page = nav.page == .screen ? .chat : .screen }.tint(T.text) }
       if !isNarrow { Button(L("รายละเอียด", "Details"), systemImage: "sidebar.right") { nav.toggle(.details) }.tint(T.text).mark(.details) }
       Menu {
         Button(L("ค้นในแชทนี้", "Find in this chat"), systemImage: "magnifyingglass") { nav.page = .chat; nav.find = nav.find ?? "" }

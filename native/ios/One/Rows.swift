@@ -57,7 +57,7 @@ struct SoulLine: View {
     Button { nav.open(soul) } label: {
       HStack(spacing: 12) {
         OraclePicture(face: Here.face(soul), size: 32, needs: here.contains { $0.status == "blocked" }, works: here.contains { $0.status == "working" }, asleep: here.allSatisfy { $0.pane.isEmpty }, ground: on ? T.raised : T.side).frame(width: 44)
-        Txt(soul.name, .body, T.text).lineLimit(1)
+        Txt(soul.name, .body, T.text).lineLimit(1).layoutPriority(1)
         Spacer(minLength: 4)
         ViewThatFits(in: .horizontal) { Txt(place, .preview, T.text2).lineLimit(1).fixedSize(); Txt("\(hosts.count)", .preview, T.text2).fixedSize() }
         if many { Chevron(open: false) }

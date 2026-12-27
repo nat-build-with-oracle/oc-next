@@ -6,7 +6,7 @@ import SwiftUI
 /// message goes are the same files as on the Mac (Sources/OracleOne); how a chat looks is Oracle Maus' (ios/Maus)
 @main struct OracleOneApp: App {
   @UIApplicationDelegateAdaptor(KitDelegate.self) private var delegate
-  init() { Boot.begin("one", places: true) }
+  init() { Boot.begin("one", places: true); Notifier.shared.place = { Here.spot($0) } }
   var body: some Scene {
     WindowGroup {
       Doorway(.one) { Root(nav: $0) }

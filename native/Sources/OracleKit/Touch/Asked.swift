@@ -56,7 +56,7 @@ public struct AskReader: View {
   private var title: String { if case .approval(let tool, _, _, _) = ask.kind { return Say.askTitle(tool, Say.asker(ask, chat, called: chat.kind == .topic ? chat.about : nil)) }; return "" }
   private func ground(_ k: AskPart.Kind) -> Color { switch k { case .before, .removed: style.before; case .after, .content: style.after; default: style.code } }
   @ViewBuilder private var answers: some View {
-    if isOff { Txt(L("ต่อ purrbot ไม่ได้ ตอบได้เมื่อกลับมาออนไลน์", "Not connected to purrbot. Answer when it is back."), Role(13, line: 18, thai: 21), style.second) }
+    if isOff { Txt(L("ต่อไม่ติด ตอบได้เมื่อกลับมาออนไลน์", "Not connected. Answer when it is back."), Role(13, line: 18, thai: 21), style.second) }
     else if !may { Txt(L("เลื่อนอ่านจนจบ แล้วจึงอนุญาตได้", "Scroll to the end, then you can allow it"), Role(13, line: 18, thai: 21), style.second) }
     HStack(spacing: 10) {
       Button { denying = true } label: { Text(L("ไม่อนุญาต", "Deny")).foregroundStyle(style.danger).frame(maxWidth: .infinity, minHeight: 34) }.buttonStyle(.glass).mark(.deny)

@@ -33,7 +33,8 @@ public enum Tailnet {
     guard s.BackendState == "Running", let n = s.`Self`?.DNSName, n.contains(".") else { throw PurrError(status: 0, message: "Tailscale is off") }
     return n.hasSuffix(".") ? String(n.dropLast()) : n
   }
-  public static func serve(_ port: UInt16) async throws { _ = try await run(["serve", "--bg", "--https=\(port)", "http://127.0.0.1:\(port)"], wait: 25) }
+  /// the same once more changes nothing
+  public static func serve(_ port: UInt16, to local: UInt16) async throws { _ = try await run(["serve", "--bg", "--https=\(port)", "http://127.0.0.1:\(local)"], wait: 25) }
   public static func stop(_ port: UInt16) async { _ = try? await run(["serve", "--https=\(port)", "off"]) }
 }
 #endif
