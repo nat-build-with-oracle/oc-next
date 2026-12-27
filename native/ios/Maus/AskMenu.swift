@@ -47,14 +47,14 @@ struct AskMenu: View {
     Button { if o.takesText { words = ""; writes = o.id } else { say(.choose(o.id, text: nil)) } } label: { face(o, on: nil) }
     // without a line it cannot be chosen, but still be read
     .buttonStyle(Press(shape: RoundedRectangle(cornerRadius: 24, style: .continuous), ground: T.ink(0.05), fades: false)).disabled(off)
-    .accessibilityElement(children: .ignore).accessibilityAddTraits(.isButton).accessibilityLabel(["\(o.id)", o.label, o.sub ?? ""].filter { !$0.isEmpty }.joined(separator: ", "))
+    .accessibilityElement(children: .ignore).accessibilityAddTraits(.isButton).accessibilityLabel(["\(o.id)", o.words, o.sub ?? ""].filter { !$0.isEmpty }.joined(separator: ", "))
   }
   /// a tap ticks it, and nothing is sent. The one for words opens a field under it
   private func box(_ o: AskOption) -> some View {
     let on = gate.ticked(ask).contains(o.id)
     return VStack(spacing: 8) {
       Button { gate.tick(o.id, ask) } label: { face(o, on: on) }.buttonStyle(Press(shape: RoundedRectangle(cornerRadius: 24, style: .continuous), ground: on ? tint.fill.opacity(0.14) : T.ink(0.05), fades: false)).disabled(off)
-        .accessibilityElement(children: .ignore).accessibilityAddTraits(on ? [.isButton, .isSelected] : .isButton).accessibilityLabel([o.label, o.sub ?? ""].filter { !$0.isEmpty }.joined(separator: ", "))
+        .accessibilityElement(children: .ignore).accessibilityAddTraits(on ? [.isButton, .isSelected] : .isButton).accessibilityLabel([o.words, o.sub ?? ""].filter { !$0.isEmpty }.joined(separator: ", "))
       if o.takesText, on {
         WordsField(L("พิมพ์คำตอบ", "Type your answer"), text: Binding(get: { gate.own[ask.id] ?? "" }, set: { gate.own[ask.id] = $0 }), lines: 1...5, takesFocus: true).padding(.horizontal, 16).padding(.vertical, 10).frame(minHeight: 44).background(T.ink(0.06), in: .rect(cornerRadius: 22, style: .continuous))
       }
@@ -63,10 +63,10 @@ struct AskMenu: View {
   /// on: a box, and whether it is ticked
   private func face(_ o: AskOption, on: Bool?) -> some View {
     HStack(spacing: 12) {
-      if let on { Image(systemName: on ? "checkmark.circle.fill" : "circle").font(.system(size: 24)).foregroundStyle(on ? tint.fill : T.text2).frame(width: 28, height: 28) }
+      if let on { Image(systemName: on ? "checkmark.circle.fill" : "circle").font(.system(size: 24)).foregroundStyle(on ? T.accent : T.text2).frame(width: 28, height: 28) }
       else { Text("\(o.id)").sign(15, .semibold).monospacedDigit().foregroundStyle(T.text).frame(minWidth: 28, minHeight: 28).background(T.ink(0.08), in: .circle) }
       VStack(alignment: .leading, spacing: 0) {
-        Txt(o.label, .body.weight(.medium), off ? T.text2 : T.text).whole()
+        Txt(o.words, .body.weight(.medium), off ? T.text2 : T.text).whole()
         if let s = o.sub, !s.isEmpty { Txt(s, .small, T.text2).whole() }
       }.multilineTextAlignment(.leading)
       Spacer(minLength: 0)
@@ -77,7 +77,7 @@ struct AskMenu: View {
     let clean = words.trimmingCharacters(in: .whitespacesAndNewlines)
     return HStack(alignment: .bottom, spacing: 4) {
       RoundButton("chevron.left", L("กลับไปที่ตัวเลือก", "Back to the choices")) { writes = nil }
-      WordsField(o.label, text: $words, lines: 1...5, takesFocus: true).padding(.horizontal, 16).padding(.vertical, 10).frame(minHeight: 44).background(T.ink(0.06), in: .rect(cornerRadius: 22, style: .continuous))
+      WordsField(o.words, text: $words, lines: 1...5, takesFocus: true).padding(.horizontal, 16).padding(.vertical, 10).frame(minHeight: 44).background(T.ink(0.06), in: .rect(cornerRadius: 22, style: .continuous))
       RoundButton("arrow.up", L("ส่งคำตอบ", "Send this answer"), size: 34, ground: clean.isEmpty ? T.ink(0.07) : tint.fill, ink: clean.isEmpty ? T.text2 : tint.onFill) { say(.choose(o.id, text: clean)) }.disabled(clean.isEmpty || off)
     }
   }

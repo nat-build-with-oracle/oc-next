@@ -42,6 +42,10 @@ public enum Asked {
   }
 }
 
+extension AskOption {
+  /// as a person reads it: a terminal's own words for "none of these" are English, wherever it stands
+  @MainActor public var words: String { takesText && label.lowercased().hasPrefix("type something") ? L("อย่างอื่น พิมพ์เอง", "Something else, in your own words") : label }
+}
 extension Ask {
   /// the choices, when several of them may be ticked
   public var boxes: [AskOption] { if case .menu(_, let o) = kind, o.contains(where: { $0.isOn != nil }) { return o }; return [] }

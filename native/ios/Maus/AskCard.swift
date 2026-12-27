@@ -45,7 +45,7 @@ private struct AskHead: View {
   private var title: String {
     switch ask.kind {
     case .approval(let tool, _, _, _): Say.askTitle(tool, who)
-    case .menu: L("\(who) ให้คุณเลือก", "\(who) asks you to pick")
+    case .menu: ask.boxes.isEmpty ? L("\(who) ให้คุณเลือก", "\(who) asks you to pick") : L("\(who) ให้คุณเลือก ได้หลายข้อ", "\(who) asks you to pick one or more")
     }
   }
   /// in a group, a topic or a task that is not the chat itself

@@ -44,7 +44,7 @@ struct CardsMenu: View {
   }
   private func row(_ o: AskOption) -> some View {
     Button { if o.takesText { words = ""; writing = o.id } else { say(.choose(o.id, text: nil)) } } label: { CardsChoice(option: o, small: small, key: hasKeys && !o.takesText && o.id < 10) }
-      .buttonStyle(CardsChoiceStyle()).accessibilityLabel("\(o.id). \(o.label)")
+      .buttonStyle(CardsChoiceStyle()).accessibilityLabel("\(o.id). \(o.words)")
       .help(o.takesText ? L("เปิดช่องให้พิมพ์", "Opens a field to type in") : L("ตอบข้อนี้", "Answer with this") + (hasKeys && o.id < 10 ? " (\(o.id))" : ""))
   }
   /// one of several: a click ticks it, and nothing is sent before the button. The one for words opens a field under it
@@ -52,7 +52,7 @@ struct CardsMenu: View {
     let on = gate.ticked(ask).contains(o.id)
     return VStack(alignment: .leading, spacing: 0) {
       Button { gate.tick(o.id, ask) } label: { CardsChoice(option: o, small: small, key: false, on: on) }.buttonStyle(CardsChoiceStyle())
-        .accessibilityLabel(o.label).accessibilityValue(on ? L("เลือกอยู่", "ticked") : L("ยังไม่เลือก", "not ticked")).help(on ? L("เอาออก", "Take it out") : L("เลือกข้อนี้ด้วย", "Pick this one, too"))
+        .accessibilityLabel(o.words).accessibilityValue(on ? L("เลือกอยู่", "ticked") : L("ยังไม่เลือก", "not ticked")).help(on ? L("เอาออก", "Take it out") : L("เลือกข้อนี้ด้วย", "Pick this one, too"))
       if o.takesText, on {
         SheetField(height: small ? 30 : 36) {
           KeyField(L("พิมพ์คำตอบ", "Type your answer"), text: Binding(get: { gate.own[ask.id] ?? "" }, set: { gate.own[ask.id] = $0 }), size: small ? 13 : 14, color: T.text, hint: T.text3) { k in
@@ -64,7 +64,7 @@ struct CardsMenu: View {
   }
   private func field(_ o: AskOption) -> some View {
     VStack(alignment: .leading, spacing: 8) {
-      Txt(o.label, Role(small ? 13 : 14, .medium, line: 19, thai: 22), T.text)
+      Txt(o.words, Role(small ? 13 : 14, .medium, line: 19, thai: 22), T.text)
       SheetField(height: small ? 30 : 36) {
         KeyField(L("พิมพ์คำตอบ", "Type your answer"), text: $words, size: small ? 13 : 14, color: T.text, hint: T.text3) { k in
           switch k { case .take: send(o); return true; case .escape: writing = nil; if place == .chat { nav.focus.take() }; return true; default: return false }
@@ -90,7 +90,7 @@ private struct CardsChoice: View {
       if let on { Image(systemName: on ? "checkmark.square.fill" : "square").font(.system(size: 17, weight: .medium)).foregroundStyle(on ? T.accent : T.text2).frame(width: 24, height: 24) }
       else { Text("\(option.id)").font(.system(size: 12, weight: .semibold)).monospacedDigit().foregroundStyle(T.text2).frame(width: 24, height: 24).background(T.ink(0.08), in: .rect(cornerRadius: 6, style: .continuous)) }
       VStack(alignment: .leading, spacing: 0) {
-        Txt(option.label, Role(small ? 13 : 14, .medium, line: 19, thai: 22), T.text).fixedSize(horizontal: false, vertical: true)
+        Txt(option.words, Role(small ? 13 : 14, .medium, line: 19, thai: 22), T.text).fixedSize(horizontal: false, vertical: true)
         if let s = option.sub, !s.isEmpty { Txt(s, small ? .small : .body, T.text2).fixedSize(horizontal: false, vertical: true) }
       }.multilineTextAlignment(.leading)
       Spacer(minLength: 0)
