@@ -18,7 +18,7 @@ The pictures show made-up chats.
 and herdr sessions, you see every one of them, and always which one you are talking to. It needs no purrbot. How it works:
 [native/docs/design-one.md](native/docs/design-one.md).
 
-![Oracle One: every oracle with the computers it is on, the chat, and its terminal beside it](docs/pictures/one.jpg)
+![Oracle One: every oracle with the computers it is on, a chat with its terminal beside it, and one message about to go to four chats](docs/pictures/one.jpg)
 
 ## Try it
 

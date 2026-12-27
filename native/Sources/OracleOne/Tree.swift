@@ -52,15 +52,16 @@ private struct TreeHead: View {
     HStack(spacing: 10) {
       FaceView(Here.face(soul), size: 26).opacity(rows.allSatisfy { $0.body.pane.isEmpty } ? 0.5 : 1)
       Txt(soul.name, Role(14.5, .medium, line: 20, thai: 22), T.text).lineLimit(1).layoutPriority(1)
-      Spacer(minLength: 4)
       if rows.count > 1 {
+        Spacer(minLength: 4)
         if !node.isOpen {
           if let r = node.pressing { StateMark(row: r) }
           Txt(places, .body, T.text2).lineLimit(1).fixedSize()
         }
         Chevron(open: node.isOpen)
       } else if let r = rows.first {
-        Txt(alone(r), .body, T.text2).lineLimit(1)
+        // (a spacer would take half of the room that is left, and the place would be cut)
+        ViewThatFits(in: .horizontal) { Txt(alone(r), .body, T.text2).fixedSize(); Txt(node.spots[0].name, .body, T.text2).lineLimit(1) }.frame(maxWidth: .infinity, alignment: .trailing)
         StateMark(row: r)
       }
     }.padding(.leading, 10).padding(.trailing, 8).frame(maxWidth: .infinity, minHeight: 38, alignment: .leading)

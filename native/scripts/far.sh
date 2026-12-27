@@ -73,17 +73,19 @@ check "and are answered" answer 'I am at kim@attic\.example, in river'
 # ── the app ──
 if [ ${#devices[@]} -gt 0 ]; then
   a="${devices[0]}"; b="${devices[1]:-$a}"
-  go() { scripts/ios.sh shot one "$1" "$out/$2.png" "" --lang en --server "$url/?pair=stage" --do "until=listed;$3" > "$out/$2" 2>&1; }
+  # the devices come through a stand-in for Tailscale: it answers 502 while the Mac's app is away
+  far="http://127.0.0.1:$((port + 1))"; bun scripts/real/front.ts "$((port + 1))" "$port" > /dev/null 2>&1 & front=$!
+  go() { scripts/ios.sh shot one "$1" "$out/$2.png" "" --lang en --server "$far/?pair=stage" --do "until=listed;$3" > "$out/$2" 2>&1; }
   first() {
     go "$a" talk1 "list;open=s:$(s 5);wait=1.5;draft=Is the camera on?;send;until=answered;wait=1;dump;open=s:$(s 4);wait=1;dump"
     go "$a" ask1 "open=s:$(s 6);until=ask;choose=Everything;until=here=done as you chose;dump"
   }
-  second() { go "$b" others "open=s:$(s 1);wait=2;dump;page=screen;wait=2.5;nav"; go "$b" lost "open=s:$(s 7);wait=2;note=before;list;until=offline;note=lost;list;wait=14;note=back;list"; }
-  if [ "$a" = "$b" ]; then first; second & else first & second & fi
+  second() { go "$b" others "open=s:$(s 1);wait=2;dump;page=screen;wait=2.5;nav"; go "$b" lost "open=s:$(s 7);wait=2;note=before;list;until=offline;note=lost;wait=2.5;list;wait=12;note=back;list"; }
+  if [ "$a" = "$b" ]; then { first; second; } & runs=$!; else first & runs=$!; second & runs="$runs $!"; fi
   # when both have what they need the Mac's app goes, and another one comes
   for _ in $(seq 600); do grep -q 'NOTE before' "$out/lost" 2>/dev/null && [ -f "$out/ask1.png" ] && break; sleep 0.5; done
-  sleep 1; ask /one/live '{"lasts":{}}' -N -m 2 | head -1 | jq -c '.marks' > "$out/marks"; kill "$(cat "$out/mac.pid")"; sleep 5; mac 140 "wait=120" mac2.txt
-  wait
+  sleep 1; ask /one/live '{"lasts":{}}' -N -m 2 | head -1 | jq -c '.marks' > "$out/marks"; { kill "$(cat "$out/mac.pid")"; wait "$(cat "$out/mac.pid")"; } 2>/dev/null; sleep 5; mac 200 "wait=190" mac2.txt
+  wait $runs
   check "the list has every chat, and what it said last" talk1 "ROW s:$(s 1) .*last=(All 48|Done)"
   check "a message goes through the Mac into that chat, and its answer comes back" talk1 'oracle sent .*I am at this computer, in home'
   check "the same oracle in the other place heard nothing of it" talk1 'oracle sent .*Up 4 cm in one hour'
@@ -92,9 +94,21 @@ if [ ${#devices[@]} -gt 0 ]; then
   check "the terminal stands in the place of the messages" others 'page=screen'
   check "what was read on the device is read on the Mac" marks "$(s 5)"
   check "without the Mac it says so" lost 'CONNECTION offline'
+  check "and why: the app is not open there" lost 'CONNECTION .*not open'
   awk '/^NOTE back/{on=1} on' "$out/lost" > "$out/back"
   check "and comes back by itself" back 'CONNECTION online'
+  # as a person has it, without steps: put away it hangs up, and the Mac looks around for nobody
+  id="$(xcrun simctl list devices -j | jq -r --arg n "$a" '[.devices[][] | select(.state == "Booted" and (.name == $n or .udid == $n))][0].udid')"
+  # (its own end of them: the stand-in keeps an idle one to the Mac for a while, as Tailscale does)
+  lines() { lsof -nP -a -c OracleOne -iTCP:"$((port + 1))" -sTCP:ESTABLISHED 2>/dev/null | grep -c ESTABLISHED; }
+  SIMCTL_CHILD_OC_NEXT_PAIR="$far/?pair=stage" xcrun simctl launch --terminate-running-process "$id" com.buildwithoracle.ocnext.one > /dev/null
+  for _ in $(seq 60); do [ "$(lines)" -gt 0 ] && break; sleep 0.5; done; sleep 3; echo "open $(lines)" > "$out/away"
+  xcrun simctl launch "$id" com.apple.Preferences > /dev/null; for _ in $(seq 90); do [ "$(lines)" = 0 ] && break; sleep 0.5; done; echo "away $(lines)" >> "$out/away"
+  xcrun simctl launch "$id" com.buildwithoracle.ocnext.one > /dev/null; for _ in $(seq 20); do [ "$(lines)" -gt 0 ] && break; sleep 0.5; done; echo "again $(lines)" >> "$out/away"
+  check "in front it has a line" away '^open [1-9]'
+  check "put away it hangs up" away '^away 0'
+  check "and has one again when somebody comes back" away '^again [1-9]'
 fi
-kill "$(cat "$out/mac.pid")" 2>/dev/null
+kill "$(cat "$out/mac.pid")" ${front:-} 2>/dev/null
 echo "$n failed, $out"
 exit "$n"

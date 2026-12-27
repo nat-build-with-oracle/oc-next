@@ -31,7 +31,12 @@ extension View {
     if why == PurrError.unpaired {
       return LineTrouble(words: L("\(name) ไม่รู้จักเครื่องนี้แล้ว", "\(name) does not know this device any more"), button: L("จับคู่ใหม่", "Pair again"), symbol: "qrcode.viewfinder") { Boot.shared.pairAgain() }
     }
-    return LineTrouble(words: L("ต่อ \(name) ไม่ติด กำลังลองใหม่ให้เอง", "No connection to \(name). It keeps trying."), button: L("ลองตอนนี้", "Try now"), symbol: "wifi.slash") { store.reconnect() }
+    let (words, symbol) = switch why {
+    case PurrError.shut: (L("Oracle One ปิดอยู่บน \(name) เปิดไว้แล้วจะต่อเอง", "Oracle One is not open on \(name). Open it there, and this connects by itself."), "macwindow")
+    case PurrError.noTailnet: (L("Tailscale ปิดอยู่บน \(UIDevice.current.model) นี้ เปิดแล้วจะต่อเอง", "Tailscale is off on this \(UIDevice.current.model). Turn it on, and this connects by itself."), "network.slash")
+    default: (L("ต่อ \(name) ไม่ติด กำลังลองใหม่ให้เอง", "No connection to \(name). It keeps trying."), "wifi.slash")
+    }
+    return LineTrouble(words: words, button: L("ลองตอนนี้", "Try now"), symbol: symbol) { store.reconnect() }
   }
   /// the computer, by the name a person knows
   private static var name: String { Boot.shared.server?.name ?? "purrbot" }

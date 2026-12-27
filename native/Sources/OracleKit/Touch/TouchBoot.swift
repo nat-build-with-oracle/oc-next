@@ -181,7 +181,7 @@ import UserNotifications
     guard isOpen else { return }
     // After a sleep every line is dead without having said a word: new ones are quicker than finding out. Without one they are
     // alive, and an answer under way goes on letter by letter
-    if hasSlept || max(since, ticked).timeIntervalSinceNow < -4 { store.comeBack() } else if case .offline = store.connection { store.comeBack() }
+    if store.isResting || hasSlept || max(since, ticked).timeIntervalSinceNow < -4 { store.comeBack() } else if case .offline = store.connection { store.comeBack() }
   }
   /// iOS stops the app some seconds after it was left, later when work goes on, and never says so. A clock that ticks every
   /// second finds out: a hole in it is a sleep
@@ -198,7 +198,7 @@ import UserNotifications
   func wokenBehind() {
     guard UIApplication.shared.applicationState == .background else { return }
     store.isFront = false
-    if left == nil { isAway() } else if hasSlept || ticked.timeIntervalSinceNow < -4 { (hasSlept, ticked) = (false, .now); store.comeBack() }
+    if left == nil { isAway() } else if store.isResting || hasSlept || ticked.timeIntervalSinceNow < -4 { (hasSlept, ticked) = (false, .now); store.comeBack() }
   }
   func wentAway() { if !isPicture { store.isFront = false } }
   /// in the background iOS gives about half a minute: an answer that ends in it is still told. After that purrbot goes on
@@ -206,8 +206,10 @@ import UserNotifications
   func isBehind() {
     guard !isPicture else { return }
     isAway()
-    if isBusy { staysAwhile() }
+    if isBusy { staysAwhile() } else { hangUp() }
   }
+  /// The app sleeps in a moment, and its line stays open without anybody at this end. A Mac would look around for it once a second, all night
+  private func hangUp() { if places, left != nil, !isDemo { store.rest() } }
   /// an oracle works, or something of the person's own is still on its way out: a file, and the message that waits for it
   private var isBusy: Bool { !store.working.isEmpty || store.isSending }
   /// also after somebody answered a request from its notification: the work goes on, and its end is told too
@@ -216,7 +218,12 @@ import UserNotifications
     finishing = UIApplication.shared.beginBackgroundTask { [weak self] in MainActor.assumeIsolated { self?.finished() } }
     Task { repeat { try? await Task.sleep(for: .seconds(1)) } while finishing != .invalid && isBusy; finished() }
   }
-  private func finished() { if finishing != .invalid { UIApplication.shared.endBackgroundTask(finishing); finishing = .invalid } }
+  private func finished() {
+    guard finishing != .invalid else { return }
+    hangUp()
+    UIApplication.shared.endBackgroundTask(finishing)
+    finishing = .invalid
+  }
 
   /// each window has its own open chat; the first one is the app's
   @ObservationIgnored private var taken = -1

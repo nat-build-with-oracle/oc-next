@@ -96,6 +96,15 @@ final class Taps: XCTestCase {
       case "drag":
         let q = v.split(separator: ",").compactMap { Double($0) }
         if q.count == 4 { at(q[0], q[1]).press(forDuration: 0.05, thenDragTo: at(q[2], q[3]), withVelocity: .slow, thenHoldForDuration: 0.1); say("drag \(v)") }
+      case "window":
+        // "700x800": on an iPad with windows (iPadOS 26) this one is pulled to about this size by its lower right corner
+        let q = v.split(separator: "x").compactMap { Double($0) }, was = app.windows.firstMatch.frame
+        guard q.count == 2 else { say("window=WIDTHxHEIGHT"); continue }
+        // (counted on the whole screen: the app itself says where it is only sometimes. The middle of the window stays where it is)
+        let screen = XCUIApplication(bundleIdentifier: "com.apple.springboard").coordinate(withNormalizedOffset: .zero)
+        screen.withOffset(CGVector(dx: was.maxX - 6, dy: was.maxY - 6)).press(forDuration: 0.3, thenDragTo: screen.withOffset(CGVector(dx: was.midX + q[0] / 2 - 6, dy: was.minY + q[1] - 6)), withVelocity: .slow, thenHoldForDuration: 0.3)
+        try await Task.sleep(for: .seconds(1.5))
+        say("window \(was) is now \(app.windows.firstMatch.frame)")
       case "back": at(2, app.frame.height / 2).press(forDuration: 0.05, thenDragTo: at(app.frame.width * 0.8, app.frame.height / 2)); say("back")
       case "key": key(v)
       case "turn":

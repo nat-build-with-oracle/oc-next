@@ -46,9 +46,27 @@ public final class FarReach: Reaching, @unchecked Sendable {
   }
   /// who answers at this address, and does it take this key?
   public static func hello(_ base: URL, token: String?) async throws -> DoorHello {
-    let h: DoorHello = try await HTTPPurr(base: base, token: token, seals: true).get("/one/hello", wait: 12)
+    let h: DoorHello
+    do { h = try await HTTPPurr(base: base, token: token, seals: true).get("/one/hello", wait: 12) } catch { throw why(error, base) }
     guard h.app == "one" else { throw PurrError(status: 404, message: "not Oracle One") }
     return h
+  }
+  /// a line that does not come about, with the reason a person can do something about
+  private static func why(_ e: Error, _ base: URL) -> Error {
+    // Tailscale stands before the Mac's app, and answers for it while it is not open
+    if (e as? PurrError)?.status == 502 { return PurrError(status: 502, message: PurrError.shut) }
+    if (e as? PurrError) == .noConnection, base.host()?.hasSuffix(".ts.net") == true, !hasTailnet { return PurrError(status: 0, message: PurrError.noTailnet) }
+    return e
+  }
+  /// Tailscale is on here: a tunnel has an address of its network (100.64.0.0/10). Not just any line: some phone companies give out the same ones
+  private static var hasTailnet: Bool {
+    var all: UnsafeMutablePointer<ifaddrs>?
+    guard getifaddrs(&all) == 0, let all else { return true }
+    defer { freeifaddrs(all) }
+    return sequence(first: all, next: { $0.pointee.ifa_next }).contains { i in
+      guard String(cString: i.pointee.ifa_name).hasPrefix("utun"), let a = i.pointee.ifa_addr, a.pointee.sa_family == UInt8(AF_INET) else { return false }
+      return a.withMemoryRebound(to: sockaddr_in.self, capacity: 1) { UInt32(bigEndian: $0.pointee.sin_addr.s_addr) & 0xFFC0_0000 == 0x6440_0000 }
+    }
   }
   public func renew() { line.renew() }
 
@@ -66,7 +84,7 @@ public final class FarReach: Reaching, @unchecked Sendable {
           let all: AsyncThrowingStream<DoorNews, Error> = line.lines("/one/live", known, silence: 35)
           for try await n in all { for e in await take(n) { c.yield(e) } }
           c.finish()
-        } catch { c.finish(throwing: error) }
+        } catch { c.finish(throwing: Self.why(error, line.base)) }
       }
       c.onTermination = { _ in run.cancel() }
     }

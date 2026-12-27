@@ -2,6 +2,7 @@
 import Foundation
 import OracleCore
 import Security
+import UIKit
 
 /// a purrbot this device may talk to: the address of the computer it runs on, and the key it gave this device
 public struct Server: Equatable, Sendable {
@@ -75,7 +76,7 @@ public struct Server: Equatable, Sendable {
 
 /// the first screen's work: find purrbot at an address and see whether it takes this device
 @MainActor @Observable public final class Connector {
-  public enum Problem: Equatable { case notAnAddress, noAnswer, notPurrbot, notPaired }
+  public enum Problem: Equatable { case notAnAddress, noAnswer, notPurrbot, notPaired, shut, noTailnet }
   public var words = "" { didSet { if words != oldValue { problem = nil } } }
   public private(set) var isBusy = false
   public private(set) var problem: Problem?
@@ -111,7 +112,7 @@ public struct Server: Equatable, Sendable {
       } else { ok.machine = try await HTTPPurr(base: s.address, token: s.token).info().machine }
       return .success(ok)
     } catch let e as PurrError {
-      return .failure(Failure(what: e.status == 401 ? .notPaired : e.status == 0 ? .noAnswer : .notPurrbot))
+      return .failure(Failure(what: e.message == PurrError.shut ? .shut : e.message == PurrError.noTailnet ? .noTailnet : e.status == 401 ? .notPaired : e.status == 0 ? .noAnswer : .notPurrbot))
     } catch is DecodingError { return .failure(Failure(what: .notPurrbot)) } catch { return .failure(Failure(what: .noAnswer)) }
   }
   /// a device that is connected for the first time begins as the person has the app on the Mac: its language, and how the list stands
@@ -121,8 +122,11 @@ public struct Server: Equatable, Sendable {
     if let j = h.jobs { UserDefaults.standard.set(j, forKey: "jobs"); nav?.showsJobs = j }
   }
   public static func words(_ p: Problem) -> String {
+    let device = UIDevice.current.model
     if Boot.shared.places {
       switch p {
+      case .shut: return L("Oracle One ปิดอยู่บน Mac เปิดไว้แล้วลองใหม่", "Oracle One is not open on the Mac. Open it there and try again")
+      case .noTailnet: return L("Tailscale ปิดอยู่บน \(device) นี้ เปิดแล้วลองใหม่", "Tailscale is off on this \(device). Turn it on and try again")
       case .notAnAddress: return L("อ่านเป็นที่อยู่ไม่ได้ ใช้ลิงก์จาก Oracle One บน Mac", "That is not an address. Use the link from Oracle One on your Mac")
       case .noAnswer: return L("ไม่มีใครตอบ ดูว่า Oracle One เปิดอยู่บน Mac และ Tailscale เปิดอยู่ทั้งสองเครื่อง", "Nobody answers. Check that Oracle One is open on the Mac, and that Tailscale is on here and there")
       case .notPurrbot: return L("มีคนตอบ แต่ไม่ใช่ Oracle One", "Something answers there, but it is not Oracle One")
@@ -131,7 +135,7 @@ public struct Server: Equatable, Sendable {
     }
     return switch p {
     case .notAnAddress: L("อ่านเป็นที่อยู่ไม่ได้ ใช้ลิงก์จาก purrbot pair หรือชื่อเครื่องใน Tailscale", "That is not an address. Use the link from purrbot pair, or the computer's Tailscale name")
-    case .noAnswer: L("ไม่มีใครตอบ ดูว่าคอมเปิดอยู่ และ Tailscale เปิดอยู่ทั้งสองเครื่อง", "Nobody answers. Check that the computer is on, and that Tailscale is on here and there")
+    case .noAnswer, .shut, .noTailnet: L("ไม่มีใครตอบ ดูว่าคอมเปิดอยู่ และ Tailscale เปิดอยู่ทั้งสองเครื่อง", "Nobody answers. Check that the computer is on, and that Tailscale is on here and there")
     case .notPurrbot: L("มีคนตอบ แต่ไม่ใช่ purrbot", "Something answers there, but it is not purrbot")
     case .notPaired: L("คอมยังไม่รู้จักเครื่องนี้ สั่ง purrbot pair บนคอม แล้วสแกน QR", "The computer does not know this device yet. Run purrbot pair there and scan the code")
     }
