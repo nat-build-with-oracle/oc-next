@@ -138,7 +138,10 @@ extension Stage {
       for o in a.boxes where AskGate.shared.ticked(a).contains(o.id) != (o.takesText ? p.count > 1 : want.contains(o.label)) { AskGate.shared.tick(o.id, a) }
       if p.count > 1 { AskGate.shared.own[a.id] = p[1] }
       if name == "boxes" { if let all = AskGate.shared.several(a) { store.answer(a, in: c.id, all) } else { print("NOTHING TICKED") } }
-    case "choose": if let c = nav.current, let a = c.asks.first, case .menu(_, let options) = a.kind, let o = options.first(where: { $0.label.contains(v) }) { store.answer(a, in: c.id, .choose(o.id, text: nil), sure: true) } else { print("NO CHOICE \(v)") }
+    // choose=Green, or choose=Type something+words of one's own
+    case "choose":
+      let p = v.split(separator: "+", maxSplits: 1).map(String.init)
+      if let c = nav.current, let a = c.asks.first, case .menu(_, let options) = a.kind, let o = options.first(where: { $0.label.contains(p.first ?? "") }) { store.answer(a, in: c.id, .choose(o.id, text: p.count > 1 ? p[1] : nil), sure: true) } else { print("NO CHOICE \(v)") }
     case "file": if let c = nav.chat { store.attach([URL(fileURLWithPath: v)], to: c) }
     case "group": let m = v.split(separator: ",").map(String.init); if let t = store.chat(m.first ?? "")?.team { nav.go((try? await store.newGroup(team: t, members: m, name: "stage room")) ?? "") }
     case "job": if let c = nav.chat { try? await store.newJob(for: c, title: v, detail: "", run: true) }

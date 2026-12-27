@@ -106,6 +106,10 @@ A pane that waits for an answer shows a menu; the card in the chat shows the sam
 herdr calls a pane *done* while boxes stand in it: it knows only the other kind. So the end of the transcript says it, too: a question of the oracle
 that has no answer yet makes the chat wait for you. And words are refused for a terminal that shows boxes: they would go into the question.
 
+All of this is read off a screen that the next version of Claude Code may draw in another way. `scripts/asks.sh` shows whether it still holds: it lets the
+Claude Code installed here ask every kind of question in a herdr tab of its own, with a small stand-in for the model behind it, and answers them with
+Oracle One. No account, nothing leaves the computer, about two minutes.
+
 ## On an iPad and an iPhone
 
 An iPad has no ssh, and should not have the keys to every computer. The Mac is at every place already, so the iPad asks the Mac: Oracle One has a
