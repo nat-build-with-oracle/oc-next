@@ -13,29 +13,40 @@ public final class FarReach: Reaching, @unchecked Sendable {
   private var asks: [WireApproval] = []
   private var works: [String: DoorWork] = [:]
   private var faces: [String: Face] = [:], pictures: [String: String] = [:]
-  /// what was read of the chats that were open lately, so that only what is new has to come; the last one asked for is the last
-  private struct Talk { var id: String; var bytes: Int; var etag: String?; var messages: [WireMessage] }
+  /// what was read of the chats that were open, so that only what is new has to come; the last one asked for is the last. size: about, in bytes
+  private struct Talk { var id: String; var bytes: Int; var etag: String?; var messages: [WireMessage]; var size = 0 }
   private var talks: [Talk] = []
+  /// the questions as they were read last: an answer says which one it is for
+  private var menus: [String: WireMenu] = [:]
+  /// what the Mac was not told yet, because it did not answer
+  private var owed = DoorDone()
   private var wants: [String: Int] = [:]
   @MainActor private weak var store: OracleStore?
 
-  public init(base: URL, token: String?, folder: URL) { line = HTTPPurr(base: base, token: token); self.folder = folder }
+  public init(base: URL, token: String?, folder: URL) { line = HTTPPurr(base: base, token: token, seals: true); self.folder = folder }
   /// whose lists it fills
   @MainActor public func fills(_ s: OracleStore) {
     store = s
     // read, pinned or written here: the Mac hears of it, and so does every other device
-    s.files.onChange = { [line] old, new in
+    s.files.onChange = { [weak self] old, new in
       var d = DoorDone()
-      let marks = new.marks.filter { $0.key.hasPrefix("s:") && old.marks[$0.key] != $0.value }
+      let marks = new.marks.filter { $0.key.hasPrefix("s:") && old.marks[$0.key] != $0.value }, on = Set(new.pinned), was = Set(old.pinned)
       if !marks.isEmpty { d.marks = marks }
-      if new.pinned != old.pinned { d.pins = new.pinned }
-      if d.marks != nil || d.pins != nil { Task { try? await line.post("/one/done", d) } }
+      if on != was { d.pins = Dictionary(uniqueKeysWithValues: on.symmetricDifference(was).map { ($0, on.contains($0)) }) }
+      self?.tell(d)
     }
-    s.files.onTalk = { [line] t in Task { try? await line.post("/one/done", DoorDone(talked: t)) } }
+    s.files.onTalk = { [weak self] in self?.tell(DoorDone(talked: $0)) }
+  }
+  private func tell(_ d: DoorDone) { guard !d.isEmpty else { return }; lock.withLock { owed.add(d) }; Task { await pay() } }
+  /// all that is owed goes out together; what does not arrive is owed again
+  private func pay() async {
+    let d = lock.withLock { let d = owed; owed = DoorDone(); return d }
+    guard !d.isEmpty else { return }
+    do { try await line.post("/one/done", d) } catch { lock.withLock { var all = d; all.add(owed); owed = all } }
   }
   /// who answers at this address, and does it take this key?
   public static func hello(_ base: URL, token: String?) async throws -> DoorHello {
-    let h: DoorHello = try await HTTPPurr(base: base, token: token).get("/one/hello", wait: 12)
+    let h: DoorHello = try await HTTPPurr(base: base, token: token, seals: true).get("/one/hello", wait: 12)
     guard h.app == "one" else { throw PurrError(status: 404, message: "not Oracle One") }
     return h
   }
@@ -45,7 +56,11 @@ public final class FarReach: Reaching, @unchecked Sendable {
   public func events() -> AsyncThrowingStream<WireEvent, Error> {
     AsyncThrowingStream { c in
       let run = Task {
+        // whoever answers after this line has ended has to prove who it is first
+        defer { line.doubt() }
         do {
+          // first what was done here meanwhile: else the Mac's older word would undo it
+          await pay()
           let known = await MainActor.run { DoorKnown(lasts: store?.lasts.filter { $0.value.v == 3 }.mapValues(\.modified) ?? [:]) }
           // the Mac says every ten seconds that it is there
           let all: AsyncThrowingStream<DoorNews, Error> = line.lines("/one/live", known, silence: 35)
@@ -97,8 +112,12 @@ public final class FarReach: Reaching, @unchecked Sendable {
     try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
     let missing = lock.withLock { pictures.map { ($0.key, file($0.key, $0.value)) } }.filter { !FileManager.default.fileExists(atPath: $0.1.path) }
     guard !missing.isEmpty else { return }
+    // a few at a time: the Mac has only so many places at its door
     await withTaskGroup(of: Void.self) { g in
-      for (soul, to) in missing { g.addTask { [line] in if let d = try? await line.fetch("/one/face?id=\(line.esc(soul))") { try? d.write(to: to, options: .atomic) } } }
+      var all = missing.makeIterator()
+      func next() { if let (soul, to) = all.next() { g.addTask { [line] in if let d = try? await line.fetch("/one/face?id=\(line.esc(soul))") { try? d.write(to: to, options: .atomic) } } } }
+      for _ in 0..<4 { next() }
+      for await _ in g { next() }
     }
     await show()
   }
@@ -120,14 +139,15 @@ public final class FarReach: Reaching, @unchecked Sendable {
     var ask = "/one/talk?id=\(line.esc(s))&bytes=\(bytes)"
     if let e = kept?.etag { ask += "&had=\(line.esc(e))" }
     if let last { ask += "&after=\(line.esc(last))" }
-    let got: DoorTalk = try await line.get(ask, wait: 50)
+    let data = try await line.fetch(ask, wait: 50), got = try JSONDecoder().decode(DoorTalk.self, from: data)
     var now = kept ?? Talk(id: s, bytes: bytes, messages: [])
     if got.same != true {
       if let from = got.from, let i = now.messages.lastIndex(where: { $0.uuid == from }) { now.messages.removeSubrange((i + 1)...) } else { now.messages = [] }
       now.messages += got.messages ?? []
-      now.etag = got.etag
+      (now.etag, now.size) = (got.etag, (got.from == nil ? 0 : now.size) + data.count)
     }
-    lock.withLock { talks.removeAll { $0.id == s }; talks.append(now); if talks.count > 5 { talks.removeFirst() } }
+    // every chat that was opened and works on is read again and again: one that is not kept would come whole each time
+    lock.withLock { talks.removeAll { $0.id == s }; talks.append(now); while talks.count > 3, talks.map(\.size).reduce(0, +) > 40_000_000 { talks.removeFirst() } }
     return now.etag != nil && now.etag == etag ? nil : (now.messages, now.etag)
   }
   @discardableResult public func readsMore(_ s: String) -> Bool {
@@ -139,13 +159,23 @@ public final class FarReach: Reaching, @unchecked Sendable {
   public func screen(_ s: String) async throws -> String { (try await line.get("/one/screen?id=\(line.esc(s))", wait: 15) as Text).text }
   public func menu(_ s: String) async throws -> WireMenu? {
     guard body(s)?.status == "blocked" else { return nil }
-    return (try await line.get("/one/menu?id=\(line.esc(s))", wait: 15) as WireAskAnswer).ask
+    let m = (try await line.get("/one/menu?id=\(line.esc(s))", wait: 15) as WireAskAnswer).ask
+    lock.withLock { menus[s] = m }
+    return m
   }
   public func peeks(_ sessions: [String]) -> Bool { Task { try? await line.post("/one/peek", DoorIDs(ids: sessions)) }; return true }
 
   // ── what the person does ──
-  public func type(_ text: String, into s: String) async throws { try await line.post("/one/say", DoorWords(id: s, text: text), wait: 40) }
-  public func choose(_ s: String, option: Int?, text: String?, cancel: Bool) async throws { try await line.post("/one/choose", DoorChoice(id: s, option: option, text: text, cancel: cancel), wait: 28) }
+  public func type(_ text: String, into s: String) async throws {
+    do { try await line.post("/one/say", DoorWords(id: s, text: text), wait: 40) } catch let e as PurrError where [502, 503, 504].contains(e.status) {
+      // the Mac's app went away while it was typed there: it may have arrived. Nobody knows, so it is not sent again by itself
+      throw PurrError.noConnection
+    }
+  }
+  public func choose(_ s: String, option: Int?, text: String?, cancel: Bool) async throws {
+    guard let m = lock.withLock({ menus[s] }) else { throw PurrError.late }
+    try await line.post("/one/choose", DoorChoice(id: s, menu: m, option: option, text: text, cancel: cancel), wait: 28)
+  }
   public func approve(_ id: String, allow: Bool, always: Bool, reason: String?) async throws {
     try await line.post("/one/allow", DoorVerdict(id: id, allow: allow, always: always, reason: reason), wait: 20)
     lock.withLock { asks.removeAll { $0.id == id } }
@@ -154,5 +184,20 @@ public final class FarReach: Reaching, @unchecked Sendable {
   public func wake(_ s: String) async throws { try await line.post("/one/wake", DoorWords(id: s), wait: 60) }
   public func sleep(_ s: String) async throws { try await line.post("/one/sleep", DoorWords(id: s), wait: 60) }
   public func stop(turn: String, session: String?) async throws { try await line.post("/one/stop", DoorStop(turn: turn, id: session)) }
-  public func turn(_ r: TurnRequest) -> AsyncThrowingStream<WireTurnEvent, Error> { line.lines("/one/turn", r) }
+  public func turn(_ r: TurnRequest) -> AsyncThrowingStream<WireTurnEvent, Error> {
+    let all: AsyncThrowingStream<WireTurnEvent, Error> = line.lines("/one/turn", r)
+    return AsyncThrowingStream { c in
+      let run = Task {
+        do {
+          for try await e in all {
+            // purrbot refused it, and the number says why: a busy one is waited for
+            if e.type == "error", let was = e.was { throw PurrError(status: was, message: e.message ?? "") }
+            c.yield(e)
+          }
+          c.finish()
+        } catch { c.finish(throwing: error) }
+      }
+      c.onTermination = { _ in run.cancel() }
+    }
+  }
 }

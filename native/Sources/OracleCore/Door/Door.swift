@@ -8,7 +8,7 @@ import Observation
 ///
 /// Only what the app itself does can be asked for: the list, the end of a transcript, a terminal's screen, words for a chat, a choice in a menu.
 /// No command and no file. It listens on this computer alone (127.0.0.1); Tailscale puts https before it, for the person's own network; and
-/// every request has to show the key, which a device gets by scanning a code on this Mac.
+/// every request has to carry a seal made with the key, which a device gets by scanning a code on this Mac (DoorSeal).
 @MainActor @Observable public final class Door {
   public enum State: Equatable, Sendable { case closed, opening, open, failed(String) }
   public private(set) var state = State.closed
@@ -56,8 +56,11 @@ import Observation
   }
   private func listen() {
     again?.cancel()
-    let key = key
-    server = try? LocalServer(port: port, state: { [weak self] s in Task { @MainActor in self?.became(s) } }) { [weak self] ask in await self?.reply(to: ask, key: key) ?? .json(Trouble(error: "closed"), 503) }
+    // another word at every start: what was sealed for the last one opens nothing now
+    let key = key, word = Self.fresh()
+    server = try? LocalServer(port: port, state: { [weak self] s in Task { @MainActor in self?.became(s) } }, may: { Self.may($0, key, word) }, refused: .json(Trouble(error: PurrError.unpaired), 401)) { [weak self] ask in
+      ask.path == "/one/door" ? .json(DoorWord(word: word, proof: DoorSeal.proof(key, word: word, nonce: ask.query["n"] ?? ""))) : await self?.reply(to: ask) ?? .json(Trouble(error: "closed"), 503)
+    }
     if server == nil { late("port \(port)") }
   }
   private func became(_ s: NWListener.State) {
@@ -76,14 +79,20 @@ import Observation
   }
 
   // ── answers ──
-  private struct Trouble: Codable { var error: String; var status: Int? }
+  private struct Trouble: Codable { var error: String; var was: Int? }
   private struct Fine: Codable { var ok = true }
   private struct Text: Codable { var text: String }
-  private nonisolated static func same(_ a: String, _ b: String) -> Bool { SHA256.hash(data: Data(a.utf8)) == SHA256.hash(data: Data(b.utf8)) }
-
-  private nonisolated func reply(to a: LocalServer.Ask, key: String) async -> LocalServer.Reply {
-    // a page in a browser has no business here, whatever it knows
-    guard Self.same(a.headers["authorization"] ?? "", "Bearer " + key), a.headers["origin"] == nil else { try? await Task.sleep(for: .milliseconds(300)); return .json(Trouble(error: PurrError.unpaired), 401) }
+  /// asked while only the head of a request is there. A page in a browser has no business here, whatever it knows
+  private nonisolated static func may(_ a: LocalServer.Ask, _ key: String, _ word: String) -> Bool {
+    guard a.headers["origin"] == nil else { return false }
+    if a.method == "GET", a.path == "/one/door" { return true }
+    let said = (a.headers["authorization"] ?? "").split(separator: " ").map(String.init)
+    guard said.count == 3, said[0] == "Door", said[1] == word else { return false }
+    return DoorSeal.same(said[2], DoorSeal.seal(key, word: word, method: a.method, path: a.target, body: a.headers["x-door-body"] ?? ""))
+  }
+  private nonisolated func reply(to a: LocalServer.Ask) async -> LocalServer.Reply {
+    // the seal is over the sum of the body: now that the body is there, is it that one?
+    guard DoorSeal.sum(a.body) == a.headers["x-door-body"] else { return .json(Trouble(error: "not understood"), 400) }
     let id = a.query["id"] ?? ""
     func said<T: Decodable>() throws -> T { do { return try JSONDecoder().decode(T.self, from: a.body) } catch { throw PurrError(status: 400, message: "not understood") } }
     do {
@@ -95,7 +104,11 @@ import Observation
       case "GET /one/menu": return .json(WireAskAnswer(ask: try await reach.menu(id)))
       case "GET /one/face": guard let d = await picture(id) else { throw PurrError(status: 404, message: "no picture") }; return .data(200, d, "image/png")
       case "POST /one/say": let w: DoorWords = try said(); try await reach.type(w.text ?? "", into: w.id)
-      case "POST /one/choose": let c: DoorChoice = try said(); try await reach.choose(c.id, option: c.option, text: c.text, cancel: c.cancel)
+      case "POST /one/choose":
+        let c: DoorChoice = try said()
+        // an answer may take many seconds to get here, and the terminal asks for something else by then
+        guard try await reach.menu(c.id) == c.menu else { throw PurrError(status: 409, message: "it does not ask any more") }
+        try await reach.choose(c.id, option: c.option, text: c.text, cancel: c.cancel)
       case "POST /one/allow": let v: DoorVerdict = try said(); try await reach.approve(v.id, allow: v.allow, always: v.always, reason: v.reason)
       case "POST /one/esc": let w: DoorWords = try said(); try await reach.interrupt(w.id)
       case "POST /one/wake": let w: DoorWords = try said(); try await reach.wake(w.id)
@@ -108,7 +121,7 @@ import Observation
       }
       return .json(Fine())
     } catch let e as PurrError {
-      return .json(Trouble(error: e.message, status: e.status), (400...599).contains(e.status) ? e.status : e.status == 0 ? 504 : 422)
+      return .json(Trouble(error: e.message, was: e.status), (400...599).contains(e.status) ? e.status : e.status == 0 ? 504 : 422)
     } catch { return .json(Trouble(error: error.localizedDescription), 500) }
   }
 
@@ -141,7 +154,7 @@ import Observation
       let run = Task {
         do { for try await e in all { if let d = try? JSONEncoder().encode(e) { c.yield(d) } } } catch {
           var e = WireTurnEvent(type: "error")
-          e.message = error.localizedDescription
+          (e.message, e.was) = (error.localizedDescription, (error as? PurrError)?.status)
           if let d = try? JSONEncoder().encode(e) { c.yield(d) }
         }
         c.finish()
@@ -156,35 +169,44 @@ import Observation
   /// read, pinned or written there: the same is true here
   private func take(_ d: DoorDone) {
     let marks = (d.marks ?? [:]).filter { $0.key.hasPrefix("s:") }
-    store.files.update { s in s.marks.merge(marks) { $1 }; if let p = d.pins { s.pinned = p } }
+    store.files.update { s in
+      s.marks.merge(marks) { $1 }
+      for (k, on) in d.pins ?? [:] { if !on { s.pinned.removeAll { $0 == k } } else if !s.pinned.contains(k) { s.pinned.append(k) } }
+    }
     if let t = d.talked { store.files.talk(t) }
     store.setNeedsRebuild()
+    // the device has read an answer that may be news here: without it the chat would look unread
+    store.peek(Array(marks.keys))
   }
 
   // ── the stream ──
-  /// Looked at once a second, and what differs from the last line goes out: nothing can be missed that way, whoever changed it
+  /// Looked at once a second, and what differs from the last line goes out: nothing can be missed that way, whoever changed it. The next line is
+  /// made when the last one has gone: a device that does not listen fills no memory here
   private func live(_ known: DoorKnown) -> AsyncStream<Data> {
-    AsyncStream { c in
-      let run = Task {
-        came(1)
-        defer { came(-1) }
-        var last = DoorNews(), first = true, quiet = 0
-        while !Task.isCancelled {
-          var line = DoorNews()
-          // until this Mac has looked around itself there is nothing to tell
-          if store.isListed {
-            let now = snapshot()
-            line = Self.changes(now, since: last)
-            if first { line.lasts = now.lasts?.filter { known.lasts[$0.key] != $0.value.modified || $0.value.v != 3 }; line.isAll = true; first = false }
-            last = now
-          }
-          quiet = line == DoorNews() ? quiet + 1 : 0
-          if quiet % 10 == 0 { if let d = try? JSONEncoder().encode(line) { c.yield(d) } }
-          try? await Task.sleep(for: .seconds(1))
+    let line = Line(self, known)
+    return AsyncStream { await line.next() }
+  }
+  private final class Line: Sendable {
+    private let door: Door
+    @MainActor private var known: DoorKnown?, last = DoorNews(), isFirst = true
+    @MainActor init(_ d: Door, _ k: DoorKnown) { (door, known) = (d, k); d.came(1) }
+    deinit { Task { @MainActor [door] in door.came(-1) } }
+    @MainActor func next() async -> Data? {
+      for n in 1... {
+        if !isFirst { try? await Task.sleep(for: .seconds(1)) }
+        isFirst = false
+        if Task.isCancelled { return nil }
+        var line = DoorNews()
+        // until this Mac has looked around itself there is nothing to tell
+        if door.store.isListed {
+          let now = door.snapshot()
+          line = Door.changes(now, since: last)
+          if let k = known { line.lasts = now.lasts?.filter { k.lasts[$0.key] != $0.value.modified || $0.value.v != 3 }; line.isAll = true; known = nil }
+          last = now
         }
-        c.finish()
+        if line != DoorNews() || n % 10 == 0 { return try? JSONEncoder().encode(line) }
       }
-      c.onTermination = { _ in run.cancel() }
+      return nil
     }
   }
   /// while somebody listens macOS must not put the app to rest, although its window may lie behind others

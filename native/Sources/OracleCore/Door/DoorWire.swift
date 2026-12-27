@@ -33,12 +33,24 @@ struct DoorKnown: Codable, Sendable { var lasts: [String: Double] }
 /// the end of a transcript. from: only what came after this message; same: nothing did
 struct DoorTalk: Codable, Sendable { var same: Bool?; var etag: String?; var from: String?; var messages: [WireMessage]? }
 struct DoorWords: Codable, Sendable { var id: String; var text: String? }
-struct DoorChoice: Codable, Sendable { var id: String; var option: Int?; var text: String?; var cancel: Bool }
+/// menu: the question it answers. Another one may stand there when it arrives
+struct DoorChoice: Codable, Sendable { var id: String; var menu: WireMenu; var option: Int?; var text: String?; var cancel: Bool }
 struct DoorVerdict: Codable, Sendable { var id: String; var allow: Bool; var always: Bool; var reason: String? }
 struct DoorStop: Codable, Sendable { var turn: String; var id: String? }
 struct DoorIDs: Codable, Sendable { var ids: [String] }
 /// something was read, pinned or written on the device
-struct DoorDone: Codable, Sendable { var marks: [String: String]?; var pins: [String]?; var talked: [String: Double]? }
+struct DoorDone: Codable, Sendable {
+  var marks: [String: String]?
+  /// pinned now, or no longer. Never the whole list: other pins may have come on the Mac meanwhile
+  var pins: [String: Bool]?
+  var talked: [String: Double]?
+  var isEmpty: Bool { marks == nil && pins == nil && talked == nil }
+  mutating func add(_ d: DoorDone) {
+    if let m = d.marks { marks = (marks ?? [:]).merging(m) { $1 } }
+    if let p = d.pins { pins = (pins ?? [:]).merging(p) { $1 } }
+    if let t = d.talked { talked = (talked ?? [:]).merging(t) { max($0, $1) } }
+  }
+}
 
 /// GET /one/hello: who answers, and how the person has the app there. A new device starts the same way
 public struct DoorHello: Codable, Sendable {

@@ -70,13 +70,17 @@ public final class HTTPPurr: PurrAPI, @unchecked Sendable {
   public let base: URL
   /// a device that is not the computer itself shows this pairing key with every request
   private let token: String?
+  /// it is never shown the key itself, only seals made with it (DoorSeal): the Oracle One of a Mac
+  private let sealer: DoorSealer?
   private var _quick: URLSession
   private var _long: URLSession
   /// PURRBOT_URL when it is an address, else this Mac's purrbot
   public static var home: URL { ProcessInfo.processInfo.environment["PURRBOT_URL"].flatMap { URL(string: $0) }.flatMap { $0.host == nil ? nil : $0 } ?? URL(string: "http://127.0.0.1:4747")! }
-  public init(base: URL = HTTPPurr.home, token: String? = nil) {
+  public convenience init(base: URL = HTTPPurr.home, token: String? = nil) { self.init(base: base, token: token, seals: false) }
+  init(base: URL, token: String?, seals: Bool) {
     self.base = base
-    self.token = token
+    self.token = seals ? nil : token
+    sealer = seals ? DoorSealer(token ?? "") : nil
     (_quick, _long) = Self.lines()
   }
   private static func lines() -> (URLSession, URLSession) {
@@ -94,6 +98,7 @@ public final class HTTPPurr: PurrAPI, @unchecked Sendable {
   private var quick: URLSession { lock.withLock { _quick } }
   private var long: URLSession { lock.withLock { _long } }
   public func renew() {
+    sealer?.forget()
     let new = Self.lines(), old = lock.withLock { let o = (_quick, _long); (_quick, _long) = new; return o }
     for s in [old.0, old.1] { s.getAllTasks { $0.forEach { $0.cancel() } } }
     // closed a little later: a request that took the old lines in this very moment would end the app if they were closed already
@@ -111,9 +116,21 @@ public final class HTTPPurr: PurrAPI, @unchecked Sendable {
   static func refusal(_ status: Int, _ data: Data) -> PurrError {
     let e = try? JSONDecoder().decode(WireError.self, from: data)
     if status == 401 { return PurrError(status: 401, message: PurrError.unpaired) }
-    return PurrError(status: e?.status ?? status, message: e?.error ?? "purrbot HTTP \(status)", writer: e?.writer?.by)
+    return PurrError(status: e?.was ?? status, message: e?.error ?? "purrbot HTTP \(status)", writer: e?.writer?.by)
   }
-  private func send(_ r: URLRequest) async throws -> (Data, HTTPURLResponse) {
+  private func send(_ r: URLRequest) async throws -> (Data, HTTPURLResponse) { try await sealed(r) { try await self.plain($0) } }
+  /// 401: the Mac's app was started anew, and has another word by now. Asked for once more; a second no is a no
+  private func sealed<T>(_ r: URLRequest, _ go: (URLRequest) async throws -> T) async throws -> T {
+    guard let sealer else { return try await go(r) }
+    let word: @Sendable (String) async throws -> DoorWord = { [self] n in try JSONDecoder().decode(DoorWord.self, from: await plain(request("GET", "/one/door?n=\(n)")).0) }
+    do { return try await go(try await sealer.seal(r, word)) } catch let e as PurrError where e.status == 401 {
+      sealer.forget()
+      return try await go(try await sealer.seal(r, word))
+    }
+  }
+  /// the line is gone: whoever answers next has to prove who it is before it is asked for anything
+  func doubt() { sealer?.forget() }
+  private func plain(_ r: URLRequest) async throws -> (Data, HTTPURLResponse) {
     do {
       let (d, resp) = try await quick.data(for: r)
       let h = resp as! HTTPURLResponse
@@ -121,7 +138,7 @@ public final class HTTPPurr: PurrAPI, @unchecked Sendable {
       return (d, h)
     } catch let e as PurrError { throw e } catch { throw PurrError.noConnection }
   }
-  func fetch(_ path: String) async throws -> Data { try await send(request("GET", path)).0 }
+  func fetch(_ path: String, wait: Double = 30) async throws -> Data { var r = request("GET", path); r.timeoutInterval = wait; return try await send(r).0 }
   func get<T: Decodable>(_ path: String, wait: Double = 30) async throws -> T { var r = request("GET", path); r.timeoutInterval = wait; return try JSONDecoder().decode(T.self, from: await send(r).0) }
   struct Empty: Encodable {}
   /// wait: a yes or a no is given from the lock screen too, and there iOS gives about half a minute for all of it
@@ -155,15 +172,22 @@ public final class HTTPPurr: PurrAPI, @unchecked Sendable {
         do {
           var r = request("POST", path, body)
           if let silence { r.timeoutInterval = silence }
-          let (bytes, resp) = try await long.bytes(for: r)
-          let status = (resp as? HTTPURLResponse)?.statusCode ?? 0
-          guard status == 200 else {
-            var d = Data()
-            for try await b in bytes { d.append(b) }
-            throw Self.refusal(status, d)
+          let bytes = try await sealed(r) { r in
+            let (bytes, resp) = try await self.long.bytes(for: r)
+            let status = (resp as? HTTPURLResponse)?.statusCode ?? 0
+            guard status == 200 else {
+              var d = Data()
+              for try await b in bytes { d.append(b) }
+              throw Self.refusal(status, d)
+            }
+            return bytes
           }
-          for try await line in bytes.lines {
-            if let e = try? JSONDecoder().decode(T.self, from: Data(line.utf8)) { c.yield(e) }
+          // at the line feed alone: `bytes.lines` also breaks at U+2028 and its kin, and those may stand in a JSON string as they are
+          var line = Data()
+          for try await b in bytes {
+            if b != 10 { line.append(b); continue }
+            if let e = try? JSONDecoder().decode(T.self, from: line) { c.yield(e) }
+            line.removeAll(keepingCapacity: true)
           }
           c.finish()
         } catch let e as PurrError { c.finish(throwing: e) } catch { c.finish(throwing: PurrError.noConnection) }

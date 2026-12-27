@@ -8,33 +8,55 @@ cd "$(dirname "$0")/.."
 exe="${EXE:-.build-one/debug/OracleOne}"; port="${PORT:-4799}"; out="$(mktemp -d)"; url="http://127.0.0.1:$port"; n=0
 s() { printf '00000000-0000-4000-8000-%012d' "$1"; }
 mac() { "$exe" --lang en --size 1000x700 --limit "$1" --door "$port" --do "$2" > "$out/$3" 2>&1 & echo $! > "$out/mac.pid"; for _ in $(seq 60); do curl -s -o /dev/null "$url/one/hello" && return; sleep 0.1; done; }
-key=(-H "Authorization: Bearer stage")
-ask() { curl -s -m 20 "${key[@]}" "$@"; }
+sum() { printf %s "$1" | shasum -a 256 | cut -d' ' -f1; }
+hmac() { printf %s "$1" | openssl dgst -sha256 -hmac "${KEY:-stage}" | sed 's/.* //'; }
+# as DoorSeal.swift does it: the key itself is never sent
+ask() { # path [body] [more for curl]
+  local path="$1" body="${2-}" how=GET b; shift; [ $# = 0 ] || shift; [ -z "$body" ] || how=POST; b="$(sum "$body")"
+  curl -s -m 20 -H "X-Door-Body: $b" -H "Authorization: Door $word $(hmac "$(printf 'ask\n%s\n%s\n%s\n%s' "$word" "$how" "${SEALED:-$path}" "$b")")" ${body:+-d "${SENT:-$body}"} "$@" "$url$path"
+}
+code() { "$@" -o /dev/null -w '%{http_code}'; }
 check() { if grep -Eq -- "$3" "$out/$2" 2>/dev/null && { [ -z "${4:-}" ] || ! grep -Eq -- "$4" "$out/$2"; }; then echo "ok    $1"; else echo "FAIL  $1"; n=$((n + 1)); fi; }
-code() { curl -s -m 5 -o /dev/null -w '%{http_code}' "$@"; }
 
 devices=("$@")
-mac 440 "wait=$([ ${#devices[@]} -gt 0 ] && echo 420 || echo 12);list" mac.txt
+mac 440 "wait=$([ ${#devices[@]} -gt 0 ] && echo 420 || echo 34);list" mac.txt
+word="$(curl -s "$url/one/door?n=1" | jq -r .word)"
 # ── the door ──
-{ echo "none $(code "$url/one/hello")"; echo "wrong $(code -H 'Authorization: Bearer no' "$url/one/hello")"; echo "page $(code "${key[@]}" -H 'Origin: https://a.example' "$url/one/hello")"; echo "file $(code "${key[@]}" "$url/etc/passwd")"; echo "junk $(code "${key[@]}" -d nonsense "$url/one/say")"; echo "gone $(code "${key[@]}" -d '{"id":"nobody","text":"x"}' "$url/one/say")"; } > "$out/codes"
+yes='{"id":"'$(s 4)'","text":"yes"}'; no='{"id":"'$(s 5)'","text":"no"}'; old='{"id":"'$(s 6)'","menu":{"question":["Another one"],"options":[{"n":1,"label":"Yes"},{"n":2,"label":"No"}]},"option":1,"cancel":false}'
+say() { echo "$1 $2" >> "$out/codes"; }
+say none "$(code curl -s "$url/one/hello")"; say key "$(code curl -s -H 'Authorization: Bearer stage' "$url/one/hello")"; say wrong "$(KEY=other code ask /one/hello "")"
+say other "$(SEALED=/one/hello code ask "/one/screen?id=$(s 4)" "")"; say changed "$(SENT="$no" code ask /one/say "$yes")"; say page "$(code ask /one/hello "" -H 'Origin: https://a.example')"
+say file "$(code ask /etc/passwd "")"; say junk "$(code ask /one/say nonsense)"; say gone "$(code ask /one/say '{"id":"nobody","text":"x"}')"; say late "$(code ask /one/choose "$old")"
+[ "$(curl -s "$url/one/door?n=abc" | jq -r .proof)" = "$(hmac "$(printf 'door\n%s\nabc' "$word")")" ] && say proof yes
 lsof -nP -iTCP:"$port" -sTCP:LISTEN 2>/dev/null > "$out/listen"
-ask "$url/one/hello" > "$out/hello"
+ask /one/hello > "$out/hello"
 sleep 2
-{ ask -N -m 6 -d '{"lasts":{}}' "$url/one/live" > "$out/live"; } &
-{ sleep 2; ask -d "{\"id\":\"$(s 4)\",\"text\":\"Is it cold? \$(id)\"}" "$url/one/say" > "$out/say"; } & wait $!
-ask "$url/one/talk?id=$(s 1)" > "$out/talk"
-ask "$url/one/talk?id=$(s 1)&had=$(jq -r .etag "$out/talk")" > "$out/same"
-ask "$url/one/talk?id=$(s 1)&after=1-5" > "$out/after"
-ask "$url/one/screen?id=$(s 4)" > "$out/screen"; ask "$url/one/menu?id=$(s 6)" > "$out/menu"
-curl -s --compressed -D "$out/head" -o "$out/zip" "${key[@]}" "$url/one/talk?id=$(s 1)"
-sleep 2.5; ask "$url/one/talk?id=$(s 4)" > "$out/answer"
+{ ask /one/live '{"lasts":{}}' -N -m 6 > "$out/live"; } &
+{ sleep 2; ask /one/say "{\"id\":\"$(s 4)\",\"text\":\"Is it cold? \$(id)\"}" > "$out/say"; } & wait $!
+ask "/one/talk?id=$(s 1)" > "$out/talk"
+ask "/one/talk?id=$(s 1)&had=$(jq -r .etag "$out/talk")" > "$out/same"
+ask /one/done '{"pins":{"a":true,"b":true},"marks":{"s:x":"1"}}' > /dev/null; ask /one/done '{"pins":{"a":false}}' > /dev/null
+ask /one/live '{"lasts":{}}' -N -m 1 | head -1 | jq -c .pins > "$out/pins"
+ask "/one/talk?id=$(s 1)&after=1-5" > "$out/after"
+ask "/one/screen?id=$(s 4)" > "$out/screen"; ask "/one/menu?id=$(s 6)" > "$out/menu"
+ask "/one/talk?id=$(s 1)" "" --compressed -D "$out/head" -o "$out/zip"
+sleep 2.5; ask "/one/talk?id=$(s 4)" > "$out/answer"
+# more callers than it has places for, who say nothing
+if [ ${#devices[@]} = 0 ]; then for _ in $(seq 70); do (sleep 16 | nc 127.0.0.1 "$port" > /dev/null 2>&1) & done; sleep 1; echo "full $(code ask /one/hello "" -m 2)" > "$out/places"; sleep 11; echo "then $(code ask /one/hello "" -m 4)" >> "$out/places"; else echo "then 200" > "$out/places"; fi
 jq -r 'if .isAll then "all \(.bodies|length) bodies, \(.lasts|length) last lines, \([.accounts[]|.host]|join(" "))" else "then \(keys|join(" "))" end' "$out/live" > "$out/lines" 2>/dev/null
 check "without the key nobody comes in" codes '^none 401'
-check "nor with a wrong one" codes '^wrong 401'
+check "nor by saying the key: only a seal made with it counts" codes '^key 401'
+check "nor with another key" codes '^wrong 401'
+check "a seal is good for what it was made for alone" codes '^other 401'
+check "and for the very words" codes '^changed 400'
+check "the Mac proves that it has the key, too" codes '^proof yes'
 check "nor a page in a browser that has it" codes '^page 401'
 check "there are no files" codes '^file 404'
 check "nonsense is refused" codes '^junk 400'
 check "words for a chat that is gone are refused" codes '^gone 404'
+check "an answer to a question that is not asked any more is refused" codes '^late 409'
+check "a pin comes, and another one goes, without touching the rest" pins '^\["b"\]$'
+check "who only holds a place loses it" places '^then 200'
 check "it listens on this computer alone" listen "127\.0\.0\.1:$port" "\*:$port"
 check "it says who it is and how the app stands" hello '"app":"one"' 
 check "the first line tells everything" lines '^all 9 bodies, 9 last lines, .*attic.*garden'
@@ -60,7 +82,7 @@ if [ ${#devices[@]} -gt 0 ]; then
   if [ "$a" = "$b" ]; then first; second & else first & second & fi
   # when both have what they need the Mac's app goes, and another one comes
   for _ in $(seq 600); do grep -q 'NOTE before' "$out/lost" 2>/dev/null && [ -f "$out/ask1.png" ] && break; sleep 0.5; done
-  sleep 1; curl -s "${key[@]}" "$url/one/live" -N -m 2 -d '{"lasts":{}}' | head -1 | jq -c '.marks' > "$out/marks"; kill "$(cat "$out/mac.pid")"; sleep 5; mac 140 "wait=120" mac2.txt
+  sleep 1; ask /one/live '{"lasts":{}}' -N -m 2 | head -1 | jq -c '.marks' > "$out/marks"; kill "$(cat "$out/mac.pid")"; sleep 5; mac 140 "wait=120" mac2.txt
   wait
   check "the list has every chat, and what it said last" talk1 "ROW s:$(s 1) .*last=(All 48|Done)"
   check "a message goes through the Mac into that chat, and its answer comes back" talk1 'oracle sent .*I am at this computer, in home'

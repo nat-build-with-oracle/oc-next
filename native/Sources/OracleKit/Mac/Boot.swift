@@ -55,7 +55,8 @@ import SwiftUI
       reach = r
       let s = OracleStore(api: r, files: f, demo: isMadeUp, contacts: [], readsRows: true)
       store = s
-      let asked = args.firstIndex(of: "--door").flatMap { $0 + 1 < args.count ? UInt16(args[$0 + 1]) : nil }
+      // (only on made-up computers: its key is a word everybody can read here)
+      let asked = !isMadeUp ? nil : args.firstIndex(of: "--door").flatMap { $0 + 1 < args.count ? UInt16(args[$0 + 1]) : nil }
       if asked != nil { try? Data(#"{"key":"stage","isOn":true}"#.utf8).write(to: f.folder.appending(path: "door.json")) }
       door = asked.map { Door(store: s, reach: r, port: $0, outside: $0) } ?? (isMadeUp || isStage ? nil : Door(store: s, reach: r))
     } else if isMadeUp {

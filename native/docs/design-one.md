@@ -103,9 +103,11 @@ run on any computer. While the Mac or its Oracle One is off, the iPad has nobody
 iPad ── https, Tailscale ── Mac: Oracle One ── ssh ── every computer
 ```
 
-**Who may come in.** The door is closed until somebody opens it (Settings > iPad). It listens on 127.0.0.1 alone (4750); `tailscale serve` puts https before
-it (4749), for the person's own network. Every request has to show a key of 48 letters, which a device gets once by scanning a code; *Forget all devices* makes
-a new one. A request out of a web page is refused even with the key.
+**Who may come in.** The door is closed until somebody opens it (Settings > iPad). It listens on 127.0.0.1 alone (4750); `tailscale serve` puts
+https before it (4749), for the person's own network. A device gets a key once, by scanning a code, and never sends it: it asks the Mac for the word of
+this start of the app, sees by a proof that the Mac has the key, too, and puts a seal over every request (`DoorSeal`). So whoever stands on that port while
+Oracle One is closed learns nothing. *Forget all devices* makes a new key. A request out of a web page is refused, and who only holds a place without a seal
+loses it after ten seconds.
 
 **What can be asked for** is what the app itself does, and no more. There is no command and no file among it:
 
@@ -114,7 +116,7 @@ a new one. A request out of a web page is refused even with the key.
 | `POST /one/live` | one line that stays open. First everything the list needs, then only what has changed, looked at once a second; a sign of life every ten |
 | `GET /one/talk` | the end of a transcript; of one that is known already only what came after |
 | `GET /one/screen`, `/one/menu`, `/one/face` | a terminal's screen, the question on it, an oracle's picture |
-| `POST /one/say`, `/choose`, `/allow`, `/esc`, `/wake`, `/sleep` | what a tap or Return does |
+| `POST /one/say`, `/choose`, `/allow`, `/esc`, `/wake`, `/sleep` | what a tap or Return does. A choice names the question it is for: another one that stands there by then is not answered |
 | `POST /one/done` | what was read, pinned or written on the device |
 
 What was read, what is pinned and whom one talked with last is the same on both: read it on the iPad, and it is read on the Mac.

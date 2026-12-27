@@ -247,7 +247,10 @@ extension OracleStore {
   }
   /// What the Mac knows of the chats (FarReach): their last lines, what they do, how far they were read
   func take(_ n: DoorNews) {
-    if let l = n.lasts { lasts.merge(l) { $1 }; files.save(lasts) }
+    if let l = n.lasts { lasts.merge(l) { $1 } }
+    // chats that are gone would else be kept for ever
+    if n.isAll == true, let there = n.bodies.map({ Set($0.map(\.id)) }) { lasts = lasts.filter { there.contains($0.key) } }
+    if n.lasts != nil { keepLastsSoon() }
     if let w = n.works { doing = w.compactMapValues(\.doing) }
     let marks = n.marks ?? [:], pins = n.pins
     // what it told is not told back
@@ -257,6 +260,12 @@ extension OracleStore {
     files.onChange = tells
     if let t = n.talked { files.talk(t, told: true) }
     setNeedsRebuild()
+  }
+  /// they come as often as once a second, and all of them make a large file
+  private func keepLastsSoon() {
+    guard !keepsLasts else { return }
+    keepsLasts = true
+    Task { try? await Task.sleep(for: .seconds(8)); keepsLasts = false; files.save(lasts) }
   }
   /// what a transcript says for the list: the last line, and what a running session does
   func learn(_ s: String, _ messages: [Message], _ modified: Double) {

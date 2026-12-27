@@ -90,6 +90,8 @@ public struct WireTurnEvent: Codable, Sendable {
   public var isError: Bool?
   public var ms: Double?
   public var message: String?
+  /// as in WireError, when the turn is handed on by a Mac
+  public var was: Int?
 }
 
 public struct TurnRequest: Codable, Sendable {
@@ -144,8 +146,8 @@ public struct WireAgent: Decodable, Sendable { public var sessionId: String?; pu
 public struct WireApproval: Codable, Equatable, Sendable { public var id: String; public var session: String?; public var cwd: String?; public var tool: String; public var input: JSON?; public var at: Double }
 public struct WireWriter: Decodable, Sendable { public var by: String; public var pane: String?; public var hsession: String? }
 public struct WireWriterAnswer: Decodable, Sendable { public var writer: WireWriter? }
-public struct WireAskOption: Codable, Sendable { public var n: Int; public var label: String; public var sub: String?; public var text: Bool? }
-public struct WireMenu: Codable, Sendable { public var question: [String]?; public var options: [WireAskOption] }
+public struct WireAskOption: Codable, Equatable, Sendable { public var n: Int; public var label: String; public var sub: String?; public var text: Bool? }
+public struct WireMenu: Codable, Equatable, Sendable { public var question: [String]?; public var options: [WireAskOption] }
 public struct WireAskAnswer: Codable, Sendable { public var ask: WireMenu? }
 public struct WireHealthCheck: Decodable, Sendable { public var key: String; public var level: String; public var text: String; public var vars: [String: String]? }
 public struct WireHealth: Decodable, Sendable { public var level: String; public var checks: [WireHealthCheck] }
@@ -173,8 +175,8 @@ public struct WireInfo: Decodable, Sendable { public var machine: String?; publi
 public struct WireUpload: Decodable, Sendable { public var path: String; public var mediaType: String? }
 /// one line of GET /api/events: a name and ids, never data
 public struct WireEvent: Decodable, Sendable { public var type: String; public var ids: [String]?; public var id: String?; public var room: String? }
-/// status: what it was where it went wrong, when somebody else hands it on (Door)
-public struct WireError: Decodable, Sendable { public var error: String?; public var writer: WireWriter?; public var status: Int? }
+/// was: the number it had where it went wrong, when somebody else hands it on (Door). (purrbot has a `status` of its own there, a word)
+public struct WireError: Decodable, Sendable { public var error: String?; public var writer: WireWriter?; public var was: Int? }
 
 /// one oracle of the live Oracle Chat's list (~/.config/oracle-chat/oracles.json, read only)
 public struct WireContact: Decodable, Sendable { public var id: String; public var name: String; public var emoji: String?; public var color: String?; public var cwd: String; public var session: String?; public var blurb: String? }

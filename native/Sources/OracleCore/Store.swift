@@ -107,6 +107,8 @@ import Observation
   @ObservationIgnored var reading: Set<String> = []
   /// the last lines of all chats are being asked for, and somebody wanted that once more meanwhile
   @ObservationIgnored var readsLasts = false
+  /// they are written down in a moment (`take`)
+  @ObservationIgnored var keepsLasts = false
   @ObservationIgnored var readsAgain = false
   @ObservationIgnored private var loop: [Task<Void, Never>] = []
   @ObservationIgnored private var rebuilding = false
