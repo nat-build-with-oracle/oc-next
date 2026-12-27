@@ -41,11 +41,13 @@ app() { mkdir -p "$out/$1.data"; echo '{"accounts":[],"purrbots":[],"asksHerdr":
 one() {
   s="$(start one)" || return; echo "$s" > "$out/one.id"
   # (the very same question right after its answer would count as the old one for some seconds)
-  app one "$(say ASK-ONE);choose=Green;wait=3.5;$(say ASK-MANY);list;boxes=Apple,Durian+Rambutan;wait=4;$(say ASK-ONE);choose=Type something+Orange, at night;wait=4;$(say ASK-RUN);choose=Yes;until=here=Bash completed"
+  app one "$(say ASK-ONE);choose=Green;wait=3.5;$(say ASK-MANY);list;boxes=Apple,Durian+Rambutan;wait=4;dump;$(say ASK-ONE);choose=Type something+Orange, at night;wait=4;$(say ASK-RUN);choose=Yes;until=here=Bash completed"
 }
 two() {
   s="$(start two)" || return
-  app two "$(say ASK-TWO);choose=Blue;wait=3.5;only=$s;choose=Mango;wait=3.5;only=$s;choose=Submit;wait=4.5;$(say ASK-MIX);boxes=Mango;wait=4;only=$s;choose=Red;wait=3.5;only=$s;choose=Submit;wait=3"
+  # (what is answered goes at once, and the next question comes as soon as it is read)
+  next="wait=0.5;until=ask;wait=0.4;only=$s"
+  app two "$(say ASK-TWO);choose=Blue;$next;choose=Mango;$next;choose=Submit;wait=5;$(say ASK-MIX);boxes=Mango;$next;choose=Red;$next;choose=Submit;until=here=\"Red\";dump"
 }
 # a photo, a screenshot so heavy that a Return right after it is lost, and one more while the answer to another message is on its way
 pictures() {

@@ -384,7 +384,7 @@ public final class Reach: Reaching, @unchecked Sendable {
     if cancel { _ = try await shell.run(Scripts.keys(b, ["esc"]), in: b.account, wait: 10) } else {
       guard let m = Reading.menu(try await screen(s)), let n = option, let o = m.wire.options.first(where: { $0.n == n }) else { throw PurrError(status: 409, message: "it does not ask any more") }
       _ = try await shell.run(Scripts.keys(b, Reading.keys(m, to: n)), in: b.account, wait: 10)
-      if o.text == true, let text, !text.isEmpty { _ = try await shell.run(Scripts.words(b, Self.line(text)), in: b.account, wait: 10) }
+      if o.text == true, let text, !text.isEmpty { _ = try await shell.run(Scripts.words(b, Self.line(text)), in: b.account, wait: 20) }
     }
     Task { await look(b.account) }
   }
@@ -407,7 +407,7 @@ public final class Reach: Reaching, @unchecked Sendable {
     if let own, wanted.contains(own), let text, !text.isEmpty {
       let m = try await now { ticked($0).subtracting([own]) == wanted.subtracting([own]) }
       try await press(Reading.go(m, to: own))
-      _ = try await shell.run(Scripts.words(b, Self.line(text)), in: b.account, wait: 10)
+      _ = try await shell.run(Scripts.words(b, Self.line(text)), in: b.account, wait: 20)
     }
     try await press(Reading.send(try await now { ticked($0) == wanted }))
     Task { await look(b.account) }
