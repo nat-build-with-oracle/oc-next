@@ -11,11 +11,14 @@ go send "open=$(s 4);wait=2;type=Is the camera on?;key=return;wait=.6;until=answ
 go news "open=$(s 4);wait=2;type=Is the camera on?;key=return;wait=.3;open=$(s 5);wait=4;list"
 go ask "open=$(s 6);until=ask;wait=1;dump;key=2;wait=5;dump"
 go find "wait=2;search=river attic;wait=1"
-go keys "open=$(s 1);wait=2;key=cmd+k;wait=.4;type=river attic;wait=.4;key=return;wait=1;note=found;nav;key=cmd+i;wait=1.5;note=screen;nav;key=esc;wait=.4;note=back;nav"
+go keys "open=$(s 1);wait=2;key=cmd+k;wait=.4;type=river attic;wait=.4;key=return;wait=1;note=found;nav;key=cmd+shift+i;wait=1.5;note=screen;nav;key=esc;wait=.4;note=back;nav"
 go place "wait=2;team=garden;wait=1"
 go many "open=$(s 1);wait=2;press=All 3 chats;wait=1;nav"
 go pick "open=$(s 1);wait=2;press=All 3 chats;wait=.6;press=move db, ada@garden;wait=1;nav"
 go screen "open=$(s 4);wait=2;page=screen;wait=2"
+go tree "open=$(s 1);wait=2;press=Tree;wait=.8"
+go leaf "open=$(s 1);wait=2;press=Tree;wait=.8;press=move db, ;wait=1;nav"
+go panel "open=$(s 1);panel=details;wait=2.5"
 go twin "open=$(s 7);wait=2.5"
 go others "open=$(s 1);wait=2;press=Homekeeper wrote;wait=.6"
 go long "open=$(s 4);wait=2;draft=' && touch /tmp/no \$(id) \`id\`;send;wait=4;dump"
@@ -41,10 +44,14 @@ check "a terminal's question becomes a card" ask 'ASK menu:.*What goes up first'
 check "and a key answers it" ask 'done as you chose'
 check "search takes a name and a computer" find.tree 'Button "River, attic' 'Button "River, studio'
 check "Cmd-K, some letters and Return open a chat" keys "NAV chat=$(s 4) page=chat"
-check "Cmd-I shows its terminal, Esc brings the messages back" keys 'NAV chat=.* page=screen'
+check "Shift-Cmd-I shows its terminal, Esc brings the messages back" keys 'NAV chat=.* page=screen'
 check "one computer shows only who is there" place.tree 'Button "Homekeeper' 'Button "Petkeeper'
 check "an oracle in many places shows all its chats" many.tree 'Solis has 3 chats'
 check "and one of them opens with a click" pick "NAV chat=$(s 3) page=chat"
+check "the tree has an oracle once, and its computers under it" tree.tree 'Button "Solis, studio, attic, garden ada"'
+check "a computer in the tree says what its chat does" tree.tree 'Button "attic, working"'
+check "a chat opens from the tree" leaf "NAV chat=$(s 3) page=chat"
+check "the details stand beside the chat, with the terminal and the other chats" panel.tree 'Solis has 3 chats'
 check "the terminal stands in the place of the messages" screen.tree 'kim@attic'
 check "one conversation in two panes is marked" twin.tree 'open in two places'
 check "what another oracle wrote is not the person's: one line, that opens" others.tree "I need yesterday's numbers for the morning report\."

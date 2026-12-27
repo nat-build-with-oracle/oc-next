@@ -32,6 +32,8 @@ import SwiftUI
   func title(_ r: ChatRow) -> String {
     func own(_ x: ChatRow) -> String { Here.job(x.body) ?? L("แชทหลัก", "Main chat") }
     func called(_ x: ChatRow) -> String { rows.contains { $0.id != x.id && own($0) == own(x) } && x.body.title.contains(" ") ? x.body.title : own(x) }
+    // the very same talk, open a second time
+    if r.body.isTwin, r.id != main?.id { return L("แชทเดียวกัน · \(r.body.pane)", "Same chat · \(r.body.pane)") }
     let mine = called(r)
     return rows.contains { $0.id != r.id && called($0) == mine } ? "\(mine) · \(r.body.name ?? r.body.pane)" : mine
   }

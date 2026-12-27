@@ -128,10 +128,11 @@ import SwiftUI
     all = souls.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
   }
   /// the chats from top to bottom, for ⌘1 to ⌘9 and the way up and down
-  var ids: [ChatID] {
+  func ids(_ nav: Nav) -> [ChatID] {
     if let found { return found.map(\.id) }
-    let top = needs + recent, there = Set(top.map(\.id))
-    return top.map(\.id) + all.filter { $0.bodies.count == 1 && !there.contains($0.bodies[0].chat) }.map { $0.bodies[0].chat }
+    let top = (needs + (nav.asTree ? [] : recent)).map(\.id), there = Set(top)
+    let rest = nav.asTree ? OracleTree.order(all, nav).flatMap { Spot.all($0, nav, on: nav.team).flatMap(\.rows).map(\.id) } : all.filter { $0.bodies.count == 1 }.map { $0.bodies[0].chat }
+    return top + rest.filter { !there.contains($0) }
   }
 }
 

@@ -18,7 +18,7 @@ import SwiftUI
       Root(nav: nav).frame(minWidth: 690, minHeight: 480).followsWindow(nav).trafficLights(x: 16, y: 26)
     }
     .windowStyle(.hiddenTitleBar).defaultSize(width: 1220, height: 800)
-    .commands { KitCommands(nav: nav, makes: false) { ListOrder($0).ids } }
+    .commands { KitCommands(nav: nav, makes: false) { ListOrder($0).ids($0) } }
     // a chat in a window of its own
     WindowGroup(id: "chat", for: ChatID.self) { $id in OwnWindow(id) { ChatWindow(nav: $0) } }
       .windowStyle(.hiddenTitleBar).defaultSize(width: 640, height: 720)

@@ -11,7 +11,7 @@ text field, a side panel. It was hard to use. What was measured on a fleet of 77
 | of 11 oracles in many places, 5 rows spoke for one chat and opened another | **a line is one chat; what it says is what a click opens** |
 | 75 of 77 rows told a time within the last hour: the file's time, which moves when nobody says anything | the order is the one the person talked in, and rows do not move by themselves |
 | 59 % of the bubbles on the person's side were written by other agents | what an agent wrote is one quiet line; a click opens it |
-| 7 tabs had the very words of another tab; in a window of 760 points 2½ of 7 could be seen | no tabs: one page with all chats of the oracle, computer by computer |
+| 7 tabs had the very words of another tab; in a window of 760 points 2½ of 7 could be seen | no tabs: a tree, and one page with all chats of the oracle, computer by computer |
 | a row was 80 points high: 7 of 53 oracles on the screen | 58 for a chat, 36 for a name |
 
 ## Words
@@ -31,10 +31,15 @@ sent to "the oracle": the text field names the place.
 - **Computers**, one word each: only who is there.
 - **Waiting for you**, only when somebody does. Then **Recent**: the last eight chats the person wrote in (or opened), and always the open one.
   Then **All**, by name. An oracle in one place opens there; one in many shows its chats first.
-- A mark means something: a ring works, an orange dot waits, a blue dot is an answer nobody read. Free is no news and has no mark.
-- **The chat's head**: name, place, what it does. The place is a button when there are more chats. *Chat | Screen* (⌘I) puts the terminal in
-  the place of the messages, with the text field still under it. Everything else is behind ⋯.
-- Nothing lies over the chat.
+- **As a tree** (the two small buttons over the list): every oracle once, the computers it is on as its branches, side jobs a step further in, as
+  herdr draws a repo and its worktrees. Its marks are herdr's: ◐ works, ✓ has finished, ○ free. A branch is open where something went on in the
+  last two days.
+- A mark in the list means something: a ring works, an orange dot waits, a blue dot is an answer nobody read. Free is no news and has no mark.
+- **The chat's head**: name, place, what it does. The place is a button when there are more chats. *Chat | Screen* (⇧⌘I) puts the terminal in
+  the place of the messages, with the text field still under it.
+- **Details** (⌘I): terminal, place, transcript and the oracle's other chats beside the chat, wherever 440 points are left for it. In a narrower
+  window it lies over the chat, and only when it is called.
+- The version stands at the foot of the list (`just calver`).
 
 ## Whose words
 

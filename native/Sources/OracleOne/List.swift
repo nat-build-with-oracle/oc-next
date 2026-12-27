@@ -9,14 +9,12 @@ struct ChatList: View {
   @State private var picked = 0
   /// of all oracles only those at work
   @State private var busy = false
-  /// every oracle once, with the computers it is on as its branches
-  @AppStorage("tree") private var tree = false
   var body: some View {
     let o = ListOrder(nav), working = o.all.filter { s in s.bodies.contains { $0.status == "working" && (nav.team == nil || $0.host == nav.team) } }
     VStack(spacing: 0) {
       HStack(spacing: 0) {
         Spacer(minLength: 0)
-        LayoutSwitch(tree: $tree).padding(.trailing, 6)
+        LayoutSwitch(nav: nav).padding(.trailing, 6)
         RoundButton(symbol: "sidebar.left", words: L("ซ่อนรายชื่อ ⌃⌘S", "Hide the list ⌃⌘S"), size: 30) { nav.listHidden = true }
       }.padding(.trailing, 10).frame(height: 52).background(Color.clear.dragsWindow())
       ListSearch(nav: nav, found: o.found ?? [], picked: $picked).padding(.horizontal, 12)
@@ -29,13 +27,13 @@ struct ChatList: View {
             if found.isEmpty { Txt(L("ไม่พบ “\(nav.words)”", "Nothing for “\(nav.words)”"), .body, T.text2).padding(.horizontal, 20).padding(.vertical, 8) }
           } else {
             part(L("รอคุณตอบ", "Waiting for you"), o.needs, T.needs)
-            if tree {
+            if nav.asTree {
               if !o.all.isEmpty { heading(L("ทั้งหมด \(o.all.count)", "All \(o.all.count)"), T.text2) { only(working.count) } }
               OracleTree(nav: nav, souls: OracleTree.order(busy && !working.isEmpty ? working : o.all, nav))
             } else {
               part(L("คุยล่าสุด", "Recent"), o.recent, T.text2)
             }
-            if !tree, !o.all.isEmpty {
+            if !nav.asTree, !o.all.isEmpty {
               heading(busy && !working.isEmpty ? L("กำลังทำ \(working.count)", "At work \(working.count)") : L("ทั้งหมด \(o.all.count)", "All \(o.all.count)"), T.text2) {
                 only(working.count)
               }
@@ -76,11 +74,11 @@ struct ChatList: View {
 
 /// one line for each chat, or a tree of oracles and computers
 private struct LayoutSwitch: View {
-  @Binding var tree: Bool
+  let nav: Nav
   var body: some View {
     HStack(spacing: 0) {
-      half("list.bullet", !tree, L("รายชื่อ: คุยล่าสุดก่อน", "List: the latest talk first")) { tree = false }
-      half("list.bullet.indent", tree, L("ต้นไม้: oracle แล้วแยกตามเครื่อง", "Tree: each oracle, and the computers it is on")) { tree = true }
+      half("list.bullet", !nav.asTree, L("รายชื่อ: คุยล่าสุดก่อน", "List: the latest talk first")) { nav.asTree = false }
+      half("list.bullet.indent", nav.asTree, L("ต้นไม้: oracle แล้วแยกตามเครื่อง", "Tree: each oracle, and the computers it is on")) { nav.asTree = true }
     }.padding(2).background(T.ink(0.06), in: .rect(cornerRadius: 8, style: .continuous))
   }
   private func half(_ symbol: String, _ on: Bool, _ words: String, _ then: @escaping () -> Void) -> some View {

@@ -31,6 +31,8 @@ import SwiftUI
   /// list sections somebody opened (false) or closed (true); the others follow their size
   private var folds: [String: Bool] { didSet { if remembers { UserDefaults.standard.set(folds, forKey: "folds") } } }
   public var listHidden = false
+  /// the list as a tree: what hangs together stands together (Oracle One: an oracle, and the computers it is on)
+  public var asTree: Bool { didSet { if remembers { UserDefaults.standard.set(asTree, forKey: "tree") } } }
   /// messages whose steps are open
   public var openSteps: Set<String> = []
   /// search in the open chat; nil = closed
@@ -56,6 +58,7 @@ import SwiftUI
   public init(store: OracleStore, remembers: Bool = false) {
     self.store = store
     self.remembers = remembers
+    asTree = remembers && UserDefaults.standard.bool(forKey: "tree")
     folds = remembers ? UserDefaults.standard.dictionary(forKey: "folds") as? [String: Bool] ?? [:] : [:]
   }
 
