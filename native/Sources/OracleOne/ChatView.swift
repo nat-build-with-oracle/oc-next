@@ -2,7 +2,7 @@ import OracleCore
 import OracleKit
 import SwiftUI
 
-/// one conversation: the messages run the full height, the name, the buttons and the text field float over them
+/// one conversation: its head, its messages (or its terminal in their place), and the text field that floats over their end
 struct ChatView: View {
   let nav: Nav
   /// room for the window's own buttons, when the chat starts at the window's left edge
@@ -13,22 +13,22 @@ struct ChatView: View {
   @State private var foot: CGFloat = 76
   @State private var end = EndKeeper()
   var body: some View {
-    ZStack(alignment: .top) {
+    VStack(spacing: 0) {
       if let c = nav.conversation, let chat = nav.current {
-        let soul = Here.board.soul(of: chat.id), head: CGFloat = (soul?.bodies.count ?? 0) > 1 ? BodyTabs.height : 0, inset: CGFloat = width < 560 ? 16 : 24, column = min(840, width - 2 * inset)
-        ChatLane(nav: nav, c: c, chat: chat, column: column, foot: foot, head: head)
-        // messages fade out under the name instead of ending at a line
-        LinearGradient(stops: [.init(color: T.page, location: 0), .init(color: T.page, location: head > 0 ? 0.88 : 0.6), .init(color: T.page.opacity(0), location: 1)], startPoint: .top, endPoint: .bottom).frame(height: 62 + head).allowsHitTesting(false)
-        VStack(spacing: 0) {
-          Spacer(minLength: 0)
-          ChatJump(nav: nav, c: c).padding(.bottom, 10)
-          Composer(nav: nav, c: c, chat: chat).frame(maxWidth: 840).padding(.horizontal, inset).padding(.bottom, 16).frame(maxWidth: .infinity)
-            .background(alignment: .bottom) { VStack(spacing: 0) { LinearGradient(colors: [T.page.opacity(0), T.page], startPoint: .top, endPoint: .bottom).frame(height: 20); T.page }.frame(height: 50).allowsHitTesting(false) }
-            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { foot = $0 }
+        let inset: CGFloat = width < 560 ? 16 : 24, column = min(840, width - 2 * inset)
+        ChatHeader(nav: nav, chat: chat, lead: lead, showsList: showsList)
+        ZStack(alignment: .top) {
+          if nav.page == .screen, let b = Here.board.body(chat.id), !b.pane.isEmpty { ScreenView(b: b, foot: foot) }
+          else { ChatLane(nav: nav, c: c, chat: chat, column: column, foot: foot) }
+          VStack(spacing: 0) {
+            Spacer(minLength: 0)
+            if nav.page != .screen { ChatJump(nav: nav, c: c).padding(.bottom, 10) }
+            Composer(nav: nav, c: c, chat: chat).frame(maxWidth: 840).padding(.horizontal, inset).padding(.bottom, 16).frame(maxWidth: .infinity)
+              .background(alignment: .bottom) { VStack(spacing: 0) { LinearGradient(colors: [T.page.opacity(0), T.page], startPoint: .top, endPoint: .bottom).frame(height: 20); T.page }.frame(height: 50).allowsHitTesting(false) }
+              .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { foot = $0 }
+          }
+          if nav.find != nil { FindBar(nav: nav, c: c).padding(.top, 8).padding(.horizontal, 12).frame(maxWidth: .infinity, alignment: .trailing) }
         }
-        ChatHeader(nav: nav, chat: chat, c: c, lead: lead, showsList: showsList, width: width)
-        if let soul, head > 0 { BodyTabs(nav: nav, soul: soul).padding(.top, 52) }
-        if nav.find != nil { FindBar(nav: nav, c: c).padding(.top, 54 + head).padding(.horizontal, 12).frame(maxWidth: .infinity, alignment: .trailing) }
       } else {
         HStack { if showsList { ShowList(nav: nav).padding(.leading, lead) }; Spacer() }.frame(height: 52).background(Color.clear.dragsWindow())
         ChatNone(nav: nav)
@@ -39,7 +39,8 @@ struct ChatView: View {
     .onChange(of: nav.chat) { end.saw(true) }
     // a chat opened before its last line was known is read once the line is there
     .onChange(of: nav.current?.last?.id) { if let id = nav.chat, nav.store.open == id, nav.store.isFront { nav.store.markRead(id) } }
-    .onChange(of: nav.chat, initial: true) { if let b = Here.board.body(nav.chat) { SoulKeeper.shared.opened(b) } }
+    // somebody one looked at stands in the list of lately, too
+    .onChange(of: nav.chat, initial: true) { if let b = Here.board.body(nav.chat), let s = Here.board.soul(of: nav.chat), Talked.shared.time(b, nav.current, in: s) == 0 { Talked.shared.touch(b) } }
   }
 }
 

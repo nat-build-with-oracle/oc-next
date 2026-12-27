@@ -2,54 +2,7 @@ import OracleCore
 import OracleKit
 import SwiftUI
 
-/// the side panel with everything that waits for the person: questions first and answerable here, then what failed, who
-/// works now, and answers nobody read yet
-struct NeedsPanel: View {
-  let nav: Nav
-  @State private var all: Set<String> = []
-  var body: some View {
-    let q = NeedsQueue(nav.store)
-    VStack(spacing: 0) {
-      DetailsHead(title: L("รอคุณตอบ", "Waiting for you"), count: q.count, keys: "⇧⌘I") { nav.panel = nil }
-      ScrollView {
-        VStack(alignment: .leading, spacing: 16) {
-          if q.count > 0 {
-            VStack(spacing: 8) {
-              ForEach(q.asks) { AskCard(ask: $0.ask, chat: $0.chat, nav: nav, place: .panel) }
-              // it waits, and what it asks could not be read: only its chat can tell
-              if !q.silent.isEmpty { rows(q.silent, .waits) }
-            }
-          } else { calm }
-          part(L("ตอบไม่สำเร็จ", "Could not answer"), "failed", q.failed, .failed)
-          part(L("กำลังทำงาน", "Working now"), "working", q.working, .working)
-          part(L("ยังไม่ได้อ่าน", "Not read yet"), "unread", q.unread, .unread)
-        }.padding(.horizontal, 12).padding(.top, 4).padding(.bottom, 20)
-      }
-    }.frame(maxWidth: .infinity, maxHeight: .infinity).background(T.side)
-  }
-  private var calm: some View {
-    HStack(spacing: 10) {
-      Image(systemName: "checkmark").font(.system(size: 13, weight: .semibold)).foregroundStyle(T.success).frame(width: 32, height: 32).background(T.success.opacity(0.13), in: .circle).accessibilityHidden(true)
-      VStack(alignment: .leading, spacing: 0) {
-        Txt(L("ไม่มีอะไรรอคุณ", "Nothing waits for you"), .cardTitle, T.text)
-        Txt(L("คำถามจาก oracle จะมาอยู่ตรงนี้ ตอบได้เลย", "Questions from your oracles show up here."), .small, T.text2).fixedSize(horizontal: false, vertical: true)
-      }
-      Spacer(minLength: 0)
-    }.padding(12).sheetCard(12)
-  }
-  private func rows(_ chats: [Chat], _ kind: NeedsLine.Kind) -> some View { DetailsRows(chats) { _, c in NeedsLine(chat: c, nav: nav, kind: kind) { nav.go(c.id) } } }
-  @ViewBuilder private func part(_ title: String, _ id: String, _ chats: [Chat], _ kind: NeedsLine.Kind) -> some View {
-    if !chats.isEmpty {
-      let open = all.contains(id), cut = chats.count > 7 && !open
-      VStack(alignment: .leading, spacing: 4) {
-        DetailsLabel("\(title) \(chats.count)") { if chats.count > 7 { DetailsMore(open ? L("ย่อ", "Less") : L("ดูทั้งหมด", "Show all")) { if open { all.remove(id) } else { all.insert(id) } } } }
-        rows(cut ? Array(chats.prefix(6)) : chats, kind)
-      }
-    }
-  }
-}
-
-/// the same four groups for the panel and the menu bar
+/// the four groups of the menu bar: questions first, then what failed, who works now, and answers nobody read yet
 @MainActor struct NeedsQueue {
   struct One: Identifiable { let ask: Ask, chat: Chat; var id: String { ask.id } }
   /// the longest wait first
@@ -74,17 +27,18 @@ struct NeedsPanel: View {
   }
 }
 
-/// one chat in the panel or the menu bar: face, name, what is going on, and the clock
+/// one chat in the menu bar: face, name, place, what is going on, and the clock
 struct NeedsLine: View {
   enum Kind { case waits, failed, working, unread }
   let chat: Chat, nav: Nav, kind: Kind, open: () -> Void
   var body: some View {
     Button(action: open) {
       HStack(spacing: 10) {
-        RowFace(chat: chat, size: 28, ground: T.sheet)
+        RowPicture(face: Here.face(chat), size: 28, needs: chat.needsYou, works: chat.state.isWorking, asleep: chat.state == .asleep, ground: T.sheet)
         VStack(alignment: .leading, spacing: 0) {
           HStack(spacing: 6) {
-            Txt(Say.name(chat), .name, T.text).lineLimit(1)
+            Txt(Here.name(chat), .name, T.text).lineLimit(1).layoutPriority(1)
+            if let place = Here.spot(chat.id) { Txt(place, .small, T.text2).lineLimit(1) }
             Spacer(minLength: 0)
             if case .working(_, let since) = chat.state { RunningClock(since: since).font(Role.time.font).foregroundStyle(T.text2) }
             else if kind != .failed { Txt(Say.time(chat.at), .time, T.text3).fixedSize() }
@@ -98,11 +52,11 @@ struct NeedsLine: View {
         if kind == .failed { fix.hidden() }
       }.padding(.horizontal, 12).padding(.vertical, 7).frame(minHeight: 50)
     }
-    .buttonStyle(DetailsPress()).help(kind == .failed ? trouble.why : L("เปิดแชท \(Say.name(chat))", "Open \(Say.name(chat))"))
-    .accessibilityLabel("\(Say.name(chat)) \(line)")
+    .buttonStyle(DetailsPress()).help(kind == .failed ? trouble.why : L("เปิดแชท \(Here.name(chat))", "Open \(Here.name(chat))"))
+    .accessibilityLabel("\(Here.name(chat)) \(line)")
     .overlay(alignment: .trailing) { if kind == .failed { fix.padding(.trailing, 12) } }
   }
-  private var trouble: Say.Trouble { Say.failure(Transcript.failure(from: chat.last?.text ?? ""), Say.name(chat)) }
+  private var trouble: Say.Trouble { Say.failure(Transcript.failure(from: chat.last?.text ?? ""), Here.name(chat)) }
   private var fix: some View { CardsFix(fix: trouble.fix, chat: chat, nav: nav, height: 24) }
   private var line: String { kind == .failed ? trouble.title : Say.line(chat).text }
 }

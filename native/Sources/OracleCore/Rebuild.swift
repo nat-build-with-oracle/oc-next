@@ -3,9 +3,9 @@ import Foundation
 // Every row of every list, made new from what purrbot said last and what the person set. Cheap (about a hundred rows), so
 // nothing is patched by hand and no row can be half old.
 extension OracleStore {
-  static let palette = ["#C9A227", "#3F8F6B", "#4A6FD0", "#B5702A", "#8A4F9D", "#B23A48", "#2F7F8E", "#6B7A2F", "#C2577A", "#5B6472"]
+  nonisolated static let palette = ["#C9A227", "#3F8F6B", "#4A6FD0", "#B5702A", "#8A4F9D", "#B23A48", "#2F7F8E", "#6B7A2F", "#C2577A", "#5B6472"]
   /// the same colour for the same name, on every start; the next one when somebody beside it wears that already
-  public static func colour(_ s: String, not worn: Set<String> = []) -> String {
+  nonisolated public static func colour(_ s: String, not worn: Set<String> = []) -> String {
     let at = Int(s.utf8.reduce(UInt32(7)) { $0 &* 31 &+ UInt32($1) } % UInt32(palette.count))
     return palette.indices.lazy.map { palette[(at + $0) % palette.count] }.first { !worn.contains($0) } ?? palette[at]
   }
@@ -39,6 +39,11 @@ extension OracleStore {
         if let cwd = c.place?.cwd ?? info?.cwd ?? states[ses]?.cwd { c.place = Place(cwd: cwd, branch: info?.gitBranch, pane: states[ses]?.pane ?? agents[ses]?.pane, hsession: states[ses]?.hsession ?? agents[ses]?.hsession) }
         if let m = info?.lastModified { c.at = Date(timeIntervalSince1970: m / 1000) }
         c.last = c.last ?? lasts[ses]?.last
+        if isRow, readsRows, let l = lasts[ses] {
+          c.hand = l.hand.map { Date(timeIntervalSince1970: $0 / 1000) }
+          c.answer = l.answer
+          if let at = l.at { c.at = Date(timeIntervalSince1970: at / 1000) }
+        }
         c.state = state(of: ses, failed: c.last?.failed == true)
       } else if running[c.id] != nil, let at = c.place?.cwd {
         // its first turn, and purrbot has no id for the session yet
@@ -53,6 +58,11 @@ extension OracleStore {
       c.pinned = s.pinned.contains(c.id)
       c.muted = s.muted.contains(c.id)
       if let l = c.last, l.author != .me, let mark = s.marks[c.id] { c.unread = mark != l.id && !c.state.isWorking }
+      // agents talk to each other all day: news is only what answers the person
+      if c.unread, isRow, readsRows, let l = c.session.flatMap({ lasts[$0] }), let mark = s.marks[c.id] {
+        let ids = l.ids ?? [], read = ids.lastIndex { mark.hasPrefix($0) }, reply = l.reply.flatMap { r in ids.lastIndex(of: r) }
+        c.unread = reply.map { $0 > read ?? -1 || ($0 == read && $0 == ids.count - 1) } ?? false
+      }
       if c.unread {
         let ids = c.session.flatMap { lasts[$0]?.ids } ?? []
         c.news = max(1, ids.lastIndex { s.marks[c.id]?.hasPrefix($0) == true }.map { ids.count - 1 - $0 } ?? 1)

@@ -56,7 +56,7 @@ public struct FaceView: View {
         Image(platform: img).resizable().interpolation(.high).aspectRatio(contentMode: .fill).frame(width: size, height: size)
       } else {
         ground.color
-        Text(face.emoji).font(.system(size: size * (isLetter ? 0.44 : 0.52), weight: .semibold)).foregroundStyle(ground.text.color).fixedSize()
+        Text(face.emoji).font(.system(size: size * (!isLetter ? 0.52 : face.emoji.count > 1 ? 0.38 : 0.44), weight: .semibold)).foregroundStyle(ground.text.color).fixedSize()
       }
     }
     .frame(width: size, height: size)

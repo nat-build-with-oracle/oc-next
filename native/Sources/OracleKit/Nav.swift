@@ -4,8 +4,9 @@ import SwiftUI
 /// what one window shows. The look decides how; this only remembers, so the menu bar, shortcuts, the palette and the
 /// lists all do the same thing.
 @MainActor @Observable public final class Nav {
-  /// what fills the big pane. menu and settings are for screenshots only (their real homes are other windows)
-  public enum Page: String, Sendable { case chat, tasks, new, menu, settings }
+  /// what fills the big pane. menu and settings are for screenshots only (their real homes are other windows). places: all chats of one
+  /// oracle (`about`). screen: the terminal of the open chat
+  public enum Page: String, Sendable { case chat, tasks, new, menu, settings, places, screen }
   public enum Panel: String, Sendable { case details, needs }
   public enum Sheet: Hashable, Identifiable, Sendable { case newGroup, newJob(ChatID?), rename(ChatID), look(ChatID); public var id: Self { self } }
 
@@ -16,6 +17,8 @@ import SwiftUI
 
   public private(set) var chat: ChatID?
   public var page: Page = .chat
+  /// whom the page "places" is about
+  public var about: String?
   public var panel: Panel?
   public var sheet: Sheet?
   public var palette = false

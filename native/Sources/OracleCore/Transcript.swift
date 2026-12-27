@@ -35,6 +35,8 @@ public enum Transcript {
         guard let said = person(m) else { continue }
         close()
         out.append(said)
+      // Reach's own: a part of the transcript that was not read ("cut" before the first message, "gap" in between)
+      case "note": close(); out.append(Message(id: m.uuid ?? "note", author: .note, text: m.blocks.first?.text ?? ""))
       default: continue
       }
     }
@@ -140,6 +142,16 @@ public enum Transcript {
   public static func last(_ messages: [Message]) -> LastLine? {
     guard let m = messages.last(where: { $0.author != .note }) else { return nil }
     if let f = m.failure { return LastLine(id: m.id, author: .oracle, name: m.name, text: oneLine(f.detail), failed: true) }
+    // "You: [garden: Homekeeper] …" would be a lie: that was another oracle
+    if m.author == .me {
+      let (by, words) = hand(m.text), id = m.id + "·\(m.text.count)"
+      switch by {
+      case .oracle(let name, _): return LastLine(id: id, author: .oracle, name: name, text: oneLine(plain(words)))
+      case .pane(let name, let code): return LastLine(id: id, author: .oracle, name: name, text: code == 0 ? "OK" : "rc=\(code)")
+      case .skill(let name): return LastLine(id: id, author: .me, text: "/" + name)
+      case .person: if words != m.text { return LastLine(id: id, author: .me, text: oneLine(plain(words))) }
+      }
+    }
     return LastLine(id: m.id + "·\(m.text.count)", author: m.author, name: m.name, text: line(m))
   }
   /// a message in one line: its words, else its first file, else what it did last

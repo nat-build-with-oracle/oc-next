@@ -87,10 +87,16 @@ public struct KitCommands: Commands {
     CommandGroup(after: .textEditing) { finding }
     #endif
     CommandGroup(replacing: .toolbar) {
-      Line(nav, L("ค้นหาและสั่งงาน", "Search and commands"), "k") { $0.palette.toggle() }
-      Line(nav, L("รายละเอียด", "Details"), "i") { $0.toggle(.details) }
-      Line(nav, L("รอคุณตอบ", "Waiting for you"), "i", [.command, .shift]) { $0.toggle(.needs) }
-      if makes { Line(nav, L("งาน", "Tasks"), "k", [.command, .shift]) { $0.page = $0.page == .tasks ? .chat : .tasks } }
+      if makes {
+        Line(nav, L("ค้นหาและสั่งงาน", "Search and commands"), "k") { $0.palette.toggle() }
+        Line(nav, L("รายละเอียด", "Details"), "i") { $0.toggle(.details) }
+        Line(nav, L("รอคุณตอบ", "Waiting for you"), "i", [.command, .shift]) { $0.toggle(.needs) }
+        Line(nav, L("งาน", "Tasks"), "k", [.command, .shift]) { $0.page = $0.page == .tasks ? .chat : .tasks }
+      } else {
+        // one search, in the list; and the terminal in the place of the messages, not beside them
+        Line(nav, L("ค้นหา", "Search"), "k") { $0.palette = true }
+        Line(nav, L("แชท หรือหน้าจอเทอร์มินัล", "Chat or terminal screen"), "i", when: { $0.chat != nil }) { $0.page = $0.page == .screen ? .chat : .screen }
+      }
       Line(nav, L("ซ่อนหรือแสดงรายชื่อ", "Show or hide the list"), "s", [.command, .control]) { $0.listHidden.toggle() }
       Divider()
       Line(nav, L("ตัวหนังสือใหญ่ขึ้น", "Larger text"), "+") { _ in size(1) }

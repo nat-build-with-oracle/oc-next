@@ -245,6 +245,8 @@ import OracleCore
     switch m.text {
     case "stopped": return L("คุณหยุดคำตอบนี้", "You stopped this answer")
     case "no answer": return m.name.map { L("\($0) ไม่ได้ตอบ", "\($0) did not answer") } ?? L("ไม่ได้ตอบ", "No answer")
+    case "cut": return L("เก่ากว่านี้ยังไม่ได้โหลด", "What came before is not loaded")
+    case "gap": return L("ข้ามช่วงกลางที่ยาวมากไป", "A long part in between is left out")
     case "summary": return L("ย่อบทสนทนาก่อนหน้านี้แล้ว คุยต่อได้เลย", "The older part was summarised. Carry on.")
     default: return m.text
     }

@@ -68,7 +68,7 @@ extension OracleStore {
     let size = Dictionary(uniqueKeysWithValues: known.map { ($0, sessions[$0]?.fileSize ?? 0) })
     // (one that takes long and was read just now rests, as in `touched`)
     let stale = known.filter { s in
-      (sessions[s].map { $0.lastModified != lasts[s]?.modified } ?? (lasts[s] == nil)) && Date.now.timeIntervalSince(lastRead[s] ?? .distantPast) >= 30 * (cost[s] ?? 0)
+      (sessions[s].map { $0.lastModified != lasts[s]?.modified || (readsRows && lasts[s]?.v != 2) } ?? (lasts[s] == nil)) && Date.now.timeIntervalSince(lastRead[s] ?? .distantPast) >= 30 * (cost[s] ?? 0)
     }.sorted { size[$0]! < size[$1]! }
     guard !stale.isEmpty else { return }
     let long = stale.firstIndex { size[$0]! > 50_000_000 } ?? stale.endIndex
@@ -104,6 +104,7 @@ extension OracleStore {
     for id in since.keys where states[id] == nil && !id.hasPrefix("g:") { since[id] = nil; doing[id] = nil }
     await loadMenus()
     rebuild()
+    if readsRows, chats.values.contains(where: { c in c.session.map { lasts[$0]?.v != 2 && lastRead[$0] == nil } == true }) { readLasts() }
     // a followed turn, and a chat that was read whose session began to work elsewhere
     for c in conversations.values where running[c.id] == nil && (c.turn.map { !$0.own } ?? (c.phase == .ready && chats[c.id]?.session.map { states[$0]?.state == "work" } == true)) { Task { await sync(c.id) } }
     for c in conversations.values where running[c.id] == nil && !c.queue.isEmpty { pump(c.id) }
@@ -240,8 +241,20 @@ extension OracleStore {
   func learn(_ s: String, _ messages: [Message], _ modified: Double) {
     if states[s]?.state == "work", let m = messages.last, m.author == .oracle { doing[s] = m.steps.last.map { $0.kind == .tool && $0.state == .running ? Doing(.tool, tool: $0.tool, detail: $0.detail) : m.text.isEmpty ? Doing(.think) : Doing(.write) } }
     let ids = messages.suffix(40).filter { $0.author == .oracle }.map(\.id)
-    if let l = Transcript.last(messages), lasts[s]?.last != l || lasts[s]?.modified != modified || lasts[s]?.ids != ids {
-      lasts[s] = SavedLast(modified: modified, last: l, ids: ids)
+    if let l = Transcript.last(messages), lasts[s]?.last != l || lasts[s]?.modified != modified || lasts[s]?.ids != ids || (readsRows && lasts[s]?.v != 2) {
+      var now = SavedLast(modified: modified, last: l, ids: ids)
+      if readsRows {
+        // a long transcript is read from its end only: what was known of the part before it still holds
+        let mine = messages.lastIndex { $0.author == .me && Transcript.hand($0.text).by == .person }
+        now.hand = mine.flatMap { messages[$0].at }.map { $0.timeIntervalSince1970 * 1000 } ?? lasts[s]?.hand
+        // (words that came in meanwhile cut a turn in pieces, and the first of them may be all work and no words)
+        let reply = mine.flatMap { i in messages[i...].first { $0.author == .oracle && !$0.text.isEmpty } ?? messages[i...].first { $0.author == .oracle } }
+        now.reply = mine == nil ? lasts[s]?.reply : reply?.id
+        now.answer = mine == nil ? lasts[s]?.answer : reply?.text.isEmpty == true && reply?.failure == nil ? nil : Transcript.last([reply ?? messages[mine!]])
+        now.at = messages.last { $0.at != nil }?.at.map { $0.timeIntervalSince1970 * 1000 }
+        now.v = 2
+      }
+      lasts[s] = now
       files.save(lasts)
     }
     setNeedsRebuild()

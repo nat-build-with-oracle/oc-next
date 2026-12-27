@@ -15,10 +15,10 @@ them and pass on what you say.
 The pictures show made-up chats.
 
 **Oracle One** is the fourth, for the Mac: when the same oracle runs on several computers, accounts and
-herdr sessions, it is one row with a tab for each place it lives in. How it works:
+herdr sessions, you see every one of them, and always which one you are talking to. How it works:
 [native/docs/design-one.md](native/docs/design-one.md).
 
-![Oracle One: one oracle in three places](docs/pictures/one.jpg)
+![Oracle One: one list of chats, and the place of each under its name](docs/pictures/one.jpg)
 
 ## Try it
 

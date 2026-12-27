@@ -32,7 +32,7 @@ struct CardsShell<Content: View>: View {
       if small {
         // the way to the chat: the words of the head are the button
         Button { MenuBarDoor.open(nav, chat.id, from: place, openWindow) } label: { head.contentShape(Rectangle()) }
-          .buttonStyle(.plain).hand().help(L("เปิดแชท \(Say.name(chat))", "Open \(Say.name(chat))"))
+          .buttonStyle(.plain).hand().help(L("เปิดแชท \(Here.name(chat))", "Open \(Here.name(chat))"))
       } else { head }
       content
       if case .offline = nav.store.connection { Txt(L("ต่อ purrbot ไม่ได้ ตอบได้เมื่อกลับมาออนไลน์", "Not connected to purrbot. Answer when it is back."), .small, T.needs).fixedSize(horizontal: false, vertical: true) }
@@ -45,7 +45,7 @@ struct CardsShell<Content: View>: View {
   }
   private var head: some View {
     HStack(alignment: .top, spacing: 10) {
-      if small { FaceView(chat.face, size: 28) }
+      if small { FaceView(Here.face(chat), size: 28) }
       else { Image(systemName: symbol).font(.system(size: 14, weight: .medium)).foregroundStyle(T.needs).frame(width: 32, height: 32).background(T.needs.opacity(0.13), in: .circle).accessibilityHidden(true) }
       VStack(alignment: .leading, spacing: 1) {
         Txt(title, small ? Role.speaker : Role(15, .semibold, line: 21, thai: 24), T.text).fixedSize(horizontal: false, vertical: true)
@@ -88,7 +88,7 @@ private struct CardsApproval: View {
   private func keys(_ k: String) -> String { hasKeys ? " \(k)" : "" }
 
   var body: some View {
-    CardsShell(title: Say.askTitle(tool, Say.asker(ask, chat)), symbol: Say.tool(tool).symbol, ask: ask, chat: chat, nav: nav, place: place) {
+    CardsShell(title: Say.askTitle(tool, Say.asker(ask, chat, called: Here.name(chat))), symbol: Say.tool(tool).symbol, ask: ask, chat: chat, nav: nav, place: place) {
       CardsWhat(parts: ask.parts, folder: ask.place(in: chat)?.cwd, small: place != .chat, whole: $whole)
         // it has just changed under the pointer: a second click of the same hand is no answer
         .onChange(of: whole) { if whole { nav.store.holdAnswers(); AskGate.shared.finished(ask) } }
@@ -114,7 +114,7 @@ private struct CardsApproval: View {
       .accessibilityLabel(Say.always(ask))
   }
   private func allow(_ height: CGFloat) -> some View {
-    Button(seen ? L("อนุญาต", "Allow") : L("ดูทั้งหมดก่อน", "Read it all first")) { permit(.allow) }.buttonStyle(Pill(kind: .tint(.of(chat.face)), height: height)).disabled(off)
+    Button(seen ? L("อนุญาต", "Allow") : L("ดูทั้งหมดก่อน", "Read it all first")) { permit(.allow) }.buttonStyle(Pill(kind: .tint(.of(Here.face(chat))), height: height)).disabled(off)
       .help((seen ? L("ให้ทำครั้งนี้", "Do it this once") : L("เปิดดูจนจบ แล้วค่อยอนุญาต", "Open it to the end, then allow")) + keys("⌘↩"))
   }
   private func row(long: Bool, _ h: CGFloat) -> some View { let gap: CGFloat = place == .chat ? 8 : 6; return HStack(spacing: gap) { deny(h); Spacer(minLength: gap).padding(.horizontal, -gap); always(long, h); allow(h) } }

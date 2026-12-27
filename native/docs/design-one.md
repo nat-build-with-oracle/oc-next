@@ -1,37 +1,53 @@
 # Oracle One: one oracle, many places
 
-The fourth app. It takes the best of the other three and answers the question none of them could: *the same oracle runs on several
-computers, in several accounts and several herdr sessions. Which one am I talking to?*
+The fourth app. It answers the question none of the other three could: *the same oracle runs on several computers, in several accounts and
+several herdr sessions. Which one am I talking to?*
+
+Its first version (27 Dec 2026) told the place six times over: a rail of computers, chips in every row, tabs over the chat, the header, the
+text field, a side panel. It was hard to use. What was measured on a fleet of 77 chats, and what became of it:
+
+| Measured | Now |
+|---|---|
+| of 11 oracles in many places, 5 rows spoke for one chat and opened another | **a line is one chat; what it says is what a click opens** |
+| 75 of 77 rows told a time within the last hour: the file's time, which moves when nobody says anything | the order is the one the person talked in, and rows do not move by themselves |
+| 59 % of the bubbles on the person's side were written by other agents | what an agent wrote is one quiet line; a click opens it |
+| 7 tabs had the very words of another tab; in a window of 760 points 2½ of 7 could be seen | no tabs: one page with all chats of the oracle, computer by computer |
+| a row was 80 points high: 7 of 53 oracles on the screen | 58 for a chat, 36 for a name |
 
 ## Words
 
 | Word | Meaning | Example |
 |---|---|---|
-| **soul** | the oracle itself: its repo, the same everywhere | `demo-co/solis-oracle` |
-| **body** | one session of it, in one pane | `kim@attic/river`, pane `w2:p1` |
-| **place** | account @ computer / herdr session | `kim@attic/river` |
+| **chat** | an oracle in one place: one herdr pane | Solis, attic |
+| **place** | the computer; the account when it is not one's own; the herdr session where it tells something | `attic`, `garden ada` |
+| **side job** | a chat in a worktree, called by its folder | `move db` |
 
-Two bodies of one soul do not know what the other was told. So a body is a talk of its own, and nothing is ever sent to "the oracle":
-it goes to one body, and the text field names its place.
-
-## What comes from where
-
-| From | Taken |
-|---|---|
-| Maus | light paper, a face first, what each one does now in its row, the round text field |
-| Grok | "Waiting for you" on top of the list, the name and the state at the left of a quiet header |
-| Open | the rail (computers in the place of teams), tabs over the chat (bodies in the place of topics) |
-| new | places in every row, the terminal's screen in the details, one list over all computers |
+(In the code: an oracle is a `Soul`, a chat of it a `Body`.) Two chats of one oracle do not know what the other was told. So nothing is ever
+sent to "the oracle": the text field names the place.
 
 ## The window
 
-- **Rail**: every place, then this computer, then the others. A number: so many wait for you there. A ring of a dot: somebody works.
-  Crossed out: no account there answers, and the tooltip says why.
-- **List**: waiting for you; pinned; in many places; in one place. One row for each soul. A click opens the body that waits, else the one
-  that was open last.
-- **Tabs**: the bodies of the open soul, always in the same order (this computer first, worktrees last).
-- **Details** (⌘I): the screen of its terminal, the place, the size of the transcript, all places. Two panes with the same conversation
-  are marked: two writers of one transcript.
+- **Search**, the only one. ⌘K brings the cursor there. Every word has to fit somewhere: `river attic` is River on attic.
+- **Computers**, one word each: only who is there.
+- **Waiting for you**, only when somebody does. Then **Recent**: the last eight chats the person wrote in (or opened), and always the open one.
+  Then **All**, by name. An oracle in one place opens there; one in many shows its chats first.
+- A mark means something: a ring works, an orange dot waits, a blue dot is an answer nobody read. Free is no news and has no mark.
+- **The chat's head**: name, place, what it does. The place is a button when there are more chats. *Chat | Screen* (⌘I) puts the terminal in
+  the place of the messages, with the text field still under it. Everything else is behind ⋯.
+- Nothing lies over the chat.
+
+## Whose words
+
+Agents write to each other through the same line (`herdr agent prompt`), and a transcript has no word for it. `Writers.swift` tells them by how
+they begin: `[garden: Homekeeper Oracle, w4:p1] …`, `PANE w1:p3 (tests) rc=0 …`, a skill's own text. `[⌘J from …] …` was typed by the person in
+another terminal and is theirs.
+
+A row tells what the oracle answered *the person*, and is unread only for that.
+
+## Names and pictures
+
+What the person called their oracles in Oracle Chat (`~/.config/oracle-chat`, on any of the computers): name, colour, picture. Asked for once an
+hour, kept in `~/.config/oc-next/faces`. Without one: two letters on a colour.
 
 ## Reach
 
@@ -42,7 +58,7 @@ the ones of the other apps.
 |---|---|
 | who is where | one script for each account, every 4 s: `herdr session list`, `herdr --session S agent list`, size and time of each transcript |
 | other computers | the same script behind `ssh` (key only, one connection kept open): the ones `herdr machine list` knows, and the ones added in the settings |
-| reading | the last 4 MB of the JSONL transcript, without the bytes of pictures. A transcript of a gigabyte opens as fast as a small one |
+| reading | the last 4 MB of the JSONL transcript, without the bytes of pictures; four times as much with every *Load more*. When the person said nothing in that part, their last words are looked for up to 100 MB further up |
 | writing | `herdr agent prompt`, after a look that the pane still holds that conversation |
 | questions | the menu is read off the pane's screen; the answer goes in as keys |
 | Stop | Esc in that pane |

@@ -24,28 +24,67 @@ enum Scripts {
   static let machines = path + "herdr machine list --json </dev/null\n"
 
   /// The end of a transcript: what people and the oracle said, without the pictures' bytes. A transcript may have gigabytes, so it is
-  /// never read from its beginning. `had`: size and time of the last look; the same again gives one line
-  static func transcript(_ session: String, had: String?, bytes: Int = 4_000_000) -> String {
+  /// never read from its beginning. `had`: size and time of the last look; the same again gives one line. `back`: when the person said
+  /// nothing in that part (an oracle at work for hours), their last words are looked for further up, in the 100 MB before it
+  static func transcript(_ session: String, had: String?, bytes: Int = 4_000_000, back: Bool = false) -> String {
     let had = had.flatMap { $0.range(of: "^[0-9]+-[0-9]+$", options: .regularExpression) != nil ? $0 : nil } ?? "-"
     return #"""
     exec perl -e '
-      my ($s, $had, $max) = @ARGV;
+      my ($s, $had, $max, $back) = @ARGV;
       my ($f) = sort { (stat $b)[9] <=> (stat $a)[9] } glob("$ENV{HOME}/.claude/projects/*/$s.jsonl");
       unless ($f) { print "\@\@NONE\n"; exit }
       my @a = stat $f; my $tag = "$a[7]-$a[9]";
       print "\@\@AT $tag\n"; exit if $tag eq $had;
       open my $h, "<", $f or die "cannot read\n";
-      if ($a[7] > $max) { seek $h, $a[7] - $max, 0; <$h>; print "\@\@CUT\n" }
+      sub lean {
+        my $l = $_[0];
+        $l =~ s/"data":"[A-Za-z0-9+\/=]{400,}"/"data":""/g;
+        $l =~ s/,"toolUseResult":.*?(?=,"(sourceToolAssistantUUID|session_id|sessionId|uuid|timestamp|userType|version|cwd)":)// if length $l > 60000;
+        $l
+      }
+      sub said {
+        index($_[0], "\"type\":\"user\"") >= 0 && index($_[0], "\"tool_result\"") < 0 && $_[0] !~ /"(isMeta|isSidechain|isCompactSummary)":true/
+          && $_[0] =~ /"(?:content|text)":"(?:<pasted_content[^>]*>(?:\\n|\s)*)?+(?!\[[a-z][^"\]]{0,60}:|\[Request interr|PANE |<(?!command-))/
+      }
+      my $from = $a[7] > $max ? $a[7] - $max : 0;
+      if ($from) { seek $h, $from, 0; <$h> }
+      my ($found, @l);
       while (<$h>) {
         next unless /"type":"(user|assistant)"/ or /"type":"queued_command"/;
         next if /"isSidechain":true/;
-        s/"data":"[A-Za-z0-9+\/=]{400,}"/"data":""/g;
-        s/,"toolUseResult":.*?(?=,"(sourceToolAssistantUUID|session_id|sessionId|uuid|timestamp|userType|version|cwd)":)// if length > 60000;
-        print;
+        $found ||= said($_);
+        push @l, lean($_);
       }
+      if ($from) {
+        my ($to, $old) = ($from);
+        for (1 .. ($back && !$found ? 12 : 0)) {
+          last if $old || !$to;
+          my $at = $to > 8e6 ? $to - 8e6 : 0;
+          seek $h, $at, 0; <$h> if $at;
+          while (tell($h) < $to) { my $l = <$h>; last unless defined $l; $old = $l if said($l) }
+          $to = $at;
+        }
+        print "\@\@OLD\n", lean($old) if $old;
+        print "\@\@CUT\n";
+      }
+      print @l;
     '
-    """# + " \(session) \(had) \(bytes)\n"
+    """# + " \(session) \(had) \(bytes) \(back ? 1 : 0)\n"
   }
+  /// What the oracles of this account are called, their colours and pictures, as the person set them for Oracle Chat
+  static let looks = #"""
+  perl -MJSON::PP -e '
+    my $d = "$ENV{HOME}/.config/oracle-chat"; open(my $h, "<", "$d/oracles.json") or exit; local $/;
+    my $all = eval { decode_json(<$h>) } or exit;
+    for my $o (@{ref $all eq "ARRAY" ? $all : []}) {
+      my ($p) = $o->{id} =~ /^[A-Za-z0-9_-]+$/ ? grep { -s $_ && -s $_ < 5e6 } glob("$d/avatars/$o->{id}.{png,jpg,jpeg,webp}") : ();
+      my @a = $p ? stat $p : ();
+      print encode_json({ id => $o->{id}, cwd => $o->{cwd}, name => $o->{name}, color => $o->{color}, emoji => $o->{emoji}, file => $p ? ($p =~ s{.*/}{}r) : undef, tag => $p ? "$a[7]-$a[9]" : undef }), "\n";
+    }
+  '
+  """# + "\n"
+  /// one of those pictures
+  static func picture(_ file: String) -> String { "base64 < \"$HOME/.config/oracle-chat/avatars/\(file.filter { $0.isLetter || $0.isNumber || "._-".contains($0) })\"\n" }
   private static func herdr(_ b: Body) -> String { "herdr --session \(b.hsession)" }
   /// Goes on only while the pane still holds this conversation: panes are closed and taken by others between two looks
   private static func still(_ b: Body) -> String { path + "\(herdr(b)) agent get \(b.pane) </dev/null | grep -q '\"\(b.session)\"' || { echo 'it is not in that pane any more' >&2; exit 9; }\n" }

@@ -17,7 +17,7 @@ struct CardsMenu: View {
   private var isShut: Bool { !AskGate.shared.mayAllow(ask) }
 
   var body: some View {
-    CardsShell(title: L("\(Say.asker(ask, chat)) ให้คุณเลือก", "\(Say.asker(ask, chat)) asks you to pick"), symbol: "list.number", ask: ask, chat: chat, nav: nav, place: place) {
+    CardsShell(title: L("\(Say.asker(ask, chat, called: Here.name(chat))) ให้คุณเลือก", "\(Say.asker(ask, chat, called: Here.name(chat))) asks you to pick"), symbol: "list.number", ask: ask, chat: chat, nav: nav, place: place) {
       text
       VStack(spacing: 6) { ForEach(options) { o in if writing == o.id { field(o) } else { row(o) } } }.disabled(off || isShut)
       HStack(spacing: 8) {
@@ -25,7 +25,7 @@ struct CardsMenu: View {
         else if hasKeys, let last = options.last(where: { !$0.takesText && $0.id < 10 })?.id, last > 1 { Txt(L("คลิก หรือกด 1 ถึง \(last)", "Click, or press 1 to \(last)"), .small, T.text3) }
         Spacer(minLength: 0)
         Button(L("ไม่เลือก", "Cancel")) { say(.cancel) }.buttonStyle(Pill(kind: .quiet, height: small ? 24 : 28)).disabled(off)
-          .help(L("ปิดคำถามนี้ \(Say.name(chat)) จะหยุดรอ", "Close this question. \(Say.name(chat)) stops waiting."))
+          .help(L("ปิดคำถามนี้ \(Here.name(chat)) จะหยุดรอ", "Close this question. \(Here.name(chat)) stops waiting."))
       }
     }
   }
@@ -33,7 +33,7 @@ struct CardsMenu: View {
     let q = question.trimmingCharacters(in: .whitespacesAndNewlines), long = Asked.isLong(question: q)
     return VStack(alignment: .leading, spacing: 6) {
       Txt(q, small ? Role(13, .medium, line: 18, thai: 21) : Role(15, line: 22, thai: 25), T.text).lineLimit(long && !whole ? 6 : nil).fixedSize(horizontal: false, vertical: true).textSelection(.enabled)
-      if long { Button(whole ? L("ย่อ", "Show less") : L("อ่านทั้งหมด", "Read all of it")) { whole.toggle(); if whole { nav.store.holdAnswers(); AskGate.shared.finished(ask) } }.buttonStyle(Pill(kind: isShut ? .tint(.of(chat.face)) : .quiet, height: 24)) }
+      if long { Button(whole ? L("ย่อ", "Show less") : L("อ่านทั้งหมด", "Read all of it")) { whole.toggle(); if whole { nav.store.holdAnswers(); AskGate.shared.finished(ask) } }.buttonStyle(Pill(kind: isShut ? .tint(.of(Here.face(chat))) : .quiet, height: 24)) }
     }
   }
   private func row(_ o: AskOption) -> some View {
@@ -52,7 +52,7 @@ struct CardsMenu: View {
       HStack(spacing: 8) {
         Spacer(minLength: 0)
         Button(L("กลับ", "Back")) { writing = nil }.buttonStyle(Pill(kind: .quiet, height: 28)).help(L("กลับไปที่ตัวเลือก Esc", "Back to the choices Esc"))
-        Button(L("ส่ง", "Send")) { send(o) }.buttonStyle(Pill(kind: .tint(.of(chat.face)), height: 28)).disabled(words.trimmingCharacters(in: .whitespaces).isEmpty).help(L("ส่งคำตอบ ↩", "Send this answer ↩"))
+        Button(L("ส่ง", "Send")) { send(o) }.buttonStyle(Pill(kind: .tint(.of(Here.face(chat))), height: 28)).disabled(words.trimmingCharacters(in: .whitespaces).isEmpty).help(L("ส่งคำตอบ ↩", "Send this answer ↩"))
       }
     }
     .padding(12).background(T.ink(0.045), in: .rect(cornerRadius: 12, style: .continuous))

@@ -55,7 +55,7 @@ struct PlaceSettings: View {
   private func ink(_ a: AccountState) -> Color { switch a.answer { case .ok: T.success; case .asking: T.text3; case .failed: T.danger } }
   private func words(_ a: AccountState) -> String {
     switch a.answer {
-    case .ok: L("\(a.bodies) ร่าง", a.bodies == 1 ? "1 body" : "\(a.bodies) bodies")
+    case .ok: L("\(a.bodies) แชท", a.bodies == 1 ? "1 chat" : "\(a.bodies) chats")
     case .asking: L("กำลังถาม…", "Asking…")
     case .failed(let why): why
     }

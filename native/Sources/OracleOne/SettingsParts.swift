@@ -45,10 +45,9 @@ struct SettingsKeys: View {
   var body: some View {
     let groups: [(String, [(String, String)])] = [
       (L("ไปไหนมาไหน", "Getting around"), [
-        (L("ค้นหาและสั่งงาน", "Search and commands"), "⌘K"), (L("แชทถัดไปที่รอคุณ", "Next chat that waits for you"), "⌘J"), (L("แชทก่อนหน้า ถัดไป", "Previous, next chat"), "⌥⌘↑ ↓"),
-        (L("แชทที่ 1 ถึง 9", "Chat 1 to 9"), "⌘1 … 9"), (L("รายละเอียด", "Details"), "⌘I"), (L("รอคุณตอบ", "Waiting for you"), "⇧⌘I"), (L("งาน", "Tasks"), "⇧⌘K"), (L("ซ่อนหรือแสดงรายชื่อ", "Show or hide the list"), "⌃⌘S"),
+        (L("ค้นหา", "Search"), "⌘K"), (L("แชทถัดไปที่รอคุณ", "Next chat that waits for you"), "⌘J"), (L("แชทก่อนหน้า ถัดไป", "Previous, next chat"), "⌥⌘↑ ↓"),
+        (L("แชทที่ 1 ถึง 9", "Chat 1 to 9"), "⌘1 … 9"), (L("สลับแชทกับหน้าจอเทอร์มินัล", "Chat or terminal screen"), "⌘I"), (L("เปิดแชทในหน้าต่างใหม่", "Chat in its own window"), "⇧⌘O"), (L("ซ่อนหรือแสดงรายชื่อ", "Show or hide the list"), "⌃⌘S"),
       ]),
-      (L("เริ่มใหม่", "Start something new"), [(L("เรื่องใหม่", "New topic"), "⌘T"), (L("แชทใหม่", "New chat"), "⌘N"), (L("กลุ่มใหม่", "New group"), "⇧⌘N"), (L("มอบงานใหม่", "New task"), "⇧⌘T"), (L("เปิดแชทในหน้าต่างใหม่", "Chat in its own window"), "⇧⌘O")]),
       (L("ตอบ oracle", "Answer an oracle"), [(L("อนุญาต", "Allow"), "⌘↩"), (L("อนุญาตเครื่องมือนี้ทั้งแชท", "Allow this tool in this chat"), "⇧⌘↩"), (L("ไม่อนุญาต", "Deny"), "⇧⌘D"), (L("เลือกข้อในเมนู", "Pick from a menu"), "1 … 9"), (L("หยุดคำตอบ", "Stop the answer"), "⌘.")]),
       (L("ในแชท", "In a chat"), [(L("ส่ง", "Send"), "↩"), (L("ขึ้นบรรทัดใหม่", "New line"), "⇧↩"), (L("ค้นในแชทนี้", "Find in this chat"), "⌘F"), (L("ไปที่ช่องพิมพ์", "Go to the text field"), "⌘L"), (L("ไปข้อความล่าสุด", "Newest message"), "⌘↓")]),
     ]

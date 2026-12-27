@@ -100,6 +100,10 @@ public struct Chat: Identifiable, Equatable, Sendable {
   public var last: LastLine?
   /// last activity
   public var at: Date?
+  /// when the person wrote there last; other agents write to an oracle, too. Only where rows are read (`readsRows`)
+  public var hand: Date?
+  /// the oracle's answer to that (or the person's own words, without an answer yet): what a chat was about for the person
+  public var answer: LastLine?
   public var unread = false
   /// how many answers came since it was read (at least 1 when unread)
   public var news = 0
