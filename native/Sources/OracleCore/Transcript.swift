@@ -50,8 +50,10 @@ public enum Transcript {
     let id = m.uuid ?? UUID().uuidString
     let at = m.at.map { Date(timeIntervalSince1970: $0 / 1000) }
     var files: [Attachment] = m.blocks.filter { $0.type == "image" }.enumerated().map { i, b in
+      // Oracle One tells where it stands in the transcript, and fetches it when it is looked at
+      if let s = b.src, s.hasPrefix("shot:") { return Attachment(id: "\(id)-\(i)", name: "image", path: s, mediaType: mediaType(s)) }
       // purrbot sends no bytes of a very large one: then it stands there by its name, like any file
-      Attachment(id: "\(id)-\(i)", name: "image", path: "", mediaType: b.src == nil ? "" : "image/png", local: b.src.flatMap(URL.init(string:)))
+      return Attachment(id: "\(id)-\(i)", name: "image", path: "", mediaType: b.src == nil ? "" : "image/png", local: b.src.flatMap(URL.init(string:)))
     }
     // of a PDF purrbot tells only that there was one
     files += m.blocks.filter { $0.type == "document" }.indices.map { Attachment(id: "\(id)-d\($0)", name: "PDF", path: "", mediaType: "application/pdf") }
@@ -69,12 +71,23 @@ public enum Transcript {
     let tag = "([a-z]+([-_][a-z]+)+|channel)"
     if text.hasPrefix("<"), text.range(of: "^<\(tag)[ >][\\s\\S]*</\(tag)>$", options: .regularExpression) != nil { return nil }
     files += named(in: &text, id)
+    text = marks(text, files.contains { $0.isImage || $0.name == "image" })
     if text.isEmpty && files.isEmpty { return nil }
     var out = Message(id: id, author: .me, text: text, at: at)
     out.files = files
     return out
   }
 
+  /// "[Image #7] what is this": Claude Code's own marks for pictures, numbered through the whole session. In front of the words they go, for the
+  /// pictures stand there; between the words they count the pictures of this message
+  static func marks(_ s: String, _ hasPictures: Bool) -> String {
+    guard hasPictures, s.contains("[Image #") else { return s }
+    let bare = s.replacingOccurrences(of: #"^(\[Image #\d+\]\s*)+"#, with: "", options: .regularExpression)
+    guard bare.contains("[Image #") else { return bare }
+    var out = "", rest = s[...], n = 0
+    while let r = rest.range(of: #"\[Image #\d+\]"#, options: .regularExpression) { n += 1; out += rest[..<r.lowerBound] + "(\(n))"; rest = rest[r.upperBound...] }
+    return out + rest
+  }
   /// what the agent is told when there are files and no words
   static let noWords = "(see the attached files)"
   /// takes the files off the end of what was said

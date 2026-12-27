@@ -23,7 +23,7 @@ enum Scripts {
   /// the saved computers of this account's herdr
   static let machines = path + #"herdr machine list --json </dev/null; printf '\n@@ALSO\n'; cat "$HOME/.config/herdr/peers-also.tsv" 2>/dev/null; true"# + "\n"
 
-  /// The end of a transcript: what people and the oracle said, without the pictures' bytes. A transcript may have gigabytes, so it is
+  /// The end of a transcript: what people and the oracle said, and of a picture only where in the file it stands. A transcript may have gigabytes, so it is
   /// never read from its beginning. `had`: size and time of the last look; the same again gives one line. `back`: when the person said
   /// nothing in that part (an oracle at work for hours), their last words are looked for further up, in the 100 MB before it
   static func transcript(_ session: String, had: String?, bytes: Int = 4_000_000, back: Bool = false) -> String {
@@ -37,8 +37,8 @@ enum Scripts {
       print "\@\@AT $tag\n"; exit if $tag eq $had;
       open my $h, "<", $f or die "cannot read\n";
       sub lean {
-        my $l = $_[0];
-        $l =~ s/"data":"[A-Za-z0-9+\/=]{400,}"/"data":""/g;
+        my ($l, $from) = @_;
+        $l =~ s/"data":"([A-Za-z0-9+\/=]{400,})"/"\"data\":\"\",\"shot\":\"" . ($from + $-[1]) . "-" . length($1) . "\""/ge;
         $l =~ s/,"toolUseResult":.*?(?=,"(sourceToolAssistantUUID|session_id|sessionId|uuid|timestamp|userType|version|cwd)":)// if length $l > 60000;
         $l
       }
@@ -53,23 +53,41 @@ enum Scripts {
         next unless /"type":"(user|assistant)"/ or /"type":"queued_command"/;
         next if /"isSidechain":true/;
         $found ||= said($_);
-        push @l, lean($_);
+        push @l, lean($_, tell($h) - length $_);
       }
       if ($from) {
-        my ($to, $old) = ($from);
+        my ($to, $old, $oldat) = ($from);
         for (1 .. ($back && !$found ? 12 : 0)) {
           last if $old || !$to;
           my $at = $to > 8e6 ? $to - 8e6 : 0;
           seek $h, $at, 0; <$h> if $at;
-          while (tell($h) < $to) { my $l = <$h>; last unless defined $l; $old = $l if said($l) }
+          while (tell($h) < $to) { my $l = <$h>; last unless defined $l; ($old, $oldat) = ($l, tell($h) - length $l) if said($l) }
           $to = $at;
         }
-        print "\@\@OLD\n", lean($old) if $old;
+        print "\@\@OLD\n", lean($old, $oldat) if $old;
         print "\@\@CUT\n";
       }
       print @l;
     '
     """# + " \(session) \(had) \(bytes) \(back ? 1 : 0)\n"
+  }
+  /// one of those pictures: so many letters of base64 from there on. Nothing else in the file can be had with it
+  static func shot(_ session: String, _ at: Int, _ length: Int) -> String {
+    #"""
+    exec perl -e '
+      my ($s, $at, $n) = @ARGV;
+      my ($f) = sort { (stat $b)[9] <=> (stat $a)[9] } glob("$ENV{HOME}/.claude/projects/*/$s.jsonl");
+      my ($head, $d) = ("", "");
+      if ($f && open my $h, "<", $f) { seek $h, $at - 8, 0; read $h, $head, 8; read $h, $d, $n }
+      unless ($head eq "\"data\":\"" && length $d == $n && $d =~ /^[A-Za-z0-9+\/=]+$/) { print STDERR "no picture there\n"; exit 4 }
+      print $d
+    '
+    """# + " \(session) \(at) \(length)\n"
+  }
+  /// puts a file where those lie that were sent to this account: its bytes follow the script. Prints where it is
+  static func put(_ name: String, _ size: Int) -> String {
+    path + "umask 077; d=\"$HOME/.cache/oc-next/sent\"; mkdir -p \"$d\" || exit 1; f=\"$d/\(name)\"\n"
+      + "cat > \"$f.part\" && [ \"$(wc -c < \"$f.part\")\" -eq \(size) ] && mv \"$f.part\" \"$f\" && printf '%s\\n' \"$f\" || { echo 'the file did not arrive whole' >&2; exit 7; }\n"
   }
   /// What the oracles of this account are called, their colours and pictures, as the person set them for Oracle Chat
   static let looks = #"""
@@ -92,6 +110,25 @@ enum Scripts {
   private static func free(_ b: Body) -> String { "\(herdr(b)) pane read \(b.pane) --source visible </dev/null | LC_ALL=C awk 'NF { l = $0 } END { print l }' | grep -q 'space to toggle.*esc to cancel' && { echo agent_blocked >&2; exit 8; }\n" }
   static func prompt(_ b: Body, _ text: String) -> String {
     still(b) + free(b) + "T=$(printf %s '\(Data(text.utf8).base64EncodedString())' | base64 --decode)\n\(herdr(b)) agent prompt \(b.pane) \"$T\" </dev/null\n"
+  }
+  /// Words with pictures. Claude Code reads a picture before it takes a Return, and one that comes too early is lost: so it is pressed again for as
+  /// long as the pictures stand in the field, until the transcript says that they were sent, or wait in line
+  static func prompt(_ b: Body, _ text: String, pictures: Bool) -> String {
+    guard pictures else { return prompt(b, text) }
+    return still(b) + free(b) + #"""
+    T=$(printf %s '\#(Data(text.utf8).base64EncodedString())' | base64 --decode)
+    its() { ls -t "$HOME"/.claude/projects/*/\#(b.session).jsonl 2>/dev/null | head -n 1; }
+    F=$(its); N=0; [ -n "$F" ] && N=$(( $(wc -c < "$F") ))
+    \#(herdr(b)) agent prompt \#(b.pane) "$T" </dev/null || exit
+    i=0
+    while [ $i -lt 100 ]; do
+      i=$((i + 1)); sleep 0.25
+      [ -n "$F" ] || F=$(its)
+      [ -n "$F" ] && tail -c +$((N + 1)) "$F" | LC_ALL=C grep -aE '"type":"user"|"enqueue"' | grep -qaF '[Image #' && exit 0
+      [ $((i % 4)) -eq 0 ] && \#(herdr(b)) pane read \#(b.pane) --source visible </dev/null | perl -0777 -ne 'my @p = split /^\s*(?:\xe2\x94\x80){20,}.*$/m; exit !(@p > 2 && index($p[-2], "[Image #") >= 0)' && \#(herdr(b)) pane send-keys \#(b.pane) Enter </dev/null
+    done
+    echo 'the picture did not arrive' >&2; exit 7
+    """# + "\n"
   }
   static func screen(_ b: Body) -> String { still(b) + "\(herdr(b)) pane read \(b.pane) --source visible </dev/null\n" }
   static func keys(_ b: Body, _ keys: [String]) -> String { still(b) + "\(herdr(b)) pane send-keys \(b.pane) \(keys.filter(isWord).joined(separator: " ")) </dev/null\n" }

@@ -93,11 +93,3 @@ private struct Newest: View {
     .onChange(of: s.atBottom, initial: true) { _, now in seen = now ? nil : last }
   }
 }
-
-private struct DropHere: View {
-  var body: some View {
-    RoundedRectangle(cornerRadius: T.corner, style: .continuous).fill(T.page.opacity(0.9)).overlay { RoundedRectangle(cornerRadius: T.corner, style: .continuous).strokeBorder(T.accent, style: StrokeStyle(lineWidth: 2, dash: [8, 6])) }
-      .overlay { VStack(spacing: 8) { Image(systemName: "paperclip").font(.system(size: 28, weight: .medium)).foregroundStyle(T.accentText); Txt(L("วางเพื่อแนบ", "Drop to attach"), .name, T.text) } }
-      .padding(12).allowsHitTesting(false)
-  }
-}

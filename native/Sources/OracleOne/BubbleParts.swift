@@ -57,7 +57,8 @@ struct BubbleQuote: View {
 struct BubbleFiles: View {
   let files: [Attachment], mine: Bool
   var body: some View {
-    let pictures = files.filter { $0.isImage && $0.local != nil }, rest = files.filter { !$0.isImage || $0.local == nil }
+    // (one that stands in a transcript is fetched when it is looked at)
+    let shows: (Attachment) -> Bool = { $0.isImage && ($0.local != nil || $0.path.hasPrefix("shot:")) }, pictures = files.filter(shows), rest = files.filter { !shows($0) }
     VStack(alignment: mine ? .trailing : .leading, spacing: 6) {
       if pictures.count == 1 { Picture(pictures[0], width: 260, height: 220, radius: 14, crop: false) }
       else if !pictures.isEmpty {

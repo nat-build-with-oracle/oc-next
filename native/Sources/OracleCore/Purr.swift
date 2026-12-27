@@ -29,6 +29,10 @@ public struct PurrError: Error, Equatable, Sendable, LocalizedError {
 extension PurrAPI {
   /// a question with boxes: only a terminal that is read here has one (Reach)
   public func choose(_ session: String, several: [Int], text: String?) async throws { throw PurrError(status: 501, message: "not here") }
+  /// a pane takes only words: the files are named by where they lie
+  public func type(_ text: String, files: [String], into session: String) async throws {
+    try await type(text + (files.isEmpty ? "" : (text.isEmpty ? "" : "\n\n") + "(attached: \(files.joined(separator: ", ")))"), into: session)
+  }
 }
 
 /// everything the apps ask of purrbot. HTTPPurr is the real one; DemoPurr answers from made-up data.
@@ -44,6 +48,8 @@ public protocol PurrAPI: Sendable {
   func turn(_ r: TurnRequest) -> AsyncThrowingStream<WireTurnEvent, Error>
   func stop(turn: String, session: String?) async throws
   func type(_ text: String, into session: String) async throws
+  /// files: as `upload` named them
+  func type(_ text: String, files: [String], into session: String) async throws
   func approve(_ id: String, allow: Bool, always: Bool, reason: String?) async throws
   func choose(_ session: String, option: Int?, text: String?, cancel: Bool) async throws
   func choose(_ session: String, several: [Int], text: String?) async throws
@@ -156,6 +162,11 @@ public final class HTTPPurr: PurrAPI, @unchecked Sendable {
     var r = try request(method, path, JSONEncoder().encode(body))
     r.timeoutInterval = wait
     return try await send(r).0
+  }
+  func send<T: Decodable>(_ d: Data, to path: String, wait: Double) async throws -> T {
+    var r = request("POST", path, d, type: "application/octet-stream")
+    r.timeoutInterval = wait
+    return try JSONDecoder().decode(T.self, from: await send(r).0)
   }
   func esc(_ s: String) -> String { s.addingPercentEncoding(withAllowedCharacters: .alphanumerics.union(.init(charactersIn: "-_.~"))) ?? s }
 

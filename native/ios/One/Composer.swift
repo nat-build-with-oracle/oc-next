@@ -32,10 +32,11 @@ struct Composer: View {
         else if Here.board.body(chat.id)?.isTwin == true { twin; Hair() }
         if !c.queue.isEmpty { QueueView(nav: nav, c: c, offline: trouble != nil); Hair() }
         if let q = c.quote { QuoteLine(quote: q) { c.quote = nil } }
+        if !c.files.isEmpty { FilesLine(c: c, offline: trouble != nil) }
         row
       }.fieldShape()
     }
-    .animation(.snappy(duration: 0.22), value: Parts(scope: to.scope, asked: to.isAsked, trouble: trouble?.words, problem: c.problem, queue: c.queue.count, quote: c.quote, cast: cast?.id))
+    .animation(.snappy(duration: 0.22), value: Parts(scope: to.scope, asked: to.isAsked, trouble: trouble?.words, problem: c.problem, queue: c.queue.count, quote: c.quote, files: c.files.count, cast: cast?.id))
     // at the start, and back from a page, the cursor stands here and not in the list's search
     .onAppear {
       if nav.words.isEmpty, nav.layer == nil { nav.focus.take() }
@@ -45,7 +46,7 @@ struct Composer: View {
     .onChange(of: c.id) { to.close() }
     .onChange(of: c.draft) { to.changed() }
   }
-  private struct Parts: Equatable { var scope: SendTo.Scope?, asked: Bool, trouble: String?, problem: String?, queue: Int, quote: Quote?, cast: UUID? }
+  private struct Parts: Equatable { var scope: SendTo.Scope?, asked: Bool, trouble: String?, problem: String?, queue: Int, quote: Quote?, files: Int, cast: UUID? }
   private var twin: some View {
     HStack(spacing: 10) {
       Image(systemName: "rectangle.on.rectangle").font(.system(size: 15, weight: .medium)).foregroundStyle(T.needs).frame(width: 20).accessibilityHidden(true)
@@ -67,12 +68,14 @@ struct Composer: View {
   private var row: some View {
     let hasMany = (Here.board.body(chat.id)?.pane.isEmpty == false)
     return HStack(alignment: .bottom, spacing: 0) {
+      // (one that sleeps is woken with words alone)
       if hasMany {
+        AttachMenu(nav) { Image(systemName: "plus").font(.system(size: 19, weight: .medium)).foregroundStyle(T.text).touchable() }.tint(T.text)
         Button { to.scope == nil ? to.set(first) : to.close() } label: {
           Image(systemName: to.scope == nil ? "megaphone" : "megaphone.fill").font(.system(size: 17, weight: .medium)).foregroundStyle(to.scope == nil ? T.text : T.accentText).touchable()
         }.buttonStyle(Press(shape: Circle())).accessibilityLabel(L("ส่งถึงหลายแชท", "Send to several chats")).accessibilityAddTraits(to.scope == nil ? [] : .isSelected)
       }
-      ComposerField(text: $c.draft, focus: nav.focus, placeholder: hint, size: Role.chat.size, color: T.text, hint: T.text2, maxHeight: min(ComposerField.line(Role.chat.size) * 8, max(most, 90)), keys: keys, onFiles: { _ in c.problem = L("ยังส่งไฟล์ข้ามเครื่องไม่ได้ พิมพ์ที่อยู่ไฟล์บนเครื่องนั้นแทนได้", "Files cannot go to another computer yet. Write the path of one that is there.") })
+      ComposerField(text: $c.draft, focus: nav.focus, placeholder: hint, size: Role.chat.size, color: T.text, hint: T.text2, maxHeight: min(ComposerField.line(Role.chat.size) * 8, max(most, 90)), keys: keys, onFiles: { nav.store.attach($0, to: c.id) })
         .padding(.vertical, max(0, (44 - ComposerField.line(Role.chat.size)) / 2)).padding(.leading, hasMany ? 4 : 14).padding(.trailing, 4)
       if c.canSend, c.canStop { stop(main: false) }
       if to.isWide { sendWide } else if !c.canSend, c.canStop { stop(main: true) } else { sendOne }
@@ -81,15 +84,16 @@ struct Composer: View {
     .background { Color.clear.contentShape(Rectangle()).onTapGesture { nav.focus.call() }.accessibilityHidden(true) }
   }
   private var sendOne: some View {
-    let t = Tint.of(chat), on = c.canSend
+    let t = Tint.of(chat), on = c.canSend, waits = c.sendsWhenUp
     return Button { send() } label: {
-      Image(systemName: "arrow.up").font(.system(size: 17, weight: .semibold)).foregroundStyle(on ? t.onFill : T.text2).frame(width: 36, height: 36).background(on ? t.fill : T.ink(0.07), in: .circle).touchable()
+      Image(systemName: "arrow.up").font(.system(size: 17, weight: .semibold)).foregroundStyle(on ? t.onFill : T.text2).opacity(waits ? 0 : 1).frame(width: 36, height: 36)
+        .background(on ? t.fill : T.ink(0.07), in: .circle).overlay { if waits { SpinArc(t.onFill, width: 2).padding(9) } }.touchable()
     }.buttonStyle(Press(shape: Circle(), fades: false)).disabled(!on).mark(.send)
-      .accessibilityLabel(on && (c.isBusy || !chat.asks.isEmpty) ? L("ต่อคิวไว้ ส่งเองเมื่อว่าง", "Wait in line, goes out by itself") : L("ส่ง", "Send"))
+      .accessibilityLabel(waits ? L("จะส่งเมื่อรูปพร้อม", "Goes out when the picture is ready") : on && (c.isBusy || !chat.asks.isEmpty) ? L("ต่อคิวไว้ ส่งเองเมื่อว่าง", "Wait in line, goes out by itself") : L("ส่ง", "Send"))
   }
   private var sendWide: some View {
     let n = to.targets(nav).count
-    return Button(to.isAsked ? L("รันใน \(n) แชท", "Run in \(n)") : L("ส่ง \(n)", "Send \(n)")) { send() }.buttonStyle(Pill(kind: to.isAsked ? .danger : .ink)).fixedSize().disabled(!c.canSend || n == 0).mark(.send).accessibilityLabel(L("ส่งถึง \(n) แชท", "Send to \(n) chats"))
+    return Button(to.isAsked ? L("รันใน \(n) แชท", "Run in \(n)") : L("ส่ง \(n)", "Send \(n)")) { send() }.buttonStyle(Pill(kind: to.isAsked ? .danger : .ink)).fixedSize().disabled(!c.canSend || c.isUploading || n == 0).mark(.send).accessibilityLabel(L("ส่งถึง \(n) แชท", "Send to \(n) chats"))
   }
   private func stop(main: Bool) -> some View {
     let t = Tint.of(chat)

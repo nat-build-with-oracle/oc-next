@@ -142,6 +142,12 @@ extension Stage {
     case "choose":
       let p = v.split(separator: "+", maxSplits: 1).map(String.init)
       if let c = nav.current, let a = c.asks.first, case .menu(_, let options) = a.kind, let o = options.first(where: { $0.label.contains(p.first ?? "") }) { store.answer(a, in: c.id, .choose(o.id, text: p.count > 1 ? p[1] : nil), sure: true) } else { print("NO CHOICE \(v)") }
+    // pictures: how large those of the last own message are that can be looked at
+    case "pictures":
+      for f in nav.conversation?.messages.last(where: { $0.author == .me && !$0.files.isEmpty })?.files ?? [] {
+        let img = await store.shown(f).flatMap { Pictures.image($0, max: 4096) }
+        print("PICTURE \(f.name) \(img.map { "\(Int($0.size.width * 2)) x \(Int($0.size.height * 2))" } ?? "cannot be shown") from=\(f.local == nil ? "the transcript" : "here")")
+      }
     case "file": if let c = nav.chat { store.attach([URL(fileURLWithPath: v)], to: c) }
     case "group": let m = v.split(separator: ",").map(String.init); if let t = store.chat(m.first ?? "")?.team { nav.go((try? await store.newGroup(team: t, members: m, name: "stage room")) ?? "") }
     case "job": if let c = nav.chat { try? await store.newJob(for: c, title: v, detail: "", run: true) }

@@ -2,7 +2,11 @@ import Foundation
 
 /// runs a script in an account and gives back what it printed. The real one is a process; a demo and a test have their own
 public protocol Shell: Sendable {
-  func run(_ script: String, in account: Account, wait: Double) async throws -> Data
+  /// feed: what the last command of the script reads from its standard input, a file on its way
+  func run(_ script: String, in account: Account, wait: Double, feed: Data?) async throws -> Data
+}
+extension Shell {
+  func run(_ script: String, in account: Account, wait: Double) async throws -> Data { try await run(script, in: account, wait: wait, feed: nil) }
 }
 
 #if os(macOS)
@@ -15,7 +19,7 @@ public final class RealShell: Shell {
     try? FileManager.default.createDirectory(at: f, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
     sockets = f.path
   }
-  public func run(_ script: String, in account: Account, wait: Double) async throws -> Data {
+  public func run(_ script: String, in account: Account, wait: Double, feed: Data?) async throws -> Data {
     guard account.isSafe else { throw PurrError(status: 400, message: "bad address") }
     let p = Process()
     if account.isHere {
@@ -36,7 +40,8 @@ public final class RealShell: Shell {
         let late = DispatchWorkItem { if p.isRunning { p.terminate() } }
         DispatchQueue.global().asyncAfter(deadline: .now() + wait, execute: late)
         signal(SIGPIPE, SIG_IGN)
-        try? put.fileHandleForWriting.write(contentsOf: Data(script.utf8))
+        // (bash takes a script from a pipe letter by letter, never more than the command it runs: what follows is there for that)
+        try? put.fileHandleForWriting.write(contentsOf: Data(script.utf8) + (feed ?? Data()))
         try? put.fileHandleForWriting.close()
         // both at once: a full pipe that nobody empties would hold the other one up
         nonisolated(unsafe) var said = Data()

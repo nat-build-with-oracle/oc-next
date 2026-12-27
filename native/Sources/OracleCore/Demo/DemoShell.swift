@@ -83,7 +83,21 @@ public final class DemoShell: Shell, @unchecked Sendable {
     return done ? [use, got] : [use]
   }
 
-  public func run(_ script: String, in account: Account, wait: Double) async throws -> Data {
+  /// files that came to an account, by their path there; and pictures in the transcripts, by where they would stand
+  private var files: [String: Data] = [:], shots: [Int: String] = [:]
+  /// a message with pictures, as Claude Code writes it down
+  private func pictured(_ words: String, _ paths: [String], in at: String) -> String {
+    let marks = paths.indices.map { "[Image #\($0 + 1)]" }.joined(separator: " ")
+    let all = paths.compactMap { p -> [String: Any]? in
+      guard let d = files[at + p] ?? (at.isEmpty ? try? Data(contentsOf: URL(fileURLWithPath: p)) : nil) else { return nil }
+      let from = (shots.count + 1) * 50_000_000, s = d.base64EncodedString()
+      shots[from] = s
+      return ["type": "image", "source": ["type": "base64", "media_type": Transcript.mediaType(p), "data": "", "shot": "\(from)-\(s.count)"]]
+    }
+    return Self.text(["type": "user", "uuid": UUID().uuidString, "timestamp": Self.iso(.now), "message": ["role": "user", "content": [["type": "text", "text": words.isEmpty ? marks : marks + " " + words]] + all]])
+  }
+
+  public func run(_ script: String, in account: Account, wait: Double, feed: Data?) async throws -> Data {
     if script == Scripts.machines { return Data("[]".utf8) }
     try? await Task.sleep(for: .milliseconds(account.isHere ? 5 : 40))
     if account.target.contains("barn") { throw PurrError(status: 503, message: "ssh: connect to host barn port 22: Operation timed out") }
@@ -93,6 +107,16 @@ public final class DemoShell: Shell, @unchecked Sendable {
       if let m = script.firstMatch(of: /' ([0-9a-f-]{36}) (\S+) \d+ \d\n$/) {
         let all = talks[String(m.1)] ?? [], tag = "\(all.joined().utf8.count)-\(all.count)"
         return Data((["@@AT \(tag)"] + (tag == m.2 ? [] : all)).joined(separator: "\n").utf8)
+      }
+      if let feed, let m = script.firstMatch(of: /f="\$d\/([^"]+)"/) {
+        let to = "/home/\(account.target.split(separator: "@").first ?? "kim")/.cache/oc-next/sent/\(m.1)"
+        guard script.contains("-eq \(feed.count) ]") else { throw PurrError(status: 7, message: "the file did not arrive whole") }
+        files[account.target + to] = feed
+        return Data((to + "\n").utf8)
+      }
+      if let m = script.firstMatch(of: /' [0-9a-f-]{36} (\d+) (\d+)\n$/) {
+        guard let s = Int(m.1).flatMap({ shots[$0] }), s.count == Int(m.2) else { throw PurrError(status: 4, message: "no picture there") }
+        return Data(s.utf8)
       }
       guard let s = script.firstMatch(of: /'"([0-9a-f-]{36})"'/), let i = agents.firstIndex(where: { $0.sid == s.1 && $0.at == account.target }) else { throw PurrError(status: 9, message: "it is not in that pane any more") }
       let sid = agents[i].sid
@@ -114,9 +138,17 @@ public final class DemoShell: Shell, @unchecked Sendable {
         }
         return Data()
       }
-      if script.contains("send-keys") { agents[i].status = "working"; answer(sid, T("ได้เลย ทำตามที่เลือกแล้วครับ", "All right, done as you chose.")); return Data() }
+      if script.contains("send-keys"), !script.contains("agent prompt") { agents[i].status = "working"; answer(sid, T("ได้เลย ทำตามที่เลือกแล้วครับ", "All right, done as you chose.")); return Data() }
       if let b = script.firstMatch(of: /printf %s '([A-Za-z0-9+\/=]*)'/), let d = Data(base64Encoded: String(b.1)) {
         let said = String(decoding: d, as: UTF8.self)
+        // paths of pictures on lines of their own are taken as the pictures
+        let lines = said.components(separatedBy: "\n"), paths = lines.filter { $0.hasPrefix("/") && SentFile.isPicture($0) }
+        if !paths.isEmpty {
+          talks[sid, default: []].append(pictured(lines.filter { !paths.contains($0) }.joined(separator: "\n").trimmingCharacters(in: .whitespacesAndNewlines), paths, in: agents[i].at))
+          agents[i].status = "working"
+          answer(sid, T("เห็น \(paths.count) รูปแล้วครับ ผมอยู่ที่ \(agents[i].at.isEmpty ? "เครื่องนี้" : agents[i].at)", "I see \(paths.count == 1 ? "1 picture" : "\(paths.count) pictures"). I am at \(agents[i].at.isEmpty ? "this computer" : agents[i].at)."))
+          return Data()
+        }
         talks[sid, default: []].append(Self.line("user", UUID().uuidString, said, .now))
         // Claude Code's question with boxes: herdr calls the pane "done" while it stands there
         if said.contains("several things") || said.contains("หลายอย่าง") {

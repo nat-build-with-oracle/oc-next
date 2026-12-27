@@ -12,6 +12,7 @@ struct ChatView: View {
   /// how tall the text field and what stands on it are: the messages end above it
   @State private var foot: CGFloat = 76
   @State private var end = EndKeeper()
+  @State private var dropping = false
   var body: some View {
     VStack(spacing: 0) {
       if let c = nav.conversation, let chat = nav.current {
@@ -27,6 +28,7 @@ struct ChatView: View {
               .background(alignment: .bottom) { VStack(spacing: 0) { LinearGradient(colors: [T.page.opacity(0), T.page], startPoint: .top, endPoint: .bottom).frame(height: 20); T.page }.frame(height: 50).allowsHitTesting(false) }
               .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { foot = $0 }
           }
+          if dropping { ChatDrop() }
           if nav.find != nil { FindBar(nav: nav, c: c).padding(.top, 8).padding(.horizontal, 12).frame(maxWidth: .infinity, alignment: .trailing) }
         }
       } else {
@@ -39,6 +41,7 @@ struct ChatView: View {
     .onChange(of: nav.chat) { end.saw(true) }
     // a chat opened before its last line was known is read once the line is there
     .onChange(of: nav.current?.last?.id) { if let id = nav.chat, nav.store.open == id, nav.store.isFront { nav.store.markRead(id) } }
+    .takesFiles(over: $dropping) { if let id = nav.chat, Here.board.body(id)?.pane.isEmpty == false { nav.store.attach($0, to: id); nav.focus.take() } }
     // somebody one looked at stands in the list of lately, too
     .onChange(of: nav.chat, initial: true) { if let b = Here.board.body(nav.chat), let s = Here.board.soul(of: nav.chat), Talked.time(b, nav.current, in: s) == 0 { Talked.touch(b) } }
   }
@@ -97,3 +100,12 @@ private struct JumpStyle: ButtonStyle {
 
 /// what floats throws a soft shadow in light, and none in dark (the hair line is enough there)
 enum Floating { static let shadow = Color(light: "#000000", dark: "#000000", lightAlpha: 0.08, darkAlpha: 0) }
+
+private struct ChatDrop: View {
+  var body: some View {
+    RoundedRectangle(cornerRadius: 18, style: .continuous).fill(T.page.opacity(0.85))
+      .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(T.accent, style: StrokeStyle(lineWidth: 2, dash: [7, 5])))
+      .overlay { VStack(spacing: 8) { Image(systemName: "paperclip").font(.system(size: 22, weight: .medium)).foregroundStyle(T.accentText); Txt(L("วางเพื่อแนบ", "Drop to attach"), .cardTitle, T.text) } }
+      .padding(12).allowsHitTesting(false)
+  }
+}

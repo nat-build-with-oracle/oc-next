@@ -62,7 +62,7 @@ final class LocalServer: @unchecked Sendable {
 
   /// one request, and what came after it. nil: the line is gone, or it is no request. No ask: it may not
   private func read(_ c: NWConnection, _ rest: Data) async -> (Ask?, Data)? {
-    await within(20, c) {
+    guard let (ask, length, body) = await within(20, c, { () async -> (Ask?, Int, Data)? in
       var rest = rest, head = rest.range(of: Self.gap)
       while head == nil { guard rest.count < 32_000, let more = await receive(c) else { return nil }; rest.append(more); head = rest.range(of: Self.gap) }
       guard let head else { return nil }
@@ -70,17 +70,23 @@ final class LocalServer: @unchecked Sendable {
       guard first.count == 3, let u = URLComponents(string: String(first[1])) else { return nil }
       var headers: [String: String] = [:]
       for l in lines.dropFirst() { if let i = l.firstIndex(of: ":") { headers[l[..<i].lowercased()] = l[l.index(after: i)...].trimmingCharacters(in: .whitespaces) } }
-      var ask = Ask(method: String(first[0]), path: u.path, query: Dictionary((u.queryItems ?? []).map { ($0.name, $0.value ?? "") }, uniquingKeysWith: { a, _ in a }), headers: headers, target: String(first[1]))
-      guard may(ask) else { return (nil, Data()) }
-      // the length has to be told: words for a chat are short, and nothing larger comes in
+      let ask = Ask(method: String(first[0]), path: u.path, query: Dictionary((u.queryItems ?? []).map { ($0.name, $0.value ?? "") }, uniquingKeysWith: { a, _ in a }), headers: headers, target: String(first[1]))
+      guard may(ask) else { return (nil, 0, Data()) }
+      // the length has to be told: words for a chat are short, and nothing larger comes in but a file
       let length = headers["content-length"].map { Int($0) ?? -1 } ?? 0
-      guard (0...2_000_000).contains(length), headers["transfer-encoding"] == nil else { return nil }
-      rest = Data(rest[head.upperBound...])
+      guard (0...(large.contains(ask.path) ? SentFile.most : 2_000_000)).contains(length), headers["transfer-encoding"] == nil else { return nil }
+      return (ask, length, Data(rest[head.upperBound...]))
+    }) else { return nil }
+    guard var ask else { return (nil, Data()) }
+    return await within(large.contains(ask.path) ? 170 : 20, c) {
+      var rest = body
       while rest.count < length { guard let more = await receive(c) else { return nil }; rest.append(more) }
       ask.body = Data(rest.prefix(length))
       return (ask, Data(rest.dropFirst(length)))
     }
   }
+  /// where a file may come in
+  private let large: Set<String> = ["/one/file"]
   private static let gap = Data("\r\n\r\n".utf8)
 
   private func write(_ r: Reply, to c: NWConnection, zips: Bool) async -> Bool {

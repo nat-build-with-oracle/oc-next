@@ -20,8 +20,9 @@ final class Taps: XCTestCase {
   private func say(_ s: String) { print("TAPS \(s)") }
 
   @MainActor private func find(_ name: String) -> XCUIElement? {
-    let byMark = app.descendants(matching: .any).matching(identifier: name).firstMatch
-    if byMark.waitForExistence(timeout: 1.5) { return byMark }
+    // (counted, not waited for: asking whether the first match exists takes half a minute on a busy computer, counting them half a second)
+    let marked = app.descendants(matching: .any).matching(NSPredicate(format: "identifier == %@", name)), end = Date.now + 1.5
+    repeat { if marked.count > 0 { return marked.element(boundBy: 0) }; if name.contains(" ") { break }; usleep(200_000) } while Date.now < end
     for q in [app.buttons, app.cells, app.staticTexts, app.descendants(matching: .any)] {
       for how in ["label == %@", "label BEGINSWITH[c] %@", "label CONTAINS[c] %@"] {
         let all = q.matching(NSPredicate(format: how, name))
