@@ -129,31 +129,58 @@ enum Reading {
     }
   }
 
-  struct Menu { var wire: WireMenu; var cursor: Int }
-  /// The menu a pane waits at, read off its screen; the rules of purrbot's herdr/ask-menu.ts. nil: there is none
+  /// cursor: the number it stands at, one more than the last for the line under the boxes that sends them. sends: there is such a line
+  struct Menu { var wire: WireMenu; var cursor: Int; var sends = false }
+  /// The menu a pane waits at, read off its screen; the rules of purrbot's herdr/ask-menu.ts, and the boxes of Claude Code's questions with
+  /// several answers. nil: there is none
   static func menu(_ screen: String) -> Menu? {
     let plain = screen.replacingOccurrences(of: "\u{1B}\\[[0-9;?]*[A-Za-z]", with: "", options: .regularExpression)
     let lines = plain.components(separatedBy: "\n").map { $0.replacingOccurrences(of: #"\s+$"#, with: "", options: .regularExpression) }
     let rule = lines.lastIndex { $0.range(of: #"^\s*[─━]{20,}"#, options: .regularExpression) != nil }
     let block = lines[(rule.map { $0 + 1 } ?? 0)...].filter { !$0.trimmingCharacters(in: .whitespaces).isEmpty }
-    let option = /^(\s*(?:(❯|›|>)\s*)?)(\d+)\.\s+(.+)$/
+    let option = /^(\s*(?:(❯|›|>)\s*)?)(\d+)\.\s+(.+)$/, box = /^\[(.)\]\s+(.+)$/
     func isFoot(_ l: String) -> Bool { ["to navigate", "enter to select", "esc to cancel", "to confirm"].contains { l.localizedCaseInsensitiveContains($0) } }
     guard let first = block.firstIndex(where: { $0.firstMatch(of: option) != nil }) else { return nil }
-    let question = block[..<first].map { $0.replacingOccurrences(of: #"^\s*│\s?"#, with: "", options: .regularExpression).trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty && !isFoot($0) }
-    var options: [WireAskOption] = [], cursor = 1, indent = 0
+    var question = block[..<first].map { $0.replacingOccurrences(of: #"^\s*│\s?"#, with: "", options: .regularExpression).trimmingCharacters(in: .whitespaces) }
+      .filter { !$0.isEmpty && !isFoot($0) && !$0.allSatisfy { "─━╌┄┈═▔▁ ".contains($0) } }
+    // Claude Code's own first line: the question's short name, which the question says again; or one name for each of several questions, with a
+    // tick when it is answered. Those stand under the question here, and not at all when the answers are listed before they are sent
+    if question.count > 1, let head = question.first, head.hasPrefix("Ask") {
+      let parts = head.dropFirst(3).components(separatedBy: "  ").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }, isMany = parts.count > 2 && parts.last == "Submit"
+      if head.hasPrefix("Ask · ") || isMany { question.removeFirst() }
+      if isMany, !block[first].contains("Submit answers") { question.append(parts.dropLast().map { $0.hasSuffix("✔") ? "✓ " + $0.dropLast().trimmingCharacters(in: .whitespaces) : $0 }.joined(separator: " · ")) }
+    }
+    var options: [WireAskOption] = [], cursor = 1, indent = 0, sends = false
     for l in block[first...] {
       if isFoot(l) { break }
       if let m = l.firstMatch(of: option) {
         guard let n = Int(m.3), n == options.count + 1 else { break }
         if m.2 != nil { cursor = n }
         indent = m.1.count
-        let label = String(m.4)
-        options.append(WireAskOption(n: n, label: label, text: label.lowercased().hasPrefix("type something") ? true : nil))
-      } else if let i = options.indices.last, (l.firstIndex { !$0.isWhitespace }.map { l.distance(from: l.startIndex, to: $0) } ?? 0) > indent {
-        options[i].sub = [options[i].sub, l.trimmingCharacters(in: .whitespaces)].compactMap { $0 }.joined(separator: " ")
+        let b = String(m.4).firstMatch(of: box), label = b.map { String($0.2) } ?? String(m.4)
+        options.append(WireAskOption(n: n, label: label, text: label.lowercased().hasPrefix("type something") ? true : nil, on: b.map { $0.1 != " " }))
+      } else if let i = options.indices.last {
+        let mark = l.prefixMatch(of: /\s*[❯›>]/) != nil, at = l.firstIndex { !$0.isWhitespace && !"❯›>".contains($0) }.map { l.distance(from: l.startIndex, to: $0) } ?? 0
+        // "Submit", or "Next" when more questions follow: it stands where the boxes begin, and what belongs to a box stands further in
+        if options[i].on != nil, at > indent, at <= indent + 4 { sends = true; if mark { cursor = options.count + 1 }; break }
+        if at > indent { options[i].sub = [options[i].sub, l.trimmingCharacters(in: .whitespaces)].compactMap { $0 }.joined(separator: " ") }
       }
     }
-    return options.count >= 2 ? Menu(wire: WireMenu(question: question, options: options), cursor: cursor) : nil
+    return options.count >= 2 ? Menu(wire: WireMenu(question: question, options: options), cursor: cursor, sends: sends) : nil
   }
-  static func keys(_ m: Menu, to n: Int) -> [String] { Array(repeating: n > m.cursor ? "Down" : "Up", count: abs(n - m.cursor)) + ["Enter"] }
+  private static func way(_ from: Int, _ to: Int) -> [String] { Array(repeating: to > from ? "Down" : "Up", count: abs(to - from)) }
+  static func keys(_ m: Menu, to n: Int) -> [String] { way(m.cursor, n) + ["Enter"] }
+  /// every box as it is wanted, but the one for words of one's own
+  static func ticks(_ m: Menu, _ wanted: Set<Int>) -> [String] {
+    var at = m.cursor, out: [String] = []
+    for o in m.wire.options where o.on != nil && o.text != true && o.on != wanted.contains(o.n) { out += way(at, o.n) + ["Space"]; at = o.n }
+    return out
+  }
+  static func send(_ m: Menu) -> [String] { way(m.cursor, m.wire.options.count + 1) + ["Enter"] }
+  static func go(_ m: Menu, to n: Int) -> [String] { way(m.cursor, n) }
+  /// its last word is a question nobody has answered yet
+  static func asks(_ all: [WireMessage]) -> Bool {
+    guard let i = all.lastIndex(where: { $0.role == "assistant" }), let q = all[i].blocks.last(where: { $0.type == "tool_use" }), q.name == "AskUserQuestion" else { return false }
+    return !all[i...].contains { $0.blocks.contains { $0.type == "tool_result" && $0.toolUseId == q.id } }
+  }
 }

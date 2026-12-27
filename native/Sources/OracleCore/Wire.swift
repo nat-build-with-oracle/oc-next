@@ -146,8 +146,14 @@ public struct WireAgent: Decodable, Sendable { public var sessionId: String?; pu
 public struct WireApproval: Codable, Equatable, Sendable { public var id: String; public var session: String?; public var cwd: String?; public var tool: String; public var input: JSON?; public var at: Double }
 public struct WireWriter: Decodable, Sendable { public var by: String; public var pane: String?; public var hsession: String? }
 public struct WireWriterAnswer: Decodable, Sendable { public var writer: WireWriter? }
-public struct WireAskOption: Codable, Equatable, Sendable { public var n: Int; public var label: String; public var sub: String?; public var text: Bool? }
-public struct WireMenu: Codable, Equatable, Sendable { public var question: [String]?; public var options: [WireAskOption] }
+/// on: a box to tick, and whether it is (only `Reach` says so)
+public struct WireAskOption: Codable, Equatable, Sendable { public var n: Int; public var label: String; public var sub: String?; public var text: Bool?; public var on: Bool? }
+public struct WireMenu: Codable, Equatable, Sendable {
+  public var question: [String]?
+  public var options: [WireAskOption]
+  /// the same question, whatever is ticked by now
+  func asks(_ m: WireMenu?) -> Bool { m.map { $0.question == question && $0.options.map(\.n) == options.map(\.n) && $0.options.map(\.label) == options.map(\.label) } ?? false }
+}
 public struct WireAskAnswer: Codable, Sendable { public var ask: WireMenu? }
 public struct WireHealthCheck: Decodable, Sendable { public var key: String; public var level: String; public var text: String; public var vars: [String: String]? }
 public struct WireHealth: Decodable, Sendable { public var level: String; public var checks: [WireHealthCheck] }

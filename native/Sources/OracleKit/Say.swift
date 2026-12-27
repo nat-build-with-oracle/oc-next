@@ -132,7 +132,7 @@ import OracleCore
   public static func ask(_ a: Ask) -> String {
     switch a.kind {
     case .approval(let tool, let detail, _, _): return by(a) + [askVerb(tool), detail].filter { !$0.isEmpty }.joined(separator: " ")
-    case .menu(let q, _): return by(a) + L("ให้เลือก: ", "Pick one: ") + Transcript.oneLine(q, 80)
+    case .menu(let q, _): return by(a) + L("ให้เลือก: ", a.boxes.isEmpty ? "Pick one: " : "Pick: ") + Transcript.oneLine(q, 80)
     }
   }
   /// "Pulse: " for one of a group, "งาน สรุปบิล: " for a task; nothing when it is the chat itself that asks
@@ -211,6 +211,7 @@ import OracleCore
     case PurrError.unpaired where Boot.shared?.reach != nil: return L("Mac ไม่รู้จักเครื่องนี้แล้ว สแกน QR ใหม่จาก Oracle One บน Mac", "The Mac does not know this device any more. Scan the code of Oracle One on the Mac again.")
     case "it is not there any more": return L("แชทนี้ไม่อยู่แล้ว", "This chat is not there any more.")
     case "it is not in that pane any more": return L("pane นี้เปลี่ยนไปเป็นเซสชันอื่นแล้ว ยังไม่ได้ส่งอะไร", "Another session runs in that pane by now. Nothing was sent.")
+    case PurrError.asks: return L("มันกำลังถามคุณอยู่ ตอบคำถามก่อน แล้วค่อยส่ง", "It is asking you something. Answer that first, then send this.")
     case "it sleeps": return L("มันหลับอยู่", "It sleeps.")
     case "needs a purrbot there": return L("ปลุกหรือให้หลับได้เมื่อมี purrbot บนเครื่องนั้น", "Only a purrbot on that computer can wake it, or let it sleep.")
     case "too long to read while it sleeps": return L("แชทนี้ยาวเกินไปที่จะอ่านตอนหลับ", "This chat is too long to read while it sleeps.")

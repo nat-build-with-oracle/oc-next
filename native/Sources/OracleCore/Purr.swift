@@ -18,10 +18,17 @@ public struct PurrError: Error, Equatable, Sendable, LocalizedError {
   public static let late = PurrError(status: 0, message: "answered already")
   /// the terminal asks something else by now: the answer was kept back
   public static let another = PurrError(status: 0, message: "another question")
+  /// words for a chat whose terminal asks something: they would be taken for the answer
+  public static let asks = "it asks something"
   /// what `message` says when purrbot wants this device to be paired (again)
   public static let unpaired = "not paired"
   /// and what it says when a person can do something about it (FarReach): the app is not open on the Mac, or Tailscale is off on this device
   public static let shut = "not open", noTailnet = "Tailscale is off"
+}
+
+extension PurrAPI {
+  /// a question with boxes: only a terminal that is read here has one (Reach)
+  public func choose(_ session: String, several: [Int], text: String?) async throws { throw PurrError(status: 501, message: "not here") }
 }
 
 /// everything the apps ask of purrbot. HTTPPurr is the real one; DemoPurr answers from made-up data.
@@ -39,6 +46,7 @@ public protocol PurrAPI: Sendable {
   func type(_ text: String, into session: String) async throws
   func approve(_ id: String, allow: Bool, always: Bool, reason: String?) async throws
   func choose(_ session: String, option: Int?, text: String?, cancel: Bool) async throws
+  func choose(_ session: String, several: [Int], text: String?) async throws
   func rename(_ session: String, to title: String) async throws
   func wake(_ session: String) async throws
   func sleep(_ session: String) async throws

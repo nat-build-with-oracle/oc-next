@@ -190,7 +190,7 @@ extension OracleStore {
     guard sure || max(held, appeared[ask.id] ?? .distantPast).timeIntervalSinceNow < -0.5 else { holdAnswers(); return nil }
     guard !answered.contains(r), !yes || ask.isApproval else { return nil }
     var picked = false
-    if case .choose = a { picked = true }
+    switch a { case .choose, .several: picked = true; default: break }
     if picked, ask.isApproval { return nil }
     holdAnswers()
     var why: String?
@@ -233,7 +233,11 @@ extension OracleStore {
         // purrbot presses on whatever stands on the pane's screen when the answer comes, and names no question: so look first
         let now = try await menu(of: ses)
         if now?.id != ask.id { answered.remove(ask.id); show(now, on: ses); throw now == nil ? PurrError.late : .another }
-        if case .choose(let n, let text) = a { try await api.choose(ses, option: n, text: text, cancel: false) } else { try await api.choose(ses, option: nil, text: nil, cancel: true) }
+        switch a {
+        case .choose(let n, let text): try await api.choose(ses, option: n, text: text, cancel: false)
+        case .several(let all, let text): try await api.choose(ses, several: all, text: text)
+        default: try await api.choose(ses, option: nil, text: nil, cancel: true)
+        }
         // it goes on at once: say so now, purrbot sees it about a second later
         c.expecting = .now
         readsOn(id)

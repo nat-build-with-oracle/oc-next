@@ -190,9 +190,11 @@ public final class FarReach: Reaching, @unchecked Sendable {
       throw PurrError.noConnection
     }
   }
-  public func choose(_ s: String, option: Int?, text: String?, cancel: Bool) async throws {
+  public func choose(_ s: String, option: Int?, text: String?, cancel: Bool) async throws { try await choose(s, option: option, several: nil, text: text, cancel: cancel) }
+  public func choose(_ s: String, several: [Int], text: String?) async throws { try await choose(s, option: nil, several: several, text: text, cancel: false) }
+  private func choose(_ s: String, option: Int?, several: [Int]?, text: String?, cancel: Bool) async throws {
     guard let m = lock.withLock({ menus[s] }) else { throw PurrError.late }
-    try await line.post("/one/choose", DoorChoice(id: s, menu: m, option: option, text: text, cancel: cancel), wait: 28)
+    try await line.post("/one/choose", DoorChoice(id: s, menu: m, option: option, several: several, text: text, cancel: cancel), wait: 28)
   }
   public func approve(_ id: String, allow: Bool, always: Bool, reason: String?) async throws {
     try await line.post("/one/allow", DoorVerdict(id: id, allow: allow, always: always, reason: reason), wait: 20)

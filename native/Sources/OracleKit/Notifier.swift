@@ -136,7 +136,7 @@ import UserNotifications
   /// the second line: that one is read and answered in the chat.
   private static func buttons(_ q: String, _ options: [AskOption]) -> Int? {
     let own = options.filter { !$0.takesText }
-    guard isShort(q), (1...4).contains(own.count), own.map(\.id) == Array(1...own.count), options.allSatisfy({ $0.label.count <= 80 }) else { return nil }
+    guard isShort(q), !options.contains(where: { $0.isOn != nil }), (1...4).contains(own.count), own.map(\.id) == Array(1...own.count), options.allSatisfy({ $0.label.count <= 80 }) else { return nil }
     return own.count
   }
   private func answer(_ chat: Chat, _ m: Message) {

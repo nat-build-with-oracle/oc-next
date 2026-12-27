@@ -191,6 +191,7 @@ public final class Reach: Reaching, @unchecked Sendable {
       var bodies = Reading.apart(seen.values.flatMap { $0 })
       for (u, h) in helpers { bodies += Self.asleep(h, u, bodies) }
       herd.all = Dictionary(bodies.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+      for s in asking.keys { if let b = herd.all[s], ["done", "idle"].contains(b.status) { herd.all[s]!.status = "blocked" } }
       return (old, herd, helpers.values.flatMap(\.asks), answers.values.sorted { ($0.account.isHere ? 0 : 1, $0.host, $0.user) < ($1.account.isHere ? 0 : 1, $1.host, $1.user) })
     }
     let souls = now.souls
@@ -244,8 +245,9 @@ public final class Reach: Reaching, @unchecked Sendable {
       guard b.size < 60_000_000 else { throw PurrError(status: 413, message: "too long to read while it sleeps") }
       return try await helper(b).transcript(b.session, etag: etag)
     }
-    let s = b.session, back = lock.withLock { words[s] == nil }
+    let chat = s, s = b.session, back = lock.withLock { words[s] == nil }
     guard let r = try Reading.transcript(await shell.run(Scripts.transcript(s, had: etag, bytes: bytes, back: back), in: b.account, wait: 40), had: etag) else { return nil }
+    hears(chat, Reading.asks(r.messages), r.etag ?? "")
     let mine = r.messages.last(where: Reading.isPerson)
     let old = lock.withLock { () -> WireMessage? in
       if let mine { words[s] = .some(mine) } else if back { words[s] = .some(r.old) }
@@ -253,6 +255,19 @@ public final class Reach: Reaching, @unchecked Sendable {
     }
     func note(_ text: String) -> WireMessage { WireMessage(role: "note", uuid: "\(text)-\(bytes)", blocks: [WireBlock(type: "text", text: text)]) }
     return ((r.cut ? old.map { [$0, note("gap")] } ?? [note("cut")] : []) + r.messages, r.etag)
+  }
+  /// Chats whose transcript ends with an open question; when that was read, and in which state of it. herdr calls a pane "done" while boxes stand
+  /// there to be ticked: it knows only questions with one answer
+  private var asking: [String: (since: Date, tag: String)] = [:]
+  /// the transcript ends with a question, but none stands on the screen: the agent was stopped, or another pane has it
+  private var vain: [String: String] = [:]
+  private func hears(_ s: String, _ asks: Bool, _ tag: String) {
+    let changed = lock.withLock { () -> Bool in
+      let was = asking[s] != nil
+      if !asks { (asking[s], vain[s]) = (nil, nil) } else if vain[s] != tag { asking[s] = (asking[s]?.since ?? .now, tag) }
+      return was != (asking[s] != nil)
+    }
+    if changed { publish() }
   }
   @discardableResult public func readsMore(_ s: String) -> Bool {
     guard let b = body(s), let n = Self.more(than: lock.withLock { wants[b.session] }, of: b) else { return false }
@@ -265,6 +280,7 @@ public final class Reach: Reaching, @unchecked Sendable {
   public func type(_ text: String, into s: String) async throws {
     let b = try pane(s)
     do { _ = try await shell.run(Scripts.prompt(b, text), in: b.account, wait: 25) } catch let e as PurrError {
+      if e.message.contains("agent_blocked") { throw PurrError(status: 409, message: PurrError.asks) }
       // the line broke while it was sent: it may be there all the same. Status 0 is "nobody knows", and it is not sent again by itself
       if e.status == 503 || e.status == 504 { throw PurrError.noConnection }
       throw e
@@ -273,17 +289,50 @@ public final class Reach: Reaching, @unchecked Sendable {
   }
   public func menu(_ s: String) async throws -> WireMenu? {
     guard let b = body(s), b.status == "blocked" else { return nil }
-    return Reading.menu(try await screen(s))?.wire
+    let m = Reading.menu(try await screen(s))?.wire
+    // (a moment is given: the transcript is written before the question is drawn)
+    if m == nil, lock.withLock({ () -> Bool in
+      guard let a = asking[s], a.since.timeIntervalSinceNow < -5 else { return false }
+      (asking[s], vain[s]) = (nil, a.tag)
+      return true
+    }) { await look(b.account) }
+    return m
   }
   public func choose(_ s: String, option: Int?, text: String?, cancel: Bool) async throws {
     let b = try pane(s)
     if cancel { _ = try await shell.run(Scripts.keys(b, ["esc"]), in: b.account, wait: 10) } else {
       guard let m = Reading.menu(try await screen(s)), let n = option, let o = m.wire.options.first(where: { $0.n == n }) else { throw PurrError(status: 409, message: "it does not ask any more") }
       _ = try await shell.run(Scripts.keys(b, Reading.keys(m, to: n)), in: b.account, wait: 10)
-      if o.text == true, let text, !text.isEmpty { _ = try await shell.run(Scripts.words(b, text), in: b.account, wait: 10) }
+      if o.text == true, let text, !text.isEmpty { _ = try await shell.run(Scripts.words(b, Self.line(text)), in: b.account, wait: 10) }
     }
     Task { await look(b.account) }
   }
+  /// The boxes are ticked, words of one's own are written into theirs, and the screen is read once more before all of it is sent: nobody
+  /// says what they did not choose
+  public func choose(_ s: String, several: [Int], text: String?) async throws {
+    let b = try pane(s), wanted = Set(several)
+    func now(until fits: (Reading.Menu) -> Bool = { _ in true }) async throws -> Reading.Menu {
+      for _ in 0..<8 {
+        guard let m = Reading.menu(try await screen(s)), m.sends else { throw PurrError(status: 409, message: "it does not ask any more") }
+        if fits(m) { return m }
+        try await Task.sleep(for: .milliseconds(150))
+      }
+      throw PurrError.another
+    }
+    func press(_ keys: [String]) async throws { if !keys.isEmpty { _ = try await shell.run(Scripts.keys(b, keys), in: b.account, wait: 10) } }
+    let first = try await now(), own = first.wire.options.first { $0.text == true }?.n
+    func ticked(_ m: Reading.Menu) -> Set<Int> { Set(m.wire.options.filter { $0.on == true }.map(\.n)) }
+    try await press(Reading.ticks(first, wanted))
+    if let own, wanted.contains(own), let text, !text.isEmpty {
+      let m = try await now { ticked($0).subtracting([own]) == wanted.subtracting([own]) }
+      try await press(Reading.go(m, to: own))
+      _ = try await shell.run(Scripts.words(b, Self.line(text)), in: b.account, wait: 10)
+    }
+    try await press(Reading.send(try await now { ticked($0) == wanted }))
+    Task { await look(b.account) }
+  }
+  /// a line break would send the words before they are all there
+  private static func line(_ s: String) -> String { s.components(separatedBy: .newlines).map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }.joined(separator: " ") }
   public func approvals() async throws -> [WireApproval] { lock.withLock { helpers.values.flatMap(\.asks) } }
   public func approve(_ id: String, allow: Bool, always: Bool, reason: String?) async throws {
     guard let h = lock.withLock({ helpers.first { $0.value.asks.contains { $0.id == id } } }) else { throw PurrError.late }

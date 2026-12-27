@@ -93,6 +93,23 @@ Nothing is installed on the other computers. The list of places stands in `~/.co
 
 Not there yet: files to another computer, topics, groups and tasks (they belong to one purrbot), new sessions.
 
+## A question on a terminal
+
+A pane that waits for an answer shows a menu; the card in the chat shows the same, and what one picks goes in as keys (`Reading.menu`, `Reach.choose`).
+
+| Claude Code shows | The card |
+|---|---|
+| one answer, or a command that needs a yes | the choices; a click or its number answers |
+| several answers, boxes to tick | the same boxes. Nothing goes out before *Send*: the boxes are ticked over there, words of one's own are written into theirs, and the screen is read once more before all of it is sent |
+| two or more questions at once | one after the other, with the names of all of them and what is answered; at the end the answers, to send or to drop |
+
+herdr calls a pane *done* while boxes stand in it: it knows only the other kind. So the end of the transcript says it, too: a question of the oracle
+that has no answer yet makes the chat wait for you. And words are refused for a terminal that shows boxes: they would go into the question.
+
+All of this is read off a screen that the next version of Claude Code may draw in another way. `scripts/asks.sh` shows whether it still holds: it lets the
+Claude Code installed here ask every kind of question in a herdr tab of its own, with a small stand-in for the model behind it, and answers them with
+Oracle One. No account, nothing leaves the computer, about two minutes.
+
 ## On an iPad and an iPhone
 
 An iPad has no ssh, and should not have the keys to every computer. The Mac is at every place already, so the iPad asks the Mac: Oracle One has a

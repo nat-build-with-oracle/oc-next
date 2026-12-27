@@ -120,7 +120,9 @@ public struct AskOption: Identifiable, Equatable, Sendable {
   public var sub: String?
   /// this choice takes words
   public var takesText: Bool
-  public init(id: Int, label: String, sub: String? = nil, takesText: Bool = false) { self.id = id; self.label = label; self.sub = sub; self.takesText = takesText }
+  /// a box to tick, one of several: whether it is ticked in the terminal. nil: the choice is the answer
+  public var isOn: Bool?
+  public init(id: Int, label: String, sub: String? = nil, takesText: Bool = false, isOn: Bool? = nil) { self.id = id; self.label = label; self.sub = sub; self.takesText = takesText; self.isOn = isOn }
 }
 
 /// one part of what a tool wants to do, as a person reads it
@@ -176,9 +178,11 @@ public enum AskAnswer: Equatable, Sendable {
   case allowAlways
   case deny(reason: String?)
   case choose(Int, text: String?)
+  /// a question with boxes: those that shall be ticked, and the words for the one that takes some
+  case several([Int], text: String?)
   case cancel
   /// something happens because of it
-  public var isYes: Bool { switch self { case .allow, .allowAlways, .choose: true; case .deny, .cancel: false } }
+  public var isYes: Bool { switch self { case .allow, .allowAlways, .choose, .several: true; case .deny, .cancel: false } }
 }
 
 // ── around a conversation ──

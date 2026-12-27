@@ -43,7 +43,7 @@ import SwiftUI
     case .allow: L("อนุญาตแล้ว", "Allowed")
     case .allowAlways: L("อนุญาตแล้ว จะไม่ถามอีก", "Allowed, and not asked again")
     case .deny: L("บอกว่าไม่อนุญาตแล้ว", "Denied")
-    case .choose: L("ตอบแล้ว", "Answered")
+    case .choose, .several: L("ตอบแล้ว", "Answered")
     case .cancel: L("ปิดคำถามแล้ว", "Dismissed")
     }
   }

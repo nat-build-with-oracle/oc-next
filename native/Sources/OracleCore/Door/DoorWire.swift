@@ -34,7 +34,7 @@ struct DoorKnown: Codable, Sendable { var lasts: [String: Double] }
 struct DoorTalk: Codable, Sendable { var same: Bool?; var etag: String?; var from: String?; var messages: [WireMessage]? }
 struct DoorWords: Codable, Sendable { var id: String; var text: String? }
 /// menu: the question it answers. Another one may stand there when it arrives
-struct DoorChoice: Codable, Sendable { var id: String; var menu: WireMenu; var option: Int?; var text: String?; var cancel: Bool }
+struct DoorChoice: Codable, Sendable { var id: String; var menu: WireMenu; var option: Int?; var several: [Int]?; var text: String?; var cancel: Bool }
 struct DoorVerdict: Codable, Sendable { var id: String; var allow: Bool; var always: Bool; var reason: String? }
 struct DoorStop: Codable, Sendable { var turn: String; var id: String? }
 struct DoorIDs: Codable, Sendable { var ids: [String] }

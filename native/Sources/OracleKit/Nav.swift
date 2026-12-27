@@ -193,6 +193,7 @@ import SwiftUI
     return k
   }
   public func send() {
+    if let c = chat, conversation?.draft.isEmpty == true, cardTakesKeys, let a = current?.asks.last, !a.boxes.isEmpty, AskGate.shared.mayAllow(a), let all = AskGate.shared.several(a) { store.answer(a, in: c, all); return }
     guard let c = chat, conversation?.canSend == true else { return }
     store.send(c)
     scroller.jump()
@@ -202,7 +203,8 @@ import SwiftUI
   @discardableResult public func choose(_ n: Int) -> Bool {
     guard let c = chat, let a = current?.asks.last, case .menu(_, let options) = a.kind, let o = options.first(where: { $0.id == n }), !o.takesText else { return false }
     guard cardTakesKeys, AskGate.shared.mayAllow(a) else { scroller.jump(); return true }
-    store.answer(a, in: c, .choose(n, text: nil))
+    // boxes: a number ticks one, and Return sends them
+    if o.isOn != nil { AskGate.shared.tick(n, a) } else { store.answer(a, in: c, .choose(n, text: nil)) }
     return true
   }
   private func pick(_ p: ComposerKeys.Pick) -> Bool {
