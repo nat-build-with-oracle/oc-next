@@ -20,6 +20,8 @@ import SwiftUI
   /// whom the page "places" is about
   public var about: String?
   public var panel: Panel?
+  /// the panel has a place of its own beside the chat: Esc leaves it where it is
+  public var panelStays = false
   public var sheet: Sheet?
   public var palette = false
   /// the list's search words
@@ -214,7 +216,7 @@ import SwiftUI
     if let c = conversation, c.quote != nil { c.quote = nil; return true }
     if page != .chat { page = .chat; focus.take(); return true }
     if !words.isEmpty { words = ""; return true }
-    if panel != nil { panel = nil; return true }
+    if panel != nil, !panelStays { panel = nil; return true }
     return false
   }
 }

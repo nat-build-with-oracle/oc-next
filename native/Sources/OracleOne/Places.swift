@@ -14,10 +14,10 @@ struct PlacesPage: View {
         ScrollView {
           VStack(alignment: .leading, spacing: 18) {
             head(soul)
-            ForEach(groups(soul), id: \.rows[0].id) { g in
+            ForEach(Spot.all(soul, nav)) { p in
               VStack(alignment: .leading, spacing: 6) {
-                HStack(alignment: .firstTextBaseline, spacing: 6) { Txt(g.name, Role(14, .semibold, line: 20, thai: 22), T.text); Txt(g.session, .body, T.text2) }.padding(.leading, 2).accessibilityElement(children: .combine).accessibilityAddTraits(.isHeader)
-                VStack(spacing: 0) { ForEach(Array(g.rows.enumerated()), id: \.element.id) { i, r in PlaceLine(nav: nav, row: r, title: title(r, soul)).overlay(alignment: .top) { if i > 0 { Rectangle().fill(T.ink(0.09)).frame(height: 1) } } } }
+                HStack(alignment: .firstTextBaseline, spacing: 6) { Txt(p.name, Role(14, .semibold, line: 20, thai: 22), T.text); if !p.name.hasSuffix(p.session) { Txt(p.session, .body, T.text2) } }.padding(.leading, 2).accessibilityElement(children: .combine).accessibilityAddTraits(.isHeader)
+                VStack(spacing: 0) { ForEach(Array(p.rows.enumerated()), id: \.element.id) { i, r in PlaceLine(nav: nav, row: r, title: p.title(r)).overlay(alignment: .top) { if i > 0 { Rectangle().fill(T.ink(0.09)).frame(height: 1) } } } }
                   .clipShape(.rect(cornerRadius: 14, style: .continuous)).overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(T.ink(0.12), lineWidth: 1).allowsHitTesting(false))
               }
             }
@@ -34,22 +34,6 @@ struct PlacesPage: View {
         Txt(L("แต่ละแชทไม่รู้เรื่องของอีกแชท เลือกอันที่จะคุย", "None knows what the other was told. Choose one."), .body, T.text2).fixedSize(horizontal: false, vertical: true)
       }
     }
-  }
-  private struct Group { var name: String, host: String, session: String, rows: [ChatRow] }
-  /// By computer (this one first), account and herdr session; in each the oracle's own folder first, then its side jobs
-  private func groups(_ s: Soul) -> [Group] {
-    var out: [Group] = []
-    for b in s.bodies {
-      let name = Here.home(b), session = b.hsession == "default" ? "" : b.hsession, r = ChatRow(s, b, nav)
-      if let i = out.firstIndex(where: { $0.name == name && $0.session == session }) { out[i].rows.append(r) } else { out.append(Group(name: name, host: b.host, session: session, rows: [r])) }
-    }
-    let here = Here.board.accounts.first { $0.account.isHere }?.host
-    return out.enumerated().sorted { ($0.element.host == here ? 0 : 1, $0.element.host, $0.offset) < ($1.element.host == here ? 0 : 1, $1.element.host, $1.offset) }.map(\.element)
-  }
-  private func title(_ r: ChatRow, _ s: Soul) -> String {
-    let own = Here.job(r.body) ?? L("แชทหลัก", "Main chat"), same = s.bodies.contains { $0.id != r.body.id && $0.place == r.body.place && Here.job($0) == Here.job(r.body) }
-    // two in one folder: by what the terminal says it is about, else by the pane
-    return !same ? own : r.body.title.contains(" ") ? r.body.title : "\(own) · \(r.body.name ?? r.body.pane)"
   }
 }
 

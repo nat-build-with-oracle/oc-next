@@ -1,0 +1,37 @@
+#!/usr/bin/env python3
+"""The version of the apps: v{yy}.{m}.{d}-alpha.{HMM}, Asia/Bangkok, HMM = the wall clock as H*100+M with no leading zero (09:37 is 937).
+
+  just calver            # the version now, the newest tag, the next one; nothing is written
+  just calver --apply    # writes the next one into native/VERSION and stops: no commit, no push
+
+scripts/app.sh puts it into every app it builds. OC_NOW (an ISO time) sets the clock, for tests."""
+import os, re, subprocess, sys
+from datetime import datetime, timedelta, timezone
+
+NATIVE = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
+FILE = os.path.join(NATIVE, "VERSION")
+
+
+def main():
+    args = sys.argv[1:]
+    if any(a not in ("--check", "--apply") for a in args):
+        sys.exit(__doc__)
+    at = os.environ.get("OC_NOW")
+    now = (datetime.fromisoformat(at.replace("Z", "+00:00")) if at else datetime.now(timezone.utc)).astimezone(timezone(timedelta(hours=7)))
+    had = open(FILE, encoding="utf-8").read().strip() if os.path.exists(FILE) else ""
+    if had and not re.fullmatch(r"\d+\.\d+\.\d+-alpha\.\d+", had):
+        sys.exit(f"calver: native/VERSION holds {had!r}, not a version like 26.12.27-alpha.937")
+    next_ = f"{now.year % 100}.{now.month}.{now.day}-alpha.{now.hour * 100 + now.minute}"
+    key = lambda v: tuple(int(x) for x in re.findall(r"\d+", v))
+    tags = subprocess.run(["git", "-C", NATIVE, "tag", "--list", "v*-alpha.*", "--sort=-creatordate"], capture_output=True, text=True).stdout.split()
+    print(f"current     {'v' + had if had else 'none'}  (native/VERSION)\nnewest tag  {tags[0] if tags else 'none'}\nnext        v{next_}  [alpha, {now:%Y-%m-%d %H:%M} Bangkok]")
+    if had and key(next_) <= key(had):
+        sys.exit("calver: the next version is not after the one there is (same minute, or the clock went back): wait a minute")
+    if "--apply" not in args:
+        print("(nothing written; --apply writes native/VERSION)")
+        return
+    open(FILE, "w", encoding="utf-8").write(next_ + "\n")
+    print(f"native/VERSION is v{next_} now. Not committed.")
+
+
+main()

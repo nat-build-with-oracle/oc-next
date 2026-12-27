@@ -9,11 +9,14 @@ struct ChatList: View {
   @State private var picked = 0
   /// of all oracles only those at work
   @State private var busy = false
+  /// every oracle once, with the computers it is on as its branches
+  @AppStorage("tree") private var tree = false
   var body: some View {
     let o = ListOrder(nav), working = o.all.filter { s in s.bodies.contains { $0.status == "working" && (nav.team == nil || $0.host == nav.team) } }
     VStack(spacing: 0) {
       HStack(spacing: 0) {
         Spacer(minLength: 0)
+        LayoutSwitch(tree: $tree).padding(.trailing, 6)
         RoundButton(symbol: "sidebar.left", words: L("ซ่อนรายชื่อ ⌃⌘S", "Hide the list ⌃⌘S"), size: 30) { nav.listHidden = true }
       }.padding(.trailing, 10).frame(height: 52).background(Color.clear.dragsWindow())
       ListSearch(nav: nav, found: o.found ?? [], picked: $picked).padding(.horizontal, 12)
@@ -26,11 +29,15 @@ struct ChatList: View {
             if found.isEmpty { Txt(L("ไม่พบ “\(nav.words)”", "Nothing for “\(nav.words)”"), .body, T.text2).padding(.horizontal, 20).padding(.vertical, 8) }
           } else {
             part(L("รอคุณตอบ", "Waiting for you"), o.needs, T.needs)
-            part(L("คุยล่าสุด", "Recent"), o.recent, T.text2)
-            if !o.all.isEmpty {
+            if tree {
+              if !o.all.isEmpty { heading(L("ทั้งหมด \(o.all.count)", "All \(o.all.count)"), T.text2) { only(working.count) } }
+              OracleTree(nav: nav, souls: OracleTree.order(busy && !working.isEmpty ? working : o.all, nav))
+            } else {
+              part(L("คุยล่าสุด", "Recent"), o.recent, T.text2)
+            }
+            if !tree, !o.all.isEmpty {
               heading(busy && !working.isEmpty ? L("กำลังทำ \(working.count)", "At work \(working.count)") : L("ทั้งหมด \(o.all.count)", "All \(o.all.count)"), T.text2) {
-                // while nobody works there is nothing to choose, and it goes back by itself
-                if !working.isEmpty { Button { busy.toggle() } label: { Txt(busy ? L("ดูทั้งหมด", "Show all") : L("กำลังทำ \(working.count)", "\(working.count) at work"), .small.weight(.medium), T.accentText).padding(.vertical, 3).contentShape(Rectangle()) }.buttonStyle(.plain).hand().help(L("ดูเฉพาะตัวที่กำลังทำงาน", "Only those at work")) }
+                only(working.count)
               }
               ForEach(busy && !working.isEmpty ? working : o.all) { s in SoulLine(nav: nav, soul: s, on: isOpen(s, o)).id("all·" + s.id) }
             }
@@ -40,6 +47,7 @@ struct ChatList: View {
       }
       .overlay(alignment: .bottom) { LinearGradient(colors: [T.side.opacity(0), T.side], startPoint: .top, endPoint: .bottom).frame(height: 14).allowsHitTesting(false) }
       ListLost()
+      if let v = AppVersion.text { Txt(v, .tiny, T.text3).lineLimit(1).textSelection(.enabled).padding(.horizontal, 18).padding(.bottom, 9).frame(maxWidth: .infinity, alignment: .leading).help([v, AppVersion.commit].compactMap { $0 }.joined(separator: " · ")) }
     }
   }
   /// marked here only when no line further up is the open chat
@@ -53,6 +61,10 @@ struct ChatList: View {
       ForEach(rows) { r in ChatRowView(nav: nav, row: r, on: nav.page != .places && r.id == nav.chat).id("\(title)·\(r.id)") }
     }
   }
+  /// while nobody works there is nothing to choose, and it goes back by itself
+  @ViewBuilder private func only(_ n: Int) -> some View {
+    if n > 0 { Button { busy.toggle() } label: { Txt(busy ? L("ดูทั้งหมด", "Show all") : L("กำลังทำ \(n)", "\(n) at work"), .small.weight(.medium), T.accentText).padding(.vertical, 3).contentShape(Rectangle()) }.buttonStyle(.plain).hand().help(L("ดูเฉพาะตัวที่กำลังทำงาน", "Only those at work")) }
+  }
   private func heading<V: View>(_ title: String, _ ink: Color, @ViewBuilder _ side: () -> V) -> some View {
     HStack(spacing: 6) { Txt(title, .small.weight(.semibold), ink).lineLimit(1).accessibilityAddTraits(.isHeader); Spacer(minLength: 4); side() }.padding(.horizontal, 18).padding(.top, 12).padding(.bottom, 4)
   }
@@ -60,6 +72,28 @@ struct ChatList: View {
     if nav.store.isListed { Txt(nav.team.map { L("ไม่มีใครอยู่ที่ \($0)", "Nobody is at \($0)") } ?? L("ยังไม่มี oracle", "No oracles yet"), .body, T.text2).padding(.horizontal, 20).padding(.vertical, 12) }
     else { HStack(spacing: 8) { SpinArc(T.text2).frame(width: 14, height: 14); Txt(L("กำลังดูทุกเครื่อง", "Looking at every computer"), .body, T.text2) }.padding(.horizontal, 20).padding(.vertical, 12) }
   }
+}
+
+/// one line for each chat, or a tree of oracles and computers
+private struct LayoutSwitch: View {
+  @Binding var tree: Bool
+  var body: some View {
+    HStack(spacing: 0) {
+      half("list.bullet", !tree, L("รายชื่อ: คุยล่าสุดก่อน", "List: the latest talk first")) { tree = false }
+      half("list.bullet.indent", tree, L("ต้นไม้: oracle แล้วแยกตามเครื่อง", "Tree: each oracle, and the computers it is on")) { tree = true }
+    }.padding(2).background(T.ink(0.06), in: .rect(cornerRadius: 8, style: .continuous))
+  }
+  private func half(_ symbol: String, _ on: Bool, _ words: String, _ then: @escaping () -> Void) -> some View {
+    Button(action: then) {
+      Image(systemName: symbol).font(.system(size: 12, weight: .medium)).foregroundStyle(on ? T.text : T.text2).frame(width: 30, height: 22)
+        .background { if on { RoundedRectangle(cornerRadius: 6, style: .continuous).fill(T.segment).shadow(color: .black.opacity(0.12), radius: 1, y: 1) } }.contentShape(Rectangle())
+    }.buttonStyle(.plain).hand().help(words).accessibilityLabel(words).accessibilityAddTraits(on ? .isSelected : [])
+  }
+}
+
+/// "v26.12.27-alpha.2015", as scripts/app.sh wrote it into the app; nil in a run without a bundle
+enum AppVersion {
+  static let text = Bundle.main.object(forInfoDictionaryKey: "CalVer") as? String, commit = Bundle.main.object(forInfoDictionaryKey: "GitCommit") as? String
 }
 
 /// one chat: who, where, and what it said to the person last

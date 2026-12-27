@@ -1,0 +1,73 @@
+import OracleCore
+import OracleKit
+import SwiftUI
+
+/// beside the chat: what stands on its terminal, where it is, and the oracle's other chats
+struct DetailsPanel: View {
+  let nav: Nav
+  var body: some View {
+    VStack(spacing: 0) {
+      DetailsHead(title: L("รายละเอียด", "Details"), keys: "⌘I") { nav.panel = nil }
+      if let c = nav.current, let b = Here.board.body(c.id), let s = Here.board.soul(of: c.id) {
+        ScrollView { DetailsBody(b: b, soul: s, chat: c, nav: nav).padding(.horizontal, 12).padding(.top, 4).padding(.bottom, 24) }.id(b.id)
+      } else { DetailsEmpty("bubble.left", L("ยังไม่ได้เปิดแชท", "No chat is open"), L("เลือกใครสักคนทางซ้าย", "Pick somebody on the left")).frame(maxHeight: .infinity) }
+    }.frame(maxWidth: .infinity, maxHeight: .infinity).background(T.side)
+  }
+}
+
+private struct DetailsBody: View {
+  let b: OracleCore.Body, soul: Soul, chat: Chat, nav: Nav
+  @State private var busy = false
+  var body: some View {
+    VStack(alignment: .leading, spacing: 16) {
+      VStack(spacing: 4) {
+        FaceView(Here.face(soul), size: 72).padding(.vertical, 6)
+        Txt(soul.name, Role(18, .semibold, line: 24, thai: 29), T.text)
+        Txt(soul.id, .small, T.text2).textSelection(.enabled)
+        HStack(spacing: 6) { StateMark(row: ChatRow(soul, b, nav)); Txt("\(Here.home(b)) · \(BodyState.words(chat.needsYou ? "blocked" : b.status))", .body, T.text) }.padding(.horizontal, 12).padding(.vertical, 5).background(T.ink(0.06), in: .capsule).padding(.top, 4)
+      }.frame(maxWidth: .infinity)
+      if !b.pane.isEmpty {
+        VStack(alignment: .leading, spacing: 4) {
+          DetailsLabel(L("หน้าจอเทอร์มินัล", "Terminal screen"))
+          TerminalText(b: b, least: 9, most: 11).frame(height: 280).background(T.codeBlock, in: .rect(cornerRadius: 12, style: .continuous)).clipShape(.rect(cornerRadius: 12, style: .continuous))
+        }
+      }
+      facts
+      if Here.reach.canRest(b.id) {
+        let up = !b.pane.isEmpty
+        Button(up ? L("ให้หลับ", "Let it sleep") : L("ปลุก", "Wake it")) {
+          busy = true
+          Task { do { if up { try await Here.reach.sleep(b.id) } else { try await Here.reach.wake(b.id) } } catch { nav.conversation?.problem = error.localizedDescription }; busy = false }
+        }.buttonStyle(Pill(height: 32)).disabled(busy || b.status == "working").frame(maxWidth: .infinity)
+      }
+      if soul.bodies.count > 1 { others }
+    }
+  }
+  private var facts: some View {
+    let all: [(String, String)] = [
+      (L("ที่อยู่", "Place"), b.computer), ("herdr", [b.hsession, b.pane, b.name ?? ""].filter { !$0.isEmpty }.joined(separator: " · ")), (L("worktree", "Worktree"), b.worktree ?? ""),
+      (L("โฟลเดอร์", "Folder"), b.cwd), (L("ข้อความล่าสุด", "Last message"), Say.time(chat.at)),
+      (L("บทสนทนา", "Transcript"), b.size > 0 ? ByteCountFormatter.string(fromByteCount: Int64(b.size), countStyle: .file) : ""), (L("เซสชัน", "Session"), b.session),
+    ].filter { !$0.1.isEmpty }
+    return DetailsRows(all) { _, f in
+      HStack(spacing: 10) { Txt(f.0, .body, T.text2).fixedSize(); Spacer(minLength: 0); Txt(f.1, .body, T.text).lineLimit(1).truncationMode(.middle).textSelection(.enabled).help(f.1) }.padding(.horizontal, 12).padding(.vertical, 6).frame(minHeight: 36)
+    }
+  }
+  private var others: some View {
+    VStack(alignment: .leading, spacing: 4) {
+      DetailsLabel(L("\(soul.name) มี \(soul.bodies.count) แชท", "\(soul.name) has \(soul.bodies.count) chats"))
+      DetailsRows(Spot.all(soul, nav).flatMap { p in p.rows.map { (p, $0) } }) { _, x in
+        let (p, r) = x
+        Button { nav.go(r.id) } label: {
+          HStack(spacing: 8) {
+            StateMark(row: r)
+            Txt(p.name, .body.weight(.medium), T.text).lineLimit(1).fixedSize()
+            Txt(p.title(r), .body, T.text2).lineLimit(1)
+            Spacer(minLength: 0)
+            if r.id == b.chat { Image(systemName: "checkmark").font(.system(size: 11, weight: .semibold)).foregroundStyle(T.text2) }
+          }.padding(.horizontal, 12).padding(.vertical, 6).frame(minHeight: 38)
+        }.buttonStyle(DetailsPress()).help(r.body.place)
+      }
+    }
+  }
+}

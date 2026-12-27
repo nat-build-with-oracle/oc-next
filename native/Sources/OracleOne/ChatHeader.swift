@@ -22,6 +22,7 @@ struct ChatHeader: View {
       Spacer(minLength: 4)
       if b?.pane.isEmpty == false { views }
       if let b { more(b) }
+      RoundButton(symbol: "sidebar.right", words: L("รายละเอียดและหน้าจอ ⌘I", "Details and its terminal ⌘I"), size: 30, on: nav.panel == .details) { nav.toggle(.details) }
     }
     .padding(.leading, 16).padding(.trailing, 10).frame(height: Self.height).background(T.page.dragsWindow())
     .overlay(alignment: .bottom) { Rectangle().fill(T.ink(0.1)).frame(height: 0.5) }
@@ -43,8 +44,8 @@ struct ChatHeader: View {
   /// two looks at the same chat
   private var views: some View {
     HStack(spacing: 0) {
-      half(L("แชท", "Chat"), nav.page != .screen, L("ข้อความ ⌘I", "The messages ⌘I")) { nav.page = .chat }
-      half(L("หน้าจอ", "Screen"), nav.page == .screen, L("หน้าจอเทอร์มินัลของแชทนี้ ⌘I", "This chat's terminal ⌘I")) { nav.page = .screen }
+      half(L("แชท", "Chat"), nav.page != .screen, L("ข้อความ ⇧⌘I", "The messages ⇧⌘I")) { nav.page = .chat }
+      half(L("หน้าจอ", "Screen"), nav.page == .screen, L("หน้าจอเทอร์มินัลของแชทนี้ ⇧⌘I", "This chat's terminal ⇧⌘I")) { nav.page = .screen }
     }.padding(2).background(T.ink(0.07), in: .rect(cornerRadius: 9, style: .continuous)).fixedSize()
   }
   private func half(_ words: String, _ on: Bool, _ tip: String, _ then: @escaping () -> Void) -> some View {

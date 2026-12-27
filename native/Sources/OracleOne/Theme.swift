@@ -31,6 +31,9 @@ enum T {
   static let needs = Color(light: "#8F5200", dark: "#FF9800")
   /// the same as a mark, not as words
   static let needsDot = Color(light: "#E08600", dark: "#FF9800")
+  /// herdr's colours for a pane at work, and for one that has finished
+  static let working = Color(light: "#A86400", dark: "#E5B454")
+  static let done = Color(light: "#0B7682", dark: "#5CC3CE")
   static let danger = Color(light: "#CD2834", dark: "#FF5667")
   static let success = Color(light: "#007A44", dark: "#38D591")
   static let scrim = 0.2
