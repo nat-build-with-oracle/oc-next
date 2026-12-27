@@ -86,7 +86,7 @@ import SwiftUI
     Task {
       for _ in 0..<100 where !store.isListed { try? await Task.sleep(for: .seconds(0.1)) }
       guard chat == nil, page == .chat, sheet == nil, !palette else { return }
-      go(last.flatMap { store.chat($0)?.id } ?? store.needsYou.first?.id ?? store.recent.first?.id, inFront: inFront)
+      go(last.flatMap { store.chat($0)?.id } ?? store.needsYou.first?.id ?? store.recent.first?.id ?? (store.readsRows ? store.fleet.first?.id : nil), inFront: inFront)
     }
   }
   /// the open chat has another place by now: a running session's row that became an oracle's work. The window goes there with it

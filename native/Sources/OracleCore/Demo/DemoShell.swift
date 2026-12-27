@@ -1,0 +1,106 @@
+import Foundation
+
+/// Made-up computers for Reach: four accounts, herdr sessions in them, and oracles that live in more than one. It answers the same scripts as
+/// a real computer does, so everything above it is the real thing. Nobody here exists.
+public final class DemoShell: Shell, @unchecked Sendable {
+  private struct Agent { var sid: String; var at: String; var session: String; var pane: String; var name: String?; var title: String; var status: String; var cwd: String }
+  private let lock = NSLock()
+  private var agents: [Agent] = []
+  private var talks: [String: [String]] = [:]
+  private var stamp = 1
+  private func T(_ th: String, _ en: String) -> String { DemoData.T(th, en) }
+  private static func sid(_ n: Int) -> String { String(format: "00000000-0000-4000-8000-%012d", n) }
+
+  public init(english: Bool) {
+    DemoData.english = english
+    let r = "/home/kim/Code/github.com/demo-co"
+    // account, herdr session, pane, title, status, folder, minutes ago, what was said (me / oracle, in turn)
+    func add(_ n: Int, _ at: String, _ session: String, _ pane: String, _ title: String, _ status: String, _ cwd: String, _ ago: Double, _ said: [String], tool: (String, String)? = nil) {
+      agents.append(Agent(sid: Self.sid(n), at: at, session: session, pane: pane, name: nil, title: title, status: status, cwd: cwd))
+      var lines: [String] = []
+      for (i, s) in said.enumerated() {
+        let t = Date.now.addingTimeInterval(-60 * (ago + Double(said.count - i - 1) * 3))
+        if i % 2 == 1, i == said.count - 1, let tool { lines += Self.step("\(n)-\(i)", tool.0, tool.1, t.addingTimeInterval(-50), done: status != "working") }
+        if !s.isEmpty { lines.append(Self.line(i % 2 == 0 ? "user" : "assistant", "\(n)-\(i)", s, t)) }
+      }
+      talks[Self.sid(n)] = lines
+    }
+    add(1, "", "home", "w1:p1", T("สรุปไฟโซลาร์รายสัปดาห์", "Weekly solar report"), "idle", "\(r)/solis-oracle", 4, [
+      T("สัปดาห์นี้ผลิตไฟได้เท่าไหร่", "How much did we make this week?"),
+      T("สัปดาห์นี้ผลิตได้ **186.4 kWh** มากกว่าสัปดาห์ก่อน 8%\n\n| วัน | ผลิต | ใช้ |\n|---|--:|--:|\n| จันทร์ | 28.1 | 19.4 |\n| อังคาร | 29.6 | 18.2 |\n| พุธ | 17.3 | 20.8 |\n\nวันพุธตกเพราะเมฆมากทั้งบ่าย", "We made **186.4 kWh** this week, 8% more than last week.\n\n| Day | Made | Used |\n|---|--:|--:|\n| Monday | 28.1 | 19.4 |\n| Tuesday | 29.6 | 18.2 |\n| Wednesday | 17.3 | 20.8 |\n\nWednesday was low because it was cloudy all afternoon."),
+      T("เติมวันที่ขาดให้ด้วย", "Fill in the missing days too"),
+      T("เสร็จแล้วครับ เติมเฉพาะวันที่ขาด ไม่เขียนทับของเดิม\n\n```python\nhave = {r.at for r in db.rows(day)}\nnew = [r for r in source.rows(day) if r.at not in have]\ndb.insert(new)\n```\n\nได้ครบ **288 แถว** แล้ว", "Done. Only the missing days were filled in, nothing was overwritten.\n\n```python\nhave = {r.at for r in db.rows(day)}\nnew = [r for r in source.rows(day) if r.at not in have]\ndb.insert(new)\n```\n\nAll **288 rows** are there now."),
+    ], tool: ("Bash", "python fill.py --day 22"))
+    add(2, "kim@attic.example", "river", "w2:p1", T("คาดการณ์แดดพรุ่งนี้", "Sun forecast for tomorrow"), "working", "\(r)/solis-oracle", 1, [T("ทำพยากรณ์แดดของพรุ่งนี้หน่อย", "Make the sun forecast for tomorrow"), ""], tool: ("Bash", "bun run forecast --tomorrow"))
+    add(3, "ada@garden.example", "home", "w1:p1", T("ย้ายฐานข้อมูล", "Moving the database"), "done", "\(r)/solis-oracle/wt/move-db", 190, [T("ย้ายฐานข้อมูลไปเครื่องใหม่", "Move the database to the new computer"), T("ย้ายเสร็จแล้ว ตรวจจำนวนแถวตรงกันทั้งสองฝั่ง", "It is moved. The number of rows is the same on both sides.")])
+    add(4, "kim@attic.example", "river", "w1:p1", T("ระดับน้ำสถานีเหนือ", "Water level, north station"), "idle", "\(r)/river-oracle", 12, [T("น้ำขึ้นไหม", "Is the water rising?"), T("ขึ้น 4 ซม. ในหนึ่งชั่วโมง ยังต่ำกว่าระดับเตือน 60 ซม.", "Up 4 cm in one hour. Still 60 cm below the warning line.")])
+    add(5, "", "home", "w3:p1", T("กล้องริมน้ำ", "The river camera"), "idle", "\(r)/river-oracle", 55, [T("กล้องใช้ได้หรือยัง", "Does the camera work?"), T("ใช้ได้แล้ว ส่งภาพทุก 5 นาที", "Yes, it sends a picture every 5 minutes.")])
+    add(6, "ada@garden.example", "studio", "w4:p1", T("ส่งงานขึ้น GitHub", "Pushing the work"), "blocked", "\(r)/homekeeper-oracle", 2, [T("ส่งงานที่เสร็จแล้วขึ้นไปเลย", "Push what is finished"), T("พร้อมแล้ว ขอถามก่อนส่ง", "It is ready. One question before I push.")])
+    add(7, "kim@attic.example", "studio", "w5:p1", T("แบบโปสเตอร์", "Poster drafts"), "idle", "\(r)/pigment-oracle", 41, [T("ขอดูสามแบบ", "Show me three drafts"), T("ทำไว้ 3 แบบ ผมชอบแบบที่ 2", "Here are 3 drafts. I like number 2.")])
+    add(8, "", "home", "w6:p1", T("ปลอกคอของแมว", "The cat's collar"), "working", "\(r)/petkeeper-oracle", 1, [T("เช็กปลอกคอหน่อย", "Check the collar"), ""], tool: ("Read", "/home/kim/collar.log"))
+    // the same conversation, open a second time
+    agents.append(Agent(sid: Self.sid(7), at: "kim@attic.example", session: "studio", pane: "w5:p2", name: nil, title: T("แบบโปสเตอร์", "Poster drafts"), status: "idle", cwd: "\(r)/pigment-oracle"))
+  }
+  public static let places: Places = { var p = Places(); p.accounts = ["kim@attic.example", "ada@garden.example", "kim@barn.example"]; p.asksHerdr = false; return p }()
+
+  private static func text(_ o: Any) -> String { (try? JSONSerialization.data(withJSONObject: o, options: [.sortedKeys, .withoutEscapingSlashes])).map { String(decoding: $0, as: UTF8.self) } ?? "" }
+  private static func iso(_ d: Date) -> String { let f = ISO8601DateFormatter(); f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]; return f.string(from: d) }
+  private static func line(_ role: String, _ id: String, _ s: String, _ at: Date) -> String {
+    text(["type": role, "uuid": id, "timestamp": iso(at), "message": ["role": role, "model": "claude-opus-5-6", "content": role == "user" ? s as Any : [["type": "text", "text": s]]]])
+  }
+  private static func step(_ id: String, _ tool: String, _ what: String, _ at: Date, done: Bool) -> [String] {
+    let use = text(["type": "assistant", "uuid": id + "t", "timestamp": iso(at), "message": ["role": "assistant", "content": [["type": "tool_use", "id": id + "u", "name": tool, "input": tool == "Bash" ? ["command": what] : ["file_path": what]]]]])
+    let got = text(["type": "user", "uuid": id + "r", "timestamp": iso(at), "message": ["role": "user", "content": [["type": "tool_result", "tool_use_id": id + "u", "content": "ok"]]]])
+    return done ? [use, got] : [use]
+  }
+
+  public func run(_ script: String, in account: Account, wait: Double) async throws -> Data {
+    if script == Scripts.machines { return Data("[]".utf8) }
+    try? await Task.sleep(for: .milliseconds(account.isHere ? 5 : 40))
+    if account.target.contains("barn") { throw PurrError(status: 503, message: "ssh: connect to host barn port 22: Operation timed out") }
+    return try lock.withLock {
+      if script == Scripts.look { return Data(look(account).utf8) }
+      // the last line of every other script names what it is about
+      if let m = script.firstMatch(of: /' ([0-9a-f-]{36}) (\S+) \d+\n$/) {
+        let all = talks[String(m.1)] ?? [], tag = "\(all.joined().utf8.count)-\(all.count)"
+        return Data((["@@AT \(tag)"] + (tag == m.2 ? [] : all)).joined(separator: "\n").utf8)
+      }
+      guard let s = script.firstMatch(of: /'"([0-9a-f-]{36})"'/), let i = agents.firstIndex(where: { $0.sid == s.1 && $0.at == account.target }) else { throw PurrError(status: 9, message: "it is not in that pane any more") }
+      let sid = agents[i].sid
+      if script.contains("pane read") {
+        return Data((agents[i].status == "blocked" ? "\(String(repeating: "─", count: 40))\n \(T("จะส่งอะไรขึ้นไปก่อน", "What goes up first?"))\n\n ❯ 1. \(T("เฉพาะที่แก้วันนี้", "Only today's changes"))\n   2. \(T("ทั้งหมด", "Everything"))\n   3. \(T("ยังไม่ส่ง", "Nothing yet"))\n\n Enter to select · Esc to cancel\n" : "\(agents[i].title)\n\n> \n").utf8)
+      }
+      if script.contains("send-keys") { agents[i].status = "working"; answer(sid, T("ได้เลย ทำตามที่เลือกแล้วครับ", "All right, done as you chose.")); return Data() }
+      if let b = script.firstMatch(of: /printf %s '([A-Za-z0-9+\/=]*)'/), let d = Data(base64Encoded: String(b.1)) {
+        talks[sid, default: []].append(Self.line("user", UUID().uuidString, String(decoding: d, as: UTF8.self), .now))
+        agents[i].status = "working"
+        answer(sid, T("รับทราบครับ ผมอยู่ที่ \(agents[i].at.isEmpty ? "เครื่องนี้" : agents[i].at) ใน \(agents[i].session)", "Got it. I am at \(agents[i].at.isEmpty ? "this computer" : agents[i].at), in \(agents[i].session)."))
+      }
+      return Data()
+    }
+  }
+  private func answer(_ sid: String, _ words: String) {
+    Task {
+      try? await Task.sleep(for: .seconds(1.6))
+      lock.withLock {
+        talks[sid, default: []].append(Self.line("assistant", UUID().uuidString, words, .now))
+        for i in agents.indices where agents[i].sid == sid { agents[i].status = "idle" }
+      }
+    }
+  }
+  private func look(_ a: Account) -> String {
+    let user = a.isHere ? "kim" : a.target.components(separatedBy: "@")[0], host = a.isHere ? "studio" : a.target.components(separatedBy: "@")[1].components(separatedBy: ".")[0]
+    var out = ["@@WHO \(user) \(host)"]
+    for (s, all) in Dictionary(grouping: agents.filter { $0.at == a.target }, by: \.session).sorted(by: { $0.key < $1.key }) {
+      out += ["@@IN \(s)", Self.text(["result": ["agents": all.map { ["pane_id": $0.pane, "agent": "claude", "agent_status": $0.status, "cwd": $0.cwd, "terminal_title_stripped": $0.title, "agent_session": ["kind": "id", "value": $0.sid]] as [String: Any] }]])]
+    }
+    out.append("@@FILES")
+    let when = ISO8601DateFormatter()
+    when.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+    for g in Set(agents.filter { $0.at == a.target }.map(\.sid)) {
+      let t = talks[g]?.last.flatMap { try? JSONSerialization.jsonObject(with: Data($0.utf8)) as? [String: Any] }.flatMap { $0["timestamp"] as? String }.flatMap { when.date(from: $0) } ?? .now
+      out.append("\(g) \(talks[g]?.joined().utf8.count ?? 0) \(Int(t.timeIntervalSince1970))")
+    }
+    return out.joined(separator: "\n") + "\n"
+  }
+}

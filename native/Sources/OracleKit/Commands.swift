@@ -48,7 +48,9 @@ private struct OpenInWindow: View {
 public struct KitCommands: Commands {
   let nav: Nav
   let order: (Nav) -> [ChatID]
-  public init(nav: Nav, order: @escaping (Nav) -> [ChatID]) { self.nav = nav; self.order = order }
+  /// what one purrbot has and many places together do not: topics, groups and tasks
+  let makes: Bool
+  public init(nav: Nav, makes: Bool = true, order: @escaping (Nav) -> [ChatID]) { self.nav = nav; self.makes = makes; self.order = order }
   /// Keys answer a request only while its chat is open, nothing lies over it and nothing is half written. Of several it is the last:
   /// its card stands at the end, the only one that is surely on the screen there
   private static func asked(_ n: Nav) -> Ask? {
@@ -72,11 +74,13 @@ public struct KitCommands: Commands {
 
   public var body: some Commands {
     CommandGroup(replacing: .newItem) {
-      Line(nav, L("เรื่องใหม่กับ oracle นี้", "New topic with this oracle"), "t") { $0.newTopic() }
-      Line(nav, L("แชทใหม่…", "New chat…"), "n") { $0.page = .new }
-      Line(nav, L("กลุ่มใหม่…", "New group…"), "n", [.command, .shift]) { $0.sheet = .newGroup }
-      Line(nav, L("งานใหม่…", "New task…"), "t", [.command, .shift]) { $0.sheet = .newJob($0.chat) }
-      Divider()
+      if makes {
+        Line(nav, L("เรื่องใหม่กับ oracle นี้", "New topic with this oracle"), "t") { $0.newTopic() }
+        Line(nav, L("แชทใหม่…", "New chat…"), "n") { $0.page = .new }
+        Line(nav, L("กลุ่มใหม่…", "New group…"), "n", [.command, .shift]) { $0.sheet = .newGroup }
+        Line(nav, L("งานใหม่…", "New task…"), "t", [.command, .shift]) { $0.sheet = .newJob($0.chat) }
+        Divider()
+      }
       OpenInWindow(main: nav)
     }
     #if os(macOS)
@@ -86,7 +90,7 @@ public struct KitCommands: Commands {
       Line(nav, L("ค้นหาและสั่งงาน", "Search and commands"), "k") { $0.palette.toggle() }
       Line(nav, L("รายละเอียด", "Details"), "i") { $0.toggle(.details) }
       Line(nav, L("รอคุณตอบ", "Waiting for you"), "i", [.command, .shift]) { $0.toggle(.needs) }
-      Line(nav, L("งาน", "Tasks"), "k", [.command, .shift]) { $0.page = $0.page == .tasks ? .chat : .tasks }
+      if makes { Line(nav, L("งาน", "Tasks"), "k", [.command, .shift]) { $0.page = $0.page == .tasks ? .chat : .tasks } }
       Line(nav, L("ซ่อนหรือแสดงรายชื่อ", "Show or hide the list"), "s", [.command, .control]) { $0.listHidden.toggle() }
       Divider()
       Line(nav, L("ตัวหนังสือใหญ่ขึ้น", "Larger text"), "+") { _ in size(1) }

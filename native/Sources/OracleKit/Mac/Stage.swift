@@ -156,6 +156,11 @@ import SwiftUI
       p.arguments = ["-o", "-x", "-l\(w.windowNumber)", to]
       try? p.run()
       p.waitUntilExit()
+      // without the permission to record the screen the window draws itself: the same picture, without its shadow and the window's buttons
+      if p.terminationStatus != 0, let v = w.contentView?.superview ?? w.contentView, let rep = v.bitmapImageRepForCachingDisplay(in: v.bounds) {
+        v.cacheDisplay(in: v.bounds, to: rep)
+        try? rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: to))
+      }
       // screencapture puts the screen's colour profile into the picture, with the serial number of the monitor in it
       let plain = Process()
       plain.executableURL = URL(fileURLWithPath: "/usr/bin/sips")

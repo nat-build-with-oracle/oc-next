@@ -9,8 +9,8 @@ extension OracleStore {
     let at = Int(s.utf8.reduce(UInt32(7)) { $0 &* 31 &+ UInt32($1) } % UInt32(palette.count))
     return palette.indices.lazy.map { palette[(at + $0) % palette.count] }.first { !worn.contains($0) } ?? palette[at]
   }
-  static func short(_ name: String) -> String { name.replacingOccurrences(of: #"[ -][Oo]racle$"#, with: "", options: .regularExpression) }
-  static func title(_ slug: String) -> String { short(slug).split(separator: "-").map { $0.prefix(1).uppercased() + $0.dropFirst() }.joined(separator: " ") }
+  nonisolated static func short(_ name: String) -> String { name.replacingOccurrences(of: #"[ -][Oo]racle$"#, with: "", options: .regularExpression) }
+  nonisolated static func title(_ slug: String) -> String { short(slug).split(separator: "-").map { $0.prefix(1).uppercased() + $0.dropFirst() }.joined(separator: " ") }
   static func trim(_ path: String) -> String { path.count > 1 && path.hasSuffix("/") ? String(path.dropLast()) : path }
 
   func rebuild() {

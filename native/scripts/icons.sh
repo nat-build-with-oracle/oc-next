@@ -1,11 +1,11 @@
 #!/bin/bash
-# Makes icons/<app>.icns for the three Mac apps, and the icon and the colour of the launch screen for iPhone and iPad
+# Makes icons/<app>.icns for the Mac apps, and the icon and the colour of the launch screen for iPhone and iPad
 # (ios/Icons), from scripts/icon.swift. Run again after changing a tile or the mark.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 work="$(mktemp -d)"
 mkdir -p icons
-for app in maus grok open; do
+for app in maus grok open one; do
   swift scripts/icon.swift "$app" "$work/$app.png"
   set="$work/$app.iconset"; mkdir -p "$set"
   for s in 16 32 128 256 512; do
@@ -15,6 +15,8 @@ for app in maus grok open; do
   iconutil -c icns "$set" -o "icons/$app.icns"
   cp "$work/$app.png" "icons/$app.png"
   echo "icons/$app.icns"
+  # Oracle One is a Mac app so far
+  [ "$app" = one ] && continue
   # iPhone and iPad: one square of 1024 without see-through parts, one for a dark home screen (only the mark: iOS lays its own
   # ground under it) and one in greys for a tinted one; and the ground of the launch screen, light and dark
   look="$(tr '[:lower:]' '[:upper:]' <<< "${app:0:1}")${app:1}"; cat="ios/Icons/$look.xcassets"

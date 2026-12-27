@@ -15,6 +15,7 @@ let package = Package(
     .executable(name: "OracleMaus", targets: ["OracleMaus"]),
     .executable(name: "OracleGrok", targets: ["OracleGrok"]),
     .executable(name: "OracleOpen", targets: ["OracleOpen"]),
+    .executable(name: "OracleOne", targets: ["OracleOne"]),
   ],
   targets: [
     .target(name: "OracleCore", swiftSettings: settings),
@@ -22,5 +23,6 @@ let package = Package(
     .executableTarget(name: "OracleMaus", dependencies: ["OracleCore", "OracleKit"], swiftSettings: settings),
     .executableTarget(name: "OracleGrok", dependencies: ["OracleCore", "OracleKit"], swiftSettings: settings),
     .executableTarget(name: "OracleOpen", dependencies: ["OracleCore", "OracleKit"], swiftSettings: settings),
+    .executableTarget(name: "OracleOne", dependencies: ["OracleCore", "OracleKit"], swiftSettings: settings),
   ]
 )

@@ -1,0 +1,134 @@
+import Foundation
+
+// What the accounts print, as the shapes of Wire.swift. Pure functions, no state.
+enum Reading {
+  private struct Agents: Decodable { var result: Rows? ; struct Rows: Decodable { var agents: [Agent] } }
+  private struct Agent: Decodable { var pane_id: String; var name: String?; var agent: String?; var agent_status: String?; var cwd: String?; var terminal_title_stripped: String?; var agent_session: Ses?; struct Ses: Decodable { var kind: String?; var value: String? } }
+  private struct Machines: Decodable { var target: String; var enabled: Bool? }
+
+  static func machines(_ d: Data) -> [Account] {
+    var seen: Set<String> = []
+    return ((try? JSONDecoder().decode([Machines].self, from: d)) ?? []).filter { $0.enabled != false }.map { Account($0.target) }.filter { !$0.isHere && $0.isSafe && seen.insert($0.target).inserted }
+  }
+  /// who answered, and the bodies there
+  static func look(_ d: Data, _ account: Account) -> (user: String, host: String, bodies: [Body])? {
+    var user = "", host = "", at = "", isFiles = false
+    var out: [Body] = [], files: [String: (Double, Double)] = [:]
+    for line in String(decoding: d, as: UTF8.self).split(separator: "\n") {
+      if line.hasPrefix("@@WHO ") { let w = line.split(separator: " "); if w.count > 2 { (user, host) = (String(w[1]), String(w[2]).lowercased()) }; continue }
+      if line.hasPrefix("@@IN ") { at = String(line.dropFirst(5)); continue }
+      if line == "@@FILES" { isFiles = true; continue }
+      if isFiles {
+        let w = line.split(separator: " ")
+        if w.count == 3, let size = Double(w[1]), let time = Double(w[2]) { files[String(w[0])] = (size, time * 1000) }
+      } else if let rows = try? JSONDecoder().decode(Agents.self, from: Data(line.utf8)).result?.agents, Scripts.isWord(at) {
+        for a in rows {
+          // an agent without a Claude Code conversation (a shell, another tool) has nothing to read here
+          guard let s = a.agent_session?.value, Scripts.isSession(s), Scripts.isWord(a.pane_id) else { continue }
+          out.append(Body(id: s, session: s, account: account, user: user, host: host, hsession: at, pane: a.pane_id, name: a.name, title: a.terminal_title_stripped ?? "", agent: a.agent ?? "", status: a.agent_status ?? "unknown", cwd: a.cwd ?? ""))
+        }
+      }
+    }
+    guard !user.isEmpty else { return nil }
+    for i in out.indices { if let f = files[out[i].session] { (out[i].size, out[i].changed) = f } }
+    return (user, host, out)
+  }
+  /// One conversation open twice: each gets an id of its own, and says so. The order does not depend on who answered first
+  static func apart(_ all: [Body]) -> [Body] {
+    let many = Dictionary(grouping: all, by: \.session).filter { $0.value.count > 1 }
+    guard !many.isEmpty else { return all }
+    return all.map { b in
+      guard let same = many[b.session] else { return b }
+      var b = b
+      b.isTwin = true
+      let first = same.min { ($0.place, $0.pane) < ($1.place, $1.pane) }!
+      if (b.place, b.pane) != (first.place, first.pane) { b.id = "\(b.session)@\(b.place)/\(b.pane)" }
+      return b
+    }
+  }
+
+  /// nil: the same as at `had`
+  static func transcript(_ d: Data, had: String?) throws -> (messages: [WireMessage], etag: String?)? {
+    var tag: String?
+    var out: [WireMessage] = []
+    for line in d.split(separator: 10) {
+      if line.starts(with: Data("@@".utf8)) {
+        let s = String(decoding: line, as: UTF8.self)
+        if s == "@@NONE" { throw PurrError(status: 404, message: "no transcript") }
+        if s.hasPrefix("@@AT ") { tag = String(s.dropFirst(5)); if tag == had { return nil } }
+        continue
+      }
+      if let m = message(Data(line)) { out.append(m) }
+    }
+    guard tag != nil else { throw PurrError.noConnection }
+    return (out, tag)
+  }
+  nonisolated(unsafe) private static let time: ISO8601DateFormatter = { let f = ISO8601DateFormatter(); f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]; return f }()
+
+  /// one line of Claude Code's JSONL
+  static func message(_ line: Data) -> WireMessage? {
+    guard let o = try? JSONSerialization.jsonObject(with: line) as? [String: Any], o["isSidechain"] as? Bool != true, o["isMeta"] as? Bool != true else { return nil }
+    let at = (o["timestamp"] as? String).flatMap { time.date(from: $0) }.map { $0.timeIntervalSince1970 * 1000 }, id = o["uuid"] as? String
+    // words typed while it worked: they never become a message of their own
+    if let a = o["attachment"] as? [String: Any] {
+      guard a["type"] as? String == "queued_command", a["commandMode"] as? String == "prompt", let p = a["prompt"] else { return nil }
+      return WireMessage(role: "user", uuid: id, at: at, blocks: blocks(p))
+    }
+    guard let role = o["type"] as? String, role == "user" || role == "assistant", let m = o["message"] as? [String: Any], let c = m["content"] else { return nil }
+    return WireMessage(role: role, uuid: id, model: m["model"] as? String, at: at, blocks: blocks(c))
+  }
+  private static func blocks(_ c: Any) -> [WireBlock] {
+    if let s = c as? String { return [WireBlock(type: "text", text: s)] }
+    return (c as? [[String: Any]] ?? []).compactMap { b in
+      switch b["type"] as? String {
+      case "text": return WireBlock(type: "text", text: b["text"] as? String)
+      case "thinking": return WireBlock(type: "thinking", text: b["thinking"] as? String)
+      case "tool_use": return WireBlock(type: "tool_use", id: b["id"] as? String, name: b["name"] as? String, input: b["input"].map(json))
+      case "tool_result":
+        let said = b["content"] as? String ?? (b["content"] as? [[String: Any]])?.compactMap { $0["text"] as? String }.joined(separator: "\n")
+        return WireBlock(type: "tool_result", text: said, toolUseId: b["tool_use_id"] as? String, isError: b["is_error"] as? Bool)
+      case "image": return WireBlock(type: "image")
+      case "document": return WireBlock(type: "document")
+      default: return nil
+      }
+    }
+  }
+  private static func json(_ v: Any) -> JSON {
+    switch v {
+    case let s as String: return .string(s)
+    // JSONSerialization gives true and 1 as the same class
+    case let n as NSNumber: return CFGetTypeID(n) == CFBooleanGetTypeID() ? .bool(n.boolValue) : .number(n.doubleValue)
+    case let o as [String: Any]: return .object(o.mapValues(json))
+    case let a as [Any]: return .array(a.map(json))
+    default: return .null
+    }
+  }
+
+  struct Menu { var wire: WireMenu; var cursor: Int }
+  /// The menu a pane waits at, read off its screen; the rules of purrbot's herdr/ask-menu.ts. nil: there is none
+  static func menu(_ screen: String) -> Menu? {
+    let plain = screen.replacingOccurrences(of: "\u{1B}\\[[0-9;?]*[A-Za-z]", with: "", options: .regularExpression)
+    let lines = plain.components(separatedBy: "\n").map { $0.replacingOccurrences(of: #"\s+$"#, with: "", options: .regularExpression) }
+    let rule = lines.lastIndex { $0.range(of: #"^\s*[─━]{20,}"#, options: .regularExpression) != nil }
+    let block = lines[(rule.map { $0 + 1 } ?? 0)...].filter { !$0.trimmingCharacters(in: .whitespaces).isEmpty }
+    let option = /^(\s*(?:(❯|›|>)\s*)?)(\d+)\.\s+(.+)$/
+    func isFoot(_ l: String) -> Bool { ["to navigate", "enter to select", "esc to cancel", "to confirm"].contains { l.localizedCaseInsensitiveContains($0) } }
+    guard let first = block.firstIndex(where: { $0.firstMatch(of: option) != nil }) else { return nil }
+    let question = block[..<first].map { $0.replacingOccurrences(of: #"^\s*│\s?"#, with: "", options: .regularExpression).trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty && !isFoot($0) }
+    var options: [WireAskOption] = [], cursor = 1, indent = 0
+    for l in block[first...] {
+      if isFoot(l) { break }
+      if let m = l.firstMatch(of: option) {
+        guard let n = Int(m.3), n == options.count + 1 else { break }
+        if m.2 != nil { cursor = n }
+        indent = m.1.count
+        let label = String(m.4)
+        options.append(WireAskOption(n: n, label: label, text: label.lowercased().hasPrefix("type something") ? true : nil))
+      } else if let i = options.indices.last, (l.firstIndex { !$0.isWhitespace }.map { l.distance(from: l.startIndex, to: $0) } ?? 0) > indent {
+        options[i].sub = [options[i].sub, l.trimmingCharacters(in: .whitespaces)].compactMap { $0 }.joined(separator: " ")
+      }
+    }
+    return options.count >= 2 ? Menu(wire: WireMenu(question: question, options: options), cursor: cursor) : nil
+  }
+  static func keys(_ m: Menu, to n: Int) -> [String] { Array(repeating: n > m.cursor ? "Down" : "Up", count: abs(n - m.cursor)) + ["Enter"] }
+}

@@ -52,6 +52,8 @@ import Observation
   @ObservationIgnored var contacts: [WireContact] = []
   /// a person wrote the list of oracles (or a demo did); without one it is made from purrbot's sessions (People.swift)
   @ObservationIgnored let hasOwnList: Bool
+  /// the list is made of sessions (Reach): their last lines are read too
+  @ObservationIgnored public let readsRows: Bool
   @ObservationIgnored var looks: [String: WireLook] = [:]
   @ObservationIgnored var looked: Set<String> = []
   @ObservationIgnored var sessions: [String: WireSession] = [:]
@@ -118,8 +120,9 @@ import Observation
   /// purrbot has given its lists once: teams, groups and sessions are known, not only the contacts of this Mac
   public internal(set) var isListed = false
 
-  public init(api: PurrAPI, files: Files, demo: Bool = false, contacts: [WireContact]? = nil) {
+  public init(api: PurrAPI, files: Files, demo: Bool = false, contacts: [WireContact]? = nil, readsRows: Bool = false) {
     self.api = api
+    self.readsRows = readsRows
     self.files = files
     isDemo = demo
     let list = contacts ?? files.contacts()
@@ -182,7 +185,7 @@ import Observation
       let name = c.name.lowercased()
       if name.hasPrefix(w) { return 0 }
       if name.contains(w) { return 1 }
-      if c.about?.lowercased().contains(w) == true || c.place?.folder.lowercased().contains(w) == true { return 2 }
+      if c.about?.lowercased().contains(w) == true || c.place?.folder.lowercased().contains(w) == true || (readsRows && c.place?.hsession?.lowercased().contains(w) == true) { return 2 }
       return c.last?.text.lowercased().contains(w) == true ? 3 : nil
     }
     return chats.values.compactMap { c in rank(c).map { ($0, c) } }.sorted { $0.0 != $1.0 ? $0.0 < $1.0 : Self.newest($0.1, $1.1) }.map(\.1)
