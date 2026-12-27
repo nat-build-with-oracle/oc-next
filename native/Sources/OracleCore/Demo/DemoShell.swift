@@ -120,7 +120,7 @@ public final class DemoShell: Shell, @unchecked Sendable {
       }
       guard let s = script.firstMatch(of: /'"([0-9a-f-]{36})"'/), let i = agents.firstIndex(where: { $0.sid == s.1 && $0.at == account.target }) else { throw PurrError(status: 9, message: "it is not in that pane any more") }
       let sid = agents[i].sid
-      if script.contains("pane read"), !script.contains("agent prompt") {
+      if script.contains("pane read"), !script.contains("agent prompt"), !script.contains("send-text") {
         if let b = boxes[sid] { return Data(b.screen(T).utf8) }
         return Data((agents[i].status == "blocked" ? "\(String(repeating: "─", count: 40))\n \(T("จะส่งอะไรขึ้นไปก่อน", "What goes up first?"))\n\n ❯ 1. \(T("เฉพาะที่แก้วันนี้", "Only today's changes"))\n   2. \(T("ทั้งหมด", "Everything"))\n   3. \(T("ยังไม่ส่ง", "Nothing yet"))\n\n Enter to select · Esc to cancel\n" : "\(agents[i].title)\n\n> \n").utf8)
       }

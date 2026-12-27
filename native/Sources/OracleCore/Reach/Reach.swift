@@ -64,6 +64,7 @@ public final class Reach: Reaching, @unchecked Sendable {
   public init(shell: Shell, file: URL?, places: Places? = nil, every: Double = 4, connect: @escaping @Sendable (URL) -> PurrAPI = { HTTPPurr(base: $0) }) {
     self.shell = shell
     self.file = file
+    sent = Self.folder(file == nil)
     self.every = every
     self.connect = connect
     _places = places ?? file.flatMap { try? JSONDecoder().decode(Places.self, from: Data(contentsOf: $0)) } ?? Places()
@@ -305,22 +306,23 @@ public final class Reach: Reaching, @unchecked Sendable {
   }
 
   // ── files ──
-  /// what was sent from here, or came from an iPad: one copy of each, under its name
-  private static let sent: URL = {
+  /// What was sent from here, or came from an iPad: one copy of each, under its name. (With made-up computers nothing of it stays)
+  private let sent: URL
+  private static func folder(_ isMadeUp: Bool) -> URL {
     #if os(macOS)
-    let home = FileManager.default.homeDirectoryForCurrentUser.appending(path: ".cache/oc-next/sent")
+    let to = isMadeUp ? FileManager.default.temporaryDirectory.appending(path: "sent-\(UUID().uuidString.prefix(8))") : FileManager.default.homeDirectoryForCurrentUser.appending(path: ".cache/oc-next/sent")
     #else
-    let home = FileManager.default.temporaryDirectory.appending(path: "sent")
+    let to = FileManager.default.temporaryDirectory.appending(path: "sent")
     #endif
-    try? FileManager.default.createDirectory(at: home, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
-    return home
-  }()
+    try? FileManager.default.createDirectory(at: to, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
+    return to
+  }
   /// kept here under a name of its own, until a message takes it along
   func keep(_ d: Data, _ name: String) throws -> String {
     guard d.count <= SentFile.most else { throw PurrError.tooLarge }
     let (d, name) = SentFile.ready(d, name), mine = SentFile.name(name)
-    try d.write(to: Self.sent.appending(path: mine), options: .atomic)
-    try? FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: Self.sent.appending(path: mine).path)
+    try d.write(to: sent.appending(path: mine), options: .atomic)
+    try? FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: sent.appending(path: mine).path)
     return mine
   }
   public func upload(_ file: URL, name: String, mediaType: String) async throws -> WireUpload {
@@ -338,7 +340,7 @@ public final class Reach: Reaching, @unchecked Sendable {
   private var placed: [String: Task<String, Error>] = [:]
   private var carrying: [Account: Int] = [:]
   private func place(_ name: String, in a: Account) async throws -> String {
-    let mine = Self.sent.appending(path: name)
+    let mine = sent.appending(path: name)
     guard SentFile.isName(name), FileManager.default.fileExists(atPath: mine.path) else { throw PurrError(status: 404, message: PurrError.unreadable.message) }
     if a.isHere { return mine.path }
     let key = "\(a.target)/\(name)", way = lock.withLock { () -> Task<String, Error> in
@@ -382,7 +384,7 @@ public final class Reach: Reaching, @unchecked Sendable {
     if cancel { _ = try await shell.run(Scripts.keys(b, ["esc"]), in: b.account, wait: 10) } else {
       guard let m = Reading.menu(try await screen(s)), let n = option, let o = m.wire.options.first(where: { $0.n == n }) else { throw PurrError(status: 409, message: "it does not ask any more") }
       _ = try await shell.run(Scripts.keys(b, Reading.keys(m, to: n)), in: b.account, wait: 10)
-      if o.text == true, let text, !text.isEmpty { _ = try await shell.run(Scripts.words(b, Self.line(text)), in: b.account, wait: 10) }
+      if o.text == true, let text, !text.isEmpty { _ = try await shell.run(Scripts.words(b, Self.line(text)), in: b.account, wait: 20) }
     }
     Task { await look(b.account) }
   }
@@ -405,7 +407,7 @@ public final class Reach: Reaching, @unchecked Sendable {
     if let own, wanted.contains(own), let text, !text.isEmpty {
       let m = try await now { ticked($0).subtracting([own]) == wanted.subtracting([own]) }
       try await press(Reading.go(m, to: own))
-      _ = try await shell.run(Scripts.words(b, Self.line(text)), in: b.account, wait: 10)
+      _ = try await shell.run(Scripts.words(b, Self.line(text)), in: b.account, wait: 20)
     }
     try await press(Reading.send(try await now { ticked($0) == wanted }))
     Task { await look(b.account) }

@@ -41,11 +41,13 @@ app() { mkdir -p "$out/$1.data"; echo '{"accounts":[],"purrbots":[],"asksHerdr":
 one() {
   s="$(start one)" || return; echo "$s" > "$out/one.id"
   # (the very same question right after its answer would count as the old one for some seconds)
-  app one "$(say ASK-ONE);choose=Green;wait=3.5;$(say ASK-MANY);list;boxes=Apple,Durian+Rambutan;wait=4;$(say ASK-ONE);choose=Type something+Orange, at night;wait=4;$(say ASK-RUN);choose=Yes;until=here=Bash completed"
+  app one "$(say ASK-ONE);choose=Green;wait=3.5;$(say ASK-MANY);list;boxes=Apple,Durian+Rambutan;wait=4;dump;$(say ASK-ONE);choose=Type something+Orange, at night;wait=4;$(say ASK-RUN);choose=Yes;until=here=Bash completed"
 }
 two() {
   s="$(start two)" || return
-  app two "$(say ASK-TWO);choose=Blue;wait=3.5;only=$s;choose=Mango;wait=3.5;only=$s;choose=Submit;wait=4.5;$(say ASK-MIX);boxes=Mango;wait=4;only=$s;choose=Red;wait=3.5;only=$s;choose=Submit;wait=3"
+  # (what is answered goes at once, and the next question comes as soon as it is read)
+  next="wait=0.5;until=ask;wait=0.4;only=$s"
+  app two "$(say ASK-TWO);choose=Blue;$next;choose=Mango;$next;choose=Submit;wait=5;$(say ASK-MIX);boxes=Mango;$next;choose=Red;$next;choose=Submit;until=here=\"Red\";dump"
 }
 # a photo, a screenshot so heavy that a Return right after it is lost, and one more while the answer to another message is on its way
 pictures() {
@@ -57,12 +59,14 @@ def png(name, w, h, wild):
     rows = b"".join(b"\0" + (random.randbytes(w * 3) if wild else bytes(3 * w)) for _ in range(h))
     part = lambda t, d: struct.pack(">I", len(d)) + t + d + struct.pack(">I", zlib.crc32(t + d))
     open(f"{sys.argv[1]}/{name}.png", "wb").write(b"\x89PNG\r\n\x1a\n" + part(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 2, 0, 0, 0)) + part(b"IDAT", zlib.compress(rows, 1)) + part(b"IEND", b""))
-png("small", 640, 400, False); png("heavy", 1900, 1300, True)
+png("asks-small", 640, 400, False); png("asks-heavy", 1900, 1300, True)
 P
-  sips -s format jpeg "$out/small.png" --out "$out/photo.jpg" > /dev/null
-  app pictures "only=$s;file=$out/photo.jpg;wait=0.8;draft=Look at this;send;until=here=I see 1;only=$s;file=$out/heavy.png;file=$out/small.png;wait=2;draft=Heavy ones;send;until=here=I see 2;only=$s;draft=SLOW, please;send;wait=1.5;only=$s;file=$out/photo.jpg;wait=0.8;draft=Meanwhile;send;wait=12;dump"
+  sips -s format jpeg "$out/asks-small.png" --out "$out/asks-photo.jpg" > /dev/null
+  app pictures "only=$s;file=$out/asks-photo.jpg;wait=0.8;draft=Look at this;send;until=here=I see 1;only=$s;file=$out/asks-heavy.png;file=$out/asks-small.png;wait=2;draft=Heavy ones;send;until=here=I see 2;only=$s;draft=SLOW, please;send;wait=1.5;only=$s;file=$out/asks-photo.jpg;wait=0.8;draft=Meanwhile;send;wait=12;dump"
   # from the transcript alone, as another device sees it
   app again "wait=1;dump;pictures"
+  # what the app kept of them
+  mv "$HOME"/.cache/oc-next/sent/*-asks-* "$out/" 2> /dev/null
 }
 runs=""; for part in ${*:-one two pictures}; do $part & runs="$runs $!"; done; wait $runs
 

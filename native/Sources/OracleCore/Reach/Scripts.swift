@@ -140,7 +140,18 @@ enum Scripts {
   }
   static func screen(_ b: Body) -> String { still(b) + "\(herdr(b)) pane read \(b.pane) --source visible </dev/null\n" }
   static func keys(_ b: Body, _ keys: [String]) -> String { still(b) + "\(herdr(b)) pane send-keys \(b.pane) \(keys.filter(isWord).joined(separator: " ")) </dev/null\n" }
+  /// Words of one's own, into the field that stands at the cursor. Claude Code takes letters that come at once for a paste, and a Return right behind
+  /// them is lost: so there is a pause, and it is pressed again only while the words still stand at the cursor
   static func words(_ b: Body, _ text: String) -> String {
-    still(b) + "T=$(printf %s '\(Data(text.utf8).base64EncodedString())' | base64 --decode)\n\(herdr(b)) pane send-text \(b.pane) \"$T\" </dev/null && \(herdr(b)) pane send-keys \(b.pane) Enter </dev/null\n"
+    still(b) + #"""
+    T=$(printf %s '\#(Data(text.utf8).base64EncodedString())' | base64 --decode); S=$(printf %s '\#(Data(String(text.prefix(16)).utf8).base64EncodedString())' | base64 --decode)
+    \#(herdr(b)) pane send-text \#(b.pane) "$T" </dev/null || exit
+    sleep 0.4
+    for n in 1 2 3 4 5; do
+      \#(herdr(b)) pane send-keys \#(b.pane) Enter </dev/null
+      for i in 1 2 3 4 5 6; do sleep 0.25; \#(herdr(b)) pane read \#(b.pane) --source visible </dev/null | grep -F '❯' | grep -qF "$S" || exit 0; done
+    done
+    echo 'the words did not go out' >&2; exit 7
+    """# + "\n"
   }
 }

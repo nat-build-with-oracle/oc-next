@@ -133,6 +133,8 @@ extension Stage {
     case "only": if nav.chat != v { print("ONLY \(v), but \(nav.chat ?? "nothing") is open: stopped"); exit(3) }
     // tick=Umbrella,Map or tick=Map+some words of one's own: on the card of a question with boxes; boxes=… sends them, too
     case "tick", "boxes":
+      // (a person waits until it is there, too)
+      for _ in 0..<30 where nav.current?.asks.last?.boxes.isEmpty != false { try? await Task.sleep(for: .milliseconds(200)) }
       guard let c = nav.current, let a = c.asks.last, !a.boxes.isEmpty else { print("NO BOXES"); break }
       let p = v.split(separator: "+", maxSplits: 1).map(String.init), want = Set(p.first?.split(separator: ",").map(String.init) ?? [])
       for o in a.boxes where AskGate.shared.ticked(a).contains(o.id) != (o.takesText ? p.count > 1 : want.contains(o.label)) { AskGate.shared.tick(o.id, a) }
@@ -141,6 +143,8 @@ extension Stage {
     // choose=Green, or choose=Type something+words of one's own
     case "choose":
       let p = v.split(separator: "+", maxSplits: 1).map(String.init)
+      func isThere() -> Bool { if case .menu(_, let o)? = nav.current?.asks.first?.kind { o.contains { $0.label.contains(p.first ?? "") } } else { false } }
+      for _ in 0..<30 where !isThere() { try? await Task.sleep(for: .milliseconds(200)) }
       if let c = nav.current, let a = c.asks.first, case .menu(_, let options) = a.kind, let o = options.first(where: { $0.label.contains(p.first ?? "") }) { store.answer(a, in: c.id, .choose(o.id, text: p.count > 1 ? p[1] : nil), sure: true) } else { print("NO CHOICE \(v)") }
     // pictures: how large those of the last own message are that can be looked at
     case "pictures":
