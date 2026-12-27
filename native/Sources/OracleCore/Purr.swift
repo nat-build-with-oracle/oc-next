@@ -20,6 +20,10 @@ public struct PurrError: Error, Equatable, Sendable, LocalizedError {
   public static let another = PurrError(status: 0, message: "another question")
   /// words for a chat whose terminal asks something: they would be taken for the answer
   public static let asks = "it asks something"
+  /// what the scripts of Reach say when a file did not get to a computer, or a picture not into Claude Code
+  public static let notWhole = "the file did not arrive whole", noPicture = "the picture did not arrive"
+  /// a file for a chat that sleeps
+  public static let sleeps = "it sleeps, files wait"
   /// what `message` says when purrbot wants this device to be paired (again)
   public static let unpaired = "not paired"
   /// and what it says when a person can do something about it (FarReach): the app is not open on the Mac, or Tailscale is off on this device
@@ -29,6 +33,10 @@ public struct PurrError: Error, Equatable, Sendable, LocalizedError {
 extension PurrAPI {
   /// a question with boxes: only a terminal that is read here has one (Reach)
   public func choose(_ session: String, several: [Int], text: String?) async throws { throw PurrError(status: 501, message: "not here") }
+  /// a pane takes only words: the files are named by where they lie
+  public func type(_ text: String, files: [String], into session: String) async throws {
+    try await type(text + (files.isEmpty ? "" : (text.isEmpty ? "" : "\n\n") + "(attached: \(files.joined(separator: ", ")))"), into: session)
+  }
 }
 
 /// everything the apps ask of purrbot. HTTPPurr is the real one; DemoPurr answers from made-up data.
@@ -44,6 +52,8 @@ public protocol PurrAPI: Sendable {
   func turn(_ r: TurnRequest) -> AsyncThrowingStream<WireTurnEvent, Error>
   func stop(turn: String, session: String?) async throws
   func type(_ text: String, into session: String) async throws
+  /// files: as `upload` named them
+  func type(_ text: String, files: [String], into session: String) async throws
   func approve(_ id: String, allow: Bool, always: Bool, reason: String?) async throws
   func choose(_ session: String, option: Int?, text: String?, cancel: Bool) async throws
   func choose(_ session: String, several: [Int], text: String?) async throws
@@ -156,6 +166,11 @@ public final class HTTPPurr: PurrAPI, @unchecked Sendable {
     var r = try request(method, path, JSONEncoder().encode(body))
     r.timeoutInterval = wait
     return try await send(r).0
+  }
+  func send<T: Decodable>(_ d: Data, to path: String, wait: Double) async throws -> T {
+    var r = request("POST", path, d, type: "application/octet-stream")
+    r.timeoutInterval = wait
+    return try JSONDecoder().decode(T.self, from: await send(r).0)
   }
   func esc(_ s: String) -> String { s.addingPercentEncoding(withAllowedCharacters: .alphanumerics.union(.init(charactersIn: "-_.~"))) ?? s }
 

@@ -102,7 +102,9 @@ import Observation
       case "GET /one/screen": return .json(Text(text: try await reach.screen(id)))
       case "GET /one/menu": return .json(WireAskAnswer(ask: try await reach.menu(id)))
       case "GET /one/face": guard let d = await picture(id) else { throw PurrError(status: 404, message: "no picture") }; return .data(200, d, "image/png")
-      case "POST /one/say": let w: DoorWords = try said(); try await reach.type(w.text ?? "", into: w.id)
+      case "POST /one/file": let name = try reach.keep(a.body, a.query["name"] ?? "file"); return .json(WireUpload(path: name, mediaType: Transcript.mediaType(name)))
+      case "GET /one/shot": return .data(200, try await reach.picture("shot:\(id)/\(a.query["at"] ?? "").png"), "application/octet-stream")
+      case "POST /one/say": let w: DoorWords = try said(); try await reach.type(w.text ?? "", files: w.files ?? [], into: w.id)
       case "POST /one/choose":
         let c: DoorChoice = try said()
         // an answer may take many seconds to get here, and the terminal asks for something else by then

@@ -55,17 +55,19 @@ import SwiftUI
     guard isWide else { close(); return nav.send() }
     guard let c = nav.conversation, let me = Here.board.body(c.id), let soul = Here.board.soul(of: c.id), let scope else { return }
     let to = targets(nav), text = c.draft.trimmingCharacters(in: .whitespacesAndNewlines)
-    guard !text.isEmpty, !to.isEmpty else { return }
+    guard c.canSend, !c.isUploading, !to.isEmpty else { return }
+    let files = c.files
     // a command has to arrive bare to be one. In many chats at once it is asked for twice: "/clear" cannot be taken back
     let command = text.hasPrefix("/") && text.dropFirst().first?.isLetter == true
-    if command, !isAsked { isAsked = true; return }
+    if command, files.isEmpty, !isAsked { isAsked = true; return }
     let from = "\(me.host) \(me.hsession) \(me.pane)", repo = (soul.id as NSString).lastPathComponent
     let tag = switch scope { case .family, .familyAll: "[⌘L from \(from) → all \(repo)] "; case .session: "[⌘J from \(from) → session] "; default: "[⌘J from \(from) → remote] " }
     let quote = c.quote.map { q in q.text.split(separator: "\n", omittingEmptySubsequences: false).prefix(6).map { "> \($0)" }.joined(separator: "\n") + "\n\n" } ?? ""
     c.draft = ""
+    c.files = []
     c.quote = nil
     close()
-    Casts.shared.send(command ? text : tag + quote + text, shown: text, to: to.map(\.id))
+    Casts.shared.send(command && files.isEmpty ? text : tag + quote + text, files: files.map(\.path), shown: text.isEmpty ? files.map(\.name).joined(separator: ", ") : text, to: to.map(\.id))
   }
 }
 
@@ -87,7 +89,7 @@ struct Cast: Identifiable {
   /// its line over the text field was closed
   var isShut = false
 
-  func send(_ words: String, shown: String, to: [ChatID]) {
+  func send(_ words: String, files: [String] = [], shown: String, to: [ChatID]) {
     let cast = Cast(text: shown, at: .now, to: to), reach = Here.reach
     (last, isShut) = (cast, false)
     // four at a time on each computer: ssh lets only so many share one connection
@@ -96,7 +98,7 @@ struct Cast: Identifiable {
       Task {
         await withTaskGroup(of: (ChatID, String?).self) { g in
           var rest = line.makeIterator()
-          func next() { if let x = rest.next() { g.addTask { do { try await reach.type(words, into: x.body); return (x.chat, nil) } catch { return (x.chat, error.localizedDescription) } } } }
+          func next() { if let x = rest.next() { g.addTask { do { try await reach.type(words, files: files, into: x.body); return (x.chat, nil) } catch { return (x.chat, error.localizedDescription) } } } }
           for _ in 0..<4 { next() }
           for await (chat, why) in g { next(); tell(cast, chat, why) }
         }

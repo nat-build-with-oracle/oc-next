@@ -28,8 +28,11 @@ import UIKit
   /// a keyboard comes up: iOS's own, or only the small bar that goes with a real one. Nobody asked for the former: away with it.
   fileprivate func keyboardComes(whole: Bool) {
     Self.showsOwn = whole
-    if whole, let t = took, t.timeIntervalSinceNow > -3 { took = nil; Task { @MainActor in self.drop() } }
+    // (a slow start brings it late)
+    if whole, let t = took, t.timeIntervalSinceNow > -10 { took = nil; Task { @MainActor in self.drop() } }
   }
+  /// a finger in the field: from here on a keyboard is wished for
+  fileprivate func touched() { took = nil }
   /// what Return does on a real keyboard (for a picture that has none)
   func pressReturn() { (view as? PasteTextView)?.owner?.parent.keys.send() }
   /// the on-screen keyboard goes away
@@ -195,6 +198,7 @@ private final class PasteTextView: UITextView {
     owner?.parent.focus.keyboardComes(whole: h > 140)
   }
   @objc private func keysConnected() { Task { @MainActor in ComposerFocus.showsOwn = false } }
+  override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) { owner?.parent.focus.touched(); super.touchesBegan(touches, with: event) }
   override func pressesBegan(_ presses: Set<UIPress>, with event: UIPressesEvent?) {
     if let k = presses.first?.key, owner?.key(k) == true { return }
     super.pressesBegan(presses, with: event)

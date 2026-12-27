@@ -32,7 +32,8 @@ struct DoorWork: Codable, Sendable, Equatable { var doing: Doing?; var since: Do
 struct DoorKnown: Codable, Sendable { var lasts: [String: Double] }
 /// the end of a transcript. from: only what came after this message; same: nothing did
 struct DoorTalk: Codable, Sendable { var same: Bool?; var etag: String?; var from: String?; var messages: [WireMessage]? }
-struct DoorWords: Codable, Sendable { var id: String; var text: String? }
+/// files: as `/one/file` named them
+struct DoorWords: Codable, Sendable { var id: String; var text: String?; var files: [String]? }
 /// menu: the question it answers. Another one may stand there when it arrives
 struct DoorChoice: Codable, Sendable { var id: String; var menu: WireMenu; var option: Int?; var several: [Int]?; var text: String?; var cancel: Bool }
 struct DoorVerdict: Codable, Sendable { var id: String; var allow: Bool; var always: Bool; var reason: String? }

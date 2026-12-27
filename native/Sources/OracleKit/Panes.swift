@@ -36,8 +36,7 @@ public struct Picture: View {
         Image(platform: img).resizable().interpolation(.high).aspectRatio(contentMode: crop ? .fill : .fit)
           .frame(width: crop ? width : s.width * k, height: crop ? height : s.height * k).clipShape(.rect(cornerRadius: radius, style: .continuous))
       }.buttonStyle(.plain).hand().help(file.name).accessibilityLabel(L("ดูรูป \(file.name)", "Look at \(file.name)")).quickLookPreview($shown)
-    } else {
-      #if os(iOS)
+    } else if Self.fetches || file.path.hasPrefix("shot:") {
       ZStack {
         RoundedRectangle(cornerRadius: radius, style: .continuous).fill(Color.primary.opacity(0.06))
         if isGone { Label(file.name, systemImage: "photo").font(.footnote).foregroundStyle(.secondary).lineLimit(1).padding(.horizontal, 10) } else { ProgressView() }
@@ -49,8 +48,15 @@ public struct Picture: View {
         if file.path.isEmpty, file.local == nil { return }
         copy = await Boot.shared.store.shown(file)
         isGone = copy == nil
+        // the line may have been gone just then: tried again for as long as somebody looks at it
+        while copy == nil, file.path.hasPrefix("shot:"), (try? await Task.sleep(for: .seconds(6))) != nil { copy = await Boot.shared.store.shown(file) }
       }
-      #endif
     }
   }
+  /// an iPad has to fetch what lies on the computer. On a Mac that is this very disk, but for a picture out of a transcript elsewhere
+  #if os(iOS)
+  private static let fetches = true
+  #else
+  private static let fetches = false
+  #endif
 }

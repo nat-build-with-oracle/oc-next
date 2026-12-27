@@ -112,7 +112,10 @@ enum Reading {
       case "tool_result":
         let said = b["content"] as? String ?? (b["content"] as? [[String: Any]])?.compactMap { $0["text"] as? String }.joined(separator: "\n")
         return WireBlock(type: "tool_result", text: said, toolUseId: b["tool_use_id"] as? String, isError: b["is_error"] as? Bool)
-      case "image": return WireBlock(type: "image")
+      case "image":
+        // its letters are left out on the way (Scripts.transcript): where they stand is told
+        let s = b["source"] as? [String: Any], kind = (s?["media_type"] as? String)?.split(separator: "/").last.map(String.init) ?? "png"
+        return WireBlock(type: "image", src: (s?["shot"] as? String).map { "shot:\($0).\(kind == "jpeg" ? "jpg" : kind)" })
       case "document": return WireBlock(type: "document")
       default: return nil
       }

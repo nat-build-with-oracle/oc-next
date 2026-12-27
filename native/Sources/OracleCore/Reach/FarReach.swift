@@ -184,11 +184,23 @@ public final class FarReach: Reaching, @unchecked Sendable {
   public func peeks(_ sessions: [String]) -> Bool { Task { try? await line.post("/one/peek", DoorIDs(ids: sessions)) }; return true }
 
   // ── what the person does ──
-  public func type(_ text: String, into s: String) async throws {
-    do { try await line.post("/one/say", DoorWords(id: s, text: text), wait: 40) } catch let e as PurrError where [502, 503, 504].contains(e.status) {
+  public func type(_ text: String, into s: String) async throws { try await type(text, files: [], into: s) }
+  /// the Mac has the files by now, and carries them to the computer of this chat
+  public func type(_ text: String, files: [String], into s: String) async throws {
+    do { try await line.post("/one/say", DoorWords(id: s, text: text, files: files.isEmpty ? nil : files), wait: files.isEmpty ? 40 : 180) } catch let e as PurrError where [502, 503, 504].contains(e.status) {
       // the Mac's app went away while it was typed there: it may have arrived. Nobody knows, so it is not sent again by itself
       throw PurrError.noConnection
     }
+  }
+  public func upload(_ file: URL, name: String, mediaType: String) async throws -> WireUpload {
+    guard let size = (try? FileManager.default.attributesOfItem(atPath: file.resolvingSymlinksInPath().path))?[.size] as? Int else { throw PurrError.unreadable }
+    guard size <= SentFile.most else { throw PurrError.tooLarge }
+    let d = try await Task.detached { guard let d = try? Data(contentsOf: file) else { throw PurrError.unreadable }; return d }.value
+    return try await line.send(d, to: "/one/file?name=\(line.esc(name))", wait: 180)
+  }
+  public func picture(_ path: String) async throws -> Data {
+    guard path.hasPrefix("shot:"), let i = path.lastIndex(of: "/") else { throw PurrError(status: 404, message: "no picture") }
+    return try await line.fetch("/one/shot?id=\(line.esc(String(path[path.index(path.startIndex, offsetBy: 5)..<i])))&at=\(line.esc(String(path[path.index(after: i)...].prefix { $0 != "." })))", wait: 90)
   }
   public func choose(_ s: String, option: Int?, text: String?, cancel: Bool) async throws { try await choose(s, option: option, several: nil, text: text, cancel: cancel) }
   public func choose(_ s: String, several: [Int], text: String?) async throws { try await choose(s, option: nil, several: several, text: text, cancel: false) }

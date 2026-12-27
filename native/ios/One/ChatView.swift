@@ -7,6 +7,7 @@ struct ChatView: View {
   let nav: Nav, id: ChatID
   @State private var size = CGSize(width: 390, height: 800)
   @State private var picks: Message?
+  @State private var dropping = false
   private var isNarrow: Bool { Room.of(size.width) == .narrow }
   var body: some View {
     let c = nav.store.conversation(id), chat = nav.store.chat(id).map(Here.dress)
@@ -19,6 +20,8 @@ struct ChatView: View {
       else { ZStack { if nav.store.isOff { ChatLost(nav: nav, c: c, why: "") } else { ChatWaits() } }.background(T.page) }
     }
     .onGeometryChange(for: CGSize.self) { $0.size } action: { size = $0 }
+    .overlay { if dropping { DropHere() } }
+    .takesFiles(over: $dropping) { if Here.board.body(id)?.pane.isEmpty == false { nav.store.attach($0, to: id); nav.focus.take() } }
     .sheet(item: $picks) { m in SelectSheet(message: m) { picks = nil } }
     .navigationTitle(chat?.name ?? "").navigationBarTitleDisplayMode(.inline)
     .toolbar { if let chat { ChatTools(nav: nav, chat: chat, isNarrow: size.width < (nav.isSplit && !nav.listHidden ? 560 : 720), isTight: size.width < 450 && UIDevice.current.userInterfaceIdiom == .pad) }; OthersWait(nav: nav, id: id) }

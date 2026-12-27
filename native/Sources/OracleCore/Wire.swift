@@ -178,7 +178,7 @@ public struct WireTask: Decodable, Sendable {
 /// what purrbot shows for the bot of a folder
 public struct WireLook: Codable, Sendable { public var name: String?; public var color: String?; public var iconUrl: String? }
 public struct WireInfo: Decodable, Sendable { public var machine: String?; public var version: String? }
-public struct WireUpload: Decodable, Sendable { public var path: String; public var mediaType: String? }
+public struct WireUpload: Codable, Sendable { public var path: String; public var mediaType: String? }
 /// one line of GET /api/events: a name and ids, never data
 public struct WireEvent: Decodable, Sendable { public var type: String; public var ids: [String]?; public var id: String?; public var room: String? }
 /// was: the number it had where it went wrong, when somebody else hands it on (Door). (purrbot has a `status` of its own there, a word)

@@ -115,9 +115,9 @@ extension OracleStore {
     func arrived() { mark(.sent) }
     func lost(_ why: String) { c.problem = why; mark(.notSent) }
 
-    // a pane and a group take only words: the files are named by where they lie
-    let typed = text + (attached.isEmpty ? "" : (text.isEmpty ? "" : "\n\n") + "(attached: \(attached.map(\.path).joined(separator: ", ")))")
     if id.hasPrefix("g:") {
+      // it takes only words: the files are named by where they lie
+      let typed = text + (attached.isEmpty ? "" : (text.isEmpty ? "" : "\n\n") + "(attached: \(attached.map(\.path).joined(separator: ", ")))")
       do { try await api.post(typed, room: String(id.dropFirst(2))); arrived(); await sync(id) } catch { lost(error.localizedDescription) }
       return
     }
@@ -126,7 +126,7 @@ extension OracleStore {
     if let ses = chat.session, let w = try? await api.writer(ses) {
       if w.by == "chat" { back(); try? await Task.sleep(for: .seconds(1.5)); return }
       do {
-        try await api.type(typed, into: ses)
+        try await api.type(text, files: attached.map(\.path), into: ses)
         arrived()
         c.expecting = .now
         running[id] = nil

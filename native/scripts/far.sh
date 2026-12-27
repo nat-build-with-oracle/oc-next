@@ -31,7 +31,7 @@ say file "$(code ask /etc/passwd "")"; say junk "$(code ask /one/say nonsense)";
 lsof -nP -iTCP:"$port" -sTCP:LISTEN 2>/dev/null > "$out/listen"
 ask /one/hello > "$out/hello"
 sleep 2
-{ ask /one/live '{"lasts":{}}' -N -m 6 > "$out/live"; } &
+{ ask /one/live '{"lasts":{}}' -N -m 8 > "$out/live"; } &
 { sleep 2; ask /one/say "{\"id\":\"$(s 4)\",\"text\":\"Is it cold? \$(id)\"}" > "$out/say"; } & wait $!
 ask "/one/talk?id=$(s 1)" > "$out/talk"
 ask "/one/talk?id=$(s 1)&had=$(jq -r .etag "$out/talk")" > "$out/same"
@@ -47,6 +47,18 @@ for _ in $(seq 30); do ask "/one/menu?id=$(s 5)" > "$out/boxes"; grep -q Umbrell
 torch='{"id":"'$(s 5)'","text":"And a torch"}'; say meanwhile "$(code ask /one/say "$torch")"
 ask /one/choose "{\"id\":\"$(s 5)\",\"menu\":$(jq -c .ask "$out/boxes"),\"several\":[1,4],\"text\":\"a good\\nbook\",\"cancel\":false}" > "$out/chose"
 sleep 3; ask "/one/talk?id=$(s 5)" > "$out/packed"
+# a picture: its bytes come first, then the words that take it along; and it is looked at where it stands in the transcript
+sips -s format png -Z 300 ../docs/pictures/one.jpg --out "$out/look.png" > /dev/null; cp "$out/look.png" "$out/Grüße & more (1).png"
+file() { # NAME FILE: as `ask` does, with bytes for a body
+  local b; b="$(shasum -a 256 "$2" | cut -d' ' -f1)"
+  curl -s -m 20 -H "X-Door-Body: $b" -H "Authorization: Door $word $(hmac "$(printf 'ask\n%s\nPOST\n%s\n%s' "$word" "/one/file?name=$1" "$b")")" --data-binary "@${SENT:-$2}" "$url/one/file?name=$1"
+}
+file 'Gr%C3%BC%C3%9Fe%20%26%20more%20(1).png' "$out/Grüße & more (1).png" > "$out/file"; SENT="$out/hello" file x.png "$out/look.png" > "$out/file2"
+mine="$(jq -r .path "$out/file")"; look='{"id":"'$(s 4)'","text":"Is this high?","files":["'$mine'"]}'; other='{"id":"'$(s 4)'","text":"x","files":["../../door.json"]}'
+say path "$(code ask /one/say "$other")"; ask /one/say "$look" > /dev/null; sleep 2.6; ask "/one/talk?id=$(s 4)" > "$out/looked"
+at="$(jq -r '[.messages[].blocks[] | select(.type == "image")][-1].src' "$out/looked" | sed 's/.*\///; s/\..*//')"
+ask "/one/shot?id=$(s 4)&at=$at" > "$out/shot.png"; cmp "$out/shot.png" "$out/look.png" > /dev/null 2>&1 && echo same > "$out/shot"
+say shot "$(code ask "/one/shot?id=$(s 4)&at=100-20" "")"
 # more callers than it has places for, who say nothing
 if [ ${#devices[@]} = 0 ]; then for _ in $(seq 70); do (sleep 16 | nc 127.0.0.1 "$port" > /dev/null 2>&1) & done; sleep 1; echo "full $(code ask /one/hello "" -m 2)" > "$out/places"; sleep 11; echo "then $(code ask /one/hello "" -m 4)" >> "$out/places"; else echo "then 200" > "$out/places"; fi
 jq -r 'if .isAll then "all \(.bodies|length) bodies, \(.lasts|length) last lines, \([.accounts[]|.host]|join(" "))" else "then \(keys|join(" "))" end' "$out/live" > "$out/lines" 2>/dev/null
@@ -64,12 +76,18 @@ check "an answer to a question that is not asked any more is refused" codes '^la
 check "a question with several answers comes with its boxes" boxes '"on":false.*Umbrella|Umbrella.*"on":false'
 check "words for a chat that asks are refused" codes '^meanwhile 409'
 check "boxes and words of one's own answer it" packed 'packed: Umbrella, a good book\.'
+check "a file gets a name of plain letters" file '"path":"[0-9]{14}-[a-z0-9]{5}-Grusse-more-1\.png"'
+check "bytes that are not the sealed ones are refused" file2 'not understood'
+check "a picture goes along with words, and the oracle sees it" looked 'I see 1 picture'
+check "only what came in here can be taken along, no path" codes '^path 504'
+check "it can be looked at where it stands in the transcript, every byte" shot '^same$'
+check "and nothing else can be read that way" codes '^shot 404'
 check "a pin comes, and another one goes, without touching the rest" pins '^\["b"\]$'
 check "who only holds a place loses it" places '^then 200'
 check "it listens on this computer alone" listen "127\.0\.0\.1:$port" "\*:$port"
 check "it says who it is and how the app stands" hello '"app":"one"' 
 check "the first line tells everything" lines '^all 9 bodies, 9 last lines, .*attic.*garden'
-check "and then only what has changed" lines '^then .*bodies' '^then .*(accounts|names|faces)'
+check "and then only what has changed" lines '^then .*bodies' '^then .*(names|faces)'
 check "a transcript comes whole" talk '"uuid":"1-0"'
 check "the same again is one word" same '^\{"same":true\}$'
 check "of a longer one only what is new" after '"uuid":"1-6"' '"uuid":"1-[0-5]"'
@@ -88,6 +106,8 @@ if [ ${#devices[@]} -gt 0 ]; then
   first() {
     go "$a" talk1 "list;open=s:$(s 5);wait=1.5;draft=Is the camera on?;send;until=answered;wait=1;dump;open=s:$(s 4);wait=1;dump"
     go "$a" ask1 "open=s:$(s 6);until=ask;choose=Everything;until=here=done as you chose;dump"
+    go "$a" look1 "open=s:$(s 5);wait=1.5;file=$out/look.png;wait=1.5;draft=Look at this;send;until=here=I see 1;wait=1;dump;pictures"
+    go "$a" look2 "open=s:$(s 5);wait=2;dump;pictures"
     go "$a" boxes1 "open=s:$(s 4);wait=1.5;draft=Ask me several things;send;until=ask;wait=.6;boxes=Umbrella,Map+a good book;until=here=packed;dump"
   }
   second() { go "$b" others "open=s:$(s 1);wait=2;dump;page=screen;wait=2.5;nav"; go "$b" lost "open=s:$(s 7);wait=2;note=before;list;until=offline;note=lost;wait=2.5;list;wait=12;note=back;list"; }
@@ -101,6 +121,8 @@ if [ ${#devices[@]} -gt 0 ]; then
   check "the same oracle in the other place heard nothing of it" talk1 'oracle sent .*Up 4 cm in one hour'
   check "a terminal's question becomes a card, and a choice answers it" ask1 'done as you chose'
   check "a question with several answers becomes boxes, and they answer it" boxes1 'packed: Umbrella, Map, a good book\.'
+  check "a picture goes from the device through the Mac into that chat" look1 'I see 1 picture\. I am at this computer'
+  check "the next time the device has it out of the transcript" look2 'PICTURE image 300 x [0-9]+ from=the transcript'
   check "a transcript is read, with what other oracles wrote" others 'me sent .*I need yesterday'
   check "the terminal stands in the place of the messages" others 'page=screen'
   check "what was read on the device is read on the Mac" marks "$(s 5)"

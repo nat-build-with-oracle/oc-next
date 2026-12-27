@@ -1,7 +1,8 @@
 # Stands in for the model behind a real Claude Code, so that it shows the questions we want to see (scripts/asks.sh):
 #   python3 -I scripts/real/asks.py PORT LOG      then: ANTHROPIC_BASE_URL=http://127.0.0.1:PORT ANTHROPIC_AUTH_TOKEN=none claude
-# ASK-ONE, ASK-MANY, ASK-TWO, ASK-MIX or ASK-RUN in a message says which. What Claude Code sends back for an answer goes into LOG.
-import http.server, itertools, json, socketserver, sys
+# ASK-ONE, ASK-MANY, ASK-TWO, ASK-MIX or ASK-RUN in a message says which. What Claude Code sends back for an answer goes into LOG, and so does what
+# comes with a message that has pictures. SLOW in a message: the answer takes six seconds.
+import http.server, itertools, json, socketserver, sys, time
 
 ids = itertools.count(1)
 def question(text, name, several, *options): return {"question": text, "header": name, "multiSelect": several, "options": [{"label": a, "description": b} for a, b in options]}
@@ -16,9 +17,12 @@ SHOWN = {
     "ASK-RUN": ("Bash", {"command": "touch asked-first.txt", "description": "Make a file"}),
 }
 
+def note(line):
+    with open(sys.argv[2], "a") as f: f.write(line.replace("\n", " ") + "\n")
+
 def answer(messages):
     """the newest words of the person decide; else a result has come, and it is said again"""
-    words, heard = "", None
+    words, heard, pictures = "", None, []
     # (reminders follow as messages of their own, and a question that was closed lies before the next words)
     for m in reversed(messages[-40:]):
         if m.get("role") == "assistant": break
@@ -27,9 +31,15 @@ def answer(messages):
             if x.get("type") == "tool_result" and heard is None and "ASK-" not in words:
                 r = x.get("content")
                 heard = r if isinstance(r, str) else " ".join(y.get("text", "") for y in r or [])
-            if x.get("type") == "text": words += " " + x.get("text", "")
+            # (what Claude Code tells of its own accord is not for a log)
+            if x.get("type") == "text" and not x.get("text", "").startswith("<system-reminder>"): words = x.get("text", "") + " " + words
+            if x.get("type") == "image": pictures.insert(0, x["source"]["media_type"])
+    if "SLOW" in words: time.sleep(6)
+    if pictures and heard is None:
+        note(f"SAW {len(pictures)} {' '.join(pictures)} {words}")
+        return f"I see {len(pictures)}", None
     if heard is not None:
-        with open(sys.argv[2], "a") as f: f.write("HEARD " + heard.replace("\n", " ") + "\n")
+        note("HEARD " + heard)
         return "HEARD " + heard[:300], None
     return next(((None, tool) for word, tool in SHOWN.items() if word in words), ("ok", None))
 

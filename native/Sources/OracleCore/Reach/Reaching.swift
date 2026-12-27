@@ -35,8 +35,6 @@ extension Reaching {
   public func tasks() async throws -> [WireTask] { [] }
   public func newTask(team: String, bot: String, title: String, detail: String, run: Bool) async throws -> WireTask { throw none }
   public func runTask(_ id: String) async throws { throw none }
-  public func upload(_ file: URL, name: String, mediaType: String) async throws -> WireUpload { throw none }
-  public func picture(_ path: String) async throws -> Data { throw none }
   public func looks(_ folders: [String]) async throws -> [String: WireLook] { [:] }
   public func icon(_ address: String) async throws -> Data { throw none }
   public func peeks(_ sessions: [String]) -> Bool { false }
