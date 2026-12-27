@@ -26,7 +26,8 @@ struct ListView: View {
     .scrollDismissesKeyboard(.immediately).scrollEdgeEffectStyle(.soft, for: .all)
     .safeAreaBar(edge: .top, spacing: 0) { HostChips(nav: nav) }
     .navigationTitle(nav.isSplit ? "" : L("แชท", "Chats")).toolbarTitleDisplayMode(.inlineLarge)
-    .searchable(text: $nav.words, prompt: L("ชื่อ เครื่อง หรือเรื่องที่คุย", "Name, computer, subject")).searchFocused($searches)
+    // beside a chat it always stands there: iPadOS 26 hides one that may hide, and at some starts it never shows it
+    .searchable(text: $nav.words, placement: nav.isSplit ? .navigationBarDrawer(displayMode: .always) : .automatic, prompt: L("ชื่อ เครื่อง หรือเรื่องที่คุย", "Name, computer, subject")).searchFocused($searches)
     .onChange(of: nav.palette) { if nav.palette { nav.palette = false; nav.listHidden = false; if !nav.isSplit { nav.isInChat = false }; searches = true } }
     .toolbar {
       ToolbarItemGroup(placement: .topBarTrailing) {
@@ -34,8 +35,10 @@ struct ListView: View {
         Button(nav.showsJobs ? L("ซ่อนงานแยก (worktree)", "Hide side jobs (worktrees)") : L("แสดงงานแยก (worktree)", "Show side jobs (worktrees)"), systemImage: "arrow.triangle.branch") { withAnimation { nav.showsJobs.toggle() } }.tint(nav.showsJobs ? T.accentText : T.text)
         Button(L("ตั้งค่า", "Settings"), systemImage: "gearshape") { nav.page = .settings }.tint(T.text).mark(.settings)
       }
-      ToolbarSpacer(.flexible, placement: .bottomBar)
-      DefaultToolbarItem(kind: .search, placement: .bottomBar)
+      if !nav.isSplit {
+        ToolbarSpacer(.flexible, placement: .bottomBar)
+        DefaultToolbarItem(kind: .search, placement: .bottomBar)
+      }
     }
   }
 

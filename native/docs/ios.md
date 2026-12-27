@@ -25,7 +25,9 @@ named file by file in `ios/project.yml`, so a new one there needs a line and `xc
   side from 640 points on (an upright iPad, an open iPhone Duo), one column with the list first where it is narrow, and from
   1100 points the details as a third column. The chat keeps at least 320 points; with less than that left the system would lay the
   list over it. `nav.isSplit` says whether both stand there: only then is the open chat marked in
-  the list. The chat (`main`) brings its own toolbar and title.
+  the list. The chat (`main`) brings its own toolbar and title. The third column is the system's inspector. A look that opens the details
+  by itself at the start must not use it: iPadOS 26 then lays them over the chat. `besideWidth: nil` leaves it out, and the look puts a column of
+  its own beside the shell and says `nav.panelIsLayer` itself (`ios/One/Root.swift`).
 - `.layers(nav) { layer in … }` on the root, once: whatever lies over the chat is ONE sheet whose content changes:
   `.form(Sheet)` (new group, new task, rename, look), `.palette`, `.page(.tasks/.new/.settings)`, `.panel(.details/.needs)`.
   Open them the same way as on the Mac (`nav.page = .tasks`, `nav.toggle(.details)`, `nav.sheet = .rename(id)`,

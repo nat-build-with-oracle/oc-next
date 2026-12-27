@@ -35,7 +35,7 @@ extension Nav {
 public struct Shell<Side: View, Main: View, Empty: View, Beside: View>: View {
   @Bindable var nav: Nav
   let side: Side, main: (ChatID) -> Main, empty: Empty, beside: (Nav.Panel) -> Beside
-  let sideWidth: CGFloat, besideWidth: CGFloat
+  let sideWidth: CGFloat, besideWidth: CGFloat?
   @Environment(\.horizontalSizeClass) private var width
   @Environment(\.colorScheme) private var scheme
   /// both from the first frame; `stand` takes the list away again where it would be too narrow
@@ -48,17 +48,19 @@ public struct Shell<Side: View, Main: View, Empty: View, Beside: View>: View {
   /// When the width changed last. While an iPhone Duo that is folded half turns, the system hides the list for a quarter of a second
   /// and brings it back: that is nobody's wish, and answering it now and then left the chat on one side of the fold and nothing on the other
   @State private var moved = Date.distantPast
-  /// main: a chat, given its id; it brings its own toolbar. beside: the details or what waits, as a column
-  public init(nav: Nav, sideWidth: CGFloat = 330, besideWidth: CGFloat = 330, @ViewBuilder side: () -> Side, @ViewBuilder main: @escaping (ChatID) -> Main, @ViewBuilder empty: () -> Empty, @ViewBuilder beside: @escaping (Nav.Panel) -> Beside) {
+  /// main: a chat, given its id; it brings its own toolbar. beside: the details or what waits, as a column. besideWidth nil: the look has a place of
+  /// its own for them, beside all of this, and says itself whether there is room (`nav.panelIsLayer`)
+  public init(nav: Nav, sideWidth: CGFloat = 330, besideWidth: CGFloat? = 330, @ViewBuilder side: () -> Side, @ViewBuilder main: @escaping (ChatID) -> Main, @ViewBuilder empty: () -> Empty, @ViewBuilder beside: @escaping (Nav.Panel) -> Beside) {
     self.nav = nav; self.sideWidth = sideWidth; self.besideWidth = besideWidth; self.side = side(); self.main = main; self.empty = empty(); self.beside = beside
   }
   private var isNarrow: Bool { width == .compact }
+  private var hasBeside: Bool { besideWidth != nil && isRoomy && nav.panel != nil }
   /// the chat can be seen: it counts as read
   private var isSeen: Bool { !isNarrow || nav.isInChat }
   public var body: some View {
     NavigationSplitView(columnVisibility: $columns, preferredCompactColumn: Binding(get: { nav.isInChat ? .detail : .sidebar }, set: { nav.isInChat = $0 == .detail })) {
       side.toolbarColorScheme(scheme, for: .navigationBar)
-        .background(SideBySide(hasThird: isRoomy && nav.panel != nil).frame(width: 0, height: 0).accessibilityHidden(true)).navigationSplitViewColumnWidth(min: 280, ideal: sideWidth, max: 520)
+        .background(SideBySide(hasThird: hasBeside).frame(width: 0, height: 0).accessibilityHidden(true)).navigationSplitViewColumnWidth(min: 280, ideal: sideWidth, max: 520)
       // (520: folded half like a book, an iPhone Duo gives each column its own side of the fold, 476 points)
     } detail: {
       // with a least width of its own the chat stays beside the list. Without one the system takes its own, which is more than
@@ -68,11 +70,11 @@ public struct Shell<Side: View, Main: View, Empty: View, Beside: View>: View {
       }.navigationSplitViewColumnWidth(min: 320, ideal: 560)
     }
     .navigationSplitViewStyle(.balanced)
-    .inspector(isPresented: Binding(get: { isRoomy && nav.panel != nil }, set: { if !$0, isRoomy { nav.panel = nil } })) {
-      if let p = nav.panel { beside(p).inspectorColumnWidth(min: 280, ideal: besideWidth, max: 420) }
+    .inspector(isPresented: Binding(get: { hasBeside }, set: { if !$0, hasBeside { nav.panel = nil } })) {
+      if let p = nav.panel { beside(p).inspectorColumnWidth(min: 280, ideal: besideWidth ?? 330, max: 420) }
     }
     .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { isWide = $0 >= 640; isRoomy = $0 >= 1100; settle() }
-    .onChange(of: isRoomy, initial: true) { nav.panelIsLayer = !isRoomy }
+    .onChange(of: isRoomy, initial: true) { if besideWidth != nil { nav.panelIsLayer = !isRoomy } }
     .onChange(of: isWide, initial: true) { stand() }
     .onChange(of: isNarrow, initial: true) { nav.isSplit = !isNarrow }
     .onChange(of: isSeen, initial: true) { see(isSeen ? nav.chat : nil) }

@@ -5,30 +5,33 @@ import SwiftUI
 /// The window: whom one can talk to, the chat, and beside it what the chat is about, where there is room for three. Everything else is one sheet
 struct Root: View {
   let nav: Nav
-  @State private var isTight = false
+  @State private var width: CGFloat = 0
   /// the details stand beside the chat wherever there is room for them, as on the Mac, until somebody closes them
   @AppStorage("panel") private var wants = true
-  /// the app itself opens or closes them now, because the window has got another width: that is nobody's wish
-  @State private var turns = false
+  private var isRoomy: Bool { width >= 1100 }
   var body: some View {
-    Shell(nav: nav, sideWidth: isTight ? 300 : 340) { ListView(nav: nav) } main: { id in ChatView(nav: nav, id: id) } empty: { ChatNone(nav: nav) } beside: { p in
-      NavigationStack { PanelView(nav: nav, panel: p) }.environment(\.closes, Closer(nav: nav, layer: nil))
+    // (not the system's own third column: opened while the app starts, iPadOS 26 lays it over the chat)
+    HStack(spacing: 0) {
+      Shell(nav: nav, sideWidth: width < 700 ? 300 : 340, besideWidth: nil) { ListView(nav: nav) } main: { id in ChatView(nav: nav, id: id) } empty: { ChatNone(nav: nav) } beside: { _ in EmptyView() }
+      if isRoomy, let p = nav.panel {
+        Rectangle().fill(T.ink(0.12)).frame(width: 0.5).ignoresSafeArea()
+        NavigationStack { PanelView(nav: nav, panel: p) }.environment(\.closes, Closer(nav: nav, layer: nil)).frame(width: 330).transition(.move(edge: .trailing))
+      }
     }
-    .onGeometryChange(for: Bool.self) { $0.size.width < 700 } action: { isTight = $0 }
+    .background(T.side.ignoresSafeArea()).animation(.snappy(duration: 0.28), value: isRoomy && nav.panel != nil)
+    .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+    .onChange(of: isRoomy, initial: true) {
+      nav.panelIsLayer = !isRoomy
+      // (a picture shows what its script says)
+      if !Boot.shared.isStage, width > 0 { nav.panel = isRoomy && wants ? .details : nil }
+    }
+    .onChange(of: nav.panel) { if isRoomy, nav.panel != .needs, !Boot.shared.isStage { wants = nav.panel != nil } }
     .layers(nav) { layer in
       NavigationStack { SheetView(nav: nav, layer: layer) }.environment(\.closes, Closer(nav: nav, layer: layer)).tint(T.accent).presentationBackground(T.side).presentationDetents([.large])
     }
     .tint(T.accent)
     // the terminal stands in the place of the messages, and the search is in the list
     .onAppear { nav.ownPages = [.screen]; nav.ownsPalette = true }
-    .onGeometryChange(for: Bool.self) { $0.size.width >= 1100 } action: { room in
-      // (a picture shows what its script says)
-      guard !Boot.shared.isStage else { return }
-      turns = true
-      // once the shell knows whether they are a column or a sheet
-      Task { nav.panel = room && wants ? .details : nil; try? await Task.sleep(for: .seconds(0.3)); turns = false }
-    }
-    .onChange(of: nav.panel) { if !turns, !nav.panelIsLayer, nav.panel != .needs, !Boot.shared.isStage { wants = nav.panel != nil } }
     // somebody one looked at stands in the list of lately, too
     .onChange(of: nav.chat, initial: true) { if let b = Here.board.body(nav.chat), let s = Here.board.soul(of: nav.chat), Talked.time(b, nav.current, in: s) == 0 { Talked.touch(b) } }
   }

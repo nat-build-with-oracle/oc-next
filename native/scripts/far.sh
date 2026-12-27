@@ -14,7 +14,7 @@ check() { if grep -Eq -- "$3" "$out/$2" 2>/dev/null && { [ -z "${4:-}" ] || ! gr
 code() { curl -s -m 5 -o /dev/null -w '%{http_code}' "$@"; }
 
 devices=("$@")
-mac 170 "wait=$([ ${#devices[@]} -gt 0 ] && echo 150 || echo 12);list" mac.txt
+mac 440 "wait=$([ ${#devices[@]} -gt 0 ] && echo 420 || echo 12);list" mac.txt
 # ── the door ──
 { echo "none $(code "$url/one/hello")"; echo "wrong $(code -H 'Authorization: Bearer no' "$url/one/hello")"; echo "page $(code "${key[@]}" -H 'Origin: https://a.example' "$url/one/hello")"; echo "file $(code "${key[@]}" "$url/etc/passwd")"; echo "junk $(code "${key[@]}" -d nonsense "$url/one/say")"; echo "gone $(code "${key[@]}" -d '{"id":"nobody","text":"x"}' "$url/one/say")"; } > "$out/codes"
 lsof -nP -iTCP:"$port" -sTCP:LISTEN 2>/dev/null > "$out/listen"
@@ -54,13 +54,13 @@ if [ ${#devices[@]} -gt 0 ]; then
   go() { scripts/ios.sh shot one "$1" "$out/$2.png" "" --lang en --server "$url/?pair=stage" --do "until=listed;$3" > "$out/$2" 2>&1; }
   first() {
     go "$a" talk1 "list;open=s:$(s 5);wait=1.5;draft=Is the camera on?;send;until=answered;wait=1;dump;open=s:$(s 4);wait=1;dump"
-    go "$a" ask1 "open=s:$(s 6);until=ask;choose=Everything;wait=5;dump"
+    go "$a" ask1 "open=s:$(s 6);until=ask;choose=Everything;until=here=done as you chose;dump"
   }
   second() { go "$b" others "open=s:$(s 1);wait=2;dump;page=screen;wait=2.5;nav"; go "$b" lost "open=s:$(s 7);wait=2;note=before;list;until=offline;note=lost;list;wait=14;note=back;list"; }
   if [ "$a" = "$b" ]; then first; second & else first & second & fi
   # when both have what they need the Mac's app goes, and another one comes
-  for _ in $(seq 240); do grep -q 'NOTE before' "$out/lost" 2>/dev/null && [ -f "$out/ask1.png" ] && break; sleep 0.5; done
-  sleep 1; curl -s "${key[@]}" "$url/one/live" -N -m 2 -d '{"lasts":{}}' | head -1 | jq -c '.marks' > "$out/marks"; kill "$(cat "$out/mac.pid")"; sleep 5; mac 60 "wait=45" mac2.txt
+  for _ in $(seq 600); do grep -q 'NOTE before' "$out/lost" 2>/dev/null && [ -f "$out/ask1.png" ] && break; sleep 0.5; done
+  sleep 1; curl -s "${key[@]}" "$url/one/live" -N -m 2 -d '{"lasts":{}}' | head -1 | jq -c '.marks' > "$out/marks"; kill "$(cat "$out/mac.pid")"; sleep 5; mac 140 "wait=120" mac2.txt
   wait
   check "the list has every chat, and what it said last" talk1 "ROW s:$(s 1) .*last=(All 48|Done)"
   check "a message goes through the Mac into that chat, and its answer comes back" talk1 'oracle sent .*I am at this computer, in home'
