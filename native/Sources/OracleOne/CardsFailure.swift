@@ -17,7 +17,7 @@ private struct CardsTrouble: View {
   let failure: Failure, at: Date?, chat: Chat, nav: Nav, isLast: Bool
   @State private var raw = false
   var body: some View {
-    let t = Say.failure(failure, Say.name(chat)), opens = failure.opens(since: at), over = opens.map { $0 <= .now } ?? false
+    let t = Say.failure(failure, Here.name(chat)), opens = failure.opens(since: at), over = opens.map { $0 <= .now } ?? false
     let ink = [.limit, .stopped, .offline].contains(failure.kind) ? T.needs : T.danger
     VStack(alignment: .leading, spacing: 12) {
       HStack(alignment: .top, spacing: 10) {

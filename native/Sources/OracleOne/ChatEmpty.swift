@@ -9,8 +9,8 @@ struct ChatEmpty: View {
     let home = chat.kind == .topic ? chat.parent.flatMap { nav.store.chat($0) } : nil
     VStack(spacing: 6) {
       Spacer(minLength: 70)
-      if chat.kind == .group { HStack(spacing: -12) { ForEach(chat.members.prefix(5)) { FaceView($0.face, size: 52).padding(2).background(T.page, in: .circle) } } } else { FaceView(chat.face, size: 64) }
-      Txt(home.map { L("เรื่องใหม่กับ \($0.name)", "New topic with \($0.name)") } ?? Say.name(chat), .section, T.text).multilineTextAlignment(.center).padding(.top, 8)
+      if chat.kind == .group { HStack(spacing: -12) { ForEach(chat.members.prefix(5)) { FaceView($0.face, size: 52).padding(2).background(T.page, in: .circle) } } } else { FaceView(Here.face(chat), size: 64) }
+      Txt(home.map { L("เรื่องใหม่กับ \($0.name)", "New topic with \($0.name)") } ?? Here.name(chat), .section, T.text).multilineTextAlignment(.center).padding(.top, 8)
       if let about { Txt(about, .body, T.text2).multilineTextAlignment(.center) }
       if chat.kind != .group, chat.state == .asleep, home == nil { Txt(L("หลับอยู่ พิมพ์เมื่อไหร่ก็ตื่น", "Asleep. It wakes when you write."), .small, T.text3) }
       if home != nil { Txt(L("แยกจากแชทหลัก ข้อความแรกจะเป็นชื่อเรื่อง", "Apart from the main chat. The first message names it."), .small, T.text3).multilineTextAlignment(.center) }
@@ -62,7 +62,7 @@ struct ChatNone: View {
     Group {
       if !nav.store.isListed { HStack(spacing: 8) { SpinArc(T.text2).frame(width: 16, height: 16); Txt(L("กำลังดูทุกเครื่อง", "Looking at every computer"), .body, T.text2) } }
       else if Here.board.souls.isEmpty { DetailsEmpty("circle.hexagongrid", L("ยังไม่มี oracle", "No oracles yet"), L("oracle ที่เปิดอยู่ใน herdr จะขึ้นเอง เพิ่มเครื่องอื่นได้ในตั้งค่า", "Oracles that are open in herdr show up here. Add other computers in the settings.")) }
-      else { DetailsEmpty("circle.hexagongrid", L("เลือก oracle จากรายชื่อ", "Pick an oracle from the list"), L("ถ้าอยู่หลายที่ แต่ละที่เป็นแท็บอยู่ด้านบน", "One that lives in many places has a tab for each.")) }
+      else { DetailsEmpty("circle.hexagongrid", L("เลือกใครสักคนจากรายชื่อ", "Pick somebody from the list"), L("หรือกด ⌘K แล้วพิมพ์ชื่อ", "Or press ⌘K and type a name")) }
     }.frame(maxWidth: .infinity, maxHeight: .infinity)
   }
 }

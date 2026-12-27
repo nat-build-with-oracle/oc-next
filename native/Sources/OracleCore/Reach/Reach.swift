@@ -25,6 +25,8 @@ public struct Places: Codable, Equatable, Sendable {
 @MainActor @Observable public final class ReachBoard {
   public internal(set) var souls: [Soul] = []
   public internal(set) var accounts: [AccountState] = []
+  /// by an oracle's id: the look the person gave it in Oracle Chat, on whichever of the computers
+  public internal(set) var faces: [String: Face] = [:]
   public nonisolated init() {}
   public func body(_ chat: ChatID?) -> Body? { chat.flatMap { c in souls.lazy.flatMap(\.bodies).first { $0.chat == c } } }
   public func soul(of chat: ChatID?) -> Soul? { chat.flatMap { c in souls.first { $0.bodies.contains { $0.chat == c } } } }
@@ -51,6 +53,12 @@ public final class Reach: PurrAPI, @unchecked Sendable {
   private var ears: [UUID: AsyncThrowingStream<WireEvent, Error>.Continuation] = [:]
   private var loop: Task<Void, Never>?
   private var looking: Set<Account> = []
+  /// what the oracles are called, by their id
+  private var names: [String: String] = [:]
+  /// more of a transcript's end than usual, when somebody asked for older messages; what the last reading had; and the person's last
+  /// words there, which stay known when the oracle works on for hours and they are no longer in the part that is read
+  private var wants: [String: Int] = [:], had: [String: Int] = [:], words: [String: WireMessage?] = [:]
+  private static let usual = 4_000_000
 
   /// a purrbot, and what it said last
   private struct Helper { var api: PurrAPI; var sessions: [WireSession] = []; var live: Set<String> = []; var asks: [WireApproval] = []; var host = "" }
@@ -94,6 +102,45 @@ public final class Reach: PurrAPI, @unchecked Sendable {
       for u in places.purrbots.compactMap({ URL(string: $0) }) where ["http", "https"].contains(u.scheme) && u.host != nil { g.addTask { await self.ask(u) } }
     }
   }
+  // ── names and pictures ──
+  private var faceFolder: URL? { file?.deletingLastPathComponent().appending(path: "faces") }
+  /// The names and pictures the person gave their oracles in Oracle Chat, on any of the computers; the same oracle looks the same everywhere.
+  /// They change seldom: kept here, and asked for once an hour
+  private func lookAtFaces() async {
+    let kept = faceFolder?.appending(path: "looks.json")
+    if let kept, let l = try? JSONDecoder().decode([Reading.Look].self, from: Data(contentsOf: kept)) { show(l) }
+    let all = accounts(), shell = shell
+    var by: [Account: [Reading.Look]] = [:]
+    await withTaskGroup(of: (Account, [Reading.Look]).self) { g in
+      for a in all { g.addTask { (a, Reading.looks((try? await shell.run(Scripts.looks, in: a, wait: 12)) ?? Data())) } }
+      for await (a, l) in g { by[a] = l }
+    }
+    // the account that has a picture speaks for an oracle, else the first one that knows it
+    var best: [String: (Account, Reading.Look)] = [:]
+    for a in all { for l in by[a] ?? [] { guard let cwd = l.cwd else { continue }; let k = Soul.key(cwd); if best[k] == nil || (best[k]!.1.file == nil && l.file != nil) { best[k] = (a, l) } } }
+    guard !best.isEmpty else { return }
+    if let faceFolder {
+      try? FileManager.default.createDirectory(at: faceFolder, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
+      for (a, l) in best.values { if let f = l.file, let to = picture(l), !FileManager.default.fileExists(atPath: to.path), let d = try? await shell.run(Scripts.picture(f), in: a, wait: 30), let img = Data(base64Encoded: d, options: .ignoreUnknownCharacters).flatMap(Files.small) { try? img.write(to: to, options: .atomic) } }
+    }
+    let now = best.values.map(\.1).sorted { ($0.cwd ?? "") < ($1.cwd ?? "") }
+    show(now)
+    if let kept, let d = try? JSONEncoder().encode(now) { try? d.write(to: kept, options: .atomic) }
+  }
+  private func picture(_ l: Reading.Look) -> URL? { l.file == nil ? nil : faceFolder?.appending(path: "\(l.id.filter { $0.isLetter || $0.isNumber || "_-".contains($0) })-\((l.tag ?? "").filter { $0.isNumber || $0 == "-" }).png") }
+  private func show(_ all: [Reading.Look]) {
+    var faces: [String: Face] = [:], names: [String: String] = [:]
+    for l in all {
+      guard let cwd = l.cwd else { continue }
+      let k = Soul.key(cwd), url = picture(l).flatMap { FileManager.default.fileExists(atPath: $0.path) ? $0 : nil }
+      if let n = l.name, !n.isEmpty { names[k] = OracleStore.short(n) }
+      if l.color != nil || url != nil { faces[k] = Face(emoji: l.emoji ?? "", color: l.color ?? OracleStore.colour(k), image: url) }
+    }
+    lock.withLock { self.names = names }
+    publish()
+    Task { @MainActor [faces] in if board.faces != faces { board.faces = faces } }
+  }
+
   /// one that does not answer holds up nobody: the others are shown as soon as they are there
   private func look(_ a: Account) async {
     guard lock.withLock({ looking.insert(a).inserted }) else { return }
@@ -148,7 +195,7 @@ public final class Reach: PurrAPI, @unchecked Sendable {
       all = Dictionary(bodies.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
       return (old, all, helpers.values.flatMap(\.asks), answers.values.sorted { ($0.account.isHere ? 0 : 1, $0.host, $0.user) < ($1.account.isHere ? 0 : 1, $1.host, $1.user) })
     }
-    let souls = Soul.all(Array(now.values))
+    let souls = Soul.all(Array(now.values), names: lock.withLock { names })
     Task { @MainActor in
       if board.souls != souls { board.souls = souls }
       if board.accounts != states { board.accounts = states }
@@ -171,6 +218,7 @@ public final class Reach: PurrAPI, @unchecked Sendable {
         await look(Account(""))
         c.yield(WireEvent(type: "hello"))
         lock.withLock { ears[id] = c }
+        Task { while !Task.isCancelled { await self.lookAtFaces(); try? await Task.sleep(for: .seconds(3600)) } }
         var n = 0
         while !Task.isCancelled {
           // the slow ones do not keep the quick ones waiting: `look` lets nobody be asked twice at once
@@ -189,7 +237,7 @@ public final class Reach: PurrAPI, @unchecked Sendable {
     lock.withLock { all.values.map { b in WireSession(sessionId: b.id, summary: b.title, cwd: b.cwd, lastModified: b.changed, fileSize: min(b.size, 1_000_000)) } }
   }
   public func states() async throws -> [WireSessionState] {
-    lock.withLock { all.values.filter { !$0.pane.isEmpty }.map { WireSessionState(session: $0.id, state: $0.state, title: $0.title, bot: OracleStore.title(($0.soul as NSString).lastPathComponent), cwd: $0.cwd, pane: $0.pane, hsession: $0.place) } }
+    lock.withLock { all.values.filter { !$0.pane.isEmpty }.map { WireSessionState(session: $0.id, state: $0.state, title: $0.title, bot: names[$0.soul] ?? OracleStore.title(($0.soul as NSString).lastPathComponent), cwd: $0.cwd, pane: $0.pane, hsession: $0.place) } }
   }
   public func agents() async throws -> [WireAgent] {
     lock.withLock { all.values.filter { !$0.pane.isEmpty }.map { WireAgent(sessionId: $0.id, pane: $0.pane, hsession: $0.place, status: $0.status, title: $0.title, cwd: $0.cwd) } }
@@ -201,7 +249,22 @@ public final class Reach: PurrAPI, @unchecked Sendable {
       guard b.size < 60_000_000 else { throw PurrError(status: 413, message: "too long to read while it sleeps") }
       return try await helper(b).transcript(b.session, etag: etag)
     }
-    return try Reading.transcript(await shell.run(Scripts.transcript(b.session, had: etag), in: b.account, wait: 40), had: etag)
+    let s = b.session
+    let (bytes, had, back) = lock.withLock { () -> (Int, String?, Bool) in let n = wants[s] ?? Self.usual; return (n, (self.had[s] ?? n) == n ? etag : nil, words[s] == nil) }
+    guard let r = try Reading.transcript(await shell.run(Scripts.transcript(s, had: had, bytes: bytes, back: back), in: b.account, wait: 40), had: had) else { return nil }
+    let mine = r.messages.last(where: Reading.isPerson)
+    let old = lock.withLock { () -> WireMessage? in
+      self.had[s] = bytes
+      if let mine { words[s] = .some(mine) } else if back { words[s] = .some(r.old) }
+      return mine == nil ? words[s] ?? nil : nil
+    }
+    func note(_ text: String) -> WireMessage { WireMessage(role: "note", uuid: "\(text)-\(bytes)", blocks: [WireBlock(type: "text", text: text)]) }
+    return ((r.cut ? old.map { [$0, note("gap")] } ?? [note("cut")] : []) + r.messages, r.etag)
+  }
+  /// read more of this transcript from now on: false when that is all there is, or as much as one can hold
+  @discardableResult public func readsMore(_ s: String) -> Bool {
+    guard let b = body(s), !b.pane.isEmpty else { return false }
+    return lock.withLock { let n = wants[b.session] ?? Self.usual; guard Double(n) < b.size, n < 200_000_000 else { return false }; wants[b.session] = n * 4; return true }
   }
   public func writer(_ s: String) async throws -> WireWriter? { body(s).flatMap { $0.pane.isEmpty ? nil : WireWriter(by: "herdr", pane: $0.pane, hsession: $0.place) } }
   /// what the pane of this body shows right now

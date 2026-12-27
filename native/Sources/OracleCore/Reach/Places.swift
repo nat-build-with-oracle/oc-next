@@ -69,14 +69,15 @@ public struct Soul: Identifiable, Equatable, Sendable {
     return parts.last ?? "/"
   }
   /// every soul of these bodies, by name. A herdr worktree, which says only "solis-oracle", goes to the one repo of that name
-  public static func all(_ bodies: [Body]) -> [Soul] {
+  /// names: what the person calls them, by their id
+  public static func all(_ bodies: [Body], names: [String: String] = [:]) -> [Soul] {
     var by = Dictionary(grouping: bodies, by: \.soul)
     for k in by.keys where !k.contains("/") {
       let of = by.keys.filter { $0.hasSuffix("/" + k) }
       if of.count == 1, let some = by.removeValue(forKey: k) { by[of[0]]! += some }
     }
     return by.map { k, b in
-      Soul(id: k, name: OracleStore.title((k as NSString).lastPathComponent), bodies: b.sorted { ($0.worktree == nil ? 0 : 1, $0.account.isHere ? 0 : 1, $0.host, $0.place, $0.pane) < ($1.worktree == nil ? 0 : 1, $1.account.isHere ? 0 : 1, $1.host, $1.place, $1.pane) })
+      Soul(id: k, name: names[k] ?? OracleStore.title((k as NSString).lastPathComponent), bodies: b.sorted { ($0.worktree == nil ? 0 : 1, $0.account.isHere ? 0 : 1, $0.host, $0.place, $0.pane) < ($1.worktree == nil ? 0 : 1, $1.account.isHere ? 0 : 1, $1.host, $1.place, $1.pane) })
     }.sorted { ($0.name.lowercased(), $0.id) < ($1.name.lowercased(), $1.id) }
   }
 }

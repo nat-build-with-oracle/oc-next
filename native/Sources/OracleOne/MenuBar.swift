@@ -21,12 +21,12 @@ struct MenuBarPanel: View {
               HStack(spacing: 8) { Txt(L("รอคุณตอบ", "Waiting for you"), .cardTitle, T.text); CountBadge(q.count, ground: T.needs) }.padding(.leading, 4)
               ForEach(q.asks.prefix(4)) { AskCard(ask: $0.ask, chat: $0.chat, nav: nav, place: .menuBar) }
               if !q.silent.isEmpty { rows(q.silent, .waits, 3) }
-              if q.asks.count > 4 { more(q.asks.count - 4) { nav.panel = .needs; show(nil) } }
+              if q.asks.count > 4 { more(q.asks.count - 4) { show(nil) } }
             }
           }
           part(L("กำลังทำงาน", "Working now"), q.working, .working, 5)
           part(L("ยังไม่ได้อ่าน", "Not read yet"), q.unread, .unread, 4)
-          if q.count == 0, q.working.isEmpty, q.unread.isEmpty { DetailsEmpty("checkmark", L("ไม่มีอะไรรอคุณ", "Nothing waits for you"), nav.store.chats.isEmpty ? L("ยังไม่มี oracle ใน purrbot", "purrbot has no oracles yet") : L("ทุก oracle ว่างอยู่", "All your oracles are idle")).frame(maxWidth: .infinity) }
+          if q.count == 0, q.working.isEmpty, q.unread.isEmpty { DetailsEmpty("checkmark", L("ไม่มีอะไรรอคุณ", "Nothing waits for you"), nav.store.chats.isEmpty ? L("ยังไม่มี oracle", "No oracles yet") : L("ทุก oracle ว่างอยู่", "All your oracles are idle")).frame(maxWidth: .infinity) }
         }.padding(12).onGeometryChange(for: CGFloat.self) { $0.size.height } action: { tall = $0 }
       }.frame(height: min(tall, 440)).scrollBounceBehavior(.basedOnSize)
       Rectangle().fill(T.edge).frame(height: 0.5)
@@ -49,7 +49,7 @@ struct MenuBarPanel: View {
       VStack(alignment: .leading, spacing: 2) {
         DetailsLabel("\(title) \(chats.count)")
         rows(chats, kind, most)
-        if chats.count > most { more(chats.count - most) { nav.panel = .needs; show(nil) } }
+        if chats.count > most { more(chats.count - most) { show(nil) } }
       }
     }
   }

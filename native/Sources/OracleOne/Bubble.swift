@@ -5,7 +5,7 @@ import SwiftUI
 /// what a message needs to know of its chat. Small, so a busy list does not redraw every bubble.
 struct BubbleChat: Equatable {
   var id: ChatID, face: Face, isGroup: Bool, members: [Member]
-  init(_ c: Chat) { id = c.id; face = c.face; isGroup = c.kind == .group; members = c.members }
+  @MainActor init(_ c: Chat) { id = c.id; face = Here.face(c); isGroup = c.kind == .group; members = c.members }
 }
 
 /// one message with everything that belongs to it: its time, its files, what was done for it, what one can do with it
@@ -19,8 +19,12 @@ struct BubbleRow: View, @MainActor Equatable {
       if row.isNew { NewLine().padding(.top, 14) }
       Group {
         switch m.author {
+        case .note where m.text == "cut" || m.text == "gap": CutLine(nav: nav, words: Say.note(m))
         case .note: Txt(Say.note(m), .small, T.text2).multilineTextAlignment(.center).padding(.horizontal, 12).padding(.vertical, 4).background(T.ink(0.04), in: .capsule).frame(maxWidth: .infinity)
-        case .me: Hover(m.id) { mine($0) }
+        case .me:
+          // agents write to each other through the same line: only what the person typed stands on the person's side
+          let (by, words) = Transcript.hand(m.text)
+          if by == .person { Hover(m.id) { mine($0, words) } } else { OtherLine(nav: nav, id: m.id, by: by, words: words, at: m.at, find: find, isHit: isHit) }
         case .oracle: Hover(m.id) { theirs($0) }
         }
       }.padding(.top, row.first ? 12 : 4)
@@ -29,11 +33,11 @@ struct BubbleRow: View, @MainActor Equatable {
   private var words: MarkdownView { MarkdownView(m.text, style: T.markdown, find: find) }
   private var side: CGFloat { BubbleWidth.side(column) }
 
-  private func mine(_ over: Bool) -> some View {
-    let (quote, rest) = BubbleQuote.split(m.text)
+  private func mine(_ over: Bool, _ words: String) -> some View {
+    let (quote, rest) = BubbleQuote.split(words)
     return VStack(alignment: .trailing, spacing: 6) {
       if !m.files.isEmpty { BubbleFiles(files: m.files, mine: true) }
-      if !m.text.isEmpty {
+      if !words.isEmpty {
         HStack(alignment: .bottom, spacing: 6) {
           Spacer(minLength: 0)
           if m.delivery == .sending { Image(systemName: "clock").font(.system(size: 11)).foregroundStyle(T.text3).padding(.bottom, 8).help(L("กำลังส่ง", "Sending")).accessibilityLabel(L("กำลังส่ง", "Sending")) }

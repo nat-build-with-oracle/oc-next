@@ -67,6 +67,8 @@ import SwiftUI
   }
   /// further up (or down, below zero)
   public func move(by points: CGFloat) { holdsEnd = false; ask { $0.scrollTo(y: max(0, last.offset - points)) } }
+  /// older messages are being fetched and will come in above: the same words stay under the eye then. false: nothing more comes
+  public func waitsAbove(_ on: Bool) { loading = on; if on { holdsEnd = false } }
   /// something in the messages is about to open or close: its first line stays under the finger, what follows makes room
   public func stay() { move(by: 0) }
   /// the messages on the screen, the first one on top

@@ -47,7 +47,20 @@ public struct SharedState: Codable, Equatable, Sendable {
 }
 
 /// what a list needs of a transcript, kept so a start does not read them all again. ids: the newest answers, oldest first
-public struct SavedLast: Codable, Sendable { public var modified: Double; public var last: LastLine; public var ids: [String]? }
+public struct SavedLast: Codable, Sendable {
+  public var modified: Double
+  public var last: LastLine
+  public var ids: [String]?
+  /// when the person wrote there last, ms, and the oracle's answer to it. What other agents write does not count
+  public var hand: Double?
+  public var reply: String?
+  /// that answer in one line, or the person's own words while there is none
+  public var answer: LastLine?
+  /// when the newest message was written, ms. The file's own time also moves when nobody says anything
+  public var at: Double?
+  /// 2: an app that knows the three above has read it
+  public var v: Int?
+}
 /// what purrbot's lists said last. A device that made its own list opens with it, at once and also when the computer is away
 struct Known: Codable { var sessions: [WireSession]; var teams: [WireTeam]; var rooms: [WireRoom]; var looks: [String: WireLook] }
 /// left: messages that went out of the line and are not known to have arrived. files, quotes: what lies in a text field beside its words.

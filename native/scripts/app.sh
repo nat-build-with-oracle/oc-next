@@ -6,6 +6,8 @@ cd "$(dirname "$0")/.."
 [ "${1:-all}" = all ] && set -- maus grok open one
 # by its fingerprint: a Mac may hold two certificates of one name
 sign="$(security find-identity -v -p codesigning | awk '/"Apple Development: /{print $2; exit}')"
+# "26.12.27-alpha.2015" (scripts/calver); macOS wants two plain numbers of it, the app shows it whole
+ver="$(cat VERSION)"; commit="$(git rev-parse --short HEAD)$(git diff --quiet HEAD -- . || echo +)"
 for app in "$@"; do
   style="$(tr '[:lower:]' '[:upper:]' <<< "${app:0:1}")${app:1}"; name="Oracle $style"; exe="Oracle$style"
   swift build -c release --scratch-path .build-release --product "$exe"
@@ -24,8 +26,10 @@ for app in "$@"; do
   <key>CFBundleExecutable</key><string>$exe</string>
   <key>CFBundleIconFile</key><string>app</string>
   <key>CFBundlePackageType</key><string>APPL</string>
-  <key>CFBundleShortVersionString</key><string>0.1</string>
-  <key>CFBundleVersion</key><string>$(git rev-list --count HEAD)</string>
+  <key>CFBundleShortVersionString</key><string>${ver%%-*}</string>
+  <key>CFBundleVersion</key><string>${ver##*.}</string>
+  <key>CalVer</key><string>v$ver</string>
+  <key>GitCommit</key><string>$commit</string>
   <key>LSMinimumSystemVersion</key><string>26.0</string>
   <key>LSApplicationCategoryType</key><string>public.app-category.productivity</string>
   <key>CFBundleDevelopmentRegion</key><string>th</string>

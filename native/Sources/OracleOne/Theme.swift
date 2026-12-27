@@ -5,15 +5,17 @@ import SwiftUI
 /// colours of docs/design-one.md: the paper of Maus
 enum T {
   static let page = Color(light: "#FFFFFF", dark: "#171717")
-  static let side = Color(light: "#F2F1EE", dark: "#0E0E0E")
+  static let side = Color(light: "#F4F3F0", dark: "#0E0E0E")
   static let panel = side
   /// a selected row
-  static let raised = Color(light: "#E1E0DB", dark: "#202020")
+  static let raised = Color(light: "#E3E2DD", dark: "#242424")
   /// an oracle's bubble, grouped rows
   static let card = Color(light: "#EEEDE9", dark: "#1F1F1F")
   /// composer, floating pills, menus, cards that ask
   static let sheet = Color(light: "#FFFFFF", dark: "#1F1F1F")
-  static let inset = Color(light: "#E6E5E1", dark: "#1B1B1B")
+  static let inset = Color(light: "#E9E8E4", dark: "#1B1B1B")
+  /// the chosen half of a switch
+  static let segment = Color(light: "#FFFFFF", dark: "#3A3A3A")
   static let line = Color(light: "#E2E2E2", dark: "#2A2A2A")
   static let strongLine = Color(light: "#C4C4C5", dark: "#383838")
   /// between panes, 0.5 pt
@@ -26,7 +28,12 @@ enum T {
   static let primary = text
   static let onPrimary = Color(light: "#FFFFFF", dark: "#171717")
   static let codeBlock = Color(light: "#E6E5E1", dark: "#151515")
-  static let needs = Color(light: "#9C5B00", dark: "#FF9800")
+  static let needs = Color(light: "#8F5200", dark: "#FF9800")
+  /// the same as a mark, not as words
+  static let needsDot = Color(light: "#E08600", dark: "#FF9800")
+  /// herdr's colours for a pane at work, and for one that has finished
+  static let working = Color(light: "#A86400", dark: "#E5B454")
+  static let done = Color(light: "#0B7682", dark: "#5CC3CE")
   static let danger = Color(light: "#CD2834", dark: "#FF5667")
   static let success = Color(light: "#007A44", dark: "#38D591")
   static let scrim = 0.2
@@ -50,6 +57,7 @@ extension Role {
   static let section = Role(17, .semibold, line: 22, thai: 27)
   static let cardTitle = Role(14, .medium, line: 20, thai: 23)
   static let name = Role(14, .medium, line: 18, thai: 21)
+  static let rowName = Role(15, .medium, line: 20, thai: 22)
   static let body = Role(13, line: 18, thai: 20)
   static let preview = Role(13, line: 17, thai: 20)
   static let small = Role(12, line: 16, thai: 19)

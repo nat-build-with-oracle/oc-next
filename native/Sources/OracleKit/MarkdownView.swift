@@ -199,22 +199,67 @@ struct CodeBox: View {
 struct TableBox: View {
   let head: [String], align: [Block.Align], rows: [[String]], style: MarkdownStyle, find: String
   var body: some View {
-    Sideways {
-      Grid(alignment: .leading, horizontalSpacing: 0, verticalSpacing: 0) {
-        GridRow { ForEach(head.indices, id: \.self) { cell(head[$0], $0, head: true).background { Rectangle().fill(style.headFill) } } }
-        ForEach(rows.indices, id: \.self) { r in
-          Rectangle().fill(style.grid).frame(height: 1).gridCellUnsizedAxes(.horizontal)
-          GridRow { ForEach(head.indices, id: \.self) { cell(rows[r][$0], $0, head: false) } }
-        }
-      }
-      .clipShape(RoundedRectangle(cornerRadius: style.tableRadius, style: .continuous))
-      .overlay(RoundedRectangle(cornerRadius: style.tableRadius, style: .continuous).strokeBorder(style.grid))
+    // the words take more lines before anything has to be scrolled to; only very many columns scroll
+    ViewThatFits(in: .horizontal) {
+      table.frame(minWidth: 0, idealWidth: CGFloat(head.count) * TableLayout.least, maxWidth: .infinity, alignment: .leading)
+      Sideways { table }
     }
+  }
+  private var table: some View {
+    TableLayout(columns: max(1, head.count)) {
+      ForEach(head.indices, id: \.self) { cell(head[$0], $0, head: true) }
+      ForEach(rows.indices, id: \.self) { r in ForEach(head.indices, id: \.self) { cell(rows[r][$0], $0, head: false) } }
+    }
+    .clipShape(RoundedRectangle(cornerRadius: style.tableRadius, style: .continuous))
+    .overlay(RoundedRectangle(cornerRadius: style.tableRadius, style: .continuous).strokeBorder(style.grid))
   }
   private func cell(_ s: String, _ c: Int, head: Bool) -> some View {
     let a: HorizontalAlignment = align[c] == .right ? .trailing : align[c] == .center ? .center : .leading
     return Words(s, style: style, find: find, size: style.size - 1, weight: head ? .semibold : .regular).monospacedDigit()
-      .frame(maxWidth: 320, alignment: Alignment(horizontal: a, vertical: .center))
-      .gridColumnAlignment(a).padding(.horizontal, 12).padding(.vertical, 6)
+      .multilineTextAlignment(a == .trailing ? .trailing : a == .center ? .center : .leading)
+      .padding(.horizontal, 12).padding(.vertical, 6).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: Alignment(horizontal: a, vertical: .center))
+      .background { if head { Rectangle().fill(style.headFill) } }
+      .overlay(alignment: .top) { if !head { Rectangle().fill(style.grid).frame(height: 1) } }
+  }
+}
+
+/// Cells row by row. Every column is as wide as its words; when that is more than there is room, the narrow ones stay as they are, and the
+/// wide ones share the rest and take more lines
+struct TableLayout: Layout {
+  let columns: Int
+  static let least: CGFloat = 88, most: CGFloat = 420
+  /// how wide each column would like to be
+  func makeCache(subviews: Subviews) -> [CGFloat] {
+    var w = [CGFloat](repeating: 0, count: columns)
+    for (i, s) in subviews.enumerated() { w[i % columns] = max(w[i % columns], min(Self.most, s.sizeThatFits(.unspecified).width.rounded(.up))) }
+    return w
+  }
+  func updateCache(_ cache: inout [CGFloat], subviews: Subviews) { cache = makeCache(subviews: subviews) }
+  private func widths(_ w: [CGFloat], _ room: CGFloat?) -> [CGFloat] {
+    guard let room, room.isFinite, w.reduce(0, +) > room else { return w }
+    var out = w, left = room, open = Array(w.indices)
+    while !open.isEmpty {
+      let share = left / CGFloat(open.count), narrow = open.filter { w[$0] <= share }
+      if narrow.isEmpty { for i in open { out[i] = max(min(w[i], Self.least), share) }; break }
+      for i in narrow { left -= w[i] }
+      open.removeAll { narrow.contains($0) }
+    }
+    return out
+  }
+  private func heights(_ subviews: Subviews, _ w: [CGFloat]) -> [CGFloat] {
+    stride(from: 0, to: subviews.count, by: columns).map { r in (r..<min(r + columns, subviews.count)).map { subviews[$0].sizeThatFits(ProposedViewSize(width: w[$0 - r], height: nil)).height }.max() ?? 0 }
+  }
+  func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout [CGFloat]) -> CGSize {
+    let w = widths(cache, proposal.width)
+    return CGSize(width: w.reduce(0, +), height: heights(subviews, w).reduce(0, +))
+  }
+  func placeSubviews(in b: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout [CGFloat]) {
+    let w = widths(cache, b.width), h = heights(subviews, w)
+    var y = b.minY
+    for (r, tall) in h.enumerated() {
+      var x = b.minX
+      for c in 0..<columns where r * columns + c < subviews.count { subviews[r * columns + c].place(at: CGPoint(x: x, y: y), proposal: ProposedViewSize(width: w[c], height: tall)); x += w[c] }
+      y += tall
+    }
   }
 }

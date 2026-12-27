@@ -30,7 +30,7 @@ struct Root: View {
   @ViewBuilder private func page(_ p: PanePlan) -> some View {
     let alone = p.list == 0
     switch nav.page {
-    case .chat: ChatView(nav: nav, lead: alone ? 84 : 0, showsList: alone)
+    case .chat, .places, .screen: ChatView(nav: nav, lead: alone ? 84 : 0, showsList: alone)
     case .tasks: TasksPage(nav: nav).modifier(BesideLights(nav: nav, alone: alone))
     case .new: NewChatPage(nav: nav).modifier(BesideLights(nav: nav, alone: alone))
     // for pictures only: their real place is the menu bar and the settings window

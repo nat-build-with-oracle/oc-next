@@ -30,7 +30,11 @@ public final class DemoShell: Shell, @unchecked Sendable {
       T("สัปดาห์นี้ผลิตได้ **186.4 kWh** มากกว่าสัปดาห์ก่อน 8%\n\n| วัน | ผลิต | ใช้ |\n|---|--:|--:|\n| จันทร์ | 28.1 | 19.4 |\n| อังคาร | 29.6 | 18.2 |\n| พุธ | 17.3 | 20.8 |\n\nวันพุธตกเพราะเมฆมากทั้งบ่าย", "We made **186.4 kWh** this week, 8% more than last week.\n\n| Day | Made | Used |\n|---|--:|--:|\n| Monday | 28.1 | 19.4 |\n| Tuesday | 29.6 | 18.2 |\n| Wednesday | 17.3 | 20.8 |\n\nWednesday was low because it was cloudy all afternoon."),
       T("เติมวันที่ขาดให้ด้วย", "Fill in the missing days too"),
       T("เสร็จแล้วครับ เติมเฉพาะวันที่ขาด ไม่เขียนทับของเดิม\n\n```python\nhave = {r.at for r in db.rows(day)}\nnew = [r for r in source.rows(day) if r.at not in have]\ndb.insert(new)\n```\n\nได้ครบ **288 แถว** แล้ว", "Done. Only the missing days were filled in, nothing was overwritten.\n\n```python\nhave = {r.at for r in db.rows(day)}\nnew = [r for r in source.rows(day) if r.at not in have]\ndb.insert(new)\n```\n\nAll **288 rows** are there now."),
-    ], tool: ("Bash", "python fill.py --day 22"))
+      T("[garden: Homekeeper Oracle, w4:p1] ขอตัวเลขไฟของเมื่อวานด้วย จะเอาไปใส่รายงานเช้า", "[garden: Homekeeper Oracle, w4:p1] I need yesterday's numbers for the morning report."),
+      T("ส่งให้ Homekeeper แล้ว: ผลิต 29.6 kWh ใช้ 18.2 kWh", "Sent to Homekeeper: 29.6 kWh made, 18.2 kWh used."),
+      T("PANE w1:p3 (เทสต์รอบกลางคืน) rc=0 in 42s\n48 ผ่าน, 0 ไม่ผ่าน", "PANE w1:p3 (nightly tests) rc=0 in 42s\n48 passed, 0 failed"),
+      T("เทสต์ผ่านครบ 48 ข้อ", "All 48 tests pass."),
+    ])
     add(2, "kim@attic.example", "river", "w2:p1", T("คาดการณ์แดดพรุ่งนี้", "Sun forecast for tomorrow"), "working", "\(r)/solis-oracle", 1, [T("ทำพยากรณ์แดดของพรุ่งนี้หน่อย", "Make the sun forecast for tomorrow"), ""], tool: ("Bash", "bun run forecast --tomorrow"))
     add(3, "ada@garden.example", "home", "w1:p1", T("ย้ายฐานข้อมูล", "Moving the database"), "done", "\(r)/solis-oracle/wt/move-db", 190, [T("ย้ายฐานข้อมูลไปเครื่องใหม่", "Move the database to the new computer"), T("ย้ายเสร็จแล้ว ตรวจจำนวนแถวตรงกันทั้งสองฝั่ง", "It is moved. The number of rows is the same on both sides.")])
     add(4, "kim@attic.example", "river", "w1:p1", T("ระดับน้ำสถานีเหนือ", "Water level, north station"), "idle", "\(r)/river-oracle", 12, [T("น้ำขึ้นไหม", "Is the water rising?"), T("ขึ้น 4 ซม. ในหนึ่งชั่วโมง ยังต่ำกว่าระดับเตือน 60 ซม.", "Up 4 cm in one hour. Still 60 cm below the warning line.")])
@@ -61,7 +65,7 @@ public final class DemoShell: Shell, @unchecked Sendable {
     return try lock.withLock {
       if script == Scripts.look { return Data(look(account).utf8) }
       // the last line of every other script names what it is about
-      if let m = script.firstMatch(of: /' ([0-9a-f-]{36}) (\S+) \d+\n$/) {
+      if let m = script.firstMatch(of: /' ([0-9a-f-]{36}) (\S+) \d+ \d\n$/) {
         let all = talks[String(m.1)] ?? [], tag = "\(all.joined().utf8.count)-\(all.count)"
         return Data((["@@AT \(tag)"] + (tag == m.2 ? [] : all)).joined(separator: "\n").utf8)
       }

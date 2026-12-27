@@ -47,22 +47,34 @@ enum Reading {
     }
   }
 
+  /// The end of a transcript. cut: there is more before it. old: the person's last words, from further up, when this part has none.
   /// nil: the same as at `had`
-  static func transcript(_ d: Data, had: String?) throws -> (messages: [WireMessage], etag: String?)? {
-    var tag: String?
-    var out: [WireMessage] = []
+  static func transcript(_ d: Data, had: String?) throws -> (messages: [WireMessage], etag: String?, cut: Bool, old: WireMessage?)? {
+    var tag: String?, cut = false, isOld = false
+    var out: [WireMessage] = [], old: WireMessage?
     for line in d.split(separator: 10) {
       if line.starts(with: Data("@@".utf8)) {
         let s = String(decoding: line, as: UTF8.self)
         if s == "@@NONE" { throw PurrError(status: 404, message: "no transcript") }
         if s.hasPrefix("@@AT ") { tag = String(s.dropFirst(5)); if tag == had { return nil } }
+        if s == "@@OLD" { isOld = true }
+        if s == "@@CUT" { (cut, isOld) = (true, false) }
         continue
       }
-      if let m = message(Data(line)) { out.append(m) }
+      guard let m = message(Data(line)) else { continue }
+      if isOld { old = m } else { out.append(m) }
     }
     guard tag != nil else { throw PurrError.noConnection }
-    return (out, tag)
+    return (out, tag, cut, old)
   }
+  /// the person's own words, and not another agent's or Claude Code's
+  static func isPerson(_ m: WireMessage) -> Bool {
+    guard m.role == "user", let p = Transcript.person(m), p.author == .me else { return false }
+    return Transcript.hand(p.text).by == .person
+  }
+  /// what oracles are called and how they look, as `Scripts.looks` prints it
+  struct Look: Codable, Equatable, Sendable { var id: String; var cwd: String?; var name: String?; var color: String?; var emoji: String?; var file: String?; var tag: String? }
+  static func looks(_ d: Data) -> [Look] { d.split(separator: 10).compactMap { try? JSONDecoder().decode(Look.self, from: Data($0)) } }
   nonisolated(unsafe) private static let time: ISO8601DateFormatter = { let f = ISO8601DateFormatter(); f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]; return f }()
 
   /// one line of Claude Code's JSONL

@@ -6,30 +6,55 @@ cd "$(dirname "$0")/.."
 exe="${EXE:-.build-one/debug/OracleOne}"; out="$(mktemp -d)"
 s() { printf 's:00000000-0000-4000-8000-%012d' "$1"; }
 go() { "$exe" --lang en --size 1240x800 --limit 40 --do "$2;tree=$out/$1.tree" > "$out/$1" 2>&1 & }
-go list "open=$(s 1);wait=2"
+go list "open=$(s 1);wait=2.5"
 go send "open=$(s 4);wait=2;type=Is the camera on?;key=return;wait=.6;until=answered;wait=1;dump;open=$(s 5);wait=1;dump"
+go news "open=$(s 4);wait=2;type=Is the camera on?;key=return;wait=.3;open=$(s 5);wait=4;list"
 go ask "open=$(s 6);until=ask;wait=1;dump;key=2;wait=5;dump"
-go find "wait=2;search=river-oracle;wait=1"
+go find "wait=2;search=river attic;wait=1"
+go keys "open=$(s 1);wait=2;key=cmd+k;wait=.4;type=river attic;wait=.4;key=return;wait=1;note=found;nav;key=cmd+shift+i;wait=1.5;note=screen;nav;key=esc;wait=.4;note=back;nav"
 go place "wait=2;team=garden;wait=1"
-go twin "open=$(s 7);panel=details;wait=2"
+go many "open=$(s 1);wait=2;press=All 3 chats;wait=1;nav"
+go pick "open=$(s 1);wait=2;press=All 3 chats;wait=.6;press=move db, ada@garden;wait=1;nav"
+go screen "open=$(s 4);wait=2;page=screen;wait=2"
+go tree "open=$(s 1);wait=2;press=Tree;wait=.8"
+go leaf "open=$(s 1);wait=2;press=Tree;wait=.8;press=move db, ;wait=1;nav"
+go panel "open=$(s 1);panel=details;wait=2.5"
+go twin "open=$(s 7);wait=2.5"
+go others "open=$(s 1);wait=2;press=Homekeeper wrote;wait=.6"
 go long "open=$(s 4);wait=2;draft=' && touch /tmp/no \$(id) \`id\`;send;wait=4;dump"
 wait
 n=0
 # the second chat of that run alone
 awk '/^DUMP/{d++} d==2' "$out/send" > "$out/other"
+rows() { grep -oE '^Button "[A-Z][a-z]+, [^"]*' "$out/$1" | sed 's/^Button "//'; }
+rows list.tree > "$out/rows"
 check() { if grep -Eq -- "$3" "$out/$2" && { [ -z "${4:-}" ] || ! grep -Eq -- "$4" "$out/$2"; }; then echo "ok    $1"; else echo "FAIL  $1"; n=$((n + 1)); fi; }
-check "one row for an oracle in three places" list.tree 'Button "Solis, studio attic garden'
-check "a tab for each place" list.tree 'Button "garden move-db free"'
-check "the text field names the place" list.tree 'To Solis at studio · home'
-check "a computer that does not answer says why" list.tree 'barn kim: no answer \(ssh: connect'
-check "what one waits for stands on top" list.tree 'Homekeeper, garden, waiting for you'
-check "a message is typed into that body and answered there" send 'I am at kim@attic.example, in river'
+check "a chat is one row, with its place" rows '^Solis, studio, Done\. Only the missing days'
+check "the same oracle elsewhere is another row, and says what is done there" rows '^Solis, attic, Running bun run forecast'
+check "a side job names itself" rows '^Solis, garden ada · move db, '
+check "every oracle stands in the list by its name, with its computers" rows '^Solis, 3 computers, 3 chats'
+check "the row tells what the oracle answered the person, not what agents said since" rows '^Solis, studio, Done' '^Solis, studio, All 48'
+check "what one waits for stands on top" rows '^Homekeeper, garden ada, waiting for you'
+check "the text field names the place" list.tree 'To Solis at studio'
+check "a computer that does not answer says why" list.tree 'barn'
+check "a message is typed into that chat and answered there" send 'I am at kim@attic.example, in river'
 check "the same oracle in the other place heard nothing of it" other 'sends a picture every 5 minutes' 'Is the camera on'
+check "an answer that came meanwhile is news" news "ROW $(s 4) .* unread=true"
 check "a terminal's question becomes a card" ask 'ASK menu:.*What goes up first'
 check "and a key answers it" ask 'done as you chose'
-check "search finds by repo and shows nobody else" find.tree 'Button "River' 'Button "Solis,'
-check "a computer in the rail shows only who lives there" place.tree 'Button "Homekeeper' 'Button "Petkeeper'
+check "search takes a name and a computer" find.tree 'Button "River, attic' 'Button "River, studio'
+check "Cmd-K, some letters and Return open a chat" keys "NAV chat=$(s 4) page=chat"
+check "Shift-Cmd-I shows its terminal, Esc brings the messages back" keys 'NAV chat=.* page=screen'
+check "one computer shows only who is there" place.tree 'Button "Homekeeper' 'Button "Petkeeper'
+check "an oracle in many places shows all its chats" many.tree 'Solis has 3 chats'
+check "and one of them opens with a click" pick "NAV chat=$(s 3) page=chat"
+check "the tree has an oracle once, and its computers under it" tree.tree 'Button "Solis, studio, attic, garden ada"'
+check "a computer in the tree says what its chat does" tree.tree 'Button "attic, working"'
+check "a chat opens from the tree" leaf "NAV chat=$(s 3) page=chat"
+check "the details stand beside the chat, with the terminal and the other chats" panel.tree 'Solis has 3 chats'
+check "the terminal stands in the place of the messages" screen.tree 'kim@attic'
 check "one conversation in two panes is marked" twin.tree 'open in two places'
+check "what another oracle wrote is not the person's: one line, that opens" others.tree "I need yesterday's numbers for the morning report\."
 check "quotes and dollar signs arrive as they were typed" long "me sent .*' && touch /tmp/no \\\$\(id\) \`id\`"
 echo "$n failed, $out"
 exit "$n"

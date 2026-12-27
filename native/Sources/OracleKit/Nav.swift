@@ -4,8 +4,9 @@ import SwiftUI
 /// what one window shows. The look decides how; this only remembers, so the menu bar, shortcuts, the palette and the
 /// lists all do the same thing.
 @MainActor @Observable public final class Nav {
-  /// what fills the big pane. menu and settings are for screenshots only (their real homes are other windows)
-  public enum Page: String, Sendable { case chat, tasks, new, menu, settings }
+  /// what fills the big pane. menu and settings are for screenshots only (their real homes are other windows). places: all chats of one
+  /// oracle (`about`). screen: the terminal of the open chat
+  public enum Page: String, Sendable { case chat, tasks, new, menu, settings, places, screen }
   public enum Panel: String, Sendable { case details, needs }
   public enum Sheet: Hashable, Identifiable, Sendable { case newGroup, newJob(ChatID?), rename(ChatID), look(ChatID); public var id: Self { self } }
 
@@ -16,7 +17,11 @@ import SwiftUI
 
   public private(set) var chat: ChatID?
   public var page: Page = .chat
+  /// whom the page "places" is about
+  public var about: String?
   public var panel: Panel?
+  /// the panel has a place of its own beside the chat: Esc leaves it where it is
+  public var panelStays = false
   public var sheet: Sheet?
   public var palette = false
   /// the list's search words
@@ -26,6 +31,8 @@ import SwiftUI
   /// list sections somebody opened (false) or closed (true); the others follow their size
   private var folds: [String: Bool] { didSet { if remembers { UserDefaults.standard.set(folds, forKey: "folds") } } }
   public var listHidden = false
+  /// the list as a tree: what hangs together stands together (Oracle One: an oracle, and the computers it is on)
+  public var asTree: Bool { didSet { if remembers { UserDefaults.standard.set(asTree, forKey: "tree") } } }
   /// messages whose steps are open
   public var openSteps: Set<String> = []
   /// search in the open chat; nil = closed
@@ -51,6 +58,7 @@ import SwiftUI
   public init(store: OracleStore, remembers: Bool = false) {
     self.store = store
     self.remembers = remembers
+    asTree = remembers && UserDefaults.standard.bool(forKey: "tree")
     folds = remembers ? UserDefaults.standard.dictionary(forKey: "folds") as? [String: Bool] ?? [:] : [:]
   }
 
@@ -211,7 +219,7 @@ import SwiftUI
     if let c = conversation, c.quote != nil { c.quote = nil; return true }
     if page != .chat { page = .chat; focus.take(); return true }
     if !words.isEmpty { words = ""; return true }
-    if panel != nil { panel = nil; return true }
+    if panel != nil, !panelStays { panel = nil; return true }
     return false
   }
 }
