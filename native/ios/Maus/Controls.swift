@@ -153,3 +153,18 @@ private struct Shares: Layout {
     }
   }
 }
+
+/// a few choices side by side, one of them on; under each other with very large words
+struct ChoiceRow<V: Hashable>: View {
+  @Binding var picked: V
+  let all: [(V, String)]
+  var body: some View {
+    SideBySide(spacing: 4) {
+      ForEach(all, id: \.0) { v, words in
+        let on = v == picked
+        Button { withAnimation(.snappy(duration: 0.2)) { picked = v } } label: { Txt(words, .label.weight(on ? .semibold : .medium), on ? T.text : T.text2).lineLimit(1).fixedSize().padding(.horizontal, 10).frame(maxWidth: .infinity, minHeight: 40).background { if on { Capsule().fill(T.chosen).shadow(color: .black.opacity(0.12), radius: 2, y: 1) } } }
+          .buttonStyle(Press(shape: Capsule())).accessibilityAddTraits(on ? .isSelected : [])
+      }
+    }.padding(3).background(T.ink(0.06), in: .rect(cornerRadius: 23, style: .continuous))
+  }
+}

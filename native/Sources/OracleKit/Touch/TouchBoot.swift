@@ -9,8 +9,12 @@ import UserNotifications
 /// `--server ADDRESS` for one run with another purrbot.
 @MainActor @Observable public final class Boot {
   public private(set) static var shared: Boot!
-  /// "maus", "grok", "open"
+  /// "maus", "grok", "open", "one"
   @ObservationIgnored public let app: String
+  /// its oracles live on many computers: it talks to the Oracle One of a Mac (FarReach), not to one purrbot
+  @ObservationIgnored public let places: Bool
+  /// all those places; an empty one while there is nobody to talk to. nil in an app that has one purrbot
+  @ObservationIgnored public private(set) var reach: (any Reaching)?
   /// drawing for a picture: no notifications, nothing saved
   @ObservationIgnored public let isStage: Bool
   /// the purrbot this device talks to
@@ -35,12 +39,13 @@ import UserNotifications
   @ObservationIgnored private var finishing = UIBackgroundTaskIdentifier.invalid
 
   /// call it first, in the App's init
-  @discardableResult public static func begin(_ app: String) -> Boot { shared = Boot(app); return shared }
+  @discardableResult public static func begin(_ app: String, places: Bool = false) -> Boot { shared = Boot(app, places); return shared }
 
   func argument(_ name: String) -> String? { arguments.firstIndex(of: "--" + name).flatMap { $0 + 1 < arguments.count ? arguments[$0 + 1] : nil } }
 
-  private init(_ app: String) {
-    self.app = app
+  private init(_ app: String, _ places: Bool) {
+    (self.app, self.places) = (app, places)
+    Server.usualPort = places ? 4749 : 4748
     OracleStore.ownWords = { $0 ? L("หลายข้อ หรือตอบเอง", "Several, or my own words") : L("ตอบเอง", "My own words") }
     OracleStore.stoppedWords = { $0 ? L("คุณกดหยุดงานนี้", "You stopped this task.") : L("คุณหยุดคำตอบนี้", "You stopped this answer") }
     OracleStore.longWords = Say.long
@@ -57,33 +62,52 @@ import UserNotifications
       p.textSize = ["small": .small, "large": .large][value("text") ?? ""] ?? .normal
     }
     let connects = value("scene") == "connect", made = args.contains("--demo") || (isStage && !connects)
-    let asked = value("server").flatMap(Server.read) ?? (made || isStage ? nil : Server.saved)
-    let first: OracleStore
+    // a link given to one start of the app is as good as a scanned one (`devicectl device process launch`, with it in the environment)
+    let handed = isStage ? nil : ProcessInfo.processInfo.environment["OC_NEXT_PAIR"].flatMap(Server.read)
+    let isNew = handed != nil && Server.saved == nil
+    handed?.save()
+    let asked = value("server").flatMap(Server.read) ?? (made || isStage ? nil : handed ?? Server.saved)
+    let first: (store: OracleStore, reach: (any Reaching)?)
     if let asked {
       server = asked
-      first = Self.store(app, asked)
+      first = Self.store(app, asked, places)
     } else if made {
-      let (d, s) = Self.demo(app, value("scene"))
+      let (d, s, r) = Self.demo(app, value("scene"), places)
       demo = d
-      first = s
+      first = (s, r)
       isDemo = true
-    } else { first = Self.nobody(app) }
-    store = first
-    nav = Nav(store: first, remembers: asked != nil && !isStage)
+    } else { first = Self.nobody(app, places) }
+    (store, reach) = first
+    nav = Nav(store: first.store, remembers: asked != nil && !isStage)
+    if isNew, places, let handed { Task { if let h = try? await FarReach.hello(handed.address, token: handed.token) { Connector.start(like: h, nav) } } }
     if isOpen { store.start() }
   }
-  private static func demo(_ app: String, _ scene: String?) -> (DemoPurr, OracleStore) {
+  private static func demo(_ app: String, _ scene: String?, _ places: Bool) -> (DemoPurr?, OracleStore, (any Reaching)?) {
+    if places {
+      let r = Reach(shell: DemoShell(english: Prefs.shared.lang == .en), file: nil, places: DemoShell.places, every: 1)
+      return (nil, OracleStore(api: r, files: Files(app: app, folder: FileManager.default.temporaryDirectory.appending(path: "places-\(UUID().uuidString.prefix(8))")), demo: true, contacts: [], readsRows: true), r)
+    }
     let d = DemoPurr(Stage.options(scene))
     let f = Files(app: app, folder: d.folder)
     d.seed(f)
-    return (d, OracleStore(api: d, files: f, demo: true, contacts: d.contacts))
+    return (d, OracleStore(api: d, files: f, demo: true, contacts: d.contacts), nil)
   }
   /// marks, drafts and the waiting line of messages are kept for each computer apart
-  private static func store(_ app: String, _ s: Server) -> OracleStore {
-    OracleStore(api: HTTPPurr(base: s.address, token: s.token), files: Files(app: app, folder: URL.applicationSupportDirectory.appending(path: "oc-next/\(s.folder)")))
+  private static func store(_ app: String, _ s: Server, _ places: Bool) -> (OracleStore, (any Reaching)?) {
+    let folder = URL.applicationSupportDirectory.appending(path: "oc-next/\(s.folder)")
+    if places { return far(app, s.address, s.token, folder) }
+    return (OracleStore(api: HTTPPurr(base: s.address, token: s.token), files: Files(app: app, folder: folder)), nil)
+  }
+  private static func far(_ app: String, _ base: URL, _ token: String?, _ folder: URL) -> (OracleStore, (any Reaching)?) {
+    let r = FarReach(base: base, token: token, folder: folder.appending(path: "faces"))
+    return (OracleStore(api: r, files: Files(app: app, folder: folder), contacts: [], readsRows: true), r)
   }
   /// not started, so it asks nothing
-  private static func nobody(_ app: String) -> OracleStore { OracleStore(api: HTTPPurr(), files: Files(app: app, folder: FileManager.default.temporaryDirectory.appending(path: "nobody")), contacts: []) }
+  private static func nobody(_ app: String, _ places: Bool) -> (OracleStore, (any Reaching)?) {
+    let folder = FileManager.default.temporaryDirectory.appending(path: "nobody")
+    if places { return far(app, HTTPPurr.home, nil, folder) }
+    return (OracleStore(api: HTTPPurr(), files: Files(app: app, folder: folder), contacts: []), nil)
+  }
 
   // ── whom to talk to ──
   public func connect(_ s: Server) {
@@ -92,15 +116,15 @@ import UserNotifications
     server = s
     isDemo = false
     demo = nil
-    swap(Self.store(app, s), remembers: !isStage)
+    swap(Self.store(app, s, places), remembers: !isStage)
   }
   /// made-up chats that answer: everything can be tried, nothing leaves the device
   public func tryDemo() {
-    let (d, s) = Self.demo(app, nil)
+    let (d, s, r) = Self.demo(app, nil, places)
     server = nil
     isDemo = true
     demo = d
-    swap(s, remembers: false)
+    swap((s, r), remembers: false)
   }
   /// purrbot no longer takes this device's key (`purrbot pair --new` on the computer): back to the first screen, which
   /// already has the address and says what to do. What was written and waits stays kept for that computer.
@@ -113,12 +137,13 @@ import UserNotifications
     server = nil
     isDemo = false
     demo = nil
-    swap(Self.nobody(app), remembers: false)
+    swap(Self.nobody(app, places), remembers: false)
   }
-  private func swap(_ s: OracleStore, remembers: Bool) {
+  private func swap(_ new: (store: OracleStore, reach: (any Reaching)?), remembers: Bool) {
+    let s = new.store
     store.end()
     s.isFront = store.isFront
-    store = s
+    (reach, store) = (new.reach, s)
     nav = Nav(store: s, remembers: remembers)
     round += 1
     if !isStage { Notifier.shared.stop() }

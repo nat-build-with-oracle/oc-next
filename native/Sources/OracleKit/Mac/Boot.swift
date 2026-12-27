@@ -16,6 +16,8 @@ import SwiftUI
   let demo: DemoPurr?
   /// the app whose oracles live in many places has this in the place of one purrbot
   public let reach: Reach?
+  /// and through this one an iPad or an iPhone comes in. In a run for a picture or a check only with `--door PORT` (its key then is "stage")
+  public let door: Door?
   private let arguments: [String]
 
   /// call it first, in the App's init
@@ -51,9 +53,13 @@ import SwiftUI
       let f = folder.map { Files(app: app, folder: $0) } ?? Files(app: app)
       let r = isMadeUp ? Reach(shell: DemoShell(english: p.lang == .en), file: nil, places: DemoShell.places, every: 1) : Reach(shell: RealShell(), file: f.folder.appending(path: "places.json"))
       reach = r
-      store = OracleStore(api: r, files: f, demo: isMadeUp, contacts: [], readsRows: true)
+      let s = OracleStore(api: r, files: f, demo: isMadeUp, contacts: [], readsRows: true)
+      store = s
+      let asked = args.firstIndex(of: "--door").flatMap { $0 + 1 < args.count ? UInt16(args[$0 + 1]) : nil }
+      if asked != nil { try? Data(#"{"key":"stage","isOn":true}"#.utf8).write(to: f.folder.appending(path: "door.json")) }
+      door = asked.map { Door(store: s, reach: r, port: $0) } ?? (isMadeUp || isStage ? nil : Door(store: s, reach: r))
     } else if isMadeUp {
-      reach = nil
+      (reach, door) = (nil, nil)
       let d = DemoPurr(Stage.options(scene))
       let f = Files(app: app, folder: d.folder)
       d.seed(f)
@@ -66,12 +72,15 @@ import SwiftUI
         if FileManager.default.fileExists(atPath: p.path) { store.setFace(Face(emoji: c.emoji ?? "", color: c.color ?? "", image: p), for: c.id) }
       }
     } else {
-      reach = nil
+      (reach, door) = (nil, nil)
       demo = nil
       store = OracleStore(api: HTTPPurr(), files: Files(app: app))
     }
     nav = Nav(store: store, remembers: !isMadeUp && !isStage)
     if isStage { p.textSize = ["small": .small, "large": .large][argument("text") ?? ""] ?? .normal }
+    door?.hello = { [nav, reach] in
+      DoorHello(app: "one", machine: reach?.board.accounts.first { $0.account.isHere }?.host ?? "", version: Bundle.main.object(forInfoDictionaryKey: "CalVer") as? String, lang: p.lang.rawValue, tree: nav.asTree, jobs: nav.showsJobs)
+    }
     store.start()
   }
 

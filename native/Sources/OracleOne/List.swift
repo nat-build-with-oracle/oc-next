@@ -30,7 +30,7 @@ struct ChatList: View {
             part(L("รอคุณตอบ", "Waiting for you"), o.needs, T.needs)
             if nav.asTree {
               if !o.all.isEmpty { heading(L("ทั้งหมด \(o.all.count)", "All \(o.all.count)"), T.text2) { only(working.count) } }
-              OracleTree(nav: nav, souls: OracleTree.order(busy && !working.isEmpty ? working : o.all, nav))
+              OracleTree(nav: nav, souls: Spot.order(busy && !working.isEmpty ? working : o.all, nav))
             } else {
               part(L("คุยล่าสุด", "Recent"), o.recent, T.text2)
             }
@@ -218,29 +218,6 @@ private struct ListSearch: View {
     case .escape: if nav.words.isEmpty { nav.focus.take() } else { nav.words = "" }; return true
     case .backspaceOnEmpty: return false
     }
-  }
-}
-
-/// a computer with all its accounts
-@MainActor struct PlaceHost: Identifiable {
-  let id: String
-  let accounts: [AccountState]
-  let bodies: [OracleCore.Body]
-  var needs: Bool { bodies.contains { $0.status == "blocked" } }
-  /// no account there answers
-  var lost: Bool { !accounts.isEmpty && accounts.allSatisfy { if case .failed = $0.answer { true } else { false } } }
-  static func all() -> [PlaceHost] {
-    let b = Here.board, bodies = Dictionary(grouping: b.souls.flatMap(\.bodies), by: \.host)
-    var seen: Set<String> = []
-    // this computer stands first (the board has it so), then the others by name
-    let names = (b.accounts.map(\.host) + bodies.keys.sorted()).filter { !$0.isEmpty && seen.insert($0).inserted }
-    return names.map { h in PlaceHost(id: h, accounts: b.accounts.filter { $0.host == h }, bodies: bodies[h] ?? []) }
-  }
-  var words: String {
-    ([id] + accounts.map { a in
-      if case .failed(let why) = a.answer { return L("\(a.user): ติดต่อไม่ได้ (\(why))", "\(a.user): no answer (\(why))") }
-      return L("\(a.user): \(a.bodies) แชท", a.bodies == 1 ? "\(a.user): 1 chat" : "\(a.user): \(a.bodies) chats")
-    }).joined(separator: "\n")
   }
 }
 

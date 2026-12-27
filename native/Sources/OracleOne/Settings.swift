@@ -10,7 +10,7 @@ struct SettingsView: View {
   var body: some View {
     HStack(spacing: 0) {
       VStack(spacing: 2) {
-        ForEach(SettingsPart.allCases, id: \.self) { s in
+        ForEach(SettingsPart.allCases.filter { $0 != .devices || Boot.shared.door != nil }, id: \.self) { s in
           Button { part = s } label: {
             HStack(spacing: 9) {
               Image(systemName: s.symbol).font(.system(size: 13, weight: .medium)).foregroundStyle(part == s ? T.text : T.text2).frame(width: 20)
@@ -29,6 +29,7 @@ struct SettingsView: View {
           case .general: general
           case .tell: tell
           case .link: PlaceSettings()
+          case .devices: DoorSettings()
           case .keys: SettingsKeys()
           }
         }.padding(20).frame(maxWidth: .infinity, alignment: .leading)
@@ -69,9 +70,9 @@ struct SettingsView: View {
 }
 
 enum SettingsPart: CaseIterable {
-  case general, tell, link, keys
+  case general, tell, link, devices, keys
   @MainActor var title: String {
-    switch self { case .general: L("ทั่วไป", "General"); case .tell: L("การแจ้งเตือน", "Notifications"); case .link: L("เครื่อง", "Computers"); case .keys: L("คีย์ลัด", "Shortcuts") }
+    switch self { case .general: L("ทั่วไป", "General"); case .tell: L("การแจ้งเตือน", "Notifications"); case .link: L("เครื่อง", "Computers"); case .devices: "iPad"; case .keys: L("คีย์ลัด", "Shortcuts") }
   }
-  var symbol: String { switch self { case .general: "textformat.size"; case .tell: "bell"; case .link: "network"; case .keys: "keyboard" } }
+  var symbol: String { switch self { case .general: "textformat.size"; case .tell: "bell"; case .link: "network"; case .devices: "ipad"; case .keys: "keyboard" } }
 }

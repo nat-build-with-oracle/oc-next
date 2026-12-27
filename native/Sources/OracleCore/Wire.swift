@@ -52,8 +52,8 @@ public enum JSON: Codable, Sendable, Equatable {
   }
 }
 
-public struct WireImage: Decodable, Sendable, Equatable { public var src: String?; public var note: String? }
-public struct WireBlock: Decodable, Sendable, Equatable {
+public struct WireImage: Codable, Sendable, Equatable { public var src: String?; public var note: String? }
+public struct WireBlock: Codable, Sendable, Equatable {
   public var type: String?
   public var text: String?
   public var id: String?
@@ -64,7 +64,7 @@ public struct WireBlock: Decodable, Sendable, Equatable {
   public var images: [WireImage]?
   public var src: String?
 }
-public struct WireMessage: Decodable, Sendable, Equatable {
+public struct WireMessage: Codable, Sendable, Equatable {
   public var role: String
   public var uuid: String?
   /// "<synthetic>": a line Claude Code wrote itself (a usage limit, a login error), not the model's answer
@@ -75,7 +75,7 @@ public struct WireMessage: Decodable, Sendable, Equatable {
 }
 
 /// one line of the POST /api/turn stream
-public struct WireTurnEvent: Decodable, Sendable {
+public struct WireTurnEvent: Codable, Sendable {
   public var type: String
   public var text: String?
   public var sessionId: String?
@@ -92,7 +92,7 @@ public struct WireTurnEvent: Decodable, Sendable {
   public var message: String?
 }
 
-public struct TurnRequest: Encodable, Sendable {
+public struct TurnRequest: Codable, Sendable {
   public var prompt: String
   public var cwd: String
   public var sessionId: String?
@@ -106,7 +106,7 @@ public struct TurnRequest: Encodable, Sendable {
   public var via = "oc-next"
   public var queuedAt: Double?
 }
-public struct TurnFile: Encodable, Sendable { public var path: String; public var mediaType: String }
+public struct TurnFile: Codable, Sendable { public var path: String; public var mediaType: String }
 
 public struct WireSession: Codable, Sendable {
   public var sessionId: String
@@ -141,12 +141,12 @@ public struct WireSessionState: Decodable, Sendable {
   public var since: Double?
 }
 public struct WireAgent: Decodable, Sendable { public var sessionId: String?; public var pane: String?; public var hsession: String?; public var status: String?; public var title: String?; public var cwd: String?; public var workspace: String? }
-public struct WireApproval: Decodable, Sendable { public var id: String; public var session: String?; public var cwd: String?; public var tool: String; public var input: JSON?; public var at: Double }
+public struct WireApproval: Codable, Equatable, Sendable { public var id: String; public var session: String?; public var cwd: String?; public var tool: String; public var input: JSON?; public var at: Double }
 public struct WireWriter: Decodable, Sendable { public var by: String; public var pane: String?; public var hsession: String? }
 public struct WireWriterAnswer: Decodable, Sendable { public var writer: WireWriter? }
-public struct WireAskOption: Decodable, Sendable { public var n: Int; public var label: String; public var sub: String?; public var text: Bool? }
-public struct WireMenu: Decodable, Sendable { public var question: [String]?; public var options: [WireAskOption] }
-public struct WireAskAnswer: Decodable, Sendable { public var ask: WireMenu? }
+public struct WireAskOption: Codable, Sendable { public var n: Int; public var label: String; public var sub: String?; public var text: Bool? }
+public struct WireMenu: Codable, Sendable { public var question: [String]?; public var options: [WireAskOption] }
+public struct WireAskAnswer: Codable, Sendable { public var ask: WireMenu? }
 public struct WireHealthCheck: Decodable, Sendable { public var key: String; public var level: String; public var text: String; public var vars: [String: String]? }
 public struct WireHealth: Decodable, Sendable { public var level: String; public var checks: [WireHealthCheck] }
 public struct WireStatus: Decodable, Sendable { public var kind: String?; public var status: String?; public var model: String? }
@@ -173,7 +173,8 @@ public struct WireInfo: Decodable, Sendable { public var machine: String?; publi
 public struct WireUpload: Decodable, Sendable { public var path: String; public var mediaType: String? }
 /// one line of GET /api/events: a name and ids, never data
 public struct WireEvent: Decodable, Sendable { public var type: String; public var ids: [String]?; public var id: String?; public var room: String? }
-public struct WireError: Decodable, Sendable { public var error: String?; public var writer: WireWriter? }
+/// status: what it was where it went wrong, when somebody else hands it on (Door)
+public struct WireError: Decodable, Sendable { public var error: String?; public var writer: WireWriter?; public var status: Int? }
 
 /// one oracle of the live Oracle Chat's list (~/.config/oracle-chat/oracles.json, read only)
 public struct WireContact: Decodable, Sendable { public var id: String; public var name: String; public var emoji: String?; public var color: String?; public var cwd: String; public var session: String?; public var blurb: String? }

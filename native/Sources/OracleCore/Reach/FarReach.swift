@@ -1,0 +1,158 @@
+import Foundation
+
+/// Every place at once, seen from an iPad or an iPhone: the Oracle One of a Mac goes there, and this one asks it (Door). What the list shows
+/// comes by itself, over one line that stays open; a chat is read, and words are sent, when somebody asks for it.
+public final class FarReach: Reaching, @unchecked Sendable {
+  public let board = ReachBoard()
+  private let line: HTTPPurr
+  /// where the pictures of the oracles are kept
+  private let folder: URL
+  private let lock = NSLock()
+  private var herd = Herd()
+  private var rest: Set<String> = []
+  private var asks: [WireApproval] = []
+  private var works: [String: DoorWork] = [:]
+  private var faces: [String: Face] = [:], pictures: [String: String] = [:]
+  /// what was read of the chats that were open lately, so that only what is new has to come; the last one asked for is the last
+  private struct Talk { var id: String; var bytes: Int; var etag: String?; var messages: [WireMessage] }
+  private var talks: [Talk] = []
+  private var wants: [String: Int] = [:]
+  @MainActor private weak var store: OracleStore?
+
+  public init(base: URL, token: String?, folder: URL) { line = HTTPPurr(base: base, token: token); self.folder = folder }
+  /// whose lists it fills
+  @MainActor public func fills(_ s: OracleStore) {
+    store = s
+    // read, pinned or written here: the Mac hears of it, and so does every other device
+    s.files.onChange = { [line] old, new in
+      var d = DoorDone()
+      let marks = new.marks.filter { $0.key.hasPrefix("s:") && old.marks[$0.key] != $0.value }
+      if !marks.isEmpty { d.marks = marks }
+      if new.pinned != old.pinned { d.pins = new.pinned }
+      if d.marks != nil || d.pins != nil { Task { try? await line.post("/one/done", d) } }
+    }
+    s.files.onTalk = { [line] t in Task { try? await line.post("/one/done", DoorDone(talked: t)) } }
+  }
+  /// who answers at this address, and does it take this key?
+  public static func hello(_ base: URL, token: String?) async throws -> DoorHello {
+    let h: DoorHello = try await HTTPPurr(base: base, token: token).get("/one/hello", wait: 12)
+    guard h.app == "one" else { throw PurrError(status: 404, message: "not Oracle One") }
+    return h
+  }
+  public func renew() { line.renew() }
+
+  // ── what comes by itself ──
+  public func events() -> AsyncThrowingStream<WireEvent, Error> {
+    AsyncThrowingStream { c in
+      let run = Task {
+        do {
+          let known = await MainActor.run { DoorKnown(lasts: store?.lasts.filter { $0.value.v == 3 }.mapValues(\.modified) ?? [:]) }
+          // the Mac says every ten seconds that it is there
+          let all: AsyncThrowingStream<DoorNews, Error> = line.lines("/one/live", known, silence: 35)
+          for try await n in all { for e in await take(n) { c.yield(e) } }
+          c.finish()
+        } catch { c.finish(throwing: error) }
+      }
+      c.onTermination = { _ in run.cancel() }
+    }
+  }
+  private func take(_ n: DoorNews) async -> [WireEvent] {
+    guard n != DoorNews() else { return [] }
+    let (old, now, asked, worked) = lock.withLock { () -> (Herd, Herd, Bool, Bool) in
+      let old = herd
+      if n.isAll == true { herd = Herd(); works = [:] }
+      for b in n.bodies ?? [] { herd.all[b.id] = b }
+      for id in n.gone ?? [] { herd.all[id] = nil }
+      if let v = n.names { herd.names = v }
+      if let v = n.kin { herd.kin = v }
+      if let v = n.rest { rest = Set(v) }
+      if let v = n.asks { asks = v }
+      if let v = n.works { works = v }
+      if let v = n.faces { faces = v }
+      if let v = n.pictures { pictures = v }
+      return (old, herd, n.asks != nil, n.works != nil)
+    }
+    let souls = now.souls
+    await MainActor.run {
+      store?.take(n)
+      if board.souls != souls { board.souls = souls }
+      if let a = n.accounts, board.accounts != a { board.accounts = a }
+    }
+    if n.faces != nil || n.pictures != nil { await show(); Task { await fetchPictures() } }
+    if n.isAll == true { return [WireEvent(type: "hello")] }
+    var out = now.news(since: old)
+    if worked, !out.contains(where: { $0.type == "agents.changed" }) { out.append(WireEvent(type: "agents.changed")) }
+    if asked { out.append(WireEvent(type: "approvals.changed")) }
+    return out
+  }
+
+  // ── pictures ──
+  private func file(_ soul: String, _ tag: String) -> URL { folder.appending(path: "\(People.sum(soul))-\(tag.filter { $0.isLetter || $0.isNumber || "._-".contains($0) })") }
+  private func show() async {
+    let all = lock.withLock { faces.map { k, f in (k, f, pictures[k].map { file(k, $0) }) } }
+    let now = Dictionary(uniqueKeysWithValues: all.map { k, f, u in (k, Face(emoji: f.emoji, color: f.color, image: u.flatMap { FileManager.default.fileExists(atPath: $0.path) ? $0 : nil })) })
+    await MainActor.run { if board.faces != now { board.faces = now } }
+  }
+  private func fetchPictures() async {
+    try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    let missing = lock.withLock { pictures.map { ($0.key, file($0.key, $0.value)) } }.filter { !FileManager.default.fileExists(atPath: $0.1.path) }
+    guard !missing.isEmpty else { return }
+    await withTaskGroup(of: Void.self) { g in
+      for (soul, to) in missing { g.addTask { [line] in if let d = try? await line.fetch("/one/face?id=\(line.esc(soul))") { try? d.write(to: to, options: .atomic) } } }
+    }
+    await show()
+  }
+
+  // ── what the store asks ──
+  private func body(_ s: String) -> Body? { lock.withLock { herd.all[s] } }
+  public func sessions() async throws -> [WireSession] { lock.withLock { herd }.sessions }
+  public func states() async throws -> [WireSessionState] { lock.withLock { herd.states(since: works.compactMapValues(\.since)) } }
+  public func agents() async throws -> [WireAgent] { lock.withLock { herd }.agents }
+  public func approvals() async throws -> [WireApproval] { lock.withLock { asks } }
+  public func writer(_ s: String) async throws -> WireWriter? { lock.withLock { herd }.writer(s) }
+  public func session(of b: Body) -> [Body] { lock.withLock { herd }.session(of: b) }
+  public func canRest(_ s: String) -> Bool { lock.withLock { rest.contains(s) } }
+
+  public func transcript(_ s: String, etag: String?) async throws -> (messages: [WireMessage], etag: String?)? {
+    let (bytes, had) = lock.withLock { (wants[s] ?? Reach.usual, talks.first { $0.id == s }) }, kept = had?.bytes == bytes ? had : nil
+    // the newest line that has a name: what came after it is what is missing here
+    let last = kept?.messages.last { $0.uuid != nil }?.uuid
+    var ask = "/one/talk?id=\(line.esc(s))&bytes=\(bytes)"
+    if let e = kept?.etag { ask += "&had=\(line.esc(e))" }
+    if let last { ask += "&after=\(line.esc(last))" }
+    let got: DoorTalk = try await line.get(ask, wait: 50)
+    var now = kept ?? Talk(id: s, bytes: bytes, messages: [])
+    if got.same != true {
+      if let from = got.from, let i = now.messages.lastIndex(where: { $0.uuid == from }) { now.messages.removeSubrange((i + 1)...) } else { now.messages = [] }
+      now.messages += got.messages ?? []
+      now.etag = got.etag
+    }
+    lock.withLock { talks.removeAll { $0.id == s }; talks.append(now); if talks.count > 5 { talks.removeFirst() } }
+    return now.etag != nil && now.etag == etag ? nil : (now.messages, now.etag)
+  }
+  @discardableResult public func readsMore(_ s: String) -> Bool {
+    guard let b = body(s), let n = Reach.more(than: lock.withLock { wants[s] }, of: b) else { return false }
+    lock.withLock { wants[s] = n }
+    return true
+  }
+  private struct Text: Decodable { var text: String }
+  public func screen(_ s: String) async throws -> String { (try await line.get("/one/screen?id=\(line.esc(s))", wait: 15) as Text).text }
+  public func menu(_ s: String) async throws -> WireMenu? {
+    guard body(s)?.status == "blocked" else { return nil }
+    return (try await line.get("/one/menu?id=\(line.esc(s))", wait: 15) as WireAskAnswer).ask
+  }
+  public func peeks(_ sessions: [String]) -> Bool { Task { try? await line.post("/one/peek", DoorIDs(ids: sessions)) }; return true }
+
+  // ── what the person does ──
+  public func type(_ text: String, into s: String) async throws { try await line.post("/one/say", DoorWords(id: s, text: text), wait: 40) }
+  public func choose(_ s: String, option: Int?, text: String?, cancel: Bool) async throws { try await line.post("/one/choose", DoorChoice(id: s, option: option, text: text, cancel: cancel), wait: 28) }
+  public func approve(_ id: String, allow: Bool, always: Bool, reason: String?) async throws {
+    try await line.post("/one/allow", DoorVerdict(id: id, allow: allow, always: always, reason: reason), wait: 20)
+    lock.withLock { asks.removeAll { $0.id == id } }
+  }
+  public func interrupt(_ s: String) async throws { try await line.post("/one/esc", DoorWords(id: s), wait: 20) }
+  public func wake(_ s: String) async throws { try await line.post("/one/wake", DoorWords(id: s), wait: 60) }
+  public func sleep(_ s: String) async throws { try await line.post("/one/sleep", DoorWords(id: s), wait: 60) }
+  public func stop(turn: String, session: String?) async throws { try await line.post("/one/stop", DoorStop(turn: turn, id: session)) }
+  public func turn(_ r: TurnRequest) -> AsyncThrowingStream<WireTurnEvent, Error> { line.lines("/one/turn", r) }
+}

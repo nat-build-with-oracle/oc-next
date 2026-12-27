@@ -100,7 +100,7 @@ public final class HTTPPurr: PurrAPI, @unchecked Sendable {
     Task { try? await Task.sleep(for: .seconds(2)); old.0.invalidateAndCancel(); old.1.invalidateAndCancel() }
   }
 
-  private func request(_ method: String, _ path: String, _ body: Data? = nil, type: String = "application/json") -> URLRequest {
+  func request(_ method: String, _ path: String, _ body: Data? = nil, type: String = "application/json") -> URLRequest {
     var r = URLRequest(url: URL(string: path, relativeTo: base)!)
     r.httpMethod = method
     r.cachePolicy = .reloadIgnoringLocalCacheData
@@ -108,10 +108,10 @@ public final class HTTPPurr: PurrAPI, @unchecked Sendable {
     if let body { r.httpBody = body; r.setValue(type, forHTTPHeaderField: "Content-Type") }
     return r
   }
-  private static func refusal(_ status: Int, _ data: Data) -> PurrError {
+  static func refusal(_ status: Int, _ data: Data) -> PurrError {
     let e = try? JSONDecoder().decode(WireError.self, from: data)
     if status == 401 { return PurrError(status: 401, message: PurrError.unpaired) }
-    return PurrError(status: status, message: e?.error ?? "purrbot HTTP \(status)", writer: e?.writer?.by)
+    return PurrError(status: e?.status ?? status, message: e?.error ?? "purrbot HTTP \(status)", writer: e?.writer?.by)
   }
   private func send(_ r: URLRequest) async throws -> (Data, HTTPURLResponse) {
     do {
@@ -121,15 +121,16 @@ public final class HTTPPurr: PurrAPI, @unchecked Sendable {
       return (d, h)
     } catch let e as PurrError { throw e } catch { throw PurrError.noConnection }
   }
-  private func get<T: Decodable>(_ path: String, wait: Double = 30) async throws -> T { var r = request("GET", path); r.timeoutInterval = wait; return try JSONDecoder().decode(T.self, from: await send(r).0) }
-  private struct Empty: Encodable {}
+  func fetch(_ path: String) async throws -> Data { try await send(request("GET", path)).0 }
+  func get<T: Decodable>(_ path: String, wait: Double = 30) async throws -> T { var r = request("GET", path); r.timeoutInterval = wait; return try JSONDecoder().decode(T.self, from: await send(r).0) }
+  struct Empty: Encodable {}
   /// wait: a yes or a no is given from the lock screen too, and there iOS gives about half a minute for all of it
-  @discardableResult private func post<B: Encodable>(_ path: String, _ body: B, method: String = "POST", wait: Double = 30) async throws -> Data {
+  @discardableResult func post<B: Encodable>(_ path: String, _ body: B, method: String = "POST", wait: Double = 30) async throws -> Data {
     var r = try request(method, path, JSONEncoder().encode(body))
     r.timeoutInterval = wait
     return try await send(r).0
   }
-  private func esc(_ s: String) -> String { s.addingPercentEncoding(withAllowedCharacters: .alphanumerics.union(.init(charactersIn: "-_.~"))) ?? s }
+  func esc(_ s: String) -> String { s.addingPercentEncoding(withAllowedCharacters: .alphanumerics.union(.init(charactersIn: "-_.~"))) ?? s }
 
   public func sessions() async throws -> [WireSession] { try await get("/api/sessions?limit=500") }
   public func transcript(_ session: String, etag: String?) async throws -> (messages: [WireMessage], etag: String?)? {
@@ -145,11 +146,15 @@ public final class HTTPPurr: PurrAPI, @unchecked Sendable {
   public func approvals() async throws -> [WireApproval] { try await get("/api/approvals") }
   public func menu(_ s: String) async throws -> WireMenu? { (try await get("/api/sessions/\(esc(s))/ask", wait: 10) as WireAskAnswer).ask }
   public func writer(_ s: String) async throws -> WireWriter? { (try await get("/api/sessions/\(esc(s))/writer") as WireWriterAnswer).writer }
-  public func turn(_ t: TurnRequest) -> AsyncThrowingStream<WireTurnEvent, Error> {
-    AsyncThrowingStream { c in
+  public func turn(_ t: TurnRequest) -> AsyncThrowingStream<WireTurnEvent, Error> { lines("/api/turn", t) }
+  /// an answer that comes line by line, each one a JSON value. silence: so many seconds without a line, and the connection counts as dead
+  func lines<B: Encodable, T: Decodable & Sendable>(_ path: String, _ body: B, silence: Double? = nil) -> AsyncThrowingStream<T, Error> {
+    let body = try? JSONEncoder().encode(body)
+    return AsyncThrowingStream { c in
       let task = Task {
         do {
-          let r = request("POST", "/api/turn", try JSONEncoder().encode(t))
+          var r = request("POST", path, body)
+          if let silence { r.timeoutInterval = silence }
           let (bytes, resp) = try await long.bytes(for: r)
           let status = (resp as? HTTPURLResponse)?.statusCode ?? 0
           guard status == 200 else {
@@ -158,7 +163,7 @@ public final class HTTPPurr: PurrAPI, @unchecked Sendable {
             throw Self.refusal(status, d)
           }
           for try await line in bytes.lines {
-            if let e = try? JSONDecoder().decode(WireTurnEvent.self, from: Data(line.utf8)) { c.yield(e) }
+            if let e = try? JSONDecoder().decode(T.self, from: Data(line.utf8)) { c.yield(e) }
           }
           c.finish()
         } catch let e as PurrError { c.finish(throwing: e) } catch { c.finish(throwing: PurrError.noConnection) }

@@ -105,6 +105,11 @@ extension Stage {
     case "palette": nav.palette = true
     case "search": nav.words = v
     case "team": nav.team = v.isEmpty ? nil : v
+    // Oracle One: the list as a tree, with side jobs; how wide the next message goes (as many times as ⌘J, or ⌘L); a page about an oracle
+    case "tree": if v.isEmpty || v == "on" || v == "off" { nav.asTree = v != "off" } else { return false }
+    case "sidejobs": nav.showsJobs = v != "off"
+    case "wide": if nav.wide == nil { print("STAGE no text field for several") }; for k in v { nav.wide?(k == "l") }
+    case "about": nav.about = v; nav.page = .places
     case "find": nav.find = v
     case "steps": nav.openSteps = Set(nav.conversation?.messages.map(\.id) ?? [])
     case "fold": nav.fold(v)

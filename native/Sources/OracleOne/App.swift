@@ -4,7 +4,12 @@ import SwiftUI
 
 @main struct OracleOneApp: App {
   @NSApplicationDelegateAdaptor(KitDelegate.self) private var delegate
-  init() { thinScrollers(); Boot.begin("one", places: true) }
+  init() {
+    thinScrollers()
+    Boot.begin("one", places: true)
+    // up to 26.12.27-alpha.2030 it lay in the app's settings
+    if !Boot.shared.isStage, let old = UserDefaults.standard.dictionary(forKey: "talked") as? [String: Double] { Boot.shared.store.files.talk(old); UserDefaults.standard.removeObject(forKey: "talked") }
+  }
   /// Scrollers that lie over the content, also with a mouse: grey bars in every list, code box and table take 17 points and
   /// look foreign here. Said once for this run of the app, before the first window asks; nothing is saved.
   private func thinScrollers() {

@@ -4,7 +4,7 @@ import SwiftUI
 
 /// what the views ask about oracles and the places they live in
 @MainActor enum Here {
-  static var reach: Reach { Boot.shared.reach! }
+  static var reach: any Reaching { Boot.shared.reach! }
   static var board: ReachBoard { reach.board }
   /// the account one sits at. The same name on another computer is the same person; only other names are told
   static var me: String { board.accounts.first { $0.account.isHere }?.user ?? "" }
@@ -66,33 +66,22 @@ import SwiftUI
     (soul, body, id) = (s, b, b.chat)
     chat = nav.store.chat(b.chat)
     pinned = nav.store.files.state.pinned.contains(Talked.key(b))
-    talked = Talked.shared.time(b, chat, in: s)
+    talked = Talked.time(b, chat, in: s)
   }
 }
 
-/// When the person last wrote in a chat, or opened one that was not in the list of recent ones. Kept by place and not by session: after a
-/// /clear another session goes on in the same pane, and to the person that is the same chat
-@MainActor @Observable final class Talked {
-  static let shared = Talked()
-  private var at: [String: Double]
-  @ObservationIgnored private let keeps: Bool
-  private init() {
-    keeps = !Boot.shared.isStage && !Boot.shared.store.isDemo
-    at = keeps ? UserDefaults.standard.dictionary(forKey: "talked") as? [String: Double] ?? [:] : [:]
-  }
+/// When the person last wrote in a chat, or opened one that was not in the list of recent ones (Files.talked). An iPad and the Mac it belongs
+/// to know the same
+@MainActor enum Talked {
+  private static var files: Files { Boot.shared.store.files }
   static func key(_ b: OracleCore.Body) -> String { "\(b.soul)@\(b.place)" + (b.worktree.map { "#\($0)" } ?? "") }
-  func time(_ b: OracleCore.Body, _ c: Chat?, in s: Soul) -> Double {
-    let said = (c?.direct?.timeIntervalSince1970 ?? 0) * 1000, key = Self.key(b)
+  static func time(_ b: OracleCore.Body, _ c: Chat?, in s: Soul) -> Double {
+    let said = (c?.direct?.timeIntervalSince1970 ?? 0) * 1000, key = key(b)
     // of two panes in one place the memory belongs to the one that was written in
     guard said == 0 || !s.bodies.contains(where: { $0.id != b.id && Self.key($0) == key }) else { return said }
-    return max(said, at[key] ?? 0)
+    return max(said, files.talked[key] ?? 0)
   }
-  func touch(_ b: OracleCore.Body, _ when: Date = .now) {
-    at[Self.key(b)] = when.timeIntervalSince1970 * 1000
-    // what lies months back is of no use here
-    if at.count > 300 { let old = at.values.sorted()[at.count - 300]; at = at.filter { $0.value >= old } }
-    if keeps { UserDefaults.standard.set(at, forKey: "talked") }
-  }
+  static func touch(_ b: OracleCore.Body) { files.talk([key(b): Date.now.timeIntervalSince1970 * 1000]) }
 }
 
 /// the whole list: what waits, whom one talked with last, and everybody by name
@@ -133,7 +122,7 @@ import SwiftUI
   func ids(_ nav: Nav) -> [ChatID] {
     if let found { return found.map(\.id) }
     let top = (needs + (nav.asTree ? [] : recent)).map(\.id), there = Set(top)
-    let rest = nav.asTree ? OracleTree.order(all, nav).flatMap { Spot.all($0, nav, on: nav.team).flatMap { nav.showsJobs ? $0.rows : [$0.front].compactMap { $0 } }.map(\.id) } : all.filter { $0.bodies.count == 1 }.map { $0.bodies[0].chat }
+    let rest = nav.asTree ? Spot.order(all, nav).flatMap { Spot.all($0, nav, on: nav.team).flatMap { nav.showsJobs ? $0.rows : [$0.front].compactMap { $0 } }.map(\.id) } : all.filter { $0.bodies.count == 1 }.map { $0.bodies[0].chat }
     return top + rest.filter { !there.contains($0) }
   }
 }
