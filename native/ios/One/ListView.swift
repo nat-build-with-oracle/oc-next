@@ -55,7 +55,8 @@ struct ListView: View {
       ListFoot()
     } else if nav.store.isListed {
       Nothing("circle.hexagongrid", nav.team.map { L("ไม่มีใครอยู่ที่ \($0)", "Nobody is at \($0)") } ?? L("ยังไม่มี oracle", "No oracles yet"), L("oracle ที่เปิดอยู่ใน herdr จะขึ้นที่นี่เอง", "Oracles that are open in herdr show up here by themselves")).padding(.top, 40)
-    } else { ListWaits() }
+    // (without a line the card on top says why nobody is here: nothing is on its way)
+    } else if !nav.store.isOff { ListWaits() }
   }
   @ViewBuilder private func part(_ title: String, _ rows: [ChatRow], _ ink: Color) -> some View {
     if !rows.isEmpty {
