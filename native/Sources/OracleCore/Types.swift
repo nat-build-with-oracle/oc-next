@@ -18,8 +18,8 @@ public struct Face: Hashable, Codable, Sendable {
 }
 
 /// what a running turn does at this moment
-public struct Doing: Equatable, Sendable {
-  public enum Kind: String, Sendable { case think, write, tool }
+public struct Doing: Codable, Equatable, Sendable {
+  public enum Kind: String, Codable, Sendable { case think, write, tool }
   public var kind: Kind
   /// the tool's name (Bash, Read, Edit, mcp__x__y)
   public var tool: String?

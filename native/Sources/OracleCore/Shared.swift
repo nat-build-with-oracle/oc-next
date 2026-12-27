@@ -47,7 +47,7 @@ public struct SharedState: Codable, Equatable, Sendable {
 }
 
 /// what a list needs of a transcript, kept so a start does not read them all again. ids: the newest answers, oldest first
-public struct SavedLast: Codable, Sendable {
+public struct SavedLast: Codable, Equatable, Sendable {
   public var modified: Double
   public var last: LastLine
   public var ids: [String]?
@@ -82,6 +82,12 @@ struct LocalState: Codable { var said: [String: [String]]?; var queue: [ChatID: 
   /// chat -> the address its icon came from
   @ObservationIgnored private lazy var icons: [ChatID: String] = read("icons.json") ?? [:]
   public private(set) var state = SharedState()
+  /// Oracle One: when the person last wrote in a place or opened it, ms. By place and not by session: after a /clear another session goes on
+  /// in the same pane, and to the person that is the same chat
+  public private(set) var talked: [String: Double] = [:]
+  /// something was changed here, not read from the disk (FarReach tells the Mac)
+  @ObservationIgnored var onChange: ((_ old: SharedState, _ new: SharedState) -> Void)?
+  @ObservationIgnored var onTalk: (([String: Double]) -> Void)?
 
   public init(app: String, folder: URL? = nil, old: URL? = nil) {
     let env = ProcessInfo.processInfo.environment
@@ -98,6 +104,7 @@ struct LocalState: Codable { var said: [String: [String]]?; var queue: [ChatID: 
     self.old = old ?? (folder == nil ? env["OC_NEXT_CONTACTS"].map { URL(fileURLWithPath: $0) } ?? list : nil)
     try? FileManager.default.createDirectory(at: self.folder, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
     reload()
+    talked = read("talked.json") ?? [:]
   }
 
   private func read<T: Decodable>(_ name: String, in dir: URL? = nil) -> T? {
@@ -133,9 +140,22 @@ struct LocalState: Codable { var said: [String: [String]]?; var queue: [ChatID: 
     change(&next)
     // nobody is told of a change that is none: a read chat is marked as read every few seconds
     guard next != state else { return }
+    let old = state
     state = next
     write(next, "state.json")
     seen = stamp
+    onChange?(old, next)
+  }
+  /// the later time counts. told: it comes from the other side, which knows it already
+  public func talk(_ now: [String: Double], told: Bool = false) {
+    let new = now.filter { $0.value > talked[$0.key] ?? 0 }
+    guard !new.isEmpty else { return }
+    var all = talked.merging(new) { $1 }
+    // what lies months back is of no use here
+    if all.count > 300 { let old = all.values.sorted()[all.count - 300]; all = all.filter { $0.value >= old } }
+    talked = all
+    write(all, "talked.json")
+    if !told { onTalk?(new) }
   }
 
   func local() -> LocalState { read("local-\(app).json") ?? LocalState() }

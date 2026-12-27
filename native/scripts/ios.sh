@@ -1,6 +1,6 @@
 #!/bin/bash
 # The iPhone and iPad apps, from the command line (ios/OracleChat.xcodeproj does the same in Xcode):
-#   scripts/ios.sh build [maus grok open]            for the simulator, each into its own .build-ios/LOOK, side by side
+#   scripts/ios.sh build [maus grok open one]            for the simulator, each into its own .build-ios/LOOK, side by side
 #   scripts/ios.sh run LOOK DEVICE [ARGUMENTS]       install and open; e.g. run maus "iPhone 18 Pro" --demo
 #   scripts/ios.sh shot LOOK DEVICE OUT.png SCENE [ARGUMENTS]   a picture of a scene on made-up data (Scenes.swift)
 #        --do "…" adds steps, and shot=FILE among them takes more pictures in the same run
@@ -50,7 +50,7 @@ take() {
 hung() {
   ps -axo pid=,etime=,time=,command= | awk -v device="/Devices/$id/data/" '
     function seconds(t,  p, n, i, s) { n = split(t, p, /[-:]/); s = 0; for (i = 1; i <= n; i++) s = s * (n == 4 && i == 2 ? 24 : 60) + p[i]; return s }
-    index($0, device) && /\/Oracle(Maus|Grok|Open)\.app\// && seconds($2) > 30 && seconds($3) > seconds($2) * 0.8 { print $1 }'
+    index($0, device) && /\/Oracle(Maus|Grok|Open|One)\.app\// && seconds($2) > 30 && seconds($3) > seconds($2) * 0.8 { print $1 }'
 }
 # installed again only when the one on the device is not the one built last (another checkout may have put its own there)
 install() {
@@ -89,7 +89,7 @@ now() { echo "$2" > "$held/$id.$1"; }
 pose() { # degrees, side
   if [ "$kind" = duo ]; then
     is fold "$1" && is side "$2" && return 0
-    local l any=""; for l in maus grok open; do [ -d "$(app $l)" ] && any=$l; done
+    local l any=""; for l in maus grok open one; do [ -d "$(app $l)" ] && any=$l; done
     walk "${any:?build an app first}" Walk/Fold "TEST_RUNNER_DEGREES=$1" "TEST_RUNNER_SIDE=$2" || { grep -hE 'error|failed' "$data/$any-$id-walk.log" | head -5 >&2; echo "it does not fold" >&2; exit 1; }
     now fold "$1"; now side "$2"
   else is side "$2" || { xcrun devicectl device orientation set --device "$id" "$2" > /dev/null 2>&1 && now side "$2"; }; fi
@@ -106,7 +106,7 @@ picture() { # an iPhone Duo has two screens and the dark one gives a black pictu
 }
 case "$what" in
   build)
-    [ $# -gt 0 ] || set -- maus grok open
+    [ $# -gt 0 ] || set -- maus grok open one
     all=(); for l in "$@"; do make "$l" "Oracle$(title "$l")" build & all+=($!); done
     bad=0; for p in "${all[@]}"; do wait "$p" || bad=1; done; exit $bad ;;
   tests)

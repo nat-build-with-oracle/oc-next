@@ -15,7 +15,7 @@ public struct Account: Codable, Hashable, Sendable, Identifiable {
 }
 
 /// one session of an oracle, where it runs
-public struct Body: Identifiable, Equatable, Sendable {
+public struct Body: Codable, Identifiable, Equatable, Sendable {
   /// the session as the store knows it. The same conversation open in a second place has its place behind it: "<session>@<place>"
   public var id: String
   /// Claude Code's own id of the conversation
@@ -83,8 +83,8 @@ public struct Soul: Identifiable, Equatable, Sendable {
 }
 
 /// how one account answered the last time it was asked
-public struct AccountState: Identifiable, Equatable, Sendable {
-  public enum Answer: Equatable, Sendable { case asking, ok, failed(String) }
+public struct AccountState: Codable, Identifiable, Equatable, Sendable {
+  public enum Answer: Codable, Equatable, Sendable { case asking, ok, failed(String) }
   public var account: Account
   public var user: String
   public var host: String

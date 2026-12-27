@@ -30,6 +30,8 @@ import UIKit
     Self.showsOwn = whole
     if whole, let t = took, t.timeIntervalSinceNow > -3 { took = nil; Task { @MainActor in self.drop() } }
   }
+  /// what Return does on a real keyboard (for a picture that has none)
+  func pressReturn() { (view as? PasteTextView)?.owner?.parent.keys.send() }
   /// the on-screen keyboard goes away
   public func drop() { wanted = nil; view?.resignFirstResponder() }
   func settle() {

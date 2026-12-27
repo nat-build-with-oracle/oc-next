@@ -54,6 +54,8 @@ import Observation
   @ObservationIgnored let hasOwnList: Bool
   /// the list is made of sessions (Reach): their last lines are read too
   @ObservationIgnored public let readsRows: Bool
+  /// the last lines come with the lists (FarReach): no transcript is read for them
+  @ObservationIgnored let hearsLasts: Bool
   @ObservationIgnored var looks: [String: WireLook] = [:]
   @ObservationIgnored var looked: Set<String> = []
   @ObservationIgnored var sessions: [String: WireSession] = [:]
@@ -105,6 +107,8 @@ import Observation
   @ObservationIgnored var reading: Set<String> = []
   /// the last lines of all chats are being asked for, and somebody wanted that once more meanwhile
   @ObservationIgnored var readsLasts = false
+  /// they are written down in a moment (`take`)
+  @ObservationIgnored var keepsLasts = false
   @ObservationIgnored var readsAgain = false
   @ObservationIgnored private var loop: [Task<Void, Never>] = []
   @ObservationIgnored private var rebuilding = false
@@ -123,6 +127,7 @@ import Observation
   public init(api: PurrAPI, files: Files, demo: Bool = false, contacts: [WireContact]? = nil, readsRows: Bool = false) {
     self.api = api
     self.readsRows = readsRows
+    hearsLasts = api is FarReach
     self.files = files
     isDemo = demo
     let list = contacts ?? files.contacts()
@@ -146,6 +151,7 @@ import Observation
     // transcript tells which of them arrived (settle); the others stand there as not sent, for the person to decide
     for (id, q) in l.left ?? [:] { for x in q { conversation(id).after[x.id] = x.after }; conversation(id).pending = q.map { var m = Message(id: $0.id, author: .me, text: $0.text, at: $0.at); m.files = $0.files; m.delivery = .notSent; return m } }
     isMade = true
+    (api as? FarReach)?.fills(self)
     rebuild()
   }
 

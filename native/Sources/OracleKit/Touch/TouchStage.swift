@@ -7,7 +7,7 @@ import UIKit
 ///   --scene approval --look dark --lang en --do "wait=1;shot=/tmp/a.png"
 /// The steps are those of Scenes.swift. `shot=FILE` says "SHOT FILE" and waits until somebody outside has made the file:
 /// an app cannot take a picture of the whole screen. At the end it says "STAGE done" and stays open.
-///   column=list|chat (which one a phone shows)  key=on|off (the cursor into the text field, or out)
+///   column=list|chat (which one a phone shows)  key=on|off (the cursor into the text field, or out)  return
 ///   drop=FILE,FILE (as if dragged in from another app)  paste=FILE
 ///   mark=WORD (as a Japanese keyboard holds it before it is chosen)  field (what the text field shows)
 @MainActor enum Stage {
@@ -24,6 +24,7 @@ import UIKit
       switch name {
       case "column": boot.nav.isInChat = v != "list"
       case "key": if v == "off" { boot.nav.focus.drop() } else { boot.nav.focus.call() }
+      case "return": boot.nav.focus.pressReturn()
       case "drop", "paste":
         let all = v.split(separator: ",").compactMap { f in
           let p = NSItemProvider(contentsOf: URL(fileURLWithPath: String(f)))

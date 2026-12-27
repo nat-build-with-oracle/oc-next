@@ -63,6 +63,7 @@ extension OracleStore {
   }
   /// the last line of every chat whose session changed since it was read
   private func readLasts() {
+    if hearsLasts { return }
     guard !readsLasts else { readsAgain = true; return }
     let known = Set(chats.values.filter { $0.kind != .session || readsRows }.compactMap(\.session))
     let size = Dictionary(uniqueKeysWithValues: known.map { ($0, sessions[$0]?.fileSize ?? 0) })
@@ -223,7 +224,7 @@ extension OracleStore {
     // it goes on: the question on its screen may have been answered there
     if menus[s] != nil { want(.states) }
     if let c = conversations.values.first(where: { chats[$0.id]?.session == s }) { if running[c.id] == nil { Task { await sync(c.id) } }; return }
-    guard chats.values.contains(where: { $0.session == s && ($0.kind != .session || readsRows) }) else { return }
+    guard !hearsLasts, chats.values.contains(where: { $0.session == s && ($0.kind != .session || readsRows) }) else { return }
     // a chat nobody looks at: its last line, not more often than every 20 s, and seldom when it takes purrbot long to read
     let wait = max(0, max(20, 30 * (cost[s] ?? 0)) - Date.now.timeIntervalSince(lastRead[s] ?? .distantPast))
     guard reading.insert(s).inserted else { return }
@@ -231,6 +232,7 @@ extension OracleStore {
   }
   /// Somebody waits for the answers of these chats: their last lines are read as soon as they grow, not when their turn comes
   public func peek(_ ids: [ChatID]) {
+    if let r = api as? Reaching, r.peeks(ids.compactMap { chats[$0]?.session }) { return }
     for s in Set(ids.compactMap { chats[$0]?.session }) where sessions[s]?.lastModified != lasts[s]?.modified && reading.insert("peek:" + s).inserted {
       Task { await readLast(s); reading.remove("peek:" + s) }
     }
@@ -242,6 +244,28 @@ extension OracleStore {
     cost[s] = Date.now.timeIntervalSince(lastRead[s] ?? .now)
     let messages = await Task.detached(priority: .utility) { Transcript.messages(got.messages) }.value
     learn(s, messages, modified)
+  }
+  /// What the Mac knows of the chats (FarReach): their last lines, what they do, how far they were read
+  func take(_ n: DoorNews) {
+    if let l = n.lasts { lasts.merge(l) { $1 } }
+    // chats that are gone would else be kept for ever
+    if n.isAll == true, let there = n.bodies.map({ Set($0.map(\.id)) }) { lasts = lasts.filter { there.contains($0.key) } }
+    if n.lasts != nil { keepLastsSoon() }
+    if let w = n.works { doing = w.compactMapValues(\.doing) }
+    let marks = n.marks ?? [:], pins = n.pins
+    // what it told is not told back
+    let tells = files.onChange
+    files.onChange = nil
+    files.update { s in s.marks.merge(marks) { $1 }; if let pins { s.pinned = pins } }
+    files.onChange = tells
+    if let t = n.talked { files.talk(t, told: true) }
+    setNeedsRebuild()
+  }
+  /// they come as often as once a second, and all of them make a large file
+  private func keepLastsSoon() {
+    guard !keepsLasts else { return }
+    keepsLasts = true
+    Task { try? await Task.sleep(for: .seconds(8)); keepsLasts = false; files.save(lasts) }
   }
   /// what a transcript says for the list: the last line, and what a running session does
   func learn(_ s: String, _ messages: [Message], _ modified: Double) {

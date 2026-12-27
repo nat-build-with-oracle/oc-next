@@ -1,4 +1,4 @@
-# The three looks on iPhone, iPad and iPhone Duo
+# The looks on iPhone, iPad and iPhone Duo
 
 The same core and the same kit as on the Mac ([kit.md](kit.md): the store, conversations, `Nav`, `Say`, forms, palette), with
 a touch layer in `Sources/OracleKit/Touch`. A look is one folder: `ios/Maus`, `ios/Grok`, `ios/Open`. One app for all
@@ -7,6 +7,10 @@ needs nothing).
 
 purrbot stays on the computer. The app is another thin client: it is paired once with a code, then talks to purrbot over your
 own network. Nothing runs on the phone.
+
+The fourth, `ios/One`, talks to the Oracle One of a Mac and not to a purrbot ([design-one.md](design-one.md)): `Boot.begin("one", places: true)`, and
+`Boot.shared.reach` is every place at once. It shares the parts of a chat with `ios/Maus` and the lists behind it with `Sources/OracleOne`; both are
+named file by file in `ios/project.yml`, so a new one there needs a line and `xcodegen`.
 
 ## What the touch layer does, so that a look does not
 
@@ -21,7 +25,9 @@ own network. Nothing runs on the phone.
   side from 640 points on (an upright iPad, an open iPhone Duo), one column with the list first where it is narrow, and from
   1100 points the details as a third column. The chat keeps at least 320 points; with less than that left the system would lay the
   list over it. `nav.isSplit` says whether both stand there: only then is the open chat marked in
-  the list. The chat (`main`) brings its own toolbar and title.
+  the list. The chat (`main`) brings its own toolbar and title. The third column is the system's inspector. A look that opens the details
+  by itself at the start must not use it: iPadOS 26 then lays them over the chat. `besideWidth: nil` leaves it out, and the look puts a column of
+  its own beside the shell and says `nav.panelIsLayer` itself (`ios/One/Root.swift`).
 - `.layers(nav) { layer in … }` on the root, once: whatever lies over the chat is ONE sheet whose content changes:
   `.form(Sheet)` (new group, new task, rename, look), `.palette`, `.page(.tasks/.new/.settings)`, `.panel(.details/.needs)`.
   Open them the same way as on the Mac (`nav.page = .tasks`, `nav.toggle(.details)`, `nav.sheet = .rename(id)`,

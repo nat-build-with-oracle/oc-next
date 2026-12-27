@@ -19,8 +19,11 @@ public struct ConnectStyle {
   public var second: Color
   /// the picture above the name: the look's own mark
   public var mark: AnyView
-  public init(name: String, about: String, tint: Color, onTint: Color = .white, ground: Color, card: Color, text: Color = .primary, second: Color = .secondary, @ViewBuilder mark: () -> some View) {
+  /// what to do on the computer first, one after the other
+  public var steps: [String]
+  @MainActor public init(name: String, about: String, tint: Color, onTint: Color = .white, ground: Color, card: Color, text: Color = .primary, second: Color = .secondary, steps: [String]? = nil, @ViewBuilder mark: () -> some View) {
     self.name = name; self.about = about; self.tint = tint; self.onTint = onTint; self.ground = ground; self.card = card; self.text = text; self.second = second; self.mark = AnyView(mark())
+    self.steps = steps ?? [L("เปิด purrbot บนคอมที่ oracle ของคุณทำงานอยู่", "Start purrbot on the computer your oracles work on"), L("เปิด Tailscale ทั้งสองเครื่อง บัญชีเดียวกัน", "Turn Tailscale on, here and there, with one account"), L("สั่ง purrbot pair บนคอม จะได้ QR และลิงก์", "Run purrbot pair on the computer: it shows a code and a link")]
   }
 }
 
@@ -51,7 +54,7 @@ struct ConnectView: View {
               .frame(maxWidth: .infinity, alignment: .leading).padding(14).background(style.card, in: .rect(cornerRadius: 16, style: .continuous)).accessibilityElement(children: .combine)
           }
           #if targetEnvironment(simulator)
-          quiet(L("ใช้ purrbot บนเครื่อง Mac นี้", "Use the purrbot on this Mac")) { link.connect("http://127.0.0.1:4747") }
+          if !Boot.shared.places { quiet(L("ใช้ purrbot บนเครื่อง Mac นี้", "Use the purrbot on this Mac")) { link.connect("http://127.0.0.1:4747") } }
           #endif
         }
         how
@@ -67,7 +70,7 @@ struct ConnectView: View {
     HStack(spacing: 8) {
       TextField("", text: $link.words, prompt: Text(L("วางลิงก์ หรือพิมพ์ชื่อเครื่อง", "Paste the link, or type the address")).foregroundStyle(style.second))
         .font(.body).foregroundStyle(style.text).focused($typing).textInputAutocapitalization(.never).autocorrectionDisabled().keyboardType(.URL).textContentType(.URL).submitLabel(.go)
-        .onSubmit { link.connect() }.mark(.address).accessibilityLabel(L("ที่อยู่ของ purrbot", "Address of purrbot"))
+        .onSubmit { link.connect() }.mark(.address).accessibilityLabel(L("ที่อยู่ของคอม", "Address of the computer"))
       if link.isBusy { ProgressView().frame(width: 44, height: 44) }
       else if link.words.isEmpty { PasteButton(payloadType: String.self) { s in if let one = s.first { Task { @MainActor in link.connect(one) } } }.labelStyle(.iconOnly).buttonBorderShape(.capsule).tint(style.tint) }
       else {
@@ -79,9 +82,7 @@ struct ConnectView: View {
   }
   private var how: some View {
     VStack(alignment: .leading, spacing: 12) {
-      step(1, L("เปิด purrbot บนคอมที่ oracle ของคุณทำงานอยู่", "Start purrbot on the computer your oracles work on"))
-      step(2, L("เปิด Tailscale ทั้งสองเครื่อง บัญชีเดียวกัน", "Turn Tailscale on, here and there, with one account"))
-      step(3, L("สั่ง purrbot pair บนคอม จะได้ QR และลิงก์", "Run purrbot pair on the computer: it shows a code and a link"))
+      ForEach(Array(style.steps.enumerated()), id: \.offset) { i, s in step(i + 1, s) }
     }
     .frame(maxWidth: .infinity, alignment: .leading).padding(18).background(style.card, in: .rect(cornerRadius: 22, style: .continuous))
   }

@@ -8,6 +8,8 @@ import UserNotifications
   static let kinds: UNAuthorizationOptions = [.alert, .sound, .badge]
   private weak var store: OracleStore?
   var open: (ChatID) -> Void = { _ in }
+  /// Oracle One: where a chat is says more than what its terminal is called
+  public var place: (ChatID) -> String? = { _ in nil }
   /// a bare program (not an .app) may not talk to the notification centre: it would crash
   private var works: Bool { Bundle.main.bundleIdentifier != nil && Bundle.main.bundlePath.hasSuffix(".app") }
 
@@ -86,7 +88,7 @@ import UserNotifications
   private struct Told: Sendable { var id: String, title: String, body: String, chat: ChatID, category: String, ask = "", isSeen = false }
   private func post(_ id: String, _ chat: Chat, _ body: String, category: String, ask: String = "", again: Bool = false) {
     guard isMyTurn else { return }
-    let speaker = who(chat), talk = Say.name(chat)
+    let speaker = who(chat), talk = place(chat.id) ?? Say.name(chat)
     var t = Told(id: id, title: speaker == talk ? talk : "\(speaker) · \(talk)", body: body, chat: chat.id, category: category, ask: ask)
     #if os(iOS)
     // No banner over the very thing it speaks of: the list has what waits on top, and an answer in its row. The sound does, and

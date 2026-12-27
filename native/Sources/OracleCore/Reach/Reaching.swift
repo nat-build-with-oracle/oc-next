@@ -1,0 +1,75 @@
+import Foundation
+
+/// Every place at once, as the store and the views ask for it. `Reach` goes to each of them itself, with ssh. `FarReach` asks the Oracle One of a
+/// Mac: an iPad has no ssh, and should not have its keys
+public protocol Reaching: PurrAPI {
+  /// what the views read
+  var board: ReachBoard { get }
+  /// what the pane of this body shows right now
+  func screen(_ s: String) async throws -> String
+  /// Esc in its pane: what a person at that terminal would press
+  func interrupt(_ s: String) async throws
+  /// a purrbot there can put this body to sleep, or wake it
+  func canRest(_ s: String) -> Bool
+  /// read more of this transcript from now on: false when that is all there is, or as much as one can hold
+  @discardableResult func readsMore(_ s: String) -> Bool
+  /// everybody in the herdr session of this body, on every computer that has a session of this name
+  func session(of b: Body) -> [Body]
+  /// somebody waits for the answers of these: read them as soon as they grow. true: that is done elsewhere, the store has nothing to do
+  func peeks(_ sessions: [String]) -> Bool
+}
+
+// one purrbot has these; many places together do not (yet)
+extension Reaching {
+  private var none: PurrError { PurrError(status: 501, message: "not here") }
+  public func rename(_ s: String, to title: String) async throws { throw none }
+  public func health(_ s: String) async throws -> WireHealth { throw none }
+  public func status(_ s: String) async throws -> WireStatus { throw none }
+  public func models() async throws -> [WireModel] { [] }
+  public func teams() async throws -> [WireTeamRow] { [] }
+  public func team(_ id: String) async throws -> WireTeam { throw none }
+  public func rooms() async throws -> [WireRoom] { [] }
+  public func room(_ id: String) async throws -> WireRoom { throw none }
+  public func newRoom(team: String, members: [String], name: String) async throws -> WireRoom { throw none }
+  public func post(_ text: String, room: String) async throws { throw none }
+  public func tasks() async throws -> [WireTask] { [] }
+  public func newTask(team: String, bot: String, title: String, detail: String, run: Bool) async throws -> WireTask { throw none }
+  public func runTask(_ id: String) async throws { throw none }
+  public func upload(_ file: URL, name: String, mediaType: String) async throws -> WireUpload { throw none }
+  public func picture(_ path: String) async throws -> Data { throw none }
+  public func looks(_ folders: [String]) async throws -> [String: WireLook] { [:] }
+  public func icon(_ address: String) async throws -> Data { throw none }
+  public func peeks(_ sessions: [String]) -> Bool { false }
+}
+
+/// all bodies at one moment, and what the store wants to know of them
+struct Herd: Sendable {
+  var all: [String: Body] = [:]
+  /// what the oracles are called, by their id
+  var names: [String: String] = [:]
+  /// herdr sessions that belong together under different names
+  var kin: [Reading.Also] = []
+
+  var souls: [Soul] { Soul.all(Array(all.values), names: names) }
+  // (the size is left out: a transcript is read from its end here, however long it is)
+  var sessions: [WireSession] { all.values.map { b in WireSession(sessionId: b.id, summary: b.title, cwd: b.cwd, lastModified: b.changed, fileSize: min(b.size, 1_000_000)) } }
+  private var panes: [Body] { all.values.filter { !$0.pane.isEmpty } }
+  func states(since: [String: Double] = [:]) -> [WireSessionState] {
+    panes.map { WireSessionState(session: $0.id, state: $0.state, title: $0.title, bot: names[$0.soul] ?? OracleStore.title(($0.soul as NSString).lastPathComponent), cwd: $0.cwd, pane: $0.pane, hsession: $0.place, since: since[$0.id]) }
+  }
+  var agents: [WireAgent] { panes.map { WireAgent(sessionId: $0.id, pane: $0.pane, hsession: $0.place, status: $0.status, title: $0.title, cwd: $0.cwd) } }
+  func writer(_ s: String) -> WireWriter? { all[s].flatMap { $0.pane.isEmpty ? nil : WireWriter(by: "herdr", pane: $0.pane, hsession: $0.place) } }
+  func session(of b: Body) -> [Body] {
+    let kin = kin.filter { $0.session == b.hsession }
+    return panes.filter { x in x.hsession == b.hsession || kin.contains { $0.target == x.account.target && $0.far == x.hsession && x.cwd.contains($0.folder) } }
+  }
+  /// what a listener has to hear when `old` became this
+  func news(since old: Herd) -> [WireEvent] {
+    var out: [WireEvent] = []
+    if old.all.mapValues(\.key) != all.mapValues(\.key) { out.append(WireEvent(type: "agents.changed")) }
+    let grown = all.values.filter { $0.changed > 0 && ($0.changed != old.all[$0.id]?.changed || $0.size != old.all[$0.id]?.size) }.map(\.id)
+    if !grown.isEmpty { out.append(WireEvent(type: "sessions.changed", ids: grown)) }
+    return out
+  }
+}
+private extension Body { var key: String { "\(status) \(place) \(pane) \(title) \(cwd)" } }

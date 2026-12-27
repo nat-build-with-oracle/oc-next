@@ -35,7 +35,7 @@ struct CardsShell<Content: View>: View {
           .buttonStyle(.plain).hand().help(L("เปิดแชท \(Here.name(chat))", "Open \(Here.name(chat))"))
       } else { head }
       content
-      if case .offline = nav.store.connection { Txt(L("ต่อ purrbot ไม่ได้ ตอบได้เมื่อกลับมาออนไลน์", "Not connected to purrbot. Answer when it is back."), .small, T.needs).fixedSize(horizontal: false, vertical: true) }
+      if case .offline = nav.store.connection { Txt(L("ต่อไม่ติด ตอบได้เมื่อกลับมาออนไลน์", "Not connected. Answer when it is back."), .small, T.needs).fixedSize(horizontal: false, vertical: true) }
       else if small, let p = nav.store.conversation(chat.id).problem { Txt(Say.problem(p), .small, T.danger).fixedSize(horizontal: false, vertical: true) }
     }
     .padding(small ? 12 : 16).frame(maxWidth: .infinity, alignment: .leading)

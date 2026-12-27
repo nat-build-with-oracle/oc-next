@@ -25,18 +25,19 @@ open "dist/Oracle Maus.app"
 
 Needs Xcode 27 and macOS 26 or later. Try one without purrbot: `"dist/Oracle Maus.app/Contents/MacOS/OracleMaus" --demo`.
 
-Oracle One needs no purrbot: it reads herdr on this Mac, and on others over ssh.
+Oracle One needs no purrbot: it reads herdr on this Mac, and on others over ssh. On an iPad or iPhone it asks the Oracle One of your Mac:
+open Settings > iPad there and scan the code.
 
 ## iPhone, iPad and iPhone Duo
 
 ```bash
-scripts/ios.sh build                                           # all three for the simulator, side by side
+scripts/ios.sh build                                           # all four for the simulator, side by side
 scripts/ios.sh run maus "iPhone 18 Pro" --demo                 # made-up chats
 ```
 
 `ios/OracleChat.xcodeproj` is the same in Xcode, and the way onto a real device: pick your team there, and give the app a Bundle
 Identifier of your own when Xcode says that ours is taken. A device is paired once
-with the code of `purrbot pair`; each of the three apps is paired by itself and keeps its own pins, topics and drafts.
+with the code of `purrbot pair` (Oracle One: with the code in its settings on the Mac); each app is paired by itself and keeps its own drafts.
 
 ## Good to know
 
@@ -49,5 +50,5 @@ with the code of `purrbot pair`; each of the three apps is paired by itself and 
   by side. An answer that runs in such a pane cannot be stopped from here.
 
 Inside: `Sources/OracleCore` (purrbot client, sessions, queue), `Sources/OracleKit` (parts without a look),
-`Sources/Oracle{Maus,Grok,Open}` (one look each on the Mac), `ios/{Maus,Grok,Open}` (the same for touch). How to build a look,
+`Sources/Oracle{Maus,Grok,Open,One}` (one look each on the Mac), `ios/{Maus,Grok,Open,One}` (the same for touch). How to build a look,
 take pictures and prove it: [docs/kit.md](docs/kit.md) for the Mac, [docs/ios.md](docs/ios.md) for iPhone and iPad.

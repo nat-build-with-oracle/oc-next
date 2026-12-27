@@ -14,7 +14,7 @@ enum Reading {
   private static func saved(_ d: Data) -> [Machines] { ((try? JSONDecoder().decode([Machines].self, from: d.range(of: Data("\n@@ALSO\n".utf8)).map { d[..<$0.lowerBound] } ?? d)) ?? []).filter { $0.enabled != false } }
   /// Two herdr sessions that belong together under different names: agents of `far` on `target`, whose folder has `folder` in it, belong to
   /// `session` as well. herdr-peers keeps them in ~/.config/herdr/peers-also.tsv, and so ⌘J reaches the same agents here as in the terminal
-  struct Also: Equatable, Sendable { var session: String; var target: String; var far: String; var folder: String }
+  struct Also: Codable, Equatable, Sendable { var session: String; var target: String; var far: String; var folder: String }
   static func also(_ d: Data) -> [Also] {
     let all = saved(d)
     return String(decoding: d, as: UTF8.self).components(separatedBy: "@@ALSO\n").dropFirst().joined().split(separator: "\n").compactMap { l in

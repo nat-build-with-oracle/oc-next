@@ -18,6 +18,7 @@ let dark: [String: Look] = [
   "maus": Look(top: rgb(0, 0), bottom: rgb(0, 0), bubble: rgb(0x3D8FEF), star: rgb(0xFFFFFF), rim: rgb(0, 0)),
   "grok": Look(top: rgb(0, 0), bottom: rgb(0, 0), bubble: rgb(0xF2F2F2), star: rgb(0x0A0A0A), rim: rgb(0, 0)),
   "open": Look(top: rgb(0, 0), bottom: rgb(0, 0), bubble: rgb(0x9DBDFF), star: rgb(0x123A8C), rim: rgb(0, 0)),
+  "one": Look(top: rgb(0, 0), bottom: rgb(0, 0), bubble: rgb(0x4CC79E), star: rgb(0x073B2C), rim: rgb(0, 0)),
 ]
 let tinted = Look(top: rgb(0x2C2C2C), bottom: rgb(0x0E0E0E), bubble: rgb(0xE8E8E8), star: rgb(0x1A1A1A), rim: rgb(0, 0))
 let args = CommandLine.arguments

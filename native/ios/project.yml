@@ -43,6 +43,14 @@ targets:
   OracleMaus: { templates: [App], templateAttributes: { look: Maus, id: maus } }
   OracleGrok: { templates: [App], templateAttributes: { look: Grok, id: grok } }
   OracleOpen: { templates: [App], templateAttributes: { look: Open, id: open } }
+  # Every oracle on every computer. Whom one can talk to and to whom a message goes: the Mac app's own files. How a chat looks: the parts
+  # of Oracle Maus, not a copy of them
+  OracleOne:
+    templates: [App]
+    templateAttributes: { look: One, id: one }
+    sources:
+      - { path: ../Sources/OracleOne, name: From the Mac, includes: [Souls.swift, Spots.swift, SendTo.swift] }
+      - { path: Maus, name: From Maus, includes: [AskCard.swift, AskMenu.swift, ComposerParts.swift, Controls.swift, FailureCard.swift, FindBar.swift, ListParts.swift, LiveRow.swift, MessageParts.swift, MessageRow.swift, Paper.swift, QueueView.swift, StateFace.swift, Theme.swift, WorkFold.swift] }
   # taps through an app like a person would; not a unit test
   Walk:
     type: bundle.ui-testing
@@ -58,6 +66,7 @@ schemes:
   OracleMaus: { build: { targets: { OracleMaus: all } }, run: { config: Debug } }
   OracleGrok: { build: { targets: { OracleGrok: all } }, run: { config: Debug } }
   OracleOpen: { build: { targets: { OracleOpen: all } }, run: { config: Debug } }
+  OracleOne: { build: { targets: { OracleOne: all } }, run: { config: Debug } }
   Walk:
     build: { targets: { OracleMaus: all, Walk: [test] } }
     test: { targets: [Walk] }

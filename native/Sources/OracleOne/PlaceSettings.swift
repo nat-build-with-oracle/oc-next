@@ -5,7 +5,7 @@ import SwiftUI
 /// which computers are looked at, how each one answers, and one more
 struct PlaceSettings: View {
   @State private var new = ""
-  @State private var places = Here.reach.places
+  @State private var places = Boot.shared.reach!.places
   var body: some View {
     let b = Here.board
     VStack(alignment: .leading, spacing: 14) {
@@ -51,7 +51,7 @@ struct PlaceSettings: View {
   }
   /// one that herdr has saved would come back by itself: it is remembered as left out
   private func remove(_ t: String) { places.accounts.removeAll { $0 == t }; if !places.hidden.contains(t) { places.hidden.append(t) }; keep() }
-  private func keep() { Here.reach.set(places) }
+  private func keep() { Boot.shared.reach!.set(places) }
   private func ink(_ a: AccountState) -> Color { switch a.answer { case .ok: T.success; case .asking: T.text3; case .failed: T.danger } }
   private func words(_ a: AccountState) -> String {
     switch a.answer {

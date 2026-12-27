@@ -91,5 +91,38 @@ the ones of the other apps.
 
 Nothing is installed on the other computers. The list of places stands in `~/.config/oc-next/places.json` on this Mac only.
 
-Not there yet: files to another computer, topics, groups and tasks (they belong to one purrbot), new sessions, iPhone and iPad (they
-have no ssh: they need a purrbot on every computer).
+Not there yet: files to another computer, topics, groups and tasks (they belong to one purrbot), new sessions.
+
+## On an iPad and an iPhone
+
+An iPad has no ssh, and should not have the keys to every computer. The Mac is at every place already, so the iPad asks the Mac: Oracle One has a
+**door** (`Sources/OracleCore/Door`), and the app on the iPad comes in through it (`FarReach`, the same protocol as `Reach`). Nothing else has to
+run on any computer. While the Mac or its Oracle One is off, the iPad has nobody to ask and says so.
+
+```
+iPad ── https, Tailscale ── Mac: Oracle One ── ssh ── every computer
+```
+
+**Who may come in.** The door is closed until somebody opens it (Settings > iPad). It listens on 127.0.0.1 alone (4750); `tailscale serve` puts
+https before it (4749), for the person's own network. A device gets a key once, by scanning a code, and never sends it: it asks the Mac for the word of
+this start of the app, sees by a proof that the Mac has the key, too, and puts a seal over every request (`DoorSeal`). So whoever stands on that port while
+Oracle One is closed learns nothing. *Forget all devices* makes a new key. A request out of a web page is refused, and who only holds a place without a seal
+loses it after ten seconds.
+
+**What can be asked for** is what the app itself does, and no more. There is no command and no file among it:
+
+| Asked | Answer |
+|---|---|
+| `POST /one/live` | one line that stays open. First everything the list needs, then only what has changed, looked at once a second; a sign of life every ten |
+| `GET /one/talk` | the end of a transcript; of one that is known already only what came after |
+| `GET /one/screen`, `/one/menu`, `/one/face` | a terminal's screen, the question on it, an oracle's picture |
+| `POST /one/say`, `/choose`, `/allow`, `/esc`, `/wake`, `/sleep` | what a tap or Return does. A choice names the question it is for: another one that stands there by then is not answered |
+| `POST /one/done` | what was read, pinned or written on the device |
+
+What was read, what is pinned and whom one talked with last is the same on both: read it on the iPad, and it is read on the Mac.
+
+**The look** (`ios/One`) is that of the Mac for a finger: 340 points of list, rows of 44 and more, the details beside the chat from 1100 points on. Whom one
+can talk to and to whom a message goes are the Mac's own files (`Souls`, `Spots`, `SendTo`), and how a chat looks are the parts of
+Oracle Maus (`ios/Maus`), not copies of them. The megaphone at the text field does what ⌘J does; with a keyboard ⌘J and ⌘L work as on the Mac.
+
+`scripts/far.sh` proves the door on made-up computers, and with a simulator's name the app behind it.

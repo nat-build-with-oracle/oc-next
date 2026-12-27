@@ -40,7 +40,7 @@ struct ChatView: View {
     // a chat opened before its last line was known is read once the line is there
     .onChange(of: nav.current?.last?.id) { if let id = nav.chat, nav.store.open == id, nav.store.isFront { nav.store.markRead(id) } }
     // somebody one looked at stands in the list of lately, too
-    .onChange(of: nav.chat, initial: true) { if let b = Here.board.body(nav.chat), let s = Here.board.soul(of: nav.chat), Talked.shared.time(b, nav.current, in: s) == 0 { Talked.shared.touch(b) } }
+    .onChange(of: nav.chat, initial: true) { if let b = Here.board.body(nav.chat), let s = Here.board.soul(of: nav.chat), Talked.time(b, nav.current, in: s) == 0 { Talked.touch(b) } }
   }
 }
 

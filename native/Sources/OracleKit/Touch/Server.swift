@@ -31,10 +31,11 @@ public struct Server: Equatable, Sendable {
     c.query = nil
     c.fragment = nil
     c.path = ""
-    // purrbot's own ports: 4747 on the computer itself, 4748 behind Tailscale's https
-    if c.port == nil { c.port = c.scheme == "http" ? 4747 : 4748 }
+    // purrbot's own ports: 4747 on the computer itself, 4748 behind Tailscale's https. Oracle One has the same one on both sides
+    if c.port == nil { c.port = c.scheme == "http" && usualPort == 4748 ? 4747 : usualPort }
     return c.url.map { Server(address: $0, token: token?.isEmpty == false ? token : nil) }
   }
+  nonisolated(unsafe) static var usualPort = 4748
   /// this computer or one in the same room: no https there
   private static func isNear(_ s: String) -> Bool {
     let host = s.split(separator: "/").first.map { String($0.split(separator: ":").first ?? "") } ?? s
@@ -102,16 +103,33 @@ public struct Server: Equatable, Sendable {
   struct Failure: Error { let what: Problem }
   static func ask(_ s: Server) async -> Result<Server, Failure> {
     do {
-      let i = try await HTTPPurr(base: s.address, token: s.token).info()
       var ok = s
-      ok.machine = i.machine
+      if Boot.shared.places {
+        let h = try await FarReach.hello(s.address, token: s.token)
+        ok.machine = h.machine.isEmpty ? nil : h.machine
+        if Server.saved == nil, !Boot.shared.isStage { start(like: h) }
+      } else { ok.machine = try await HTTPPurr(base: s.address, token: s.token).info().machine }
       return .success(ok)
     } catch let e as PurrError {
       return .failure(Failure(what: e.status == 401 ? .notPaired : e.status == 0 ? .noAnswer : .notPurrbot))
     } catch is DecodingError { return .failure(Failure(what: .notPurrbot)) } catch { return .failure(Failure(what: .noAnswer)) }
   }
+  /// a device that is connected for the first time begins as the person has the app on the Mac: its language, and how the list stands
+  static func start(like h: DoorHello, _ nav: Nav? = nil) {
+    if let l = h.lang.flatMap(Lang.init(rawValue:)) { Prefs.shared.lang = l }
+    if let t = h.tree { UserDefaults.standard.set(t, forKey: "tree"); nav?.asTree = t }
+    if let j = h.jobs { UserDefaults.standard.set(j, forKey: "jobs"); nav?.showsJobs = j }
+  }
   public static func words(_ p: Problem) -> String {
-    switch p {
+    if Boot.shared.places {
+      switch p {
+      case .notAnAddress: return L("อ่านเป็นที่อยู่ไม่ได้ ใช้ลิงก์จาก Oracle One บน Mac", "That is not an address. Use the link from Oracle One on your Mac")
+      case .noAnswer: return L("ไม่มีใครตอบ ดูว่า Oracle One เปิดอยู่บน Mac และ Tailscale เปิดอยู่ทั้งสองเครื่อง", "Nobody answers. Check that Oracle One is open on the Mac, and that Tailscale is on here and there")
+      case .notPurrbot: return L("มีคนตอบ แต่ไม่ใช่ Oracle One", "Something answers there, but it is not Oracle One")
+      case .notPaired: return L("Mac ไม่รู้จักเครื่องนี้ เปิด ตั้งค่า > iPad ใน Oracle One บน Mac แล้วสแกน QR", "The Mac does not know this device. In Oracle One on the Mac open Settings > iPad and scan the code")
+      }
+    }
+    return switch p {
     case .notAnAddress: L("อ่านเป็นที่อยู่ไม่ได้ ใช้ลิงก์จาก purrbot pair หรือชื่อเครื่องใน Tailscale", "That is not an address. Use the link from purrbot pair, or the computer's Tailscale name")
     case .noAnswer: L("ไม่มีใครตอบ ดูว่าคอมเปิดอยู่ และ Tailscale เปิดอยู่ทั้งสองเครื่อง", "Nobody answers. Check that the computer is on, and that Tailscale is on here and there")
     case .notPurrbot: L("มีคนตอบ แต่ไม่ใช่ purrbot", "Something answers there, but it is not purrbot")

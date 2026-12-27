@@ -1,0 +1,260 @@
+#if os(macOS)
+import Foundation
+import Network
+import Observation
+
+/// The way in for an iPad or an iPhone. It has no ssh, so it asks the Oracle One of a Mac, which is at every place already.
+///
+/// Only what the app itself does can be asked for: the list, the end of a transcript, a terminal's screen, words for a chat, a choice in a menu.
+/// No command and no file. It listens on this computer alone (127.0.0.1); Tailscale puts https before it, for the person's own network; and
+/// every request has to carry a seal made with the key, which a device gets by scanning a code on this Mac (DoorSeal).
+@MainActor @Observable public final class Door {
+  public enum State: Equatable, Sendable { case closed, opening, open, failed(String) }
+  public private(set) var state = State.closed
+  /// devices that listen right now
+  public private(set) var guests = 0
+  public private(set) var key = ""
+  /// where it listens on this computer, and the port of https before it. Two numbers: once Tailscale holds one, macOS gives it to nobody else,
+  /// also not on 127.0.0.1
+  public nonisolated let port: UInt16, outside: UInt16
+  /// how the person has the app here
+  @ObservationIgnored public var hello: () -> DoorHello = { DoorHello(app: "one", machine: "") }
+
+  @ObservationIgnored private let store: OracleStore
+  @ObservationIgnored private let reach: Reach
+  @ObservationIgnored private let file: URL
+  @ObservationIgnored private var server: LocalServer?
+  @ObservationIgnored private var again: Task<Void, Never>?
+  @ObservationIgnored private var awake: NSObjectProtocol?
+  private struct Kept: Codable { var key: String; var isOn: Bool }
+
+  public init(store: OracleStore, reach: Reach, port: UInt16 = 4750, outside: UInt16 = 4749) {
+    (self.store, self.reach, self.port, self.outside) = (store, reach, port, outside)
+    file = store.files.folder.appending(path: "door.json")
+    if let k = try? JSONDecoder().decode(Kept.self, from: Data(contentsOf: file)) { key = k.key; if k.isOn { open() } }
+  }
+  public var isOn: Bool { state != .closed }
+  public func open() {
+    if key.isEmpty { key = Self.fresh() }
+    keep(true)
+    state = .opening
+    listen()
+  }
+  public func close() { keep(false); shut(); state = .closed }
+  /// every device has to be connected anew
+  public func forgetAll() { key = Self.fresh(); if isOn { shut(); open() } else { keep(false) } }
+
+  private func shut() { again?.cancel(); server?.stop(); server = nil }
+  private static func fresh() -> String { Data((0..<32).map { _ in UInt8.random(in: 0...255) }).base64EncodedString().filter { $0.isLetter || $0.isNumber } }
+  private func keep(_ on: Bool) {
+    guard let d = try? JSONEncoder().encode(Kept(key: key, isOn: on)) else { return }
+    // for this account only, from its first moment on
+    if !FileManager.default.fileExists(atPath: file.path) { FileManager.default.createFile(atPath: file.path, contents: nil, attributes: [.posixPermissions: 0o600]) }
+    try? d.write(to: file)
+    try? FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: file.path)
+  }
+  private func listen() {
+    again?.cancel()
+    // another word at every start: what was sealed for the last one opens nothing now
+    let key = key, word = Self.fresh()
+    server = try? LocalServer(port: port, state: { [weak self] s in Task { @MainActor in self?.became(s) } }, may: { Self.may($0, key, word) }, refused: .json(Trouble(error: PurrError.unpaired), 401)) { [weak self] ask in
+      ask.path == "/one/door" ? .json(DoorWord(word: word, proof: DoorSeal.proof(key, word: word, nonce: ask.query["n"] ?? ""))) : await self?.reply(to: ask) ?? .json(Trouble(error: "closed"), 503)
+    }
+    if server == nil { late("port \(port)") }
+  }
+  private func became(_ s: NWListener.State) {
+    guard isOn else { return }
+    switch s {
+    case .ready: state = .open
+    // another copy of the app has it, or the one before has just let go of it
+    case .failed(let e), .waiting(let e): late(e.localizedDescription)
+    default: break
+    }
+  }
+  private func late(_ why: String) {
+    shut()
+    state = .failed(why)
+    again = Task { try? await Task.sleep(for: .seconds(3)); if !Task.isCancelled, isOn { listen() } }
+  }
+
+  // ── answers ──
+  private struct Trouble: Codable { var error: String; var was: Int? }
+  private struct Fine: Codable { var ok = true }
+  private struct Text: Codable { var text: String }
+  /// asked while only the head of a request is there. A page in a browser has no business here, whatever it knows
+  private nonisolated static func may(_ a: LocalServer.Ask, _ key: String, _ word: String) -> Bool {
+    guard a.headers["origin"] == nil else { return false }
+    if a.method == "GET", a.path == "/one/door" { return true }
+    let said = (a.headers["authorization"] ?? "").split(separator: " ").map(String.init)
+    guard said.count == 3, said[0] == "Door", said[1] == word else { return false }
+    return DoorSeal.same(said[2], DoorSeal.seal(key, word: word, method: a.method, path: a.target, body: a.headers["x-door-body"] ?? ""))
+  }
+  private nonisolated func reply(to a: LocalServer.Ask) async -> LocalServer.Reply {
+    // the seal is over the sum of the body: now that the body is there, is it that one?
+    guard DoorSeal.sum(a.body) == a.headers["x-door-body"] else { return .json(Trouble(error: "not understood"), 400) }
+    let id = a.query["id"] ?? ""
+    func said<T: Decodable>() throws -> T { do { return try JSONDecoder().decode(T.self, from: a.body) } catch { throw PurrError(status: 400, message: "not understood") } }
+    do {
+      switch "\(a.method) \(a.path)" {
+      case "GET /one/hello": return .json(await hello())
+      case "POST /one/live": return .lines(await live(try said()))
+      case "GET /one/talk": return .json(try await talk(id, had: a.query["had"], after: a.query["after"], bytes: min(200_000_000, max(100_000, a.query["bytes"].flatMap { Int($0) } ?? Reach.usual))))
+      case "GET /one/screen": return .json(Text(text: try await reach.screen(id)))
+      case "GET /one/menu": return .json(WireAskAnswer(ask: try await reach.menu(id)))
+      case "GET /one/face": guard let d = await picture(id) else { throw PurrError(status: 404, message: "no picture") }; return .data(200, d, "image/png")
+      case "POST /one/say": let w: DoorWords = try said(); try await reach.type(w.text ?? "", into: w.id)
+      case "POST /one/choose":
+        let c: DoorChoice = try said()
+        // an answer may take many seconds to get here, and the terminal asks for something else by then
+        guard try await reach.menu(c.id) == c.menu else { throw PurrError(status: 409, message: "it does not ask any more") }
+        try await reach.choose(c.id, option: c.option, text: c.text, cancel: c.cancel)
+      case "POST /one/allow": let v: DoorVerdict = try said(); try await reach.approve(v.id, allow: v.allow, always: v.always, reason: v.reason)
+      case "POST /one/esc": let w: DoorWords = try said(); try await reach.interrupt(w.id)
+      case "POST /one/wake": let w: DoorWords = try said(); try await reach.wake(w.id)
+      case "POST /one/sleep": let w: DoorWords = try said(); try await reach.sleep(w.id)
+      case "POST /one/stop": let s: DoorStop = try said(); try await reach.stop(turn: s.turn, session: s.id)
+      case "POST /one/turn": return .lines(try turn(try said()))
+      case "POST /one/peek": let i: DoorIDs = try said(); await store.peek(i.ids.map { "s:" + $0 })
+      case "POST /one/done": await take(try said())
+      default: throw PurrError(status: 404, message: "not here")
+      }
+      return .json(Fine())
+    } catch let e as PurrError {
+      return .json(Trouble(error: e.message, was: e.status), (400...599).contains(e.status) ? e.status : e.status == 0 ? 504 : 422)
+    } catch { return .json(Trouble(error: error.localizedDescription), 500) }
+  }
+
+  private nonisolated func talk(_ id: String, had: String?, after: String?, bytes: Int) async throws -> DoorTalk {
+    guard let r = try await reach.read(id, etag: had, bytes: bytes) else { return DoorTalk(same: true) }
+    var all = r.messages, from: String?
+    if let after, let i = all.lastIndex(where: { $0.uuid == after }) { all.removeFirst(i + 1); from = after }
+    return DoorTalk(etag: r.etag, from: from, messages: all.map(Self.lean))
+  }
+  /// a step shows the first 4000 letters of what it was given and of what came of it (TurnFold): the rest stays here
+  private nonisolated static func lean(_ m: WireMessage) -> WireMessage {
+    func cut(_ v: JSON) -> JSON {
+      switch v {
+      case .string(let s): return s.utf8.count > 4000 ? .string(String(s.prefix(4000))) : v
+      case .array(let a): return .array(a.map(cut))
+      case .object(let o): return .object(o.mapValues(cut))
+      default: return v
+      }
+    }
+    var m = m
+    for i in m.blocks.indices where m.blocks[i].type != "text" {
+      if let t = m.blocks[i].text, t.utf8.count > 4000 { m.blocks[i].text = String(t.prefix(4000)) }
+      if let v = m.blocks[i].input { m.blocks[i].input = cut(v) }
+    }
+    return m
+  }
+  private nonisolated func turn(_ r: TurnRequest) throws -> AsyncStream<Data> {
+    let all = reach.turn(r)
+    return AsyncStream { c in
+      let run = Task {
+        do { for try await e in all { if let d = try? JSONEncoder().encode(e) { c.yield(d) } } } catch {
+          var e = WireTurnEvent(type: "error")
+          (e.message, e.was) = (error.localizedDescription, (error as? PurrError)?.status)
+          if let d = try? JSONEncoder().encode(e) { c.yield(d) }
+        }
+        c.finish()
+      }
+      c.onTermination = { _ in run.cancel() }
+    }
+  }
+  private func picture(_ soul: String) async -> Data? {
+    guard let u = reach.board.faces[soul]?.image else { return nil }
+    return await Task.detached { try? Data(contentsOf: u) }.value
+  }
+  /// read, pinned or written there: the same is true here
+  private func take(_ d: DoorDone) {
+    let marks = (d.marks ?? [:]).filter { $0.key.hasPrefix("s:") }
+    store.files.update { s in
+      s.marks.merge(marks) { $1 }
+      for (k, on) in d.pins ?? [:] { if !on { s.pinned.removeAll { $0 == k } } else if !s.pinned.contains(k) { s.pinned.append(k) } }
+    }
+    if let t = d.talked { store.files.talk(t) }
+    store.setNeedsRebuild()
+    // the device has read an answer that may be news here: without it the chat would look unread
+    store.peek(Array(marks.keys))
+  }
+
+  // ── the stream ──
+  /// Looked at once a second, and what differs from the last line goes out: nothing can be missed that way, whoever changed it. The next line is
+  /// made when the last one has gone: a device that does not listen fills no memory here
+  private func live(_ known: DoorKnown) -> AsyncStream<Data> {
+    let line = Line(self, known)
+    return AsyncStream { await line.next() }
+  }
+  private final class Line: Sendable {
+    private let door: Door
+    @MainActor private var known: DoorKnown?, last = DoorNews(), isFirst = true
+    @MainActor init(_ d: Door, _ k: DoorKnown) { (door, known) = (d, k); d.came(1) }
+    deinit { Task { @MainActor [door] in door.came(-1) } }
+    @MainActor func next() async -> Data? {
+      for n in 1... {
+        if !isFirst { try? await Task.sleep(for: .seconds(1)) }
+        isFirst = false
+        if Task.isCancelled { return nil }
+        var line = DoorNews()
+        // until this Mac has looked around itself there is nothing to tell
+        if door.store.isListed {
+          let now = door.snapshot()
+          line = Door.changes(now, since: last)
+          if let k = known { line.lasts = now.lasts?.filter { k.lasts[$0.key] != $0.value.modified || $0.value.v != 3 }; line.isAll = true; known = nil }
+          last = now
+        }
+        if line != DoorNews() || n % 10 == 0 { return try? JSONEncoder().encode(line) }
+      }
+      return nil
+    }
+  }
+  /// while somebody listens macOS must not put the app to rest, although its window may lie behind others
+  private func came(_ n: Int) {
+    guests += n
+    if guests > 0, awake == nil { awake = ProcessInfo.processInfo.beginActivity(options: [.userInitiatedAllowingIdleSystemSleep], reason: "an iPad is connected") }
+    if guests == 0, let a = awake { ProcessInfo.processInfo.endActivity(a); awake = nil }
+  }
+  private func snapshot() -> DoorNews {
+    let (herd, rest, asks) = reach.told(), ids = Set(herd.all.keys), state = store.files.state
+    var n = DoorNews()
+    n.bodies = herd.all.values.sorted { $0.id < $1.id }
+    n.names = herd.names
+    n.kin = herd.kin
+    n.accounts = reach.board.accounts
+    n.faces = reach.board.faces.mapValues { Face(emoji: $0.emoji, color: $0.color) }
+    n.pictures = reach.board.faces.compactMapValues { $0.image?.lastPathComponent }
+    n.rest = rest.sorted()
+    n.asks = asks.sorted { $0.id < $1.id }
+    n.lasts = store.lasts.filter { ids.contains($0.key) }
+    n.works = Dictionary(uniqueKeysWithValues: store.states.values.filter { $0.state == "work" }.map { ($0.session, DoorWork(doing: store.doing[$0.session], since: store.since[$0.session].flatMap { $0 == .distantPast ? nil : $0.timeIntervalSince1970 * 1000 })) })
+    n.marks = state.marks.filter { $0.key.hasPrefix("s:") && ids.contains(String($0.key.dropFirst(2))) }
+    n.pins = state.pinned
+    n.talked = store.files.talked
+    return n
+  }
+  private static func changes(_ now: DoorNews, since old: DoorNews) -> DoorNews {
+    /// what is new in a list by name; the names that went need no word: whoever is gone is not asked for
+    func more<V: Equatable>(_ a: [String: V]?, _ b: [String: V]?) -> [String: V]? { let m = (a ?? [:]).filter { b?[$0.key] != $0.value }; return m.isEmpty ? nil : m }
+    func whole<V: Equatable>(_ a: V?, _ b: V?) -> V? { a == b ? nil : a }
+    var n = DoorNews()
+    let was = Dictionary(uniqueKeysWithValues: (old.bodies ?? []).map { ($0.id, $0) }), there = Set((now.bodies ?? []).map(\.id))
+    let new = (now.bodies ?? []).filter { was[$0.id] != $0 }, gone = was.keys.filter { !there.contains($0) }.sorted()
+    n.bodies = new.isEmpty ? nil : new
+    n.gone = gone.isEmpty ? nil : gone
+    n.names = whole(now.names, old.names)
+    n.kin = whole(now.kin, old.kin)
+    n.accounts = whole(now.accounts, old.accounts)
+    n.faces = whole(now.faces, old.faces)
+    n.pictures = whole(now.pictures, old.pictures)
+    n.rest = whole(now.rest, old.rest)
+    n.asks = whole(now.asks, old.asks)
+    n.lasts = more(now.lasts, old.lasts)
+    // here a name that is missing says that the work has ended
+    n.works = whole(now.works, old.works)
+    n.marks = more(now.marks, old.marks)
+    n.pins = whole(now.pins, old.pins)
+    n.talked = more(now.talked, old.talked)
+    return n
+  }
+}
+#endif
