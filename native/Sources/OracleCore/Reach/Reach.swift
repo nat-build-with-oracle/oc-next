@@ -53,6 +53,7 @@ public final class Reach: PurrAPI, @unchecked Sendable {
   private var ears: [UUID: AsyncThrowingStream<WireEvent, Error>.Continuation] = [:]
   private var loop: Task<Void, Never>?
   private var looking: Set<Account> = []
+  private var also: [Reading.Also] = []
   /// what the oracles are called, by their id
   private var names: [String: String] = [:]
   /// more of a transcript's end than usual, when somebody asked for older messages; what the last reading had; and the person's last
@@ -89,7 +90,7 @@ public final class Reach: PurrAPI, @unchecked Sendable {
   }
   private func lookAround(first: Bool) async {
     if first {
-      if let d = try? await shell.run(Scripts.machines, in: Account(""), wait: 10) { let m = Reading.machines(d); lock.withLock { found = m } }
+      if let d = try? await shell.run(Scripts.machines, in: Account(""), wait: 10) { let m = Reading.machines(d), k = Reading.also(d); lock.withLock { (found, also) = (m, k) } }
     }
     let now = accounts()
     lock.withLock {
@@ -214,7 +215,7 @@ public final class Reach: PurrAPI, @unchecked Sendable {
       let id = UUID()
       let run = Task {
         // this computer answers at once; the others are shown as they come
-        if let d = try? await shell.run(Scripts.machines, in: Account(""), wait: 10) { let m = Reading.machines(d); lock.withLock { found = m } }
+        if let d = try? await shell.run(Scripts.machines, in: Account(""), wait: 10) { let m = Reading.machines(d), k = Reading.also(d); lock.withLock { (found, also) = (m, k) } }
         await look(Account(""))
         c.yield(WireEvent(type: "hello"))
         lock.withLock { ears[id] = c }
@@ -308,6 +309,13 @@ public final class Reach: PurrAPI, @unchecked Sendable {
     let h = lock.withLock { helpers.first { b.pane.isEmpty ? $0.key.absoluteString == b.account.target : $0.value.live.contains(b.session) }?.value.api }
     guard let h else { throw PurrError(status: 501, message: "needs a purrbot there") }
     return h
+  }
+  /// everybody in the herdr session of this body, on every computer that has a session of this name
+  public func session(of b: Body) -> [Body] {
+    lock.withLock {
+      let kin = also.filter { $0.session == b.hsession }
+      return all.values.filter { x in !x.pane.isEmpty && (x.hsession == b.hsession || kin.contains { $0.target == x.account.target && $0.far == x.hsession && x.cwd.contains($0.folder) }) }
+    }
   }
   /// purrbot there can put this body to sleep, or wake it
   public func canRest(_ s: String) -> Bool { body(s).map { (try? helper($0)) != nil } ?? false }

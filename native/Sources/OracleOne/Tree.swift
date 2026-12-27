@@ -5,25 +5,25 @@ import SwiftUI
 /// where an oracle is, on one computer in one account: the chat in its own folder, and its side jobs there
 @MainActor struct Spot: Identifiable {
   let id: String
-  /// "garden", "garden ada"; with the herdr session behind it where one computer has the oracle in two of them
-  var name: String
+  /// "garden", "garden ada"
+  let name: String
   let host: String
   let session: String
   /// the chat in the oracle's own folder; nil where there are side jobs only
   var main: ChatRow?
   var jobs: [ChatRow] = []
   var rows: [ChatRow] { (main.map { [$0] } ?? []) + jobs }
+  /// the one that speaks for this place where side jobs are not told: the main chat, else the one that was talked to last
+  var front: ChatRow? { main ?? jobs.max { $0.talked < $1.talked } }
 
   /// this computer first, then the others by name; on each one's own account first
   static func all(_ s: Soul, _ nav: Nav, on host: String? = nil) -> [Spot] {
     var out: [Spot] = []
     for b in s.bodies where host == nil || b.host == host {
       let r = ChatRow(s, b, nav), key = b.pane.isEmpty ? "\(b.host)/asleep" : b.place, own = b.worktree == nil
-      let i = out.firstIndex { $0.id == key } ?? { out.append(Spot(id: key, name: Here.home(b), host: b.host, session: b.hsession == "default" ? "" : b.hsession)); return out.count - 1 }()
+      let i = out.firstIndex { $0.id == key } ?? { out.append(Spot(id: key, name: Here.home(b), host: b.host, session: b.hsession)); return out.count - 1 }()
       if own, out[i].main == nil { out[i].main = r } else { out[i].jobs.append(r) }
     }
-    let twice = Dictionary(grouping: out, by: \.name).filter { $0.value.count > 1 }
-    for i in out.indices where twice[out[i].name] != nil && !out[i].session.isEmpty { out[i].name += " · \(out[i].session)" }
     let here = Here.board.accounts.first { $0.account.isHere }?.host
     return out.enumerated().sorted { ($0.element.host == here ? 0 : 1, $0.element.host, $0.offset) < ($1.element.host == here ? 0 : 1, $1.element.host, $1.offset) }.map(\.element)
   }
@@ -60,7 +60,7 @@ struct OracleTree: View {
 private struct TreeOracle: View {
   let nav: Nav, soul: Soul
   var body: some View {
-    let spots = Spot.all(soul, nav, on: nav.team), rows: [ChatRow] = spots.flatMap(\.rows), lately = isLately(rows), key = "tree:\(soul.id):\(lately)"
+    let spots = Spot.all(soul, nav, on: nav.team), rows: [ChatRow] = nav.showsJobs ? spots.flatMap(\.rows) : spots.compactMap(\.front), lately = isLately(rows), key = "tree:\(soul.id):\(lately)"
     // open where something goes on, until somebody says otherwise
     let open: Bool = rows.count > 1 && lately != nav.isFolded(key)
     VStack(spacing: 0) {
@@ -85,10 +85,13 @@ private struct TreeOracle: View {
   private func isOpen(_ r: ChatRow?) -> Bool { r?.id == nav.chat && nav.page != .places }
   /// one computer, and its side jobs a step further in. A single side job without a chat over it needs no step of its own
   @ViewBuilder private func branch(_ p: Spot, last: Bool) -> some View {
+    if nav.showsJobs { full(p, last: last) } else if let r = p.front { TreeLeaf(nav: nav, row: r, name: p.name, more: p.session, hidden: p.rows.count - 1, level: 1, last: last, under: nil, on: isOpen(r)) }
+  }
+  @ViewBuilder private func full(_ p: Spot, last: Bool) -> some View {
     let alone = p.main == nil && p.jobs.count == 1, jobs = alone ? [] : p.jobs
-    if let m = p.main { TreeLeaf(nav: nav, row: m, name: p.name, more: nil, level: 1, last: last, under: nil, on: isOpen(m)) }
+    if let m = p.main { TreeLeaf(nav: nav, row: m, name: p.name, more: p.session, level: 1, last: last, under: nil, on: isOpen(m)) }
     else if alone { TreeLeaf(nav: nav, row: p.jobs[0], name: p.name, more: p.title(p.jobs[0]), level: 1, last: last, under: nil, on: isOpen(p.jobs[0])) }
-    else { TreeStem(name: p.name, last: last) }
+    else { TreeStem(name: p.name, session: p.session, last: last) }
     ForEach(Array(jobs.enumerated()), id: \.element.id) { j, r in TreeLeaf(nav: nav, row: r, name: p.title(r), more: nil, level: 2, last: j == jobs.count - 1, under: !last, on: isOpen(r)) }
   }
 }
@@ -99,7 +102,7 @@ private struct TreeHead: View {
   var body: some View {
     HStack(spacing: 10) {
       FaceView(Here.face(soul), size: 26).opacity(rows.allSatisfy { $0.body.pane.isEmpty } ? 0.5 : 1)
-      Txt(soul.name, Role(14.5, .medium, line: 20, thai: 22), T.text).lineLimit(1)
+      Txt(soul.name, Role(14.5, .medium, line: 20, thai: 22), T.text).lineLimit(1).layoutPriority(1)
       Spacer(minLength: 4)
       if rows.count > 1 {
         if !open {
@@ -115,17 +118,20 @@ private struct TreeHead: View {
   }
   private var pressing: ChatRow? { rows.first(where: \.needs) ?? rows.first(where: \.works) ?? rows.first(where: \.unread) }
   private var places: String { soul.hosts.count > 2 ? L("\(soul.hosts.count) เครื่อง", "\(soul.hosts.count) computers") : soul.hosts.joined(separator: " · ") }
-  private func alone(_ r: ChatRow) -> String { [spots[0].name, Here.job(r.body)].compactMap { $0 }.joined(separator: " · ") }
+  private func alone(_ r: ChatRow) -> String { [spots[0].name, spots[0].session].filter { !$0.isEmpty }.joined(separator: "  ") }
 }
 
 /// a computer without a chat of its own: only side jobs hang under it
 private struct TreeStem: View {
-  let name: String, last: Bool
-  var body: some View { HStack(spacing: 7) { Txt(name, .body.weight(.medium), T.text2); Spacer(minLength: 0) }.padding(.leading, 47).frame(height: 28).background(alignment: .leading) { TreeLines(level: 1, last: last, under: nil) } }
+  let name: String, session: String, last: Bool
+  var body: some View { HStack(spacing: 7) { Txt(name, .body.weight(.medium), T.text); Txt(session, .body, T.text2).lineLimit(1); Spacer(minLength: 0) }.padding(.leading, 47).frame(height: 28).background(alignment: .leading) { TreeLines(level: 1, last: last, under: nil) } }
 }
 
 private struct TreeLeaf: View {
-  let nav: Nav, row: ChatRow, name: String, more: String?, level: Int, last: Bool, under: Bool?, on: Bool
+  let nav: Nav, row: ChatRow, name: String, more: String?
+  /// so many side jobs are there and not told
+  var hidden = 0
+  let level: Int, last: Bool, under: Bool?, on: Bool
   var body: some View {
     let left: CGFloat = level == 1 ? 47 : 69
     Hover("leaf:" + row.id) { over in
@@ -134,6 +140,7 @@ private struct TreeLeaf: View {
           StateMark(row: row)
           Txt(name, level == 1 ? .body.weight(.medium) : .body, on || row.unread ? T.text : level == 1 ? T.text : T.text2).lineLimit(1)
           if let more { Txt(more, .body, T.text2).lineLimit(1) }
+          if hidden > 0 { Txt("+\(hidden)", .tiny, T.text3).fixedSize().help(L("มีงานแยกอีก \(hidden)", hidden == 1 ? "and 1 side job" : "and \(hidden) side jobs")) }
           Spacer(minLength: 4)
           if row.unread, !on { Circle().fill(T.accent).frame(width: 8, height: 8).accessibilityLabel(L("ยังไม่ได้อ่าน", "Not read")) }
           time

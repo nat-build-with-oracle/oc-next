@@ -4,11 +4,24 @@ import Foundation
 enum Reading {
   private struct Agents: Decodable { var result: Rows? ; struct Rows: Decodable { var agents: [Agent] } }
   private struct Agent: Decodable { var pane_id: String; var name: String?; var agent: String?; var agent_status: String?; var cwd: String?; var terminal_title_stripped: String?; var agent_session: Ses?; struct Ses: Decodable { var kind: String?; var value: String? } }
-  private struct Machines: Decodable { var target: String; var enabled: Bool? }
+  private struct Machines: Decodable { var target: String; var enabled: Bool?; var label: String?; var session: String? }
 
   static func machines(_ d: Data) -> [Account] {
     var seen: Set<String> = []
-    return ((try? JSONDecoder().decode([Machines].self, from: d)) ?? []).filter { $0.enabled != false }.map { Account($0.target) }.filter { !$0.isHere && $0.isSafe && seen.insert($0.target).inserted }
+    return saved(d).map { Account($0.target) }.filter { !$0.isHere && $0.isSafe && seen.insert($0.target).inserted }
+  }
+  /// the list is JSON over many lines, and what follows it is not
+  private static func saved(_ d: Data) -> [Machines] { ((try? JSONDecoder().decode([Machines].self, from: d.range(of: Data("\n@@ALSO\n".utf8)).map { d[..<$0.lowerBound] } ?? d)) ?? []).filter { $0.enabled != false } }
+  /// Two herdr sessions that belong together under different names: agents of `far` on `target`, whose folder has `folder` in it, belong to
+  /// `session` as well. herdr-peers keeps them in ~/.config/herdr/peers-also.tsv, and so ⌘J reaches the same agents here as in the terminal
+  struct Also: Equatable, Sendable { var session: String; var target: String; var far: String; var folder: String }
+  static func also(_ d: Data) -> [Also] {
+    let all = saved(d)
+    return String(decoding: d, as: UTF8.self).components(separatedBy: "@@ALSO\n").dropFirst().joined().split(separator: "\n").compactMap { l in
+      let f = l.split(separator: "\t", omittingEmptySubsequences: false).map(String.init)
+      guard f.count > 2, !l.hasPrefix("#"), !f[2].isEmpty, let m = all.first(where: { $0.label == f[1] }) else { return nil }
+      return Also(session: f[0], target: m.target, far: m.session ?? "default", folder: f[2])
+    }
   }
   /// who answered, and the bodies there
   static func look(_ d: Data, _ account: Account) -> (user: String, host: String, bodies: [Body])? {

@@ -24,7 +24,7 @@ struct BubbleRow: View, @MainActor Equatable {
         case .me:
           // agents write to each other through the same line: only what the person typed stands on the person's side
           let (by, words) = Transcript.hand(m.text)
-          if by == .person { Hover(m.id) { mine($0, words) } } else { OtherLine(nav: nav, id: m.id, by: by, words: words, at: m.at, find: find, isHit: isHit) }
+          if by == .person { Hover(m.id) { mine($0, words, to: Transcript.scope(m.text)) } } else { OtherLine(nav: nav, id: m.id, by: by, words: words, at: m.at, find: find, isHit: isHit) }
         case .oracle: Hover(m.id) { theirs($0) }
         }
       }.padding(.top, row.first ? 12 : 4)
@@ -33,7 +33,7 @@ struct BubbleRow: View, @MainActor Equatable {
   private var words: MarkdownView { MarkdownView(m.text, style: T.markdown, find: find) }
   private var side: CGFloat { BubbleWidth.side(column) }
 
-  private func mine(_ over: Bool, _ words: String) -> some View {
+  private func mine(_ over: Bool, _ words: String, to scope: String?) -> some View {
     let (quote, rest) = BubbleQuote.split(words)
     return VStack(alignment: .trailing, spacing: 6) {
       if !m.files.isEmpty { BubbleFiles(files: m.files, mine: true) }
@@ -50,10 +50,19 @@ struct BubbleRow: View, @MainActor Equatable {
           }.frame(maxWidth: min(560, column * 0.8, side), alignment: .trailing).contextMenu { BubbleMenu(nav: nav, m: m) }
         }
       }
+      if let scope { Txt(Self.wide(scope), .tiny, T.text3).padding(.trailing, 6) }
       if m.delivery == .notSent { BubbleNotSent(nav: nav, chat: chat.id, m: m) }
     }.frame(maxWidth: .infinity, alignment: .trailing)
   }
 
+  /// how herdr-ask and herdr-wtcast say to whom a line went
+  private static func wide(_ scope: String) -> String {
+    switch scope {
+    case "session": L("ส่งถึงทั้ง session", "Sent to the whole session")
+    case "remote": L("ส่งถึงทุกเครื่อง", "Sent to every computer")
+    default: L("ส่งถึงหลายแชท", "Sent to several chats")
+    }
+  }
   @ViewBuilder private func theirs(_ over: Bool) -> some View {
     if chat.isGroup {
       let who = chat.members.first { $0.name == m.name }

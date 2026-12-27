@@ -110,10 +110,16 @@ public struct KitCommands: Commands {
       Line(nav, L("ไม่อนุญาต", "Deny"), "d", [.command, .shift], when: { Self.asked($0) != nil }) { Self.answer($0, .deny(reason: nil)) }
       Line(nav, L("หยุดคำตอบ", "Stop the answer"), ".", when: { $0.isInSight && $0.conversation?.canStop == true }) { n in if let c = n.chat { n.store.stopTurn(c) } }
       Divider()
-      Line(nav, L("แชทที่รอคุณ", "Next chat that waits for you"), "j", when: { !$0.store.needsYou.isEmpty }) { $0.nextNeed() }
+      if !makes {
+        // the keys of herdr-ask and herdr-wtcast in the terminal
+        Line(nav, L("ส่งถึงหลายแชท: ทุกเครื่อง แล้วทั้ง session", "Send to several: every computer, then the session"), "j", when: { $0.wide != nil }) { $0.wide?(false) }
+        Line(nav, L("ส่งถึงตัวหลักกับงานแยก แล้วบวกเครื่องอื่น", "Send to its side jobs too, then other computers"), "l", when: { $0.wide != nil }) { $0.wide?(true) }
+        Divider()
+      }
+      Line(nav, L("แชทที่รอคุณ", "Next chat that waits for you"), "j", makes ? .command : [.command, .shift], when: { !$0.store.needsYou.isEmpty }) { $0.nextNeed() }
       Line(nav, L("แชทก่อนหน้า", "Previous chat"), .upArrow, [.command, .option]) { $0.step(-1, in: order($0)) }
       Line(nav, L("แชทถัดไป", "Next chat"), .downArrow, [.command, .option]) { $0.step(1, in: order($0)) }
-      Line(nav, L("ไปที่ช่องพิมพ์", "Go to the text field"), "l") { n in
+      Line(nav, L("ไปที่ช่องพิมพ์", "Go to the text field"), "l", makes ? .command : [.command, .option]) { n in
         #if os(iOS)
         guard n.layer?.isWritten != true else { return }
         n.closeLayers()

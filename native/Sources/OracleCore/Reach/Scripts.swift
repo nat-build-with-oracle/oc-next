@@ -21,7 +21,7 @@ enum Scripts {
   perl -e 'for my $s (@ARGV) { my ($f) = sort { (stat $b)[9] <=> (stat $a)[9] } glob("$ENV{HOME}/.claude/projects/*/$s.jsonl"); next unless $f; my @a = stat $f; print "$s $a[7] $a[9]\n" }' $all
   """#
   /// the saved computers of this account's herdr
-  static let machines = path + "herdr machine list --json </dev/null\n"
+  static let machines = path + #"herdr machine list --json </dev/null; printf '\n@@ALSO\n'; cat "$HOME/.config/herdr/peers-also.tsv" 2>/dev/null; true"# + "\n"
 
   /// The end of a transcript: what people and the oracle said, without the pictures' bytes. A transcript may have gigabytes, so it is
   /// never read from its beginning. `had`: size and time of the last look; the same again gives one line. `back`: when the person said

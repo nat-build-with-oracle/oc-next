@@ -41,6 +41,7 @@ extension OracleStore {
         c.last = c.last ?? lasts[ses]?.last
         if isRow, readsRows, let l = lasts[ses] {
           c.hand = l.hand.map { Date(timeIntervalSince1970: $0 / 1000) }
+          c.direct = l.direct.map { Date(timeIntervalSince1970: $0 / 1000) }
           c.answer = l.answer
           if let at = l.at { c.at = Date(timeIntervalSince1970: at / 1000) }
         }

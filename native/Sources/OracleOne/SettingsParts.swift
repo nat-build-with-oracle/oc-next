@@ -45,11 +45,12 @@ struct SettingsKeys: View {
   var body: some View {
     let groups: [(String, [(String, String)])] = [
       (L("ไปไหนมาไหน", "Getting around"), [
-        (L("ค้นหา", "Search"), "⌘K"), (L("แชทถัดไปที่รอคุณ", "Next chat that waits for you"), "⌘J"), (L("แชทก่อนหน้า ถัดไป", "Previous, next chat"), "⌥⌘↑ ↓"),
+        (L("ค้นหา", "Search"), "⌘K"), (L("แชทถัดไปที่รอคุณ", "Next chat that waits for you"), "⇧⌘J"), (L("แชทก่อนหน้า ถัดไป", "Previous, next chat"), "⌥⌘↑ ↓"),
         (L("แชทที่ 1 ถึง 9", "Chat 1 to 9"), "⌘1 … 9"), (L("รายละเอียด", "Details"), "⌘I"), (L("สลับแชทกับหน้าจอเทอร์มินัล", "Chat or terminal screen"), "⇧⌘I"), (L("เปิดแชทในหน้าต่างใหม่", "Chat in its own window"), "⇧⌘O"), (L("ซ่อนหรือแสดงรายชื่อ", "Show or hide the list"), "⌃⌘S"),
       ]),
+      (L("ส่งถึงหลายแชท เหมือนในเทอร์มินัล", "Send to several, as in the terminal"), [(L("เลือกว่าจะส่งถึงใคร", "Choose to whom"), "⌘J"), (L("ตัวเดียวกันทุกเครื่อง", "The same oracle on every computer"), "⌘J ⌘J"), (L("ทั้ง session ทุกเครื่อง", "The whole session, everywhere"), "⌘J ⌘J ⌘J"), (L("ตัวหลักกับงานแยก", "With its side jobs"), "⌘L"), (L("บวกเครื่องอื่นด้วย", "And on other computers"), "⌘L ⌘L")]),
       (L("ตอบ oracle", "Answer an oracle"), [(L("อนุญาต", "Allow"), "⌘↩"), (L("อนุญาตเครื่องมือนี้ทั้งแชท", "Allow this tool in this chat"), "⇧⌘↩"), (L("ไม่อนุญาต", "Deny"), "⇧⌘D"), (L("เลือกข้อในเมนู", "Pick from a menu"), "1 … 9"), (L("หยุดคำตอบ", "Stop the answer"), "⌘.")]),
-      (L("ในแชท", "In a chat"), [(L("ส่ง", "Send"), "↩"), (L("ขึ้นบรรทัดใหม่", "New line"), "⇧↩"), (L("ค้นในแชทนี้", "Find in this chat"), "⌘F"), (L("ไปที่ช่องพิมพ์", "Go to the text field"), "⌘L"), (L("ไปข้อความล่าสุด", "Newest message"), "⌘↓")]),
+      (L("ในแชท", "In a chat"), [(L("ส่ง", "Send"), "↩"), (L("ขึ้นบรรทัดใหม่", "New line"), "⇧↩"), (L("ค้นในแชทนี้", "Find in this chat"), "⌘F"), (L("ไปที่ช่องพิมพ์", "Go to the text field"), "⌥⌘L"), (L("ไปข้อความล่าสุด", "Newest message"), "⌘↓")]),
     ]
     ForEach(groups, id: \.0) { g in
       VStack(alignment: .leading, spacing: 4) {

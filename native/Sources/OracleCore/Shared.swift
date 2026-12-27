@@ -56,9 +56,11 @@ public struct SavedLast: Codable, Sendable {
   public var reply: String?
   /// that answer in one line, or the person's own words while there is none
   public var answer: LastLine?
+  /// the same as `hand`, without words that went to several chats at once
+  public var direct: Double?
   /// when the newest message was written, ms. The file's own time also moves when nobody says anything
   public var at: Double?
-  /// 2: an app that knows the three above has read it
+  /// 3: an app that knows all of these has read it
   public var v: Int?
 }
 /// what purrbot's lists said last. A device that made its own list opens with it, at once and also when the computer is away

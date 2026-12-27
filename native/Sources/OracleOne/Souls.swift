@@ -82,7 +82,7 @@ import SwiftUI
   }
   static func key(_ b: OracleCore.Body) -> String { "\(b.soul)@\(b.place)" + (b.worktree.map { "#\($0)" } ?? "") }
   func time(_ b: OracleCore.Body, _ c: Chat?, in s: Soul) -> Double {
-    let said = (c?.hand?.timeIntervalSince1970 ?? 0) * 1000, key = Self.key(b)
+    let said = (c?.direct?.timeIntervalSince1970 ?? 0) * 1000, key = Self.key(b)
     // of two panes in one place the memory belongs to the one that was written in
     guard said == 0 || !s.bodies.contains(where: { $0.id != b.id && Self.key($0) == key }) else { return said }
     return max(said, at[key] ?? 0)
@@ -105,6 +105,8 @@ import SwiftUI
   init(_ nav: Nav) {
     let host = nav.team, souls = Here.board.souls.filter { s in host == nil || s.bodies.contains { $0.host == host } }
     let rows = souls.flatMap { s in s.bodies.filter { host == nil || $0.host == host }.map { ChatRow(s, $0, nav) } }
+    // without the side jobs one chat speaks for each place; the open one stays in any case
+    let shown = nav.showsJobs ? nil : Set(souls.flatMap { Spot.all($0, nav, on: host) }.compactMap { $0.front?.id })
     let words = nav.words.lowercased().split(separator: " ").map(String.init)
     if !words.isEmpty {
       // every word has to fit somewhere: "river attic" is River on attic
@@ -120,7 +122,7 @@ import SwiftUI
     needs = rows.filter(\.needs).sorted { ($0.chat?.asks.first?.at ?? .distantFuture, $0.id) < ($1.chat?.asks.first?.at ?? .distantFuture, $1.id) }
     // one conversation that is open in two panes is one chat
     var seen: Set<String> = []
-    let talked = rows.filter { !$0.needs && ($0.talked > 0 || $0.pinned || $0.id == nav.chat) }.sorted { ($0.pinned ? 0 : 1, -$0.talked, $0.id) < ($1.pinned ? 0 : 1, -$1.talked, $1.id) }
+    let talked = rows.filter { !$0.needs && ($0.talked > 0 || $0.pinned || $0.id == nav.chat) && (shown?.contains($0.id) != false || $0.pinned || $0.id == nav.chat) }.sorted { ($0.pinned ? 0 : 1, -$0.talked, $0.id) < ($1.pinned ? 0 : 1, -$1.talked, $1.id) }
       .filter { $0.id == nav.chat || !$0.body.isTwin || ($0.body.session != Here.board.body(nav.chat)?.session && seen.insert($0.body.session).inserted) }
     // the open one stands there however long ago that talk was: one has to see where one is
     let top = max(Self.most, talked.count(where: \.pinned))
@@ -131,7 +133,7 @@ import SwiftUI
   func ids(_ nav: Nav) -> [ChatID] {
     if let found { return found.map(\.id) }
     let top = (needs + (nav.asTree ? [] : recent)).map(\.id), there = Set(top)
-    let rest = nav.asTree ? OracleTree.order(all, nav).flatMap { Spot.all($0, nav, on: nav.team).flatMap(\.rows).map(\.id) } : all.filter { $0.bodies.count == 1 }.map { $0.bodies[0].chat }
+    let rest = nav.asTree ? OracleTree.order(all, nav).flatMap { Spot.all($0, nav, on: nav.team).flatMap { nav.showsJobs ? $0.rows : [$0.front].compactMap { $0 } }.map(\.id) } : all.filter { $0.bodies.count == 1 }.map { $0.bodies[0].chat }
     return top + rest.filter { !there.contains($0) }
   }
 }
