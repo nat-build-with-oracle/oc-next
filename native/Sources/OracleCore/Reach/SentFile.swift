@@ -14,17 +14,19 @@ enum SentFile {
     f.dateFormat = "yyyyMMddHHmmss"
     // plain letters only: it stands in scripts, and in a terminal of any computer
     let plain = (was.applyingTransform(StringTransform("Any-Latin; Latin-ASCII"), reverse: false) ?? was).unicodeScalars.map { $0.isASCII && (CharacterSet.alphanumerics.contains($0) || "._-".unicodeScalars.contains($0)) ? String($0) : "-" }.joined()
-    let end = String((plain as NSString).pathExtension.prefix(8)), body = (plain as NSString).deletingPathExtension.replacingOccurrences(of: "[-.]{2,}", with: "-", options: .regularExpression).trimmingCharacters(in: CharacterSet(charactersIn: "-.")).prefix(50)
+    let ends = CharacterSet(charactersIn: "-."), end = String((plain as NSString).pathExtension.prefix(8)), body = (plain as NSString).deletingPathExtension.replacingOccurrences(of: "[-.]{2,}", with: "-", options: .regularExpression).trimmingCharacters(in: ends).prefix(50).trimmingCharacters(in: ends)
     let five = String((0..<5).map { _ in "abcdefghijkmnpqrstuvwxyz23456789".randomElement()! })
-    return "\(f.string(from: .now))-\(five)-\(body.isEmpty ? "file" : String(body))\(end.isEmpty ? "" : "." + end)"
+    return "\(f.string(from: .now))-\(five)-\(body.isEmpty ? "file" : body)\(end.isEmpty ? "" : "." + end)"
   }
   /// What Claude Code takes, and quickly: a picture no longer than 2048 points, of a kind that a model reads. Everything else stays as it is.
-  /// (Where a photo was taken stays with the person: a picture that is made anew does not say so)
+  /// (Where a photo was taken stays with the person: a picture that is made anew does not say so. Nor which way up it was held: it stands)
   static func ready(_ d: Data, _ name: String) -> (Data, String) {
     guard let s = CGImageSourceCreateWithData(d as CFData, nil), CGImageSourceGetCount(s) > 0, let kind = (CGImageSourceGetType(s) as String?).flatMap({ UTType($0) }), kind.conforms(to: .image),
       let p = CGImageSourceCopyPropertiesAtIndex(s, 0, nil) as? [CFString: Any], let w = p[kCGImagePropertyPixelWidth] as? Int, let h = p[kCGImagePropertyPixelHeight] as? Int else { return (d, name) }
-    let stem = (name as NSString).deletingPathExtension, isPlain = [.png, .gif, .webP].contains { kind.conforms(to: $0) }, isPhoto = kind.conforms(to: .jpeg)
-    if isPlain || isPhoto, max(w, h) <= 2048, d.count < 4_000_000, p[kCGImagePropertyGPSDictionary] == nil { return (d, SentFile.isPicture(name) ? name : "\(stem).\(kind.preferredFilenameExtension ?? "png")") }
+    // several pages: a file, and no picture
+    if kind.conforms(to: .tiff), CGImageSourceGetCount(s) > 1 { return (d, name) }
+    let stands = (p[kCGImagePropertyOrientation] as? Int ?? 1) == 1, stem = (name as NSString).deletingPathExtension, isPlain = [.png, .gif, .webP].contains { kind.conforms(to: $0) }, isPhoto = kind.conforms(to: .jpeg)
+    if isPlain || isPhoto, max(w, h) <= 2048, d.count < 4_000_000, stands, p[kCGImagePropertyGPSDictionary] == nil { return (d, SentFile.isPicture(name) ? name : "\(stem).\(kind.preferredFilenameExtension ?? "png")") }
     // (letters in a JPEG get ragged: a screenshot stays a PNG, unless that is too heavy)
     let make: [CFString: Any] = [kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceThumbnailMaxPixelSize: min(2048, max(w, h)), kCGImageSourceCreateThumbnailWithTransform: true]
     guard let small = CGImageSourceCreateThumbnailAtIndex(s, 0, make as CFDictionary) else { return (d, name) }
@@ -39,8 +41,8 @@ enum SentFile {
   }
   /// How it is told to Claude Code: a picture's path on a line of its own is taken as the picture itself, so that the oracle sees it at once and
   /// asks nobody. Any other file is named, and the oracle opens it
-  static func words(_ text: String, _ paths: [String]) -> String {
-    let pictures = paths.filter(isPicture), rest = paths.filter { !isPicture($0) }
-    return [text, rest.isEmpty ? "" : "(attached: \(rest.joined(separator: ", ")))", pictures.joined(separator: "\n")].filter { !$0.isEmpty }.joined(separator: "\n\n")
+  static func words(_ text: String, _ paths: [String], pictures: Bool) -> String {
+    let shown = paths.filter { pictures && isPicture($0) }, rest = paths.filter { !shown.contains($0) }
+    return [text, rest.isEmpty ? "" : "(attached: \(rest.joined(separator: ", ")))", shown.joined(separator: "\n")].filter { !$0.isEmpty }.joined(separator: "\n\n")
   }
 }

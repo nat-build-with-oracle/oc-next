@@ -20,6 +20,10 @@ public struct PurrError: Error, Equatable, Sendable, LocalizedError {
   public static let another = PurrError(status: 0, message: "another question")
   /// words for a chat whose terminal asks something: they would be taken for the answer
   public static let asks = "it asks something"
+  /// what the scripts of Reach say when a file did not get to a computer, or a picture not into Claude Code
+  public static let notWhole = "the file did not arrive whole", noPicture = "the picture did not arrive"
+  /// a file for a chat that sleeps
+  public static let sleeps = "it sleeps, files wait"
   /// what `message` says when purrbot wants this device to be paired (again)
   public static let unpaired = "not paired"
   /// and what it says when a person can do something about it (FarReach): the app is not open on the Mac, or Tailscale is off on this device

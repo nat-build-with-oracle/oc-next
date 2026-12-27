@@ -48,6 +48,8 @@ public struct Picture: View {
         if file.path.isEmpty, file.local == nil { return }
         copy = await Boot.shared.store.shown(file)
         isGone = copy == nil
+        // the line may have been gone just then: tried again for as long as somebody looks at it
+        while copy == nil, file.path.hasPrefix("shot:"), (try? await Task.sleep(for: .seconds(6))) != nil { copy = await Boot.shared.store.shown(file) }
       }
     }
   }

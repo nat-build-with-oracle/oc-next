@@ -59,7 +59,7 @@ struct Composer: View {
       if !c.files.isEmpty { ComposerFiles(c: c) }
       HStack(alignment: .bottom, spacing: 8) {
         if Here.board.body(chat.id)?.pane.isEmpty == false { plus }
-        ComposerField(text: $c.draft, focus: nav.focus, placeholder: placeholder, size: Role.chat.size, color: T.text, hint: T.text2, maxHeight: ComposerField.line(Role.chat.size) * 8, keys: keys, onFiles: { nav.store.attach($0, to: c.id) })
+        ComposerField(text: $c.draft, focus: nav.focus, placeholder: placeholder, size: Role.chat.size, color: T.text, hint: T.text2, maxHeight: ComposerField.line(Role.chat.size) * 8, keys: keys, onFiles: { if Here.board.body(chat.id)?.pane.isEmpty == false { nav.store.attach($0, to: c.id) } else { c.problem = PurrError.sleeps } })
           .padding(.vertical, max(0, (28 - ComposerField.line(Role.chat.size)) / 2))
         if c.canSend, c.canStop { stop(filled: false) }
         if to.isWide { sendWide } else if !c.canSend, c.canStop { stop(filled: true) } else { send }

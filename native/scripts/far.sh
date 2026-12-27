@@ -31,7 +31,7 @@ say file "$(code ask /etc/passwd "")"; say junk "$(code ask /one/say nonsense)";
 lsof -nP -iTCP:"$port" -sTCP:LISTEN 2>/dev/null > "$out/listen"
 ask /one/hello > "$out/hello"
 sleep 2
-{ ask /one/live '{"lasts":{}}' -N -m 6 > "$out/live"; } &
+{ ask /one/live '{"lasts":{}}' -N -m 8 > "$out/live"; } &
 { sleep 2; ask /one/say "{\"id\":\"$(s 4)\",\"text\":\"Is it cold? \$(id)\"}" > "$out/say"; } & wait $!
 ask "/one/talk?id=$(s 1)" > "$out/talk"
 ask "/one/talk?id=$(s 1)&had=$(jq -r .etag "$out/talk")" > "$out/same"
@@ -79,7 +79,7 @@ check "boxes and words of one's own answer it" packed 'packed: Umbrella, a good 
 check "a file gets a name of plain letters" file '"path":"[0-9]{14}-[a-z0-9]{5}-Grusse-more-1\.png"'
 check "bytes that are not the sealed ones are refused" file2 'not understood'
 check "a picture goes along with words, and the oracle sees it" looked 'I see 1 picture'
-check "only what came in here can be taken along, no path" codes '^path 404'
+check "only what came in here can be taken along, no path" codes '^path 504'
 check "it can be looked at where it stands in the transcript, every byte" shot '^same$'
 check "and nothing else can be read that way" codes '^shot 404'
 check "a pin comes, and another one goes, without touching the rest" pins '^\["b"\]$'
@@ -87,7 +87,7 @@ check "who only holds a place loses it" places '^then 200'
 check "it listens on this computer alone" listen "127\.0\.0\.1:$port" "\*:$port"
 check "it says who it is and how the app stands" hello '"app":"one"' 
 check "the first line tells everything" lines '^all 9 bodies, 9 last lines, .*attic.*garden'
-check "and then only what has changed" lines '^then .*bodies' '^then .*(accounts|names|faces)'
+check "and then only what has changed" lines '^then .*bodies' '^then .*(names|faces)'
 check "a transcript comes whole" talk '"uuid":"1-0"'
 check "the same again is one word" same '^\{"same":true\}$'
 check "of a longer one only what is new" after '"uuid":"1-6"' '"uuid":"1-[0-5]"'

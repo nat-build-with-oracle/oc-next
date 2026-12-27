@@ -46,8 +46,16 @@ enum Scripts {
         index($_[0], "\"type\":\"user\"") >= 0 && index($_[0], "\"tool_result\"") < 0 && $_[0] !~ /"(isMeta|isSidechain|isCompactSummary)":true/
           && $_[0] =~ /"(?:content|text)":"(?:<pasted_content[^>]*>(?:\\n|\s)*)?+(?!\[[a-z][^"\]]{0,60}:|\[Request interr|PANE |<(?!command-))/
       }
+      # from the beginning of the line that this falls into: one message with many pictures may be larger than all that is read
       my $from = $a[7] > $max ? $a[7] - $max : 0;
-      if ($from) { seek $h, $from, 0; <$h> }
+      while ($from) {
+        my $n = $from > 1048576 ? 1048576 : $from;
+        seek $h, $from - $n, 0; read $h, my $part, $n;
+        my $i = rindex $part, "\n";
+        $from = $i < 0 ? $from - $n : $from - $n + $i + 1;
+        last if $i >= 0;
+      }
+      seek $h, $from, 0;
       my ($found, @l);
       while (<$h>) {
         next unless /"type":"(user|assistant)"/ or /"type":"queued_command"/;
@@ -87,7 +95,7 @@ enum Scripts {
   /// puts a file where those lie that were sent to this account: its bytes follow the script. Prints where it is
   static func put(_ name: String, _ size: Int) -> String {
     path + "umask 077; d=\"$HOME/.cache/oc-next/sent\"; mkdir -p \"$d\" || exit 1; f=\"$d/\(name)\"\n"
-      + "cat > \"$f.part\" && [ \"$(wc -c < \"$f.part\")\" -eq \(size) ] && mv \"$f.part\" \"$f\" && printf '%s\\n' \"$f\" || { echo 'the file did not arrive whole' >&2; exit 7; }\n"
+      + "p=\"$f.$$.part\"; cat > \"$p\" && [ \"$(wc -c < \"$p\")\" -eq \(size) ] && mv \"$p\" \"$f\" && printf '%s\\n' \"$f\" || { rm \"$p\" 2>/dev/null; echo 'the file did not arrive whole' >&2; exit 7; }\n"
   }
   /// What the oracles of this account are called, their colours and pictures, as the person set them for Oracle Chat
   static let looks = #"""

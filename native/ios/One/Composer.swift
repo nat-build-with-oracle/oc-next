@@ -75,7 +75,7 @@ struct Composer: View {
           Image(systemName: to.scope == nil ? "megaphone" : "megaphone.fill").font(.system(size: 17, weight: .medium)).foregroundStyle(to.scope == nil ? T.text : T.accentText).touchable()
         }.buttonStyle(Press(shape: Circle())).accessibilityLabel(L("ส่งถึงหลายแชท", "Send to several chats")).accessibilityAddTraits(to.scope == nil ? [] : .isSelected)
       }
-      ComposerField(text: $c.draft, focus: nav.focus, placeholder: hint, size: Role.chat.size, color: T.text, hint: T.text2, maxHeight: min(ComposerField.line(Role.chat.size) * 8, max(most, 90)), keys: keys, onFiles: { nav.store.attach($0, to: c.id) })
+      ComposerField(text: $c.draft, focus: nav.focus, placeholder: hint, size: Role.chat.size, color: T.text, hint: T.text2, maxHeight: min(ComposerField.line(Role.chat.size) * 8, max(most, 90)), keys: keys, onFiles: { hasMany ? nav.store.attach($0, to: c.id) : (c.problem = PurrError.sleeps) })
         .padding(.vertical, max(0, (44 - ComposerField.line(Role.chat.size)) / 2)).padding(.leading, hasMany ? 4 : 14).padding(.trailing, 4)
       if c.canSend, c.canStop { stop(main: false) }
       if to.isWide { sendWide } else if !c.canSend, c.canStop { stop(main: true) } else { sendOne }

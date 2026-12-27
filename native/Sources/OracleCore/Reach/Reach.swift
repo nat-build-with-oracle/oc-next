@@ -151,6 +151,7 @@ public final class Reach: Reaching, @unchecked Sendable {
         answers[a] = AccountState(account: a, user: r.user, host: r.host, answer: .ok, bodies: r.bodies.count)
       }
     } catch {
+      if lock.withLock({ carrying[a] ?? 0 }) > 0 { return }
       // its bodies go: nobody knows what they do now, and a message would not reach them
       lock.withLock { seen[a] = nil; answers[a]?.answer = .failed(error.localizedDescription); answers[a]?.bodies = 0 }
     }
@@ -288,10 +289,14 @@ public final class Reach: Reaching, @unchecked Sendable {
   public func type(_ text: String, files: [String], into s: String) async throws {
     let b = try pane(s)
     var paths: [String] = []
-    for f in files { paths.append(try await place(f, in: b.account)) }
-    let pictures = files.contains(where: SentFile.isPicture)
-    do { _ = try await shell.run(Scripts.prompt(b, SentFile.words(text, paths), pictures: pictures), in: b.account, wait: pictures ? 50 : 25) } catch let e as PurrError {
+    // (status 0: the message counts as not sent, and goes out again when the person says so. In the line it would try for ever)
+    for f in files { do { paths.append(try await place(try await known(f), in: b.account)) } catch let e as PurrError { throw e.status == 503 || e.status == 504 ? .noConnection : PurrError(status: 0, message: e.message) } }
+    // (another agent than Claude Code knows nothing of paths on lines of their own)
+    let pictures = b.agent == "claude" && paths.contains(where: SentFile.isPicture)
+    do { _ = try await shell.run(Scripts.prompt(b, SentFile.words(text, paths, pictures: pictures), pictures: pictures), in: b.account, wait: pictures ? 50 : 25) } catch let e as PurrError {
       if e.message.contains("agent_blocked") { throw PurrError(status: 409, message: PurrError.asks) }
+      // the words may stand in the terminal's field: a second try would put them there twice
+      if e.message.contains(PurrError.noPicture) { throw PurrError(status: 0, message: PurrError.noPicture) }
       // the line broke while it was sent: it may be there all the same. Status 0 is "nobody knows", and it is not sent again by itself
       if e.status == 503 || e.status == 504 { throw PurrError.noConnection }
       throw e
@@ -324,24 +329,33 @@ public final class Reach: Reaching, @unchecked Sendable {
     let kept = try await Task.detached { [self] in guard let d = try? Data(contentsOf: file) else { throw PurrError.unreadable }; return try keep(d, name) }.value
     return WireUpload(path: kept, mediaType: Transcript.mediaType(kept))
   }
+  /// The name of a file that a message has. One that is sent again may be known only by its path in some account, or as a picture in a transcript
+  private func known(_ f: String) async throws -> String {
+    if f.hasPrefix("shot:") { return try keep(try await picture(f), "picture." + (f as NSString).pathExtension) }
+    return (f as NSString).lastPathComponent
+  }
   /// where a file lies in an account. It goes there once, however many chats there get it, also at the same moment
   private var placed: [String: Task<String, Error>] = [:]
+  private var carrying: [Account: Int] = [:]
   private func place(_ name: String, in a: Account) async throws -> String {
     let mine = Self.sent.appending(path: name)
     guard SentFile.isName(name), FileManager.default.fileExists(atPath: mine.path) else { throw PurrError(status: 404, message: PurrError.unreadable.message) }
     if a.isHere { return mine.path }
     let key = "\(a.target)/\(name)", way = lock.withLock { () -> Task<String, Error> in
       if let t = placed[key] { return t }
-      let t = Task { [shell] in
+      let t = Task { [self] in
+        // (a large one may fill the line for longer than a look at that computer waits: its chats stay in the list meanwhile)
+        lock.withLock { carrying[a, default: 0] += 1 }
+        defer { lock.withLock { carrying[a, default: 1] -= 1 } }
         let d = try Data(contentsOf: mine), out = try await shell.run(Scripts.put(name, d.count), in: a, wait: 120, feed: d)
         let path = String(decoding: out, as: UTF8.self).split(separator: "\n").last.map(String.init) ?? ""
-        guard path.hasPrefix("/"), path.hasSuffix(name) else { throw PurrError(status: 502, message: "the file did not arrive whole") }
+        guard path.hasPrefix("/"), path.hasSuffix(name) else { throw PurrError(status: 502, message: PurrError.notWhole) }
         return path
       }
       placed[key] = t
       return t
     }
-    do { return try await way.value } catch { lock.withLock { placed[key] = nil }; throw error }
+    do { return try await way.value } catch { lock.withLock { if placed[key] == way { placed[key] = nil } }; throw error }
   }
   /// "shot:<chat>/<from>-<length>.png": a picture that stands in a transcript, one that was sent from anywhere
   public func picture(_ path: String) async throws -> Data {
@@ -422,6 +436,7 @@ public final class Reach: Reaching, @unchecked Sendable {
   public func sleep(_ s: String) async throws { let b = try pane(s); try await helper(b).sleep(b.session); await look(b.account) }
   public func turn(_ r: TurnRequest) -> AsyncThrowingStream<WireTurnEvent, Error> {
     guard let s = r.sessionId, let b = body(s), let h = try? helper(b) else { return AsyncThrowingStream { $0.finish(throwing: PurrError(status: 501, message: "needs a purrbot there")) } }
+    guard r.attachments?.isEmpty != false else { return AsyncThrowingStream { $0.finish(throwing: PurrError(status: 0, message: PurrError.sleeps)) } }
     var r = r
     r.sessionId = b.session
     return h.turn(r)

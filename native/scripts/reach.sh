@@ -14,7 +14,7 @@ go ask "open=$(s 6);until=ask;wait=1;dump;key=2;wait=5;dump"
 go boxes "open=$(s 1);wait=2;type=Ask me several things;key=return;until=ask;wait=.6;tree=$out/boxes1.tree;list;type=And a torch;key=return;wait=1;note=queued;list;key=1;key=3;wait=.3;key=return;until=here=packed;until=here=I am at;wait=.5;dump"
 go own "open=$(s 4);wait=2;type=Ask me several things;key=return;until=ask;wait=.6;boxes=Boots+a good book;until=here=packed;dump"
 go look "open=$(s 4);wait=1.5;file=$out/look.png;wait=.8;type=Is this high?;key=return;until=here=I see 1;wait=.5;dump;pictures"
-go look2 "open=$(s 1);wait=1.5;file=$out/look.png;wait=.8;key=cmd+j;key=cmd+j;key=cmd+j;wait=.3;type=Look;key=return;wait=4.5;open=$(s 3);wait=1.5;dump;pictures"
+go look2 "open=$(s 1);wait=1.5;file=$out/look.png;wait=.8;key=cmd+j;key=cmd+j;key=cmd+j;wait=.3;type=Look;key=return;wait=4.5;open=$(s 3);wait=1.5;dump;pictures;retry;wait=4;note=once more;dump"
 go find "wait=2;search=river attic;wait=1"
 go keys "open=$(s 1);wait=2;key=cmd+k;wait=.4;type=river attic;wait=.4;key=return;wait=1;note=found;nav;key=cmd+shift+i;wait=1.5;note=screen;nav;key=esc;wait=.4;note=back;nav"
 go place "wait=2;team=garden;wait=1"
@@ -60,6 +60,8 @@ check "and then those words go out" boxes 'me sent .*And a torch'
 check "a picture goes along, to another computer" look 'I see 1 picture\. I am at kim@attic\.example'
 check "and to a whole session" look2 'I see 1 picture\. I am at ada@garden\.example'
 check "a chat it was not sent from shows it out of the transcript" look2 'PICTURE image 300 x [0-9]+ from=the transcript'
+awk '/^NOTE once more/{on=1} on' "$out/look2" | grep -c 'I see 1 picture' > "$out/look3"
+check "it can be sent once more from there, too" look3 '^2$'
 check "words of one's own go along with the boxes" own 'packed: Boots, a good book\.'
 check "search takes a name and a computer" find.tree 'Button "River, attic' 'Button "River, studio'
 check "Cmd-K, some letters and Return open a chat" keys "NAV chat=$(s 4) page=chat"

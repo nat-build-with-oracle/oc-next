@@ -134,7 +134,7 @@ case "$what" in
           "SHOT "*) to="${line#SHOT }"; mkdir -p "$(dirname "$to")"; picture "$to" ;;
           "STAGE done") end=done; xcrun simctl terminate "$id" "$(bundle "$look")" > /dev/null 2>&1 || true ;;
           "STAGE crashed"*) end=crashed; echo "$line" ;;
-          STAGE*|DUMP*|NAV*|SCROLL*|NOTE*|ROW*|JOB*|CONNECTION*|NO\ *|"  "*|*atal\ error*) echo "$line" ;;
+          STAGE*|DUMP*|NAV*|SCROLL*|NOTE*|ROW*|JOB*|CONNECTION*|PICTURE*|NO\ *|"  "*|*atal\ error*) echo "$line" ;;
           # iOS says things without an end of the line
           *FIELD\ \"*) echo "FIELD ${line#*FIELD }" ;;
           *) [ "$end" != crashed ] || echo "  $line" ;;

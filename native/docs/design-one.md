@@ -110,6 +110,20 @@ All of this is read off a screen that the next version of Claude Code may draw i
 Claude Code installed here ask every kind of question in a herdr tab of its own, with a small stand-in for the model behind it, and answers them with
 Oracle One. No account, nothing leaves the computer, about two minutes.
 
+## Pictures and files
+
+Picked, taken with the camera, pasted or dropped, on the Mac, an iPad or an iPhone:
+
+| | |
+|---|---|
+| in the text field | it goes to the Mac at once, which keeps one copy in `~/.cache/oc-next/sent`: a picture no longer than 2048 points, without the place where it was taken |
+| with the message | the Mac carries it to the account of the oracle, once, however many chats there get it (`Reach.place`) |
+| in the terminal | its path stands on a line of its own, and Claude Code takes that as the picture itself: the oracle sees it at once, and asks nobody whether it may read a file. Any other file is named, "(attached: path)" |
+| in the chat | pictures are shown out of the transcript, by where in the file they stand (`shot:`). So those that somebody pasted into the terminal are there, too |
+
+Claude Code reads a picture before it takes a Return, and one that comes too early is lost. So the script looks into the transcript until the picture is
+there, and presses Return again while it still stands in the field (`Scripts.prompt`). Nothing takes the copies away again.
+
 ## On an iPad and an iPhone
 
 An iPad has no ssh, and should not have the keys to every computer. The Mac is at every place already, so the iPad asks the Mac: Oracle One has a
@@ -127,7 +141,7 @@ this start of the app, sees by a proof that the Mac has the key, too, and puts a
 Oracle One is closed learns nothing. *Forget all devices* makes a new key. A request out of a web page is refused, and who only holds a place without a seal
 loses it after ten seconds.
 
-**What can be asked for** is what the app itself does, and no more. There is no command and no file among it:
+**What can be asked for** is what the app itself does, and no more. There is no command among it, no path, and of files only what goes into a message:
 
 | Asked | Answer |
 |---|---|
@@ -135,6 +149,8 @@ loses it after ten seconds.
 | `GET /one/talk` | the end of a transcript; of one that is known already only what came after |
 | `GET /one/screen`, `/one/menu`, `/one/face` | a terminal's screen, the question on it, an oracle's picture |
 | `POST /one/say`, `/choose`, `/allow`, `/esc`, `/wake`, `/sleep` | what a tap or Return does. A choice names the question it is for: another one that stands there by then is not answered |
+| `POST /one/file` | a picture or a file on its way into a message, up to 20 MB. The Mac gives it a name, and only that name can be sent with `say` |
+| `GET /one/shot` | a picture out of a transcript |
 | `POST /one/done` | what was read, pinned or written on the device |
 
 What was read, what is pinned and whom one talked with last is the same on both: read it on the iPad, and it is read on the Mac. Before iOS puts
