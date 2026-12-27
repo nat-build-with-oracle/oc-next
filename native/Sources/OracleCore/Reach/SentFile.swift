@@ -22,7 +22,10 @@ enum SentFile {
   /// (Where a photo was taken stays with the person: a picture that is made anew does not say so. Nor which way up it was held: it stands)
   static func ready(_ d: Data, _ name: String) -> (Data, String) {
     guard let s = CGImageSourceCreateWithData(d as CFData, nil), CGImageSourceGetCount(s) > 0, let kind = (CGImageSourceGetType(s) as String?).flatMap({ UTType($0) }), kind.conforms(to: .image),
-      let p = CGImageSourceCopyPropertiesAtIndex(s, 0, nil) as? [CFString: Any], let w = p[kCGImagePropertyPixelWidth] as? Int, let h = p[kCGImagePropertyPixelHeight] as? Int else { return (d, name) }
+      let p = CGImageSourceCopyPropertiesAtIndex(s, 0, nil) as? [CFString: Any], let w = p[kCGImagePropertyPixelWidth] as? Int, let h = p[kCGImagePropertyPixelHeight] as? Int else {
+      // called a picture, and none (a page that was saved as one): Claude Code would wait for it in vain
+      return (d, isPicture(name) ? name + ".data" : name)
+    }
     // several pages: a file, and no picture
     if kind.conforms(to: .tiff), CGImageSourceGetCount(s) > 1 { return (d, name) }
     let stands = (p[kCGImagePropertyOrientation] as? Int ?? 1) == 1, stem = (name as NSString).deletingPathExtension, isPlain = [.png, .gif, .webP].contains { kind.conforms(to: $0) }, isPhoto = kind.conforms(to: .jpeg)
