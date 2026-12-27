@@ -14,19 +14,21 @@ import SwiftUI
   /// drawing for a picture: no notifications, nothing saved, no focus taken
   public let isStage: Bool
   let demo: DemoPurr?
+  /// the app whose oracles live in many places has this in the place of one purrbot
+  public let reach: Reach?
   private let arguments: [String]
 
   /// call it first, in the App's init
-  @discardableResult public static func begin(_ app: String) -> Boot {
+  @discardableResult public static func begin(_ app: String, places: Bool = false) -> Boot {
     // our own arguments are not files to open (AppKit would then start without a window)
     UserDefaults.standard.register(defaults: ["NSTreatUnknownArgumentsAsOpen": "NO", "ApplePersistenceIgnoreState": CommandLine.arguments.contains("--do") || CommandLine.arguments.contains("--scene")])
-    shared = Boot(app)
+    shared = Boot(app, places)
     return shared
   }
 
   func argument(_ name: String) -> String? { arguments.firstIndex(of: "--" + name).flatMap { $0 + 1 < arguments.count ? arguments[$0 + 1] : nil } }
 
-  private init(_ app: String) {
+  private init(_ app: String, _ places: Bool) {
     self.app = app
     OracleStore.ownWords = { $0 ? L("หลายข้อ หรือตอบเอง", "Several, or my own words") : L("ตอบเอง", "My own words") }
     OracleStore.stoppedWords = { $0 ? L("คุณกดหยุดงานนี้", "You stopped this task.") : L("คุณหยุดคำตอบนี้", "You stopped this answer") }
@@ -42,7 +44,16 @@ import SwiftUI
       p.saves = false
       p.lang = args.firstIndex(of: "--lang").flatMap { $0 + 1 < args.count ? Lang(rawValue: args[$0 + 1]) : nil } ?? .th
     }
-    if (isStage || args.contains("--demo")) && !args.contains("--live") {
+    let isMadeUp = (isStage || args.contains("--demo")) && !args.contains("--live")
+    if places {
+      demo = nil
+      let folder = isMadeUp ? FileManager.default.temporaryDirectory.appending(path: "oc-next-places-\(ProcessInfo.processInfo.processIdentifier)") : nil
+      let f = folder.map { Files(app: app, folder: $0) } ?? Files(app: app)
+      let r = isMadeUp ? Reach(shell: DemoShell(english: p.lang == .en), file: nil, places: DemoShell.places, every: 1) : Reach(shell: RealShell(), file: f.folder.appending(path: "places.json"))
+      reach = r
+      store = OracleStore(api: r, files: f, demo: isMadeUp, contacts: [], readsRows: true)
+    } else if isMadeUp {
+      reach = nil
       let d = DemoPurr(Stage.options(scene))
       let f = Files(app: app, folder: d.folder)
       d.seed(f)
@@ -55,10 +66,11 @@ import SwiftUI
         if FileManager.default.fileExists(atPath: p.path) { store.setFace(Face(emoji: c.emoji ?? "", color: c.color ?? "", image: p), for: c.id) }
       }
     } else {
+      reach = nil
       demo = nil
       store = OracleStore(api: HTTPPurr(), files: Files(app: app))
     }
-    nav = Nav(store: store, remembers: demo == nil && !isStage)
+    nav = Nav(store: store, remembers: !isMadeUp && !isStage)
     if isStage { p.textSize = ["small": .small, "large": .large][argument("text") ?? ""] ?? .normal }
     store.start()
   }

@@ -1,0 +1,93 @@
+import Foundation
+
+// One oracle lives in many places. A SOUL is the oracle: its repo, "demo-co/solis-oracle", the same on every computer. A BODY is one
+// session of it: an account on a computer, a herdr session there, a pane. Two bodies of one soul do not know what the other was told.
+
+/// an account on a computer that has oracles: this one, or one that ssh reaches
+public struct Account: Codable, Hashable, Sendable, Identifiable {
+  /// what ssh is given, "nat@white.example.ts.net"; "" is this account on this computer
+  public var target: String
+  public var id: String { target }
+  public var isHere: Bool { target.isEmpty }
+  public init(_ target: String) { self.target = target }
+  /// ssh reads a word that begins with "-" as an option, and the rest goes into a command line
+  public var isSafe: Bool { isHere || target.range(of: #"^[A-Za-z0-9_][A-Za-z0-9_.-]*(@[A-Za-z0-9][A-Za-z0-9.-]*)?$"#, options: .regularExpression) != nil }
+}
+
+/// one session of an oracle, where it runs
+public struct Body: Identifiable, Equatable, Sendable {
+  /// the session as the store knows it. The same conversation open in a second place has its place behind it: "<session>@<place>"
+  public var id: String
+  /// Claude Code's own id of the conversation
+  public var session: String
+  public var account: Account
+  public var user: String
+  public var host: String
+  public var hsession: String
+  public var pane: String
+  /// its name in herdr, when it has one
+  public var name: String?
+  /// the terminal's title: what it is about
+  public var title: String
+  public var agent: String
+  /// herdr's word: working, idle, done, blocked, unknown
+  public var status: String
+  public var cwd: String
+  /// the transcript: bytes, and ms since epoch
+  public var size: Double = 0
+  public var changed: Double = 0
+  /// the same conversation is open in another pane as well: two writers of one transcript
+  public var isTwin = false
+  public var chat: ChatID { "s:" + id }
+  /// "nat@white/laris-co"
+  public var place: String { "\(user)@\(host)/\(hsession)" }
+  public var computer: String { "\(user)@\(host)" }
+  public var soul: String { Soul.key(cwd) }
+  /// purrbot's three words for herdr's five
+  var state: String { status == "working" ? "work" : status == "blocked" ? "need" : "idle" }
+  /// what runs in a worktree, "fix-login"
+  public var worktree: String? {
+    for mark in ["/wt/", "/.claude/worktrees/", "/.herdr/worktrees/"] { if let r = cwd.range(of: mark) { return (String(cwd[r.upperBound...]) as NSString).lastPathComponent } }
+    return nil
+  }
+}
+
+public struct Soul: Identifiable, Equatable, Sendable {
+  /// "demo-co/solis-oracle"
+  public var id: String
+  public var name: String
+  /// always in the same order: a tab must not move while one reaches for it
+  public var bodies: [Body]
+  /// "white, m5"
+  public var hosts: [String] { var seen: Set<String> = []; return bodies.map(\.host).filter { seen.insert($0).inserted } }
+
+  /// whose folder this is. A worktree belongs to its repo; herdr's own worktrees are named after the repo only
+  public static func key(_ cwd: String) -> String {
+    let parts = cwd.split(separator: "/").map(String.init)
+    if let i = parts.lastIndex(of: "github.com"), parts.count > i + 2 { return parts[i + 1] + "/" + parts[i + 2] }
+    if let i = parts.firstIndex(of: "worktrees"), i > 0, parts[i - 1] == ".herdr", parts.count > i + 1 { return parts[i + 1] }
+    return parts.last ?? "/"
+  }
+  /// every soul of these bodies, by name. A herdr worktree, which says only "solis-oracle", goes to the one repo of that name
+  public static func all(_ bodies: [Body]) -> [Soul] {
+    var by = Dictionary(grouping: bodies, by: \.soul)
+    for k in by.keys where !k.contains("/") {
+      let of = by.keys.filter { $0.hasSuffix("/" + k) }
+      if of.count == 1, let some = by.removeValue(forKey: k) { by[of[0]]! += some }
+    }
+    return by.map { k, b in
+      Soul(id: k, name: OracleStore.title((k as NSString).lastPathComponent), bodies: b.sorted { ($0.worktree == nil ? 0 : 1, $0.account.isHere ? 0 : 1, $0.host, $0.place, $0.pane) < ($1.worktree == nil ? 0 : 1, $1.account.isHere ? 0 : 1, $1.host, $1.place, $1.pane) })
+    }.sorted { ($0.name.lowercased(), $0.id) < ($1.name.lowercased(), $1.id) }
+  }
+}
+
+/// how one account answered the last time it was asked
+public struct AccountState: Identifiable, Equatable, Sendable {
+  public enum Answer: Equatable, Sendable { case asking, ok, failed(String) }
+  public var account: Account
+  public var user: String
+  public var host: String
+  public var answer: Answer
+  public var bodies: Int
+  public var id: String { account.id }
+}

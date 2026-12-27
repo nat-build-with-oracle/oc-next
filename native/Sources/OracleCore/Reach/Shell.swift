@@ -1,0 +1,60 @@
+import Foundation
+
+/// runs a script in an account and gives back what it printed. The real one is a process; a demo and a test have their own
+public protocol Shell: Sendable {
+  func run(_ script: String, in account: Account, wait: Double) async throws -> Data
+}
+
+#if os(macOS)
+/// bash here, or bash behind ssh. The script goes in by standard input, so no shell on the way reads its quotes
+public final class RealShell: Shell {
+  private let sockets: String
+  public init() {
+    // one ssh connection for each computer, kept for ten minutes: a look at it then takes milliseconds. The path has to be short
+    let f = FileManager.default.homeDirectoryForCurrentUser.appending(path: ".config/oc-next/ssh")
+    try? FileManager.default.createDirectory(at: f, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
+    sockets = f.path
+  }
+  public func run(_ script: String, in account: Account, wait: Double) async throws -> Data {
+    guard account.isSafe else { throw PurrError(status: 400, message: "bad address") }
+    let p = Process()
+    if account.isHere {
+      p.executableURL = URL(fileURLWithPath: "/bin/bash")
+      p.arguments = ["-s"]
+    } else {
+      p.executableURL = URL(fileURLWithPath: "/usr/bin/ssh")
+      p.arguments = ["-T", "-C", "-o", "BatchMode=yes", "-o", "ConnectTimeout=6", "-o", "ServerAliveInterval=10", "-o", "ServerAliveCountMax=2",
+        "-o", "ControlMaster=auto", "-o", "ControlPersist=600", "-o", "ControlPath=\(sockets)/%C", "--", account.target, "/bin/bash", "-s"]
+    }
+    let put = Pipe(), out = Pipe(), err = Pipe()
+    (p.standardInput, p.standardOutput, p.standardError) = (put, out, err)
+    // an account that was started from a herdr pane would else speak to that pane's session
+    p.environment = ProcessInfo.processInfo.environment.filter { !$0.key.hasPrefix("HERDR_") }
+    return try await withCheckedThrowingContinuation { c in
+      DispatchQueue.global(qos: .userInitiated).async {
+        do { try p.run() } catch { return c.resume(throwing: PurrError.noConnection) }
+        let late = DispatchWorkItem { if p.isRunning { p.terminate() } }
+        DispatchQueue.global().asyncAfter(deadline: .now() + wait, execute: late)
+        signal(SIGPIPE, SIG_IGN)
+        try? put.fileHandleForWriting.write(contentsOf: Data(script.utf8))
+        try? put.fileHandleForWriting.close()
+        // both at once: a full pipe that nobody empties would hold the other one up
+        nonisolated(unsafe) var said = Data()
+        let read = DispatchGroup()
+        read.enter()
+        // the connection that stays open behind this one holds its error output: what matters stands there by now
+        DispatchQueue.global().async { said = err.fileHandleForReading.availableData; read.leave() }
+        let d = (try? out.fileHandleForReading.readToEnd()) ?? Data()
+        p.waitUntilExit()
+        late.cancel()
+        guard p.terminationStatus == 0 else {
+          _ = read.wait(timeout: .now() + 0.3)
+          let words = String(decoding: said, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
+          return c.resume(throwing: PurrError(status: p.terminationReason == .uncaughtSignal ? 504 : p.terminationStatus == 255 ? 503 : Int(p.terminationStatus), message: words.isEmpty ? "no answer" : words.split(separator: "\n").last.map(String.init) ?? words))
+        }
+        c.resume(returning: d)
+      }
+    }
+  }
+}
+#endif

@@ -1,4 +1,4 @@
-// Draws the three app icons: one mark (a chat bubble that holds the oracle's four-point star) on three tiles, so the
+// Draws the app icons: one mark (a chat bubble that holds the oracle's four-point star) on a tile for each, so the
 // apps are told apart in the Dock at a glance. swift scripts/icon.swift <maus|grok|open> <out.png> [phone|dark|tinted];
 // scripts/icons.sh turns the pictures into icons/<app>.icns, and into the icons of the iPhone and iPad apps: the whole
 // square (phone), only the mark for a dark home screen (dark), and in greys for one that is tinted (tinted).
@@ -11,6 +11,7 @@ let looks: [String: Look] = [
   "maus": Look(top: rgb(0xFFFFFF), bottom: rgb(0xE9E6DF), bubble: rgb(0x126FD4), star: rgb(0xFFFFFF), rim: rgb(0x000000, 0.08)),
   "grok": Look(top: rgb(0x2A2A2C), bottom: rgb(0x060607), bubble: rgb(0xFAFAFA), star: rgb(0x0A0A0A), rim: rgb(0xFFFFFF, 0.10)),
   "open": Look(top: rgb(0x6C9BFF), bottom: rgb(0x1F55C4), bubble: rgb(0xFFFFFF), star: rgb(0x2D6BE8), rim: rgb(0xFFFFFF, 0.18)),
+  "one": Look(top: rgb(0x2FA37C), bottom: rgb(0x0B5B45), bubble: rgb(0xFFFFFF), star: rgb(0x0B6B50), rim: rgb(0xFFFFFF, 0.16)),
 ]
 /// on a dark home screen iOS lays its own dark ground under the mark; a tinted one takes only how light it is
 let dark: [String: Look] = [
@@ -21,7 +22,7 @@ let dark: [String: Look] = [
 let tinted = Look(top: rgb(0x2C2C2C), bottom: rgb(0x0E0E0E), bubble: rgb(0xE8E8E8), star: rgb(0x1A1A1A), rim: rgb(0, 0))
 let args = CommandLine.arguments
 let kind = args.count == 4 ? args[3] : "", phone = ["phone", "dark", "tinted"].contains(kind)
-guard args.count == 3 || phone, let look = kind == "tinted" ? tinted : (kind == "dark" ? dark : looks)[args[1]] else { print("usage: icon.swift maus|grok|open out.png [phone|dark|tinted]"); exit(2) }
+guard args.count == 3 || phone, let look = kind == "tinted" ? tinted : (kind == "dark" ? dark : looks)[args[1]] else { print("usage: icon.swift maus|grok|open|one out.png [phone|dark|tinted]"); exit(2) }
 
 let size = 1024
 let c = CGContext(data: nil, width: size, height: size, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
@@ -65,6 +66,15 @@ for i in 0..<4 {
 }
 star.closeSubpath()
 c.addPath(star); c.setFillColor(look.star); c.fillPath()
+// one oracle, many places: the same star again, small, in every corner between its points
+if args[1] == "one" {
+  for (x, y) in [(-1.0, -1.0), (-1, 1), (1, -1), (1, 1)] {
+    c.saveGState()
+    c.translateBy(x: mid.x + x * 118, y: mid.y + y * 104); c.scaleBy(x: 0.3, y: 0.3); c.translateBy(x: -mid.x, y: -mid.y)
+    c.addPath(star); c.setFillColor(look.star); c.fillPath()
+    c.restoreGState()
+  }
+}
 
 let rep = NSBitmapImageRep(cgImage: c.makeImage()!)
 try! rep.representation(using: .png, properties: [:])!.write(to: URL(fileURLWithPath: args[2]))

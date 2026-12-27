@@ -64,7 +64,7 @@ extension OracleStore {
   /// the last line of every chat whose session changed since it was read
   private func readLasts() {
     guard !readsLasts else { readsAgain = true; return }
-    let known = Set(chats.values.filter { $0.kind != .session }.compactMap(\.session))
+    let known = Set(chats.values.filter { $0.kind != .session || readsRows }.compactMap(\.session))
     let size = Dictionary(uniqueKeysWithValues: known.map { ($0, sessions[$0]?.fileSize ?? 0) })
     // (one that takes long and was read just now rests, as in `touched`)
     let stale = known.filter { s in
@@ -78,7 +78,8 @@ extension OracleStore {
     Task {
       await withTaskGroup(of: Void.self) { g in
         var it = stale[..<long].makeIterator()
-        for _ in 0..<3 { if let s = it.next() { g.addTask { await self.readLast(s) } } }
+        // (Reach reads only the ends, on several computers)
+        for _ in 0..<(readsRows ? 12 : 3) { if let s = it.next() { g.addTask { await self.readLast(s) } } }
         while await g.next() != nil { if let s = it.next() { g.addTask { await self.readLast(s) } } }
       }
       for s in stale[long...] { await readLast(s); try? await Task.sleep(for: .seconds(cost[s] ?? 0)) }
@@ -221,7 +222,7 @@ extension OracleStore {
     // it goes on: the question on its screen may have been answered there
     if menus[s] != nil { want(.states) }
     if let c = conversations.values.first(where: { chats[$0.id]?.session == s }) { if running[c.id] == nil { Task { await sync(c.id) } }; return }
-    guard chats.values.contains(where: { $0.session == s && $0.kind != .session }) else { return }
+    guard chats.values.contains(where: { $0.session == s && ($0.kind != .session || readsRows) }) else { return }
     // a chat nobody looks at: its last line, not more often than every 20 s, and seldom when it takes purrbot long to read
     let wait = max(0, max(20, 30 * (cost[s] ?? 0)) - Date.now.timeIntervalSince(lastRead[s] ?? .distantPast))
     guard reading.insert(s).inserted else { return }

@@ -1,0 +1,286 @@
+import Foundation
+import Observation
+
+/// what a person set: which accounts and purrbots there are. ~/.config/oc-next/places.json, on this computer only
+public struct Places: Codable, Equatable, Sendable {
+  /// "nat@white.example.ts.net": accounts beside this one and the saved computers of herdr
+  public var accounts: [String] = []
+  /// "https://white.example.ts.net:4748": where a purrbot answers. It wakes sleeping bodies and brings the requests of turns without a pane
+  public var purrbots: [String] = []
+  /// left out, although herdr knows them
+  public var hidden: [String] = []
+  /// use the computers that herdr has saved
+  public var asksHerdr = true
+  public init() {}
+  public init(from d: Decoder) throws {
+    let c = try d.container(keyedBy: CodingKeys.self)
+    accounts = (try? c.decode([String].self, forKey: .accounts)) ?? []
+    purrbots = (try? c.decode([String].self, forKey: .purrbots)) ?? []
+    hidden = (try? c.decode([String].self, forKey: .hidden)) ?? []
+    asksHerdr = (try? c.decode(Bool.self, forKey: .asksHerdr)) ?? true
+  }
+}
+
+/// what the views read: every body Reach knows, and how each account answered
+@MainActor @Observable public final class ReachBoard {
+  public internal(set) var souls: [Soul] = []
+  public internal(set) var accounts: [AccountState] = []
+  public nonisolated init() {}
+  public func body(_ chat: ChatID?) -> Body? { chat.flatMap { c in souls.lazy.flatMap(\.bodies).first { $0.chat == c } } }
+  public func soul(of chat: ChatID?) -> Soul? { chat.flatMap { c in souls.first { $0.bodies.contains { $0.chat == c } } } }
+}
+
+/// Every place at once, behind the same protocol as one purrbot: the store, the chats, the cards and the search do not know the difference.
+/// A body in a herdr pane is read from its transcript and written to through herdr, here or behind ssh. One that sleeps, and a turn without a
+/// pane, go through the purrbot of that computer.
+public final class Reach: PurrAPI, @unchecked Sendable {
+  public let board = ReachBoard()
+  private let shell: Shell
+  private let file: URL?
+  /// seconds between two looks
+  private let every: Double
+  private let connect: @Sendable (URL) -> PurrAPI
+
+  private let lock = NSLock()
+  private var _places: Places
+  private var found: [Account] = []
+  private var seen: [Account: [Body]] = [:]
+  private var answers: [Account: AccountState] = [:]
+  private var all: [String: Body] = [:]
+  private var helpers: [URL: Helper] = [:]
+  private var ears: [UUID: AsyncThrowingStream<WireEvent, Error>.Continuation] = [:]
+  private var loop: Task<Void, Never>?
+  private var looking: Set<Account> = []
+
+  /// a purrbot, and what it said last
+  private struct Helper { var api: PurrAPI; var sessions: [WireSession] = []; var live: Set<String> = []; var asks: [WireApproval] = []; var host = "" }
+
+  public init(shell: Shell, file: URL?, places: Places? = nil, every: Double = 4, connect: @escaping @Sendable (URL) -> PurrAPI = { HTTPPurr(base: $0) }) {
+    self.shell = shell
+    self.file = file
+    self.every = every
+    self.connect = connect
+    _places = places ?? file.flatMap { try? JSONDecoder().decode(Places.self, from: Data(contentsOf: $0)) } ?? Places()
+  }
+
+  public var places: Places { lock.withLock { _places } }
+  public func set(_ p: Places) {
+    lock.withLock { _places = p }
+    if let file, let d = try? JSONEncoder().encode(p) { try? FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true); try? d.write(to: file, options: .atomic) }
+    Task { await lookAround(first: true) }
+  }
+  private func body(_ id: String) -> Body? { lock.withLock { all[id] } }
+
+  // ── looking ──
+  private func accounts() -> [Account] {
+    lock.withLock {
+      var out = [Account("")]
+      for a in _places.accounts.map(Account.init) + (_places.asksHerdr ? found : []) where a.isSafe && !out.contains(a) && !_places.hidden.contains(a.target) { out.append(a) }
+      return out
+    }
+  }
+  private func lookAround(first: Bool) async {
+    if first {
+      if let d = try? await shell.run(Scripts.machines, in: Account(""), wait: 10) { let m = Reading.machines(d); lock.withLock { found = m } }
+    }
+    let now = accounts()
+    lock.withLock {
+      for a in seen.keys where !now.contains(a) { seen[a] = nil }
+      for a in answers.keys where !now.contains(a) { answers[a] = nil }
+      for a in now where answers[a] == nil { answers[a] = AccountState(account: a, user: a.target.split(separator: "@").first.map(String.init) ?? "", host: a.target.split(separator: "@").last?.split(separator: ".").first.map(String.init) ?? "", answer: .asking, bodies: 0) }
+    }
+    await withTaskGroup(of: Void.self) { g in
+      for a in now { g.addTask { await self.look(a) } }
+      for u in places.purrbots.compactMap({ URL(string: $0) }) where ["http", "https"].contains(u.scheme) && u.host != nil { g.addTask { await self.ask(u) } }
+    }
+  }
+  /// one that does not answer holds up nobody: the others are shown as soon as they are there
+  private func look(_ a: Account) async {
+    guard lock.withLock({ looking.insert(a).inserted }) else { return }
+    defer { _ = lock.withLock { looking.remove(a) } }
+    do {
+      let d = try await shell.run(Scripts.look, in: a, wait: 15)
+      guard let r = Reading.look(d, a) else { throw PurrError(status: 0, message: "no answer") }
+      lock.withLock {
+        seen[a] = r.bodies
+        answers[a] = AccountState(account: a, user: r.user, host: r.host, answer: .ok, bodies: r.bodies.count)
+      }
+    } catch {
+      // its bodies go: nobody knows what they do now, and a message would not reach them
+      lock.withLock { seen[a] = nil; answers[a]?.answer = .failed(error.localizedDescription); answers[a]?.bodies = 0 }
+    }
+    publish()
+  }
+  private func ask(_ u: URL) async {
+    let api = lock.withLock { () -> PurrAPI in if helpers[u] == nil { helpers[u] = Helper(api: connect(u), host: u.host?.split(separator: ".").first.map(String.init) ?? "") }; return helpers[u]!.api }
+    async let s = api.sessions()
+    async let l = api.agents()
+    async let w = api.approvals()
+    let got = try? await (s, l, w)
+    lock.withLock {
+      helpers[u]?.sessions = got?.0 ?? []
+      helpers[u]?.live = Set(got?.1.compactMap(\.sessionId) ?? [])
+      helpers[u]?.asks = got?.2 ?? []
+    }
+    publish()
+  }
+
+  /// the newest talk of a soul on a computer where none of its bodies is awake, of the last two weeks
+  private static func asleep(_ h: Helper, _ u: URL, _ awake: [Body]) -> [Body] {
+    let up = Set(awake.filter { $0.host == h.host }.map(\.soul)), known = Set(awake.map(\.session)), since = (Date.now.timeIntervalSince1970 - 14 * 86400) * 1000
+    var newest: [String: WireSession] = [:]
+    for s in h.sessions where s.lastModified > since && !known.contains(s.sessionId) && !h.live.contains(s.sessionId) && !s.isErrand && Scripts.isSession(s.sessionId) {
+      guard let cwd = s.cwd, cwd.contains("/github.com/"), !up.contains(Soul.key(cwd)) else { continue }
+      if (newest[Soul.key(cwd)]?.lastModified ?? 0) < s.lastModified { newest[Soul.key(cwd)] = s }
+    }
+    return newest.values.map { s in
+      var b = Body(id: s.sessionId, session: s.sessionId, account: Account(u.absoluteString), user: "purrbot", host: h.host, hsession: "", pane: "", title: s.title, agent: "claude", status: "asleep", cwd: s.cwd ?? "")
+      (b.size, b.changed) = (s.fileSize ?? 0, s.lastModified)
+      return b
+    }
+  }
+
+  private func publish() {
+    let (old, now, asks, states) = lock.withLock { () -> ([String: Body], [String: Body], [WireApproval], [AccountState]) in
+      let old = all
+      var bodies = Reading.apart(seen.values.flatMap { $0 })
+      for (u, h) in helpers { bodies += Self.asleep(h, u, bodies) }
+      all = Dictionary(bodies.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+      return (old, all, helpers.values.flatMap(\.asks), answers.values.sorted { ($0.account.isHere ? 0 : 1, $0.host, $0.user) < ($1.account.isHere ? 0 : 1, $1.host, $1.user) })
+    }
+    let souls = Soul.all(Array(now.values))
+    Task { @MainActor in
+      if board.souls != souls { board.souls = souls }
+      if board.accounts != states { board.accounts = states }
+    }
+    if old.mapValues(\.key) != now.mapValues(\.key) { tell("agents.changed") }
+    let grown = now.values.filter { $0.changed > 0 && ($0.changed != old[$0.id]?.changed || $0.size != old[$0.id]?.size) }.map(\.id)
+    if !grown.isEmpty { tell("sessions.changed", grown) }
+    let ids = asks.map(\.id).sorted()
+    if lock.withLock({ let was = lastAsks; lastAsks = ids; return was != ids }) { tell("approvals.changed") }
+  }
+  private var lastAsks: [String] = []
+  private func tell(_ type: String, _ ids: [String]? = nil) { for c in lock.withLock({ Array(ears.values) }) { c.yield(WireEvent(type: type, ids: ids)) } }
+
+  public func events() -> AsyncThrowingStream<WireEvent, Error> {
+    AsyncThrowingStream { c in
+      let id = UUID()
+      let run = Task {
+        // this computer answers at once; the others are shown as they come
+        if let d = try? await shell.run(Scripts.machines, in: Account(""), wait: 10) { let m = Reading.machines(d); lock.withLock { found = m } }
+        await look(Account(""))
+        c.yield(WireEvent(type: "hello"))
+        lock.withLock { ears[id] = c }
+        var n = 0
+        while !Task.isCancelled {
+          // the slow ones do not keep the quick ones waiting: `look` lets nobody be asked twice at once
+          Task { await self.lookAround(first: n % 15 == 14) }
+          n += 1
+          try? await Task.sleep(for: .seconds(every))
+        }
+      }
+      c.onTermination = { [weak self] _ in run.cancel(); _ = self?.lock.withLock { self?.ears.removeValue(forKey: id) } }
+    }
+  }
+
+  // ── what the store asks ──
+  public func sessions() async throws -> [WireSession] {
+    // the size is left out: a transcript is read from its end here, however long it is
+    lock.withLock { all.values.map { b in WireSession(sessionId: b.id, summary: b.title, cwd: b.cwd, lastModified: b.changed, fileSize: min(b.size, 1_000_000)) } }
+  }
+  public func states() async throws -> [WireSessionState] {
+    lock.withLock { all.values.filter { !$0.pane.isEmpty }.map { WireSessionState(session: $0.id, state: $0.state, title: $0.title, bot: OracleStore.title(($0.soul as NSString).lastPathComponent), cwd: $0.cwd, pane: $0.pane, hsession: $0.place) } }
+  }
+  public func agents() async throws -> [WireAgent] {
+    lock.withLock { all.values.filter { !$0.pane.isEmpty }.map { WireAgent(sessionId: $0.id, pane: $0.pane, hsession: $0.place, status: $0.status, title: $0.title, cwd: $0.cwd) } }
+  }
+  public func transcript(_ s: String, etag: String?) async throws -> (messages: [WireMessage], etag: String?)? {
+    guard let b = body(s) else { throw PurrError(status: 404, message: "it is not there any more") }
+    if b.pane.isEmpty {
+      // purrbot reads a whole transcript at once, and stops for everybody while it does
+      guard b.size < 60_000_000 else { throw PurrError(status: 413, message: "too long to read while it sleeps") }
+      return try await helper(b).transcript(b.session, etag: etag)
+    }
+    return try Reading.transcript(await shell.run(Scripts.transcript(b.session, had: etag), in: b.account, wait: 40), had: etag)
+  }
+  public func writer(_ s: String) async throws -> WireWriter? { body(s).flatMap { $0.pane.isEmpty ? nil : WireWriter(by: "herdr", pane: $0.pane, hsession: $0.place) } }
+  /// what the pane of this body shows right now
+  public func screen(_ s: String) async throws -> String { String(decoding: try await shell.run(Scripts.screen(pane(s)), in: pane(s).account, wait: 10), as: UTF8.self) }
+  public func type(_ text: String, into s: String) async throws {
+    let b = try pane(s)
+    do { _ = try await shell.run(Scripts.prompt(b, text), in: b.account, wait: 25) } catch let e as PurrError {
+      // the line broke while it was sent: it may be there all the same. Status 0 is "nobody knows", and it is not sent again by itself
+      if e.status == 503 || e.status == 504 { throw PurrError.noConnection }
+      throw e
+    }
+    Task { await look(b.account) }
+  }
+  public func menu(_ s: String) async throws -> WireMenu? {
+    guard let b = body(s), b.status == "blocked" else { return nil }
+    return Reading.menu(try await screen(s))?.wire
+  }
+  public func choose(_ s: String, option: Int?, text: String?, cancel: Bool) async throws {
+    let b = try pane(s)
+    if cancel { _ = try await shell.run(Scripts.keys(b, ["esc"]), in: b.account, wait: 10) } else {
+      guard let m = Reading.menu(try await screen(s)), let n = option, let o = m.wire.options.first(where: { $0.n == n }) else { throw PurrError(status: 409, message: "it does not ask any more") }
+      _ = try await shell.run(Scripts.keys(b, Reading.keys(m, to: n)), in: b.account, wait: 10)
+      if o.text == true, let text, !text.isEmpty { _ = try await shell.run(Scripts.words(b, text), in: b.account, wait: 10) }
+    }
+    Task { await look(b.account) }
+  }
+  public func approvals() async throws -> [WireApproval] { lock.withLock { helpers.values.flatMap(\.asks) } }
+  public func approve(_ id: String, allow: Bool, always: Bool, reason: String?) async throws {
+    guard let h = lock.withLock({ helpers.first { $0.value.asks.contains { $0.id == id } } }) else { throw PurrError.late }
+    try await h.value.api.approve(id, allow: allow, always: always, reason: reason)
+    lock.withLock { helpers[h.key]?.asks.removeAll { $0.id == id } }
+  }
+
+  private func pane(_ s: String) throws -> Body {
+    guard let b = body(s) else { throw PurrError(status: 404, message: "it is not there any more") }
+    guard !b.pane.isEmpty, Scripts.isWord(b.pane), Scripts.isWord(b.hsession), Scripts.isSession(b.session) else { throw PurrError(status: 409, message: "it sleeps") }
+    return b
+  }
+  /// the purrbot that can wake it, or put it to sleep
+  private func helper(_ b: Body) throws -> PurrAPI {
+    let h = lock.withLock { helpers.first { b.pane.isEmpty ? $0.key.absoluteString == b.account.target : $0.value.live.contains(b.session) }?.value.api }
+    guard let h else { throw PurrError(status: 501, message: "needs a purrbot there") }
+    return h
+  }
+  /// purrbot there can put this body to sleep, or wake it
+  public func canRest(_ s: String) -> Bool { body(s).map { (try? helper($0)) != nil } ?? false }
+  public func wake(_ s: String) async throws { guard let b = body(s) else { throw PurrError.late }; try await helper(b).wake(b.session); await lookAround(first: false) }
+  public func sleep(_ s: String) async throws { let b = try pane(s); try await helper(b).sleep(b.session); await look(b.account) }
+  public func turn(_ r: TurnRequest) -> AsyncThrowingStream<WireTurnEvent, Error> {
+    guard let s = r.sessionId, let b = body(s), let h = try? helper(b) else { return AsyncThrowingStream { $0.finish(throwing: PurrError(status: 501, message: "needs a purrbot there")) } }
+    var r = r
+    r.sessionId = b.session
+    return h.turn(r)
+  }
+  public func stop(turn: String, session: String?) async throws {
+    guard let s = session, let b = body(s) else { throw PurrError.late }
+    try await helper(b).stop(turn: turn, session: b.session)
+  }
+  /// Esc in its pane: what a person at that terminal would press
+  public func interrupt(_ s: String) async throws { let b = try pane(s); _ = try await shell.run(Scripts.keys(b, ["esc"]), in: b.account, wait: 10); await look(b.account) }
+
+  // ── one purrbot has these; many places together do not (yet) ──
+  private static let none = PurrError(status: 501, message: "not here")
+  public func rename(_ s: String, to title: String) async throws { throw Self.none }
+  public func health(_ s: String) async throws -> WireHealth { throw Self.none }
+  public func status(_ s: String) async throws -> WireStatus { throw Self.none }
+  public func models() async throws -> [WireModel] { [] }
+  public func teams() async throws -> [WireTeamRow] { [] }
+  public func team(_ id: String) async throws -> WireTeam { throw Self.none }
+  public func rooms() async throws -> [WireRoom] { [] }
+  public func room(_ id: String) async throws -> WireRoom { throw Self.none }
+  public func newRoom(team: String, members: [String], name: String) async throws -> WireRoom { throw Self.none }
+  public func post(_ text: String, room: String) async throws { throw Self.none }
+  public func tasks() async throws -> [WireTask] { [] }
+  public func newTask(team: String, bot: String, title: String, detail: String, run: Bool) async throws -> WireTask { throw Self.none }
+  public func runTask(_ id: String) async throws { throw Self.none }
+  public func upload(_ file: URL, name: String, mediaType: String) async throws -> WireUpload { throw Self.none }
+  public func picture(_ path: String) async throws -> Data { throw Self.none }
+  public func looks(_ folders: [String]) async throws -> [String: WireLook] { [:] }
+  public func icon(_ address: String) async throws -> Data { throw Self.none }
+}
+private extension Body { var key: String { "\(status) \(place) \(pane) \(title) \(cwd)" } }

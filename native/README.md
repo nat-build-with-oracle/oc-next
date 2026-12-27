@@ -1,13 +1,15 @@
 # Oracle Chat, native
 
-Three Mac apps over one core. Each is a thin client of purrbot (`127.0.0.1:4747`): it lists your oracles, topics, teams,
-groups and running sessions, and every answer, permission and task goes through purrbot. The apps start no agent themselves.
+Four Mac apps over one core. Maus, Grok and Open are thin clients of purrbot (`127.0.0.1:4747`): it lists
+your oracles, topics, teams, groups and running sessions, and every answer, permission and task goes through purrbot. Oracle One reads herdr on
+several computers itself. The apps start no agent.
 
 | App | Look | For |
 |---|---|---|
 | Oracle Maus | light paper, faces first, one wide list | seeing who does what |
 | Oracle Grok | quiet, light or dark, narrow list, large text | long conversations |
 | Oracle Open | a rail of teams, then chats, then the talk | many teams at once |
+| Oracle One | a rail of computers, one row for each oracle, a tab for each place it lives in | the same oracle on many computers ([design-one.md](docs/design-one.md)) |
 
 They share pins, topics, looks and what was read (`~/.config/oc-next`), so you can change from one to the other in the
 middle of a conversation. Drafts and waiting messages stay in the app where they were typed. With several open, only the
@@ -16,11 +18,13 @@ one you used last sends notifications.
 ## Build and open
 
 ```bash
-scripts/app.sh all              # dist/Oracle Maus.app, Oracle Grok.app, Oracle Open.app
+scripts/app.sh all              # dist/Oracle Maus.app, Oracle Grok.app, Oracle Open.app, Oracle One.app
 open "dist/Oracle Maus.app"
 ```
 
 Needs Xcode 27 and macOS 26 or later. Try one without purrbot: `"dist/Oracle Maus.app/Contents/MacOS/OracleMaus" --demo`.
+
+Oracle One needs no purrbot: it reads herdr on this Mac, and on others over ssh.
 
 ## iPhone, iPad and iPhone Duo
 
@@ -40,7 +44,7 @@ with the code of `purrbot pair`; each of the three apps is paired by itself and 
 - ⌘K finds chats and commands. ⌘J goes to the next chat that waits for you, ⌘↩ allows, ⌘. stops.
 - The menu bar item shows who waits, who works and who answered.
 - What an oracle asks in a chat of these apps is answered there, a question with choices too. A question on a terminal's screen
-  can be answered from here when that terminal is a pane of [herdr](https://herdr.dev), which keeps many agents running side
+  can be answered from here when that terminal is a pane of herdr, which keeps many agents running side
   by side. An answer that runs in such a pane cannot be stopped from here.
 
 Inside: `Sources/OracleCore` (purrbot client, sessions, queue), `Sources/OracleKit` (parts without a look),

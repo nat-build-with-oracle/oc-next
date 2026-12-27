@@ -1,10 +1,11 @@
 #!/bin/bash
-# Builds a real .app: scripts/app.sh maus|grok|open|all  →  dist/Oracle Maus.app
+# Builds a real .app: scripts/app.sh maus|grok|open|one|all  →  dist/Oracle Maus.app
 # Signed with the Apple Development identity when there is one (macOS then remembers what you allowed), else ad hoc.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-[ "${1:-all}" = all ] && set -- maus grok open
-sign="$(security find-identity -v -p codesigning | sed -n 's/.*"\(Apple Development: [^"]*\)".*/\1/p' | head -1)"
+[ "${1:-all}" = all ] && set -- maus grok open one
+# by its fingerprint: a Mac may hold two certificates of one name
+sign="$(security find-identity -v -p codesigning | awk '/"Apple Development: /{print $2; exit}')"
 for app in "$@"; do
   style="$(tr '[:lower:]' '[:upper:]' <<< "${app:0:1}")${app:1}"; name="Oracle $style"; exe="Oracle$style"
   swift build -c release --scratch-path .build-release --product "$exe"
@@ -33,6 +34,7 @@ for app in "$@"; do
   <key>NSAppTransportSecurity</key><dict><key>NSAllowsLocalNetworking</key><true/></dict>
 </dict></plist>
 PLIST
-  codesign --force --sign "${sign:--}" "dist/$name.app"
+  # a locked key chain (a terminal without a login) gives no certificate: ad hoc then, and macOS asks once more for what it had allowed
+  codesign --force --sign "${sign:--}" "dist/$name.app" || { echo "signed ad hoc: the key chain gave no certificate" >&2; codesign --force --sign - "dist/$name.app"; }
   echo "dist/$name.app"
 done
