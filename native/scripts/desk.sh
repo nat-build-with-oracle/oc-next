@@ -2,7 +2,7 @@
 # Proves Oracle Desk on made-up computers (Sources/OracleCore/Demo/DemoShell.swift): the real app, no network. On an iPad the same steps go through the
 # door of Oracle One; scripts/far.sh asks that one.
 #   swift build --scratch-path .build-one --product OracleDesk && scripts/desk.sh [DEVICE]      ends with the number of failures
-# With a simulator's name also the iPad app, through the door of a Mac app on made-up computers (scripts/ios.sh build desk one; about a minute more).
+# With a simulator's name also the iPad app, through the door of a Mac app on made-up computers (scripts/ios.sh build desk one; about two minutes more).
 set -uo pipefail
 cd "$(dirname "$0")/.."
 exe="${EXE:-.build-one/debug/OracleDesk}"; out="$(mktemp -d)"; n=0
@@ -61,10 +61,15 @@ check "the same as tools" mcp 'unpinned homekeeper@garden/studio'
 if [ $# -gt 0 ]; then
   port="${PORT:-4796}"; .build-one/debug/OracleOne --lang en --size 1000x700 --limit 170 --door "$port" --do "wait=160" > "$out/mac" 2>&1 & mac=$!
   for _ in $(seq 60); do curl -s -o /dev/null "http://127.0.0.1:$port/one/hello" && break; sleep 0.1; done
-  scripts/ios.sh shot desk "$1" "$out/pad.png" "" --lang en --server "http://127.0.0.1:$port/?pair=stage" --do "until=listed;wait=1.5;desk;pin=Homekeeper;new=attic/river;wait=1;oracle=night;first=Good evening;go;shot=$out/ask.png;yes;wait=2.5;desk" > "$out/pad" 2>&1; kill $mac 2> /dev/null
+  scripts/ios.sh shot desk "$1" "$out/pad.png" "" --lang en --server "http://127.0.0.1:$port/?pair=stage" --do "until=listed;wait=1.5;desk;pin=Homekeeper;new=attic/river;wait=1;oracle=night;first=Good evening;go;shot=$out/ask.png;yes;wait=2.5;desk" > "$out/pad" 2>&1
+  # with a finger: a tap on somebody, their chat in the other app, and the button that leads back. (No language is named: both have "Oracle Desk" in its words)
+  scripts/ios.sh run one "$1" --server "http://127.0.0.1:$port/?pair=stage" > /dev/null 2>&1; sleep 3
+  scripts/ios.sh tap desk "$1" "wait=3;tap=Homekeeper, garden;app=one;wait=1;tap=Oracle Desk;app=desk" --server "http://127.0.0.1:$port/?pair=stage" > "$out/hand" 2>&1; kill $mac 2> /dev/null
   check "the iPad has every session, through the Mac" pad '^DESK 9 sessions on 4 computers'
   check "and opens one there" pad '^DESK 10 sessions .* FRESH'
   check "and pins one" pad 'PINS Homekeeper@garden'
+  check "a tap on somebody there opens Oracle One" hand '^one is in front'
+  check "and its button leads back" hand '^desk is in front'
   s4=s%3A00000000-0000-4000-8000-000000000004
   scripts/ios.sh shot one "$1" "$out/back.png" "" --lang en --do "wait=2;url=oracle-one://chat/$s4?from=oracle-desk;wait=1.5;nav" > "$out/one" 2>&1
   check "a session opens in Oracle One by its address" one 'NAV chat=s:00000000-0000-4000-8000-000000000004'
