@@ -244,8 +244,11 @@ struct Corner: View {
     .moves(.spring(duration: 0.34, bounce: 0.12), "\(w.stand) \(w.session == nil) \(w.side) \(desk.horn == nil)")
     // (opened again it is read at once, not when the slow round of the small face is over)
     .task(id: "\(w.session?.pane ?? "") \(w.session?.place ?? "") \(w.stand == .open)") { if w.session != nil { await w.follow(desk.reach) { desk.isSeen } } }
-    .onChange(of: desk.reach.board.looked) { if w.session != nil { w.meets(desk.machines.flatMap(\.sessions)) } }
+    // (an iPad is told only what has changed, and never that the Mac has looked around)
+    .onChange(of: desk.reach.board.looked) { meets() }.onChange(of: desk.reach.board.souls) { meets() }
   }
+  /// what the one that is looked at does by now
+  private func meets() { if desk.corner.session != nil { desk.corner.meets(desk.machines.flatMap(\.sessions)) } }
   /// beside the page, as high as the window; or over it, where the window is too small for both
   @ViewBuilder private func place(_ card: some View, _ isBar: Bool, _ all: CGSize, _ side: CGFloat) -> some View {
     let left = desk.corner.side == .left

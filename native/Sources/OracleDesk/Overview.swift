@@ -36,7 +36,7 @@ struct Overview<Top: View>: View {
             }.frame(maxWidth: 1100).frame(maxWidth: .infinity).thinScrollers()
           }
           .contentMargins(.bottom, aside > 0 ? 0 : desk.corner.covers, for: .scrollContent)
-          .onChange(of: desk.reach.board.looked) { desk.reread(); desk.seesWhoStops() }
+          .onChange(of: desk.reach.board.looked) { desk.reread() }.onChange(of: desk.reach.board.souls) { desk.seesWhoStops() }
           .onChange(of: desk.fresh) { if let f = desk.fresh { withAnimation(Motion.isLess ? nil : .easeOut(duration: 0.3)) { to.scrollTo(f, anchor: .center) } } }
         }
       }.padding(desk.corner.side == .left ? .leading : .trailing, aside).moves(.spring(duration: 0.34, bounce: 0.06), "\(aside) \(desk.corner.side)")
