@@ -21,6 +21,7 @@ size=1000x900 go work "tree=$out/work.tree;press=At work;wait=.3;tree=$out/work2
 solis="$(sed -n 's/.*Button "Solis, attic, working[^"]*" at \([0-9]*\),\([0-9]*\) size \([0-9]*\)x.*/\1 \2 \3/p' "$out/work.tree" | head -1 | awk '{ print int($1 + $3 / 2) "," $2 + 37 }')"
 # somebody is looked at, and somebody is held: with the mouse, and then where their places come out round the middle of the window
 go look "press=Solis, attic;wait=.8;talk;tree=$out/look.tree;note=again;press=Solis, attic;wait=.4;talk;stand=away;wait=.4;talk;tree=$out/away.tree"
+go every "watch=Solis/3;wait=.8;press=All 3 places;wait=1.5;tree=$out/every.tree;talk;reply=How is the sun today?;wait=5;tree=$out/every2.tree;press=Only move db;wait=.8;tree=$out/every3.tree;talk"
 go asks "watch=Homekeeper;wait=.4;talk"
 # and one writes back: words, an answer to a question, and words while a question stands
 go write "watch=Solis/3;wait=1;reply=How much did we make today?;wait=8;talk"
@@ -79,6 +80,11 @@ check "and says how many" work.tree 'Button "Mosaic, studio, attic, working, 3 a
 check "a click on one of its worktrees beside it reads there" named '^WATCH (Harbor|Mosaic)@studio open'
 check "a pin stands over the page" pins.tree 'Button "Solis, .*(working|free)' && check "in the order in which they came" pins 'PINS Homekeeper@garden Solis@'
 awk '/^NOTE less/{on=1} on' "$out/pins" > "$out/pins2"; check "and goes again" pins2 'PINS Solis@' 'PINS Homekeeper'
+check "all places of an oracle in one, and each message says where" every.tree 'Button "Only .* · attic"' && check "and the other computer" every.tree 'Button "Only move db · garden ada"'
+grep -Eo 'StaticText "((Yesterday|Today) )?[0-9]{2}:[0-9]{2}" at [0-9]+,-?[0-9]+' "$out/every.tree" | sed -E 's/.*"(Today |Yesterday )?([0-9:]+)" at [0-9]+,(-?[0-9]+)/\3 \1 \2/' | sort -n | awk '{ t = ($2 == "Yesterday" ? "0" : "1") $NF; if ($2 == "Today") d = 1; if ($2 == "Yesterday") d = 0; k = d $NF; if (k < was) bad = 1; was = k; n++ } END { print (bad ? "mixed" : "in order") " " (n > 5) }' > "$out/order"
+check "by the clock" order '^in order 1$'
+check "what one writes there goes to the place that is named" every.tree 'TextArea "To Weekly solar report at studio"' && check "and to that one alone" every2.tree 'How is the sun today'
+check "a click on a place reads that one alone" every3.tree 'move the database|Move the database' 'Button "Only '
 check "a click on somebody brings them to the corner" look '^WATCH Solis@attic open 2 messages'
 check "with every place they are in, and the way to Oracle One" look.tree 'Button "garden ada . move db, finished'; check "with all the rest of the chat" look.tree 'Button "Open its chat in Oracle One'
 awk '/^NOTE again/{on=1} on' "$out/look" > "$out/look2"; check "a second click makes the card small" look2 '^WATCH Solis@attic small'

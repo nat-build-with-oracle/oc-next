@@ -38,6 +38,7 @@ import OracleCore
     return Date.now.timeIntervalSince(d) < 6 * 86400 ? format("EEE", d) : format("d MMM", d)
   }
   /// for a line in a chat: วันนี้ 14:05 · เมื่อวาน 09:12 · 21 ธ.ค. 18:30
+  public static func hour(_ d: Date) -> String { format("HH:mm", d) }
   public static func day(_ d: Date) -> String {
     let cal = Calendar.current
     let hour = format("HH:mm", d)

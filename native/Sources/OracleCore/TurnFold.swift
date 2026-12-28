@@ -5,6 +5,8 @@ import Foundation
 public struct TurnFold: Sendable {
   public let id: String
   public var at: Date?
+  /// when the last words came
+  public var said: Date?
   public private(set) var steps: [Step] = []
   public private(set) var plan: [Todo] = []
   /// words since the last tool: the answer, unless another tool follows
@@ -89,6 +91,7 @@ public struct TurnFold: Sendable {
   public func message(open: Bool = false) -> Message? {
     if answer.isEmpty && steps.isEmpty && plan.isEmpty { return nil }
     var m = Message(id: id, author: .oracle, text: answer, at: at)
+    m.said = said
     m.steps = open ? folded : folded.over
     m.plan = plan
     return m
