@@ -7,8 +7,9 @@ button leads back.
 ## The page
 
 - **One number**: all sessions, on so many computers. Under it how many work, have finished, are free, and wait for you.
-- **At work**: everybody who works at this moment, large, each in a ring that turns, with what they do and where. Whoever waits for you stands first, in orange. A
-  click on the title puts all of it away.
+- **At work**: every oracle that works at this moment, large and once, in a ring that turns, with what it does and where. One that is in several places has them as small moons
+  on its ring, in the colours of what goes on there; they are the ones that come out when it is held. Whoever waits for you stands first, in orange. A click on the title puts
+  all of it away.
 - **Pins** stand over the page and stay while it scrolls: the pin is on the card. They are the pins of Oracle One, the same on the Mac
   and on every device. A pin belongs to a place (an oracle in a herdr session), so it outlives a `/clear`.
 - **A computer** is a row: its sign (a laptop, a Mac mini, a PC: the app asks the computer what it is), one tick for each session in the colour of what it

@@ -42,6 +42,13 @@ struct Machine: Identifiable {
 
 /// a session, and the computer it is on
 struct Placed: Identifiable { let session: Session, machine: Machine; var id: String { session.id } }
+/// An oracle that works or waits: once, in however many places it does. all: those places, and first the one that waits for the person
+struct Busy: Identifiable {
+  let id: String, all: [Placed]
+  var first: Session { all[0].session }
+  /// "attic", "attic, studio"
+  var hosts: String { var seen: Set<String> = []; return all.map(\.machine.id).filter { seen.insert($0).inserted }.joined(separator: ", ") }
+}
 
 extension OracleCore.Body {
   /// what its terminal says, where that is more than a name once more: that is one Latin word, and Thai is written without spaces
@@ -131,11 +138,17 @@ enum Level: String, CaseIterable {
 
   // ── who works, and who is pinned ──
   /// whoever waits for the person comes first
-  var busy: [Placed] {
-    let names = names
-    return machines.flatMap { m in m.sessions.filter { [.needs, .works].contains(Mood($0)) }.map { Placed(session: $0, machine: m) } }
+  var busy: [Busy] {
+    let names = names, board = reach.board
+    let all = machines.flatMap { m in m.sessions.filter { [.needs, .works].contains(Mood($0)) }.map { Placed(session: $0, machine: m) } }
       .sorted { (Mood($0.session).rawValue, (names[$0.id] ?? "").lowercased(), $0.id) < (Mood($1.session).rawValue, (names[$1.id] ?? "").lowercased(), $1.id) }
+    var order: [String] = [], of: [String: [Placed]] = [:]
+    for p in all { let k = board.soul(of: p.session.chat)?.id ?? p.id; if of[k] == nil { order.append(k) }; of[k, default: []].append(p) }
+    return order.map { Busy(id: $0, all: of[$0]!) }
   }
+  /// one of this oracle's places stands in the corner
+  func isLooked(_ b: Busy) -> Bool { corner.session.map { reach.board.soul(of: $0.chat)?.id == b.id || $0.id == b.first.id } ?? false }
+  func look(_ b: Busy) { if isLooked(b), corner.stand == .open { corner.stand = .small } else { corner.look(b.first) } }
   /// The same pins as in Oracle One, on this Mac and on every device that asks it
   private var files: Files { Boot.shared.store.files }
   var pins: [Placed] {

@@ -32,10 +32,10 @@ private struct PinChip: View {
 
 /// Who works at this moment, large, each in a ring that turns; and before them whoever waits for the person
 struct Working: View {
-  let desk: Desk, all: [Placed]
+  let desk: Desk, all: [Busy]
   @Environment(\.isNarrow) private var narrow
   var body: some View {
-    let needs = all.count { Mood($0.session) == .needs }, works = all.count - needs, open = desk.showsWork
+    let places = all.flatMap(\.all), needs = places.count { Mood($0.session) == .needs }, works = places.count - needs, open = desk.showsWork
     VStack(alignment: .leading, spacing: 14) {
       Button { withAnimation(Motion.isLess ? nil : .easeOut(duration: 0.2)) { desk.showsWork.toggle() } } label: {
         HStack(spacing: 8) {
@@ -43,32 +43,40 @@ struct Working: View {
           Txt("\(works)", .crew.weight(.regular), T.text2).monospacedDigit()
           if needs > 0 { Txt(L("รอคุณตอบ \(needs)", "\(needs) waiting for you"), .small.weight(.semibold), T.needsText).padding(.leading, 4) }
           Spacer(minLength: 8)
-          if !open { Faces(desk: desk, sessions: all.map(\.session), ground: T.page) }
+          if !open { Faces(desk: desk, sessions: all.map(\.first), ground: T.page) }
           Chevron(open: open).padding(.leading, 4)
         }.contentShape(Rectangle())
       }.buttonStyle(.plain).hand().accessibilityValue(open ? L("กางอยู่", "unfolded") : "")
-      if open { Tiles(least: narrow ? 96 : Hand.orbit, gap: narrow ? 6 : 10) { ForEach(all) { Orbit(desk: desk, p: $0) } } }
+      if open { Tiles(least: narrow ? 96 : Hand.orbit, gap: narrow ? 6 : 10) { ForEach(all) { Orbit(desk: desk, b: $0) } } }
     }.padding(.horizontal, narrow ? 24 : 40).padding(.top, 18).padding(.bottom, 22).overlay(alignment: .top) { Rectangle().fill(T.line).frame(height: 1).padding(.horizontal, narrow ? 8 : 24) }
   }
 }
 
+/// One oracle, large, in a ring that turns. Its places are small moons on the ring, in the colours of what goes on there: they come out where they stand when it is held
 private struct Orbit: View {
-  let desk: Desk, p: Placed
+  let desk: Desk, b: Busy
   @State private var over = false
   var body: some View {
-    let s = p.session, mood = Mood(s), name = desk.names[s.id] ?? s.soul, about = s.about(desk.me), size = Hand.face
-    Button { desk.look(s) } label: {
+    let s = b.first, mood = Mood(s), name = desk.names[s.id] ?? s.soul, about = b.all.count > 1 ? L("ทำ \(b.all.count) ที่", "\(b.all.count) at work") : s.about(desk.me), size = Hand.face, spots = desk.spots(of: s)
+    Button { desk.look(b) } label: {
       VStack(spacing: 0) {
         ZStack {
           if mood == .needs { Circle().strokeBorder(T.needs, lineWidth: 3) } else { Comet(T.works) }
           FaceView(desk.face(s), size: size - 16)
+          if spots.count > 1 { moons(spots, size / 2 - 1.5) }
         }.frame(width: size, height: size).overlay(alignment: .topTrailing) { if mood == .needs { Image(systemName: "exclamationmark.circle.fill").font(.system(size: 19)).symbolRenderingMode(.palette).foregroundStyle(.white, T.needs).background(T.page, in: .circle) } }
           .scaleEffect(over ? 1.04 : 1).animation(.easeOut(duration: 0.14), value: over)
         Txt(name, .row.weight(.semibold), T.text).lineLimit(1).truncationMode(.middle).padding(.top, 8)
         Txt(mood == .needs || about.isEmpty ? mood.words : about, .small, mood == .needs ? T.needsText : T.worksText).lineLimit(1)
-        HStack(spacing: 4) { Image(systemName: p.machine.symbol).font(.system(size: 10.5)).foregroundStyle(T.text3); Txt(p.machine.id, .small, T.text2).lineLimit(1) }.padding(.top, 1)
-      }.frame(maxWidth: .infinity).padding(.vertical, 6).background { if desk.corner.session?.id == s.id { RoundedRectangle(cornerRadius: 20, style: .continuous).fill(T.ink(0.08)).overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(T.ink(0.22), lineWidth: 1)) } }.padding(.vertical, -6).contentShape(Rectangle())
-    }.holdable().hand().onHover { over = $0 }.holds(desk, s, face: size / 2).help("\(s.place) · \(s.pane)\n\(s.title)").accessibilityLabel([name, p.machine.id, mood.words, about].filter { !$0.isEmpty }.joined(separator: ", "))
+        HStack(spacing: 4) { Image(systemName: b.all[0].machine.symbol).font(.system(size: 10.5)).foregroundStyle(T.text3); Txt(b.hosts, .small, T.text2).lineLimit(1) }.padding(.top, 1)
+      }.frame(maxWidth: .infinity).padding(.vertical, 6).background { if desk.isLooked(b) { RoundedRectangle(cornerRadius: 20, style: .continuous).fill(T.ink(0.08)).overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(T.ink(0.22), lineWidth: 1)) } }.padding(.vertical, -6).contentShape(Rectangle())
+    }.holdable().hand().onHover { over = $0 }.holds(desk, s, face: size / 2).help("\(s.place) · \(s.pane)\n\(s.title)").accessibilityLabel([name, b.hosts, mood.words, about].filter { !$0.isEmpty }.joined(separator: ", "))
+  }
+  private func moons(_ spots: [Spot], _ r: CGFloat) -> some View {
+    let all = Moons.angles(spots.count), apart = all.count > 1 ? 2 * r * CGFloat(sin((all[1] - all[0]) * .pi / 360)) : 99, size = max(5, min(12, apart - 4))
+    return ForEach(Array(zip(spots, all)), id: \.0.id) { p, a in
+      Circle().fill(Mood(p.session).ink).frame(width: size, height: size).padding(2.5).background(T.page, in: .circle).offset(x: r * CGFloat(cos(a * .pi / 180)), y: r * CGFloat(sin(a * .pi / 180)))
+    }.accessibilityHidden(true)
   }
 }
 

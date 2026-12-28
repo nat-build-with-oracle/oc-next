@@ -65,17 +65,19 @@ struct Moons: View {
     let side = r + max(70, names > 0 ? Hand.moon / 2 + names + 18 : 0)
     return CGPoint(x: min(max(held.at.x, side), max(side, z.width - side)), y: min(max(held.at.y, r + 74), max(r + 74, z.height - r - 110)))
   }
+  /// so many places in a bow below the face, from the right to the left: the small moons on the face at work stand at the same angles
+  static func angles(_ n: Int) -> [Double] { let step = n > 1 ? min(46, 196 / Double(n - 1)) : 0; return (0..<n).map { 90 - step * Double(n - 1) / 2 + step * Double($0) } }
   /// The places begin on the right and go round below the face; what one can do stands above it. Every one keeps its place as long as the oracle has the same places
   private func moons(_ spots: [Spot], _ c: CGPoint, _ r: CGFloat, _ names: CGFloat) -> [Moon] {
     func at(_ degrees: Double) -> CGPoint { let a: Double = degrees * .pi / 180; return CGPoint(x: c.x + r * CGFloat(cos(a)), y: c.y + r * CGFloat(sin(a))) }
     var all: [Moon] = []
     let n = spots.count
     if n > 1 {
-      let step: Double = min(46, 196 / Double(n - 1)), from: Double = 90 - step * Double(n - 1) / 2
+      let bow = Self.angles(n), step = bow[1] - bow[0]
       // two that stand side by side never touch
       let apart: CGFloat = 2 * r * CGFloat(sin(step * .pi / 360)), size: CGFloat = min(Hand.moon, apart - 8)
       for (i, p) in spots.enumerated() {
-        let m = at(from + step * Double(i)), beside = n > 6 && abs(m.x - c.x) > r / 2
+        let m = at(bow[i]), beside = n > 6 && abs(m.x - c.x) > r / 2
         all.append(Moon(id: "spot:" + p.id, what: .spot(p), at: m, size: size, side: !beside ? .bottom : m.x > c.x ? .trailing : .leading, wide: beside ? (names < 50 ? 0 : names) : apart < 60 ? 0 : min(134, apart - 14)))
       }
     }
