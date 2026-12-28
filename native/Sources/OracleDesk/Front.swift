@@ -31,7 +31,7 @@ private struct PinChip: View {
 }
 
 /// Who works at this moment, large, each in a ring that turns; and before them whoever waits for the person
-/// Who works at this moment, large, and behind them in the same line, in grey, who worked a while ago. It goes on to the right for as long as there is somebody within a day
+/// Who works at this moment, large, and behind them in the same line, paler by the minute, who worked a while ago. It goes on to the right for as long as there is somebody within a day
 struct Working: View {
   let desk: Desk, all: [Busy], before: [Busy]
   @Environment(\.isNarrow) private var narrow
@@ -53,7 +53,8 @@ struct Working: View {
         ScrollView(.horizontal) {
           HStack(alignment: .top, spacing: gap) {
             ForEach(all) { Orbit(desk: desk, b: $0, one: one) }
-            ForEach(before.prefix(Self.most)) { Rested(desk: desk, b: $0, width: one) }
+            // (the clock alone changes them, too: nobody has to say anything for a minute to go by)
+            TimelineView(.everyMinute) { now in HStack(alignment: .top, spacing: gap) { ForEach(before.prefix(Self.most)) { Rested(desk: desk, b: $0, width: one, now: now.date) } } }
           }.padding(.horizontal, side).padding(.vertical, 24).thinScrollers()
           // (moons stand higher than their face)
         }.scrollIndicators(.hidden)
@@ -140,19 +141,20 @@ private struct Dots: View {
   }
 }
 
-/// One that worked a while ago: grey and a little smaller, as if it stood behind the others, with what it did last and how long ago. In colour while it is looked at
+/// One that worked a while ago: a little smaller, as if it stood behind the others, with what it did last and how long ago. Its colour goes with the time: nearly all of it is
+/// there when it has just stopped, and after an hour it is grey. In full colour while it is looked at
 private struct Rested: View {
-  let desk: Desk, b: Busy, width: CGFloat
+  let desk: Desk, b: Busy, width: CGFloat, now: Date
   @State private var over = false
   var body: some View {
-    let s = b.first, name = desk.names[s.id] ?? s.soul, spots = desk.spots(of: s), size = Hand.rested, what = s.job(desk.me) ?? s.says(desk.me), ago = Desk.ago(desk.said(s)), looked = desk.isLooked(b)
+    let s = b.first, name = desk.names[s.id] ?? s.soul, spots = desk.spots(of: s), size = Hand.rested, what = s.job(desk.me) ?? s.says(desk.me), ago = Desk.ago(desk.said(s)), looked = desk.isLooked(b), left = looked || over ? 1 : Desk.colour(desk.said(s), at: now)
     Button { desk.look(b) } label: {
       VStack(spacing: 0) {
         ZStack {
           Circle().strokeBorder(T.ink(0.18), lineWidth: 2)
           FaceView(desk.face(s), size: size - 13)
           if spots.count > 1 { Dots(spots: spots, r: size / 2 - 1) }
-        }.frame(width: size, height: size).saturation(looked || over ? 1 : 0).opacity(looked || over ? 1 : 0.5).scaleEffect(over ? 1.04 : 1).animation(.easeOut(duration: 0.14), value: over).frame(height: Hand.face)
+        }.frame(width: size, height: size).saturation(left).opacity(0.5 + left / 2).scaleEffect(over ? 1.04 : 1).animation(.easeOut(duration: 0.14), value: over).frame(height: Hand.face)
         Txt(name, .row, looked ? T.text : T.text2).lineLimit(1).truncationMode(.middle).padding(.top, 8)
         Txt(what ?? Mood(s).words, .small, T.text3).lineLimit(1)
         Txt("\(ago) · \(b.all[0].machine.id)", .small, T.text3).lineLimit(1).padding(.top, 1)
