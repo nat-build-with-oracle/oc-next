@@ -106,7 +106,7 @@ check "nothing was opened" ai '^DESK 38 sessions .* STEP choosing'
 check "it does not disturb a page that is open" new2 'right now'
 check "the same as tools" mcp 'unpinned homekeeper@garden/studio'
 if [ $# -gt 0 ]; then
-  port="${PORT:-4796}"; .build-one/debug/OracleOne --lang en --size 1000x700 --limit 170 --door "$port" --do "wait=160" > "$out/mac" 2>&1 & mac=$!
+  port="${PORT:-4796}"; .build-one/debug/OracleOne --lang en --size 1000x700 --limit 620 --door "$port" --do "wait=600" > "$out/mac" 2>&1 & mac=$!   # (it is stopped below; on a busy computer the fingers need minutes)
   for _ in $(seq 60); do curl -s -o /dev/null "http://127.0.0.1:$port/one/hello" && break; sleep 0.1; done
   scripts/ios.sh shot desk "$1" "$out/pad.png" "" --lang en --server "http://127.0.0.1:$port/?pair=stage" --do "until=listed;wait=1.5;desk;pin=Homekeeper;new=attic/river;wait=1;oracle=night;first=Good evening;go;shot=$out/ask.png;yes;wait=2.5;desk" > "$out/pad" 2>&1
   # with a finger: held, carried to one of the places and let go; a tap, the chat in the other app, and the button that leads back. (No language is named: the
