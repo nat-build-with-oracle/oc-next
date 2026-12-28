@@ -62,4 +62,12 @@ public final class RealShell: Shell {
     }
   }
 }
+
+/// for a check: what the script that every computer gets reads of a conversation of this account, a message in each line
+public func readsHere(_ session: String) async throws -> [String] {
+  let d = try await RealShell().run(Scripts.transcript(session, had: nil), in: Account(""), wait: 20)
+  return Transcript.messages(try Reading.transcript(d, had: nil)?.messages ?? []).map { m in
+    "\(m.author): " + (m.steps.map { "\($0.kind) \($0.tool ?? "") \($0.detail ?? $0.text ?? "")".replacingOccurrences(of: "  ", with: " ") } + [m.text]).joined(separator: " · ").replacingOccurrences(of: "\n", with: " ")
+  }
+}
 #endif

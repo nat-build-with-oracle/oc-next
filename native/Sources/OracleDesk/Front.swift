@@ -52,7 +52,7 @@ struct Working: View {
       if open {
         ScrollView(.horizontal) {
           HStack(alignment: .top, spacing: gap) {
-            ForEach(all) { Orbit(desk: desk, b: $0, one: one, gap: gap) }
+            ForEach(all) { Orbit(desk: desk, b: $0, one: one) }
             ForEach(before.prefix(Self.most)) { Rested(desk: desk, b: $0, width: one) }
           }.padding(.horizontal, side).padding(.vertical, 24).thinScrollers()
           // (moons stand higher than their face)
@@ -64,42 +64,31 @@ struct Working: View {
   }
 }
 
-/// One oracle, large, in a ring that turns. One that works in several places has them beside its face, by name: a click reads there at once. Otherwise its places are only small
-/// moons on the ring, in the colours of what goes on there. All of them come out when it is held
+/// One oracle, large, in a ring that turns, with its places as small moons on the ring, in the colours of what goes on there. One that works in several places has them under its
+/// name, a line for each: a click reads there. All of them come out when it is held. Everybody is as wide as everybody else
 private struct Orbit: View {
-  let desk: Desk, b: Busy, one: CGFloat, gap: CGFloat
-  @Environment(\.isNarrow) private var narrow
-  /// so many have room beside a face
-  private static let most = 5
+  let desk: Desk, b: Busy, one: CGFloat
+  /// so many lines have room under a name
+  private static let most = 3
   var body: some View {
-    let spots = desk.spots(of: b.first), at = Set(b.all.map(\.id)), named = b.all.count > 1 && !narrow ? Array(spots.filter { at.contains($0.id) }.prefix(Self.most)) : []
-    // (its worktree; without one the computer says enough, unless it is there twice)
-    let names = named.map { p in p.isJob || named.count(where: { !$0.isJob && $0.at == p.at }) > 1 ? p.what : p.at }
-    // no wider than its longest name needs
-    let wide = min(2 * one + gap, one / 2 + Hand.face / 2 + Hand.small + 34 + (names.map(Self.width).max() ?? 0))
-    OrbitFace(desk: desk, b: b, spots: spots, small: named.isEmpty).frame(width: one).frame(width: named.isEmpty ? one : wide, alignment: .leading)
-    .overlay(alignment: .topLeading) { if !named.isEmpty { moons(named, names, CGPoint(x: one / 2, y: Hand.face / 2), wide) } }
-    .padding(.vertical, 6).background { if desk.isLooked(b) { RoundedRectangle(cornerRadius: 20, style: .continuous).fill(T.ink(0.08)).overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(T.ink(0.22), lineWidth: 1)) } }.padding(.vertical, -6)
-  }
-  private static func width(_ name: String) -> CGFloat {
-    #if os(macOS)
-    let font = NSFont.systemFont(ofSize: 13, weight: .semibold)
-    #else
-    let font = UIFont.systemFont(ofSize: 14, weight: .semibold)
-    #endif
-    return (name as NSString).size(withAttributes: [.font: font]).width
-  }
-  /// in a bow round the right side of the face
-  private func moons(_ all: [Spot], _ names: [String], _ c: CGPoint, _ w: CGFloat) -> some View {
-    let n = CGFloat(all.count), r = Hand.face / 2 + Hand.small / 2 + 7, pitch = min(Hand.small + 14, (r * 1.7) / max(1, n - 1))
-    return ForEach(Array(all.enumerated()), id: \.element.id) { i, p in
-      let y = (CGFloat(i) - (n - 1) / 2) * pitch, x = (max(0, r * r - y * y)).squareRoot(), from = c.x + x - Hand.small / 2
-      NamedMoon(desk: desk, p: p, name: names[i]).frame(width: max(40, w - from), height: max(pitch, Hand.small), alignment: .leading).position(x: from + max(40, w - from) / 2, y: c.y + y)
+    let spots = desk.spots(of: b.first), at = Set(b.all.map(\.id)), named = b.all.count > 1 ? spots.filter { at.contains($0.id) } : [], rest = named.count - Self.most
+    VStack(spacing: 0) {
+      OrbitFace(desk: desk, b: b, spots: spots)
+      if !named.isEmpty {
+        VStack(alignment: .leading, spacing: 0) {
+          ForEach(named.prefix(rest == 1 ? Self.most + 1 : Self.most)) { p in
+            // (its worktree; without one the computer says enough, unless it is there twice)
+            NamedMoon(desk: desk, p: p, name: p.isJob || named.count(where: { !$0.isJob && $0.at == p.at }) > 1 ? p.what : p.at)
+          }
+          if rest > 1 { Txt(L("อีก \(rest) ที่", "\(rest) more"), .small, T.text2).padding(.leading, Hand.small + 6).frame(height: Hand.line) }
+        }.padding(.top, 3).padding(.horizontal, 2)
+      }
     }
+    .frame(width: one).padding(.vertical, 6).background { if desk.isLooked(b) { RoundedRectangle(cornerRadius: 20, style: .continuous).fill(T.ink(0.08)).overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(T.ink(0.22), lineWidth: 1)) } }.padding(.vertical, -6)
   }
 }
 
-/// one place at work: a ring that turns, and what it is called
+/// one place at work: a small ring that turns, and what it is called
 private struct NamedMoon: View {
   let desk: Desk, p: Spot, name: String
   @State private var over = false
@@ -107,33 +96,34 @@ private struct NamedMoon: View {
     let mood = Mood(p.session), on = desk.corner.session?.id == p.id, size = Hand.small
     Button { if on, desk.corner.stand == .open { desk.corner.stand = .small } else { desk.corner.look(p.session) } } label: {
       HStack(spacing: 6) {
-        Circle().fill(on ? T.text : T.card).overlay { Image(systemName: p.isJob ? "arrow.triangle.branch" : p.symbol).font(.system(size: size * 0.4, weight: .semibold)).foregroundStyle(on ? T.onText : T.text) }
-          .overlay { if mood == .works { SpinArc(mood.ink, width: 2, part: 0.6, seconds: 1.6).padding(-1.5) } else { Circle().strokeBorder(mood.ink, lineWidth: 2).padding(-1.5) } }.background { Circle().fill(T.page).padding(-4) }.frame(width: size, height: size)
+        ZStack { if on { Circle().fill(mood.ink).padding(4) }; if mood == .works { SpinArc(mood.ink, width: 2, part: 0.65, seconds: 1.6) } else { Circle().strokeBorder(mood.ink, lineWidth: 2) } }.frame(width: size, height: size)
         Txt(name, .small.weight(on ? .bold : .medium), over || on ? T.text : mood == .needs ? T.needsText : T.worksText).lineLimit(1)
-        Spacer(minLength: 0)
-      }.frame(maxHeight: .infinity).contentShape(Rectangle())
+      }.frame(height: Hand.line).contentShape(Rectangle())
     }.buttonStyle(.plain).hand().onHover { over = $0 }.help("\(p.words)\n\(p.about)").accessibilityLabel("\(p.words), \(p.about)").accessibilityAddTraits(on ? .isSelected : [])
   }
 }
 
 /// the face of one at work, its name and where it is
 private struct OrbitFace: View {
-  let desk: Desk, b: Busy, spots: [Spot], small: Bool
+  let desk: Desk, b: Busy, spots: [Spot]
   @State private var over = false
   var body: some View {
     let s = b.first, mood = Mood(s), name = desk.names[s.id] ?? s.soul, many = b.all.count, size = Hand.face
-    let about = many == 1 ? s.about(desk.me) : spots.count > many ? L("ทำ \(many) จาก \(spots.count) ที่", "\(many) of \(spots.count) at work") : L("ทำ \(many) ที่", "\(many) at work")
+    let about = many == 1 ? s.about(desk.me) : L("ทำ \(many) ที่", "\(many) at work")
     Button { desk.look(b) } label: {
       VStack(spacing: 0) {
         ZStack {
           if mood == .needs { Circle().strokeBorder(T.needs, lineWidth: 3) } else { Comet(T.works) }
           FaceView(desk.face(s), size: size - 16)
-          if small, spots.count > 1 { Dots(spots: spots, r: size / 2 - 1.5) }
+          if spots.count > 1 { Dots(spots: spots, r: size / 2 - 1.5) }
         }.frame(width: size, height: size).overlay(alignment: .topTrailing) { if mood == .needs { Image(systemName: "exclamationmark.circle.fill").font(.system(size: 19)).symbolRenderingMode(.palette).foregroundStyle(.white, T.needs).background(T.page, in: .circle) } }
           .scaleEffect(over ? 1.04 : 1).animation(.easeOut(duration: 0.14), value: over)
         Txt(name, .row.weight(.semibold), T.text).lineLimit(1).truncationMode(.middle).padding(.top, 8)
-        Txt(mood == .needs || about.isEmpty ? mood.words : about, .small, mood == .needs ? T.needsText : T.worksText).lineLimit(1)
-        HStack(spacing: 4) { Image(systemName: b.all[0].machine.symbol).font(.system(size: 10.5)).foregroundStyle(T.text3); Txt(b.hosts, .small, T.text2).lineLimit(1) }.padding(.top, 1)
+        // (several places tell all of that themselves, under it)
+        if many == 1 {
+          Txt(mood == .needs || about.isEmpty ? mood.words : about, .small, mood == .needs ? T.needsText : T.worksText).lineLimit(1)
+          HStack(spacing: 4) { Image(systemName: b.all[0].machine.symbol).font(.system(size: 10.5)).foregroundStyle(T.text3); Txt(b.hosts, .small, T.text2).lineLimit(1) }.padding(.top, 1)
+        }
       }.frame(maxWidth: .infinity).contentShape(Rectangle())
     }.holdable().hand().onHover { over = $0 }.holds(desk, s, face: size / 2).help("\(s.place) · \(s.pane)\n\(s.title)").accessibilityLabel([name, b.hosts, mood.words, about].filter { !$0.isEmpty }.joined(separator: ", "))
   }

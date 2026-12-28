@@ -1,15 +1,15 @@
 # Oracle Desk: how many, where, and one more
 
 The fifth app, for the Mac and the iPad. It answers three questions on one page: *how many computers are there, how many sessions on each, and what do
-they do?* And it opens a new session on whichever computer. Here one reads what an oracle said; to write to it, one more click opens it in Oracle One, and a
-button leads back.
+they do?* And it opens a new session on whichever computer. Here one reads what an oracle said and writes a word back; the whole chat is one more click away, in
+Oracle One, and a button there leads back.
 
 ## The page
 
 - **One number**: all sessions, on so many computers. Under it how many work, have finished, are free, and wait for you.
-- **At work**: every oracle that works at this moment, large and once, in a ring that turns, with what it does and where. One that works in several places has them beside its
-  face by name, each in a ring of its own: a click reads there. One that works in one of its places has the others as small moons on its ring, in the colours of what goes on
-  there. Whoever waits for you stands first, in orange. A click on the title puts all of it away.
+- **At work**: every oracle that works at this moment, large and once, in a ring that turns, with what it does and where. One that is in several places has them as
+  small moons on its ring, in the colours of what goes on there, and those at work have a line each under its name: a click reads there. Everybody is as wide as everybody else.
+  Whoever waits for you stands first, in orange. A click on the title puts all of it away.
 - **Behind them, in the same line and in grey**: whoever worked within a day, the last to stop in front, with how long ago. The line goes on to the right until all of them have gone
   by. The time is that of the last word, not of the file, which also changes when nobody says anything: on the Mac Oracle One leaves it in the shared folder, on an iPad the Mac tells it.
 - **Pins** stand over the page and stay while it scrolls: the pin is on the card. They are the pins of Oracle One, the same on the Mac
@@ -25,16 +25,20 @@ button leads back.
 
 ## The one that is looked at
 
-**A click on anybody** (at work, a pin, a box) brings them to the right corner as a card: their picture, what they do, and their last words. The page stays as it is
-beside it, and a click on somebody else changes the card.
+**A click on anybody** (at work, a pin, a box) brings them into a **sidebar**: their picture, what they do, and their last words. The page makes room for it, so nothing is covered, and
+a click on somebody else changes it. It stands at the left; a button at its head takes it to the right, and that is remembered. A window too small for both has it over the page.
 
-- It is there **to read**, like a chat: it stands at the newest word and scrolls up to the first, and what lies further up in a long transcript is fetched on the way. Until an
-  answer is there, the words the oracle writes between its steps stand in its place. A question that waits for the person stands there whole. *Message in Oracle One* goes
-  on to where one writes.
+- It is **read** like a chat: it stands at the newest word and scrolls up to the first, and what lies further up in a long transcript is fetched on the way. Until an answer is there,
+  the words the oracle writes between its steps stand in its place.
+- One **writes back** at its foot. The words go the same way as from Oracle One, into its terminal, also while it works; on an iPad the keyboard comes up with its microphone. What did not get
+  there stands in the field again, with the reason. Everybody has a draft of their own.
+- A **question** that waits for the person is answered with a click; where several may be chosen they are ticked first, and words of one's own go into the field. The terminal is looked at
+  once more before the answer goes out, so that it never answers another question than the one that was read.
+- Pictures, files, the terminal and everything else of a chat are in Oracle One: the arrow beside the field leads there.
 - An oracle that runs in several places has a tile for each computer and worktree: a click reads there.
-- The pin on the card keeps them at the top of the page. `−` makes it a face in the corner, with a ring while it works. What it says meanwhile stands beside it for seven seconds, and a blue number stays. A swipe to
-  the right leaves half a face at the edge. A click brings the card back, `×` ends it. A second click on the same person makes it small, too.
-- The card belongs to a terminal, not to a conversation: after a `/clear` it goes on with the new one.
+- The pin at its head keeps them at the top of the page. `−` makes it a face in the corner, with a ring while it works. What it says meanwhile stands beside it for seven seconds, and
+  a blue number stays. A swipe to the edge leaves half a face there. A click brings it back, `×` ends it. A second click on the same person makes it small, too.
+- It belongs to a terminal, not to a conversation: after a `/clear` it goes on with the new one.
 
 It is read every two seconds while it works, every four while it rests, every eight while only the face is there, and not at all when nobody sees the window
 (`Watch.swift`).

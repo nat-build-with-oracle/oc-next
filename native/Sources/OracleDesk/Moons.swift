@@ -26,9 +26,9 @@ private struct Moon: Identifiable {
 
 extension Hand {
   #if os(macOS)
-  static let ring: CGFloat = 196, moon: CGFloat = 56, planet: CGFloat = 116, small: CGFloat = 22
+  static let ring: CGFloat = 196, moon: CGFloat = 56, planet: CGFloat = 116, small: CGFloat = 13, line: CGFloat = 21
   #else
-  static let ring: CGFloat = 250, moon: CGFloat = 66, planet: CGFloat = 148, small: CGFloat = 28
+  static let ring: CGFloat = 250, moon: CGFloat = 66, planet: CGFloat = 148, small: CGFloat = 15, line: CGFloat = 27
   #endif
 }
 

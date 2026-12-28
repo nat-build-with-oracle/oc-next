@@ -39,15 +39,19 @@ struct ChatView: View {
       }
   }
   private func screen(_ b: OracleCore.Body, _ c: Conversation, _ chat: Chat) -> some View {
-    foot(c, chat, VStack(alignment: .leading, spacing: 8) {
+    foot(c, chat, terminal(b))
+  }
+  private func terminal(_ b: OracleCore.Body, note: String? = nil) -> some View {
+    VStack(alignment: .leading, spacing: 8) {
+      if let note { Txt(note, .preview, T.text2).padding(.horizontal, 6) }
       Txt([b.computer, b.hsession, b.pane, (b.cwd as NSString).lastPathComponent].filter { !$0.isEmpty }.joined(separator: " · "), .small, T.text2).lineLimit(1).truncationMode(.middle).padding(.horizontal, 6)
       TerminalText(b: b, least: 10, most: 14).background(T.side, in: .rect(cornerRadius: T.corner, style: .continuous)).clipShape(.rect(cornerRadius: T.corner, style: .continuous))
-    }.padding(.horizontal, isNarrow ? 8 : 16).padding(.top, 8).frame(maxWidth: .infinity, maxHeight: .infinity))
+    }.padding(.horizontal, isNarrow ? 8 : 16).padding(.top, 8).frame(maxWidth: .infinity, maxHeight: .infinity)
   }
   private func talk(_ c: Conversation, _ chat: Chat) -> some View {
     foot(c, chat, Group {
       if c.phase == .loading, c.messages.isEmpty, c.turn == nil { ChatWaits() }
-      else if case .failed(let why) = c.phase, c.messages.isEmpty { ChatLost(nav: nav, c: c, why: why) }
+      else if case .failed(let why) = c.phase, c.messages.isEmpty { if why == "no transcript", let b = Here.board.body(id), !b.pane.isEmpty { terminal(b, note: L("แชทนี้ไม่มีบทสนทนาให้อ่าน นี่คือจอเทอร์มินัลของมัน", "There is no transcript of this chat. This is its terminal")) } else { ChatLost(nav: nav, c: c, why: why) } }
       else if c.isEmpty, chat.asks.isEmpty { ChatEmpty(nav: nav, chat: chat) }
       // (VoiceOver comes to the button after the messages: read first, it lies over them and cannot be pressed)
       else { lane(c, chat).overlay(alignment: .bottom) { Newest(nav: nav, c: c).frame(maxWidth: column, alignment: .trailing).padding(.bottom, 12).accessibilitySortPriority(-1) } }

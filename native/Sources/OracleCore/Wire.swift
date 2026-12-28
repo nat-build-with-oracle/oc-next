@@ -154,7 +154,7 @@ public struct WireMenu: Codable, Equatable, Sendable {
   /// seconds until Claude Code answers it with a no by itself (only `Reach` says so)
   public var left: Int?
   /// the same question, whatever is ticked by now, and wherever its lines break
-  func asks(_ m: WireMenu?) -> Bool {
+  public func asks(_ m: WireMenu?) -> Bool {
     func words(_ m: WireMenu) -> String { ((m.question ?? []) + m.options.map { "\($0.n)\($0.label)" }).joined().filter { !$0.isWhitespace } }
     return m.map { $0.options.map(\.n) == options.map(\.n) && words($0) == words(self) } ?? false
   }

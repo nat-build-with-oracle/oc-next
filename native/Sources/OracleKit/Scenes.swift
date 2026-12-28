@@ -158,6 +158,10 @@ extension Stage {
     case "jobstop": if let j = store.jobs.first(where: \.canStop) { store.stop(j) } else { print("NO JOB TO STOP") }
     case "jobs": print(store.jobs.map { "JOB \($0.state) canStop=\($0.canStop) session=\($0.session?.prefix(8) ?? "-") \($0.title) => \(Transcript.oneLine($0.result ?? "-", 50))" }.joined(separator: "\n"))
     case "dump": print(dump(nav, store))
+    #if os(macOS)
+    // a conversation of this account as its own computer reads it: reads=SESSION
+    case "reads": do { for l in try await readsHere(v) { print("READ " + l) } } catch { print("READ failed: \(error.localizedDescription)") }
+    #endif
     case "list": print(store.chats.values.sorted { $0.id < $1.id }.map { "ROW \($0.id) [\($0.kind)] \($0.state) unread=\($0.unread) queued=\($0.queued) asks=\($0.asks.count) last=\(Transcript.oneLine($0.last?.text ?? "-", 50))" }.joined(separator: "\n") + "\nCONNECTION \(store.connection) teams=\(store.teams.map { "\($0.id):\($0.bots.count)" }) jobs=\(store.jobs.map { "\($0.state):\($0.title)" })")
     default: return await boot.ownStep?(name, v) ?? false
     }

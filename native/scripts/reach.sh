@@ -33,6 +33,18 @@ go command "open=$(s 1);wait=2;key=cmd+j;key=cmd+j;type=/rrr;key=return;wait=.6;
 go twin "open=$(s 7);wait=2.5"
 go others "open=$(s 1);wait=2;press=Homekeeper wrote;wait=.6"
 go long "open=$(s 4);wait=2;draft=' && touch /tmp/no \$(id) \`id\`;send;wait=4;dump"
+# Codex keeps its conversations elsewhere and writes them down in another way: a made-up one in a home of its own, read by the script that every computer gets
+cx=01a2bad6-3f84-7eb3-bc37-b264a2a88cba; day="$out/home/.codex/sessions/$(date -r 1798430932 +%Y/%m/%d)"; mkdir -p "$day"
+python3 -I - > "$day/rollout-x-$cx.jsonl" <<'PY'
+import json
+def line(t, **p): print(json.dumps({"timestamp": f"2026-12-28T04:08:{t:02d}.000Z", "type": "response_item", "payload": p}, separators=(",", ":")))
+def say(t, role, *words): line(t, type="message", role=role, id=f"m{t}", content=[{"type": "input_text" if role != "assistant" else "output_text", "text": w} for w in words])
+say(1, "developer", "Be brief"); say(2, "user", "# AGENTS.md instructions for /x\n<INSTRUCTIONS>no</INSTRUCTIONS>", "<environment_context>\n<cwd>/x</cwd>\n</environment_context>")
+say(3, "user", "Count the birds"); say(4, "assistant", "I look at the list first.")
+line(5, type="custom_tool_call", id="c5", call_id="k5", name="exec", input='text((await tools.exec_command({cmd:"wc -l \\"birds.txt\\""})).output)')
+line(6, type="custom_tool_call_output", id="c6", call_id="k5", output=[{"type": "input_text", "text": "12 birds.txt"}]); say(7, "assistant", "There are twelve birds.")
+PY
+HOME="$out/home" "$exe" --lang en --limit 30 --do "reads=$cx" > "$out/codex" 2>&1 &
 wait
 n=0
 # the second chat of that run alone
@@ -47,6 +59,8 @@ check "every oracle stands in the list by its name, with its computers" rows '^S
 check "the row tells what the oracle answered the person, not what agents said since" rows '^Solis, studio, Done' '^Solis, studio, All 48'
 check "what one waits for stands on top" rows '^Homekeeper, garden ada, waiting for you'
 check "the text field names the place" list.tree 'To Solis at studio'
+check "a conversation of Codex is read: what was asked" codex '^READ me: Count the birds$' 'AGENTS|environment|Be brief'
+check "what it said and ran on the way" codex '^READ oracle: .*say I look at the list first\. .*Bash wc -l "birds.txt"' && check "and its answer" codex 'There are twelve birds\.'
 check "a computer that does not answer says why" list.tree 'barn'
 check "a message is typed into that chat and answered there" send 'I am at kim@attic.example, in river'
 check "the same oracle in the other place heard nothing of it" other 'sends a picture every 5 minutes' 'Is the camera on'
