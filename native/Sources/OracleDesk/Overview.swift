@@ -212,14 +212,15 @@ private struct CrewRow: View {
   }
 }
 
-/// a work: on which computers and in which accounts it runs, and who is on it
+/// A work: on which computers and in which accounts it runs, and under it whoever is at work there or waits for the person. A click, or the button beneath them,
+/// brings everybody
 private struct WorkRow: View {
   let desk: Desk, w: Work
   @Environment(\.isNarrow) private var narrow
   @State private var asks = false
   @State private var typed = ""
   var body: some View {
-    let open = desk.isOpen(w), n = w.hosts.count, about = w.hosts.joined(separator: ", ") + " · " + w.users.joined(separator: ", ")
+    let open = desk.isOpen(w), n = w.hosts.count, active = w.sessions.filter { [.needs, .works].contains(Mood($0)) }, rest = w.all.count - active.count, about = w.hosts.joined(separator: ", ") + " · " + w.users.joined(separator: ", ")
     VStack(spacing: 0) {
       Hover(w.id) { over in
         HStack(spacing: 0) {
@@ -241,6 +242,14 @@ private struct WorkRow: View {
       .alert(L("ตั้งชื่องาน", "Name this work"), isPresented: $asks) {
         TextField(w.name, text: $typed); Button(L("ตกลง", "OK")) { desk.name(w, typed) }; Button(L("ยกเลิก", "Cancel"), role: .cancel) {}
       } message: { Text(L("ถ้าใช้ชื่อเดียวกับงานอื่น สองงานจะรวมเป็นแถวเดียว", "With the name of another work the two become one row.")) }
+      if !open, !active.isEmpty {
+        let names = desk.names
+        VStack(alignment: .leading, spacing: 10) {
+          // (wider than the others: they say where, too)
+          Tiles(least: Lane.tile + 60, gap: 8) { ForEach(active) { Tile(desk: desk, s: $0, name: names[$0.id] ?? $0.soul, at: desk.at($0)).id($0.id) } }
+          if rest > 0 { turner(L("โชว์อีก \(rest)", "Show \(rest) more")) }
+        }.padding(.horizontal, narrow ? 10 : Lane.side).padding(.vertical, 12).background(T.well, in: .rect(cornerRadius: 16, style: .continuous)).padding(.bottom, 14)
+      }
       if open {
         let names = desk.names, places = w.places(desk)
         VStack(alignment: .leading, spacing: 12) {
@@ -263,9 +272,14 @@ private struct WorkRow: View {
               if !folded { Tiles(least: Lane.tile, gap: 8) { ForEach(p.sessions) { Tile(desk: desk, s: $0, name: names[$0.id] ?? $0.soul).id($0.id) } } }
             }
           }
+          if !active.isEmpty, rest > 0 { turner(L("เฉพาะที่ทำงานอยู่", "Only those at work")) }
         }.padding(.horizontal, narrow ? 10 : Lane.side).padding(.vertical, 12).background(T.well, in: .rect(cornerRadius: 16, style: .continuous)).padding(.bottom, 14)
       }
     }.overlay(alignment: .top) { Rectangle().fill(T.line).frame(height: 1) }
+  }
+  private func turner(_ words: String) -> some View {
+    Button { withAnimation(Motion.isLess ? nil : .easeOut(duration: 0.2)) { desk.turn(w.id) } } label: { Text(words) }
+      .buttonStyle(Pill(kind: .quiet, height: Hand.level + 6)).accessibilityLabel("\(words), \(w.name)")
   }
   /// a name of one's own, one row with another work, or apart again
   private var more: some View {
@@ -296,9 +310,11 @@ private struct FacesBeside: View {
   }
 }
 
-/// One session: whose it is, what it does and what it is about. A click brings it to the corner, to be read; held, it shows all its places
+/// One session: whose it is, what it does and what it is about; at: where, if nothing above it says so. A click brings it to the corner, to be read; held, it shows all
+/// its places
 private struct Tile: View {
   let desk: Desk, s: Session, name: String
+  var at: String? = nil
   var body: some View {
     let mood = Mood(s), fresh = desk.fresh == s.id, looked = desk.corner.session?.id == s.id, about = s.about(desk.me)
     Hover("session:" + s.id) { over in
@@ -314,9 +330,10 @@ private struct Tile: View {
             Txt(mood == .needs || about.isEmpty ? mood.words : about, .small.weight(mood == .needs ? .semibold : .regular), mood == .needs ? T.needsText : mood == .works ? T.worksText : T.text2).lineLimit(1)
           }
           Spacer(minLength: 0)
+          if let at { Txt(at, .small, T.text2).lineLimit(1).fixedSize() }
         }.padding(.horizontal, 12).frame(maxWidth: .infinity, minHeight: Hand.tile, alignment: .leading).background(fresh ? T.picked : T.tile, in: .rect(cornerRadius: 13, style: .continuous))
           .overlay(RoundedRectangle(cornerRadius: 13, style: .continuous).fill(T.ink(over ? 0.05 : 0)).strokeBorder(T.ink(looked ? 0.3 : 0), lineWidth: 1.5)).contentShape(.rect(cornerRadius: 13, style: .continuous))
-      }.holdable().hand().holds(desk, s).help("\(s.place) · \(s.pane)\n\(s.title)\n\(s.cwd)").accessibilityLabel([name, mood.words, about].filter { !$0.isEmpty }.joined(separator: ", "))
+      }.holdable().hand().holds(desk, s).help("\(s.place) · \(s.pane)\n\(s.title)\n\(s.cwd)").accessibilityLabel([name, mood.words, about, at ?? ""].filter { !$0.isEmpty }.joined(separator: ", "))
     }
   }
 }

@@ -76,6 +76,8 @@ public struct Message: Identifiable, Equatable, Sendable {
   /// Markdown
   public var text: String
   public var at: Date?
+  /// an oracle's: when it wrote its last words. `at` is when it began, and hours may lie between them
+  public var said: Date?
   public var files: [Attachment] = []
   /// an oracle's message: what it did first
   public var steps: [Step] = []
