@@ -200,6 +200,7 @@ public final class FarReach: Reaching, @unchecked Sendable {
     return try await line.send(d, to: "/one/file?name=\(line.esc(name))", wait: 180)
   }
   public func picture(_ path: String) async throws -> Data {
+    if let (id, file) = SentFile.onDisk(path) { return try await line.fetch("/one/disk?id=\(line.esc(id))&path=\(line.esc(file))", wait: 90) }
     guard path.hasPrefix("shot:"), let i = path.lastIndex(of: "/") else { throw PurrError(status: 404, message: "no picture") }
     return try await line.fetch("/one/shot?id=\(line.esc(String(path[path.index(path.startIndex, offsetBy: 5)..<i])))&at=\(line.esc(String(path[path.index(after: i)...].prefix { $0 != "." })))", wait: 90)
   }

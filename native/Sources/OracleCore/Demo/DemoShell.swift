@@ -75,6 +75,15 @@ public final class DemoShell: Shell, @unchecked Sendable {
     add(6, "ada@garden.example", "studio", "w4:p1", T("ส่งงานขึ้น GitHub", "Pushing the work"), "blocked", "\(r)/homekeeper-oracle", 2, [T("ส่งงานที่เสร็จแล้วขึ้นไปเลย", "Push what is finished"), T("พร้อมแล้ว ขอถามก่อนส่ง", "It is ready. One question before I push.")])
     add(7, "kim@attic.example", "studio", "w5:p1", T("แบบโปสเตอร์", "Poster drafts"), "idle", "\(r)/pigment-oracle", 41, [T("ขอดูสามแบบ", "Show me three drafts"), T("ทำไว้ 3 แบบ ผมชอบแบบที่ 2", "Here are 3 drafts. I like number 2.")])
     add(8, "", "home", "w6:p1", T("ปลอกคอของแมว", "The cat's collar"), "working", "\(r)/petkeeper-oracle", 1, [T("เช็กปลอกคอหน่อย", "Check the collar"), ""], tool: ("Read", "/home/kim/collar.log"))
+    // it looked at one of them, and wrote another with a command
+    if let u = DemoPurr.paint(FileManager.default.temporaryDirectory.appending(path: "oc-next-poster-\(ProcessInfo.processInfo.processIdentifier).png")), let d = try? Data(contentsOf: u) {
+      try? FileManager.default.removeItem(at: u)
+      let from = 50_000_000, s = d.base64EncodedString(), t = Date.now.addingTimeInterval(-60 * 41.5)
+      shots[from] = s
+      files["kim@attic.example/home/kim/posters/two.png"] = d
+      let shot: [[String: Any]] = [["type": "image", "source": ["type": "base64", "media_type": "image/png", "data": "", "shot": "\(from)-\(s.count)"]]]
+      talks[Self.sid(7)]?.insert(contentsOf: Self.step("7-r", "Read", "/home/kim/posters/sketch.png", t, done: true, got: shot) + Self.step("7-w", "Bash", "render --draft 2 --out /home/kim/posters/two.png", t, done: true) + Self.step("7-x", "Bash", "render --draft 9 --out /home/kim/posters/gone.png", t, done: true), at: 1)
+    }
     // the same conversation, open a second time
     agents.append(Agent(sid: Self.sid(7), at: "kim@attic.example", session: "studio", pane: "w5:p2", name: nil, title: T("แบบโปสเตอร์", "Poster drafts"), status: "idle", cwd: "\(r)/pigment-oracle"))
     if crowd { self.crowd(r) }
@@ -134,10 +143,10 @@ public final class DemoShell: Shell, @unchecked Sendable {
   private static func line(_ role: String, _ id: String, _ s: String, _ at: Date) -> String {
     text(["type": role, "uuid": id, "timestamp": iso(at), "message": ["role": role, "model": "claude-opus-5-6", "content": role == "user" ? s as Any : [["type": "text", "text": s]]]])
   }
-  private static func step(_ id: String, _ tool: String, _ what: String, _ at: Date, done: Bool) -> [String] {
+  private static func step(_ id: String, _ tool: String, _ what: String, _ at: Date, done: Bool, got: Any = "ok") -> [String] {
     let use = text(["type": "assistant", "uuid": id + "t", "timestamp": iso(at), "message": ["role": "assistant", "content": [["type": "tool_use", "id": id + "u", "name": tool, "input": tool == "Bash" ? ["command": what] : ["file_path": what]]]]])
-    let got = text(["type": "user", "uuid": id + "r", "timestamp": iso(at), "message": ["role": "user", "content": [["type": "tool_result", "tool_use_id": id + "u", "content": "ok"]]]])
-    return done ? [use, got] : [use]
+    let back = text(["type": "user", "uuid": id + "r", "timestamp": iso(at), "message": ["role": "user", "content": [["type": "tool_result", "tool_use_id": id + "u", "content": got]]]])
+    return done ? [use, back] : [use]
   }
 
   /// files that came to an account, by their path there; and pictures in the transcripts, by where they would stand
@@ -178,6 +187,10 @@ public final class DemoShell: Shell, @unchecked Sendable {
       if let m = script.firstMatch(of: /' [0-9a-f-]{36} (\d+) (\d+)\n$/) {
         guard let s = Int(m.1).flatMap({ shots[$0] }), s.count == Int(m.2) else { throw PurrError(status: 4, message: "no picture there") }
         return Data(s.utf8)
+      }
+      if script.contains("MIME::Base64"), let b = script.firstMatch(of: /' ([A-Za-z0-9+\/=]+)\n$/), let f = Data(base64Encoded: String(b.1)) {
+        guard let d = files[account.target + String(decoding: f, as: UTF8.self)] else { throw PurrError(status: 4, message: "no picture there") }
+        return Data(d.base64EncodedString().utf8)
       }
       guard let s = script.firstMatch(of: /'"([0-9a-f-]{36})"'/), let i = agents.firstIndex(where: { $0.sid == s.1 && $0.at == account.target }) else { throw PurrError(status: 9, message: "it is not in that pane any more") }
       let sid = agents[i].sid

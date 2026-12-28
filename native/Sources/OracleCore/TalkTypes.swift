@@ -33,6 +33,8 @@ public struct Step: Identifiable, Equatable, Sendable {
   public var input: String?
   /// think and say: the words; a tool: what came back (cut)
   public var text: String?
+  /// the pictures that came back, by where they stand in the transcript: fetched when somebody looks at them
+  public var pictures: [Attachment] = []
   public var state: State
   public init(id: String, kind: Kind, tool: String? = nil, detail: String? = nil, text: String? = nil, state: State = .ok) {
     self.id = id; self.kind = kind; self.tool = tool; self.detail = detail; self.text = text; self.state = state

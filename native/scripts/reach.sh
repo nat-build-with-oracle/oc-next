@@ -16,6 +16,7 @@ go own "open=$(s 4);wait=2;type=Ask me several things;key=return;until=ask;wait=
 go look "open=$(s 4);wait=1.5;file=$out/look.png;wait=.8;type=Is this high?;key=return;until=here=I see 1;wait=.5;dump;pictures"
 echo '<html>not here</html>' > "$out/fake.jpg"; echo 'at,kwh' > "$out/data.csv"
 go files "open=$(s 4);wait=1.5;file=$out/fake.jpg;file=$out/data.csv;file=$out/look.png;wait=.8;type=All three;key=return;until=here=I see 1;wait=.5;dump"
+go steps "open=$(s 7);wait=1.5;steps;wait=.4;tree=$out/steps1.tree;press=Read sketch.png;wait=1.2;tree=$out/steps2.tree;press=Ran render --draft 2;wait=1.2;tree=$out/steps3.tree;press=Ran render --draft 9;wait=1.2"
 go look2 "open=$(s 1);wait=1.5;file=$out/look.png;wait=.8;key=cmd+j;key=cmd+j;key=cmd+j;wait=.3;type=Look;key=return;wait=4.5;open=$(s 3);wait=1.5;dump;pictures;retry;wait=4;note=once more;dump"
 go find "wait=2;search=river attic;wait=1"
 go keys "open=$(s 1);wait=2;key=cmd+k;wait=.4;type=river attic;wait=.4;key=return;wait=1;note=found;nav;key=cmd+shift+i;wait=1.5;note=screen;nav;key=esc;wait=.4;note=back;nav"
@@ -75,6 +76,10 @@ check "1, 3 and Return answer it" boxes 'packed: Umbrella, Map\.'
 check "and then those words go out" boxes 'me sent .*And a torch'
 check "a picture goes along, to another computer" look 'I see 1 picture\. I am at kim@attic\.example'
 check "with other files, and what only calls itself a picture is a file" files 'me sent files=3 .*All three'
+check "a step that is closed shows and loads no picture" steps1.tree 'Read sketch.png' 'Look at|Loading'
+check "opened, it shows the picture that the oracle looked at" steps2.tree 'Look at sketch.png'
+check "and one that a command made, from the disk of its computer" steps3.tree 'Look at two.png'
+check "one that is not there any more is told by its name" steps.tree 'gone.png cannot be shown'
 check "and to a whole session" look2 'I see 1 picture\. I am at ada@garden\.example'
 check "a chat it was not sent from shows it out of the transcript" look2 'PICTURE image 300 x [0-9]+ from=the transcript'
 awk '/^NOTE once more/{on=1} on' "$out/look2" | grep -c 'I see 1 picture' > "$out/look3"

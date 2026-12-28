@@ -27,7 +27,7 @@ struct StepsFold: View {
         let shown = all || steps.count <= few + 1 ? steps[...] : live ? steps.suffix(few) : steps.prefix(few)
         VStack(spacing: 0) {
           if live, shown.count < steps.count { more }
-          ForEach(Array(shown.enumerated()), id: \.element.id) { i, s in StepLine(step: s).background(T.ink(i % 2 == 1 ? 0.03 : 0)) }
+          ForEach(Array(shown.enumerated()), id: \.element.id) { i, s in StepLine(nav: nav, step: s).background(T.ink(i % 2 == 1 ? 0.03 : 0)) }
           if !live, shown.count < steps.count { more }
         }.background(T.ink(0.025)).clipShape(.rect(cornerRadius: 12, style: .continuous)).frame(maxWidth: 680, alignment: .leading).transition(.opacity)
       }
@@ -39,15 +39,15 @@ struct StepsFold: View {
 }
 
 private struct StepLine: View {
-  let step: Step
+  let nav: Nav, step: Step
   @State private var open = false
-  private var opens: Bool { [step.input, step.text].contains { $0?.isEmpty == false } }
+  private var opens: Bool { [step.input, step.text].contains { $0?.isEmpty == false } || !step.pictures.isEmpty }
   var body: some View {
-    let s = Say.step(step)
+    let s = Say.step(step), symbol = step.pictures.isEmpty ? s.symbol : "photo"
     VStack(alignment: .leading, spacing: 0) {
       Button { open.toggle() } label: {
         HStack(spacing: 9) {
-          Image(systemName: step.state == .failed ? "xmark" : s.symbol).font(.system(size: 11, weight: step.state == .failed ? .bold : .medium)).foregroundStyle(step.state == .failed ? T.danger : T.text2)
+          Image(systemName: step.state == .failed ? "xmark" : symbol).font(.system(size: 11, weight: step.state == .failed ? .bold : .medium)).foregroundStyle(step.state == .failed ? T.danger : T.text2)
             .frame(width: 22, height: 22).background(T.ink(0.06), in: .rect(cornerRadius: 6, style: .continuous))
           Txt(s.text, .body, step.state == .failed ? T.danger : T.text).lineLimit(1).truncationMode(.middle)
           Spacer(minLength: 4)
@@ -57,6 +57,8 @@ private struct StepLine: View {
       if open {
         VStack(alignment: .leading, spacing: 8) {
           if step.kind == .tool {
+            let seen = nav.store.pictures(of: step, in: nav.conversation?.id)
+            if !seen.isEmpty { StepPictures(seen, width: 420, height: 240) }
             if let i = step.input, !i.isEmpty { StepBox(title: L("สั่งว่า", "Asked"), text: i) }
             if let t = step.text, !t.isEmpty { StepBox(title: Say.outcome(step, L("ได้ผลว่า", "Result")), text: t) }
           } else if let t = step.text { MarkdownView(t, style: small).equatable().padding(.bottom, 2) }
