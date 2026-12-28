@@ -58,6 +58,7 @@ public struct Soul: Identifiable, Equatable, Sendable {
   public var name: String
   /// always in the same order: a tab must not move while one reaches for it
   public var bodies: [Body]
+  public init(id: String, name: String, bodies: [Body]) { (self.id, self.name, self.bodies) = (id, name, bodies) }
   /// "white, m5"
   public var hosts: [String] { var seen: Set<String> = []; return bodies.map(\.host).filter { seen.insert($0).inserted } }
 
@@ -90,5 +91,10 @@ public struct AccountState: Codable, Identifiable, Equatable, Sendable {
   public var host: String
   public var answer: Answer
   public var bodies: Int
+  /// the herdr sessions that run there, also those without anybody in them
+  public var sessions: [String]?
+  /// what kind of computer it is
+  public var kind: Kind?
+  public enum Kind: String, Codable, Sendable { case laptop, mini, studio, imac, macpro, pc, server }
   public var id: String { account.id }
 }

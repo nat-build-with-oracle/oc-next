@@ -13,6 +13,10 @@ import UserNotifications
   @ObservationIgnored public let app: String
   /// its oracles live on many computers: it talks to the Oracle One of a Mac (FarReach), not to one purrbot
   @ObservationIgnored public let places: Bool
+  /// false: an app that only looks at the places (Oracle Desk). It tells nothing by itself and asks for no permission to
+  @ObservationIgnored public let hasChats: Bool
+  /// steps of a stage that only this look has (Scenes.swift). false: not one of them
+  @ObservationIgnored public var ownStep: ((_ name: String, _ value: String) async -> Bool)?
   /// all those places; an empty one while there is nobody to talk to. nil in an app that has one purrbot
   @ObservationIgnored public private(set) var reach: (any Reaching)?
   /// drawing for a picture: no notifications, nothing saved
@@ -39,12 +43,12 @@ import UserNotifications
   @ObservationIgnored private var finishing = UIBackgroundTaskIdentifier.invalid
 
   /// call it first, in the App's init
-  @discardableResult public static func begin(_ app: String, places: Bool = false) -> Boot { shared = Boot(app, places); return shared }
+  @discardableResult public static func begin(_ app: String, places: Bool = false, chats: Bool = true) -> Boot { shared = Boot(app, places, chats); return shared }
 
   func argument(_ name: String) -> String? { arguments.firstIndex(of: "--" + name).flatMap { $0 + 1 < arguments.count ? arguments[$0 + 1] : nil } }
 
-  private init(_ app: String, _ places: Bool) {
-    (self.app, self.places) = (app, places)
+  private init(_ app: String, _ places: Bool, _ chats: Bool) {
+    (self.app, self.places, hasChats) = (app, places, chats)
     Server.usualPort = places ? 4749 : 4748
     OracleStore.ownWords = { $0 ? L("หลายข้อ หรือตอบเอง", "Several, or my own words") : L("ตอบเอง", "My own words") }
     OracleStore.stoppedWords = { $0 ? L("คุณกดหยุดงานนี้", "You stopped this task.") : L("คุณหยุดคำตอบนี้", "You stopped this answer") }
@@ -72,7 +76,7 @@ import UserNotifications
       server = asked
       first = Self.store(app, asked, places)
     } else if made {
-      let (d, s, r) = Self.demo(app, value("scene"), places)
+      let (d, s, r) = Self.demo(app, value("scene"), places, crowd: !chats)
       demo = d
       first = (s, r)
       isDemo = true
@@ -82,9 +86,9 @@ import UserNotifications
     if isNew, places, let handed { Task { if let h = try? await FarReach.hello(handed.address, token: handed.token) { Connector.start(like: h, nav) } } }
     if isOpen { store.start() }
   }
-  private static func demo(_ app: String, _ scene: String?, _ places: Bool) -> (DemoPurr?, OracleStore, (any Reaching)?) {
+  private static func demo(_ app: String, _ scene: String?, _ places: Bool, crowd: Bool) -> (DemoPurr?, OracleStore, (any Reaching)?) {
     if places {
-      let r = Reach(shell: DemoShell(english: Prefs.shared.lang == .en), file: nil, places: DemoShell.places, every: 1)
+      let r = Reach(shell: DemoShell(english: Prefs.shared.lang == .en, crowd: crowd), file: nil, places: DemoShell.places, every: 1)
       return (nil, OracleStore(api: r, files: Files(app: app, folder: FileManager.default.temporaryDirectory.appending(path: "places-\(UUID().uuidString.prefix(8))")), demo: true, contacts: [], readsRows: true), r)
     }
     let d = DemoPurr(Stage.options(scene))
@@ -120,7 +124,7 @@ import UserNotifications
   }
   /// made-up chats that answer: everything can be tried, nothing leaves the device
   public func tryDemo() {
-    let (d, s, r) = Self.demo(app, nil, places)
+    let (d, s, r) = Self.demo(app, nil, places, crowd: !hasChats)
     server = nil
     isDemo = true
     demo = d
@@ -151,7 +155,7 @@ import UserNotifications
     s.start()
     nav.start(inFront: startsInChat)
     // nobody who only looks around is asked for anything
-    if !isStage, !isDemo { Notifier.shared.start(s) { [weak self] in self?.lookedAt.go($0) } }
+    if !isStage, !isDemo, hasChats { Notifier.shared.start(s) { [weak self] in self?.lookedAt.go($0) } }
   }
 
   // ── the app's life ──
@@ -166,7 +170,16 @@ import UserNotifications
     Prefs.shared.apply()
     guard isOpen else { return }
     nav.start(inFront: startsInChat)
-    if !isDemo { Notifier.shared.start(store) { [weak self] in self?.lookedAt.go($0) } }
+    if !isDemo, hasChats { Notifier.shared.start(store) { [weak self] in self?.lookedAt.go($0) } }
+  }
+  /// An address of this app: `oracle-one://chat/<id>?from=oracle-desk` opens that chat (Oracle Desk asks for it). Any app and any web page can open one, so it does
+  /// nothing else, and a chat that is not there is not opened
+  func open(_ u: URL) {
+    guard hasChats, isOpen, u.host() == "chat", let id = u.path(percentEncoded: true).dropFirst().removingPercentEncoding, !id.isEmpty else { return }
+    Task {
+      for _ in 0..<150 where store.chat(id) == nil { try? await Task.sleep(for: .milliseconds(200)) }
+      if store.chat(id) != nil { let n = lookedAt; n.go(id); n.cameFrom = Self.back(u) }
+    }
   }
   /// what somebody tapped in a notification opens here: in the window in front, for the first one may be closed or lie behind
   private var lookedAt: Nav { if let n = FrontWindow.shared.nav, n.store === store { n } else { nav } }
@@ -266,7 +279,7 @@ public struct Doorway<Content: View>: View {
     Group {
       if boot.isOpen { let nav = seat.nav(boot); content(nav).followsWindow(nav).id(boot.round) } else { ConnectView(style) }
     }
-    .onAppear { boot.launched(); Prefs.shared.apply() }
+    .onAppear { boot.launched(); Prefs.shared.apply() }.onOpenURL { boot.open($0) }
   }
 }
 
@@ -295,7 +308,7 @@ public struct OwnWindow<Content: View>: View {
     @State private var nav = { let n = Nav(store: Boot.shared.store); n.listHidden = true; return n }()
     var body: some View {
       content(nav).followsWindow(nav)
-        .onAppear { Prefs.shared.apply(); if let id { nav.go(id) } }
+        .onAppear { Prefs.shared.apply(); if let id { nav.go(id) } }.onOpenURL { Boot.shared.open($0) }
         // The window is the chat's it shows now: iPadOS brings it back with that one, and the first can have a window again
         .onChange(of: nav.chat) { if let c = nav.chat { id = c } }
     }

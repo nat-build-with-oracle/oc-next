@@ -91,7 +91,7 @@ the ones of the other apps.
 
 Nothing is installed on the other computers. The list of places stands in `~/.config/oc-next/places.json` on this Mac only.
 
-Not there yet: files to another computer, topics, groups and tasks (they belong to one purrbot), new sessions.
+Not there yet: topics, groups and tasks (they belong to one purrbot). New sessions are opened with [Oracle Desk](design-desk.md).
 
 ## A question on a terminal
 
@@ -142,7 +142,7 @@ this start of the app, sees by a proof that the Mac has the key, too, and puts a
 Oracle One is closed learns nothing. *Forget all devices* makes a new key. A request out of a web page is refused, and who only holds a place without a seal
 loses it after ten seconds.
 
-**What can be asked for** is what the app itself does, and no more. There is no command among it, no path, and of files only what goes into a message:
+**What can be asked for** is what the app itself does, and no more. There is no command among it, no path of the device's own, and of files only what goes into a message:
 
 | Asked | Answer |
 |---|---|
@@ -153,6 +153,7 @@ loses it after ten seconds.
 | `POST /one/file` | a picture or a file on its way into a message, up to 20 MB. The Mac gives it a name, and only that name can be sent with `say` |
 | `GET /one/shot` | a picture out of a transcript |
 | `POST /one/done` | what was read, pinned or written on the device |
+| `GET /one/folders`, `POST /one/open`, `/settle`, `/trust`, `/discard` | a new session, step by step ([Oracle Desk](design-desk.md)). Only in a folder that `folders` told and in a herdr session that runs there; the last three only for a terminal that was opened this way |
 
 What was read, what is pinned and whom one talked with last is the same on both: read it on the iPad, and it is read on the Mac. Before iOS puts
 the app to sleep it hangs up: a line that stays open for nobody would have the Mac look around once a second all night.

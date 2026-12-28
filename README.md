@@ -20,6 +20,11 @@ and herdr sessions, you see every one of them, and always which one you are talk
 
 ![Oracle One: every oracle with the computers it is on, a chat with its terminal beside it, and one message about to go to four chats](docs/pictures/one.jpg)
 
+**Oracle Desk** is the fifth, for the Mac and the iPad: how many computers, how many sessions on each and what they do, all on one page, and a new session on
+any of them. A click opens a session in Oracle One. How it works: [native/docs/design-desk.md](native/docs/design-desk.md).
+
+![Oracle Desk: 38 sessions on 4 computers, each computer with its teams, and every session with its oracle's face and what it does](docs/pictures/desk.jpg)
+
 ## Try it
 
 Needs a Mac with macOS 26 or later and Xcode 27.
@@ -73,7 +78,7 @@ yourself. `bun bin/purrbot.ts pair --new` makes a new one; every device that was
 device that is signed in to Tailscale with your own account needs no code, so when you lose one, remove it from your Tailscale
 network as well.
 
-Oracle One (scheme `OracleOne`) comes in another way: open Oracle One on your Mac, Settings > iPad, turn it on, and scan the code it
+Oracle One and Oracle Desk (schemes `OracleOne`, `OracleDesk`) come in another way: open Oracle One on your Mac, Settings > iPad, turn it on, and scan the code it
 shows. It reaches every computer your Mac reaches, and works while Oracle One is open there.
 
 ![Oracle One on an iPad: a tree of oracles and the computers they are on, a chat, and beside it its terminal](docs/pictures/one-ipad.jpg)

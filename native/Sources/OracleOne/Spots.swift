@@ -86,16 +86,3 @@ import SwiftUI
     }).joined(separator: "\n")
   }
 }
-
-/// herdr's words for a pane, in plain ones
-@MainActor enum BodyState {
-  static func words(_ status: String) -> String {
-    switch status {
-    case "blocked": L("รอคุณตอบ", "waiting for you")
-    case "working": L("กำลังทำ", "working")
-    case "done": L("เสร็จแล้ว", "finished")
-    case "asleep": L("หลับ", "asleep")
-    default: L("ว่าง", "free")
-    }
-  }
-}

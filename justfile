@@ -6,6 +6,6 @@ default:
 calver *args:
     @native/scripts/calver {{args}}
 
-# builds an app into native/dist: just app one (maus, grok, open, one, all)
+# builds an app into native/dist: just app one (maus, grok, open, one, desk, all)
 app name="one":
     native/scripts/app.sh {{name}}

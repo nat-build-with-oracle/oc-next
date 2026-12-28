@@ -9,6 +9,7 @@ extension View {
   /// a pointer's hand and thin scrollers belong to the Mac; shared parts may still ask for them
   public func hand() -> some View { self }
   public func thinScrollers() -> some View { self }
+  public func dragsWindow() -> some View { self }
 }
 
 /// how much room a view has. Asked of the view itself, never of the device: an iPad in Split View, a folded iPhone Duo and a

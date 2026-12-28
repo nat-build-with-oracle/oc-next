@@ -20,6 +20,13 @@ enum Scripts {
   echo '@@FILES'
   perl -e 'for my $s (@ARGV) { my ($f) = sort { (stat $b)[9] <=> (stat $a)[9] } glob("$ENV{HOME}/.claude/projects/*/$s.jsonl"); next unless $f; my @a = stat $f; print "$s $a[7] $a[9]\n" }' $all
   """#
+  /// what kind of computer it is: "MacBook Pro", or the number that a PC's maker gave its case
+  static let kind = #"""
+  case "$(uname -s)" in
+    Darwin) system_profiler SPHardwareDataType 2>/dev/null </dev/null | sed -nE 's/^ *Model Name: *//p' | head -n 1;;
+    *) echo "chassis $(cat /sys/class/dmi/id/chassis_type 2>/dev/null)";;
+  esac
+  """# + "\n"
   /// the saved computers of this account's herdr
   static let machines = path + #"herdr machine list --json </dev/null; printf '\n@@ALSO\n'; cat "$HOME/.config/herdr/peers-also.tsv" 2>/dev/null; true"# + "\n"
 

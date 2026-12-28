@@ -1,5 +1,5 @@
 // Draws the app icons: one mark (a chat bubble that holds the oracle's four-point star) on a tile for each, so the
-// apps are told apart in the Dock at a glance. swift scripts/icon.swift <maus|grok|open> <out.png> [phone|dark|tinted];
+// apps are told apart in the Dock at a glance. swift scripts/icon.swift <maus|grok|open|one|desk> <out.png> [phone|dark|tinted];
 // scripts/icons.sh turns the pictures into icons/<app>.icns, and into the icons of the iPhone and iPad apps: the whole
 // square (phone), only the mark for a dark home screen (dark), and in greys for one that is tinted (tinted).
 import AppKit
@@ -12,6 +12,7 @@ let looks: [String: Look] = [
   "grok": Look(top: rgb(0x2A2A2C), bottom: rgb(0x060607), bubble: rgb(0xFAFAFA), star: rgb(0x0A0A0A), rim: rgb(0xFFFFFF, 0.10)),
   "open": Look(top: rgb(0x6C9BFF), bottom: rgb(0x1F55C4), bubble: rgb(0xFFFFFF), star: rgb(0x2D6BE8), rim: rgb(0xFFFFFF, 0.18)),
   "one": Look(top: rgb(0x2FA37C), bottom: rgb(0x0B5B45), bubble: rgb(0xFFFFFF), star: rgb(0x0B6B50), rim: rgb(0xFFFFFF, 0.16)),
+  "desk": Look(top: rgb(0xF2BC55), bottom: rgb(0xB9701A), bubble: rgb(0xFFFFFF), star: rgb(0x9A5A10), rim: rgb(0xFFFFFF, 0.18)),
 ]
 /// on a dark home screen iOS lays its own dark ground under the mark; a tinted one takes only how light it is
 let dark: [String: Look] = [
@@ -19,11 +20,12 @@ let dark: [String: Look] = [
   "grok": Look(top: rgb(0, 0), bottom: rgb(0, 0), bubble: rgb(0xF2F2F2), star: rgb(0x0A0A0A), rim: rgb(0, 0)),
   "open": Look(top: rgb(0, 0), bottom: rgb(0, 0), bubble: rgb(0x9DBDFF), star: rgb(0x123A8C), rim: rgb(0, 0)),
   "one": Look(top: rgb(0, 0), bottom: rgb(0, 0), bubble: rgb(0x4CC79E), star: rgb(0x073B2C), rim: rgb(0, 0)),
+  "desk": Look(top: rgb(0, 0), bottom: rgb(0, 0), bubble: rgb(0xE5B454), star: rgb(0x4A2A05), rim: rgb(0, 0)),
 ]
 let tinted = Look(top: rgb(0x2C2C2C), bottom: rgb(0x0E0E0E), bubble: rgb(0xE8E8E8), star: rgb(0x1A1A1A), rim: rgb(0, 0))
 let args = CommandLine.arguments
 let kind = args.count == 4 ? args[3] : "", phone = ["phone", "dark", "tinted"].contains(kind)
-guard args.count == 3 || phone, let look = kind == "tinted" ? tinted : (kind == "dark" ? dark : looks)[args[1]] else { print("usage: icon.swift maus|grok|open|one out.png [phone|dark|tinted]"); exit(2) }
+guard args.count == 3 || phone, let look = kind == "tinted" ? tinted : (kind == "dark" ? dark : looks)[args[1]] else { print("usage: icon.swift maus|grok|open|one|desk out.png [phone|dark|tinted]"); exit(2) }
 
 let size = 1024
 let c = CGContext(data: nil, width: size, height: size, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
@@ -66,7 +68,11 @@ for i in 0..<4 {
   star.addLine(to: dip)
 }
 star.closeSubpath()
-c.addPath(star); c.setFillColor(look.star); c.fillPath()
+// (Oracle Desk counts: ticks stand where the others have the star)
+if args[1] == "desk" {
+  for (i, h) in [150.0, 216, 176, 120].enumerated() { c.addPath(CGPath(roundedRect: CGRect(x: mid.x - 141 + CGFloat(i) * 78, y: mid.y - 108, width: 48, height: h), cornerWidth: 18, cornerHeight: 18, transform: nil)) }
+  c.setFillColor(look.star); c.fillPath()
+} else { c.addPath(star); c.setFillColor(look.star); c.fillPath() }
 // one oracle, many places: the same star again, small, in every corner between its points
 if args[1] == "one" {
   for (x, y) in [(-1.0, -1.0), (-1, 1), (1, -1), (1, 1)] {

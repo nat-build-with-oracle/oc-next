@@ -155,6 +155,7 @@ One answer from the real engine: start the test purrbot with `REAL=1 PORT=4995 b
 | `OC_NEXT_CONTACTS` | another contact list than `~/.config/oracle-chat` (it is only read) |
 | `OC_NEXT_ENGINE` | the engine an oracle's own chat asks for, `pool` when not set |
 
-`scripts/reach.sh` does the same for Oracle One, on made-up computers ([design-one.md](design-one.md)).
+`scripts/reach.sh` does the same for Oracle One, on made-up computers ([design-one.md](design-one.md)), and `scripts/desk.sh` for Oracle Desk
+([design-desk.md](design-desk.md)). A look may have steps of its own for `--do`: `Boot.shared.ownStep`.
 
-`scripts/app.sh maus|grok|open|one|all` builds `dist/Oracle <Look>.app`, signed.
+`scripts/app.sh maus|grok|open|one|desk|all` builds `dist/Oracle <Look>.app`, signed.

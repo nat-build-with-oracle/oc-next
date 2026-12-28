@@ -12,6 +12,9 @@ The fourth, `ios/One`, talks to the Oracle One of a Mac and not to a purrbot ([d
 `Boot.shared.reach` is every place at once. It shares the parts of a chat with `ios/Maus` and the lists behind it with `Sources/OracleOne`; both are
 named file by file in `ios/project.yml`, so a new one there needs a line and `xcodegen`.
 
+The fifth, `ios/Desk`, asks the same Mac ([design-desk.md](design-desk.md)). `Boot.begin("desk", places: true, chats: false)`: it tells nothing by itself and asks for no
+notifications. Its pages are the Mac app's own files. Every app has an address, `oracle-one://chat/<id>`; `?from=oracle-desk` gives that chat a way back.
+
 ## What the touch layer does, so that a look does not
 
 - `Boot.begin("maus")` in the App's `init`, `@UIApplicationDelegateAdaptor(KitDelegate.self)`, and `Doorway(style) { Root(nav: $0) }`

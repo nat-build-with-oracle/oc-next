@@ -27,6 +27,8 @@ public struct Places: Codable, Equatable, Sendable {
   public internal(set) var accounts: [AccountState] = []
   /// by an oracle's id: the look the person gave it in Oracle Chat, on whichever of the computers
   public internal(set) var faces: [String: Face] = [:]
+  /// when everybody had been asked the last time
+  public internal(set) var looked: Date?
   public nonisolated init() {}
   public func body(_ chat: ChatID?) -> Body? { chat.flatMap { c in souls.lazy.flatMap(\.bodies).first { $0.chat == c } } }
   public func soul(of chat: ChatID?) -> Soul? { chat.flatMap { c in souls.first { $0.bodies.contains { $0.chat == c } } } }
@@ -37,17 +39,21 @@ public struct Places: Codable, Equatable, Sendable {
 /// pane, go through the purrbot of that computer.
 public final class Reach: Reaching, @unchecked Sendable {
   public let board = ReachBoard()
-  private let shell: Shell
+  let shell: Shell
   private let file: URL?
-  /// seconds between two looks
-  private let every: Double
+  /// nothing but the panes counts (Oracle Desk): no purrbot is asked, and which computers there are is read anew from time to time,
+  /// because another app changes it
+  private let panesOnly: Bool
   private let connect: @Sendable (URL) -> PurrAPI
 
   private let lock = NSLock()
   private var _places: Places
+  private var _every: Double
   private var found: [Account] = []
   private var seen: [Account: [Body]] = [:]
   private var answers: [Account: AccountState] = [:]
+  /// asked for once: it stays what it is
+  private var kinds: [Account: AccountState.Kind?] = [:]
   private var herd = Herd()
   private var helpers: [URL: Helper] = [:]
   private var ears: [UUID: AsyncThrowingStream<WireEvent, Error>.Continuation] = [:]
@@ -61,25 +67,41 @@ public final class Reach: Reaching, @unchecked Sendable {
   /// a purrbot, and what it said last
   private struct Helper { var api: PurrAPI; var sessions: [WireSession] = []; var live: Set<String> = []; var asks: [WireApproval] = []; var host = "" }
 
-  public init(shell: Shell, file: URL?, places: Places? = nil, every: Double = 4, connect: @escaping @Sendable (URL) -> PurrAPI = { HTTPPurr(base: $0) }) {
+  public init(shell: Shell, file: URL?, places: Places? = nil, every: Double = 4, panesOnly: Bool = false, connect: @escaping @Sendable (URL) -> PurrAPI = { HTTPPurr(base: $0) }) {
     self.shell = shell
     self.file = file
     sent = Self.folder(file == nil)
-    self.every = every
+    _every = every
+    self.panesOnly = panesOnly
     self.connect = connect
-    _places = places ?? file.flatMap { try? JSONDecoder().decode(Places.self, from: Data(contentsOf: $0)) } ?? Places()
+    _places = places ?? Self.saved(file) ?? Places()
+    if panesOnly { _places.purrbots = [] }
   }
+  private static func saved(_ file: URL?) -> Places? { file.flatMap { try? JSONDecoder().decode(Places.self, from: Data(contentsOf: $0)) } }
 
   public var places: Places { lock.withLock { _places } }
+  /// seconds between two looks. Who asks for more of them gets the first one at once
+  public var every: Double {
+    get { lock.withLock { _every } }
+    set { if lock.withLock({ let was = _every; _every = newValue; return newValue < was }) { Task { await lookAround(first: false) } } }
+  }
   public func set(_ p: Places) {
     lock.withLock { _places = p }
     if let file, let d = try? JSONEncoder().encode(p) { try? FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true); try? d.write(to: file, options: .atomic) }
     Task { await lookAround(first: true) }
   }
   private func body(_ id: String) -> Body? { lock.withLock { herd.all[id] } }
+  // ── new sessions (Starting.swift) ──
+  private var toldFolders: [Account: Set<String>] = [:], opened: [NewPane] = []
+  func remember(_ folders: Set<String>, of a: Account) { lock.withLock { toldFolders[a] = folders } }
+  func hasTold(_ folder: String, of a: Account) -> Bool { lock.withLock { toldFolders[a]?.contains(folder) == true } }
+  func remember(_ p: NewPane) { lock.withLock { opened.append(p) } }
+  func isMine(_ p: NewPane) throws { guard lock.withLock({ opened.contains(p) }) else { throw PurrError(status: 404, message: "it is not there any more") } }
+  /// whoever is in that pane
+  func body(in pane: String, _ session: String, of a: Account) -> Body? { lock.withLock { herd.all.values.first { $0.account == a && $0.hsession == session && $0.pane == pane } } }
 
   // ── looking ──
-  private func accounts() -> [Account] {
+  func accounts() -> [Account] {
     lock.withLock {
       var out = [Account("")]
       for a in _places.accounts.map(Account.init) + (_places.asksHerdr ? found : []) where a.isSafe && !out.contains(a) && !_places.hidden.contains(a.target) { out.append(a) }
@@ -88,6 +110,7 @@ public final class Reach: Reaching, @unchecked Sendable {
   }
   private func lookAround(first: Bool) async {
     if first {
+      if panesOnly, var p = Self.saved(file) { p.purrbots = []; lock.withLock { _places = p } }
       if let d = try? await shell.run(Scripts.machines, in: Account(""), wait: 10) { let m = Reading.machines(d), k = Reading.also(d); lock.withLock { (found, herd.kin) = (m, k) } }
     }
     let now = accounts()
@@ -100,6 +123,7 @@ public final class Reach: Reaching, @unchecked Sendable {
       for a in now { g.addTask { await self.look(a) } }
       for u in places.purrbots.compactMap({ URL(string: $0) }) where ["http", "https"].contains(u.scheme) && u.host != nil { g.addTask { await self.ask(u) } }
     }
+    Task { @MainActor in board.looked = .now }
   }
   // ── names and pictures ──
   private var faceFolder: URL? { file?.deletingLastPathComponent().appending(path: "faces") }
@@ -141,7 +165,7 @@ public final class Reach: Reaching, @unchecked Sendable {
   }
 
   /// one that does not answer holds up nobody: the others are shown as soon as they are there
-  private func look(_ a: Account) async {
+  func look(_ a: Account) async {
     guard lock.withLock({ looking.insert(a).inserted }) else { return }
     defer { _ = lock.withLock { looking.remove(a) } }
     do {
@@ -149,7 +173,15 @@ public final class Reach: Reaching, @unchecked Sendable {
       guard let r = Reading.look(d, a) else { throw PurrError(status: 0, message: "no answer") }
       lock.withLock {
         seen[a] = r.bodies
-        answers[a] = AccountState(account: a, user: r.user, host: r.host, answer: .ok, bodies: r.bodies.count)
+        answers[a] = AccountState(account: a, user: r.user, host: r.host, answer: .ok, bodies: r.bodies.count, sessions: r.sessions, kind: kinds[a] ?? nil)
+      }
+      if lock.withLock({ kinds[a] == nil }) {
+        lock.withLock { kinds[a] = .some(nil) }
+        Task {
+          guard let d = try? await shell.run(Scripts.kind, in: a, wait: 15) else { return lock.withLock { kinds[a] = nil } }
+          lock.withLock { kinds[a] = .some(Reading.kind(d)); answers[a]?.kind = Reading.kind(d) }
+          publish()
+        }
       }
     } catch {
       if lock.withLock({ carrying[a] ?? 0 }) > 0 { return }

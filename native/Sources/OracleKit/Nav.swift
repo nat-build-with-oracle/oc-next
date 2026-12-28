@@ -56,6 +56,8 @@ import SwiftUI
   public var ownPanels: Set<Panel> = []
   /// and the same for the search
   public var ownsPalette = false
+  /// The app that opened a chat here by its address, and the way back to it. It stays until it is taken
+  public var cameFrom: URL?
   /// a picture only: what the pointer would be over
   public internal(set) var hovered: String?
 

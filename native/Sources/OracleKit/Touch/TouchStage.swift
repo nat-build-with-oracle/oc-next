@@ -25,6 +25,8 @@ import UIKit
       case "column": boot.nav.isInChat = v != "list"
       case "key": if v == "off" { boot.nav.focus.drop() } else { boot.nav.focus.call() }
       case "return": boot.nav.focus.pressReturn()
+      // an address, as another app opens it
+      case "url": if let u = URL(string: v) { boot.open(u) }
       case "drop", "paste":
         let all = v.split(separator: ",").compactMap { f in
           let p = NSItemProvider(contentsOf: URL(fileURLWithPath: String(f)))

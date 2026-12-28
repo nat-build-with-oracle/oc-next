@@ -8,11 +8,17 @@ struct ChatTools: ToolbarContent {
   let nav: Nav, chat: Chat, isNarrow: Bool
   /// a slim window on an iPad: iPadOS puts its own three buttons into this bar, and the name would have to go
   var isTight = false
+  @Environment(\.openURL) private var openURL
   private var screen: some View {
     Button(nav.page == .screen ? L("ดูข้อความ", "Show the messages") : L("ดูหน้าจอเทอร์มินัล", "Show the terminal"), systemImage: nav.page == .screen ? "bubble.left.and.text.bubble.right" : "terminal") { nav.page = nav.page == .screen ? .chat : .screen }.tint(T.text)
   }
   var body: some ToolbarContent {
     let b = Here.board.body(chat.id), soul = Here.board.soul(of: chat.id), hasPane = b?.pane.isEmpty == false
+    if let back = nav.cameFrom {
+      ToolbarItem(placement: .topBarLeading) {
+        Button { nav.cameFrom = nil; openURL(back) } label: { HStack(spacing: 4) { Image(systemName: "chevron.left").font(.system(size: 14, weight: .semibold)); Text("Desk").font(.system(size: 16, weight: .medium)) }.padding(.horizontal, 4) }.tint(T.text).accessibilityLabel(L("กลับไปที่ Oracle Desk", "Back to Oracle Desk"))
+      }
+    }
     // (made anew when the window gets another shape: the bar gives it no more room than it had)
     ToolbarItem(placement: .principal) { ChatTitle(nav: nav, chat: chat, b: b, soul: soul).id(isTight ? 0 : isNarrow ? 1 : 2) }
     if hasPane, !isNarrow {

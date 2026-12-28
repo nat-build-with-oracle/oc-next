@@ -1,0 +1,34 @@
+import OracleCore
+import OracleKit
+import SwiftUI
+
+/// language and appearance, and which computers are looked at. Those are chosen in herdr and in Oracle One
+struct SettingsView: View {
+  let desk: Desk
+  @Bindable private var p = Prefs.shared
+  var body: some View {
+    VStack(alignment: .leading, spacing: 18) {
+      Grid(alignment: .leading, horizontalSpacing: 20, verticalSpacing: 12) {
+        GridRow { Txt(L("ภาษา", "Language"), .body, T.text); Picker("", selection: $p.lang) { Text("ไทย").tag(Lang.th); Text("English").tag(Lang.en) }.pickerStyle(.segmented).labelsHidden().fixedSize() }
+        GridRow { Txt(L("หน้าจอ", "Appearance"), .body, T.text); Picker("", selection: $p.look) { Text(L("ตามเครื่อง", "Automatic")).tag(Look.auto); Text(L("สว่าง", "Light")).tag(Look.light); Text(L("มืด", "Dark")).tag(Look.dark) }.pickerStyle(.segmented).labelsHidden().fixedSize() }
+      }
+      VStack(alignment: .leading, spacing: 8) {
+        Txt(L("เครื่องที่ดูอยู่", "Computers it looks at"), .body, T.text2)
+        VStack(spacing: 0) {
+          ForEach(Array(desk.reach.board.accounts.enumerated()), id: \.element.id) { i, a in
+            HStack(spacing: 10) {
+              Circle().fill(ink(a)).frame(width: 8, height: 8)
+              Txt("\(a.user)@\(a.host)", .row, T.text).lineLimit(1).truncationMode(.middle)
+              Spacer(minLength: 10)
+              Txt(words(a), .small, T.text2).lineLimit(1)
+            }.padding(.horizontal, 14).frame(height: 38).overlay(alignment: .top) { if i > 0 { Rectangle().fill(T.line).frame(height: 1) } }
+          }
+        }.background(T.card, in: .rect(cornerRadius: 12, style: .continuous))
+        Txt(L("มาจาก herdr machine list และจากเครื่องที่เพิ่มไว้ใน Oracle One", "They come from herdr machine list, and from what was added in Oracle One."), .small, T.text2).fixedSize(horizontal: false, vertical: true)
+      }
+      if let v = Bundle.main.object(forInfoDictionaryKey: "CalVer") as? String { Txt("Oracle Desk \(v)", .small, T.text2).textSelection(.enabled) }
+    }.padding(24).frame(width: 460, alignment: .leading).background(T.page)
+  }
+  private func ink(_ a: AccountState) -> Color { switch a.answer { case .ok: T.done; case .asking: T.free; case .failed: T.danger } }
+  private func words(_ a: AccountState) -> String { switch a.answer { case .ok: L("\(a.bodies) session", a.bodies == 1 ? "1 session" : "\(a.bodies) sessions"); case .asking: L("กำลังถาม", "asking"); case .failed(let why): why } }
+}

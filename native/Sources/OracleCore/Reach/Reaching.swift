@@ -15,6 +15,12 @@ public protocol Reaching: PurrAPI {
   @discardableResult func readsMore(_ s: String) -> Bool
   /// everybody in the herdr session of this body, on every computer that has a session of this name
   func session(of b: Body) -> [Body]
+  // a new session, step by step (Starting.swift)
+  func folders(of a: Account) async throws -> [Folder]
+  func open(_ f: Folder, in session: String, of a: Account) async throws -> NewPane
+  func settle(_ r: NewPane) async throws -> Opened
+  func trust(_ r: NewPane) async throws
+  func discard(_ r: NewPane) async throws
   /// somebody waits for the answers of these: read them as soon as they grow. true: that is done elsewhere, the store has nothing to do
   func peeks(_ sessions: [String]) -> Bool
 }

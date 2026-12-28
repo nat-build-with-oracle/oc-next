@@ -28,6 +28,8 @@ public struct PurrError: Error, Equatable, Sendable, LocalizedError {
   public static let unpaired = "not paired"
   /// and what it says when a person can do something about it (FarReach): the app is not open on the Mac, or Tailscale is off on this device
   public static let shut = "not open", noTailnet = "Tailscale is off"
+  /// a new session: the herdr session or the account is not there (any more); and the Oracle One of the Mac is older than what is asked of it
+  public static let noPlace = "no such place", oldMac = "the Mac's app is too old"
 }
 
 extension PurrAPI {

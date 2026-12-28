@@ -1,8 +1,8 @@
 # Oracle Chat, native
 
-Four Mac apps over one core. Maus, Grok and Open are thin clients of purrbot (`127.0.0.1:4747`): it lists
+Five Mac apps over one core. Maus, Grok and Open are thin clients of purrbot (`127.0.0.1:4747`): it lists
 your oracles, topics, teams, groups and running sessions, and every answer, permission and task goes through purrbot. Oracle One reads herdr on
-several computers itself. The apps start no agent.
+several computers itself, and so does Oracle Desk: the only one that starts an agent, when you open a new session with it.
 
 | App | Look | For |
 |---|---|---|
@@ -10,6 +10,7 @@ several computers itself. The apps start no agent.
 | Oracle Grok | quiet, light or dark, narrow list, large text | long conversations |
 | Oracle Open | a rail of teams, then chats, then the talk | many teams at once |
 | Oracle One | one list of chats in the order you talked, or a tree of oracles and computers; the terminal beside the chat; one message to a whole herdr session | the same oracle on many computers ([design-one.md](docs/design-one.md)) |
+| Oracle Desk | one number, then every computer with its teams, and everybody in them | how many there are, what they do, and a new session on any computer ([design-desk.md](docs/design-desk.md)) |
 
 They share pins, topics, looks and what was read (`~/.config/oc-next`), so you can change from one to the other in the
 middle of a conversation. Drafts and waiting messages stay in the app where they were typed. With several open, only the
@@ -19,19 +20,19 @@ one you used last sends notifications.
 
 ```bash
 just calver                     # the version, and the next one (--apply writes it)
-scripts/app.sh all              # dist/Oracle Maus.app, Oracle Grok.app, Oracle Open.app, Oracle One.app
+scripts/app.sh all              # dist/Oracle Maus.app, Oracle Grok.app, Oracle Open.app, Oracle One.app, Oracle Desk.app
 open "dist/Oracle Maus.app"
 ```
 
 Needs Xcode 27 and macOS 26 or later. Try one without purrbot: `"dist/Oracle Maus.app/Contents/MacOS/OracleMaus" --demo`.
 
-Oracle One needs no purrbot: it reads herdr on this Mac, and on others over ssh. On an iPad or iPhone it asks the Oracle One of your Mac:
-open Settings > iPad there and scan the code.
+Oracle One and Oracle Desk need no purrbot: they read herdr on this Mac, and on others over ssh. On an iPad or iPhone they ask the Oracle One of your
+Mac: open Settings > iPad there and scan the code.
 
 ## iPhone, iPad and iPhone Duo
 
 ```bash
-scripts/ios.sh build                                           # all four for the simulator, side by side
+scripts/ios.sh build                                           # all five for the simulator, side by side
 scripts/ios.sh run maus "iPhone 18 Pro" --demo                 # made-up chats
 ```
 
@@ -50,5 +51,5 @@ with the code of `purrbot pair` (Oracle One: with the code in its settings on th
   by side. An answer that runs in such a pane cannot be stopped from here.
 
 Inside: `Sources/OracleCore` (purrbot client, sessions, queue), `Sources/OracleKit` (parts without a look),
-`Sources/Oracle{Maus,Grok,Open,One}` (one look each on the Mac), `ios/{Maus,Grok,Open,One}` (the same for touch). How to build a look,
+`Sources/Oracle{Maus,Grok,Open,One,Desk}` (one look each on the Mac), `ios/{Maus,Grok,Open,One,Desk}` (the same for touch). How to build a look,
 take pictures and prove it: [docs/kit.md](docs/kit.md) for the Mac, [docs/ios.md](docs/ios.md) for iPhone and iPad.

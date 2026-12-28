@@ -226,6 +226,10 @@ import OracleCore
     case PurrError.tooLarge.message: return L("ไฟล์นั้นใหญ่เกินไป purrbot รับได้ไม่เกิน 20 MB", "That file is too large. purrbot takes up to 20 MB.")
     case PurrError.late.message, "it does not ask any more": return L("ตอบไปแล้ว หรือรอนานเกินไป คำตอบนี้ไม่มีผลอะไร", "It was answered already, or it waited too long. This answer changed nothing.")
     case PurrError.another.message: return L("จอถามเรื่องอื่นแล้ว คำตอบนี้ยังไม่ได้ส่ง อ่านคำถามใหม่ก่อน", "It asks something else by now. Your answer was not sent. Read the new question first.")
+    case "there is no such folder": return L("โฟลเดอร์นี้ไม่อยู่บนเครื่องนั้นแล้ว", "That folder is not on that computer any more.")
+    case PurrError.noPlace: return L("ทีมนี้ปิดไปแล้วบนเครื่องนั้น เลือกใหม่", "That team is not open there any more. Pick another one.")
+    case PurrError.oldMac: return L("Oracle One บน Mac เก่าเกินไปสำหรับเรื่องนี้ อัปเดตที่ Mac ก่อน", "Oracle One on the Mac is too old for this. Update it there first.")
+    case "the question did not take the answer": return L("เทอร์มินัลไม่รับคำตอบ ไปตอบที่เทอร์มินัลนั้นแทน", "The terminal did not take the answer. Answer it there.")
     case "no folder": return L("ยังไม่รู้ว่า oracle นี้อยู่โฟลเดอร์ไหน", "The folder of this oracle is not known")
     case "not in a team": return L("มอบงานได้เฉพาะ oracle ที่อยู่ในทีม", "Only an oracle in a team can take a task")
     default: return s

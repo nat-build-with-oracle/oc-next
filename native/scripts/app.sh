@@ -1,9 +1,9 @@
 #!/bin/bash
-# Builds a real .app: scripts/app.sh maus|grok|open|one|all  →  dist/Oracle Maus.app
+# Builds a real .app: scripts/app.sh maus|grok|open|one|desk|all  →  dist/Oracle Maus.app
 # Signed with the Apple Development identity when there is one (macOS then remembers what you allowed), else ad hoc.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-[ "${1:-all}" = all ] && set -- maus grok open one
+[ "${1:-all}" = all ] && set -- maus grok open one desk
 # by its fingerprint: a Mac may hold two certificates of one name
 sign="$(security find-identity -v -p codesigning | awk '/"Apple Development: /{print $2; exit}')"
 # "26.12.27-alpha.2015" (scripts/calver); macOS wants two plain numbers of it, the app shows it whole
@@ -39,6 +39,8 @@ for app in "$@"; do
 </dict></plist>
 PLIST
   # a locked key chain (a terminal without a login) gives no certificate: ad hoc then, and macOS asks once more for what it had allowed
+  # an address of its own: Oracle Desk asks Oracle One for a chat with it, and that one leads back (Boot.open)
+  case "$app" in one|desk) plutil -insert CFBundleURLTypes -json "[{\"CFBundleURLName\":\"com.buildwithoracle.ocnext.$app\",\"CFBundleURLSchemes\":[\"oracle-$app\"]}]" "$to/Info.plist" ;; esac
   codesign --force --sign "${sign:--}" "dist/$name.app" || { echo "signed ad hoc: the key chain gave no certificate" >&2; codesign --force --sign - "dist/$name.app"; }
   echo "dist/$name.app"
 done

@@ -8,34 +8,12 @@ import SwiftUI
   static var board: ReachBoard { reach.board }
   /// the account one sits at. The same name on another computer is the same person; only other names are told
   static var me: String { board.accounts.first { $0.account.isHere }?.user ?? "" }
-  /// the look the person gave it, else its letters on a colour: the same in every place
-  static func face(_ s: Soul) -> Face {
-    let f = board.faces[s.id]
-    return Face(emoji: f?.image == nil ? letters(s.name) : "", color: f?.color ?? OracleStore.colour(s.name), image: f?.image)
-  }
+  static func face(_ s: Soul) -> Face { s.face(board) }
   static func face(_ c: Chat) -> Face { board.soul(of: c.id).map(face) ?? c.face }
-  /// two letters tell more than one: "Homekeeper" Ho, "Night Watch" NW
-  private static func letters(_ name: String) -> String {
-    let w = name.split(separator: " ")
-    return w.count > 1 ? w.prefix(2).map { $0.prefix(1).uppercased() }.joined() : name.prefix(1).uppercased() + name.dropFirst().prefix(1).lowercased()
-  }
   /// "attic" · "garden ada": the computer, and the account when it is somebody else's
   static func home(_ b: OracleCore.Body) -> String { b.pane.isEmpty || b.user == me ? b.host : "\(b.host) \(b.user)" }
-  /// what is done in a worktree: by its folder's name ("move-db-solis-issue7-26dec-sat2026" is "move db #7"), and where that
-  /// is only a made-up one, by what the pane is called. nil: the oracle's own folder
-  static func job(_ b: OracleCore.Body) -> String? {
-    guard let folder = b.worktree else { return nil }
-    let known = Set((b.soul as NSString).lastPathComponent.lowercased().split(separator: "-").map(String.init) + ["oracle", me])
-    func words(_ s: String) -> String {
-      s.replacing(/-\d{1,2}[a-z]{3}-[a-z]{3}\d{4}$/, with: "").split(separator: "-").map(String.init).filter { !known.contains($0.lowercased()) }
-        .map { $0.replacing(/^issue(\d+)$/) { "#\($0.1)" } }.joined(separator: " ")
-    }
-    let own = folder.hasPrefix("worktree-") ? "" : words(folder)
-    if !own.isEmpty { return own }
-    if let n = b.name.map(words), !n.isEmpty { return n }
-    let title = b.title.contains(" ") ? b.title : words(b.title)
-    return title.isEmpty ? L("งานแยก", "Side job") : title
-  }
+  /// what is done in a worktree. nil: the oracle's own folder
+  static func job(_ b: OracleCore.Body) -> String? { b.job(me) }
   /// the few words behind an oracle's name that tell this chat from its other ones: "attic", "garden · move db #7"
   static func spot(_ b: OracleCore.Body, _ s: Soul) -> String {
     func base(_ x: OracleCore.Body) -> String { [home(x), job(x)].compactMap { $0 }.joined(separator: " · ") }

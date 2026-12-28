@@ -63,6 +63,15 @@ say path "$(code ask /one/say "$other")"; ask /one/say "$look" > /dev/null; slee
 at="$(jq -r '[.messages[].blocks[] | select(.type == "image")][-1].src' "$out/looked" | sed 's/.*\///; s/\..*//')"
 ask "/one/shot?id=$(s 4)&at=$at" > "$out/shot.png"; cmp "$out/shot.png" "$out/look.png" > /dev/null 2>&1 && echo same > "$out/shot"
 say shot "$(code ask "/one/shot?id=$(s 4)&at=100-20" "")"
+# a new session: only in a folder that was told, in a herdr session that runs there; and only a terminal that was opened here is answered or closed
+at='"account":"kim@attic.example","session":"river"'; dir=/home/kim/Code/github.com/demo-co
+ask "/one/folders?account=kim%40attic.example" > "$out/folders"; say who "$(code ask "/one/folders?account=root%40attic.example" "")"
+etc="{$at,\"folder\":\"/etc\"}"; say where "$(code ask /one/open "$etc")"
+none="{\"account\":\"kim@attic.example\",\"session\":\"nobody\",\"folder\":\"$dir/night-watch-oracle\"}"; say team "$(code ask /one/open "$none")"
+ask /one/open "{$at,\"folder\":\"$dir/night-watch-oracle\"}" > "$out/pane"; ask /one/settle "$(cat "$out/pane")" > "$out/settled"
+say strange "$(code ask /one/discard "$(jq -c '.pane = "w1:p1" | .workspace = "w1"' "$out/pane")")"
+ask /one/trust "$(cat "$out/pane")" > /dev/null; ask /one/settle "$(cat "$out/pane")" > "$out/ready"
+ask /one/say "{\"id\":\"$(jq -r .ready._0.id "$out/ready")\",\"text\":\"Good evening\"}" > /dev/null
 # more callers than it has places for, who say nothing
 if [ ${#devices[@]} = 0 ]; then for _ in $(seq 70); do (sleep 16 | nc 127.0.0.1 "$port" > /dev/null 2>&1) & done; sleep 1; echo "full $(code ask /one/hello "" -m 2)" > "$out/places"; sleep 11; echo "then $(code ask /one/hello "" -m 4)" >> "$out/places"; else echo "then 200" > "$out/places"; fi
 jq -r 'if .isAll then "all \(.bodies|length) bodies, \(.lasts|length) last lines, \([.accounts[]|.host]|join(" "))" else "then \(keys|join(" "))" end' "$out/live" > "$out/lines" 2>/dev/null
@@ -100,6 +109,13 @@ check "of a longer one only what is new" after '"uuid":"1-6"' '"uuid":"1-[0-5]"'
 check "it is packed on its way" head '[Cc]ontent-[Ee]ncoding: gzip'
 check "a terminal shows its screen" screen 'Water level'
 check "a question on it is told as one" menu 'What goes up first'
+check "it tells the folders an oracle can be opened in" folders 'solis-oracle.*Solis|Solis.*solis-oracle'
+check "but not of an account it does not look at" codes '^who 404'
+check "nothing is opened in any other folder" codes '^where 404'
+check "nor in a herdr session that does not run" codes '^team 404'
+check "a folder Claude Code was never in is asked about" settled '^\{"trust"'
+check "a terminal that was not opened here is left alone" codes '^strange 404'
+check "after a yes the session is there" ready '"ready".*night-watch-oracle'
 check "words arrive as they were typed" answer 'Is it cold\? \$\(id\)'
 check "and are answered" answer 'I am at kim@attic\.example, in river'
 

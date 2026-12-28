@@ -18,20 +18,25 @@ import SwiftUI
   public let reach: Reach?
   /// and through this one an iPad or an iPhone comes in. In a run for a picture or a check only with `--door PORT` (its key then is "stage")
   public let door: Door?
+  /// false: an app that only looks at the places (Oracle Desk). Its store never starts, nobody comes in through it, and it tells nothing by itself
+  public let hasChats: Bool
+  /// steps of a stage that only this look has (Scenes.swift). false: not one of them
+  public var ownStep: ((_ name: String, _ value: String) async -> Bool)?
   private let arguments: [String]
 
   /// call it first, in the App's init
-  @discardableResult public static func begin(_ app: String, places: Bool = false) -> Boot {
+  @discardableResult public static func begin(_ app: String, places: Bool = false, chats: Bool = true) -> Boot {
     // our own arguments are not files to open (AppKit would then start without a window)
     UserDefaults.standard.register(defaults: ["NSTreatUnknownArgumentsAsOpen": "NO", "ApplePersistenceIgnoreState": CommandLine.arguments.contains("--do") || CommandLine.arguments.contains("--scene")])
-    shared = Boot(app, places)
+    shared = Boot(app, places, chats)
     return shared
   }
 
   func argument(_ name: String) -> String? { arguments.firstIndex(of: "--" + name).flatMap { $0 + 1 < arguments.count ? arguments[$0 + 1] : nil } }
 
-  private init(_ app: String, _ places: Bool) {
+  private init(_ app: String, _ places: Bool, _ chats: Bool) {
     self.app = app
+    hasChats = chats
     OracleStore.ownWords = { $0 ? L("หลายข้อ หรือตอบเอง", "Several, or my own words") : L("ตอบเอง", "My own words") }
     OracleStore.stoppedWords = { $0 ? L("คุณกดหยุดงานนี้", "You stopped this task.") : L("คุณหยุดคำตอบนี้", "You stopped this answer") }
     OracleStore.longWords = Say.long
@@ -51,14 +56,14 @@ import SwiftUI
       demo = nil
       let folder = isMadeUp ? FileManager.default.temporaryDirectory.appending(path: "oc-next-places-\(ProcessInfo.processInfo.processIdentifier)") : nil
       let f = folder.map { Files(app: app, folder: $0) } ?? Files(app: app)
-      let r = isMadeUp ? Reach(shell: DemoShell(english: p.lang == .en), file: nil, places: DemoShell.places, every: 1) : Reach(shell: RealShell(), file: f.folder.appending(path: "places.json"))
+      let r = isMadeUp ? Reach(shell: DemoShell(english: p.lang == .en, crowd: !chats), file: nil, places: DemoShell.places, every: 1) : Reach(shell: RealShell(), file: f.folder.appending(path: "places.json"), panesOnly: !chats)
       reach = r
       let s = OracleStore(api: r, files: f, demo: isMadeUp, contacts: [], readsRows: true)
       store = s
       // (only on made-up computers: its key is a word everybody can read here)
       let asked = !isMadeUp ? nil : args.firstIndex(of: "--door").flatMap { $0 + 1 < args.count ? UInt16(args[$0 + 1]) : nil }
       if asked != nil { try? Data(#"{"key":"stage","isOn":true}"#.utf8).write(to: f.folder.appending(path: "door.json")) }
-      door = asked.map { Door(store: s, reach: r, port: $0, outside: $0) } ?? (isMadeUp || isStage ? nil : Door(store: s, reach: r))
+      door = asked.map { Door(store: s, reach: r, port: $0, outside: $0) } ?? (isMadeUp || isStage || !chats ? nil : Door(store: s, reach: r))
     } else if isMadeUp {
       (reach, door) = (nil, nil)
       let d = DemoPurr(Stage.options(scene))
@@ -82,7 +87,7 @@ import SwiftUI
     door?.hello = { [nav, reach] in
       DoorHello(app: "one", machine: reach?.board.accounts.first { $0.account.isHere }?.host ?? "", version: Bundle.main.object(forInfoDictionaryKey: "CalVer") as? String, lang: p.lang.rawValue, tree: nav.asTree, jobs: nav.showsJobs)
     }
-    store.start()
+    if chats { store.start() }
   }
 
   fileprivate func launched() {
@@ -92,8 +97,20 @@ import SwiftUI
     if isStage { NSApp.setActivationPolicy(.accessory); p.look = Look(rawValue: argument("look") ?? "") ?? .light; Task { await Stage.run(self, Stage.steps(argument("scene")) + (argument("do") ?? "")) }; return }
     NSApp.setActivationPolicy(.regular)
     p.apply()
+    guard hasChats else { return }
     nav.start()
     Notifier.shared.start(store) { [nav] in nav.go($0); Self.showMain() }
+  }
+  /// An address of this app: `oracle-one://chat/<id>?from=oracle-desk` brings that chat to the front (Oracle Desk asks for it). Any program and any web page can
+  /// open one, so it does nothing else, and a chat that is not there is not opened
+  func open(_ u: URL) {
+    if !hasChats { if !isStage { Self.showMain() }; return }
+    guard u.host() == "chat", let id = u.path(percentEncoded: true).dropFirst().removingPercentEncoding, !id.isEmpty else { return }
+    if !isStage { Self.showMain() }
+    Task {
+      for _ in 0..<150 where store.chat(id) == nil { try? await Task.sleep(for: .milliseconds(200)) }
+      if store.chat(id) != nil { nav.go(id); nav.cameFrom = Self.back(u) }
+    }
   }
   /// bring the main window back (closed, or behind)
   public static func showMain() {
@@ -106,10 +123,11 @@ import SwiftUI
 public final class KitDelegate: NSObject, NSApplicationDelegate {
   public func applicationWillFinishLaunching(_ n: Notification) { NSWindow.allowsAutomaticWindowTabbing = false }
   public func applicationDidFinishLaunching(_ n: Notification) { MainActor.assumeIsolated { Boot.shared.launched() } }
-  public func applicationDidBecomeActive(_ n: Notification) { MainActor.assumeIsolated { Boot.shared.store.isFront = true; if !Boot.shared.isStage { Notifier.shared.cameToFront() } } }
+  public func application(_ a: NSApplication, open urls: [URL]) { MainActor.assumeIsolated { urls.forEach(Boot.shared.open) } }
+  public func applicationDidBecomeActive(_ n: Notification) { MainActor.assumeIsolated { Boot.shared.store.isFront = true; if !Boot.shared.isStage, Boot.shared.hasChats { Notifier.shared.cameToFront() } } }
   public func applicationDidResignActive(_ n: Notification) { MainActor.assumeIsolated { if !Boot.shared.isStage { Boot.shared.store.isFront = false } } }
-  /// the menu bar item keeps working when the window is closed
-  public func applicationShouldTerminateAfterLastWindowClosed(_ a: NSApplication) -> Bool { false }
+  /// the menu bar item keeps working when the window is closed; an app without one is over then
+  public func applicationShouldTerminateAfterLastWindowClosed(_ a: NSApplication) -> Bool { MainActor.assumeIsolated { !Boot.shared.hasChats && !Boot.shared.isStage } }
   public func applicationShouldHandleReopen(_ a: NSApplication, hasVisibleWindows: Bool) -> Bool { true }
 }
 #endif
