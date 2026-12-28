@@ -1,11 +1,11 @@
 #!/bin/bash
 # Makes icons/<app>.icns for the Mac apps, and the icon and the colour of the launch screen for iPhone and iPad
-# (ios/Icons), from scripts/icon.swift. Run again after changing a tile or the mark: scripts/icons.sh [maus grok open one]
+# (ios/Icons), from scripts/icon.swift. Run again after changing a tile or the mark: scripts/icons.sh [maus grok open one desk]
 set -euo pipefail
 cd "$(dirname "$0")/.."
 work="$(mktemp -d)"
 mkdir -p icons
-[ $# -gt 0 ] || set -- maus grok open one
+[ $# -gt 0 ] || set -- maus grok open one desk
 for app in "$@"; do
   swift scripts/icon.swift "$app" "$work/$app.png"
   set="$work/$app.iconset"; mkdir -p "$set"
@@ -29,7 +29,7 @@ import json
 def one(name, look): return {**({"appearances": [{"appearance": "luminosity", "value": look}]} if look else {}), "filename": name, "idiom": "universal", "platform": "ios", "size": "1024x1024"}
 print(json.dumps({"images": [one("icon.png", None), one("dark.png", "dark"), one("tinted.png", "tinted")], "info": {"author": "xcode", "version": 1}}))
 PY
-  case "$app" in maus|one) day="F2F1EE"; night="0E0E0E" ;; grok) day="FAFAFA"; night="070707" ;; open) day="F4F5F7"; night="15161A" ;; esac
+  case "$app" in desk) day="FFFFFF"; night="171717" ;; maus|one) day="F2F1EE"; night="0E0E0E" ;; grok) day="FAFAFA"; night="070707" ;; open) day="F4F5F7"; night="15161A" ;; esac
   python3 - "$day" "$night" > "$cat/Launch.colorset/Contents.json" <<'PY'
 import json, sys
 def one(h): return {"color-space": "srgb", "components": {"red": "0x" + h[:2], "green": "0x" + h[2:4], "blue": "0x" + h[4:], "alpha": "1.000"}}

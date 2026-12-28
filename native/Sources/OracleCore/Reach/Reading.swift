@@ -24,12 +24,12 @@ enum Reading {
     }
   }
   /// who answered, and the bodies there
-  static func look(_ d: Data, _ account: Account) -> (user: String, host: String, bodies: [Body])? {
-    var user = "", host = "", at = "", isFiles = false
+  static func look(_ d: Data, _ account: Account) -> (user: String, host: String, bodies: [Body], sessions: [String])? {
+    var user = "", host = "", at = "", isFiles = false, sessions: [String] = []
     var out: [Body] = [], files: [String: (Double, Double)] = [:]
     for line in String(decoding: d, as: UTF8.self).split(separator: "\n") {
       if line.hasPrefix("@@WHO ") { let w = line.split(separator: " "); if w.count > 2 { (user, host) = (String(w[1]), String(w[2]).lowercased()) }; continue }
-      if line.hasPrefix("@@IN ") { at = String(line.dropFirst(5)); continue }
+      if line.hasPrefix("@@IN ") { at = String(line.dropFirst(5)); if Scripts.isWord(at) { sessions.append(at) }; continue }
       if line == "@@FILES" { isFiles = true; continue }
       if isFiles {
         let w = line.split(separator: " ")
@@ -44,7 +44,7 @@ enum Reading {
     }
     guard !user.isEmpty else { return nil }
     for i in out.indices { if let f = files[out[i].session] { (out[i].size, out[i].changed) = f } }
-    return (user, host, out)
+    return (user, host, out, sessions)
   }
   /// One conversation open twice: each gets an id of its own, and says so. The order does not depend on who answered first
   static func apart(_ all: [Body]) -> [Body] {

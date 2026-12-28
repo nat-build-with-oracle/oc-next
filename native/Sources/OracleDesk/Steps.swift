@@ -1,0 +1,40 @@
+import OracleCore
+import OracleKit
+
+/// what a check or a picture asks for with `--do`, the same on the Mac and on an iPad:
+///   unfold=all|NAME (a computer, or COMPUTER/TEAM)  new[=COMPUTER[/TEAM]]  computer=NAME  crew=NAME  oracle=NAME  first=WORDS  go
+///   yes, no (to the question about the folder)  leave  desk (prints what there is)
+extension Desk {
+  func step(_ name: String, _ v: String) async -> Bool {
+    let p = v.split(separator: "/").map(String.init), m = machines.first { $0.id == p.first }, c = p.count > 1 ? m?.crews.first { $0.session == p[1] } : nil
+    switch name {
+    case "unfold": if v == "all" { unfold(true) } else if let id = c?.id ?? m?.id { if let m, !isOpen(m.id) { fold(m.id) }; if !isOpen(id) { fold(id) } } else { print("STAGE no computer \(v)") }
+    case "new": start(m, c)
+    case "computer": opener?.pick(machine: v)
+    case "crew": if let t = opener?.at?.crews.first(where: { $0.session == v }) { opener?.pick(crew: t.id) } else { print("STAGE no team \(v)") }
+    case "oracle":
+      for _ in 0..<60 where opener?.to.map({ opener?.folders[$0.account] == nil }) ?? false { try? await Task.sleep(for: .milliseconds(100)) }
+      opener?.search = v
+      if let f = opener?.found.first { opener?.folder = f } else { print("STAGE no oracle \(v)") }
+    case "first": opener?.words = v
+    case "go":
+      if opener?.canOpen != true { print("STAGE cannot open") }
+      opener?.open()
+      for _ in 0..<600 where opener?.isBusy == true { try? await Task.sleep(for: .milliseconds(100)) }
+    case "yes", "no":
+      guard case .trust(let r)? = opener?.step else { print("STAGE nothing asks"); return true }
+      if name == "yes" { opener?.trust(r) } else { opener?.drop(r) }
+      for _ in 0..<600 where opener?.isBusy == true { try? await Task.sleep(for: .milliseconds(100)) }
+    case "leave": opener?.leave()
+    case "desk":
+      let all = machines
+      print("DESK \(all.flatMap(\.sessions).count) sessions on \(all.count) computers, " + Mood.allCases.map { m in "\(m) \(all.flatMap(\.sessions).count(m))" }.joined(separator: " ") + (opener.map { " STEP \($0.step)".prefix(300) } ?? "") + (fresh.map { " FRESH \($0)" } ?? ""))
+      for m in all {
+        print("  \(m.id)\(m.isHere ? " (here)" : "") \(m.isLost ? "lost: \(m.troubles.first?.why ?? "")" : m.isAsking ? "asking" : "\(m.sessions.count)")\(isOpen(m.id) ? " open" : "")")
+        for c in m.crews { print("    \(c.session) \(c.user) \(c.sessions.count)\(isOpen(c.id) ? " open" : ""): " + c.sessions.map { "\(names[$0.id] ?? "?")/\(Mood($0))" }.joined(separator: " ")) }
+      }
+    default: return false
+    }
+    return true
+  }
+}

@@ -212,6 +212,13 @@ public final class FarReach: Reaching, @unchecked Sendable {
     try await line.post("/one/allow", DoorVerdict(id: id, allow: allow, always: always, reason: reason), wait: 20)
     lock.withLock { asks.removeAll { $0.id == id } }
   }
+  public func folders(of a: Account) async throws -> [Folder] {
+    do { return try await line.get("/one/folders?account=\(line.esc(a.target))", wait: 30) } catch let e as PurrError where e.status == 404 && e.message == "not here" { throw PurrError(status: 0, message: PurrError.oldMac) }
+  }
+  public func open(_ f: Folder, in session: String, of a: Account) async throws -> NewPane { try JSONDecoder().decode(NewPane.self, from: await line.post("/one/open", DoorOpen(account: a.target, session: session, folder: f.path), wait: 110)) }
+  public func settle(_ r: NewPane) async throws -> Opened { try JSONDecoder().decode(Opened.self, from: await line.post("/one/settle", r, wait: 90)) }
+  public func trust(_ r: NewPane) async throws { try await line.post("/one/trust", r) }
+  public func discard(_ r: NewPane) async throws { try await line.post("/one/discard", r) }
   public func interrupt(_ s: String) async throws { try await line.post("/one/esc", DoorWords(id: s), wait: 20) }
   public func wake(_ s: String) async throws { try await line.post("/one/wake", DoorWords(id: s), wait: 60) }
   public func sleep(_ s: String) async throws { try await line.post("/one/sleep", DoorWords(id: s), wait: 60) }

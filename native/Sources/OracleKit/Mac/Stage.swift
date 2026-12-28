@@ -10,6 +10,7 @@ import SwiftUI
 ///   sheet=group|job|rename|look|none  palette  search=TEXT  team=ID  find=TEXT  steps  fold=SECTION  quote  attach
 ///   offline  up=POINTS  bottom  escape  look=dark|light  lang=th|en  text=small|normal|large  size=WxH
 ///   click=X,Y (from the window's top left)  dclick=X,Y  rclick=X,Y  wheel=X,Y,DY (up is +)  key=cmd+k  type=TEXT  press=LABEL (a control by its name)
+///   url=ADDRESS (as macOS hands one to the app)
 ///   mark=WORD (as a Japanese keyboard holds it before it is chosen)  field (what the text field shows)
 ///   hover=ID (the pointer over a Hover with that id: a chat, a message)
 ///   tree=FILE (every control: role, name, place, size)  shot=FILE.png
@@ -39,6 +40,8 @@ import SwiftUI
       case "type": (w.firstResponder as? NSTextView)?.insertText(v, replacementRange: NSRange(location: NSNotFound, length: 0))
       case "mark": (w.firstResponder as? NSTextView)?.setMarkedText(v, selectedRange: NSRange(location: (v as NSString).length, length: 0), replacementRange: NSRange(location: NSNotFound, length: 0))
       case "field": print("FIELD \"\((w.firstResponder as? NSTextView)?.string ?? "-")\" draft \"\(boot.nav.conversation?.draft ?? "-")\" files \((boot.nav.conversation?.files ?? []).map { "\($0.name) \($0.mediaType)\($0.path.isEmpty ? " on its way" : "")" }) \(boot.nav.conversation?.problem.map { "problem \"\(Say.problem($0))\"" } ?? "")")
+      // as macOS hands an address to the app: url=oracle-one://chat/ID
+      case "url": if let u = URL(string: v) { NSApp.delegate?.application?(NSApp, open: [u]) }
       case "press": let ok = press(v); print(ok ? "PRESSED \(v)" : "NOT FOUND \(v)")
       case "tree": let t = tree(w); if v.isEmpty { print(t) } else { try? t.write(toFile: v, atomically: true, encoding: .utf8) }
       case "shot": try? await Task.sleep(for: .seconds(0.45)); shoot(v)

@@ -7,27 +7,35 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		08D85699B0CB8053D65C8EC4 /* NewSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7D3CAA8E3B700150D280DC03 /* NewSession.swift */; };
 		0F4D995AD47D50EE089115A2 /* WorkFold.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA297C99008079A84EF54F30 /* WorkFold.swift */; };
 		20368063290C4B8A653365F5 /* MessageParts.swift in Sources */ = {isa = PBXBuildFile; fileRef = 96A99190049B93851C186ADA /* MessageParts.swift */; };
 		260F35258D13C7E176553ECE /* Controls.swift in Sources */ = {isa = PBXBuildFile; fileRef = 324FDAB3F832F3CCA515FCC7 /* Controls.swift */; };
 		40C18330B5AE060F9C3228E0 /* Theme.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7D5FDE4A578D564DAE6DD429 /* Theme.swift */; };
 		40C3D602A426D132CA44BCBB /* One.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 274933C64560D5912669F09F /* One.xcassets */; };
+		415667EAFEB3F97868A907D1 /* Desk.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7F3DA1BCF4861E92F4E28BBF /* Desk.swift */; };
 		441E91B8ABE701AD94E74D41 /* MessageRow.swift in Sources */ = {isa = PBXBuildFile; fileRef = C665CEC36FA21747DF7746A2 /* MessageRow.swift */; };
 		5D66AC28CEDA810391F891BA /* OracleKit in Frameworks */ = {isa = PBXBuildFile; productRef = D5CB26483BD3F347961BA1F2 /* OracleKit */; };
 		6243424544402E1CB81D47F4 /* Paper.swift in Sources */ = {isa = PBXBuildFile; fileRef = F34C49DF940F27DB2BA8C1C3 /* Paper.swift */; };
+		62A45C335B02DE865869BE68 /* Opener.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2A1A8E3AAFA129EB3E463D9E /* Opener.swift */; };
 		66F556CD7EC6B08217343F7B /* Souls.swift in Sources */ = {isa = PBXBuildFile; fileRef = 84378AB58A2D73349345639E /* Souls.swift */; };
+		699B63CB0952B40452EF5DC6 /* Steps.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1EA5E41ABEE5E04B48D1EC5C /* Steps.swift */; };
 		6CE92E66D5595C421CAA89A1 /* StateFace.swift in Sources */ = {isa = PBXBuildFile; fileRef = DD9B978BACB8AB41117C1BB5 /* StateFace.swift */; };
 		77EDCDA2AF4ED9DA06989B38 /* OracleKit in Frameworks */ = {isa = PBXBuildFile; productRef = F60CB96F3832651D6FE47F5F /* OracleKit */; };
 		780C9ED6D48A4778C7C50FF6 /* Open.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 10A4330254FAD5FC41665F78 /* Open.xcassets */; };
 		80C9ECA87E77540B5D395C0D /* AskMenu.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9326CCACDF7A05EB11E4A73A /* AskMenu.swift */; };
 		9B2EFF994C5FA3A1D99ED437 /* LiveRow.swift in Sources */ = {isa = PBXBuildFile; fileRef = 50B3ADD7083F7DD44BDA8C16 /* LiveRow.swift */; };
 		A3AD47D86E69EA4F58DBCDAE /* AskCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = CD8647FAF5E63E0CA4A99F52 /* AskCard.swift */; };
+		AAA2E83EEAFFAF979CB1B19C /* Desk.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 53828B1CF154C1017F43CAA1 /* Desk.xcassets */; };
+		AAC8E87A41A67D9CF68052FE /* Overview.swift in Sources */ = {isa = PBXBuildFile; fileRef = 82D07C64C521F7C6143FE559 /* Overview.swift */; };
 		AC183365B2A6C679AF855BA9 /* SendTo.swift in Sources */ = {isa = PBXBuildFile; fileRef = 132739BB274797CCB5062986 /* SendTo.swift */; };
+		AFFA4908A8A76A686272ADEB /* Theme.swift in Sources */ = {isa = PBXBuildFile; fileRef = D4E63B7ADD5C0C9E4DA94E83 /* Theme.swift */; };
 		C39B4D43E831A7EA847D3B35 /* Maus.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = CCA237CD81FE8672C2B4DCF6 /* Maus.xcassets */; };
 		C5525B91D6F17BD0B8A6A2E5 /* ComposerParts.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A2BF44923436CD4604D6FF4 /* ComposerParts.swift */; };
 		C61EDF25BC0E244F7FE38268 /* OracleCore in Frameworks */ = {isa = PBXBuildFile; productRef = 9435E823D4405B3C7F6F6E06 /* OracleCore */; };
 		CC35C56A515FAD377755C96F /* OracleKit in Frameworks */ = {isa = PBXBuildFile; productRef = 1E5F88DEB7AE25733B6093F2 /* OracleKit */; };
 		CF3D9AAB10A1E12FFF9168E9 /* Grok.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 9627778B86B120D7C2DAABDB /* Grok.xcassets */; };
+		D7A57C94B3A8AFA4DA053B54 /* OracleKit in Frameworks */ = {isa = PBXBuildFile; productRef = 5EFCA88D21F0000EB43139E9 /* OracleKit */; };
 		D978021C53CC1BA0E0862F42 /* FailureCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = AD4959E3ED232AD33B686860 /* FailureCard.swift */; };
 		DC012EB3736AAF47763BBDEB /* OracleCore in Frameworks */ = {isa = PBXBuildFile; productRef = 7AD4B852E734982716D2BB4A /* OracleCore */; };
 		DFBFBAB90AC7A5BCF7011C55 /* FindBar.swift in Sources */ = {isa = PBXBuildFile; fileRef = D746550F1642094FC59C4382 /* FindBar.swift */; };
@@ -36,6 +44,7 @@
 		E2A3FCA44B1A5C9934D58027 /* Spots.swift in Sources */ = {isa = PBXBuildFile; fileRef = DA4786BD9A45C42014887B86 /* Spots.swift */; };
 		F3C92F2BADC27518BC5CF774 /* OracleCore in Frameworks */ = {isa = PBXBuildFile; productRef = AD33DA56B19B7CFA14647089 /* OracleCore */; };
 		F4E7591CB84E5A355D6FE69C /* OracleCore in Frameworks */ = {isa = PBXBuildFile; productRef = CDD0DDDA543ADA206A89F2E1 /* OracleCore */; };
+		F60B889C656200081650D8C2 /* OracleCore in Frameworks */ = {isa = PBXBuildFile; productRef = 198D2C8AEBA73EA4D37F654A /* OracleCore */; };
 		F7A60A08132FC7AE1D77574D /* OracleKit in Frameworks */ = {isa = PBXBuildFile; productRef = BBC767815091B317B0F6522A /* OracleKit */; };
 /* End PBXBuildFile section */
 
@@ -55,15 +64,21 @@
 		10A4330254FAD5FC41665F78 /* Open.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Open.xcassets; sourceTree = "<group>"; };
 		123BAF9831D49096B48EB6E8 /* OracleOne.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = OracleOne.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		132739BB274797CCB5062986 /* SendTo.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SendTo.swift; sourceTree = "<group>"; };
+		1EA5E41ABEE5E04B48D1EC5C /* Steps.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Steps.swift; sourceTree = "<group>"; };
 		274933C64560D5912669F09F /* One.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = One.xcassets; sourceTree = "<group>"; };
+		2A1A8E3AAFA129EB3E463D9E /* Opener.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Opener.swift; sourceTree = "<group>"; };
 		324FDAB3F832F3CCA515FCC7 /* Controls.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Controls.swift; sourceTree = "<group>"; };
 		385BFD4D9C4BEBE7C7E8616D /* Walk.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = Walk.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		457128BA1956FD15F0966CEF /* OracleGrok.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = OracleGrok.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		50B3ADD7083F7DD44BDA8C16 /* LiveRow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LiveRow.swift; sourceTree = "<group>"; };
 		520D8CBE1F48345BC3212DC0 /* ListParts.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ListParts.swift; sourceTree = "<group>"; };
+		53828B1CF154C1017F43CAA1 /* Desk.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Desk.xcassets; sourceTree = "<group>"; };
 		5A2BF44923436CD4604D6FF4 /* ComposerParts.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ComposerParts.swift; sourceTree = "<group>"; };
 		5E1871F30CFF1B0312482C41 /* OracleMaus.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = OracleMaus.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		7D3CAA8E3B700150D280DC03 /* NewSession.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NewSession.swift; sourceTree = "<group>"; };
 		7D5FDE4A578D564DAE6DD429 /* Theme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Theme.swift; sourceTree = "<group>"; };
+		7F3DA1BCF4861E92F4E28BBF /* Desk.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Desk.swift; sourceTree = "<group>"; };
+		82D07C64C521F7C6143FE559 /* Overview.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Overview.swift; sourceTree = "<group>"; };
 		84378AB58A2D73349345639E /* Souls.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Souls.swift; sourceTree = "<group>"; };
 		9326CCACDF7A05EB11E4A73A /* AskMenu.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AskMenu.swift; sourceTree = "<group>"; };
 		9627778B86B120D7C2DAABDB /* Grok.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Grok.xcassets; sourceTree = "<group>"; };
@@ -74,9 +89,11 @@
 		C665CEC36FA21747DF7746A2 /* MessageRow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MessageRow.swift; sourceTree = "<group>"; };
 		CCA237CD81FE8672C2B4DCF6 /* Maus.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Maus.xcassets; sourceTree = "<group>"; };
 		CD8647FAF5E63E0CA4A99F52 /* AskCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AskCard.swift; sourceTree = "<group>"; };
+		D4E63B7ADD5C0C9E4DA94E83 /* Theme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Theme.swift; sourceTree = "<group>"; };
 		D746550F1642094FC59C4382 /* FindBar.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FindBar.swift; sourceTree = "<group>"; };
 		DA4786BD9A45C42014887B86 /* Spots.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Spots.swift; sourceTree = "<group>"; };
 		DD9B978BACB8AB41117C1BB5 /* StateFace.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StateFace.swift; sourceTree = "<group>"; };
+		E2B094696F94AD3F4D98DAB5 /* OracleDesk.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = OracleDesk.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		F34C49DF940F27DB2BA8C1C3 /* Paper.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Paper.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
@@ -117,6 +134,15 @@
 			path = Shared;
 			sourceTree = "<group>";
 		};
+		D13A9BBEF5D4532AEFD37E66 /* Desk */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			explicitFileTypes = {
+			};
+			explicitFolders = (
+			);
+			path = Desk;
+			sourceTree = "<group>";
+		};
 		DABFC2744577542D65B9C008 /* Walk */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
 			explicitFileTypes = {
@@ -144,6 +170,15 @@
 			files = (
 				C61EDF25BC0E244F7FE38268 /* OracleCore in Frameworks */,
 				5D66AC28CEDA810391F891BA /* OracleKit in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		57B29F9B15ADEB65518434F9 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				F60B889C656200081650D8C2 /* OracleCore in Frameworks */,
+				D7A57C94B3A8AFA4DA053B54 /* OracleKit in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -180,6 +215,7 @@
 		0EB4055821EDBEDA31669291 /* Icons */ = {
 			isa = PBXGroup;
 			children = (
+				53828B1CF154C1017F43CAA1 /* Desk.xcassets */,
 				9627778B86B120D7C2DAABDB /* Grok.xcassets */,
 				CCA237CD81FE8672C2B4DCF6 /* Maus.xcassets */,
 				274933C64560D5912669F09F /* One.xcassets */,
@@ -188,11 +224,24 @@
 			path = Icons;
 			sourceTree = "<group>";
 		};
+		1AC70CEAA350BF744AB75781 /* From the Mac */ = {
+			isa = PBXGroup;
+			children = (
+				132739BB274797CCB5062986 /* SendTo.swift */,
+				84378AB58A2D73349345639E /* Souls.swift */,
+				DA4786BD9A45C42014887B86 /* Spots.swift */,
+			);
+			name = "From the Mac";
+			path = ../Sources/OracleOne;
+			sourceTree = "<group>";
+		};
 		4F8D241560385907577B3801 = {
 			isa = PBXGroup;
 			children = (
+				D13A9BBEF5D4532AEFD37E66 /* Desk */,
 				C6A2917AC8BDF073D44D595B /* From Maus */,
 				A769A4BF2654812143FD7FEB /* From the Mac */,
+				1AC70CEAA350BF744AB75781 /* From the Mac */,
 				E94AA9633602D3A7065A8558 /* Grok */,
 				0EB4055821EDBEDA31669291 /* Icons */,
 				89BB98F5F186C36AF6FC45AC /* Maus */,
@@ -208,17 +257,21 @@
 		A769A4BF2654812143FD7FEB /* From the Mac */ = {
 			isa = PBXGroup;
 			children = (
-				132739BB274797CCB5062986 /* SendTo.swift */,
-				84378AB58A2D73349345639E /* Souls.swift */,
-				DA4786BD9A45C42014887B86 /* Spots.swift */,
+				7F3DA1BCF4861E92F4E28BBF /* Desk.swift */,
+				7D3CAA8E3B700150D280DC03 /* NewSession.swift */,
+				2A1A8E3AAFA129EB3E463D9E /* Opener.swift */,
+				82D07C64C521F7C6143FE559 /* Overview.swift */,
+				1EA5E41ABEE5E04B48D1EC5C /* Steps.swift */,
+				D4E63B7ADD5C0C9E4DA94E83 /* Theme.swift */,
 			);
 			name = "From the Mac";
-			path = ../Sources/OracleOne;
+			path = ../Sources/OracleDesk;
 			sourceTree = "<group>";
 		};
 		AD2809CCCE00927592AA0091 /* Products */ = {
 			isa = PBXGroup;
 			children = (
+				E2B094696F94AD3F4D98DAB5 /* OracleDesk.app */,
 				457128BA1956FD15F0966CEF /* OracleGrok.app */,
 				5E1871F30CFF1B0312482C41 /* OracleMaus.app */,
 				123BAF9831D49096B48EB6E8 /* OracleOne.app */,
@@ -285,6 +338,31 @@
 			);
 			productName = OracleOpen;
 			productReference = B5F85DA8756BBA350C233CD4 /* OracleOpen.app */;
+			productType = "com.apple.product-type.application";
+		};
+		12CCAEC5C02FA4333A82B9AE /* OracleDesk */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 3623A02D9F8394253342A842 /* Build configuration list for PBXNativeTarget "OracleDesk" */;
+			buildPhases = (
+				0DAC5E80CF2AB4FDD0CAD7FD /* Sources */,
+				9910AA91CCD7381EE89F7091 /* Resources */,
+				57B29F9B15ADEB65518434F9 /* Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				D13A9BBEF5D4532AEFD37E66 /* Desk */,
+				D0A675A2D08D35DE06756555 /* Shared */,
+			);
+			name = OracleDesk;
+			packageProductDependencies = (
+				198D2C8AEBA73EA4D37F654A /* OracleCore */,
+				5EFCA88D21F0000EB43139E9 /* OracleKit */,
+			);
+			productName = OracleDesk;
+			productReference = E2B094696F94AD3F4D98DAB5 /* OracleDesk.app */;
 			productType = "com.apple.product-type.application";
 		};
 		25F4486B787916F0AC0A17F3 /* OracleMaus */ = {
@@ -397,6 +475,10 @@
 						DevelopmentTeam = "";
 						ProvisioningStyle = Automatic;
 					};
+					12CCAEC5C02FA4333A82B9AE = {
+						DevelopmentTeam = "";
+						ProvisioningStyle = Automatic;
+					};
 					25F4486B787916F0AC0A17F3 = {
 						DevelopmentTeam = "";
 						ProvisioningStyle = Automatic;
@@ -433,6 +515,7 @@
 			projectDirPath = "";
 			projectRoot = "";
 			targets = (
+				12CCAEC5C02FA4333A82B9AE /* OracleDesk */,
 				630F426BE2C2BD4BBC5C518A /* OracleGrok */,
 				25F4486B787916F0AC0A17F3 /* OracleMaus */,
 				B81D0C3766C192728D896634 /* OracleOne */,
@@ -455,6 +538,14 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		9910AA91CCD7381EE89F7091 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				AAA2E83EEAFFAF979CB1B19C /* Desk.xcassets in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -485,6 +576,19 @@
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
+		0DAC5E80CF2AB4FDD0CAD7FD /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				415667EAFEB3F97868A907D1 /* Desk.swift in Sources */,
+				08D85699B0CB8053D65C8EC4 /* NewSession.swift in Sources */,
+				62A45C335B02DE865869BE68 /* Opener.swift in Sources */,
+				AAC8E87A41A67D9CF68052FE /* Overview.swift in Sources */,
+				699B63CB0952B40452EF5DC6 /* Steps.swift in Sources */,
+				AFFA4908A8A76A686272ADEB /* Theme.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		29899E3AD29D30444BFDB967 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -578,6 +682,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
+				OC_SCHEME = "oracle-one";
 				PRODUCT_BUNDLE_IDENTIFIER = com.buildwithoracle.ocnext.one;
 				PRODUCT_NAME = OracleOne;
 				SDKROOT = iphoneos;
@@ -597,6 +702,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
+				OC_SCHEME = "oracle-open";
 				PRODUCT_BUNDLE_IDENTIFIER = com.buildwithoracle.ocnext.open;
 				PRODUCT_NAME = OracleOpen;
 				SDKROOT = iphoneos;
@@ -616,6 +722,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
+				OC_SCHEME = "oracle-one";
 				PRODUCT_BUNDLE_IDENTIFIER = com.buildwithoracle.ocnext.one;
 				PRODUCT_NAME = OracleOne;
 				SDKROOT = iphoneos;
@@ -706,6 +813,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
+				OC_SCHEME = "oracle-open";
 				PRODUCT_BUNDLE_IDENTIFIER = com.buildwithoracle.ocnext.open;
 				PRODUCT_NAME = OracleOpen;
 				SDKROOT = iphoneos;
@@ -725,6 +833,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
+				OC_SCHEME = "oracle-grok";
 				PRODUCT_BUNDLE_IDENTIFIER = com.buildwithoracle.ocnext.grok;
 				PRODUCT_NAME = OracleGrok;
 				SDKROOT = iphoneos;
@@ -825,6 +934,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
+				OC_SCHEME = "oracle-maus";
 				PRODUCT_BUNDLE_IDENTIFIER = com.buildwithoracle.ocnext.maus;
 				PRODUCT_NAME = OracleMaus;
 				SDKROOT = iphoneos;
@@ -844,6 +954,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
+				OC_SCHEME = "oracle-maus";
 				PRODUCT_BUNDLE_IDENTIFIER = com.buildwithoracle.ocnext.maus;
 				PRODUCT_NAME = OracleMaus;
 				SDKROOT = iphoneos;
@@ -863,8 +974,49 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
+				OC_SCHEME = "oracle-grok";
 				PRODUCT_BUNDLE_IDENTIFIER = com.buildwithoracle.ocnext.grok;
 				PRODUCT_NAME = OracleGrok;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		F33C819FFF59A67E12E15C45 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = "Oracle Desk";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				OC_SCHEME = "oracle-desk";
+				PRODUCT_BUNDLE_IDENTIFIER = com.buildwithoracle.ocnext.desk;
+				PRODUCT_NAME = OracleDesk;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		FA4362D6E0A071DE9BCAF9DF /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = "Oracle Desk";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				OC_SCHEME = "oracle-desk";
+				PRODUCT_BUNDLE_IDENTIFIER = com.buildwithoracle.ocnext.desk;
+				PRODUCT_NAME = OracleDesk;
 				SDKROOT = iphoneos;
 				TARGETED_DEVICE_FAMILY = "1,2";
 			};
@@ -873,6 +1025,15 @@
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
+		3623A02D9F8394253342A842 /* Build configuration list for PBXNativeTarget "OracleDesk" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				F33C819FFF59A67E12E15C45 /* Debug */,
+				FA4362D6E0A071DE9BCAF9DF /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
 		57D3B0F8B2FA395CF27405CB /* Build configuration list for PBXNativeTarget "OracleOne" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
@@ -937,7 +1098,15 @@
 /* End XCLocalSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
+		198D2C8AEBA73EA4D37F654A /* OracleCore */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = OracleCore;
+		};
 		1E5F88DEB7AE25733B6093F2 /* OracleKit */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = OracleKit;
+		};
+		5EFCA88D21F0000EB43139E9 /* OracleKit */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = OracleKit;
 		};

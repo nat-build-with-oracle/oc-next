@@ -43,7 +43,8 @@ public final class DemoShell: Shell, @unchecked Sendable {
   private func T(_ th: String, _ en: String) -> String { DemoData.T(th, en) }
   private static func sid(_ n: Int) -> String { String(format: "00000000-0000-4000-8000-%012d", n) }
 
-  public init(english: Bool) {
+  /// crowd: as many sessions as somebody has who needs Oracle Desk
+  public init(english: Bool, crowd: Bool = false) {
     DemoData.english = english
     let r = "/home/kim/Code/github.com/demo-co"
     // account, herdr session, pane, title, status, folder, minutes ago, what was said (me / oracle, in turn)
@@ -76,6 +77,52 @@ public final class DemoShell: Shell, @unchecked Sendable {
     add(8, "", "home", "w6:p1", T("ปลอกคอของแมว", "The cat's collar"), "working", "\(r)/petkeeper-oracle", 1, [T("เช็กปลอกคอหน่อย", "Check the collar"), ""], tool: ("Read", "/home/kim/collar.log"))
     // the same conversation, open a second time
     agents.append(Agent(sid: Self.sid(7), at: "kim@attic.example", session: "studio", pane: "w5:p2", name: nil, title: T("แบบโปสเตอร์", "Poster drafts"), status: "idle", cwd: "\(r)/pigment-oracle"))
+    if crowd { self.crowd(r) }
+  }
+  private static let others = ["kettle", "lantern", "harbor", "ledger", "orchard", "compass", "beacon", "almanac", "mosaic", "tide", "ember", "atlas"]
+  private func crowd(_ r: String) {
+    let does = [(T("ตรวจบิลเดือนนี้", "Checking this month's bills"), "done"), (T("แผนที่เส้นทางเดินป่า", "Map of the forest path"), "idle"), (T("แปลคู่มือเตาอบ", "Translating the oven's manual"), "working"), (T("จัดรูปงานวันเกิด", "Sorting the birthday photos"), "done"), (T("ราคาไม้ของสัปดาห์", "Timber prices of the week"), "done"), (T("ตารางรดน้ำสวน", "Watering plan for the garden"), "idle")]
+    var n = 20
+    for (at, session, many) in [("", "home", 3), ("", "workshop", 7), ("kim@attic.example", "river", 5), ("kim@attic.example", "library", 11), ("ada@garden.example", "home", 2), ("ada@garden.example", "studio", 1)] {
+      for _ in 0..<many {
+        let d = does[n % does.count]
+        agents.append(Agent(sid: Self.sid(n), at: at, session: session, pane: "w\(n):p1", name: nil, title: d.0, status: d.1, cwd: "\(r)/\(Self.others[n % Self.others.count])-oracle"))
+        talks[Self.sid(n)] = [Self.line("assistant", "\(n)-0", d.0, Date.now.addingTimeInterval(-600 * Double(n)))]
+        n += 1
+      }
+    }
+  }
+
+  // ── a new session ──
+  /// one that was opened here: its pane, and whether Claude Code still asks about its folder
+  private struct Room { var at: String; var session: String; var pane: String; var name: String; var cwd: String; var asks: Bool }
+  private var rooms: [Room] = []
+  /// herdr sessions with nobody in them
+  private static let empty = ["ada@garden.example": ["spare"]]
+  private func folders() -> String {
+    let r = "/home/kim/Code/github.com/demo-co", now = Date.now.timeIntervalSince1970
+    let used = ["solis", "river", "homekeeper", "petkeeper", "pigment"].enumerated().map { "\(Int(now) - 3600 * ($0 + 1))\t\(r)/\($1)-oracle" }
+    return (used + (Self.others + ["night-watch"]).map { "0\t\(r)/\($0)-oracle" } + ["0\t\(r)/recipes", "0\t\(r)/weather-station"]).joined(separator: "\n") + "\n"
+  }
+  /// the scripts of Starting.swift. nil: it is none of them
+  private func start(_ script: String, _ at: String) throws -> Data? {
+    if script == Scripts.folders { return Data(folders().utf8) }
+    if script.contains("workspace create"), let d = script.firstMatch(of: /D=\$\(printf %s '([A-Za-z0-9+\/=]*)'/), let n = script.firstMatch(of: /N='([^']*)'/), let s = script.firstMatch(of: /--session (\S+) "\$@"/) {
+      let cwd = String(decoding: Data(base64Encoded: String(d.1)) ?? Data(), as: UTF8.self), pane = "w\(90 + rooms.count):p1"
+      guard folders().contains(cwd + "\n") else { throw PurrError(status: 6, message: "there is no such folder") }
+      let r = Room(at: at, session: String(s.1), pane: pane, name: String(n.1), cwd: cwd, asks: cwd.contains("night-watch"))
+      rooms.append(r)
+      if !r.asks { move(r) }
+      return Data("@@PANE \(pane.split(separator: ":")[0]) \(pane) \(n.1)\n".utf8)
+    }
+    guard let i = rooms.firstIndex(where: { $0.at == at && script.contains("--session \($0.session) ") && script.contains(" \($0.pane) ") }), !script.contains("agent prompt"), !script.contains("agent get \(rooms[i].pane) </dev/null | grep") else { return nil }
+    if script.contains("workspace close") { rooms.remove(at: i); return Data() }
+    if script.contains("send-keys") { rooms[i].asks = false; move(rooms[i]); return Data() }
+    return Data((rooms[i].asks ? "\(String(repeating: "─", count: 60))\n Trust this folder?\n \(rooms[i].cwd)\n\n ❯ No, exit\n   Yes, I trust this folder\n\n enter to confirm · esc to cancel\n" : "❯ \n").utf8)
+  }
+  /// Claude Code runs in it now
+  private func move(_ r: Room) {
+    agents.append(Agent(sid: Self.sid(200 + agents.count), at: r.at, session: r.session, pane: r.pane, name: r.name, title: r.name, status: "idle", cwd: r.cwd))
   }
   public static let places: Places = { var p = Places(); p.accounts = ["kim@attic.example", "ada@garden.example", "kim@barn.example"]; p.asksHerdr = false; return p }()
 
@@ -108,8 +155,10 @@ public final class DemoShell: Shell, @unchecked Sendable {
     if script == Scripts.machines { return Data("[]".utf8) }
     try? await Task.sleep(for: .milliseconds(account.isHere ? 5 : 40))
     if account.target.contains("barn") { throw PurrError(status: 503, message: "ssh: connect to host barn port 22: Operation timed out") }
+    if script.contains("workspace create") { try? await Task.sleep(for: .seconds(1)) }
     return try lock.withLock {
       if script == Scripts.look { return Data(look(account).utf8) }
+      if let d = try start(script, account.target) { return d }
       // the last line of every other script names what it is about
       if let m = script.firstMatch(of: /' ([0-9a-f-]{36}) (\S+) \d+ \d\n$/) {
         let all = talks[String(m.1)] ?? [], tag = "\(all.joined().utf8.count)-\(all.count)"
@@ -191,6 +240,7 @@ public final class DemoShell: Shell, @unchecked Sendable {
     for (s, all) in Dictionary(grouping: agents.filter { $0.at == a.target }, by: \.session).sorted(by: { $0.key < $1.key }) {
       out += ["@@IN \(s)", Self.text(["result": ["agents": all.map { ["pane_id": $0.pane, "agent": "claude", "agent_status": $0.status, "cwd": $0.cwd, "terminal_title_stripped": $0.title, "agent_session": ["kind": "id", "value": $0.sid]] as [String: Any] }]])]
     }
+    out += (Self.empty[a.target] ?? []).flatMap { ["@@IN \($0)", #"{"result":{"agents":[]}}"#] }
     out.append("@@FILES")
     let when = ISO8601DateFormatter()
     when.formatOptions = [.withInternetDateTime, .withFractionalSeconds]

@@ -90,5 +90,7 @@ public struct AccountState: Codable, Identifiable, Equatable, Sendable {
   public var host: String
   public var answer: Answer
   public var bodies: Int
+  /// the herdr sessions that run there, also those without anybody in them
+  public var sessions: [String]?
   public var id: String { account.id }
 }

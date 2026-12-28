@@ -5,7 +5,9 @@
   <key>CalVer</key><string>$(CALVER)</string>
   <key>CFBundleDevelopmentRegion</key><string>th</string>
   <key>CFBundleLocalizations</key><array><string>th</string><string>en</string></array>
+  <key>CFBundleURLTypes</key><array><dict><key>CFBundleURLName</key><string>$(PRODUCT_BUNDLE_IDENTIFIER)</string><key>CFBundleURLSchemes</key><array><string>$(OC_SCHEME)</string></array></dict></array>
   <key>ITSAppUsesNonExemptEncryption</key><false/>
+  <key>LSApplicationQueriesSchemes</key><array><string>oracle-one</string></array>
   <key>LSApplicationCategoryType</key><string>public.app-category.productivity</string>
   <key>NSAppTransportSecurity</key><dict><key>NSAllowsLocalNetworking</key><true/></dict>
   <key>NSCameraUsageDescription</key><string>Scan the pairing code on your computer, and take photos for a chat.</string>
