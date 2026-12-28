@@ -20,8 +20,8 @@ Oracle One, and a button there leads back.
 - **A session** is a box: the oracle's face, its name, and what it is about. A ring turns around the face of one that works. Only one that waits says so in words.
 - At first every computer shows its teams, and a folded team shows a few faces of those who are in it. A click opens or closes a computer or a team, and the
   switch beside the numbers does it for all: *computers*, *teams*, *sessions* (⌘1 to ⌘3). The app remembers both.
-- **By work** (⌘4, or `desk level works`): one row for each owner of repositories, across all computers, with the computers and the accounts it runs on. A click unfolds it, and each name says
-  where it is. A worktree goes with its repository, and a guest in another work's team with its own work. What has no repository stands last. Only sessions that are open now, in accounts the
+- **By work** (⌘4, or `desk level works`): one row for each owner of repositories, across all computers, with the computers and the accounts it runs on. A click unfolds it: everybody on it, apart by
+  computer and account. A worktree goes with its repository, and a guest in another work's team with its own work. What has no repository stands last. Only sessions that are open now, in accounts the
   app reaches, are known.
 - Rows do not move under the pointer. One that does not answer stands last, with the reason in plain words.
 - **A computer that falls silent is not gone.** It may only be busy: for ten minutes it is shown as it was, dimmed, with how long it has been silent. Nobody there counts as working in

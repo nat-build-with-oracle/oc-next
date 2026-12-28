@@ -235,9 +235,22 @@ private struct WorkRow: View {
           .frame(height: Hand.machine).background(RoundedRectangle(cornerRadius: 14).fill(T.ink(over && !open ? 0.03 : 0)).padding(.vertical, 6))
       }
       if open {
-        let names = desk.names
-        Tiles(least: Lane.tile, gap: 8) { ForEach(w.sessions) { Tile(desk: desk, s: $0, name: names[$0.id] ?? $0.soul, at: desk.at($0)).id($0.id) } }
-          .padding(.horizontal, narrow ? 10 : Lane.side).padding(.vertical, 10).background(T.well, in: .rect(cornerRadius: 16, style: .continuous)).padding(.bottom, 14)
+        let names = desk.names, places = w.places(desk)
+        VStack(alignment: .leading, spacing: 16) {
+          ForEach(places, id: \.at) { p in
+            VStack(alignment: .leading, spacing: 8) {
+              // (in one place only: the row above has said where)
+              if places.count > 1 {
+                HStack(spacing: 8) {
+                  Image(systemName: desk.symbol(of: p.sessions[0])).font(.system(size: 13)).foregroundStyle(T.text2).accessibilityHidden(true)
+                  Txt(p.at, .row, T.text).lineLimit(1); Txt("\(p.sessions.count)", .small, T.text2).monospacedDigit()
+                  Ticks(sessions: p.sessions, height: 10).frame(maxWidth: 160)
+                }.padding(.leading, 4).accessibilityElement(children: .ignore).accessibilityLabel("\(p.at), \(p.sessions.count) session").accessibilityAddTraits(.isHeader)
+              }
+              Tiles(least: Lane.tile, gap: 8) { ForEach(p.sessions) { Tile(desk: desk, s: $0, name: names[$0.id] ?? $0.soul).id($0.id) } }
+            }
+          }
+        }.padding(.horizontal, narrow ? 10 : Lane.side).padding(.vertical, 12).background(T.well, in: .rect(cornerRadius: 16, style: .continuous)).padding(.bottom, 14)
       }
     }.overlay(alignment: .top) { Rectangle().fill(T.line).frame(height: 1) }
   }
@@ -263,10 +276,8 @@ private struct FacesBeside: View {
 /// One session: whose it is, what it does and what it is about. A click brings it to the corner, to be read; held, it shows all its places
 private struct Tile: View {
   let desk: Desk, s: Session, name: String
-  /// where it is, when the page does not say so already
-  var at: String?
   var body: some View {
-    let mood = Mood(s), fresh = desk.fresh == s.id, looked = desk.corner.session?.id == s.id, about = [at, s.about(desk.me)].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ")
+    let mood = Mood(s), fresh = desk.fresh == s.id, looked = desk.corner.session?.id == s.id, about = s.about(desk.me)
     Hover("session:" + s.id) { over in
       Button { desk.look(s) } label: {
         HStack(spacing: 11) {
@@ -277,7 +288,7 @@ private struct Tile: View {
           VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 5) { Txt(name, .row, T.text).lineLimit(1).truncationMode(.middle); if desk.isPinned(s) { Image(systemName: "pin.fill").font(.system(size: 9)).foregroundStyle(T.text2).accessibilityLabel(L("ปักหมุดไว้", "Pinned")) } }
             // (the colour says what it does: its words stand here only where there is nothing better to tell, or where somebody has to come)
-            Txt(mood == .needs ? [at, mood.words].compactMap { $0 }.joined(separator: " · ") : about.isEmpty ? mood.words : about, .small.weight(mood == .needs ? .semibold : .regular), mood == .needs ? T.needsText : mood == .works ? T.worksText : T.text2).lineLimit(1)
+            Txt(mood == .needs || about.isEmpty ? mood.words : about, .small.weight(mood == .needs ? .semibold : .regular), mood == .needs ? T.needsText : mood == .works ? T.worksText : T.text2).lineLimit(1)
           }
           Spacer(minLength: 0)
         }.padding(.horizontal, 12).frame(maxWidth: .infinity, minHeight: Hand.tile, alignment: .leading).background(fresh ? T.picked : T.tile, in: .rect(cornerRadius: 13, style: .continuous))

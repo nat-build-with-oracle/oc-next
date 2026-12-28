@@ -76,6 +76,10 @@ struct Work: Identifiable {
   var sessions: [Session] { all.map(\.session) }
   /// the computers it is on, the one with most of it first
   var hosts: [String] { Dictionary(grouping: all, by: \.machine.id).sorted { ($1.value.count, $0.key) < ($0.value.count, $1.key) }.map(\.key) }
+  /// who is on it, apart by computer and account: "attic", "garden ada". The place with most of them first
+  @MainActor func places(_ desk: Desk) -> [(at: String, sessions: [Session])] {
+    Dictionary(grouping: sessions, by: desk.at).sorted { ($1.value.count, $0.key) < ($0.value.count, $1.key) }.map { ($0.key, $0.value) }
+  }
   var users: [String] { Set(sessions.map(\.user)).sorted() }
   @MainActor var name: String { owner.isEmpty ? L("ไม่มี repo", "No repository") : owner }
 }
