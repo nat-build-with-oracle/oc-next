@@ -19,6 +19,7 @@ struct AskMenu: View {
     let q = question.trimmingCharacters(in: .whitespacesAndNewlines), long = Asked.isLong(question: q), may = AskGate.shared.mayAllow(ask)
     VStack(alignment: .leading, spacing: 12) {
       Txt(q, .body, T.text).lineLimit(long && !(all && place == .chat) ? 7 : nil).whole()
+      AskClock(ask)
       // some questions are a whole plan: nobody agrees to one by its first lines
       if long, place == .chat { Button(all ? L("ย่อ", "Show less") : L("อ่านทั้งหมด", "Read all of it")) { readAll() }.buttonStyle(may ? Pill() : Pill(kind: .tint(tint), wide: true)).mark(.readAll) }
       if may, isSeveral, place != .chat { Button(L("ตอบในแชท", "Answer in the chat")) { nav.go(chat.id) }.buttonStyle(Pill(kind: .tint(tint), wide: true)) }

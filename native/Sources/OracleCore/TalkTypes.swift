@@ -160,6 +160,8 @@ public struct Ask: Identifiable, Equatable, Sendable {
   /// the purrbot session it waits in ("": one so new that it has no id yet), and the folder it works in
   public var session = ""
   public var cwd: String?
+  /// nobody has answered by then: Claude Code says no by itself
+  public var until: Date?
   /// the request in purrbot that takes the answer. nil: a menu on a terminal's screen
   public var request: String?
   /// it came up in a group's round: the name of the oracle that asks

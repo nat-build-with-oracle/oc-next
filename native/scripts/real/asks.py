@@ -14,6 +14,8 @@ SHOWN = {
     "ASK-MANY": ("AskUserQuestion", {"questions": [question(*FRUIT)]}),
     "ASK-TWO": ("AskUserQuestion", {"questions": [question(*COLOUR), question(*ONE_FRUIT)]}),
     "ASK-MIX": ("AskUserQuestion", {"questions": [question(*FRUIT), question(*COLOUR)]}),
+    # (Claude Code cannot tell what this one does, asks in every mode, and counts down to a no)
+    "ASK-CLOCK": ("Bash", {"command": 'F=$(echo counted); for f in ${(f)F}; do echo "=== $f" | cut -c1-230 | head -70; done; ' + "; ".join(f"echo a line that makes this command long enough to be opened first {i}" for i in range(8)), "description": "Count something"}),
     "ASK-RUN": ("Bash", {"command": "touch asked-first.txt", "description": "Make a file"}),
 }
 

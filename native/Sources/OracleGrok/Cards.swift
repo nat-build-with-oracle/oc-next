@@ -25,6 +25,7 @@ struct AskCard: View {
         CardsVerdict(ask: ask, height: wide ? 30 : 26, hasKeys: hasKeys, takesKeys: wide && hasKeys && nav.cardTakesKeys, offline: isOffline, seen: !cut, read: { whole = true }, answer: answer)
       case .menu(let question, let options):
         if !question.isEmpty { SurfaceText(text: question, role: .cardTitle, lines: Asked.isLong(question: question) ? 8 : 60, whole: $whole) }
+        AskClock(ask)
         // some questions are a whole plan: nobody agrees to one by its first lines
         CardsMenu(options: options, height: wide ? 30 : 26, hasKeys: hasKeys, offline: isOffline, isShut: !AskGate.shared.mayAllow(ask), answer: answer)
       }

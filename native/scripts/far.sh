@@ -47,6 +47,10 @@ for _ in $(seq 30); do ask "/one/menu?id=$(s 5)" > "$out/boxes"; grep -q Umbrell
 torch='{"id":"'$(s 5)'","text":"And a torch"}'; say meanwhile "$(code ask /one/say "$torch")"
 ask /one/choose "{\"id\":\"$(s 5)\",\"menu\":$(jq -c .ask "$out/boxes"),\"several\":[1,4],\"text\":\"a good\\nbook\",\"cancel\":false}" > "$out/chose"
 sleep 3; ask "/one/talk?id=$(s 5)" > "$out/packed"
+# a question that counts down: some seconds later it is still the same one
+ask /one/say "{\"id\":\"$(s 5)\",\"text\":\"Pack the old records\"}" > /dev/null
+for _ in $(seq 30); do ask "/one/menu?id=$(s 5)" > "$out/clock"; grep -q proceed "$out/clock" && break; sleep 0.5; done
+run='{"id":"'$(s 5)'","menu":'"$(jq -c .ask "$out/clock")"',"option":1,"cancel":false}'; sleep 2.2; say counts "$(code ask /one/choose "$run")"; sleep 2.5
 # a picture: its bytes come first, then the words that take it along; and it is looked at where it stands in the transcript
 sips -s format png -Z 300 ../docs/pictures/one.jpg --out "$out/look.png" > /dev/null; cp "$out/look.png" "$out/Grüße & more (1).png"
 file() { # NAME FILE: as `ask` does, with bytes for a body
@@ -78,6 +82,8 @@ check "words for a chat that asks are refused" codes '^meanwhile 409'
 check "boxes and words of one's own answer it" packed 'packed: Umbrella, a good book\.'
 check "a file gets a name of plain letters" file '"path":"[0-9]{14}-[a-z0-9]{5}-Grusse-more-1\.png"'
 check "bytes that are not the sealed ones are refused" file2 'not understood'
+check "a question that counts down tells its time apart" clock '"left":1[0-2][0-9]' 'automatically'
+check "and takes an answer that was seconds on its way" codes '^counts 200'
 check "a picture goes along with words, and the oracle sees it" looked 'I see 1 picture'
 check "only what came in here can be taken along, no path" codes '^path 504'
 check "it can be looked at where it stands in the transcript, every byte" shot '^same$'
@@ -106,6 +112,7 @@ if [ ${#devices[@]} -gt 0 ]; then
   first() {
     go "$a" talk1 "list;open=s:$(s 5);wait=1.5;draft=Is the camera on?;send;until=answered;wait=1;dump;open=s:$(s 4);wait=1;dump"
     go "$a" ask1 "open=s:$(s 6);until=ask;choose=Everything;until=here=done as you chose;dump"
+    go "$a" clock1 "open=s:$(s 4);wait=1.5;draft=Pack the old records;send;until=ask;wait=3;shot=$out/clock-card.png;choose=Yes;until=here=done as you chose;dump"
     go "$a" look1 "open=s:$(s 5);wait=1.5;file=$out/look.png;wait=1.5;draft=Look at this;send;until=here=I see 1;wait=1;dump;pictures"
     go "$a" look2 "open=s:$(s 5);wait=2;dump;pictures"
     go "$a" boxes1 "open=s:$(s 4);wait=1.5;draft=Ask me several things;send;until=ask;wait=.6;boxes=Umbrella,Map+a good book;until=here=packed;dump"
@@ -120,6 +127,7 @@ if [ ${#devices[@]} -gt 0 ]; then
   check "a message goes through the Mac into that chat, and its answer comes back" talk1 'oracle sent .*I am at this computer, in home'
   check "the same oracle in the other place heard nothing of it" talk1 'oracle sent .*Up 4 cm in one hour'
   check "a terminal's question becomes a card, and a choice answers it" ask1 'done as you chose'
+  check "one that counts down takes its answer, too" clock1 'done as you chose'
   check "a question with several answers becomes boxes, and they answer it" boxes1 'packed: Umbrella, Map, a good book\.'
   check "a picture goes from the device through the Mac into that chat" look1 'I see 1 picture\. I am at this computer'
   check "the next time the device has it out of the transcript" look2 'PICTURE image 300 x [0-9]+ from=the transcript'

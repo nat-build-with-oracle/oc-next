@@ -100,6 +100,7 @@ A pane that waits for an answer shows a menu; the card in the chat shows the sam
 | Claude Code shows | The card |
 |---|---|
 | one answer, or a command that needs a yes | the choices; a click or its number answers |
+| a question that says no by itself when nobody answers | the same, and the time that is left. The time is told apart from the question: it is another one every second, and an answer is for the question |
 | several answers, boxes to tick | the same boxes. Nothing goes out before *Send*: the boxes are ticked over there, words of one's own are written into theirs, and the screen is read once more before all of it is sent |
 | two or more questions at once | one after the other, with the names of all of them and what is answered; at the end the answers, to send or to drop |
 

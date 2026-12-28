@@ -20,6 +20,7 @@ struct AskCard: View {
         AskKeys(may: AskGate.shared.mayAllow(ask), always: Say.always(ask), read: { reads = true }, answer: answer)
       case .menu(let question, let options):
         if !question.isEmpty { Txt(question, .row, T.text).fixedSize(horizontal: false, vertical: true) }
+        AskClock(ask)
         // the question is never cut here: whoever sees the choices has all of it over them
         AskChoices(options: options, answer: answer).onAppear { AskGate.shared.finished(ask) }
       }

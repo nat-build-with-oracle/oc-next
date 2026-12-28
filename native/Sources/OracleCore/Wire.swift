@@ -151,8 +151,30 @@ public struct WireAskOption: Codable, Equatable, Sendable { public var n: Int; p
 public struct WireMenu: Codable, Equatable, Sendable {
   public var question: [String]?
   public var options: [WireAskOption]
-  /// the same question, whatever is ticked by now
-  func asks(_ m: WireMenu?) -> Bool { m.map { $0.question == question && $0.options.map(\.n) == options.map(\.n) && $0.options.map(\.label) == options.map(\.label) } ?? false }
+  /// seconds until Claude Code answers it with a no by itself (only `Reach` says so)
+  public var left: Int?
+  /// the same question, whatever is ticked by now, and wherever its lines break
+  func asks(_ m: WireMenu?) -> Bool {
+    func words(_ m: WireMenu) -> String { ((m.question ?? []) + m.options.map { "\($0.n)\($0.label)" }).joined().filter { !$0.isWhitespace } }
+    return m.map { $0.options.map(\.n) == options.map(\.n) && words($0) == words(self) } ?? false
+  }
+  /// Some questions count down to a no of their own, in a line that is another one every second: "⚠ Claude Code will automatically block this
+  /// request in 1:52, to avoid holding up an unattended session". It is no part of what is asked: with it, no answer would ever be for the
+  /// question that stands there now. So the time is told apart. Words we do not know stay, without their time.
+  /// quoted: this line is a command's or a file's, and nothing in it is taken away
+  static func clock(_ lines: [String], quoted: (Int) -> Bool = { _ in false }) -> (lines: [String], left: Int?) {
+    guard let at = lines.indices.last(where: { !quoted($0) && lines[$0].hasPrefix("⚠") }) else { return (lines, nil) }
+    let known = /⚠ ?Claude Code will automatically \w+ this \w+ in (\d+):(\d\d), to avoid holding up an unattended session\.?/
+    var out = lines
+    // on a narrow terminal it takes several lines
+    for end in at..<min(lines.count, at + 6) where !quoted(end) {
+      guard let m = lines[at...end].joined(separator: " ").wholeMatch(of: known) else { continue }
+      out.removeSubrange(at...end)
+      return (out, (Int(m.1) ?? 0) * 60 + (Int(m.2) ?? 0))
+    }
+    for i in at..<lines.count where !quoted(i) { out[i] = out[i].replacing(/\b\d+:\d\d\b/, with: "…") }
+    return (out, nil)
+  }
 }
 public struct WireAskAnswer: Codable, Sendable { public var ask: WireMenu? }
 public struct WireHealthCheck: Decodable, Sendable { public var key: String; public var level: String; public var text: String; public var vars: [String: String]? }
