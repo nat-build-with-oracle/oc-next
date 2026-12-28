@@ -6,7 +6,7 @@
 set -uo pipefail
 cd "$(dirname "$0")/.."
 exe="${EXE:-.build-one/debug/OracleDesk}"; out="$(mktemp -d)"; n=0
-go() { "$exe" --lang en --size 760x900 --limit 40 --do "wait=2;$2" > "$out/$1" 2>&1 & }
+go() { "$exe" --lang en --size "${size:-760x900}" --limit 40 --do "wait=2;$2" > "$out/$1" 2>&1 & }
 go all "desk;tree=$out/first.tree;press=library;wait=.3;tree=$out/team.tree;level=sessions;wait=.3;tree=$out/all.tree"
 go fold "press=Computers;wait=.3;desk;press=garden, 2 teams;wait=.3;tree=$out/fold.tree;press=Session;wait=.3;tree=$out/fold2.tree"
 go find "new=attic/library;wait=.6;oracle=night;desk;tree=$out/find.tree"
@@ -15,13 +15,15 @@ go no "new=attic/library;wait=.6;oracle=night;go;no;desk;leave;wait=1.2;note=aft
 go known "new=garden/spare;wait=.6;oracle=homekeeper;first=What is left from last night?;go;wait=1.4;desk"
 go same "new=attic;wait=.8;oracle=solis;computer=studio;wait=.8;desk;tree=$out/same.tree"
 go pins "pin=Homekeeper;pin=Solis;wait=.3;desk;tree=$out/pins.tree;unpin=Homekeeper;wait=.2;note=less;desk"
-go work "tree=$out/work.tree;press=At work;wait=.3;tree=$out/work2.tree"
-# somebody is looked at, and somebody is held: with the mouse, where Solis stands in At work (93,485) and where their places come out
+# where Solis stands in the line of those at work: there the mouse goes
+size=1000x900 go work "tree=$out/work.tree;press=At work;wait=.3;tree=$out/work2.tree"; wait $!
+solis="$(sed -n 's/.*Button "Solis, attic, working[^"]*" at \([0-9]*\),\([0-9]*\) size \([0-9]*\)x.*/\1 \2 \3/p' "$out/work.tree" | head -1 | awk '{ print int($1 + $3 / 2) "," $2 + 37 }')"
+# somebody is looked at, and somebody is held: with the mouse, and then where their places come out round the middle of the window
 go look "press=Solis, attic;wait=.8;talk;tree=$out/look.tree;note=again;press=Solis, attic;wait=.4;talk;stand=away;wait=.4;talk;tree=$out/away.tree"
 go asks "watch=Homekeeper;wait=.4;talk"
-go moons "rclick=93,485;wait=.8;tree=$out/moons.tree;over=1;wait=.8;note=beside;click=700,850;wait=.4;talk;rclick=93,485;wait=.8;click=380,662;wait=1;talk"
+size=1000x900 go moons "rclick=$solis;wait=.8;tree=$out/moons.tree;over=1;wait=.8;note=beside;click=900,850;wait=.4;talk;rclick=$solis;wait=.8;click=500,662;wait=1;talk"
 go single "rclick=93,340;wait=.8;talk;tree=$out/single.tree;press=Pin to the top;wait=.3;desk"
-go carry "carry=93,485,380,662;wait=1;talk"
+size=1000x900 go carry "carry=$solis,500,662;wait=1;talk"
 go named "press=studio · Translating the oven;wait=.8;talk"
 # the card is a chat: it scrolls, up to its start, and back to the end
 go scroll "watch=Solis/3;wait=.8;talk;wheel=560,700,4000;wait=.8;note=up;talk;tree=$out/scroll.tree"
@@ -55,7 +57,8 @@ check "another computer keeps the oracle that was chosen" same.tree 'demo-co/sol
 check "Cmd-N opens the page, Esc leaves it" keys '^DESK 38 sessions on 4 computers, needs 1 works 7 done 16 free 14$'
 check "who works is told on top, and first whoever waits" work.tree 'Button "Homekeeper, garden, waiting for you'
 check "and can be put away" work2.tree 'Button "At work' 'Button "Harbor, studio'
-grep -c 'Button "Mosaic' "$out/work.tree" | sed 's/^/times /' > "$out/once"; check "an oracle stands there once, however many of its places work" once '^times 1$' && check "and says how many" work.tree 'Button "Mosaic, studio, attic, working, 3 at work'
+grep -c 'Button "Mosaic' "$out/work.tree" | sed 's/^/times /' > "$out/once"; check "an oracle stands there once, however many of its places work" once '^times 1$' && check "whoever worked a while ago stands behind them in the same line" work.tree 'Button "River, attic, free, Water level, north station, 1[0-9] min"'
+check "and says how many" work.tree 'Button "Mosaic, studio, attic, working, 3 at work'
 check "a click on one of its worktrees beside it reads there" named '^WATCH (Harbor|Mosaic)@studio open'
 check "a pin stands over the page" pins.tree 'Button "Solis, .*(working|free)' && check "in the order in which they came" pins 'PINS Homekeeper@garden Solis@'
 awk '/^NOTE less/{on=1} on' "$out/pins" > "$out/pins2"; check "and goes again" pins2 'PINS Solis@' 'PINS Homekeeper'

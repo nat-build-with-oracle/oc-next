@@ -44,7 +44,8 @@ struct Machine: Identifiable {
 
 /// a session, and the computer it is on
 struct Placed: Identifiable { let session: Session, machine: Machine; var id: String { session.id } }
-/// An oracle that works or waits: once, in however many places it does. all: those places, and first the one that waits for the person
+/// An oracle that works or waits, or did so a while ago: once, in however many places it does. all: those places, and first the one that waits for the person
+/// or was the last to stop
 struct Busy: Identifiable {
   let id: String, all: [Placed]
   var first: Session { all[0].session }
@@ -142,12 +143,36 @@ enum Level: String, CaseIterable {
   // ── who works, and who is pinned ──
   /// whoever waits for the person comes first
   var busy: [Busy] {
-    let names = names, board = reach.board
+    let names = names
     let all = machines.flatMap { m in m.sessions.filter { [.needs, .works].contains(Mood($0)) }.map { Placed(session: $0, machine: m) } }
       .sorted { (Mood($0.session).rawValue, (names[$0.id] ?? "").lowercased(), $0.id) < (Mood($1.session).rawValue, (names[$1.id] ?? "").lowercased(), $1.id) }
+    return once(all)
+  }
+  /// every oracle once, where its first place stands
+  private func once(_ all: [Placed]) -> [Busy] {
     var order: [String] = [], of: [String: [Placed]] = [:]
-    for p in all { let k = board.soul(of: p.session.chat)?.id ?? p.id; if of[k] == nil { order.append(k) }; of[k, default: []].append(p) }
+    for p in all { let k = reach.board.soul(of: p.session.chat)?.id ?? p.id; if of[k] == nil { order.append(k) }; of[k, default: []].append(p) }
     return order.map { Busy(id: $0, all: of[$0]!) }
+  }
+  /// Whoever worked within a day and rests now, the last to stop in front. Not those who are at work: they stand before them
+  func recent(besides busy: [Busy]) -> [Busy] {
+    let at = Set(busy.map(\.id)), since = (Date.now.timeIntervalSince1970 - 86400) * 1000
+    let all = machines.flatMap { m in m.sessions.filter { [.done, .free].contains(Mood($0)) }.map { (Placed(session: $0, machine: m), said($0)) } }.filter { $1 > since }
+    return once(all.sorted { $0.1 == $1.1 ? $0.0.id < $1.0.id : $0.1 > $1.1 }.map(\.0)).filter { !at.contains($0.id) }
+  }
+  /// When it said something last, ms: as Oracle One knows it, or the moment this app saw it stop
+  func said(_ s: Session) -> Double { max(Boot.shared.store.isDemo ? s.changed : Boot.shared.store.said(s.id) ?? Boot.shared.store.said(s.session) ?? 0, stopped[s.id] ?? 0) }
+  /// sessions that were at work a moment ago, and when others were seen to stop
+  @ObservationIgnored private var running: Set<String> = []
+  @ObservationIgnored private var stopped: [String: Double] = [:]
+  func seesWhoStops() {
+    let now = Set(reach.board.souls.flatMap(\.bodies).filter { $0.status == "working" }.map(\.id))
+    for id in running.subtracting(now) { stopped[id] = Date.now.timeIntervalSince1970 * 1000 }
+    running = now
+  }
+  static func ago(_ ms: Double) -> String {
+    let s = Date.now.timeIntervalSince1970 - ms / 1000
+    return s < 60 ? L("เมื่อกี้", "just now") : s < 3600 ? L("\(Int(s / 60)) นาที", "\(Int(s / 60)) min") : L("\(Int(s / 3600)) ชม.", "\(Int(s / 3600)) h")
   }
   /// one of this oracle's places stands in the corner
   func isLooked(_ b: Busy) -> Bool { corner.session.map { reach.board.soul(of: $0.chat)?.id == b.id || $0.id == b.first.id } ?? false }
