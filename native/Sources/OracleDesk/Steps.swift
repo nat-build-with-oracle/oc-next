@@ -22,7 +22,7 @@ extension Desk {
     case "hold": if let s = machines.flatMap(\.sessions).first(where: { names[$0.id]?.lowercased() == v.lowercased() }) { hold(s, at: CGPoint(x: 380, y: 400)); lift() } else { print("STAGE nobody called \(v)") }
     case "over": if let h = held { let all = spots(of: h.session), n = Int(v) ?? 1; if all.indices.contains(n - 1) { hover("spot:" + all[n - 1].id) } }
     case "take": if let h = held, let id = h.over, let p = spots(of: h.session).first(where: { "spot:" + $0.id == id }) { letGo(); read(p.session) }
-    case "call": if let m { call(m, c) } else { print("STAGE no computer \(v)") }
+    case "call": if v.hasPrefix("work:") { if let w = works.first(where: { $0.id == v }) { call(w) } else { print("STAGE no work \(v)") } } else if let m { call(m, c) } else { print("STAGE no computer \(v)") }
     case "shout", "slash":
       guard let h = horn else { print("STAGE nobody is called"); return true }
       h.draft = v
@@ -53,6 +53,7 @@ extension Desk {
       if name == "yes" { opener?.trust(r) } else { opener?.drop(r) }
       for _ in 0..<600 where opener?.isBusy == true { try? await Task.sleep(for: .milliseconds(100)) }
     case "leave": opener?.leave()
+    case "works": for w in works { print("WORK \(w.owner.isEmpty ? "-" : w.owner) \(w.all.count) on \(w.hosts.joined(separator: ",")) as \(w.users.joined(separator: ",")): " + w.all.map { "\(names[$0.id] ?? "?")@\(at($0.session))" }.joined(separator: " ")) }
     case "desk":
       let all = machines
       print("DESK \(all.flatMap(\.sessions).count) sessions on \(all.count) computers, " + Mood.allCases.map { m in "\(m) \(all.flatMap(\.sessions).count(m))" }.joined(separator: " ") + (opener.map { " STEP \($0.step)".prefix(300) } ?? "") + (fresh.map { " FRESH \($0)" } ?? "") + (pins.isEmpty ? "" : " PINS " + pins.map { "\(names[$0.id] ?? "?")@\($0.machine.id)" }.joined(separator: " ")))

@@ -37,6 +37,9 @@ attic="$(sed -n 's/.*Button "attic, [^"]*session" at \([0-9]*\),\([0-9]*\) size 
 size=1000x900 go horn "rclick=$attic;wait=.8;tree=$out/horn.tree;type=/re;wait=.5;tree=$out/horn2.tree;key=down;wait=.2;key=return;wait=.3;key=return;wait=.4;tree=$out/horn3.tree;key=return;wait=1;tree=$out/horn4.tree"
 go shout "call=studio/home;wait=.4;shout=Please push what is finished;press=Close;wait=.3;tree=$out/shout.tree"
 go some "call=attic;wait=.4;press=At work, 4;wait=.2;shout=How far are you?"
+# by what one works on, wherever it runs; and one message to everybody on it
+go works "level=works;wait=.4;works;tree=$out/works.tree;press=harbour-works, ;wait=.4;tree=$out/works2.tree"
+go workhorn "level=works;call=work:harbour-works;wait=.4;tree=$out/workhorn.tree;shout=The harbour is closed today"
 # a computer that was there falls silent
 go hush "hush=attic;wait=6;desk;tree=$out/hush.tree"
 # an AI works the app, over a socket of its own
@@ -96,6 +99,9 @@ check "a command is asked about once more" horn3.tree 'runs at once in 20 termin
 check "and then all of them have it" horn4.tree '20 of 20 have it · /review'
 check "words go to one team alone" shout '^HORN home on studio  to 6 of 6: .*there' 'failed'; check "and it can be closed" shout.tree 'Button "attic, ' 'Megaphone'
 check "or only to those at work" some '^HORN attic  to 4 of 20: .*there'
+check "a work is one row, on all its computers and accounts" works '^WORK harbour-works 6 on .*studio.* as ada,kim: '; check "and says so on the page" works.tree 'Button "harbour-works, .*attic.*, 6 session' 'Button "attic, '
+check "a click shows who is on it, and where" works2.tree 'Button "Tide, [^"]*attic'
+check "one message reaches all of a work, on several computers" workhorn '^HORN harbour-works  to 6 of 6: ' 'failed'; check "each name says where it is" workhorn.tree 'Button "Tide|attic · '
 check "a computer that falls silent keeps what it told" hush '^  attic 20 silent' 'attic lost'; check "and says for how long" hush.tree 'Button "attic, silent for [0-9]+ s, 20 session'
 check "only this account can open the socket" sock '^srw-------'
 check "an AI reads who is there" list '"oracle":"Homekeeper","pinned":false,"state":"waiting"'

@@ -31,7 +31,7 @@ struct Overview<Top: View>: View {
             VStack(alignment: .leading, spacing: 0) {
               Summary(desk: desk, machines: all).padding(.top, pins.isEmpty ? 0 : 12)
               if !busy.isEmpty || !recent.isEmpty { Working(desk: desk, all: busy, before: recent) }
-              VStack(spacing: 0) { ForEach(all) { MachineRow(desk: desk, m: $0) } }.padding(.horizontal, narrow ? 8 : 24).onHover { over = $0 }
+              VStack(spacing: 0) { if desk.level == .works { ForEach(desk.works) { WorkRow(desk: desk, w: $0) } } else { ForEach(all) { MachineRow(desk: desk, m: $0) } } }.padding(.horizontal, narrow ? 8 : 24).onHover { over = $0 }
               if !all.isEmpty { foot(narrow) }
             }.frame(maxWidth: 1100).frame(maxWidth: .infinity).thinScrollers()
           }
@@ -107,7 +107,7 @@ private struct Levels: View {
         Button { withAnimation(Motion.isLess ? nil : .easeOut(duration: 0.2)) { desk.show(l) } } label: {
           HStack(spacing: 6) { Image(systemName: l.symbol).font(.system(size: 12.5, weight: .medium)); if words { Text(l.words).font(.system(size: Role.small.size, weight: .medium)).lineLimit(1).fixedSize() } }
             .foregroundStyle(on ? T.text : T.text2).padding(.horizontal, words ? 11 : 10).frame(height: Hand.level).background { if on { Capsule().fill(T.chosen).shadow(color: .black.opacity(0.14), radius: 1, y: 1) } }.contentShape(Capsule())
-        }.buttonStyle(.plain).hand().help(L("กางถึงระดับ\(l.words)", "Unfold as far as \(l.words.lowercased())")).accessibilityLabel(l.words).accessibilityAddTraits(on ? .isSelected : [])
+        }.buttonStyle(.plain).hand().help(l == .works ? L("แยกตามงาน ข้ามทุกเครื่อง", "By what one works on, across all computers") : L("กางถึงระดับ\(l.words)", "Unfold as far as \(l.words.lowercased())")).accessibilityLabel(l.words).accessibilityAddTraits(on ? .isSelected : [])
       }
     }.padding(2).background(T.ink(0.07), in: .capsule)
   }
@@ -212,6 +212,37 @@ private struct CrewRow: View {
   }
 }
 
+/// a work: on which computers and in which accounts it runs, and who is on it
+private struct WorkRow: View {
+  let desk: Desk, w: Work
+  @Environment(\.isNarrow) private var narrow
+  var body: some View {
+    let open = desk.isOpen(w), n = w.hosts.count, about = w.hosts.joined(separator: ", ") + " · " + w.users.joined(separator: ", ")
+    VStack(spacing: 0) {
+      Hover(w.id) { over in
+        Button { desk.turn(w.id) } label: {
+          HStack(spacing: 0) {
+            HStack(spacing: 0) {
+              Chevron(open: open)
+              VStack(alignment: .leading, spacing: 0) { Txt(w.name, .crew, T.text).lineLimit(1).truncationMode(.middle); Txt(about, .small, T.text2).lineLimit(1) }
+              Spacer(minLength: 8)
+            }.frame(width: narrow ? 176 : Lane.names)
+            Ticks(sessions: w.sessions, height: narrow ? 18 : 26)
+            if !narrow { Txt(L("\(n) เครื่อง", n == 1 ? "1 computer" : "\(n) computers"), .small, T.text2).fixedSize().padding(.leading, 12) }
+            Txt("\(w.all.count)", .count, T.text).monospacedDigit().frame(width: narrow ? 48 : Lane.count, alignment: .trailing)
+          }.padding(.horizontal, Lane.side).frame(maxHeight: .infinity).contentShape(Rectangle())
+        }.holdable().hand().calls(desk, w).accessibilityLabel("\(w.name), \(about), \(w.all.count) session").accessibilityValue(open ? L("กางอยู่", "unfolded") : "")
+          .frame(height: Hand.machine).background(RoundedRectangle(cornerRadius: 14).fill(T.ink(over && !open ? 0.03 : 0)).padding(.vertical, 6))
+      }
+      if open {
+        let names = desk.names
+        Tiles(least: Lane.tile, gap: 8) { ForEach(w.sessions) { Tile(desk: desk, s: $0, name: names[$0.id] ?? $0.soul, at: desk.at($0)).id($0.id) } }
+          .padding(.horizontal, narrow ? 10 : Lane.side).padding(.vertical, 10).background(T.well, in: .rect(cornerRadius: 16, style: .continuous)).padding(.bottom, 14)
+      }
+    }.overlay(alignment: .top) { Rectangle().fill(T.line).frame(height: 1) }
+  }
+}
+
 /// everybody in a team, each in a box
 private struct People: View {
   let desk: Desk, c: Crew
@@ -232,8 +263,10 @@ private struct FacesBeside: View {
 /// One session: whose it is, what it does and what it is about. A click brings it to the corner, to be read; held, it shows all its places
 private struct Tile: View {
   let desk: Desk, s: Session, name: String
+  /// where it is, when the page does not say so already
+  var at: String?
   var body: some View {
-    let mood = Mood(s), fresh = desk.fresh == s.id, looked = desk.corner.session?.id == s.id, about = s.about(desk.me)
+    let mood = Mood(s), fresh = desk.fresh == s.id, looked = desk.corner.session?.id == s.id, about = [at, s.about(desk.me)].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ")
     Hover("session:" + s.id) { over in
       Button { desk.look(s) } label: {
         HStack(spacing: 11) {
@@ -244,7 +277,7 @@ private struct Tile: View {
           VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 5) { Txt(name, .row, T.text).lineLimit(1).truncationMode(.middle); if desk.isPinned(s) { Image(systemName: "pin.fill").font(.system(size: 9)).foregroundStyle(T.text2).accessibilityLabel(L("ปักหมุดไว้", "Pinned")) } }
             // (the colour says what it does: its words stand here only where there is nothing better to tell, or where somebody has to come)
-            Txt(mood == .needs || about.isEmpty ? mood.words : about, .small.weight(mood == .needs ? .semibold : .regular), mood == .needs ? T.needsText : mood == .works ? T.worksText : T.text2).lineLimit(1)
+            Txt(mood == .needs ? [at, mood.words].compactMap { $0 }.joined(separator: " · ") : about.isEmpty ? mood.words : about, .small.weight(mood == .needs ? .semibold : .regular), mood == .needs ? T.needsText : mood == .works ? T.worksText : T.text2).lineLimit(1)
           }
           Spacer(minLength: 0)
         }.padding(.horizontal, 12).frame(maxWidth: .infinity, minHeight: Hand.tile, alignment: .leading).background(fresh ? T.picked : T.tile, in: .rect(cornerRadius: 13, style: .continuous))

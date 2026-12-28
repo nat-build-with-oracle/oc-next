@@ -86,7 +86,7 @@ public final class DemoShell: Shell, @unchecked Sendable {
     for (at, session, many) in [("", "home", 3), ("", "workshop", 7), ("kim@attic.example", "river", 5), ("kim@attic.example", "library", 11), ("ada@garden.example", "home", 2), ("ada@garden.example", "studio", 1)] {
       for _ in 0..<many {
         let d = does[n % does.count]
-        agents.append(Agent(sid: Self.sid(n), at: at, session: session, pane: "w\(n):p1", name: nil, title: d.0, status: d.1, cwd: "\(r)/\(Self.others[n % Self.others.count])-oracle"))
+        agents.append(Agent(sid: Self.sid(n), at: at, session: session, pane: "w\(n):p1", name: nil, title: d.0, status: d.1, cwd: "\([9, 10].contains(n % 12) ? r.replacingOccurrences(of: "demo-co", with: "harbour-works") : r)/\(Self.others[n % Self.others.count])-oracle"))
         talks[Self.sid(n)] = [Self.line("assistant", "\(n)-0", d.0, Date.now.addingTimeInterval(-600 * Double(n)))]
         n += 1
       }

@@ -7,7 +7,7 @@ enum Tell {
   desk list                                                   every computer, team and session, as JSON
   desk pin WHO        desk unpin WHO                          keep somebody at the top of the page (WHO: homekeeper, homekeeper@studio, homekeeper@studio/home)
   desk show WHO                                               open the team and mark the session
-  desk level computers|teams|sessions                         how far everything is unfolded
+  desk level computers|teams|sessions|works                   how far everything is unfolded
   desk new --on COMPUTER [--team TEAM] --oracle NAME [--first "WORDS"]     fill in a new session; the person opens it
   desk mcp                                                    the same as tools: claude mcp add desk -- desk mcp
   """
@@ -45,7 +45,7 @@ enum Tell {
     tool("desk_pin", "Keep a session at the top of Oracle Desk, on the Mac and the iPad", ["who"], ["who": who]),
     tool("desk_unpin", "Take that pin away", ["who"], ["who": who]),
     tool("desk_show", "Point the person to a session: its team opens and it is marked", ["who"], ["who": who]),
-    tool("desk_level", "How far everything is unfolded", ["level"], ["level": "computers, teams or sessions"]),
+    tool("desk_level", "How far everything is unfolded", ["level"], ["level": "computers, teams, sessions; or works: by what one works on, across all computers"]),
     tool("desk_new", "Fill in the page for a new session. The person presses Open, unless they allowed more in the settings", ["on", "oracle"], ["on": "the computer", "team": "the herdr session there", "oracle": "its name or its repo", "first": "its first task"]),
   ] }
   private static func serve() {

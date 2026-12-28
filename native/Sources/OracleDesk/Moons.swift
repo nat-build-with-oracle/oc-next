@@ -146,7 +146,8 @@ extension View {
   /// face: from the top of this view to the middle of the face in it; nil: its own middle
   func holds(_ desk: Desk, _ s: Session, face: CGFloat? = nil) -> some View { modifier(Holds(desk: desk, s: s, face: face)) }
   /// a computer or a team that is held: one message to everybody in it
-  func calls(_ desk: Desk, _ m: Machine, _ c: Crew? = nil) -> some View { modifier(Calls(desk: desk, m: m, c: c)) }
+  func calls(_ desk: Desk, _ m: Machine, _ c: Crew? = nil) -> some View { modifier(Calls(isEmpty: (c?.sessions ?? m.sessions).isEmpty) { desk.call(m, c) }) }
+  func calls(_ desk: Desk, _ w: Work) -> some View { modifier(Calls(isEmpty: w.all.isEmpty) { desk.call(w) }) }
   /// the look of a button that can be held, too
   func holdable() -> some View { buttonStyle(Tapped()) }
 }
@@ -184,14 +185,14 @@ private struct Holds: ViewModifier {
 }
 
 private struct Calls: ViewModifier {
-  let desk: Desk, m: Machine, c: Crew?
+  let isEmpty: Bool, call: () -> Void
   func body(content: Content) -> some View {
-    if (c?.sessions ?? m.sessions).isEmpty { content } else {
-      content.gesture(Press { state, _, _ in if state == .began { desk.call(m, c) } })
+    if isEmpty { content } else {
+      content.gesture(Press { state, _, _ in if state == .began { call() } })
         #if os(macOS)
-        .overlay { RightClick { _, _ in desk.call(m, c) } }
+        .overlay { RightClick { _, _ in call() } }
         #endif
-        .accessibilityAction(named: L("ส่งถึงทุกคนที่นี่", "Message everybody here")) { desk.call(m, c) }
+        .accessibilityAction(named: L("ส่งถึงทุกคนที่นี่", "Message everybody here")) { call() }
     }
   }
 }

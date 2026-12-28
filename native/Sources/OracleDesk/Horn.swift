@@ -2,10 +2,11 @@ import OracleCore
 import OracleKit
 import SwiftUI
 
-/// The megaphone: one message to everybody on a computer, or in a team. A computer that is held opens it, in the place of the sidebar
+/// The megaphone: one message to everybody on a computer, in a team, or on a work. One that is held opens it, in the place of the sidebar
 @MainActor @Observable final class Horn {
   enum Way: Equatable { case going, there, failed(String) }
-  let machine: String, crew: String?
+  /// machine: "" for a work, which may run on several
+  let machine: String, crew: String?, work: String?
   /// who gets it
   var picked: Set<String> { didSet { isAsked = false } }
   var draft = "" { didSet { if draft != oldValue { isAsked = false; slash.index = 0 } } }
@@ -16,10 +17,11 @@ import SwiftUI
   private(set) var ways: [String: Way] = [:]
   let focus = ComposerFocus(), slash = Slash()
   init(_ m: Machine, _ c: Crew?) {
-    (machine, crew) = (m.id, c?.id)
+    (machine, crew, work) = (m.id, c?.id, nil)
     // whoever asks something takes no words now
     picked = Set((c?.sessions ?? m.sessions).filter { Mood($0) != .needs }.map(\.id))
   }
+  init(_ w: Work) { (machine, crew, work) = ("", nil, w.id); picked = Set(w.sessions.filter { Mood($0) != .needs }.map(\.id)) }
   var isGoing: Bool { ways.values.contains(.going) }
   static func isCommand(_ s: String) -> Bool { s.hasPrefix("/") && s.dropFirst().first?.isLetter == true }
 
@@ -47,9 +49,10 @@ import SwiftUI
 
 extension Desk {
   func machine(of h: Horn) -> Machine? { machines.first { $0.id == h.machine } }
-  func sessions(of h: Horn) -> [Session] { machine(of: h).map { m in h.crew.flatMap { c in m.crews.first { $0.id == c }?.sessions } ?? m.sessions } ?? [] }
+  func work(of h: Horn) -> Work? { h.work.flatMap { id in works.first { $0.id == id } } }
+  func sessions(of h: Horn) -> [Session] { if h.work != nil { return work(of: h)?.sessions ?? [] }; return machine(of: h).map { m in h.crew.flatMap { c in m.crews.first { $0.id == c }?.sessions } ?? m.sessions } ?? [] }
   /// "black", "library on attic"
-  func called(_ h: Horn) -> String { h.crew.flatMap { c in machine(of: h)?.crews.first { $0.id == c }?.session }.map { "\($0) on \(h.machine)" } ?? h.machine }
+  func called(_ h: Horn) -> String { if h.work != nil { return work(of: h)?.name ?? "" }; return h.crew.flatMap { c in machine(of: h)?.crews.first { $0.id == c }?.session }.map { "\($0) on \(h.machine)" } ?? h.machine }
 
   // ── skills ──
   func isSkill(_ accounts: [Account], _ name: String) -> Bool { accounts.contains { skills[$0]?.contains { $0.name == name } ?? false } }
@@ -126,7 +129,8 @@ struct HornCard: View {
         Image(systemName: "megaphone.fill").font(.system(size: 22, weight: .medium)).foregroundStyle(T.onText).frame(width: 54, height: 54).background(T.text, in: .circle)
         VStack(alignment: .leading, spacing: 1) {
           Txt(L("ถึงทุกคน", "To everybody"), .small, T.text2)
-          HStack(spacing: 7) { Txt(h.machine, .title, T.text).lineLimit(1); if let m { Image(systemName: m.symbol).font(.system(size: 14)).foregroundStyle(T.text2) } }
+          HStack(spacing: 7) { Txt(h.work == nil ? h.machine : desk.called(h), .title, T.text).lineLimit(1).minimumScaleFactor(0.7); if let m { Image(systemName: m.symbol).font(.system(size: 14)).foregroundStyle(T.text2) } }
+          if let w = desk.work(of: h) { Txt(w.hosts.joined(separator: ", "), .small, T.text2).lineLimit(1) }
           if let c = h.crew.flatMap({ id in m?.crews.first { $0.id == id } }) { Txt(L("ทีม \(c.session)", "team \(c.session)"), .small, T.text2) }
         }
         Spacer(minLength: 0)
@@ -174,7 +178,7 @@ struct HornCard: View {
         FaceView(desk.face(s), size: Lane.face - 4)
         VStack(alignment: .leading, spacing: 0) {
           Txt(name, .row, T.text).lineLimit(1)
-          if case .failed(let why)? = h.ways[s.id] { Txt(why, .small, T.danger).lineLimit(2) } else { Txt(mood == .needs || about.isEmpty ? mood.words : about, .small, mood == .needs ? T.needsText : mood == .works ? T.worksText : T.text2).lineLimit(1) }
+          if case .failed(let why)? = h.ways[s.id] { Txt(why, .small, T.danger).lineLimit(2) } else { Txt([h.work == nil ? nil : desk.at(s), mood == .needs || about.isEmpty ? mood.words : about].compactMap { $0 }.joined(separator: " · "), .small, mood == .needs ? T.needsText : mood == .works ? T.worksText : T.text2).lineLimit(1) }
         }
         Spacer(minLength: 0)
         switch h.ways[s.id] {
