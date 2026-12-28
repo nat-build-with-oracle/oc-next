@@ -162,7 +162,8 @@ private struct Field: NSViewRepresentable {
       switch s {
       case #selector(NSResponder.insertNewline(_:)):
         if listed, keys.pick(.take) { return true }
-        if NSApp.currentEvent?.modifierFlags.contains(.shift) == true { return false }
+        // (only the key press itself says so: another event may be the current one, and carries whatever is held down elsewhere)
+        if let e = NSApp.currentEvent, e.type == .keyDown, e.modifierFlags.contains(.shift) { return false }
         keys.send()
         return true
       case #selector(NSResponder.insertTab(_:)): return listed && keys.pick(.take)
