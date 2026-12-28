@@ -123,7 +123,7 @@ if [ $# -gt 0 ]; then
   # with a finger: held, carried to one of the places and let go; a tap, the chat in the other app, and the button that leads back. (No language is named: the
   # words that are looked for stand in both)
   scripts/ios.sh run one "$1" --server "http://127.0.0.1:$port/?pair=stage" > /dev/null 2>&1; sleep 3
-  scripts/ios.sh tap desk "$1" "wait=3;carry=@512,955,Solis, attic;wait=1;has=It is moved;tap=Message Solis;wait=.6;type=Thank you;tap=Send;wait=4;has=Got it;tap=Homekeeper, garden;wait=3;has=Only today;tap=2, Everything;wait=6;has=as you chose;has=Waits for your answer;tap=Oracle One;app=one;wait=1;tap=Oracle Desk;app=desk;wait=4;hold=attic, 2 teams;wait=3;has=Megaphone to;drag=700,200,960,205;wait=1;has=Megaphone to" --server "http://127.0.0.1:$port/?pair=stage" > "$out/hand" 2>&1; kill $mac 2> /dev/null
+  scripts/ios.sh tap desk "$1" "wait=3;carry=@512,955,Solis, attic;wait=1;has=It is moved;tap=Message Solis;wait=.6;type=Thank you;tap=Send;wait=4;has=Got it;tap=Homekeeper, garden;wait=3;has=Only today;tap=2, Everything;wait=6;has=as you chose;has=Waits for your answer;tap=Oracle One;app=one;wait=1;tap=Oracle Desk;app=desk;wait=2;tap=Teams;wait=1;hold=attic, 2 teams;wait=3;has=Megaphone to;drag=700,200,960,205;wait=1;has=Megaphone to" --server "http://127.0.0.1:$port/?pair=stage" > "$out/hand" 2>&1; kill $mac 2> /dev/null
   check "the iPad has every session, through the Mac" pad '^DESK 9 sessions on 4 computers'
   check "and opens one there" pad '^DESK 10 sessions .* FRESH'
   check "and pins one" pad 'PINS Homekeeper@garden'
