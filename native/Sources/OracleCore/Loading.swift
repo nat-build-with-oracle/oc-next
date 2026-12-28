@@ -251,6 +251,10 @@ extension OracleStore {
     let messages = await Task.detached(priority: .utility) { Transcript.messages(got.messages) }.value
     learn(s, messages, modified)
   }
+  /// When the newest word of a conversation was written, ms. The file's own time also moves when nobody says anything. For an app without chats, which reads none itself:
+  /// Oracle One of this Mac leaves what it knows in the shared folder (`rereadLasts`), and an iPad is told by its Mac
+  public func said(_ session: String) -> Double? { lasts[session]?.at }
+  public func rereadLasts() async { let files = files; lasts = await Task.detached(priority: .utility) { files.lasts() }.value }
   /// What the Mac knows of the chats (FarReach): their last lines, what they do, how far they were read
   func take(_ n: DoorNews) {
     if let l = n.lasts { lasts.merge(l) { $1 } }

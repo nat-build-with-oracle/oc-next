@@ -19,7 +19,7 @@ struct Overview<Top: View>: View {
   @ViewBuilder let top: () -> Top
   @State private var over = false
   var body: some View {
-    let all = desk.rows(under: over), busy = desk.busy, pins = desk.pins
+    let all = desk.rows(under: over), busy = desk.busy, recent = desk.recent(besides: busy), pins = desk.pins
     GeometryReader { g in
       let narrow = g.size.width < 600
       VStack(spacing: 0) {
@@ -29,13 +29,13 @@ struct Overview<Top: View>: View {
           ScrollView {
             VStack(alignment: .leading, spacing: 0) {
               Summary(desk: desk, machines: all).padding(.top, pins.isEmpty ? 0 : 12)
-              if !busy.isEmpty { Working(desk: desk, all: busy) }
+              if !busy.isEmpty || !recent.isEmpty { Working(desk: desk, all: busy, before: recent) }
               VStack(spacing: 0) { ForEach(all) { MachineRow(desk: desk, m: $0) } }.padding(.horizontal, narrow ? 8 : 24).onHover { over = $0 }
               if !all.isEmpty { foot(narrow) }
             }.frame(maxWidth: 1100).frame(maxWidth: .infinity).thinScrollers()
           }
           .contentMargins(.bottom, desk.corner.covers, for: .scrollContent)
-          .onChange(of: desk.reach.board.looked) { desk.reread() }
+          .onChange(of: desk.reach.board.looked) { desk.reread(); desk.seesWhoStops() }
           .onChange(of: desk.fresh) { if let f = desk.fresh { withAnimation(Motion.isLess ? nil : .easeOut(duration: 0.3)) { to.scrollTo(f, anchor: .center) } } }
         }
       }.environment(\.isNarrow, narrow).environment(\.isRoomy, g.size.width >= 900)
@@ -253,21 +253,13 @@ private struct Tile: View {
 /// boxes of one width, as many beside each other as fit
 struct Tiles: Layout {
   let least: CGFloat, gap: CGFloat
-  struct Span: LayoutValueKey { static let defaultValue = 1 }
   private func columns(_ w: CGFloat) -> (Int, CGFloat) { let n = max(1, Int((w + gap) / (least + gap))); return (n, (w - CGFloat(n - 1) * gap) / CGFloat(n)) }
-  /// line, column and how many columns; one that does not fit into the rest of a line begins the next
-  private func seats(_ all: Subviews, _ n: Int) -> [(line: Int, column: Int, span: Int)] {
-    var line = 0, column = 0
-    return all.map { s in let k = min(n, s[Span.self]); if column + k > n { (line, column) = (line + 1, 0) }; defer { column += k }; return (line, column, k) }
-  }
-  private func wide(_ span: Int, _ one: CGFloat) -> CGFloat { CGFloat(span) * one + CGFloat(span - 1) * gap }
   func sizeThatFits(proposal p: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-    let w = p.width ?? 600, (n, one) = columns(w), seats = seats(subviews, n), lines = (seats.last?.line ?? -1) + 1
-    let high = zip(subviews, seats).map { $0.sizeThatFits(ProposedViewSize(width: wide($1.span, one), height: nil)).height }.max() ?? 0
+    let w = p.width ?? 600, (n, one) = columns(w), high = subviews.map { $0.sizeThatFits(ProposedViewSize(width: one, height: nil)).height }.max() ?? 0, lines = (subviews.count + n - 1) / n
     return CGSize(width: w, height: CGFloat(lines) * high + CGFloat(max(0, lines - 1)) * gap)
   }
   func placeSubviews(in b: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-    let (n, one) = columns(b.width), seats = seats(subviews, n), lines = max(1, (seats.last?.line ?? 0) + 1), high = (b.height - CGFloat(lines - 1) * gap) / CGFloat(lines)
-    for (s, at) in zip(subviews, seats) { s.place(at: CGPoint(x: b.minX + CGFloat(at.column) * (one + gap), y: b.minY + CGFloat(at.line) * (high + gap)), proposal: ProposedViewSize(width: wide(at.span, one), height: high)) }
+    let (n, one) = columns(b.width), lines = max(1, (subviews.count + n - 1) / n), high = (b.height - CGFloat(lines - 1) * gap) / CGFloat(lines)
+    for (i, s) in subviews.enumerated() { s.place(at: CGPoint(x: b.minX + CGFloat(i % n) * (one + gap), y: b.minY + CGFloat(i / n) * (high + gap)), proposal: ProposedViewSize(width: one, height: high)) }
   }
 }

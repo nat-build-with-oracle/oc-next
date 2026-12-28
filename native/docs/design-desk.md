@@ -10,6 +10,8 @@ button leads back.
 - **At work**: every oracle that works at this moment, large and once, in a ring that turns, with what it does and where. One that works in several places has them beside its
   face by name, each in a ring of its own: a click reads there. One that works in one of its places has the others as small moons on its ring, in the colours of what goes on
   there. Whoever waits for you stands first, in orange. A click on the title puts all of it away.
+- **Behind them, in the same line and in grey**: whoever worked within a day, the last to stop in front, with how long ago. The line goes on to the right until all of them have gone
+  by. The time is that of the last word, not of the file, which also changes when nobody says anything: on the Mac Oracle One leaves it in the shared folder, on an iPad the Mac tells it.
 - **Pins** stand over the page and stay while it scrolls: the pin is on the card. They are the pins of Oracle One, the same on the Mac
   and on every device. A pin belongs to a place (an oracle in a herdr session), so it outlives a `/clear`.
 - **A computer** is a row: its sign (a laptop, a Mac mini, a PC: the app asks the computer what it is), one tick for each session in the colour of what it

@@ -57,6 +57,8 @@ struct Root: View {
     .background(T.page).background { Seen { reach.every = $0 ? 4 : 60; desk.isSeen = $0 } }
     .ignoresSafeArea()
     .task { await desk.watch() }
+    // (what Oracle One of this Mac noted meanwhile: when somebody said something last)
+    .task { while !Task.isCancelled { if desk.isSeen { await Boot.shared.store.rereadLasts() }; try? await Task.sleep(for: .seconds(8)) } }
   }
 }
 
