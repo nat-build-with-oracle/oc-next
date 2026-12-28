@@ -29,6 +29,7 @@ public enum Transcript {
         }
         if !open { turn = TurnFold(id: m.uuid ?? UUID().uuidString, at: at); open = true }
         turn.add(m.blocks)
+        if let at, m.blocks.contains(where: { $0.type == "text" && $0.text?.isEmpty == false }) { turn.said = at }
       case "user":
         let results = m.blocks.filter { $0.type == "tool_result" }
         if !results.isEmpty { turn.results(results) }
