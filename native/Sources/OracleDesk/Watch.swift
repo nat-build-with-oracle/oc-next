@@ -264,24 +264,66 @@ struct Corner: View {
 }
 
 extension View {
-  /// It goes with the finger that draws it to its edge of the window. Let go past a third of the way, or with a push, it is gone; else it comes back
+  /// It goes with the finger that draws it to its edge of the window, from wherever on it. Let go past a third of the way, or with a push, it is gone; else it
+  /// comes back
   func drawnAway(_ w: Watch, _ gone: @escaping () -> Void) -> some View { modifier(DrawnAway(w: w, gone: gone)) }
 }
 private struct DrawnAway: ViewModifier {
   let w: Watch, gone: () -> Void
-  /// (a gesture that is broken off tells nobody: this goes back to nothing by itself)
-  @GestureState(resetTransaction: Transaction(animation: Motion.isLess ? nil : .spring(duration: 0.34, bounce: 0.12))) private var drawn: CGFloat = 0
-  private func lies(_ d: DragGesture.Value) -> Bool { abs(d.translation.width) > abs(d.translation.height) * 1.4 }
+  @State private var drawn: CGFloat = 0
+  private func moves(_ far: CGFloat) { drawn = max(0, far) }
+  /// push: how fast it went when it was let go, points a second
+  private func ends(_ far: CGFloat, _ push: CGFloat) {
+    if far > 120 || (far > 30 && far + push * 0.18 > 220) { return gone() }
+    withAnimation(Motion.isLess ? nil : .spring(duration: 0.3, bounce: 0.12)) { drawn = 0 }
+  }
   func body(content: Content) -> some View {
+    #if os(iOS)
+    content.background { Finger(side: w.side, moves: moves, ends: ends) }.offset(x: w.side == .left ? -drawn : drawn)
+    #else
     content.offset(x: w.side == .left ? -drawn : drawn)
       .gesture(DragGesture(minimumDistance: 18, coordinateSpace: .global)
-        .updating($drawn) { d, so, _ in if so > 0 || lies(d) { so = max(0, w.out(d)) } }
-        .onEnded { d in
-          let far = w.out(d), push = w.side == .left ? -d.velocity.width : d.velocity.width
-          if lies(d), far > 120 || (far > 30 && far + push * 0.18 > 220) { gone() }
-        })
+        .onChanged { d in if drawn > 0 || abs(d.translation.width) > abs(d.translation.height) * 1.4 { moves(w.out(d)) } }
+        .onEnded { d in ends(drawn > 0 ? w.out(d) : 0, w.side == .left ? -d.velocity.width : d.velocity.width) })
+    #endif
   }
 }
+
+#if os(iOS)
+/// A finger anywhere on the card, on a row, a button or a text, too. Those have it from the moment it comes down and never give it up to a gesture of SwiftUI, so
+/// this one is UIKit's and listens at the window. Once the finger goes to the edge, whatever it had begun there is broken off: nothing is pressed when it is lifted
+private struct Finger: UIViewRepresentable {
+  let side: Watch.Side, moves: (CGFloat) -> Void, ends: (CGFloat, CGFloat) -> Void
+  func makeUIView(context: Context) -> Under { Under() }
+  func updateUIView(_ v: Under, context: Context) { (v.side, v.moves, v.ends) = (side, moves, ends) }
+  final class Under: UIView, UIGestureRecognizerDelegate {
+    var side = Watch.Side.right, moves: (CGFloat) -> Void = { _ in }, ends: (CGFloat, CGFloat) -> Void = { _, _ in }
+    private lazy var pan: UIPanGestureRecognizer = { let p = UIPanGestureRecognizer(target: self, action: #selector(goes)); p.delegate = self; p.maximumNumberOfTouches = 1; return p }()
+    override func willMove(toWindow new: UIWindow?) { super.willMove(toWindow: new); pan.view?.removeGestureRecognizer(pan); new?.addGestureRecognizer(pan) }
+    private func out(_ p: CGPoint) -> CGFloat { side == .left ? -p.x : p.x }
+    /// what lies under the finger, from the smallest to the window
+    private var below: [UIView] { window.map { w in Array(sequence(first: w.hitTest(pan.location(in: w), with: nil) ?? w) { $0.superview }) } ?? [] }
+    func gestureRecognizer(_ g: UIGestureRecognizer, shouldReceive t: UITouch) -> Bool { bounds.contains(t.location(in: self)) }
+    func gestureRecognizer(_ g: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool { true }
+    override func gestureRecognizerShouldBegin(_ g: UIGestureRecognizer) -> Bool {
+      guard g === pan else { return super.gestureRecognizerShouldBegin(g) }
+      let v = pan.velocity(in: window)
+      guard out(v) > 0, abs(v.x) > abs(v.y) * 1.4 else { return false }
+      // code that is wider than the card goes back to its beginning first
+      return !below.contains { x in (x as? UIScrollView).map { s in let rest = s.contentSize.width - s.bounds.width; return rest > 1 && (side == .right ? s.contentOffset.x > 1 : s.contentOffset.x < rest - 1) } ?? false }
+    }
+    @objc private func goes() {
+      let far = out(pan.translation(in: window))
+      switch pan.state {
+      case .began: for g in below.flatMap({ $0.gestureRecognizers ?? [] }) where g !== pan && g.isEnabled { g.isEnabled = false; g.isEnabled = true }; moves(far)
+      case .changed: moves(far)
+      case .ended: ends(far, out(pan.velocity(in: window)))
+      default: ends(0, 0)
+      }
+    }
+  }
+}
+#endif
 
 /// a picture as large as the card, or the letters on their colour
 private struct Art: View {

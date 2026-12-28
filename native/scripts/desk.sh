@@ -112,7 +112,7 @@ if [ $# -gt 0 ]; then
   # with a finger: held, carried to one of the places and let go; a tap, the chat in the other app, and the button that leads back. (No language is named: the
   # words that are looked for stand in both)
   scripts/ios.sh run one "$1" --server "http://127.0.0.1:$port/?pair=stage" > /dev/null 2>&1; sleep 3
-  scripts/ios.sh tap desk "$1" "wait=3;carry=@512,955,Solis, attic;wait=1;has=It is moved;tap=Message Solis;wait=.6;type=Thank you;tap=Send;wait=4;has=Got it;tap=Homekeeper, garden;wait=1;has=Only today;tap=Oracle One;app=one;wait=1;tap=Oracle Desk;app=desk" --server "http://127.0.0.1:$port/?pair=stage" > "$out/hand" 2>&1; kill $mac 2> /dev/null
+  scripts/ios.sh tap desk "$1" "wait=3;carry=@512,955,Solis, attic;wait=1;has=It is moved;tap=Message Solis;wait=.6;type=Thank you;tap=Send;wait=4;has=Got it;tap=Homekeeper, garden;wait=3;has=Only today;tap=Oracle One;app=one;wait=1;tap=Oracle Desk;app=desk;hold=attic, 2 teams;wait=1;has=Megaphone to;drag=700,200,960,205;wait=1;has=Megaphone to" --server "http://127.0.0.1:$port/?pair=stage" > "$out/hand" 2>&1; kill $mac 2> /dev/null
   check "the iPad has every session, through the Mac" pad '^DESK 9 sessions on 4 computers'
   check "and opens one there" pad '^DESK 10 sessions .* FRESH'
   check "and pins one" pad 'PINS Homekeeper@garden'
@@ -121,6 +121,7 @@ if [ $# -gt 0 ]; then
   check "a tap shows what somebody asks" hand '^HAS Only today: yes'
   check "and the button beside the field opens Oracle One" hand '^one is in front'
   check "and its button leads back" hand '^desk is in front'
+  check "a computer that is held opens the megaphone" hand '^HAS Megaphone to: yes'; check "and a finger draws it away, also from one of its rows" hand '^HAS Megaphone to: no'
   s4=s%3A00000000-0000-4000-8000-000000000004
   scripts/ios.sh shot one "$1" "$out/back.png" "" --lang en --do "wait=2;url=oracle-one://chat/$s4?from=oracle-desk;wait=1.5;nav" > "$out/one" 2>&1
   check "a session opens in Oracle One by its address" one 'NAV chat=s:00000000-0000-4000-8000-000000000004'

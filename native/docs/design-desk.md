@@ -40,7 +40,7 @@ a click on somebody else changes it. It stands at the right; a button at its hea
 - Pictures, files, the terminal and everything else of a chat are in Oracle One: the arrow beside the field leads there.
 - An oracle that runs in several places has a tile for each computer and worktree: a click reads there.
 - The pin at its head keeps them at the top of the page. `−` makes it a face in the corner, with a ring while it works. What it says meanwhile stands beside it for seven seconds, and
-  a blue number stays. It goes with a finger that draws it to the edge, and leaves half a face there. A click brings it back, `×` ends it. A second click on the same person makes it small, too.
+  a blue number stays. It goes with a finger that draws it to the edge, from wherever on it (a row, a button and a text, too, and nothing of them is pressed then), and leaves half a face there. A click brings it back, `×` ends it. A second click on the same person makes it small, too.
 - It belongs to a terminal, not to a conversation: after a `/clear` it goes on with the new one.
 
 It is read every two seconds while it works, every four while it rests, every eight while only the face is there, and not at all when nobody sees the window
