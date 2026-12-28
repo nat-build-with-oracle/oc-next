@@ -28,8 +28,7 @@ import SwiftUI
     .commands {
       CommandGroup(replacing: .newItem) { Button(L("เปิด session…", "New session…")) { if desk.opener == nil { desk.start() } }.keyboardShortcut("n") }
       CommandGroup(replacing: .toolbar) {
-        Button(L("กางทุกเครื่อง", "Unfold every computer")) { desk.unfold(true) }.keyboardShortcut(.downArrow, modifiers: [.command, .option])
-        Button(L("พับทั้งหมด", "Fold everything")) { desk.unfold(false) }.keyboardShortcut(.upArrow, modifiers: [.command, .option])
+        ForEach(Array(Level.allCases.enumerated()), id: \.element) { i, l in Button(l.words) { desk.show(l) }.keyboardShortcut(KeyEquivalent(Character("\(i + 1)"))) }
       }
     }
     Settings { SettingsView(desk: desk) }

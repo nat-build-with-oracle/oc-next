@@ -10,6 +10,8 @@ enum T {
   /// a session, on `well`
   static let tile = Color(light: "#FFFFFF", dark: "#1B1B1B")
   static let picked = Color(light: "#E7F1FD", dark: "#0F2A45")
+  /// the chosen part of a switch
+  static let chosen = Color(light: "#FFFFFF", dark: "#3A3A3A")
   static let line = Color(light: "#E2E2E2", dark: "#2A2A2A")
   static let text = Color(light: "#0B0B0C", dark: "#F5F5F5")
   static let text2 = Color(light: "#636364", dark: "#AAAAAA")
@@ -97,9 +99,9 @@ struct Chevron: View {
 /// what differs between a mouse and a finger
 @MainActor enum Hand {
   #if os(macOS)
-  static let row: CGFloat = 40, tile: CGFloat = 52, crew: CGFloat = 50, machine: CGFloat = 84, hasKeys = true
+  static let row: CGFloat = 40, tile: CGFloat = 52, crew: CGFloat = 50, machine: CGFloat = 84, level: CGFloat = 26, tiny: CGFloat = 22, hasKeys = true
   #else
-  static let row: CGFloat = 48, tile: CGFloat = 60, crew: CGFloat = 56, machine: CGFloat = 94
+  static let row: CGFloat = 48, tile: CGFloat = 60, crew: CGFloat = 60, machine: CGFloat = 94, level: CGFloat = 34, tiny: CGFloat = 26
   /// the screen's own keyboard never comes up unasked
   static var hasKeys: Bool { ComposerFocus.hasKeys }
   #endif
@@ -108,7 +110,7 @@ extension View {
   @ViewBuilder func hand(_ on: Bool) -> some View { if on { hand() } else { self } }
 }
 /// too narrow for names, ticks and numbers side by side
-extension EnvironmentValues { @Entry var isNarrow = false }
+extension EnvironmentValues { @Entry var isNarrow = false; @Entry var isRoomy = false }
 
 /// one after another, and onto the next line when there is no room
 struct FlowRow: Layout {

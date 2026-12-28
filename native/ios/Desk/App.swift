@@ -12,8 +12,7 @@ import SwiftUI
       .commands {
         CommandGroup(replacing: .newItem) { Button(L("เปิด session…", "New session…")) { Root.shown?.start() }.keyboardShortcut("n") }
         CommandGroup(replacing: .toolbar) {
-          Button(L("กางทุกเครื่อง", "Unfold every computer")) { Root.shown?.unfold(true) }.keyboardShortcut(.downArrow, modifiers: [.command, .option])
-          Button(L("พับทั้งหมด", "Fold everything")) { Root.shown?.unfold(false) }.keyboardShortcut(.upArrow, modifiers: [.command, .option])
+          ForEach(Array(Level.allCases.enumerated()), id: \.element) { i, l in Button(l.words) { Root.shown?.show(l) }.keyboardShortcut(KeyEquivalent(Character("\(i + 1)"))) }
         }
       }
   }

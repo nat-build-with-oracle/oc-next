@@ -10,7 +10,7 @@ several computers itself, and so does Oracle Desk: the only one that starts an a
 | Oracle Grok | quiet, light or dark, narrow list, large text | long conversations |
 | Oracle Open | a rail of teams, then chats, then the talk | many teams at once |
 | Oracle One | one list of chats in the order you talked, or a tree of oracles and computers; the terminal beside the chat; one message to a whole herdr session | the same oracle on many computers ([design-one.md](docs/design-one.md)) |
-| Oracle Desk | one number, then every computer with its teams and sessions, all unfolded | how many there are, what they do, and a new session on any computer ([design-desk.md](docs/design-desk.md)) |
+| Oracle Desk | one number, then every computer with its teams, and everybody in them | how many there are, what they do, and a new session on any computer ([design-desk.md](docs/design-desk.md)) |
 
 They share pins, topics, looks and what was read (`~/.config/oc-next`), so you can change from one to the other in the
 middle of a conversation. Drafts and waiting messages stay in the app where they were typed. With several open, only the

@@ -34,11 +34,11 @@ struct Overview<Top: View>: View {
           }
           .onChange(of: desk.fresh) { if let f = desk.fresh { withAnimation(Motion.isLess ? nil : .easeOut(duration: 0.3)) { to.scrollTo(f, anchor: .center) } } }
         }
-      }.environment(\.isNarrow, narrow)
+      }.environment(\.isNarrow, narrow).environment(\.isRoomy, g.size.width >= 900)
     }
   }
   private func foot(_ narrow: Bool) -> some View {
-    HStack { Txt(L("หนึ่งขีด = หนึ่ง session", "One tick = one session"), .small, T.text2); Spacer(minLength: 12); if !narrow { Txt(L("กดเครื่องหรือทีมเพื่อพับ", "Click a computer or a team to fold it"), .small, T.text2) } }
+    HStack { Txt(L("หนึ่งขีด = หนึ่ง session", "One tick = one session"), .small, T.text2); Spacer(minLength: 12); if !narrow { Txt(L("กดเครื่องหรือทีมเพื่อกางหรือพับ", "Click a computer or a team to open or close it"), .small, T.text2) } }
       .padding(.horizontal, narrow ? 24 : 40).padding(.top, 22).padding(.bottom, 26)
   }
 }
@@ -59,7 +59,7 @@ private struct Summary: View {
         Spacer(minLength: 8)
         Button { desk.start() } label: { HStack(spacing: 7) { Image(systemName: "plus").font(.system(size: 13, weight: .bold)); if !narrow { Text(L("เปิด session", "New session")) } } }.buttonStyle(Pill(kind: .primary, height: 44)).help("⌘N").accessibilityLabel(L("เปิด session", "New session")).disabled(!known).padding(.bottom, narrow ? 2 : 8)
       }.accessibilityElement(children: .contain)
-      HStack(alignment: .top, spacing: 12) { FlowRow(spacing: narrow ? 18 : 26, line: 6) {
+      HStack(alignment: .center, spacing: 12) { FlowRow(spacing: narrow ? 18 : 26, line: 6) {
         ForEach([Mood.works, .done, .free, .needs], id: \.self) { m in
           let n = all.count(m), presses = m == .needs && n > 0
           HStack(spacing: 8) {
@@ -68,7 +68,7 @@ private struct Summary: View {
           }.fixedSize().accessibilityElement(children: .combine)
         }
         if lost > 0 { Txt(L("\(lost) เครื่องไม่ตอบ", lost == 1 ? "1 computer does not answer" : "\(lost) computers do not answer"), .body, T.danger).fixedSize() }
-      }; if !all.isEmpty { FoldAll(desk: desk) } }
+      }; if !all.isEmpty { Levels(desk: desk) } }
     }.padding(.horizontal, narrow ? 24 : 40).padding(.bottom, 26)
   }
 }
@@ -86,27 +86,50 @@ struct Ticks: View {
   }
 }
 
-/// everything unfolded, or the computers alone
-private struct FoldAll: View {
+/// how far all of it is unfolded: the computers alone, their teams, or everybody
+private struct Levels: View {
   let desk: Desk
-  @State private var over = false
+  @Environment(\.isRoomy) private var roomy
   var body: some View {
-    let folded = desk.isFolded, words = folded ? L("กางทั้งหมด", "Unfold everything") : L("พับทั้งหมด", "Fold everything")
-    Button { withAnimation(Motion.isLess ? nil : .easeOut(duration: 0.2)) { desk.unfold(folded) } } label: {
-      Image(systemName: folded ? "rectangle.expand.vertical" : "rectangle.compress.vertical").font(.system(size: 14, weight: .medium)).foregroundStyle(T.text2).frame(width: 32, height: 28).background(T.ink(over ? 0.08 : 0), in: .rect(cornerRadius: 8)).contentShape(Rectangle())
-    }.buttonStyle(.plain).hand().onHover { over = $0 }.help(words).accessibilityLabel(words).padding(.vertical, -3)
+    // with their words where there is room for them
+    row(roomy).fixedSize()
   }
+  private func row(_ words: Bool) -> some View {
+    HStack(spacing: 2) {
+      ForEach(Level.allCases, id: \.self) { l in
+        let on = desk.level == l
+        Button { withAnimation(Motion.isLess ? nil : .easeOut(duration: 0.2)) { desk.show(l) } } label: {
+          HStack(spacing: 6) { Image(systemName: l.symbol).font(.system(size: 12.5, weight: .medium)); if words { Text(l.words).font(.system(size: Role.small.size, weight: .medium)).lineLimit(1).fixedSize() } }
+            .foregroundStyle(on ? T.text : T.text2).padding(.horizontal, words ? 11 : 10).frame(height: Hand.level).background { if on { Capsule().fill(T.chosen).shadow(color: .black.opacity(0.14), radius: 1, y: 1) } }.contentShape(Capsule())
+        }.buttonStyle(.plain).hand().help(L("กางถึงระดับ\(l.words)", "Unfold as far as \(l.words.lowercased())")).accessibilityLabel(l.words).accessibilityAddTraits(on ? .isSelected : [])
+      }
+    }.padding(2).background(T.ink(0.07), in: .capsule)
+  }
+}
+
+/// who is in a folded team: a few faces, and how many more
+private struct Faces: View {
+  let desk: Desk, sessions: [Session]
+  static let most = 6
+  var body: some View {
+    let first = sessions.prefix(Self.most), more = sessions.count - first.count
+    HStack(spacing: 6) {
+      HStack(spacing: -7) { ForEach(first) { s in FaceView(desk.face(s), size: Hand.tiny).padding(1.5).background(T.well, in: .circle) } }
+      if more > 0 { Txt("+\(more)", .small, T.text2).monospacedDigit().fixedSize() }
+    }.accessibilityHidden(true)
+  }
+  static func width(_ n: Int) -> CGFloat { CGFloat(min(n, most)) * (Hand.tiny - 4) + (n > most ? 34 : 4) }
 }
 
 private struct MachineRow: View {
   let desk: Desk, m: Machine
   @Environment(\.isNarrow) private var narrow
   var body: some View {
-    let open = desk.isOpen(m.id) && !m.busy.isEmpty
+    let open = desk.isOpen(m) && !m.busy.isEmpty
     VStack(spacing: 0) {
       Hover("machine:" + m.id) { over in
         HStack(spacing: 0) {
-          Button { if !m.busy.isEmpty { desk.fold(m.id) } } label: { (narrow ? AnyView(tight(open)) : AnyView(wide(open))).padding(.leading, Lane.side).frame(maxHeight: .infinity).contentShape(Rectangle()) }
+          Button { if !m.busy.isEmpty { desk.turn(m.id) } } label: { (narrow ? AnyView(tight(open)) : AnyView(wide(open))).padding(.leading, Lane.side).frame(maxHeight: .infinity).contentShape(Rectangle()) }
             .buttonStyle(.plain).hand(!m.busy.isEmpty).accessibilityLabel("\(m.id), \(about), \(m.sessions.count) session").accessibilityValue(open ? L("กางอยู่", "unfolded") : "")
           Plus(words: L("เปิด session บน \(m.id)", "New session on \(m.id)"), quiet: false) { desk.start(m) }.disabled(m.isLost || m.crews.isEmpty).padding(.leading, narrow ? 14 : 24).padding(.trailing, Lane.side)
         }.frame(height: narrow ? Hand.machine + 8 : Hand.machine).background(RoundedRectangle(cornerRadius: 14).fill(T.ink(over && !open ? 0.03 : 0)).padding(.vertical, 6))
@@ -154,11 +177,11 @@ private struct CrewRow: View {
   let desk: Desk, m: Machine, c: Crew
   @Environment(\.isNarrow) private var narrow
   var body: some View {
-    let open = desk.isOpen(c.id), called = desk.called(c), names = desk.names
+    let open = desk.isOpen(c), called = desk.called(c), names = desk.names
     VStack(spacing: 0) {
       Hover("crew:" + c.id) { over in
         HStack(spacing: 0) {
-          Button { desk.fold(c.id) } label: {
+          Button { desk.turn(c.id) } label: {
             HStack(spacing: 0) {
               HStack(spacing: 0) {
                 Chevron(open: open)
@@ -166,7 +189,9 @@ private struct CrewRow: View {
                 HStack(alignment: .firstTextBaseline, spacing: 6) { Txt(called.name, .crew, T.text).lineLimit(1).truncationMode(.middle); if let u = called.user { Txt(u, .small, T.text2).lineLimit(1).fixedSize() } }
                 Spacer(minLength: 8)
               }.frame(width: narrow ? 176 : Lane.names)
-              Ticks(sessions: c.sessions, height: narrow ? 14 : 18)
+              Ticks(sessions: c.sessions, height: narrow ? 14 : 18).overlay(alignment: .trailing) {
+                if !open, !narrow { GeometryReader { g in if g.size.width > CGFloat(c.sessions.count) * 10 + Faces.width(c.sessions.count) + 12 { Faces(desk: desk, sessions: c.sessions).frame(width: g.size.width, height: g.size.height, alignment: .trailing) } } }
+              }
               Txt("\(c.sessions.count)", .crewCount, T.text).monospacedDigit().frame(width: narrow ? 34 : Lane.count, alignment: .trailing)
             }.padding(.leading, Lane.side).frame(maxHeight: .infinity).contentShape(Rectangle())
           }.buttonStyle(.plain).hand().accessibilityLabel("\(called.name) \(called.user ?? ""), \(c.sessions.count) session").accessibilityValue(open ? L("กางอยู่", "unfolded") : "")

@@ -40,14 +40,23 @@ struct Machine: Identifiable {
   var troubles: [(user: String, why: String)] { accounts.compactMap { a in if case .failed(let why) = a.answer { (a.user, why) } else { nil } } }
 }
 
+/// how far everything is unfolded
+enum Level: String, CaseIterable {
+  case computers, teams, sessions
+  @MainActor var words: String { switch self { case .computers: L("เครื่อง", "Computers"); case .teams: L("ทีม", "Teams"); case .sessions: "Session" } }
+  var symbol: String { switch self { case .computers: "desktopcomputer"; case .teams: "person.2"; case .sessions: "square.grid.2x2" } }
+}
+
 /// what the window shows. Everything about the computers comes out of the core's board; here is only what is unfolded, and the session being opened
 @MainActor @Observable final class Desk {
   @ObservationIgnored let reach: any Reaching
   @ObservationIgnored private let remembers: Bool
   @ObservationIgnored private let steady = Steady()
   @ObservationIgnored private var asked = true
-  /// computers and herdr sessions that somebody folded; all the others show who is in them
-  private(set) var folded: Set<String> { didSet { if remembers { UserDefaults.standard.set(folded.sorted(), forKey: "folded") } } }
+  /// The teams of every computer stand there at first, and who is in them when one opens a team. Another level unfolds or folds all of it
+  private(set) var level: Level { didSet { if remembers { UserDefaults.standard.set(level.rawValue, forKey: "level") } } }
+  /// computers and teams that somebody opened or closed by hand, other than the level has them
+  private(set) var turned: Set<String> { didSet { if remembers { UserDefaults.standard.set(turned.sorted(), forKey: "turned") } } }
   /// a new session on its way; nil: everything there is
   private(set) var opener: Opener?
   /// the one that was just opened: marked for a moment
@@ -56,7 +65,8 @@ struct Machine: Identifiable {
   init(_ reach: any Reaching, remembers: Bool) {
     self.reach = reach
     self.remembers = remembers
-    folded = remembers ? Set(UserDefaults.standard.stringArray(forKey: "folded") ?? []) : []
+    level = (remembers ? UserDefaults.standard.string(forKey: "level") : nil).flatMap(Level.init) ?? .teams
+    turned = remembers ? Set(UserDefaults.standard.stringArray(forKey: "turned") ?? []) : []
   }
   /// The core looks around for as long as somebody listens. (On an iPad the store does: it knows how to come back after a sleep)
   func watch() async { while !Task.isCancelled { do { for try await _ in reach.events() {} } catch {}; try? await Task.sleep(for: .seconds(2)) } }
@@ -89,11 +99,10 @@ struct Machine: Identifiable {
   /// "library", or "library ada" where it is somebody else's account
   func called(_ c: Crew) -> (name: String, user: String?) { (c.session, c.user == me ? nil : c.user) }
 
-  func isOpen(_ id: String) -> Bool { !folded.contains(id) }
-  func fold(_ id: String) { folded.formSymmetricDifference([id]) }
-  /// all: also what is inside of them. Folded, the computers alone are left
-  func unfold(_ all: Bool) { folded = all ? [] : Set(machines.map(\.id)) }
-  var isFolded: Bool { let m = machines.filter { !$0.busy.isEmpty }; return !m.isEmpty && m.allSatisfy { !isOpen($0.id) } }
+  func isOpen(_ m: Machine) -> Bool { (level != .computers) != turned.contains(m.id) }
+  func isOpen(_ c: Crew) -> Bool { (level == .sessions) != turned.contains(c.id) }
+  func turn(_ id: String) { turned.formSymmetricDifference([id]) }
+  func show(_ l: Level) { level = l; turned = [] }
   func face(_ s: Session) -> Face { (reach.board.soul(of: s.chat) ?? Soul(id: s.soul, name: names[s.id] ?? s.soul, bodies: [])).face(reach.board) }
   func face(_ f: Folder) -> Face { Soul(id: f.soul, name: f.name, bodies: []).face(reach.board) }
 
@@ -103,7 +112,9 @@ struct Machine: Identifiable {
   /// it is there: its computer and its herdr session are unfolded, and it is marked for some seconds
   func arrived(_ b: Session) {
     opener = nil
-    folded.subtract([b.host, b.place])
+    if let m = machines.first(where: { $0.id == b.host }), !isOpen(m) { turn(m.id) }
+    // (a herdr session that was empty until now stands in the list with the next look)
+    if (level == .sessions) == turned.contains(b.place) { turn(b.place) }
     fresh = b.id
     Task { try? await Task.sleep(for: .seconds(6)); if fresh == b.id { fresh = nil } }
   }

@@ -10,7 +10,8 @@ they do?* And it opens a new session on whichever computer. Nobody is talked to 
   does, and their number. All accounts of a computer stand together.
 - **A team** is a herdr session there; the account is told when it is not one's own.
 - **A session** is a box: the oracle's face, its name, and what it is about. A ring turns around the face of one that works. Only one that waits says so in words.
-- Everything is unfolded until somebody folds it. A click on a computer or a team folds it, and the app remembers that.
+- At first every computer shows its teams, and a folded team shows a few faces of those who are in it. A click opens or closes a computer or a team, and the
+  switch beside the numbers does it for all: *computers*, *teams*, *sessions* (⌘1 to ⌘3). The app remembers both.
 - Rows do not move under the pointer. One that does not answer stands last, with the reason.
 
 ## A new session

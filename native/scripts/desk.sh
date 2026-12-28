@@ -7,8 +7,8 @@ set -uo pipefail
 cd "$(dirname "$0")/.."
 exe="${EXE:-.build-one/debug/OracleDesk}"; out="$(mktemp -d)"; n=0
 go() { "$exe" --lang en --size 760x900 --limit 40 --do "wait=2;$2" > "$out/$1" 2>&1 & }
-go all "desk;tree=$out/all.tree"
-go fold "press=Fold everything;wait=.3;desk;press=garden, 2 teams;wait=.3;tree=$out/fold.tree"
+go all "desk;tree=$out/first.tree;press=library;wait=.3;tree=$out/team.tree;level=sessions;wait=.3;tree=$out/all.tree"
+go fold "press=Computers;wait=.3;desk;press=garden, 2 teams;wait=.3;tree=$out/fold.tree;press=Session;wait=.3;tree=$out/fold2.tree"
 go find "new=attic/library;wait=.6;oracle=night;desk;tree=$out/find.tree"
 go trust "new=attic/library;wait=.6;oracle=night;first=Say hello;go;desk;tree=$out/trust.tree;yes;wait=1.4;desk"
 go no "new=attic/library;wait=.6;oracle=night;go;no;desk;leave;wait=1.2;note=after;desk"
@@ -18,11 +18,14 @@ go keys "key=cmd+n;wait=.8;type=ridge;wait=.3;tree=$out/keys1.tree;key=esc;wait=
 wait
 check() { if grep -Eq -- "$3" "$out/$2" && { [ -z "${4:-}" ] || ! grep -Eq -- "$4" "$out/$2"; }; then echo "ok    $1"; else echo "FAIL  $1"; n=$((n + 1)); fi; }
 check "it counts computers and sessions" all '^DESK 38 sessions on 4 computers, needs 1 works 7 done 16 free 14'
-check "every session is there from the start" all.tree 'Button "Homekeeper, waiting for you'
+check "at first every computer shows its teams, folded" first.tree 'Button "river , 7 session"' 'Button "Homekeeper'
+check "a click opens one of them" team.tree 'Button "Harbor, working' 'Button "Homekeeper'
+check "and one level further everybody is there" all.tree 'Button "Homekeeper, waiting for you'
 check "with what it is about" all.tree 'Button "Harbor, working, Translating the oven'
 check "a computer that does not answer says why" all 'barn lost: ssh: connect to host barn port 22'
-check "folded, the computers alone are left" fold.tree 'Button "attic, 3 teams, 20 session"' 'Button "Harbor'
-check "and one of them unfolds by itself" fold.tree 'Button "Homekeeper, waiting for you'
+check "folded, the computers alone are left" fold.tree 'Button "attic, 3 teams, 20 session"' 'Button "library'
+check "and one of them unfolds by itself" fold.tree 'Button "studio ada, 2 session"' 'Button "library'
+check "the switch brings all of them back" fold2.tree 'Button "Homekeeper, waiting for you'
 check "a new session begins with the computer it was asked for" find.tree 'Open on attic'
 check "a folder Claude Code was never in is asked about, and not answered for the person" trust.tree 'Yes, go on'
 check "after a yes it is there, at work on its first task" trust 'DESK 39 sessions .*works 8 .* FRESH'
