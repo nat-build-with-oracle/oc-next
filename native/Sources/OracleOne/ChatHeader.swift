@@ -12,6 +12,10 @@ struct ChatHeader: View {
     let b = Here.board.body(chat.id), soul = Here.board.soul(of: chat.id)
     HStack(spacing: 10) {
       if showsList { ShowList(nav: nav).padding(.leading, lead) }
+      if let back = nav.cameFrom {
+        Button { nav.cameFrom = nil; Mac.open(back) } label: { HStack(spacing: 4) { Image(systemName: "chevron.left").font(.system(size: 11, weight: .bold)); Text("Desk") } }
+          .buttonStyle(Pill(height: 28)).help(L("กลับไปที่ Oracle Desk", "Back to Oracle Desk")).accessibilityLabel(L("กลับไปที่ Oracle Desk", "Back to Oracle Desk"))
+      }
       FaceView(Here.face(chat), size: 34)
       VStack(alignment: .leading, spacing: 1) {
         Txt(soul?.name ?? Here.name(chat), Role(15, .semibold, line: 20, thai: 22), T.text).lineLimit(1)

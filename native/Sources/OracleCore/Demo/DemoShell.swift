@@ -153,6 +153,7 @@ public final class DemoShell: Shell, @unchecked Sendable {
 
   public func run(_ script: String, in account: Account, wait: Double, feed: Data?) async throws -> Data {
     if script == Scripts.machines { return Data("[]".utf8) }
+    if script == Scripts.kind { return Data((account.isHere ? "MacBook Air" : account.target.contains("attic") ? "Mac mini" : "chassis 3").utf8) }
     try? await Task.sleep(for: .milliseconds(account.isHere ? 5 : 40))
     if account.target.contains("barn") { throw PurrError(status: 503, message: "ssh: connect to host barn port 22: Operation timed out") }
     if script.contains("workspace create") { try? await Task.sleep(for: .seconds(1)) }

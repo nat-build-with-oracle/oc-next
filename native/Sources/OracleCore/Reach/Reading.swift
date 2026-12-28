@@ -46,6 +46,18 @@ enum Reading {
     for i in out.indices { if let f = files[out[i].session] { (out[i].size, out[i].changed) = f } }
     return (user, host, out, sessions)
   }
+  static func kind(_ d: Data) -> AccountState.Kind? {
+    let s = String(decoding: d, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
+    if s.hasPrefix("chassis") {
+      switch Int(s.dropFirst(7).trimmingCharacters(in: .whitespaces)) ?? 0 {
+      case 8, 9, 10, 14, 30, 31, 32: return .laptop
+      case 17, 22, 23, 25, 28, 29: return .server
+      default: return .pc
+      }
+    }
+    for (word, k) in [("MacBook", AccountState.Kind.laptop), ("mini", .mini), ("Studio", .studio), ("iMac", .imac), ("Mac Pro", .macpro)] where s.contains(word) { return k }
+    return nil
+  }
   /// One conversation open twice: each gets an id of its own, and says so. The order does not depend on who answered first
   static func apart(_ all: [Body]) -> [Body] {
     let many = Dictionary(grouping: all, by: \.session).filter { $0.value.count > 1 }

@@ -101,14 +101,15 @@ import SwiftUI
     nav.start()
     Notifier.shared.start(store) { [nav] in nav.go($0); Self.showMain() }
   }
-  /// An address of this app: `oracle-one://chat/<id>` brings that chat to the front (Oracle Desk asks for it). Any program and any web page can
+  /// An address of this app: `oracle-one://chat/<id>?from=oracle-desk` brings that chat to the front (Oracle Desk asks for it). Any program and any web page can
   /// open one, so it does nothing else, and a chat that is not there is not opened
   func open(_ u: URL) {
-    guard hasChats, u.host() == "chat", let id = u.path(percentEncoded: true).dropFirst().removingPercentEncoding, !id.isEmpty else { return }
+    if !hasChats { if !isStage { Self.showMain() }; return }
+    guard u.host() == "chat", let id = u.path(percentEncoded: true).dropFirst().removingPercentEncoding, !id.isEmpty else { return }
     if !isStage { Self.showMain() }
     Task {
       for _ in 0..<150 where store.chat(id) == nil { try? await Task.sleep(for: .milliseconds(200)) }
-      if store.chat(id) != nil { nav.go(id) }
+      if store.chat(id) != nil { nav.go(id); nav.cameFrom = Self.back(u) }
     }
   }
   /// bring the main window back (closed, or behind)

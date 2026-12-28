@@ -2,14 +2,14 @@ import OracleCore
 import OracleKit
 import SwiftUI
 
-/// where things stand in a row: the marks of a computer, of its herdr sessions and what a session is about begin on one line
+/// where things stand in a row: the ticks of a computer and of its herdr sessions begin on one line
 enum Lane {
-  static let side: CGFloat = 16, step: CGFloat = 26, count: CGFloat = 64
-  /// from the left edge of a row to the ticks
+  static let side: CGFloat = 16, chevron: CGFloat = 24, count: CGFloat = 64
   #if os(iOS)
-  static let names: CGFloat = 268
+  /// from the left edge of a row to the ticks; the sign of a computer; a session
+  static let names: CGFloat = 272, sign: CGFloat = 50, tile: CGFloat = 212, face: CGFloat = 36
   #else
-  static let names: CGFloat = 238
+  static let names: CGFloat = 240, sign: CGFloat = 44, tile: CGFloat = 200, face: CGFloat = 32
   #endif
 }
 
@@ -30,7 +30,7 @@ struct Overview<Top: View>: View {
               Summary(desk: desk, machines: all)
               VStack(spacing: 0) { ForEach(all) { MachineRow(desk: desk, m: $0) } }.padding(.horizontal, narrow ? 8 : 24).onHover { over = $0 }
               if !all.isEmpty { foot(narrow) }
-            }.frame(maxWidth: 860).frame(maxWidth: .infinity).thinScrollers()
+            }.frame(maxWidth: 1100).frame(maxWidth: .infinity).thinScrollers()
           }
           .onChange(of: desk.fresh) { if let f = desk.fresh { withAnimation(Motion.isLess ? nil : .easeOut(duration: 0.3)) { to.scrollTo(f, anchor: .center) } } }
         }
@@ -38,7 +38,7 @@ struct Overview<Top: View>: View {
     }
   }
   private func foot(_ narrow: Bool) -> some View {
-    HStack { Txt(L("หนึ่งขีด = หนึ่ง session", "One tick = one session"), .small, T.text2); Spacer(minLength: 12); if !narrow { Txt(L("กดเครื่องหรือทีมเพื่อกาง", "Click a computer or a team to unfold it"), .small, T.text2) } }
+    HStack { Txt(L("หนึ่งขีด = หนึ่ง session", "One tick = one session"), .small, T.text2); Spacer(minLength: 12); if !narrow { Txt(L("กดเครื่องหรือทีมเพื่อพับ", "Click a computer or a team to fold it"), .small, T.text2) } }
       .padding(.horizontal, narrow ? 24 : 40).padding(.top, 22).padding(.bottom, 26)
   }
 }
@@ -59,7 +59,7 @@ private struct Summary: View {
         Spacer(minLength: 8)
         Button { desk.start() } label: { HStack(spacing: 7) { Image(systemName: "plus").font(.system(size: 13, weight: .bold)); if !narrow { Text(L("เปิด session", "New session")) } } }.buttonStyle(Pill(kind: .primary, height: 44)).help("⌘N").accessibilityLabel(L("เปิด session", "New session")).disabled(!known).padding(.bottom, narrow ? 2 : 8)
       }.accessibilityElement(children: .contain)
-      FlowRow(spacing: narrow ? 18 : 26, line: 6) {
+      HStack(alignment: .top, spacing: 12) { FlowRow(spacing: narrow ? 18 : 26, line: 6) {
         ForEach([Mood.works, .done, .free, .needs], id: \.self) { m in
           let n = all.count(m), presses = m == .needs && n > 0
           HStack(spacing: 8) {
@@ -68,7 +68,7 @@ private struct Summary: View {
           }.fixedSize().accessibilityElement(children: .combine)
         }
         if lost > 0 { Txt(L("\(lost) เครื่องไม่ตอบ", lost == 1 ? "1 computer does not answer" : "\(lost) computers do not answer"), .body, T.danger).fixedSize() }
-      }
+      }; if !all.isEmpty { FoldAll(desk: desk) } }
     }.padding(.horizontal, narrow ? 24 : 40).padding(.bottom, 26)
   }
 }
@@ -83,6 +83,18 @@ struct Ticks: View {
       let pitch = min(10, z.width / CGFloat(max(1, moods.count))), w = max(1.5, pitch * 0.7)
       for (i, m) in moods.enumerated() { c.fill(Path(roundedRect: CGRect(x: CGFloat(i) * pitch, y: 0, width: w, height: z.height), cornerRadius: min(2, w / 2)), with: .color(m.ink)) }
     }.frame(height: height).accessibilityElement().accessibilityLabel(Mood.allCases.filter { m in moods.contains(m) }.map { m in "\(moods.count { $0 == m }) \(m.words)" }.joined(separator: ", "))
+  }
+}
+
+/// everything unfolded, or the computers alone
+private struct FoldAll: View {
+  let desk: Desk
+  @State private var over = false
+  var body: some View {
+    let folded = desk.isFolded, words = folded ? L("กางทั้งหมด", "Unfold everything") : L("พับทั้งหมด", "Fold everything")
+    Button { withAnimation(Motion.isLess ? nil : .easeOut(duration: 0.2)) { desk.unfold(folded) } } label: {
+      Image(systemName: folded ? "rectangle.expand.vertical" : "rectangle.compress.vertical").font(.system(size: 14, weight: .medium)).foregroundStyle(T.text2).frame(width: 32, height: 28).background(T.ink(over ? 0.08 : 0), in: .rect(cornerRadius: 8)).contentShape(Rectangle())
+    }.buttonStyle(.plain).hand().onHover { over = $0 }.help(words).accessibilityLabel(words).padding(.vertical, -3)
   }
 }
 
@@ -106,18 +118,22 @@ private struct MachineRow: View {
   }
   private func wide(_ open: Bool) -> some View {
     HStack(spacing: 0) {
-      HStack(spacing: 0) { Chevron(open: open).opacity(m.busy.isEmpty ? 0 : 1); name; Spacer(minLength: 8) }.frame(width: Lane.names)
+      HStack(spacing: 0) { Chevron(open: open).opacity(m.busy.isEmpty ? 0 : 1); sign; VStack(alignment: .leading, spacing: 0) { Txt(m.id, .machine, T.text).lineLimit(1); aside }.padding(.leading, 12); Spacer(minLength: 8) }.frame(width: Lane.names)
       if m.isLost { why } else { Ticks(sessions: m.sessions, height: 26); count.frame(width: Lane.count, alignment: .trailing) }
     }
   }
   private func tight(_ open: Bool) -> some View {
     HStack(spacing: 0) {
       Chevron(open: open).opacity(m.busy.isEmpty ? 0 : 1)
+      sign.padding(.trailing, 12)
       VStack(alignment: .leading, spacing: 6) { HStack(alignment: .firstTextBaseline, spacing: 8) { Txt(m.id, .machine, T.text).lineLimit(1); aside }; if m.isLost { why } else { Ticks(sessions: m.sessions, height: 18) } }
       if !m.isLost { count.fixedSize().padding(.leading, 14) }
     }
   }
-  private var name: some View { VStack(alignment: .leading, spacing: 0) { Txt(m.id, .machine, T.text).lineLimit(1); aside } }
+  /// a laptop, a Mac mini, a PC: found with the eye before the name is read
+  private var sign: some View {
+    Image(systemName: m.symbol).font(.system(size: Lane.sign * 0.44, weight: .regular)).foregroundStyle(m.isLost ? T.text3 : T.text).frame(width: Lane.sign, height: Lane.sign).background(T.ink(0.07), in: .rect(cornerRadius: 12, style: .continuous)).opacity(m.isLost ? 0.6 : 1).accessibilityHidden(true)
+  }
   private var aside: some View { Txt(about, .small, m.troubles.isEmpty ? T.text2 : T.danger).lineLimit(1) }
   private var why: some View { Txt(m.troubles.first?.why ?? "", .small, T.text2).lineLimit(2).frame(maxWidth: .infinity, alignment: .leading) }
   private var count: some View { Txt(m.isAsking ? "…" : "\(m.sessions.count)", .count, T.text).monospacedDigit() }
@@ -146,42 +162,63 @@ private struct CrewRow: View {
             HStack(spacing: 0) {
               HStack(spacing: 0) {
                 Chevron(open: open)
+                Image(systemName: "person.2").font(.system(size: 13, weight: .medium)).foregroundStyle(T.text2).frame(width: 28, alignment: .leading).accessibilityHidden(true)
                 HStack(alignment: .firstTextBaseline, spacing: 6) { Txt(called.name, .crew, T.text).lineLimit(1).truncationMode(.middle); if let u = called.user { Txt(u, .small, T.text2).lineLimit(1).fixedSize() } }
                 Spacer(minLength: 8)
-              }.frame(width: narrow ? 150 : Lane.names - Lane.step)
-              Ticks(sessions: c.sessions, height: narrow ? 16 : 20)
+              }.frame(width: narrow ? 176 : Lane.names)
+              Ticks(sessions: c.sessions, height: narrow ? 14 : 18)
               Txt("\(c.sessions.count)", .crewCount, T.text).monospacedDigit().frame(width: narrow ? 34 : Lane.count, alignment: .trailing)
-            }.padding(.leading, narrow ? Lane.side : Lane.side + Lane.step).frame(maxHeight: .infinity).contentShape(Rectangle())
+            }.padding(.leading, Lane.side).frame(maxHeight: .infinity).contentShape(Rectangle())
           }.buttonStyle(.plain).hand().accessibilityLabel("\(called.name) \(called.user ?? ""), \(c.sessions.count) session").accessibilityValue(open ? L("กางอยู่", "unfolded") : "")
           Plus(words: L("เปิด session ใน \(called.name) บน \(m.id)", "New session in \(called.name) on \(m.id)"), quiet: true) { desk.start(m, c) }.padding(.leading, narrow ? 14 : 24).padding(.trailing, Lane.side)
         }.frame(height: Hand.crew).background(T.ink(over ? 0.03 : 0))
       }
-      if open { VStack(spacing: 0) { ForEach(c.sessions) { SessionRow(desk: desk, s: $0, name: names[$0.id] ?? $0.soul).id($0.id) } }.padding(.bottom, 8) }
+      if open { Tiles(least: Lane.tile, gap: 8) { ForEach(c.sessions) { Tile(desk: desk, s: $0, name: names[$0.id] ?? $0.soul).id($0.id) } }.padding(.horizontal, narrow ? 10 : Lane.side).padding(.bottom, 10) }
     }
   }
 }
 
-/// one session: whose it is, what it is about, what it does. A click opens its chat in Oracle One, where there is one that can be asked for it
-private struct SessionRow: View {
+/// One session: whose it is, what it does and what it is about. A click opens its chat in Oracle One, where there is one that can be asked for it
+private struct Tile: View {
   let desk: Desk, s: Session, name: String
-  @Environment(\.isNarrow) private var narrow
   var body: some View {
-    let mood = Mood(s), app = OneApp.shared.canOpen
+    let mood = Mood(s), app = OneApp.shared.canOpen, fresh = desk.fresh == s.id
     Hover("session:" + s.id) { over in
       Button { OneApp.shared.open(s.chat) } label: {
-        HStack(spacing: 0) {
-          HStack(spacing: 0) { Circle().fill(mood.ink).frame(width: 8, height: 8).frame(width: 18, alignment: .leading); Txt(name, .row, T.text).lineLimit(1).truncationMode(.middle); Spacer(minLength: 10) }.frame(width: narrow ? nil : Lane.names - Lane.step * 2)
-          if !narrow { Txt(about, .small, T.text2).lineLimit(1).frame(maxWidth: .infinity, alignment: .leading) }
-          Txt(mood.words, .small.weight(mood == .needs ? .semibold : .regular), mood == .needs ? T.needsText : T.text2).lineLimit(1).fixedSize().padding(.leading, 12)
-          if app { Txt(L("เปิดแชท", "Open chat"), .small.weight(.medium), T.accentText).fixedSize().padding(.leading, 18) }
-        }.padding(.leading, narrow ? Lane.side + Lane.step : Lane.side + Lane.step * 2).padding(.trailing, Lane.side).frame(minHeight: Hand.row).contentShape(Rectangle())
-          .background(RoundedRectangle(cornerRadius: 10).fill(desk.fresh == s.id ? T.picked : T.ink(over && app ? 0.05 : 0)).padding(.horizontal, 8))
-      }.buttonStyle(.plain).hand(app).help("\(s.place) · \(s.pane)\n\(s.title)\n\(s.cwd)").accessibilityLabel([name, about, mood.words].filter { !$0.isEmpty }.joined(separator: ", "))
+        HStack(spacing: 11) {
+          FaceView(desk.face(s), size: Lane.face)
+            // at work: a ring that turns. (The window server turns it, not this app)
+            .overlay { if mood == .works { SpinArc(mood.ink, width: 2, part: 0.35, seconds: 1.6).padding(-4) } }
+            .overlay(alignment: .bottomTrailing) { if mood != .works { Circle().fill(mood.ink).frame(width: 9, height: 9).padding(2).background(fresh ? T.picked : T.tile, in: .circle).offset(x: 3, y: 3) } }
+          VStack(alignment: .leading, spacing: 0) {
+            Txt(name, .row, T.text).lineLimit(1).truncationMode(.middle)
+            // (the colour says what it does: its words stand here only where there is nothing better to tell, or where somebody has to come)
+            Txt(mood == .needs || about.isEmpty ? mood.words : about, .small.weight(mood == .needs ? .semibold : .regular), mood == .needs ? T.needsText : mood == .works ? T.worksText : T.text2).lineLimit(1)
+          }
+          Spacer(minLength: 0)
+          if app { Image(systemName: "bubble.left").font(.system(size: 13, weight: .medium)).foregroundStyle(over ? T.accentText : T.text3.opacity(0.7)) }
+        }.padding(.horizontal, 12).frame(maxWidth: .infinity, minHeight: Hand.tile, alignment: .leading).background(fresh ? T.picked : T.tile, in: .rect(cornerRadius: 13, style: .continuous))
+          .overlay(RoundedRectangle(cornerRadius: 13, style: .continuous).fill(T.ink(over && app ? 0.05 : 0))).contentShape(.rect(cornerRadius: 13, style: .continuous))
+      }.buttonStyle(.plain).hand(app).help("\(s.place) · \(s.pane)\n\(s.title)\n\(s.cwd)" + (app ? "\n" + L("เปิดแชทใน Oracle One", "Opens its chat in Oracle One") : "")).accessibilityLabel([name, mood.words, about].filter { !$0.isEmpty }.joined(separator: ", "))
     }
   }
   /// what it does in a worktree, and what its terminal says. One Latin word is only a name once more; Thai is written without spaces
   private var about: String {
     let job = s.job(desk.me), title = (s.title.contains(" ") || s.title.isThai) && s.title != job ? s.title : nil
     return [job, title].compactMap { $0 }.joined(separator: " · ")
+  }
+}
+
+/// boxes of one width, as many beside each other as fit
+private struct Tiles: Layout {
+  let least: CGFloat, gap: CGFloat
+  private func columns(_ w: CGFloat) -> (Int, CGFloat) { let n = max(1, Int((w + gap) / (least + gap))); return (n, (w - CGFloat(n - 1) * gap) / CGFloat(n)) }
+  func sizeThatFits(proposal p: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+    let w = p.width ?? 600, (n, one) = columns(w), high = subviews.map { $0.sizeThatFits(ProposedViewSize(width: one, height: nil)).height }.max() ?? 0, lines = (subviews.count + n - 1) / n
+    return CGSize(width: w, height: CGFloat(lines) * high + CGFloat(max(0, lines - 1)) * gap)
+  }
+  func placeSubviews(in b: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+    let (n, one) = columns(b.width), lines = max(1, (subviews.count + n - 1) / n), high = (b.height - CGFloat(lines - 1) * gap) / CGFloat(lines)
+    for (i, s) in subviews.enumerated() { s.place(at: CGPoint(x: b.minX + CGFloat(i % n) * (one + gap), y: b.minY + CGFloat(i / n) * (high + gap)), proposal: ProposedViewSize(width: one, height: high)) }
   }
 }

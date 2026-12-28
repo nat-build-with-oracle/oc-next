@@ -16,6 +16,24 @@ import SwiftUI
   }
 }
 
+extension Soul {
+  /// the look the person gave it, else its letters on a colour: the same in every place
+  @MainActor public func face(_ board: ReachBoard) -> Face {
+    let f = board.faces[id]
+    return Face(emoji: f?.image == nil ? letters : "", color: f?.color ?? OracleStore.colour(name), image: f?.image)
+  }
+  /// two letters tell more than one: "Homekeeper" Ho, "Night Watch" NW
+  private var letters: String {
+    let w = name.split(separator: " ")
+    return w.count > 1 ? w.prefix(2).map { $0.prefix(1).uppercased() }.joined() : name.prefix(1).uppercased() + name.dropFirst().prefix(1).lowercased()
+  }
+}
+
+extension AccountState.Kind {
+  /// its sign
+  public var symbol: String { switch self { case .laptop: "laptopcomputer"; case .mini: "macmini"; case .studio: "macstudio"; case .imac: "desktopcomputer"; case .macpro: "macpro.gen3"; case .pc: "pc"; case .server: "server.rack" } }
+}
+
 extension OracleCore.Body {
   /// what is done in a worktree: by its folder's name ("move-db-solis-issue7-26dec-sat2026" is "move db #7"), and where that
   /// is only a made-up one, by what the pane is called. nil: the oracle's own folder. me: the account one sits at
@@ -32,4 +50,9 @@ extension OracleCore.Body {
     let about = title.contains(" ") ? title : words(title)
     return about.isEmpty ? L("งานแยก", "Side job") : about
   }
+}
+
+extension Boot {
+  /// the way back that an address names: only to an app of our own
+  static func back(_ u: URL) -> URL? { URLComponents(url: u, resolvingAgainstBaseURL: false)?.queryItems?.first { $0.name == "from" }?.value == "oracle-desk" ? URL(string: "oracle-desk://") : nil }
 }

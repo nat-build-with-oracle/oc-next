@@ -15,7 +15,7 @@ import SwiftUI
   /// (made-up sessions are in no other app)
   private func look() { let can = !Boot.shared.isDemo && UIApplication.shared.canOpenURL(URL(string: "oracle-one://chat")!); if canOpen != can { canOpen = can } }
   func open(_ chat: ChatID) {
-    guard canOpen, let id = chat.addingPercentEncoding(withAllowedCharacters: .alphanumerics), let url = URL(string: "oracle-one://chat/\(id)") else { return }
+    guard canOpen, let id = chat.addingPercentEncoding(withAllowedCharacters: .alphanumerics), let url = URL(string: "oracle-one://chat/\(id)?from=oracle-desk") else { return }
     UIApplication.shared.open(url)
   }
 }

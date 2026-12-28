@@ -39,8 +39,8 @@ for app in "$@"; do
 </dict></plist>
 PLIST
   # a locked key chain (a terminal without a login) gives no certificate: ad hoc then, and macOS asks once more for what it had allowed
-  # an address of its own, so that another app can ask it for a chat (Boot.open)
-  [ "$app" != one ] || plutil -insert CFBundleURLTypes -json '[{"CFBundleURLName":"com.buildwithoracle.ocnext.one","CFBundleURLSchemes":["oracle-one"]}]' "$to/Info.plist"
+  # an address of its own: Oracle Desk asks Oracle One for a chat with it, and that one leads back (Boot.open)
+  case "$app" in one|desk) plutil -insert CFBundleURLTypes -json "[{\"CFBundleURLName\":\"com.buildwithoracle.ocnext.$app\",\"CFBundleURLSchemes\":[\"oracle-$app\"]}]" "$to/Info.plist" ;; esac
   codesign --force --sign "${sign:--}" "dist/$name.app" || { echo "signed ad hoc: the key chain gave no certificate" >&2; codesign --force --sign - "dist/$name.app"; }
   echo "dist/$name.app"
 done

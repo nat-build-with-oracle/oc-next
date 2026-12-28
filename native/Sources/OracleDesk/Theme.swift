@@ -7,6 +7,8 @@ enum T {
   /// what is unfolded lies a step lower
   static let well = Color(light: "#F4F3F0", dark: "#0E0E0E")
   static let card = Color(light: "#F1F0EC", dark: "#1F1F1F")
+  /// a session, on `well`
+  static let tile = Color(light: "#FFFFFF", dark: "#1B1B1B")
   static let picked = Color(light: "#E7F1FD", dark: "#0F2A45")
   static let line = Color(light: "#E2E2E2", dark: "#2A2A2A")
   static let text = Color(light: "#0B0B0C", dark: "#F5F5F5")
@@ -17,6 +19,7 @@ enum T {
   static let onText = Color(light: "#FFFFFF", dark: "#171717")
   static let danger = Color(light: "#CD2834", dark: "#FF5667")
   static let needsText = Color(light: "#B23A08", dark: "#FF8A47")
+  static let worksText = Color(light: "#8F5A00", dark: "#E5B454")
   // the ticks: marks, not words
   static let needs = Color(light: "#D9480F", dark: "#FF7A2F")
   static let works = Color(light: "#E0A12C", dark: "#E5B454")
@@ -88,15 +91,15 @@ struct Plus: View {
 
 struct Chevron: View {
   let open: Bool
-  var body: some View { Image(systemName: "chevron.right").font(.system(size: 12, weight: .semibold)).foregroundStyle(open ? T.text : T.text2).rotationEffect(.degrees(open ? 90 : 0)).moves(.easeOut(duration: 0.16), open).frame(width: 26, alignment: .leading).accessibilityHidden(true) }
+  var body: some View { Image(systemName: "chevron.right").font(.system(size: 12, weight: .semibold)).foregroundStyle(open ? T.text : T.text2).rotationEffect(.degrees(open ? 90 : 0)).moves(.easeOut(duration: 0.16), open).frame(width: Lane.chevron, alignment: .leading).accessibilityHidden(true) }
 }
 
 /// what differs between a mouse and a finger
 @MainActor enum Hand {
   #if os(macOS)
-  static let row: CGFloat = 40, crew: CGFloat = 54, machine: CGFloat = 84, hasKeys = true
+  static let row: CGFloat = 40, tile: CGFloat = 52, crew: CGFloat = 50, machine: CGFloat = 84, hasKeys = true
   #else
-  static let row: CGFloat = 48, crew: CGFloat = 60, machine: CGFloat = 94
+  static let row: CGFloat = 48, tile: CGFloat = 60, crew: CGFloat = 56, machine: CGFloat = 94
   /// the screen's own keyboard never comes up unasked
   static var hasKeys: Bool { ComposerFocus.hasKeys }
   #endif

@@ -172,13 +172,13 @@ import UserNotifications
     nav.start(inFront: startsInChat)
     if !isDemo, hasChats { Notifier.shared.start(store) { [weak self] in self?.lookedAt.go($0) } }
   }
-  /// An address of this app: `oracle-one://chat/<id>` opens that chat (Oracle Desk asks for it). Any app and any web page can open one, so it does
+  /// An address of this app: `oracle-one://chat/<id>?from=oracle-desk` opens that chat (Oracle Desk asks for it). Any app and any web page can open one, so it does
   /// nothing else, and a chat that is not there is not opened
   func open(_ u: URL) {
     guard hasChats, isOpen, u.host() == "chat", let id = u.path(percentEncoded: true).dropFirst().removingPercentEncoding, !id.isEmpty else { return }
     Task {
       for _ in 0..<150 where store.chat(id) == nil { try? await Task.sleep(for: .milliseconds(200)) }
-      if store.chat(id) != nil { lookedAt.go(id) }
+      if store.chat(id) != nil { let n = lookedAt; n.go(id); n.cameFrom = Self.back(u) }
     }
   }
   /// what somebody tapped in a notification opens here: in the window in front, for the first one may be closed or lie behind

@@ -25,7 +25,7 @@ import OracleCore
     if canOpen != can { canOpen = can }
   }
   func open(_ chat: ChatID) {
-    guard canOpen, let app, let id = chat.addingPercentEncoding(withAllowedCharacters: .alphanumerics), let url = URL(string: "\(Self.scheme)://chat/\(id)") else { return }
+    guard canOpen, let app, let id = chat.addingPercentEncoding(withAllowedCharacters: .alphanumerics), let url = URL(string: "\(Self.scheme)://chat/\(id)?from=oracle-desk") else { return }
     NSWorkspace.shared.open([url], withApplicationAt: app, configuration: NSWorkspace.OpenConfiguration())
   }
 }

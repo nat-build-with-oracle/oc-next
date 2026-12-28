@@ -8,17 +8,8 @@ import SwiftUI
   static var board: ReachBoard { reach.board }
   /// the account one sits at. The same name on another computer is the same person; only other names are told
   static var me: String { board.accounts.first { $0.account.isHere }?.user ?? "" }
-  /// the look the person gave it, else its letters on a colour: the same in every place
-  static func face(_ s: Soul) -> Face {
-    let f = board.faces[s.id]
-    return Face(emoji: f?.image == nil ? letters(s.name) : "", color: f?.color ?? OracleStore.colour(s.name), image: f?.image)
-  }
+  static func face(_ s: Soul) -> Face { s.face(board) }
   static func face(_ c: Chat) -> Face { board.soul(of: c.id).map(face) ?? c.face }
-  /// two letters tell more than one: "Homekeeper" Ho, "Night Watch" NW
-  private static func letters(_ name: String) -> String {
-    let w = name.split(separator: " ")
-    return w.count > 1 ? w.prefix(2).map { $0.prefix(1).uppercased() }.joined() : name.prefix(1).uppercased() + name.dropFirst().prefix(1).lowercased()
-  }
   /// "attic" · "garden ada": the computer, and the account when it is somebody else's
   static func home(_ b: OracleCore.Body) -> String { b.pane.isEmpty || b.user == me ? b.host : "\(b.host) \(b.user)" }
   /// what is done in a worktree. nil: the oracle's own folder

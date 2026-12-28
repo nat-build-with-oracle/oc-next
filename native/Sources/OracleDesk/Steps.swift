@@ -2,13 +2,13 @@ import OracleCore
 import OracleKit
 
 /// what a check or a picture asks for with `--do`, the same on the Mac and on an iPad:
-///   unfold=all|NAME (a computer, or COMPUTER/TEAM)  new[=COMPUTER[/TEAM]]  computer=NAME  crew=NAME  oracle=NAME  first=WORDS  go
+///   unfold=all|none|NAME (a computer, or COMPUTER/TEAM)  new[=COMPUTER[/TEAM]]  computer=NAME  crew=NAME  oracle=NAME  first=WORDS  go
 ///   yes, no (to the question about the folder)  leave  desk (prints what there is)
 extension Desk {
   func step(_ name: String, _ v: String) async -> Bool {
     let p = v.split(separator: "/").map(String.init), m = machines.first { $0.id == p.first }, c = p.count > 1 ? m?.crews.first { $0.session == p[1] } : nil
     switch name {
-    case "unfold": if v == "all" { unfold(true) } else if let id = c?.id ?? m?.id { if let m, !isOpen(m.id) { fold(m.id) }; if !isOpen(id) { fold(id) } } else { print("STAGE no computer \(v)") }
+    case "unfold": if v == "all" || v == "none" { unfold(v == "all") } else if let id = c?.id ?? m?.id { if let m, !isOpen(m.id) { fold(m.id) }; if !isOpen(id) { fold(id) } } else { print("STAGE no computer \(v)") }
     case "new": start(m, c)
     case "computer": opener?.pick(machine: v)
     case "crew": if let t = opener?.at?.crews.first(where: { $0.session == v }) { opener?.pick(crew: t.id) } else { print("STAGE no team \(v)") }

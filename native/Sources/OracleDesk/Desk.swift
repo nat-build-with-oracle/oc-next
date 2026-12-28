@@ -34,6 +34,8 @@ struct Machine: Identifiable {
   var busy: [Crew] { crews.filter { !$0.sessions.isEmpty } }
   /// nobody there answers
   var isLost: Bool { !accounts.isEmpty && accounts.allSatisfy { if case .failed = $0.answer { true } else { false } } }
+  /// its sign, by what kind of computer it is
+  var symbol: String { accounts.lazy.compactMap(\.kind).first?.symbol ?? "desktopcomputer" }
   var isAsking: Bool { accounts.contains { $0.answer == .asking } && sessions.isEmpty }
   var troubles: [(user: String, why: String)] { accounts.compactMap { a in if case .failed(let why) = a.answer { (a.user, why) } else { nil } } }
 }
@@ -44,7 +46,8 @@ struct Machine: Identifiable {
   @ObservationIgnored private let remembers: Bool
   @ObservationIgnored private let steady = Steady()
   @ObservationIgnored private var asked = true
-  private(set) var unfolded: Set<String> { didSet { if remembers { UserDefaults.standard.set(unfolded.sorted(), forKey: "unfolded") } } }
+  /// computers and herdr sessions that somebody folded; all the others show who is in them
+  private(set) var folded: Set<String> { didSet { if remembers { UserDefaults.standard.set(folded.sorted(), forKey: "folded") } } }
   /// a new session on its way; nil: everything there is
   private(set) var opener: Opener?
   /// the one that was just opened: marked for a moment
@@ -53,7 +56,7 @@ struct Machine: Identifiable {
   init(_ reach: any Reaching, remembers: Bool) {
     self.reach = reach
     self.remembers = remembers
-    unfolded = remembers ? Set(UserDefaults.standard.stringArray(forKey: "unfolded") ?? []) : []
+    folded = remembers ? Set(UserDefaults.standard.stringArray(forKey: "folded") ?? []) : []
   }
   /// The core looks around for as long as somebody listens. (On an iPad the store does: it knows how to come back after a sleep)
   func watch() async { while !Task.isCancelled { do { for try await _ in reach.events() {} } catch {}; try? await Task.sleep(for: .seconds(2)) } }
@@ -86,9 +89,13 @@ struct Machine: Identifiable {
   /// "library", or "library ada" where it is somebody else's account
   func called(_ c: Crew) -> (name: String, user: String?) { (c.session, c.user == me ? nil : c.user) }
 
-  func isOpen(_ id: String) -> Bool { unfolded.contains(id) }
-  func fold(_ id: String) { unfolded.formSymmetricDifference([id]) }
-  func unfold(_ all: Bool) { unfolded = all ? Set(machines.flatMap { [$0.id] + $0.crews.map(\.id) }) : [] }
+  func isOpen(_ id: String) -> Bool { !folded.contains(id) }
+  func fold(_ id: String) { folded.formSymmetricDifference([id]) }
+  /// all: also what is inside of them. Folded, the computers alone are left
+  func unfold(_ all: Bool) { folded = all ? [] : Set(machines.map(\.id)) }
+  var isFolded: Bool { let m = machines.filter { !$0.busy.isEmpty }; return !m.isEmpty && m.allSatisfy { !isOpen($0.id) } }
+  func face(_ s: Session) -> Face { (reach.board.soul(of: s.chat) ?? Soul(id: s.soul, name: names[s.id] ?? s.soul, bodies: [])).face(reach.board) }
+  func face(_ f: Folder) -> Face { Soul(id: f.soul, name: f.name, bodies: []).face(reach.board) }
 
   // ── a new session ──
   func start(_ machine: Machine? = nil, _ crew: Crew? = nil) { opener = Opener(self, machine?.id, crew?.id) }
@@ -96,7 +103,7 @@ struct Machine: Identifiable {
   /// it is there: its computer and its herdr session are unfolded, and it is marked for some seconds
   func arrived(_ b: Session) {
     opener = nil
-    unfolded.formUnion([b.host, b.place])
+    folded.subtract([b.host, b.place])
     fresh = b.id
     Task { try? await Task.sleep(for: .seconds(6)); if fresh == b.id { fresh = nil } }
   }

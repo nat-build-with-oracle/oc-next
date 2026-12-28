@@ -52,6 +52,8 @@ public final class Reach: Reaching, @unchecked Sendable {
   private var found: [Account] = []
   private var seen: [Account: [Body]] = [:]
   private var answers: [Account: AccountState] = [:]
+  /// asked for once: it stays what it is
+  private var kinds: [Account: AccountState.Kind?] = [:]
   private var herd = Herd()
   private var helpers: [URL: Helper] = [:]
   private var ears: [UUID: AsyncThrowingStream<WireEvent, Error>.Continuation] = [:]
@@ -171,7 +173,15 @@ public final class Reach: Reaching, @unchecked Sendable {
       guard let r = Reading.look(d, a) else { throw PurrError(status: 0, message: "no answer") }
       lock.withLock {
         seen[a] = r.bodies
-        answers[a] = AccountState(account: a, user: r.user, host: r.host, answer: .ok, bodies: r.bodies.count, sessions: r.sessions)
+        answers[a] = AccountState(account: a, user: r.user, host: r.host, answer: .ok, bodies: r.bodies.count, sessions: r.sessions, kind: kinds[a] ?? nil)
+      }
+      if lock.withLock({ kinds[a] == nil }) {
+        lock.withLock { kinds[a] = .some(nil) }
+        Task {
+          guard let d = try? await shell.run(Scripts.kind, in: a, wait: 15) else { return lock.withLock { kinds[a] = nil } }
+          lock.withLock { kinds[a] = .some(Reading.kind(d)); answers[a]?.kind = Reading.kind(d) }
+          publish()
+        }
       }
     } catch {
       if lock.withLock({ carrying[a] ?? 0 }) > 0 { return }

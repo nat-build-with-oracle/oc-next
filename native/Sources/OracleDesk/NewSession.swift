@@ -19,7 +19,7 @@ struct NewSession: View {
           if let m = o.at, m.crews.count > 1 { part(L("ทีมไหน", "In which team")) { crews(m) } }
           part(L("oracle ตัวไหน", "Which oracle")) { oracle }
           part(L("งานแรก (ไม่ใส่ก็ได้)", "Its first task (you may leave it empty)")) { words }
-        }.disabled(isFixed).opacity(isFixed ? 0.45 : 1).padding(.horizontal, narrow ? 20 : 40).padding(.top, 8).padding(.bottom, 24).frame(maxWidth: 860, alignment: .leading).frame(maxWidth: .infinity).thinScrollers()
+        }.disabled(isFixed).opacity(isFixed ? 0.45 : 1).padding(.horizontal, narrow ? 20 : 40).padding(.top, 8).padding(.bottom, 24).frame(maxWidth: 900, alignment: .leading).frame(maxWidth: .infinity).thinScrollers()
       }.scrollBounceBehavior(.basedOnSize)
       foot
     }.background(T.page)
@@ -36,7 +36,7 @@ struct NewSession: View {
         let on = o.machine == m.id, works = m.sessions.count(.works)
         Choice(on: on, .rect(cornerRadius: 14, style: .continuous)) { o.pick(machine: m.id) } label: {
           VStack(alignment: .leading, spacing: 0) {
-            Txt(m.id, .machine, T.text).lineLimit(1)
+            HStack(spacing: 8) { Txt(m.id, .machine, T.text).lineLimit(1); Spacer(minLength: 0); Image(systemName: m.symbol).font(.system(size: 18)).foregroundStyle(on ? T.accentText : T.text2) }
             Txt(m.sessions.count == 1 ? "1 session" : L("\(m.sessions.count) session", "\(m.sessions.count) sessions"), .small, T.text2)
             Txt(works == 0 ? L("ไม่มีใครทำงานอยู่", "nobody works") : L("กำลังทำ \(works)", "\(works) working"), .small, on ? T.accentText : T.text2).lineLimit(1)
           }.padding(.horizontal, 16).padding(.vertical, 12).frame(maxWidth: .infinity, alignment: .leading)
@@ -58,7 +58,8 @@ struct NewSession: View {
   // ── the oracle: found by a few letters, and then it stands there alone ──
   @ViewBuilder private var oracle: some View {
     if let f = o.folder {
-      HStack(spacing: 10) {
+      HStack(spacing: 12) {
+        FaceView(desk.face(f), size: 36)
         VStack(alignment: .leading, spacing: 0) { Txt(f.name, .crew, T.text).lineLimit(1); Txt(f.soul, .small, T.text2).lineLimit(1).truncationMode(.middle) }
         Spacer(minLength: 8)
         if o.already(f) > 0 { Txt(already(f), .small, T.text2).fixedSize() }
@@ -87,6 +88,7 @@ struct NewSession: View {
     Hover("folder:" + f.path) { over in
       Button { choose(f) } label: {
         HStack(spacing: 10) {
+          FaceView(desk.face(f), size: 26)
           Txt(f.name, .row, T.text).lineLimit(1).layoutPriority(1)
           Txt(f.soul, .small, T.text2).lineLimit(1).truncationMode(.middle)
           Spacer(minLength: 8)
@@ -125,7 +127,7 @@ struct NewSession: View {
         case .half(_, let why):
           ask(L("เปิดแล้ว แต่ยังไม่ได้ส่งงานแรก", "It is open, but its first task was not sent"), why, nil) { Button(L("กลับหน้ารวม", "Back to all")) { o.leave() }.buttonStyle(Pill(kind: .primary)) }
         }
-      }.padding(.horizontal, narrow ? 20 : 40).padding(.vertical, 16).frame(maxWidth: 860).frame(maxWidth: .infinity)
+      }.padding(.horizontal, narrow ? 20 : 40).padding(.vertical, 16).frame(maxWidth: 900).frame(maxWidth: .infinity)
     }
   }
   private var cancel: some View { Button(L("ยกเลิก", "Cancel")) { o.leave() }.buttonStyle(Pill(kind: .plain)) }
@@ -133,7 +135,10 @@ struct NewSession: View {
   private func busy(_ s: String) -> some View { HStack(spacing: 10) { SpinArc(T.accent, width: 2).frame(width: 14, height: 14); Txt(s, .body, T.text); Spacer(minLength: 0) }.frame(minHeight: 40).accessibilityElement(children: .combine) }
   private func ask(_ title: String, _ more: String, _ mono: String?, @ViewBuilder _ buttons: () -> some View) -> some View {
     VStack(alignment: .leading, spacing: 12) {
-      VStack(alignment: .leading, spacing: 3) { Txt(title, .crew, T.text).fixedSize(horizontal: false, vertical: true); Txt(more, .body, T.text2).fixedSize(horizontal: false, vertical: true) }
+      HStack(alignment: .top, spacing: 14) {
+        Image(systemName: "exclamationmark.shield").font(.system(size: 22)).foregroundStyle(T.needsText).frame(width: 28).accessibilityHidden(true)
+        VStack(alignment: .leading, spacing: 3) { Txt(title, .crew, T.text).fixedSize(horizontal: false, vertical: true); Txt(more, .body, T.text2).fixedSize(horizontal: false, vertical: true) }
+      }
       if let mono, !mono.isEmpty { Txt(mono, .mono, T.text).fixedSize(horizontal: false, vertical: true).textSelection(.enabled).padding(12).frame(maxWidth: .infinity, alignment: .leading).background(T.card, in: .rect(cornerRadius: 10, style: .continuous)) }
       HStack(spacing: 8) { Spacer(minLength: 0); buttons() }
     }
