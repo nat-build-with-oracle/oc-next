@@ -37,6 +37,8 @@ ask "/one/talk?id=$(s 1)" > "$out/talk"
 ask "/one/talk?id=$(s 1)&had=$(jq -r .etag "$out/talk")" > "$out/same"
 ask /one/done '{"pins":{"a":true,"b":true},"marks":{"s:x":"1"}}' > /dev/null; ask /one/done '{"pins":{"a":false}}' > /dev/null
 ask /one/live '{"lasts":{}}' -N -m 1 | head -1 | jq -c .pins > "$out/pins"
+ask /one/done '{"titles":{"harbour-works":"The harbour","quay":"Quay"}}' > /dev/null; ask /one/done '{"titles":{"quay":""}}' > /dev/null
+ask /one/live '{"lasts":{}}' -N -m 2 | head -1 | jq -cS .titles > "$out/titles"
 ask "/one/talk?id=$(s 1)&after=1-5" > "$out/after"
 ask "/one/screen?id=$(s 4)" > "$out/screen"; ask "/one/menu?id=$(s 6)" > "$out/menu"
 ask "/one/talk?id=$(s 1)" "" --compressed -D "$out/head" -o "$out/zip"
@@ -98,6 +100,7 @@ check "a picture goes along with words, and the oracle sees it" looked 'I see 1 
 check "only what came in here can be taken along, no path" codes '^path 504'
 check "it can be looked at where it stands in the transcript, every byte" shot '^same$'
 check "and nothing else can be read that way" codes '^shot 404'
+check "a name for a work comes, and one goes" titles '^\{"harbour-works":"The harbour","quay":""\}$'
 check "a pin comes, and another one goes, without touching the rest" pins '^\["b"\]$'
 check "who only holds a place loses it" places '^then 200'
 check "it listens on this computer alone" listen "127\.0\.0\.1:$port" "\*:$port"

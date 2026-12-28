@@ -35,6 +35,7 @@ public final class FarReach: Reaching, @unchecked Sendable {
       if on != was { d.pins = Dictionary(uniqueKeysWithValues: on.symmetricDifference(was).map { ($0, on.contains($0)) }) }
       self?.tell(d)
     }
+    s.files.onTitle = { [weak self] in self?.tell(DoorDone(titles: $0)) }
     s.files.onTalk = { [weak self] in self?.tell(DoorDone(talked: $0)) }
   }
   private func tell(_ d: DoorDone) { guard !d.isEmpty else { return }; lock.withLock { owed.add(d) }; Task { await pay() } }

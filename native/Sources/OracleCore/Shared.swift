@@ -88,6 +88,11 @@ struct LocalState: Codable { var said: [String: [String]]?; var queue: [ChatID: 
   /// something was changed here, not read from the disk (FarReach tells the Mac)
   @ObservationIgnored var onChange: ((_ old: SharedState, _ new: SharedState) -> Void)?
   @ObservationIgnored var onTalk: (([String: Double]) -> Void)?
+  /// Oracle Desk: what the person calls the work of an owner of repositories; owners with one name are one work. "": its own name again. In a file of its own,
+  /// because an older app that writes state.json would drop what it does not know
+  public private(set) var titles: [String: String] = [:]
+  @ObservationIgnored private var titled: Date?
+  @ObservationIgnored var onTitle: (([String: String]) -> Void)?
 
   public init(app: String, folder: URL? = nil, old: URL? = nil) {
     let env = ProcessInfo.processInfo.environment
@@ -119,10 +124,31 @@ struct LocalState: Codable { var said: [String: [String]]?; var queue: [ChatID: 
     try? d.write(to: to, options: .atomic)
     try? FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: to.path)
   }
-  private var stamp: Date? { (try? FileManager.default.attributesOfItem(atPath: folder.appending(path: "state.json").path))?[.modificationDate] as? Date }
+  private var stamp: Date? { stamp("state.json") }
+  private func stamp(_ name: String) -> Date? { (try? FileManager.default.attributesOfItem(atPath: folder.appending(path: name).path))?[.modificationDate] as? Date }
+  private func rereadTitles() {
+    let now = stamp("works.json")
+    guard now != titled else { return }
+    titled = now
+    if let t: [String: String] = read("works.json"), t != titles { titles = t }
+  }
+  /// Only what is new, by owner: other names may have come from elsewhere meanwhile. told: it comes from the other side, which knows it already
+  public func title(_ new: [String: String], told: Bool = false) {
+    let lock = open(folder.appending(path: "state.lock").path, O_CREAT | O_RDWR, 0o600)
+    if lock >= 0 { flock(lock, LOCK_EX) }
+    defer { if lock >= 0 { flock(lock, LOCK_UN); close(lock) } }
+    rereadTitles()
+    let new = new.filter { !$0.key.isEmpty && $0.key.count <= 100 && $0.value.count <= 60 && titles[$0.key] ?? "" != $0.value }
+    guard !new.isEmpty, titles.count + new.count <= 500 else { return }
+    titles.merge(new) { $1 }
+    write(titles, "works.json")
+    titled = stamp("works.json")
+    if !told { onTitle?(new) }
+  }
 
   /// true when another app changed it
   @discardableResult public func reload() -> Bool {
+    rereadTitles()
     let now = stamp
     guard now != seen || seen == nil else { return false }
     seen = now

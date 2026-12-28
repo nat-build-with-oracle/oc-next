@@ -69,9 +69,12 @@ struct Spot: Identifiable {
   var words: String { "\(at) · \(what)" }
 }
 
-/// What one works on, wherever it runs: everybody whose repository has the same owner. "": those without a repository
+/// What one works on, wherever it runs: everybody whose repository has the same owner, or owners the person joined under one name. "": those
+/// without a repository
 struct Work: Identifiable {
   let owner: String, all: [Placed]
+  /// the owners in it, and whether the person named or joined it
+  var owners: [String] = [], isNamed = false
   var id: String { "work:" + owner }
   var sessions: [Session] { all.map(\.session) }
   /// the computers it is on, the one with most of it first
@@ -151,10 +154,19 @@ enum Level: String, CaseIterable {
   /// every work once, the one with most sessions on top and what has no repository last. A worktree goes with its repository, and a guest in somebody else's
   /// team with its own work
   var works: [Work] {
-    let names = names, all = machines.flatMap { m in m.sessions.map { Placed(session: $0, machine: m) } }
-    return Dictionary(grouping: all) { p in let k = (reach.board.soul(of: p.session.chat)?.id ?? p.session.soul).split(separator: "/"); return k.count > 1 ? String(k[0]) : "" }
-      .map { o, all in Work(owner: o, all: all.sorted { (Mood($0.session).rawValue, (names[$0.id] ?? "").lowercased(), $0.id) < (Mood($1.session).rawValue, (names[$1.id] ?? "").lowercased(), $1.id) }) }
+    let names = names, titles = files.titles, all = machines.flatMap { m in m.sessions.map { Placed(session: $0, machine: m) } }
+    return Dictionary(grouping: all) { p in let o = owner(of: p.session); return titles[o].flatMap { $0.isEmpty ? nil : $0 } ?? o }
+      .map { o, all in let own = Set(all.map { owner(of: $0.session) }).sorted(); return Work(owner: o, all: all.sorted { (Mood($0.session).rawValue, (names[$0.id] ?? "").lowercased(), $0.id) < (Mood($1.session).rawValue, (names[$1.id] ?? "").lowercased(), $1.id) }, owners: own, isNamed: own.contains { !(titles[$0] ?? "").isEmpty }) }
       .sorted { ($0.owner.isEmpty ? 1 : 0, $1.all.count, $0.owner.lowercased()) < ($1.owner.isEmpty ? 1 : 0, $0.all.count, $1.owner.lowercased()) }
+  }
+  private func owner(of s: Session) -> String { let k = (reach.board.soul(of: s.chat)?.id ?? s.soul).split(separator: "/"); return k.count > 1 ? String(k[0]) : "" }
+  /// The same name as another work: both are one from now on. nil: every owner by itself, under its own name
+  func name(_ w: Work, _ to: String?) {
+    let to = to.map { String($0.trimmingCharacters(in: .whitespacesAndNewlines).prefix(60)) }
+    guard to != "", !w.owners.contains("") else { return }
+    let open = isOpen(w)
+    files.title(Dictionary(uniqueKeysWithValues: w.owners.map { ($0, to == $0 ? "" : to ?? "") }))
+    if open { turned.remove(w.id); for n in to.map({ [$0] }) ?? w.owners { turned.insert("work:" + n) } }
   }
   func isOpen(_ w: Work) -> Bool { turned.contains(w.id) }
   /// "library", or "library ada" where it is somebody else's account

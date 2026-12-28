@@ -216,10 +216,13 @@ private struct CrewRow: View {
 private struct WorkRow: View {
   let desk: Desk, w: Work
   @Environment(\.isNarrow) private var narrow
+  @State private var asks = false
+  @State private var typed = ""
   var body: some View {
     let open = desk.isOpen(w), n = w.hosts.count, about = w.hosts.joined(separator: ", ") + " · " + w.users.joined(separator: ", ")
     VStack(spacing: 0) {
       Hover(w.id) { over in
+        HStack(spacing: 0) {
         Button { desk.turn(w.id) } label: {
           HStack(spacing: 0) {
             HStack(spacing: 0) {
@@ -230,10 +233,14 @@ private struct WorkRow: View {
             Ticks(sessions: w.sessions, height: narrow ? 18 : 26)
             if !narrow { Txt(L("\(n) เครื่อง", n == 1 ? "1 computer" : "\(n) computers"), .small, T.text2).fixedSize().padding(.leading, 12) }
             Txt("\(w.all.count)", .count, T.text).monospacedDigit().frame(width: narrow ? 48 : Lane.count, alignment: .trailing)
-          }.padding(.horizontal, Lane.side).frame(maxHeight: .infinity).contentShape(Rectangle())
+          }.padding(.leading, Lane.side).frame(maxHeight: .infinity).contentShape(Rectangle())
         }.holdable().hand().calls(desk, w).accessibilityLabel("\(w.name), \(about), \(w.all.count) session").accessibilityValue(open ? L("กางอยู่", "unfolded") : "")
-          .frame(height: Hand.machine).background(RoundedRectangle(cornerRadius: 14).fill(T.ink(over && !open ? 0.03 : 0)).padding(.vertical, 6))
+          more.padding(.leading, narrow ? 6 : 16).padding(.trailing, narrow ? 4 : Lane.side)
+        }.frame(height: Hand.machine).background(RoundedRectangle(cornerRadius: 14).fill(T.ink(over && !open ? 0.03 : 0)).padding(.vertical, 6))
       }
+      .alert(L("ตั้งชื่องาน", "Name this work"), isPresented: $asks) {
+        TextField(w.name, text: $typed); Button(L("ตกลง", "OK")) { desk.name(w, typed) }; Button(L("ยกเลิก", "Cancel"), role: .cancel) {}
+      } message: { Text(L("ถ้าใช้ชื่อเดียวกับงานอื่น สองงานจะรวมเป็นแถวเดียว", "With the name of another work the two become one row.")) }
       if open {
         let names = desk.names, places = w.places(desk)
         VStack(alignment: .leading, spacing: 16) {
@@ -253,6 +260,16 @@ private struct WorkRow: View {
         }.padding(.horizontal, narrow ? 10 : Lane.side).padding(.vertical, 12).background(T.well, in: .rect(cornerRadius: 16, style: .continuous)).padding(.bottom, 14)
       }
     }.overlay(alignment: .top) { Rectangle().fill(T.line).frame(height: 1) }
+  }
+  /// a name of one's own, one row with another work, or apart again
+  private var more: some View {
+    let others = desk.works.filter { $0.id != w.id && !$0.owners.contains("") }
+    return Menu {
+      Button { typed = w.name; asks = true } label: { Label(L("ตั้งชื่อ…", "Name…"), systemImage: "pencil") }
+      if !others.isEmpty { Menu { ForEach(others) { o in Button(o.name) { desk.name(w, o.name) } } } label: { Label(L("รวมเข้ากับ", "Join to"), systemImage: "arrow.triangle.merge") } }
+      if w.isNamed { Button { desk.name(w, nil) } label: { Label(w.owners.count > 1 ? L("แยกออกเหมือนเดิม", "Take apart") : L("ใช้ชื่อเดิม", "Its own name again"), systemImage: "arrow.uturn.backward") } }
+    } label: { Image(systemName: "ellipsis").font(.system(size: 15, weight: .semibold)).foregroundStyle(T.text2).frame(width: Hand.level + 4, height: Hand.level + 4).contentShape(Rectangle()) }
+      .menuIndicator(.hidden).buttonStyle(.plain).fixedSize().accessibilityLabel(L("ชื่อและการรวมของ \(w.name)", "Name or join \(w.name)")).opacity(w.owners.contains("") ? 0 : 1).disabled(w.owners.contains(""))
   }
 }
 
