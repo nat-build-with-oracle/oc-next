@@ -69,6 +69,9 @@ public struct TurnFold: Sendable {
       // the answer to an oracle's own question comes back as a no with a reason (Transcript.question)
       steps[i].state = b.isError != true || steps[i].tool == "AskUserQuestion" ? .ok : Transcript.isRefusal(b.text ?? "") ? .denied : .failed
       if let t = b.text, !t.isEmpty { steps[i].text = String(t.prefix(4000)) }
+      steps[i].pictures = (b.images ?? []).compactMap(\.src).filter { $0.hasPrefix("shot:") }.enumerated().map { n, s in
+        Attachment(id: "\(steps[i].id)-p\(n)", name: steps[i].tool == "Read" ? steps[i].detail ?? "image" : "image", path: s, mediaType: Transcript.mediaType(s))
+      }
     }
   }
   static func todo(_ s: String?) -> Todo.State { s == "completed" ? .done : s == "in_progress" ? .doing : .todo }

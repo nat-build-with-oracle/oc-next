@@ -112,6 +112,18 @@ enum Scripts {
     '
     """# + " \(session) \(at) \(length)\n"
   }
+  /// A picture that lies there: what does not begin like one is not given away, whatever it is called
+  static func disk(_ file: String) -> String {
+    #"""
+    exec perl -MMIME::Base64 -e '
+      my $f = decode_base64($ARGV[0]); $f =~ s/^~(?=\/)/$ENV{HOME}/;
+      my $d = "";
+      if (-f $f && -s _ <= 40e6 && open my $h, "<:raw", $f) { local $/; $d = <$h> }
+      unless ($d =~ /^(?:\x89PNG\r\n|\xff\xd8\xff|GIF8|RIFF....WEBP)/s) { print STDERR "no picture there\n"; exit 4 }
+      print encode_base64($d, "")
+    '
+    """# + " \(Data(file.utf8).base64EncodedString())\n"
+  }
   /// puts a file where those lie that were sent to this account: its bytes follow the script. Prints where it is
   static func put(_ name: String, _ size: Int) -> String {
     path + "umask 077; d=\"$HOME/.cache/oc-next/sent\"; mkdir -p \"$d\" || exit 1; f=\"$d/\(name)\"\n"

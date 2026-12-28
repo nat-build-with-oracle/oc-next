@@ -36,7 +36,7 @@ struct WorkFold: View {
     let shown = all || steps.count <= few + 1 ? steps[...] : live ? steps.suffix(few) : steps.prefix(few), hides = shown.count < steps.count
     return VStack(alignment: .leading, spacing: 0) {
       if live, hides { more }
-      ForEach(shown) { s in StepStop(step: s, first: s.id == shown.first?.id && !(live && hides), last: s.id == shown.last?.id && !(!live && hides)) }
+      ForEach(shown) { s in StepStop(nav: nav, step: s, first: s.id == shown.first?.id && !(live && hides), last: s.id == shown.last?.id && !(!live && hides)) }
       if !live, hides { more }
     }
   }
@@ -47,15 +47,15 @@ struct WorkFold: View {
 
 /// one stop on the time line
 private struct StepStop: View {
-  let step: Step, first: Bool, last: Bool
+  let nav: Nav, step: Step, first: Bool, last: Bool
   @State private var open = false
-  private var opens: Bool { [step.input, step.text].contains { $0?.isEmpty == false } }
+  private var opens: Bool { [step.input, step.text].contains { $0?.isEmpty == false } || !step.pictures.isEmpty }
   var body: some View {
-    let s = Say.step(step), bad = step.state == .failed
+    let s = Say.step(step), symbol = step.pictures.isEmpty ? s.symbol : "photo", bad = step.state == .failed
     HStack(alignment: .top, spacing: 12) {
       ZStack {
         if step.state == .running { SpinArc(T.text2, width: 2).frame(width: 26, height: 26) }
-        Image(systemName: bad ? "xmark" : s.symbol).font(.system(size: 12, weight: bad ? .bold : .medium)).foregroundStyle(bad ? T.danger : T.text2).frame(width: 28, height: 28).background(bad ? T.danger.opacity(0.12) : T.ink(0.06), in: .circle)
+        Image(systemName: bad ? "xmark" : symbol).font(.system(size: 12, weight: bad ? .bold : .medium)).foregroundStyle(bad ? T.danger : T.text2).frame(width: 28, height: 28).background(bad ? T.danger.opacity(0.12) : T.ink(0.06), in: .circle)
       }.padding(.top, 8).accessibilityHidden(true)
       VStack(alignment: .leading, spacing: 0) {
         Button { open.toggle() } label: {
@@ -68,6 +68,8 @@ private struct StepStop: View {
         if open {
           VStack(alignment: .leading, spacing: 8) {
             if step.kind == .tool {
+              let seen = nav.store.pictures(of: step, in: nav.conversation?.id)
+              if !seen.isEmpty { StepPictures(seen, width: 400, height: 300) }
               if let i = step.input, !i.isEmpty { StepBox(title: L("สั่งว่า", "Asked"), text: i) }
               if let t = step.text, !t.isEmpty { StepBox(title: Say.outcome(step, L("ได้ผลว่า", "Result")), text: t) }
             } else if let t = step.text { MarkdownView(t, style: small).equatable() }

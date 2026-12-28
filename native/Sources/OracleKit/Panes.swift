@@ -36,22 +36,27 @@ public struct Picture: View {
         Image(platform: img).resizable().interpolation(.high).aspectRatio(contentMode: crop ? .fill : .fit)
           .frame(width: crop ? width : s.width * k, height: crop ? height : s.height * k).clipShape(.rect(cornerRadius: radius, style: .continuous))
       }.buttonStyle(.plain).hand().help(file.name).accessibilityLabel(L("ดูรูป \(file.name)", "Look at \(file.name)")).quickLookPreview($shown)
-    } else if Self.fetches || file.path.hasPrefix("shot:") {
+    } else if Self.fetches || file.path.hasPrefix("shot:") || file.path.hasPrefix("disk:") {
       ZStack {
         RoundedRectangle(cornerRadius: radius, style: .continuous).fill(Color.primary.opacity(0.06))
-        if isGone { Label(file.name, systemImage: "photo").font(.footnote).foregroundStyle(.secondary).lineLimit(1).padding(.horizontal, 10) } else { ProgressView() }
+        if isGone { Label(L("เปิดรูป \(file.name) ไม่ได้", "\(file.name) cannot be shown"), systemImage: "photo").font(.footnote).foregroundStyle(.secondary).lineLimit(1).padding(.horizontal, 10) } else { ProgressView() }
       }
       .frame(width: width, height: crop ? height : min(height, width * 0.62))
       .accessibilityElement().accessibilityLabel(isGone ? L("เปิดรูป \(file.name) ไม่ได้", "\(file.name) cannot be shown") : L("กำลังโหลดรูป \(file.name)", "Loading \(file.name)"))
       .task(id: [file.id, file.path]) {
         // picked a moment ago and still on its way to this device: it says so until it is here
         if file.path.isEmpty, file.local == nil { return }
-        copy = await Boot.shared.store.shown(file)
+        await fetch()
         isGone = copy == nil
         // the line may have been gone just then: tried again for as long as somebody looks at it
-        while copy == nil, file.path.hasPrefix("shot:"), (try? await Task.sleep(for: .seconds(6))) != nil { copy = await Boot.shared.store.shown(file) }
+        while copy == nil, file.path.hasPrefix("shot:"), (try? await Task.sleep(for: .seconds(6))) != nil { await fetch() }
       }
     }
+  }
+  private func fetch() async {
+    guard let u = await Boot.shared.store.shown(file) else { return }
+    await Pictures.prepare(u, max: max(width, height))
+    copy = u
   }
   /// an iPad has to fetch what lies on the computer. On a Mac that is this very disk, but for a picture out of a transcript elsewhere
   #if os(iOS)
@@ -59,4 +64,14 @@ public struct Picture: View {
   #else
   private static let fetches = false
   #endif
+}
+
+/// The pictures of a step that somebody opened, beside each other. Its height is the same before they are there and after: the chat stays where it is.
+/// Nothing of this is asked for or loaded while the step is closed
+public struct StepPictures: View {
+  let files: [Attachment], width: CGFloat, height: CGFloat
+  public init(_ files: [Attachment], width: CGFloat, height: CGFloat) { self.files = files; self.width = width; self.height = height }
+  public var body: some View {
+    ScrollView(.horizontal) { LazyHStack(spacing: 10) { ForEach(files) { Picture($0, width: width, height: height, crop: false) } } }.scrollIndicators(.hidden).frame(height: height)
+  }
 }

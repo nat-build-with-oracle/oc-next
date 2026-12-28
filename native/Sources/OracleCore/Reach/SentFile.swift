@@ -7,6 +7,12 @@ import UniformTypeIdentifiers
 enum SentFile {
   static let most = 20 << 20
   static func isName(_ s: String) -> Bool { s.range(of: "^[0-9]{14}-[a-z0-9]{5}-[A-Za-z0-9._-]{1,80}$", options: .regularExpression) != nil && !s.contains("..") }
+  /// "disk:<chat>|/tmp/chart.png" or "disk:<chat>|~/chart.png": in which chat, and the path there. nil: it is none
+  static func onDisk(_ s: String) -> (chat: String, file: String)? {
+    guard s.hasPrefix("disk:"), let i = s.firstIndex(of: "|") else { return nil }
+    let f = String(s[s.index(after: i)...])
+    return (f.hasPrefix("/") || f.hasPrefix("~/")) && isPicture(f) && !f.contains("\0") ? (String(s[s.index(s.startIndex, offsetBy: 5)..<i]), f) : nil
+  }
   static func isPicture(_ name: String) -> Bool { ["png", "jpg", "jpeg", "gif", "webp"].contains((name as NSString).pathExtension.lowercased()) }
   static func name(_ was: String) -> String {
     let f = DateFormatter()

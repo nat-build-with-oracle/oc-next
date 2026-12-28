@@ -6,15 +6,26 @@ import UniformTypeIdentifiers
 /// pictures at the size they are drawn, kept in memory. A face is small, so it is read at once and never flickers in.
 @MainActor public enum Pictures {
   private static let cache = NSCache<NSString, PlatformImage>()
+  private static func key(_ url: URL, _ side: CGFloat) -> NSString { "\(name(url))@\(Int(side))" as NSString }
+  /// The same picture made beside the screen's own work: `image` finds it ready then, and nothing jerks
+  public static func prepare(_ url: URL, max side: CGFloat) async {
+    guard cache.object(forKey: key(url, side)) == nil, let cg = await Task.detached(priority: .userInitiated, operation: { draw(url, side) }).value else { return }
+    keep(cg, key(url, side))
+  }
   public static func image(_ url: URL, max side: CGFloat = 256) -> PlatformImage? {
-    let key = "\(name(url))@\(Int(side))" as NSString
+    let key = key(url, side)
     if let hit = cache.object(forKey: key) { return hit }
+    return draw(url, side).map { keep($0, key) }
+  }
+  private nonisolated static func draw(_ url: URL, _ side: CGFloat) -> CGImage? {
     let source: CGImageSource?
     if url.isFileURL { source = CGImageSourceCreateWithURL(url as CFURL, nil) }
     else if url.scheme == "data", let d = try? Data(contentsOf: url) { source = CGImageSourceCreateWithData(d as CFData, nil) }
     else { return nil }
-    let options: [CFString: Any] = [kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceThumbnailMaxPixelSize: side * 2, kCGImageSourceCreateThumbnailWithTransform: true]
-    guard let source, let cg = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary) else { return nil }
+    let options: [CFString: Any] = [kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceThumbnailMaxPixelSize: side * 2, kCGImageSourceCreateThumbnailWithTransform: true, kCGImageSourceShouldCacheImmediately: true]
+    return source.flatMap { CGImageSourceCreateThumbnailAtIndex($0, 0, options as CFDictionary) }
+  }
+  @discardableResult private static func keep(_ cg: CGImage, _ key: NSString) -> PlatformImage {
     #if os(macOS)
     let img = NSImage(cgImage: cg, size: NSSize(width: CGFloat(cg.width) / 2, height: CGFloat(cg.height) / 2))
     #else

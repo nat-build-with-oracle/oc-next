@@ -331,9 +331,13 @@ public final class Reach: Reaching, @unchecked Sendable {
     func note(_ text: String) -> WireMessage { WireMessage(role: "note", uuid: "\(text)-\(bytes)", blocks: [WireBlock(type: "text", text: text)]) }
     /// a picture is told by where it stands: in which chat, too
     func named(_ m: WireMessage) -> WireMessage {
-      guard m.blocks.contains(where: { $0.src?.hasPrefix("shot:") == true }) else { return m }
+      guard m.blocks.contains(where: { $0.src?.hasPrefix("shot:") == true || $0.images != nil }) else { return m }
+      func full(_ s: String?) -> String? { s.map { $0.hasPrefix("shot:") ? "shot:\(chat)/\($0.dropFirst(5))" : $0 } }
       var m = m
-      for i in m.blocks.indices { if let s = m.blocks[i].src, s.hasPrefix("shot:") { m.blocks[i].src = "shot:\(chat)/\(s.dropFirst(5))" } }
+      for i in m.blocks.indices {
+        m.blocks[i].src = full(m.blocks[i].src)
+        m.blocks[i].images = m.blocks[i].images?.map { WireImage(src: full($0.src), note: $0.note) }
+      }
       return m
     }
     return (((r.cut ? old.map { [$0, note("gap")] } ?? [note("cut")] : []) + r.messages).map(named), r.etag)
@@ -432,8 +436,14 @@ public final class Reach: Reaching, @unchecked Sendable {
     }
     do { return try await way.value } catch { lock.withLock { if placed[key] == way { placed[key] = nil } }; throw error }
   }
-  /// "shot:<chat>/<from>-<length>.png": a picture that stands in a transcript, one that was sent from anywhere
+  /// "shot:<chat>/<from>-<length>.png": a picture that stands in a transcript, one that was sent from anywhere, or that the oracle looked at.
+  /// "disk:<chat>|<path>": one that lies on that chat's computer
   public func picture(_ path: String) async throws -> Data {
+    if let (id, file) = SentFile.onDisk(path) {
+      guard let b = body(id) else { throw PurrError(status: 404, message: "no picture") }
+      do { if let p = Data(base64Encoded: try await shell.run(Scripts.disk(file), in: b.account, wait: 60)) { return p } } catch let e as PurrError where e.status != 4 { throw e } catch {}
+      throw PurrError(status: 404, message: "no picture")
+    }
     guard path.hasPrefix("shot:"), let i = path.lastIndex(of: "/") else { throw PurrError(status: 404, message: "no picture") }
     let at = path[path.index(after: i)...].prefix { $0 != "." }.split(separator: "-").compactMap { Int($0) }
     guard let b = body(String(path[path.index(path.startIndex, offsetBy: 5)..<i])), Scripts.isSession(b.session), at.count == 2, at[0] > 8, (1...40_000_000).contains(at[1]) else { throw PurrError(status: 404, message: "no picture") }

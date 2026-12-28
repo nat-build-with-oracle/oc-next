@@ -65,6 +65,10 @@ say path "$(code ask /one/say "$other")"; ask /one/say "$look" > /dev/null; slee
 at="$(jq -r '[.messages[].blocks[] | select(.type == "image")][-1].src' "$out/looked" | sed 's/.*\///; s/\..*//')"
 ask "/one/shot?id=$(s 4)&at=$at" > "$out/shot.png"; cmp "$out/shot.png" "$out/look.png" > /dev/null 2>&1 && echo same > "$out/shot"
 say shot "$(code ask "/one/shot?id=$(s 4)&at=100-20" "")"
+# a picture an oracle looked at, by where it stands; and one on the disk of its computer, which has to be a picture
+ask "/one/talk?id=$(s 7)" > "$out/steps"; at="$(jq -r '[.messages[].blocks[] | select(.images) | .images[0].src][0]' "$out/steps" | sed 's/.*\///; s/\..*//')"
+ask "/one/shot?id=$(s 7)&at=$at" | /usr/bin/file - > "$out/seen"; ask "/one/disk?id=$(s 7)&path=%2Fhome%2Fkim%2Fposters%2Ftwo.png" | /usr/bin/file - > "$out/made"
+say disk1 "$(code ask "/one/disk?id=$(s 7)&path=%2Fhome%2Fkim%2Fposters%2Fgone.png" "")"; say disk2 "$(code ask "/one/disk?id=$(s 7)&path=%2Fetc%2Fpasswd" "")"
 # a new session: only in a folder that was told, in a herdr session that runs there; and only a terminal that was opened here is answered or closed
 at='"account":"kim@attic.example","session":"river"'; dir=/home/kim/Code/github.com/demo-co
 ask "/one/folders?account=kim%40attic.example" > "$out/folders"; say who "$(code ask "/one/folders?account=root%40attic.example" "")"
@@ -99,6 +103,8 @@ check "and takes an answer that was seconds on its way" codes '^counts 200'
 check "a picture goes along with words, and the oracle sees it" looked 'I see 1 picture'
 check "only what came in here can be taken along, no path" codes '^path 504'
 check "it can be looked at where it stands in the transcript, every byte" shot '^same$'
+check "a picture an oracle looked at comes, too" seen 'PNG image data, 960 x 600' && check "and one that it made" made 'PNG image data, 960 x 600'
+check "but no file that is none" codes '^disk1 404' && check "whatever it is" codes '^disk2 404'
 check "and nothing else can be read that way" codes '^shot 404'
 check "a name for a work comes, and one goes" titles '^\{"harbour-works":"The harbour","quay":""\}$'
 check "a pin comes, and another one goes, without touching the rest" pins '^\["b"\]$'
