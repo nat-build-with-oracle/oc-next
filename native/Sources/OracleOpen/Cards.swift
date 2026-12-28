@@ -30,6 +30,7 @@ struct AskCard: View {
         }
       case .menu(let question, let options):
         head("list.bullet", question.isEmpty ? L("\(who) ให้คุณเลือก", "\(who) asks you to pick") : question, above: question.isEmpty ? nil : L("\(who) ให้คุณเลือก", "\(who) asks you to pick"))
+        AskClock(ask)
         // the question is the title, and a title is never cut here: whoever sees the choices has it before them
         choices(options).onAppear { AskGate.shared.finished(ask) }
       }

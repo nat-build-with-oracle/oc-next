@@ -52,3 +52,21 @@ extension Ask {
   /// where it happens. In a group or a task that is not the chat's own folder
   public func place(in c: Chat) -> Place? { cwd.flatMap { $0 == c.place?.cwd ? nil : Place(cwd: $0) } ?? c.place }
 }
+
+/// Some questions answer themselves with a no when nobody does: how long there is still time
+public struct AskClock: View {
+  let ask: Ask
+  public init(_ ask: Ask) { self.ask = ask }
+  @Environment(\.colorScheme) private var scheme
+  // orange alone is too pale for words on a light card
+  private var ink: Color { scheme == .dark ? .orange : Color(red: 0.58, green: 0.32, blue: 0) }
+  public var body: some View {
+    if let end = ask.until {
+      TimelineView(.periodic(from: end, by: 1)) { t in
+        let left = Int(end.timeIntervalSince(t.date).rounded()), time = String(format: "%d:%02d", max(0, left) / 60, max(0, left) % 60)
+        Label { Txt(left > 0 ? L("ไม่ตอบใน \(time) นาที จะถือว่าไม่อนุญาต", "No answer in \(time) counts as a no") : L("หมดเวลาตอบแล้ว", "The time to answer is over"), .init(13, .medium, line: 18, thai: 21), ink).monospacedDigit() } icon: { Image(systemName: "timer").font(.system(size: 13, weight: .medium)).foregroundStyle(ink) }
+          .labelStyle(.titleAndIcon).accessibilityElement(children: .combine)
+      }
+    }
+  }
+}

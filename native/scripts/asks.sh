@@ -2,7 +2,7 @@
 # Proves that Oracle One understands the Claude Code installed here: its questions, and pictures on their way to it. The real one, in herdr tabs
 # of its own, with a small stand-in for the model behind it (scripts/real/asks.py): no account, nothing leaves this computer. Worth a run after
 # every update of Claude Code or herdr. In a herdr pane, after `swift build --scratch-path .build-one --product OracleOne`:   scripts/asks.sh
-# Three parts at the same time, less than a minute; or one of them: scripts/asks.sh one|two|pictures (the checks of the others fail then).
+# Four parts at the same time, less than a minute; or one of them: scripts/asks.sh one|two|clock|pictures (the checks of the others fail then).
 set -uo pipefail
 cd "$(dirname "$0")/.."
 [ "${HERDR_ENV:-}" = 1 ] || { echo "this needs herdr: run it in one of its panes" >&2; exit 2; }
@@ -14,22 +14,23 @@ python3 -I scripts/real/asks.py "$port" "$out/heard" > "$out/model.log" 2>&1 & m
 trap '{ kill $model; wait $model; } 2> /dev/null; for t in $(cat "$out"/*.tab 2> /dev/null); do herdr tab close "$t" > /dev/null 2>&1; done' EXIT
 
 # a Claude Code in a tab of its own; prints its session
-start() { # NAME
+start() { # NAME [MODE]
   local tab p now s
   tab="$(herdr tab create --workspace "$HERDR_WORKSPACE_ID" --cwd "$home" --no-focus)"
   jq -r .result.tab.tab_id <<< "$tab" > "$out/$1.tab"; p="$(jq -r .result.root_pane.pane_id <<< "$tab")"
   # (the shell has to be there first: what is typed before that is lost)
   herdr pane wait-output "$p" --regex '[❯$%#] *$' --timeout 15000 > /dev/null 2>&1; sleep 1.5
-  herdr pane run "$p" "clear; env ANTHROPIC_BASE_URL=http://127.0.0.1:$port ANTHROPIC_AUTH_TOKEN=none CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1 claude --permission-mode default" > /dev/null
+  herdr pane run "$p" "clear; env ANTHROPIC_BASE_URL=http://127.0.0.1:$port ANTHROPIC_AUTH_TOKEN=none CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1 claude --permission-mode ${2:-default}" > /dev/null
   # what it asks at its start: whether it may trust this folder (yes: it is empty, and was made here), and news (away with them)
   for _ in $(seq 60); do
     sleep 0.7; now="$(herdr pane read "$p" --source visible)"
-    if grep -q '❯ Yes, I trust this folder' <<< "$now"; then herdr pane send-keys "$p" Enter > /dev/null; elif grep -q '❯ No, exit' <<< "$now"; then herdr pane send-keys "$p" Down > /dev/null
+    if grep -q '❯ Yes, I trust this folder' <<< "$now"; then herdr pane send-keys "$p" Enter > /dev/null; elif grep -q '❯ .*Yes, I accept' <<< "$now"; then herdr pane send-keys "$p" Enter > /dev/null
+    elif grep -q '❯ .*No, exit' <<< "$now"; then herdr pane send-keys "$p" Down > /dev/null
     elif grep -q 'esc to close' <<< "$now"; then herdr pane send-keys "$p" Escape > /dev/null
     elif grep -q 'Claude Code v' <<< "$now" && grep -q '^❯' <<< "$now"; then break; fi
   done
   # in every other mode it would run a command without a question
-  for _ in 1 2 3 4 5; do herdr pane read "$p" --source visible | grep -qE 'bypass permissions|accept edits|plan mode|auto mode' || break; herdr pane send-keys "$p" shift+tab > /dev/null; sleep 0.7; done
+  [ -n "${2:-}" ] || for _ in 1 2 3 4 5; do herdr pane read "$p" --source visible | grep -qE 'bypass permissions|accept edits|plan mode|auto mode' || break; herdr pane send-keys "$p" shift+tab > /dev/null; sleep 0.7; done
   for _ in $(seq 40); do s="$(herdr agent list | jq -r --arg p "$p" '.result.agents[] | select(.pane_id == $p) | .agent_session.value // empty')"; [ -n "$s" ] && break; sleep 0.5; done
   [ -n "$s" ] || { echo "Claude Code did not start:" >&2; herdr pane read "$p" --source visible | grep -v '^ *$' | tail -15 >&2; return 1; }
   echo "s:$s"
@@ -48,6 +49,11 @@ two() {
   # (what is answered goes at once, and the next question comes as soon as it is read)
   next="wait=0.5;until=ask;wait=0.4;only=$s"
   app two "$(say ASK-TWO);choose=Blue;$next;choose=Mango;$next;choose=Submit;wait=5;$(say ASK-MIX);boxes=Mango;$next;choose=Red;$next;choose=Submit;until=here=\"Red\";dump"
+}
+# a question that counts down to a no, second by second: the answer is for the same question all the same
+clock() {
+  s="$(start clock bypassPermissions)" || return
+  app clock "$(say ASK-CLOCK);wait=3;dump;choose=Yes;wait=6;dump"
 }
 # a photo, a screenshot so heavy that a Return right after it is lost, and one more while the answer to another message is on its way
 pictures() {
@@ -68,7 +74,7 @@ P
   # what the app kept of them
   mv "$HOME"/.cache/oc-next/sent/*-asks-* "$out/" 2> /dev/null
 }
-runs=""; for part in ${*:-one two pictures}; do $part & runs="$runs $!"; done; wait $runs
+runs=""; for part in ${*:-one two clock pictures}; do $part & runs="$runs $!"; done; wait $runs
 
 check() { if grep -Eq -- "$3" "$2" 2> /dev/null; then echo "ok    $1"; else echo "FAIL  $1"; n=$((n + 1)); fi; }
 echo "$(claude --version 2> /dev/null), $(herdr --version 2> /dev/null | head -1)"
@@ -80,6 +86,7 @@ check "two questions, one after the other" "$out/heard" 'colour do you like\?"="
 check "boxes, and then a second question" "$out/heard" 'fruits do you like\?"="Mango".*colour do you like\?"="Red"'
 [ -f "$home/asked-first.txt" ] && echo made > "$out/made"
 check "a command runs after a yes" "$out/made" made
+check "a question that counts down takes its answer" "$out/heard" 'HEARD === counted'
 check "a picture arrives as a picture, with its words" "$out/heard" '^SAW 1 image/jpeg .*Look at this'
 check "heavy ones, too: a Return that came too early is pressed again" "$out/heard" '^SAW 2 .*Heavy ones'
 check "and one that is sent while it works waits in line" "$out/heard" '^SAW 1 image/jpeg .*Meanwhile'

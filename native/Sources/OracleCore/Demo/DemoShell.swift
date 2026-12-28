@@ -33,6 +33,13 @@ public final class DemoShell: Shell, @unchecked Sendable {
     }
   }
   private var boxes: [String: Boxes] = [:]
+  /// a command Claude Code is not sure of: it asks, and says no by itself when nobody has answered by then
+  private var clocks: [String: Date] = [:]
+  private func risky(_ end: Date) -> String {
+    let left = max(0, Int(end.timeIntervalSinceNow.rounded())), bar = String(repeating: "╌", count: 60)
+    let command = (1...6).map { " │ tar -czf old-\($0).tgz records/2019-\($0) && rm -r records/2019-\($0) &&" }.joined(separator: "\n") + "\n │ echo packed"
+    return "\(String(repeating: "─", count: 60))\n Bash command\n \(T("เก็บบันทึกเก่า แล้วลบต้นฉบับ", "Pack the old records, then remove them"))\n\(bar)\n\(command)\n\(bar)\n ⚠ Claude Code will automatically block this request in \(left / 60):\(String(format: "%02d", left % 60)), to avoid holding up an\n unattended session\n\n Do you want to proceed?\n ❯ 1. Yes\n   2. No\n\n Esc to cancel\n"
+  }
   private func T(_ th: String, _ en: String) -> String { DemoData.T(th, en) }
   private static func sid(_ n: Int) -> String { String(format: "00000000-0000-4000-8000-%012d", n) }
 
@@ -122,6 +129,7 @@ public final class DemoShell: Shell, @unchecked Sendable {
       let sid = agents[i].sid
       if script.contains("pane read"), !script.contains("agent prompt"), !script.contains("send-text") {
         if let b = boxes[sid] { return Data(b.screen(T).utf8) }
+        if let end = clocks[sid] { return Data(risky(end).utf8) }
         return Data((agents[i].status == "blocked" ? "\(String(repeating: "─", count: 40))\n \(T("จะส่งอะไรขึ้นไปก่อน", "What goes up first?"))\n\n ❯ 1. \(T("เฉพาะที่แก้วันนี้", "Only today's changes"))\n   2. \(T("ทั้งหมด", "Everything"))\n   3. \(T("ยังไม่ส่ง", "Nothing yet"))\n\n Enter to select · Esc to cancel\n" : "\(agents[i].title)\n\n> \n").utf8)
       }
       if boxes[sid] != nil {
@@ -138,7 +146,7 @@ public final class DemoShell: Shell, @unchecked Sendable {
         }
         return Data()
       }
-      if script.contains("send-keys"), !script.contains("agent prompt") { agents[i].status = "working"; answer(sid, T("ได้เลย ทำตามที่เลือกแล้วครับ", "All right, done as you chose.")); return Data() }
+      if script.contains("send-keys"), !script.contains("agent prompt") { clocks[sid] = nil; agents[i].status = "working"; answer(sid, T("ได้เลย ทำตามที่เลือกแล้วครับ", "All right, done as you chose.")); return Data() }
       if let b = script.firstMatch(of: /printf %s '([A-Za-z0-9+\/=]*)'/), let d = Data(base64Encoded: String(b.1)) {
         let said = String(decoding: d, as: UTF8.self)
         // paths of pictures on lines of their own are taken as the pictures
@@ -155,6 +163,11 @@ public final class DemoShell: Shell, @unchecked Sendable {
           boxes[sid] = Boxes(all: [T("ร่ม", "Umbrella"), T("รองเท้าบูต", "Boots"), T("แผนที่", "Map")])
           talks[sid]!.append(Self.text(["type": "assistant", "uuid": UUID().uuidString, "timestamp": Self.iso(.now), "message": ["role": "assistant", "content": [["type": "tool_use", "id": "boxes-\(sid)", "name": "AskUserQuestion", "input": ["questions": []]]]]]))
           agents[i].status = "done"
+          return Data()
+        }
+        if said.contains("old records") || said.contains("บันทึกเก่า") {
+          clocks[sid] = .now + 120
+          agents[i].status = "blocked"
           return Data()
         }
         agents[i].status = "working"

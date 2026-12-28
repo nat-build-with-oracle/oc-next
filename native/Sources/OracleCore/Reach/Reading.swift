@@ -144,7 +144,8 @@ enum Reading {
     let option = /^(\s*(?:(❯|›|>)\s*)?)(\d+)\.\s+(.+)$/, box = /^\[(.)\]\s+(.+)$/
     func isFoot(_ l: String) -> Bool { ["to navigate", "enter to select", "esc to cancel", "to confirm"].contains { l.localizedCaseInsensitiveContains($0) } }
     guard let first = block.firstIndex(where: { $0.firstMatch(of: option) != nil }) else { return nil }
-    var question = block[..<first].map { $0.replacingOccurrences(of: #"^\s*│\s?"#, with: "", options: .regularExpression).trimmingCharacters(in: .whitespaces) }
+    let above = Array(block[..<first]), told = WireMenu.clock(above.map { $0.trimmingCharacters(in: .whitespaces) }) { above[$0].trimmingCharacters(in: .whitespaces).hasPrefix("│") }
+    var question = told.lines.map { $0.replacingOccurrences(of: #"^\s*│\s?"#, with: "", options: .regularExpression).trimmingCharacters(in: .whitespaces) }
       .filter { !$0.isEmpty && !isFoot($0) && !$0.allSatisfy { "─━╌┄┈═▔▁ ".contains($0) } }
     // Claude Code's own first line: the question's short name, which the question says again; or one name for each of several questions, with a
     // tick when it is answered. Those stand under the question here, and not at all when the answers are listed before they are sent
@@ -169,7 +170,7 @@ enum Reading {
         if at > indent { options[i].sub = [options[i].sub, l.trimmingCharacters(in: .whitespaces)].compactMap { $0 }.joined(separator: " ") }
       }
     }
-    return options.count >= 2 ? Menu(wire: WireMenu(question: question, options: options), cursor: cursor, sends: sends) : nil
+    return options.count >= 2 ? Menu(wire: WireMenu(question: question, options: options, left: told.left), cursor: cursor, sends: sends) : nil
   }
   private static func way(_ from: Int, _ to: Int) -> [String] { Array(repeating: to > from ? "Down" : "Up", count: abs(to - from)) }
   static func keys(_ m: Menu, to n: Int) -> [String] { way(m.cursor, n) + ["Enter"] }

@@ -21,6 +21,7 @@ struct CardsMenu: View {
   var body: some View {
     CardsShell(title: isSeveral ? L("\(Say.asker(ask, chat, called: Here.name(chat))) ให้คุณเลือก ได้หลายข้อ", "\(Say.asker(ask, chat, called: Here.name(chat))) asks you to pick one or more") : L("\(Say.asker(ask, chat, called: Here.name(chat))) ให้คุณเลือก", "\(Say.asker(ask, chat, called: Here.name(chat))) asks you to pick"), symbol: "list.number", ask: ask, chat: chat, nav: nav, place: place) {
       text
+      AskClock(ask)
       VStack(spacing: 6) { ForEach(options) { o in if isSeveral { box(o) } else if writing == o.id { field(o) } else { row(o) } } }.disabled(off || isShut)
       HStack(spacing: 8) {
         if isShut { Txt(L("อ่านคำถามให้หมดก่อน แล้วจึงเลือกได้", "Read all of the question, then you can choose"), .small, T.text2) }
