@@ -219,6 +219,8 @@ enum Level: String, CaseIterable {
     let s = Date.now.timeIntervalSince1970 - ms / 1000
     return s < 60 ? L("เมื่อกี้", "just now") : s < 3600 ? L("\(Int(s / 60)) นาที", "\(Int(s / 60)) min") : L("\(Int(s / 3600)) ชม.", "\(Int(s / 3600)) h")
   }
+  /// How much colour is left to one that stopped then: 0.85 at once, half of it after half an hour, 0 (grey) from an hour on
+  static func colour(_ ms: Double, at now: Date) -> Double { 0.85 * (1 - min(1, max(0, (now.timeIntervalSince1970 - ms / 1000) / 3600))) }
   /// one of this oracle's places stands in the corner
   func isLooked(_ b: Busy) -> Bool { corner.session.map { reach.board.soul(of: $0.chat)?.id == b.id || $0.id == b.first.id } ?? false }
   func look(_ b: Busy) { if horn == nil, isLooked(b), corner.stand == .open { corner.stand = .small } else { read(b.first) } }
