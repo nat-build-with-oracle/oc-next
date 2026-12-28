@@ -162,6 +162,8 @@ private struct WatchCard: View {
           HStack(spacing: 7) { if mood == .works { SpinArc(mood.ink, width: 2, part: 0.7).frame(width: 13, height: 13) } else { Circle().fill(mood == .free ? Color.white.opacity(0.5) : mood.ink).frame(width: 9, height: 9) }; Txt(mood.words, .small.weight(.semibold), .white) }
             .padding(.horizontal, 12).frame(height: Hand.level + 4).background(.black.opacity(0.5), in: .capsule)
           Spacer(minLength: 0)
+          let on = desk.isPinned(s)
+          round(on ? "pin.slash.fill" : "pin.fill", on ? L("เลิกปักหมุด", "Unpin") : L("ปักหมุดไว้ด้านบน", "Pin to the top")) { withAnimation(Motion.isLess ? nil : .easeOut(duration: 0.2)) { desk.pin(s, !on) } }
           round("minus", L("ย่อ", "Make it small")) { w.stand = .small }
           round("xmark", L("ปิด", "Close")) { w.close() }
         }.padding(14)

@@ -26,7 +26,7 @@ private struct PinChip: View {
         Txt(name, .small.weight(.medium), T.text).lineLimit(1)
         Txt(p.machine.id, .small, T.text2).lineLimit(1)
       }.padding(.leading, 7).padding(.trailing, 13).frame(height: Hand.pin).background(T.card, in: .capsule).overlay(Capsule().fill(T.ink(over ? 0.06 : 0))).contentShape(Capsule())
-    }.holdable().hand().onHover { over = $0 }.holds(desk, s, face: Hand.tiny + 4, x: 7 + Hand.tiny / 2 + 2).accessibilityLabel("\(name), \(p.machine.id), \(mood.words)")
+    }.holdable().hand().onHover { over = $0 }.holds(desk, s).accessibilityLabel("\(name), \(p.machine.id), \(mood.words)")
   }
 }
 
@@ -68,7 +68,7 @@ private struct Orbit: View {
         Txt(mood == .needs || about.isEmpty ? mood.words : about, .small, mood == .needs ? T.needsText : T.worksText).lineLimit(1)
         HStack(spacing: 4) { Image(systemName: p.machine.symbol).font(.system(size: 10.5)).foregroundStyle(T.text3); Txt(p.machine.id, .small, T.text2).lineLimit(1) }.padding(.top, 1)
       }.frame(maxWidth: .infinity).padding(.vertical, 6).background { if desk.corner.session?.id == s.id { RoundedRectangle(cornerRadius: 20, style: .continuous).fill(T.ink(0.08)).overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(T.ink(0.22), lineWidth: 1)) } }.padding(.vertical, -6).contentShape(Rectangle())
-    }.holdable().hand().onHover { over = $0 }.holds(desk, s, face: size - 16, y: size / 2, under: 70).help("\(s.place) · \(s.pane)\n\(s.title)").accessibilityLabel([name, p.machine.id, mood.words, about].filter { !$0.isEmpty }.joined(separator: ", "))
+    }.holdable().hand().onHover { over = $0 }.holds(desk, s, face: size / 2).help("\(s.place) · \(s.pane)\n\(s.title)").accessibilityLabel([name, p.machine.id, mood.words, about].filter { !$0.isEmpty }.joined(separator: ", "))
   }
 }
 

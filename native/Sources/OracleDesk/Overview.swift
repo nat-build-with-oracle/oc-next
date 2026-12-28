@@ -228,7 +228,7 @@ private struct Tile: View {
           Spacer(minLength: 0)
         }.padding(.horizontal, 12).frame(maxWidth: .infinity, minHeight: Hand.tile, alignment: .leading).background(fresh ? T.picked : T.tile, in: .rect(cornerRadius: 13, style: .continuous))
           .overlay(RoundedRectangle(cornerRadius: 13, style: .continuous).fill(T.ink(over ? 0.05 : 0)).strokeBorder(T.ink(looked ? 0.3 : 0), lineWidth: 1.5)).contentShape(.rect(cornerRadius: 13, style: .continuous))
-      }.holdable().hand().holds(desk, s, face: Lane.face, x: 12 + Lane.face / 2).help("\(s.place) · \(s.pane)\n\(s.title)\n\(s.cwd)").accessibilityLabel([name, mood.words, about].filter { !$0.isEmpty }.joined(separator: ", "))
+      }.holdable().hand().holds(desk, s).help("\(s.place) · \(s.pane)\n\(s.title)\n\(s.cwd)").accessibilityLabel([name, mood.words, about].filter { !$0.isEmpty }.joined(separator: ", "))
     }
   }
 }

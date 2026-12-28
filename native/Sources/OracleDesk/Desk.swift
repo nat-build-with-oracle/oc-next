@@ -167,7 +167,8 @@ enum Level: String, CaseIterable {
   }
   /// a click on somebody: they come to the corner. Once more on the same one: small again
   func look(_ s: Session) { if corner.session?.id == s.id, corner.stand == .open { corner.stand = .small } else { corner.look(s) } }
-  func hold(_ s: Session, at p: CGPoint, size: CGFloat, under: CGFloat = 0) { held = Held(session: s, at: p, size: size, under: under) }
+  /// only somebody who is in several places has them round the face: with one there is nothing to choose, and that one is read at once
+  func hold(_ s: Session, at p: CGPoint) { if spots(of: s).count > 1 { held = Held(session: s, at: p, finger: nil) } else { corner.look(s) } }
   func drag(_ p: CGPoint) {
     guard let h = held, !h.stays else { return }
     // a finger trembles: it goes somewhere only when it has gone some way
