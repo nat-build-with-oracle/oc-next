@@ -128,6 +128,7 @@ public final class Reach: Reaching, @unchecked Sendable {
       for a in now where lock.withLock({ (again[a] ?? .distantPast) <= .now }) { g.addTask { await self.look(a) } }
       for u in places.purrbots.compactMap({ URL(string: $0) }) where ["http", "https"].contains(u.scheme) && u.host != nil { g.addTask { await self.ask(u) } }
     }
+    lookAtOwn()
     Task { @MainActor in board.looked = .now }
   }
   // ── names and pictures ──
@@ -156,7 +157,33 @@ public final class Reach: Reaching, @unchecked Sendable {
     if let kept, let d = try? JSONEncoder().encode(now) { try? d.write(to: kept, options: .atomic) }
   }
   private func picture(_ l: Reading.Look) -> URL? { l.file == nil ? nil : faceFolder?.appending(path: "\(l.id.filter { $0.isLetter || $0.isNumber || "_-".contains($0) })-\((l.tag ?? "").filter { $0.isNumber || $0 == "-" }).png") }
+  /// A picture the person put into ~/.config/oc-next/avatars, called like the oracle's repository: "solis-oracle.png". It comes before any other. Each round
+  /// looks whether the folder or who is there has changed. A copy with its size and time in its name is shown, so that a device sees that it is another one
+  private func lookAtOwn() {
+    guard let faceFolder else { return }
+    let from = faceFolder.deletingLastPathComponent().appending(path: "avatars"), keys: Set<URLResourceKey> = [.fileSizeKey, .contentModificationDateKey]
+    var all: [String: (URL, String)] = [:]
+    for u in ((try? FileManager.default.contentsOfDirectory(at: from, includingPropertiesForKeys: Array(keys))) ?? []) where ["png", "jpg", "jpeg", "webp"].contains(u.pathExtension.lowercased()) {
+      guard let v = try? u.resourceValues(forKeys: keys), let size = v.fileSize, size > 0, size < 20_000_000, let at = v.contentModificationDate else { continue }
+      let name = u.deletingPathExtension().lastPathComponent.lowercased()
+      all[name] = (u, "own-\(name.filter { $0.isASCII && ($0.isLetter || $0.isNumber || "_-".contains($0)) })-\(size)-\(Int(at.timeIntervalSince1970)).png")
+    }
+    var now: [String: URL] = [:]
+    for soul in Set(lock.withLock { seen.values.flatMap { $0 }.map(\.soul) }) {
+      guard let (u, copy) = all[(soul as NSString).lastPathComponent.lowercased()] else { continue }
+      let to = faceFolder.appending(path: copy)
+      if !FileManager.default.fileExists(atPath: to.path) {
+        try? FileManager.default.createDirectory(at: faceFolder, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
+        guard let d = try? Data(contentsOf: u), let small = Files.small(d), (try? small.write(to: to, options: .atomic)) != nil else { continue }
+      }
+      now[soul] = to
+    }
+    guard lock.withLock({ let was = own; own = now; return was != now }) else { return }
+    show(lock.withLock { looks })
+  }
+  private var own: [String: URL] = [:], looks: [Reading.Look] = []
   private func show(_ all: [Reading.Look]) {
+    let own = lock.withLock { looks = all; return own }
     var faces: [String: Face] = [:], names: [String: String] = [:]
     for l in all {
       guard let cwd = l.cwd else { continue }
@@ -164,6 +191,7 @@ public final class Reach: Reaching, @unchecked Sendable {
       if let n = l.name, !n.isEmpty { names[k] = OracleStore.short(n) }
       if l.color != nil || url != nil { faces[k] = Face(emoji: l.emoji ?? "", color: l.color ?? OracleStore.colour(k), image: url) }
     }
+    for (k, u) in own { faces[k] = Face(emoji: faces[k]?.emoji ?? "", color: faces[k]?.color ?? OracleStore.colour(k), image: u) }
     lock.withLock { herd.names = names }
     publish()
     Task { @MainActor [faces] in if board.faces != faces { board.faces = faces } }

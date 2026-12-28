@@ -269,6 +269,7 @@ extension OracleStore {
     files.update { s in s.marks.merge(marks) { $1 }; if let pins { s.pinned = pins } }
     files.onChange = tells
     if let t = n.talked { files.talk(t, told: true) }
+    if let t = n.titles { files.title(t, told: true) }
     setNeedsRebuild()
   }
   /// they come as often as once a second, and all of them make a large file

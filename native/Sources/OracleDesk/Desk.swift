@@ -69,11 +69,31 @@ struct Spot: Identifiable {
   var words: String { "\(at) · \(what)" }
 }
 
-/// how far everything is unfolded
+/// What one works on, wherever it runs: everybody whose repository has the same owner, or owners the person joined under one name. "": those
+/// without a repository
+struct Work: Identifiable {
+  let owner: String, all: [Placed]
+  /// the owners in it, and whether the person named or joined it
+  var owners: [String] = [], isNamed = false
+  var id: String { "work:" + owner }
+  var sessions: [Session] { all.map(\.session) }
+  /// the computers it is on, the one with most of it first
+  var hosts: [String] { Dictionary(grouping: all, by: \.machine.id).sorted { ($1.value.count, $0.key) < ($0.value.count, $1.key) }.map(\.key) }
+  /// who is on it, apart by computer and team: "attic library", "garden ada home". The teams of a computer stand together, the largest first
+  @MainActor func places(_ desk: Desk) -> [(team: String, at: String, sessions: [Session])] {
+    let many = Dictionary(grouping: sessions, by: desk.at).mapValues(\.count)
+    return Dictionary(grouping: sessions, by: \.place).values.map { ($0[0].hsession, desk.at($0[0]), $0) }
+      .sorted { (many[$1.1] ?? 0, $0.1, $1.2.count, $0.0) < (many[$0.1] ?? 0, $1.1, $0.2.count, $1.0) }
+  }
+  var users: [String] { Set(sessions.map(\.user)).sorted() }
+  @MainActor var name: String { owner.isEmpty ? L("ไม่มี repo", "No repository") : owner }
+}
+
+/// how far everything is unfolded; or all of it by what one works on, across the computers
 enum Level: String, CaseIterable {
-  case computers, teams, sessions
-  @MainActor var words: String { switch self { case .computers: L("เครื่อง", "Computers"); case .teams: L("ทีม", "Teams"); case .sessions: "Session" } }
-  var symbol: String { switch self { case .computers: "desktopcomputer"; case .teams: "person.2"; case .sessions: "square.grid.2x2" } }
+  case computers, teams, sessions, works
+  @MainActor var words: String { switch self { case .computers: L("เครื่อง", "Computers"); case .teams: L("ทีม", "Teams"); case .sessions: "Session"; case .works: L("งาน", "Works") } }
+  var symbol: String { switch self { case .computers: "desktopcomputer"; case .teams: "person.2"; case .sessions: "square.grid.2x2"; case .works: "briefcase" } }
 }
 
 /// what the window shows. Everything about the computers comes out of the core's board; here is only what is unfolded, and the session being opened
@@ -133,6 +153,27 @@ enum Level: String, CaseIterable {
     defer { asked = asks }
     return steady.order(all, still: pointer && !asks && !asked)
   }
+  /// every work once, the one with most sessions on top and what has no repository last. A worktree goes with its repository, and a guest in somebody else's
+  /// team with its own work
+  var works: [Work] {
+    let names = names, titles = files.titles, all = machines.flatMap { m in m.sessions.map { Placed(session: $0, machine: m) } }
+    return Dictionary(grouping: all) { p in let o = owner(of: p.session); return titles[o].flatMap { $0.isEmpty ? nil : $0 } ?? o }
+      .map { o, all in let own = Set(all.map { owner(of: $0.session) }).sorted(); return Work(owner: o, all: all.sorted { (Mood($0.session).rawValue, (names[$0.id] ?? "").lowercased(), $0.id) < (Mood($1.session).rawValue, (names[$1.id] ?? "").lowercased(), $1.id) }, owners: own, isNamed: own.contains { !(titles[$0] ?? "").isEmpty }) }
+      .sorted { ($0.owner.isEmpty ? 1 : 0, $1.all.count, $0.owner.lowercased()) < ($1.owner.isEmpty ? 1 : 0, $0.all.count, $1.owner.lowercased()) }
+  }
+  private func owner(of s: Session) -> String { let k = (reach.board.soul(of: s.chat)?.id ?? s.soul).split(separator: "/"); return k.count > 1 ? String(k[0]) : "" }
+  /// The same name as another work: both are one from now on. nil: every owner by itself, under its own name
+  func name(_ w: Work, _ to: String?) {
+    let to = to.map { String($0.trimmingCharacters(in: .whitespacesAndNewlines).prefix(60)) }
+    guard to != "", !w.owners.contains("") else { return }
+    let open = isOpen(w)
+    files.title(Dictionary(uniqueKeysWithValues: w.owners.map { ($0, to == $0 ? "" : to ?? "") }))
+    if open { turned.remove(w.id); for n in to.map({ [$0] }) ?? w.owners { turned.insert("work:" + n) } }
+  }
+  /// a team in an unfolded work, folded by hand
+  static func fold(_ w: Work, _ s: Session) -> String { "\(w.id) \(s.place)" }
+  func isFolded(_ w: Work, _ s: Session) -> Bool { turned.contains(Self.fold(w, s)) }
+  func isOpen(_ w: Work) -> Bool { turned.contains(w.id) }
   /// "library", or "library ada" where it is somebody else's account
   func called(_ c: Crew) -> (name: String, user: String?) { (c.session, c.user == me ? nil : c.user) }
 
@@ -193,6 +234,7 @@ enum Level: String, CaseIterable {
   /// one message to many is being written: it stands where the sidebar is
   var horn: Horn?
   func call(_ m: Machine, _ c: Crew? = nil) { horn = Horn(m, c); horn?.focus.take() }
+  func call(_ w: Work) { horn = Horn(w); horn?.focus.take() }
   /// what Claude Code can be told to do in each account, and when that was asked
   var skills: [Account: [Skill]] = [:]
   @ObservationIgnored var learned: [Account: Date] = [:]
@@ -249,6 +291,7 @@ enum Level: String, CaseIterable {
   /// it is there: its computer and its herdr session are unfolded, and it is marked for some seconds
   func arrived(_ b: Session) { opener = nil; point(at: b) }
   func point(at b: Session) {
+    if level == .works { if let w = works.first(where: { $0.sessions.contains { $0.id == b.id } }) { turned.insert(w.id) } }
     if let m = machines.first(where: { $0.id == b.host }), !isOpen(m) { turn(m) }
     // (a herdr session that was empty until now stands in the list with the next look)
     if (level == .sessions) == turned.contains(b.place) { turn(b.place) }

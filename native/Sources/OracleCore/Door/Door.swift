@@ -181,6 +181,7 @@ import Observation
       for (k, on) in d.pins ?? [:] { if !on { s.pinned.removeAll { $0 == k } } else if !s.pinned.contains(k) { s.pinned.append(k) } }
     }
     if let t = d.talked { store.files.talk(t) }
+    if let t = d.titles { store.files.title(t) }
     store.setNeedsRebuild()
     // the device has read an answer that may be news here: without it the chat would look unread
     store.peek(Array(marks.keys))
@@ -240,6 +241,7 @@ import Observation
     n.marks = state.marks.filter { $0.key.hasPrefix("s:") && ids.contains(String($0.key.dropFirst(2))) }
     n.pins = state.pinned
     n.talked = store.files.talked
+    n.titles = store.files.titles
     return n
   }
   private static func changes(_ now: DoorNews, since old: DoorNews) -> DoorNews {
@@ -264,6 +266,7 @@ import Observation
     n.marks = more(now.marks, old.marks)
     n.pins = whole(now.pins, old.pins)
     n.talked = more(now.talked, old.talked)
+    n.titles = more(now.titles, old.titles)
     return n
   }
 }

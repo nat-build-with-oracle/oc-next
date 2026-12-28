@@ -31,7 +31,7 @@ struct Overview<Top: View>: View {
             VStack(alignment: .leading, spacing: 0) {
               Summary(desk: desk, machines: all).padding(.top, pins.isEmpty ? 0 : 12)
               if !busy.isEmpty || !recent.isEmpty { Working(desk: desk, all: busy, before: recent) }
-              VStack(spacing: 0) { ForEach(all) { MachineRow(desk: desk, m: $0) } }.padding(.horizontal, narrow ? 8 : 24).onHover { over = $0 }
+              VStack(spacing: 0) { if desk.level == .works { ForEach(desk.works) { WorkRow(desk: desk, w: $0) } } else { ForEach(all) { MachineRow(desk: desk, m: $0) } } }.padding(.horizontal, narrow ? 8 : 24).onHover { over = $0 }
               if !all.isEmpty { foot(narrow) }
             }.frame(maxWidth: 1100).frame(maxWidth: .infinity).thinScrollers()
           }
@@ -107,7 +107,7 @@ private struct Levels: View {
         Button { withAnimation(Motion.isLess ? nil : .easeOut(duration: 0.2)) { desk.show(l) } } label: {
           HStack(spacing: 6) { Image(systemName: l.symbol).font(.system(size: 12.5, weight: .medium)); if words { Text(l.words).font(.system(size: Role.small.size, weight: .medium)).lineLimit(1).fixedSize() } }
             .foregroundStyle(on ? T.text : T.text2).padding(.horizontal, words ? 11 : 10).frame(height: Hand.level).background { if on { Capsule().fill(T.chosen).shadow(color: .black.opacity(0.14), radius: 1, y: 1) } }.contentShape(Capsule())
-        }.buttonStyle(.plain).hand().help(L("กางถึงระดับ\(l.words)", "Unfold as far as \(l.words.lowercased())")).accessibilityLabel(l.words).accessibilityAddTraits(on ? .isSelected : [])
+        }.buttonStyle(.plain).hand().help(l == .works ? L("แยกตามงาน ข้ามทุกเครื่อง", "By what one works on, across all computers") : L("กางถึงระดับ\(l.words)", "Unfold as far as \(l.words.lowercased())")).accessibilityLabel(l.words).accessibilityAddTraits(on ? .isSelected : [])
       }
     }.padding(2).background(T.ink(0.07), in: .capsule)
   }
@@ -209,6 +209,73 @@ private struct CrewRow: View {
       }
       if open { People(desk: desk, c: c) }
     }
+  }
+}
+
+/// a work: on which computers and in which accounts it runs, and who is on it
+private struct WorkRow: View {
+  let desk: Desk, w: Work
+  @Environment(\.isNarrow) private var narrow
+  @State private var asks = false
+  @State private var typed = ""
+  var body: some View {
+    let open = desk.isOpen(w), n = w.hosts.count, about = w.hosts.joined(separator: ", ") + " · " + w.users.joined(separator: ", ")
+    VStack(spacing: 0) {
+      Hover(w.id) { over in
+        HStack(spacing: 0) {
+        Button { desk.turn(w.id) } label: {
+          HStack(spacing: 0) {
+            HStack(spacing: 0) {
+              Chevron(open: open)
+              VStack(alignment: .leading, spacing: 0) { Txt(w.name, .crew, T.text).lineLimit(1).truncationMode(.middle); Txt(about, .small, T.text2).lineLimit(1) }
+              Spacer(minLength: 8)
+            }.frame(width: narrow ? 176 : Lane.names)
+            Ticks(sessions: w.sessions, height: narrow ? 18 : 26)
+            if !narrow { Txt(L("\(n) เครื่อง", n == 1 ? "1 computer" : "\(n) computers"), .small, T.text2).fixedSize().padding(.leading, 12) }
+            Txt("\(w.all.count)", .count, T.text).monospacedDigit().frame(width: narrow ? 48 : Lane.count, alignment: .trailing)
+          }.padding(.leading, Lane.side).frame(maxHeight: .infinity).contentShape(Rectangle())
+        }.holdable().hand().calls(desk, w).accessibilityLabel("\(w.name), \(about), \(w.all.count) session").accessibilityValue(open ? L("กางอยู่", "unfolded") : "")
+          more.padding(.leading, narrow ? 6 : 16).padding(.trailing, narrow ? 4 : Lane.side)
+        }.frame(height: Hand.machine).background(RoundedRectangle(cornerRadius: 14).fill(T.ink(over && !open ? 0.03 : 0)).padding(.vertical, 6))
+      }
+      .alert(L("ตั้งชื่องาน", "Name this work"), isPresented: $asks) {
+        TextField(w.name, text: $typed); Button(L("ตกลง", "OK")) { desk.name(w, typed) }; Button(L("ยกเลิก", "Cancel"), role: .cancel) {}
+      } message: { Text(L("ถ้าใช้ชื่อเดียวกับงานอื่น สองงานจะรวมเป็นแถวเดียว", "With the name of another work the two become one row.")) }
+      if open {
+        let names = desk.names, places = w.places(desk)
+        VStack(alignment: .leading, spacing: 12) {
+          ForEach(places, id: \.sessions[0].place) { p in
+            let folded = places.count > 1 && desk.isFolded(w, p.sessions[0])
+            VStack(alignment: .leading, spacing: 8) {
+              // the computer before its team. (In one place only: the row above has said where)
+              if places.count > 1 {
+                Button { desk.turn(Desk.fold(w, p.sessions[0])) } label: {
+                  HStack(spacing: 7) {
+                    Chevron(open: !folded)
+                    Image(systemName: desk.symbol(of: p.sessions[0])).font(.system(size: 13)).foregroundStyle(T.text2).frame(width: 20).accessibilityHidden(true)
+                    Txt(p.at, .row, T.text).lineLimit(1).fixedSize()
+                    Txt(p.team, .row.weight(.regular), T.text2).lineLimit(1); Txt("\(p.sessions.count)", .small, T.text2).monospacedDigit()
+                    Ticks(sessions: p.sessions, height: 10).frame(maxWidth: 160)
+                    Spacer(minLength: 0)
+                  }.frame(minHeight: Hand.level + 4).contentShape(Rectangle())
+                }.holdable().hand().accessibilityLabel("\(p.at) \(p.team), \(p.sessions.count) session").accessibilityValue(folded ? "" : L("กางอยู่", "unfolded")).accessibilityAddTraits(.isHeader)
+              }
+              if !folded { Tiles(least: Lane.tile, gap: 8) { ForEach(p.sessions) { Tile(desk: desk, s: $0, name: names[$0.id] ?? $0.soul).id($0.id) } } }
+            }
+          }
+        }.padding(.horizontal, narrow ? 10 : Lane.side).padding(.vertical, 12).background(T.well, in: .rect(cornerRadius: 16, style: .continuous)).padding(.bottom, 14)
+      }
+    }.overlay(alignment: .top) { Rectangle().fill(T.line).frame(height: 1) }
+  }
+  /// a name of one's own, one row with another work, or apart again
+  private var more: some View {
+    let others = desk.works.filter { $0.id != w.id && !$0.owners.contains("") }
+    return Menu {
+      Button { typed = w.name; asks = true } label: { Label(L("ตั้งชื่อ…", "Name…"), systemImage: "pencil") }
+      if !others.isEmpty { Menu { ForEach(others) { o in Button(o.name) { desk.name(w, o.name) } } } label: { Label(L("รวมเข้ากับ", "Join to"), systemImage: "arrow.triangle.merge") } }
+      if w.isNamed { Button { desk.name(w, nil) } label: { Label(w.owners.count > 1 ? L("แยกออกเหมือนเดิม", "Take apart") : L("ใช้ชื่อเดิม", "Its own name again"), systemImage: "arrow.uturn.backward") } }
+    } label: { Image(systemName: "ellipsis").font(.system(size: 15, weight: .semibold)).foregroundStyle(T.text2).frame(width: Hand.level + 4, height: Hand.level + 4).contentShape(Rectangle()) }
+      .menuIndicator(.hidden).buttonStyle(.plain).fixedSize().accessibilityLabel(L("ชื่อและการรวมของ \(w.name)", "Name or join \(w.name)")).opacity(w.owners.contains("") ? 0 : 1).disabled(w.owners.contains(""))
   }
 }
 
