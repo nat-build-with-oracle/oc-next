@@ -38,7 +38,7 @@ size=1000x900 go horn "rclick=$attic;wait=.8;tree=$out/horn.tree;type=/re;wait=.
 go shout "call=studio/home;wait=.4;shout=Please push what is finished;press=Close;wait=.3;tree=$out/shout.tree"
 go some "call=attic;wait=.4;press=At work, 4;wait=.2;shout=How far are you?"
 # by what one works on, wherever it runs; and one message to everybody on it
-go works "level=works;wait=.4;works;tree=$out/works.tree;press=harbour-works, ;wait=.4;tree=$out/works2.tree"
+go works "level=works;wait=.4;works;tree=$out/works.tree;press=harbour-works, ;wait=.4;tree=$out/works2.tree;press=Show 24 more;wait=.4;tree=$out/works3.tree;press=Only those at work;wait=.4;tree=$out/works4.tree"
 go workhorn "level=works;call=work:harbour-works;wait=.4;tree=$out/workhorn.tree;shout=The harbour is closed today"
 go joined "level=works;title=harbour-works/The harbour;wait=.3;works;title=The harbour/demo-co;wait=.3;note=one;works;tree=$out/joined.tree;apart=demo-co;wait=.3;note=apart;works"
 # a computer that was there falls silent
@@ -101,6 +101,8 @@ check "and then all of them have it" horn4.tree '20 of 20 have it · /review'
 check "words go to one team alone" shout '^HORN home on studio  to 6 of 6: .*there' 'failed'; check "and it can be closed" shout.tree 'Button "attic, ' 'Megaphone'
 check "or only to those at work" some '^HORN attic  to 4 of 20: .*there'
 check "a work is one row, on all its computers and accounts" works '^WORK harbour-works 6 on .*studio.* as ada,kim: '; check "and says so on the page" works.tree 'Button "harbour-works, .*attic.*, 6 session' 'Button "attic, '
+check "whoever is at work stands under a work at once, and where" works.tree 'Button "Petkeeper, working, .*, studio"' 'Button "Tide, finished, [^,"]*, [a-z]*"'
+check "a button brings the others" works.tree 'Button "Show 24 more, demo-co"' && check "all of them" works3.tree 'Button "Only those at work, demo-co"' 'Button "Show 24' && check "and puts them away" works4.tree 'Button "Show 24 more, demo-co"' 'Button "Only those'
 check "a click shows who is on it" works2.tree 'Button "Tide, finished'; check "apart by computer and team" works2.tree 'Button "garden ada home, 1 session"'
 check "one message reaches all of a work, on several computers" workhorn '^HORN harbour-works  to 6 of 6: ' 'failed'; check "each name says where it is" workhorn.tree 'Button "Tide|attic · '
 check "a work has a name of one's own" joined '^WORK The harbour 6 on '; check "joined to another it is one row" joined '^WORK demo-co 38 on '; check "with nothing of the other left" joined.tree 'Button "demo-co, ' 'Button "The harbour, '
