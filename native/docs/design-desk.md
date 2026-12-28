@@ -21,7 +21,7 @@ Oracle One, and a button there leads back.
 - At first every computer shows its teams, and a folded team shows a few faces of those who are in it. A click opens or closes a computer or a team, and the
   switch beside the numbers does it for all: *computers*, *teams*, *sessions* (⌘1 to ⌘3). The app remembers both.
 - **By work** (⌘4, or `desk level works`): one row for each owner of repositories, across all computers, with the computers and the accounts it runs on. A click unfolds it: everybody on it, apart by
-  team and computer ("library attic"), each of which folds with a click. A worktree goes with its repository, and a guest in another work's team with its own work. What has no repository stands last. The `…` at its end gives a work a name of
+  computer and team ("attic library"), each of which folds with a click. A worktree goes with its repository, and a guest in another work's team with its own work. What has no repository stands last. The `…` at its end gives a work a name of
   one's own, joins it to another (the same name is the same row) and takes them apart again. The names are kept in `works.json` beside the pins, the same on the Mac and on every device. Only sessions that are open now, in accounts the
   app reaches, are known.
 - Rows do not move under the pointer. One that does not answer stands last, with the reason in plain words.

@@ -247,18 +247,18 @@ private struct WorkRow: View {
           ForEach(places, id: \.sessions[0].place) { p in
             let folded = places.count > 1 && desk.isFolded(w, p.sessions[0])
             VStack(alignment: .leading, spacing: 8) {
-              // the team before its computer: the same name is on several. (In one place only: the row above has said where)
+              // the computer before its team. (In one place only: the row above has said where)
               if places.count > 1 {
                 Button { desk.turn(Desk.fold(w, p.sessions[0])) } label: {
                   HStack(spacing: 7) {
                     Chevron(open: !folded)
-                    Txt(p.team, .row, T.text).lineLimit(1)
-                    Image(systemName: desk.symbol(of: p.sessions[0])).font(.system(size: 12)).foregroundStyle(T.text2).accessibilityHidden(true)
-                    Txt(p.at, .row.weight(.regular), T.text2).lineLimit(1).fixedSize(); Txt("\(p.sessions.count)", .small, T.text2).monospacedDigit()
+                    Image(systemName: desk.symbol(of: p.sessions[0])).font(.system(size: 13)).foregroundStyle(T.text2).frame(width: 20).accessibilityHidden(true)
+                    Txt(p.at, .row, T.text).lineLimit(1).fixedSize()
+                    Txt(p.team, .row.weight(.regular), T.text2).lineLimit(1); Txt("\(p.sessions.count)", .small, T.text2).monospacedDigit()
                     Ticks(sessions: p.sessions, height: 10).frame(maxWidth: 160)
                     Spacer(minLength: 0)
                   }.frame(minHeight: Hand.level + 4).contentShape(Rectangle())
-                }.holdable().hand().accessibilityLabel("\(p.team) \(p.at), \(p.sessions.count) session").accessibilityValue(folded ? "" : L("กางอยู่", "unfolded")).accessibilityAddTraits(.isHeader)
+                }.holdable().hand().accessibilityLabel("\(p.at) \(p.team), \(p.sessions.count) session").accessibilityValue(folded ? "" : L("กางอยู่", "unfolded")).accessibilityAddTraits(.isHeader)
               }
               if !folded { Tiles(least: Lane.tile, gap: 8) { ForEach(p.sessions) { Tile(desk: desk, s: $0, name: names[$0.id] ?? $0.soul).id($0.id) } } }
             }

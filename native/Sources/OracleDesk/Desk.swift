@@ -79,11 +79,11 @@ struct Work: Identifiable {
   var sessions: [Session] { all.map(\.session) }
   /// the computers it is on, the one with most of it first
   var hosts: [String] { Dictionary(grouping: all, by: \.machine.id).sorted { ($1.value.count, $0.key) < ($0.value.count, $1.key) }.map(\.key) }
-  /// who is on it, apart by team and computer: "library attic", "home garden ada". Teams of one name stand together, the largest first
+  /// who is on it, apart by computer and team: "attic library", "garden ada home". The teams of a computer stand together, the largest first
   @MainActor func places(_ desk: Desk) -> [(team: String, at: String, sessions: [Session])] {
-    let many = Dictionary(grouping: sessions, by: \.hsession).mapValues(\.count)
+    let many = Dictionary(grouping: sessions, by: desk.at).mapValues(\.count)
     return Dictionary(grouping: sessions, by: \.place).values.map { ($0[0].hsession, desk.at($0[0]), $0) }
-      .sorted { (many[$1.0] ?? 0, $0.0, $1.2.count, $0.1) < (many[$0.0] ?? 0, $1.0, $0.2.count, $1.1) }
+      .sorted { (many[$1.1] ?? 0, $0.1, $1.2.count, $0.0) < (many[$0.1] ?? 0, $1.1, $0.2.count, $1.0) }
   }
   var users: [String] { Set(sessions.map(\.user)).sorted() }
   @MainActor var name: String { owner.isEmpty ? L("ไม่มี repo", "No repository") : owner }
