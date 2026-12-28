@@ -140,7 +140,7 @@ if [ ${#devices[@]} -gt 0 ]; then
   go() { scripts/ios.sh shot one "$1" "$out/$2.png" "" --lang en --server "$far/?pair=stage" --do "until=listed;$3" > "$out/$2" 2>&1; }
   first() {
     go "$a" talk1 "list;open=s:$(s 5);wait=1.5;draft=Is the camera on?;send;until=answered;wait=1;dump;open=s:$(s 4);wait=1;dump"
-    go "$a" ask1 "open=s:$(s 6);until=ask;choose=Everything;until=here=done as you chose;dump"
+    go "$a" ask1 "open=s:$(s 6);until=ask;choose=Everything;until=here=as you chose. (Everything);dump"
     go "$a" clock1 "open=s:$(s 4);wait=1.5;draft=Pack the old records;send;until=ask;wait=3;shot=$out/clock-card.png;choose=Yes;until=here=done as you chose;dump"
     go "$a" look1 "open=s:$(s 5);wait=1.5;file=$out/look.png;wait=1.5;draft=Look at this;send;until=here=I see 1;wait=1;dump;pictures"
     go "$a" look2 "open=s:$(s 5);wait=2;dump;pictures"
@@ -155,7 +155,7 @@ if [ ${#devices[@]} -gt 0 ]; then
   check "the list has every chat, and what it said last" talk1 "ROW s:$(s 1) .*last=(All 48|Done)"
   check "a message goes through the Mac into that chat, and its answer comes back" talk1 'oracle sent .*I am at this computer, in home'
   check "the same oracle in the other place heard nothing of it" talk1 'oracle sent .*Up 4 cm in one hour'
-  check "a terminal's question becomes a card, and a choice answers it" ask1 'done as you chose[.] [(]Everything[)]'
+  check "a terminal's question becomes a card, and that choice answers it" ask1 'done as you chose' 'waited in vain'
   check "one that counts down takes its answer, too" clock1 'done as you chose[.] [(]Yes[)]'
   check "a question with several answers becomes boxes, and they answer it" boxes1 'packed: Umbrella, Map, a good book\.'
   check "a picture goes from the device through the Mac into that chat" look1 'I see 1 picture\. I am at this computer'
