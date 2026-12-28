@@ -16,6 +16,11 @@ go known "new=garden/spare;wait=.6;oracle=homekeeper;first=What is left from las
 go same "new=attic;wait=.8;oracle=solis;computer=studio;wait=.8;desk;tree=$out/same.tree"
 go pins "pin=Homekeeper;pin=Solis;wait=.3;desk;tree=$out/pins.tree;unpin=Homekeeper;wait=.2;note=less;desk"
 go work "tree=$out/work.tree;press=At work;wait=.3;tree=$out/work2.tree"
+# somebody is looked at, and somebody is held: with the mouse, where Solis stands in At work (207,485) and where their places come out
+go look "press=Solis, attic;wait=.8;talk;tree=$out/look.tree;note=again;press=Solis, attic;wait=.4;talk;stand=away;wait=.4;talk;tree=$out/away.tree"
+go asks "watch=Homekeeper;wait=.4;talk"
+go moons "rclick=207,485;wait=.8;tree=$out/moons.tree;over=1;wait=.8;note=beside;click=500,250;wait=.4;talk;rclick=207,485;wait=.8;click=242,657;wait=1;talk"
+go carry "carry=207,485,242,657;wait=1;talk"
 # an AI works the app, over a socket of its own
 export OC_NEXT_DESK_SOCK="$out/ai.sock"; go ai "wait=9;tree=$out/ai.tree;desk"; unset OC_NEXT_DESK_SOCK
 tell() { OC_NEXT_DESK_SOCK="$out/ai.sock" "$exe" tell "$@"; echo "rc=$?"; }
@@ -48,6 +53,15 @@ check "who works is told on top, and first whoever waits" work.tree 'Button "Hom
 check "and can be put away" work2.tree 'Button "At work' 'Button "Harbor, studio, working'
 check "a pin stands over the page" pins.tree 'Button "Solis, .*(working|free)' && check "in the order in which they came" pins 'PINS Homekeeper@garden Solis@'
 awk '/^NOTE less/{on=1} on' "$out/pins" > "$out/pins2"; check "and goes again" pins2 'PINS Solis@' 'PINS Homekeeper'
+check "a click on somebody brings them to the corner" look '^WATCH Solis@attic open 2 messages'
+check "with every place they are in, and the way to Oracle One" look.tree 'Button "garden ada . move db, finished'; check "to write there" look.tree 'Button "Message in Oracle One'
+awk '/^NOTE again/{on=1} on' "$out/look" > "$out/look2"; check "a second click makes the card small" look2 '^WATCH Solis@attic small'
+check "and it can be put away at the edge" look2 '^WATCH Solis@attic away' && check "from where it comes back" away.tree 'Button "Solis, put away at the edge'
+check "a question is there to be read" asks "^WATCH Homekeeper@garden ada open .*ASKS Only today's changes / Everything"
+check "a right click brings out all their places" moons.tree 'Button "attic . Sun forecast for tomorrow, working' && check "and what one can do" moons.tree 'Button "Pin"' 'Button "Pin to'
+awk '/^NOTE beside/{on=1} on' "$out/moons" > "$out/moons2"; check "a click beside them closes it" moons2 '^WATCH nobody$'
+check "a click on one of them goes there" moons2 '^WATCH Solis@garden ada open'
+check "so does the held button, let go over it" carry '^WATCH Solis@garden ada open'
 check "only this account can open the socket" sock '^srw-------'
 check "an AI reads who is there" list '"oracle":"Homekeeper","pinned":false,"state":"waiting"'
 check "it pins somebody" pin 'pinned homekeeper@garden/studio'
@@ -62,13 +76,16 @@ if [ $# -gt 0 ]; then
   port="${PORT:-4796}"; .build-one/debug/OracleOne --lang en --size 1000x700 --limit 170 --door "$port" --do "wait=160" > "$out/mac" 2>&1 & mac=$!
   for _ in $(seq 60); do curl -s -o /dev/null "http://127.0.0.1:$port/one/hello" && break; sleep 0.1; done
   scripts/ios.sh shot desk "$1" "$out/pad.png" "" --lang en --server "http://127.0.0.1:$port/?pair=stage" --do "until=listed;wait=1.5;desk;pin=Homekeeper;new=attic/river;wait=1;oracle=night;first=Good evening;go;shot=$out/ask.png;yes;wait=2.5;desk" > "$out/pad" 2>&1
-  # with a finger: a tap on somebody, their chat in the other app, and the button that leads back. (No language is named: both have "Oracle Desk" in its words)
+  # with a finger: held, carried to one of the places and let go; a tap, the chat in the other app, and the button that leads back. (No language is named: the
+  # words that are looked for stand in both)
   scripts/ios.sh run one "$1" --server "http://127.0.0.1:$port/?pair=stage" > /dev/null 2>&1; sleep 3
-  scripts/ios.sh tap desk "$1" "wait=3;tap=Homekeeper, garden;app=one;wait=1;tap=Oracle Desk;app=desk" --server "http://127.0.0.1:$port/?pair=stage" > "$out/hand" 2>&1; kill $mac 2> /dev/null
+  scripts/ios.sh tap desk "$1" "wait=3;carry=0,214,Solis, attic;wait=1;has=It is moved;tap=Homekeeper, garden;wait=1;has=Only today;tap=Oracle One;app=one;wait=1;tap=Oracle Desk;app=desk" --server "http://127.0.0.1:$port/?pair=stage" > "$out/hand" 2>&1; kill $mac 2> /dev/null
   check "the iPad has every session, through the Mac" pad '^DESK 9 sessions on 4 computers'
   check "and opens one there" pad '^DESK 10 sessions .* FRESH'
   check "and pins one" pad 'PINS Homekeeper@garden'
-  check "a tap on somebody there opens Oracle One" hand '^one is in front'
+  check "held with a finger, and let go over one of the places, that one is read" hand '^HAS It is moved: yes'
+  check "a tap shows what somebody asks" hand '^HAS Only today: yes'
+  check "and the button under it opens Oracle One" hand '^one is in front'
   check "and its button leads back" hand '^desk is in front'
   s4=s%3A00000000-0000-4000-8000-000000000004
   scripts/ios.sh shot one "$1" "$out/back.png" "" --lang en --do "wait=2;url=oracle-one://chat/$s4?from=oracle-desk;wait=1.5;nav" > "$out/one" 2>&1

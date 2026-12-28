@@ -34,7 +34,8 @@ import SwiftUI
       case "size": let s = v.split(separator: "x").compactMap { Double($0) }; if s.count == 2 { place(w, CGSize(width: s[0], height: s[1])) }
       case "click": if xy.count == 2 { mouse(w, xy[0], xy[1], .leftMouseDown, .leftMouseUp) }
       case "dclick": if xy.count == 2 { mouse(w, xy[0], xy[1], .leftMouseDown, .leftMouseUp, clicks: 2) }
-      case "rclick": if xy.count == 2 { mouse(w, xy[0], xy[1], .rightMouseDown, .rightMouseUp) }
+      case "rclick": if xy.count == 2 { post(w, .rightMouseDown, xy[0], xy[1]); post(w, .rightMouseUp, xy[0], xy[1]); try? await Task.sleep(for: .seconds(0.12)) }
+      case "carry": if xy.count == 4 { await carry(w, xy) }
       case "wheel": if xy.count == 3 { await wheel(w, xy[0], xy[1], xy[2]) }
       case "key": key(w, v)
       case "type": (w.firstResponder as? NSTextView)?.insertText(v, replacementRange: NSRange(location: NSNotFound, length: 0))
@@ -71,6 +72,16 @@ import SwiftUI
     for c in 1...clicks { for t in [down, up] {
       if let e = NSEvent.mouseEvent(with: t, location: at, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: w.windowNumber, context: nil, eventNumber: 0, clickCount: c, pressure: t == down ? 1 : 0) { w.sendEvent(e) }
     } }
+  }
+  /// by the app's own queue, like a hand's: whoever asks for the event that is on now finds this one
+  private static func post(_ w: NSWindow, _ t: NSEvent.EventType, _ x: Double, _ y: Double) {
+    if let e = NSEvent.mouseEvent(with: t, location: NSPoint(x: x, y: (w.contentView?.frame.height ?? 0) - y), modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: w.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1) { NSApp.postEvent(e, atStart: false) }
+  }
+  /// held with the left button, taken along while it is down, and let go there: x1,y1,x2,y2
+  private static func carry(_ w: NSWindow, _ p: [Double]) async {
+    post(w, .leftMouseDown, p[0], p[1]); try? await Task.sleep(for: .seconds(0.7))
+    for i in 1...15 { let k = Double(i) / 15; post(w, .leftMouseDragged, p[0] + (p[2] - p[0]) * k, p[1] + (p[3] - p[1]) * k); try? await Task.sleep(for: .milliseconds(16)) }
+    try? await Task.sleep(for: .seconds(0.5)); post(w, .leftMouseUp, p[2], p[3]); try? await Task.sleep(for: .seconds(0.12))
   }
   /// like two fingers on the trackpad: many small steps
   private static func wheel(_ w: NSWindow, _ x: Double, _ y: Double, _ dy: Double) async {

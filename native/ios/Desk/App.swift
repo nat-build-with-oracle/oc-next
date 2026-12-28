@@ -24,13 +24,18 @@ struct Root: View {
   static weak var shown: Desk?
   @State private var desk = Desk(Boot.shared.reach!, remembers: !Boot.shared.isStage && !Boot.shared.isDemo)
   @State private var settings = false
+  @Environment(\.scenePhase) private var phase
   var body: some View {
     let trouble = LineTrouble.now(Boot.shared.store)
     ZStack {
       Overview(desk: desk) { VStack(spacing: 0) { bar; if let trouble { Line(t: trouble) } } }.opacity(desk.opener == nil ? 1 : 0).allowsHitTesting(desk.opener == nil).accessibilityHidden(desk.opener != nil)
       if let o = desk.opener { NewSession(desk: desk, o: o).transition(.opacity) }
+      Corner(desk: desk).opacity(desk.opener == nil ? 1 : 0).allowsHitTesting(desk.opener == nil)
+      if let h = desk.held { Moons(desk: desk, held: h).transition(.opacity) }
       ToldBar(desk: desk)
     }
+    .coordinateSpace(.named(Desk.space)).moves(.easeOut(duration: 0.14), desk.held == nil)
+    .onChange(of: phase, initial: true) { desk.isSeen = phase != .background }
     .moves(.easeOut(duration: 0.16), desk.opener == nil)
     .background(T.page.ignoresSafeArea())
     .sheet(isPresented: $settings) { SettingsView(desk: desk) }

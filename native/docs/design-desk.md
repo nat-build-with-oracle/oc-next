@@ -1,14 +1,15 @@
 # Oracle Desk: how many, where, and one more
 
 The fifth app, for the Mac and the iPad. It answers three questions on one page: *how many computers are there, how many sessions on each, and what do
-they do?* And it opens a new session on whichever computer. Nobody is talked to here: a session opens in Oracle One, and a button leads back.
+they do?* And it opens a new session on whichever computer. Here one reads what an oracle said; to write to it, one more click opens it in Oracle One, and a
+button leads back.
 
 ## The page
 
 - **One number**: all sessions, on so many computers. Under it how many work, have finished, are free, and wait for you.
 - **At work**: everybody who works at this moment, large, each in a ring that turns, with what they do and where. Whoever waits for you stands first, in orange. A
   click on the title puts all of it away.
-- **Pins** stand over the page and stay while it scrolls: a right click on a session, or a long press on an iPad. They are the pins of Oracle One, the same on the Mac
+- **Pins** stand over the page and stay while it scrolls: hold somebody, then *Pin*. They are the pins of Oracle One, the same on the Mac
   and on every device. A pin belongs to a place (an oracle in a herdr session), so it outlives a `/clear`.
 - **A computer** is a row: its sign (a laptop, a Mac mini, a PC: the app asks the computer what it is), one tick for each session in the colour of what it
   does, and their number. All accounts of a computer stand together.
@@ -17,6 +18,26 @@ they do?* And it opens a new session on whichever computer. Nobody is talked to 
 - At first every computer shows its teams, and a folded team shows a few faces of those who are in it. A click opens or closes a computer or a team, and the
   switch beside the numbers does it for all: *computers*, *teams*, *sessions* (⌘1 to ⌘3). The app remembers both.
 - Rows do not move under the pointer. One that does not answer stands last, with the reason.
+- The foot says which version this is.
+
+## The one that is looked at
+
+**A click on anybody** (at work, a pin, a box) brings them to the right corner as a card: their picture, what they do, and their last words. The page stays as it is
+beside it, and a click on somebody else changes the card.
+
+- It is there **to read**. New words come by themselves; a question that waits for the person stands there whole. *Message in Oracle One* goes on to where one writes.
+- An oracle that runs in several places has a tile for each computer and worktree: a click reads there.
+- `−` makes it a face in the corner, with a ring while it works. What it says meanwhile stands beside it for seven seconds, and a blue number stays. A swipe to
+  the right leaves half a face at the edge. A click brings the card back, `×` ends it. A second click on the same person makes it small, too.
+- The card belongs to a terminal, not to a conversation: after a `/clear` it goes on with the new one.
+
+It is read every two seconds while it works, every four while it rests, every eight while only the face is there, and not at all when nobody sees the window
+(`Watch.swift`).
+
+**Hold anybody** (a finger or the mouse button, or a right click) and their places come out around their face like the skills of a game: one round button for each computer
+and worktree, always in the same order, with a ring in the colour of what goes on there. Go to one with the finger still down and let go, or let go first and
+click one. Over a place one reads what it said last. Above the face stand *Pin*, *Look here* and *Open chat* (`Moons.swift`). With VoiceOver they are all
+actions of the session itself.
 
 ## A new session
 

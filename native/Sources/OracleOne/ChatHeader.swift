@@ -16,7 +16,10 @@ struct ChatHeader: View {
         Button { nav.cameFrom = nil; Mac.open(back) } label: { HStack(spacing: 4) { Image(systemName: "chevron.left").font(.system(size: 11, weight: .bold)); Text("Desk") } }
           .buttonStyle(Pill(height: 28)).help(L("กลับไปที่ Oracle Desk", "Back to Oracle Desk")).accessibilityLabel(L("กลับไปที่ Oracle Desk", "Back to Oracle Desk"))
       }
-      FaceView(Here.face(chat), size: 34)
+      FaceView(Here.face(chat), size: 32).padding(4).overlay {
+        // as in Oracle Desk: it turns while the oracle works, and stands still in orange while it waits for the person
+        if chat.needsYou { Circle().strokeBorder(T.needsDot, lineWidth: 2) } else if case .working = chat.state { Comet(T.working, width: 2.5) }
+      }
       VStack(alignment: .leading, spacing: 1) {
         Txt(soul?.name ?? Here.name(chat), Role(15, .semibold, line: 20, thai: 22), T.text).lineLimit(1)
         HStack(spacing: 7) {

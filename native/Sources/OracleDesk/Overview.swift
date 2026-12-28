@@ -34,6 +34,7 @@ struct Overview<Top: View>: View {
               if !all.isEmpty { foot(narrow) }
             }.frame(maxWidth: 1100).frame(maxWidth: .infinity).thinScrollers()
           }
+          .contentMargins(.bottom, desk.corner.covers, for: .scrollContent)
           .onChange(of: desk.reach.board.looked) { desk.reread() }
           .onChange(of: desk.fresh) { if let f = desk.fresh { withAnimation(Motion.isLess ? nil : .easeOut(duration: 0.3)) { to.scrollTo(f, anchor: .center) } } }
         }
@@ -41,7 +42,7 @@ struct Overview<Top: View>: View {
     }
   }
   private func foot(_ narrow: Bool) -> some View {
-    HStack { Txt(L("หนึ่งขีด = หนึ่ง session", "One tick = one session"), .small, T.text2); Spacer(minLength: 12); if !narrow { Txt(L("กดเครื่องหรือทีมเพื่อกางหรือพับ", "Click a computer or a team to open or close it"), .small, T.text2) } }
+    HStack { Txt(L("หนึ่งขีด = หนึ่ง session", "One tick = one session"), .small, T.text2); Spacer(minLength: 12); if let v = Bundle.main.object(forInfoDictionaryKey: "CalVer") as? String, !v.isEmpty { Txt(v, .small, T.text2).textSelection(.enabled) }; if !narrow { Spacer(minLength: 12) }; if !narrow { Txt(L("กดเครื่องหรือทีมเพื่อกางหรือพับ", "Click a computer or a team to open or close it"), .small, T.text2) } }
       .padding(.horizontal, narrow ? 24 : 40).padding(.top, 22).padding(.bottom, 26)
   }
 }
@@ -207,13 +208,13 @@ private struct CrewRow: View {
   }
 }
 
-/// One session: whose it is, what it does and what it is about. A click opens its chat in Oracle One, where there is one that can be asked for it
+/// One session: whose it is, what it does and what it is about. A click brings it to the corner, to be read; held, it shows all its places
 private struct Tile: View {
   let desk: Desk, s: Session, name: String
   var body: some View {
-    let mood = Mood(s), app = OneApp.shared.canOpen, fresh = desk.fresh == s.id, about = s.about(desk.me)
+    let mood = Mood(s), fresh = desk.fresh == s.id, looked = desk.corner.session?.id == s.id, about = s.about(desk.me)
     Hover("session:" + s.id) { over in
-      Button { OneApp.shared.open(s.chat) } label: {
+      Button { desk.look(s) } label: {
         HStack(spacing: 11) {
           FaceView(desk.face(s), size: Lane.face)
             // at work: a ring that turns. (The window server turns it, not this app)
@@ -225,10 +226,9 @@ private struct Tile: View {
             Txt(mood == .needs || about.isEmpty ? mood.words : about, .small.weight(mood == .needs ? .semibold : .regular), mood == .needs ? T.needsText : mood == .works ? T.worksText : T.text2).lineLimit(1)
           }
           Spacer(minLength: 0)
-          if app { Image(systemName: "bubble.left").font(.system(size: 13, weight: .medium)).foregroundStyle(over ? T.accentText : T.text3.opacity(0.7)) }
         }.padding(.horizontal, 12).frame(maxWidth: .infinity, minHeight: Hand.tile, alignment: .leading).background(fresh ? T.picked : T.tile, in: .rect(cornerRadius: 13, style: .continuous))
-          .overlay(RoundedRectangle(cornerRadius: 13, style: .continuous).fill(T.ink(over && app ? 0.05 : 0))).contentShape(.rect(cornerRadius: 13, style: .continuous))
-      }.buttonStyle(.plain).hand(app).contextMenu { SessionMenu(desk: desk, s: s) }.help("\(s.place) · \(s.pane)\n\(s.title)\n\(s.cwd)" + (app ? "\n" + L("เปิดแชทใน Oracle One", "Opens its chat in Oracle One") : "")).accessibilityLabel([name, mood.words, about].filter { !$0.isEmpty }.joined(separator: ", "))
+          .overlay(RoundedRectangle(cornerRadius: 13, style: .continuous).fill(T.ink(over ? 0.05 : 0)).strokeBorder(T.ink(looked ? 0.3 : 0), lineWidth: 1.5)).contentShape(.rect(cornerRadius: 13, style: .continuous))
+      }.holdable().hand().holds(desk, s).help("\(s.place) · \(s.pane)\n\(s.title)\n\(s.cwd)").accessibilityLabel([name, mood.words, about].filter { !$0.isEmpty }.joined(separator: ", "))
     }
   }
 }

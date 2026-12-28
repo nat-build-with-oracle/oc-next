@@ -65,7 +65,7 @@ private struct ChatTitle: View {
   private func pill(face: Bool, state: Bool, _ many: Bool) -> some View {
     let small = Role(13, line: 16, thai: 18)
     return HStack(spacing: 9) {
-      if face { FaceView(chat.face, size: 30) }
+      if face { FaceView(chat.face, size: 28).padding(3.5).overlay { ring } }
       VStack(alignment: .leading, spacing: 0) {
         Txt(chat.name, Role(16, .semibold, line: 20, thai: 23), T.text).lineLimit(1)
         HStack(spacing: 4) {
@@ -74,7 +74,11 @@ private struct ChatTitle: View {
           if state || b == nil { Txt((place.isEmpty ? "" : "· ") + words, small, b == nil ? T.danger : chat.needsYou ? T.needs : T.text2).lineLimit(1) }
         }
       }
-    }.padding(.leading, face ? 9 : 16).padding(.trailing, face ? 14 : 16)
+    }.padding(.leading, face ? 6 : 16).padding(.trailing, face ? 14 : 16)
+  }
+  /// as in Oracle Desk: it turns while the oracle works, and stands still in orange while it waits for the person
+  @ViewBuilder private var ring: some View {
+    if chat.needsYou { Circle().strokeBorder(T.needsDot, lineWidth: 2) } else if case .working = chat.state { Comet(T.working, width: 2.5) }
   }
 }
 

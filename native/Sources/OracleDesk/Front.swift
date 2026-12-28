@@ -19,14 +19,14 @@ private struct PinChip: View {
   @State private var over = false
   var body: some View {
     let s = p.session, mood = Mood(s), name = desk.names[s.id] ?? s.soul
-    Button { desk.go(to: s) } label: {
+    Button { desk.look(s) } label: {
       HStack(spacing: 8) {
         FaceView(desk.face(s), size: Hand.tiny + 4).overlay { if mood == .works { SpinArc(mood.ink, width: 2, part: 0.35, seconds: 1.6).padding(-3) } }
           .overlay(alignment: .bottomTrailing) { if mood != .works { Circle().fill(mood.ink).frame(width: 8, height: 8).padding(2).background(T.card, in: .circle).offset(x: 3, y: 3) } }
         Txt(name, .small.weight(.medium), T.text).lineLimit(1)
         Txt(p.machine.id, .small, T.text2).lineLimit(1)
       }.padding(.leading, 7).padding(.trailing, 13).frame(height: Hand.pin).background(T.card, in: .capsule).overlay(Capsule().fill(T.ink(over ? 0.06 : 0))).contentShape(Capsule())
-    }.buttonStyle(.plain).hand().onHover { over = $0 }.contextMenu { SessionMenu(desk: desk, s: s) }.accessibilityLabel("\(name), \(p.machine.id), \(mood.words)")
+    }.holdable().hand().onHover { over = $0 }.holds(desk, s).accessibilityLabel("\(name), \(p.machine.id), \(mood.words)")
   }
 }
 
@@ -57,7 +57,7 @@ private struct Orbit: View {
   @State private var over = false
   var body: some View {
     let s = p.session, mood = Mood(s), name = desk.names[s.id] ?? s.soul, about = s.about(desk.me), size = Hand.face
-    Button { desk.go(to: s) } label: {
+    Button { desk.look(s) } label: {
       VStack(spacing: 0) {
         ZStack {
           if mood == .needs { Circle().strokeBorder(T.needs, lineWidth: 3) } else { Comet(T.works) }
@@ -67,18 +67,8 @@ private struct Orbit: View {
         Txt(name, .row.weight(.semibold), T.text).lineLimit(1).truncationMode(.middle).padding(.top, 8)
         Txt(mood == .needs || about.isEmpty ? mood.words : about, .small, mood == .needs ? T.needsText : T.worksText).lineLimit(1)
         HStack(spacing: 4) { Image(systemName: p.machine.symbol).font(.system(size: 10.5)).foregroundStyle(T.text3); Txt(p.machine.id, .small, T.text2).lineLimit(1) }.padding(.top, 1)
-      }.frame(maxWidth: .infinity).contentShape(Rectangle())
-    }.buttonStyle(.plain).hand().onHover { over = $0 }.contextMenu { SessionMenu(desk: desk, s: s) }.help("\(s.place) · \(s.pane)\n\(s.title)").accessibilityLabel([name, p.machine.id, mood.words, about].filter { !$0.isEmpty }.joined(separator: ", "))
-  }
-}
-
-/// what one can do with a session: a right click, or a long press on an iPad
-struct SessionMenu: View {
-  let desk: Desk, s: Session
-  var body: some View {
-    let on = desk.isPinned(s)
-    Button { withAnimation(Motion.isLess ? nil : .easeOut(duration: 0.2)) { desk.pin(s, !on) } } label: { Label(on ? L("เลิกปักหมุด", "Unpin") : L("ปักหมุดไว้ด้านบน", "Pin to the top"), systemImage: on ? "pin.slash" : "pin") }
-    if OneApp.shared.canOpen { Button { OneApp.shared.open(s.chat) } label: { Label(L("เปิดแชทใน Oracle One", "Open its chat in Oracle One"), systemImage: "bubble.left") } }
+      }.frame(maxWidth: .infinity).padding(.vertical, 6).background { if desk.corner.session?.id == s.id { RoundedRectangle(cornerRadius: 20, style: .continuous).fill(T.ink(0.08)).overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(T.ink(0.22), lineWidth: 1)) } }.padding(.vertical, -6).contentShape(Rectangle())
+    }.holdable().hand().onHover { over = $0 }.holds(desk, s, face: size / 2).help("\(s.place) · \(s.pane)\n\(s.title)").accessibilityLabel([name, p.machine.id, mood.words, about].filter { !$0.isEmpty }.joined(separator: ", "))
   }
 }
 
