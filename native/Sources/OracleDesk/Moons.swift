@@ -26,9 +26,9 @@ private struct Moon: Identifiable {
 
 extension Hand {
   #if os(macOS)
-  static let ring: CGFloat = 172, moon: CGFloat = 54, planet: CGFloat = 98
+  static let ring: CGFloat = 196, moon: CGFloat = 56, planet: CGFloat = 116, small: CGFloat = 22
   #else
-  static let ring: CGFloat = 214, moon: CGFloat = 62, planet: CGFloat = 122
+  static let ring: CGFloat = 250, moon: CGFloat = 66, planet: CGFloat = 148, small: CGFloat = 28
   #endif
 }
 
@@ -37,34 +37,30 @@ struct Moons: View {
   @State private var out = false
   var body: some View {
     GeometryReader { g in
-      let s = held.session, spots = desk.spots(of: s), r = min(Hand.ring, (g.size.width - 150) / 2), names = Self.names(spots.count, r, g.size.width), c = middle(g.size, r, names), all = moons(spots, c, r, names)
+      let s = held.session, spots = desk.spots(of: s), r = min(Hand.ring, (g.size.width - 150) / 2, (g.size.height - 290) / 2), names = Self.names(spots.count, r, g.size.width), c = CGPoint(x: g.size.width / 2, y: g.size.height / 2 + 16), all = moons(spots, c, r, names)
       ZStack {
         ZStack { Rectangle().fill(.ultraThinMaterial); Rectangle().fill(T.dim) }.ignoresSafeArea().allowsHitTesting(false).accessibilityHidden(true)
         Button { desk.letGo() } label: { Color.clear.contentShape(Rectangle()) }.buttonStyle(.plain).accessibilityHidden(true)
         Circle().strokeBorder(T.ink(0.16), lineWidth: 1.5).frame(width: r * 2, height: r * 2).scaleEffect(out ? 1 : 0.4).opacity(out ? 1 : 0).position(c).allowsHitTesting(false)
-        planet(s, spots.count, r).position(x: c.x, y: c.y).allowsHitTesting(false)
+        // (the face leaves its place on the page and grows)
+        planet(s, spots.count, r).scaleEffect(out ? 1 : 0.5).position(x: out ? c.x : held.at.x, y: out ? c.y : held.at.y).allowsHitTesting(false)
         ForEach(Array(all.enumerated()), id: \.element.id) { i, m in
           let on = held.over == m.id
           Button { choose(m) } label: { one(m, on) }.buttonStyle(.plain).hand().onHover { if held.stays { desk.hover($0 ? m.id : nil) } }
-            .position(x: out ? m.at.x : c.x, y: out ? m.at.y : c.y).scaleEffect(out ? 1 : 0.3, anchor: UnitPoint(x: c.x / max(1, g.size.width), y: c.y / max(1, g.size.height))).opacity(out ? 1 : 0)
+            .scaleEffect(out ? 1 : 0.3).position(x: out ? m.at.x : held.at.x, y: out ? m.at.y : held.at.y).opacity(out ? 1 : 0)
             .animation(Motion.isLess ? nil : .spring(duration: 0.36, bounce: 0.3).delay(Double(i) * 0.012), value: out).zIndex(on ? 1 : 0)
         }
         if let m = all.first(where: { $0.id == held.over }), case .spot(let p) = m.what { glance(p, c, r, g.size).allowsHitTesting(false) }
       }
-      .onAppear { out = true }
+      .onAppear { withAnimation(Motion.isLess ? nil : .spring(duration: 0.36, bounce: 0.18)) { out = true } }
       .onChange(of: held.finger) { if let f = held.finger { desk.hover(near(f, all)?.id) } }
-      .onChange(of: held.stays) { if held.stays, held.hasMoved { if let m = all.first(where: { $0.id == held.over }) { choose(m) } else { desk.letGo() } } }
+      .onChange(of: held.stays) { if held.stays, held.hasMoved { if let m = all.first(where: { $0.id == held.over }) { choose(m) } } }
       .background { Button("") { desk.letGo() }.keyboardShortcut(.cancelAction).opacity(0).accessibilityHidden(true) }
     }
     .accessibilityAddTraits(.isModal).sensoryFeedback(.impact(weight: .medium), trigger: out).sensoryFeedback(.selection, trigger: held.over)
   }
   /// How long a name beside a moon may be. Up to six moons have theirs below; more of them stand so close that those on the left and right have it outside the ring
-  private static func names(_ n: Int, _ r: CGFloat, _ w: CGFloat) -> CGFloat { n > 6 ? max(0, min(124, w / 2 - r - Hand.moon / 2 - 18)) : 0 }
-  /// the ring stays in the window, whatever face was held
-  private func middle(_ z: CGSize, _ r: CGFloat, _ names: CGFloat) -> CGPoint {
-    let side = r + max(70, names > 0 ? Hand.moon / 2 + names + 18 : 0)
-    return CGPoint(x: min(max(held.at.x, side), max(side, z.width - side)), y: min(max(held.at.y, r + 74), max(r + 74, z.height - r - 110)))
-  }
+  private static func names(_ n: Int, _ r: CGFloat, _ w: CGFloat) -> CGFloat { n > 6 ? max(0, min(160, w / 2 - r - Hand.moon / 2 - 18)) : 0 }
   /// so many places in a bow below the face, from the right to the left: the small moons on the face at work stand at the same angles
   static func angles(_ n: Int) -> [Double] { let step = n > 1 ? min(46, 196 / Double(n - 1)) : 0; return (0..<n).map { 90 - step * Double(n - 1) / 2 + step * Double($0) } }
   /// The places begin on the right and go round below the face; what one can do stands above it. Every one keeps its place as long as the oracle has the same places
@@ -78,7 +74,7 @@ struct Moons: View {
       let apart: CGFloat = 2 * r * CGFloat(sin(step * .pi / 360)), size: CGFloat = min(Hand.moon, apart - 8)
       for (i, p) in spots.enumerated() {
         let m = at(bow[i]), beside = n > 6 && abs(m.x - c.x) > r / 2
-        all.append(Moon(id: "spot:" + p.id, what: .spot(p), at: m, size: size, side: !beside ? .bottom : m.x > c.x ? .trailing : .leading, wide: beside ? (names < 50 ? 0 : names) : apart < 60 ? 0 : min(134, apart - 14)))
+        all.append(Moon(id: "spot:" + p.id, what: .spot(p), at: m, size: size, side: !beside ? .bottom : m.x > c.x ? .trailing : .leading, wide: beside ? (names < 50 ? 0 : names) : apart < 60 ? 0 : min(150, apart - 14)))
       }
     }
     let small: CGFloat = Hand.moon - 6
@@ -103,7 +99,7 @@ struct Moons: View {
     let size = min(Hand.planet, r * 0.72), mood = Mood(s)
     return FaceView(desk.face(s), size: size).background { Circle().fill(T.page).padding(-12) }.overlay { if mood == .works { Comet(T.works, width: 4.5).padding(-12) } else { Circle().strokeBorder(mood == .needs ? T.needs : T.ink(0.25), lineWidth: 3).padding(-12) } }
       .shadow(color: mood.ink.opacity(0.35), radius: 46)
-      .overlay(alignment: .bottom) { VStack(spacing: 0) { Txt(desk.names[s.id] ?? s.soul, .crew, T.text).lineLimit(1); if r > 150 { Txt(L("\(n) ที่", "\(n) places"), .small, T.text2) } }.fixedSize().offset(y: r > 150 ? 66 : 44) }
+      .overlay(alignment: .bottom) { VStack(spacing: 0) { Txt(desk.names[s.id] ?? s.soul, .crew, T.text).lineLimit(1); if r > 150 { Txt(L("\(n) ที่", "\(n) places"), .small, T.text2) } }.fixedSize().offset(y: r > 150 ? 70 : 44) }
   }
   @ViewBuilder private func one(_ m: Moon, _ on: Bool) -> some View {
     switch m.what {

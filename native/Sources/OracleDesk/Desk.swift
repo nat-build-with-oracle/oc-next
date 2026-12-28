@@ -32,6 +32,8 @@ struct Machine: Identifiable {
   var sessions: [Session] { crews.flatMap(\.sessions) }
   /// those with somebody in them; an empty one only shows where a new session goes
   var busy: [Crew] { crews.filter { !$0.sessions.isEmpty } }
+  /// the one team of a computer that has no other: a list of one is no list, and its people stand there at once
+  var only: Crew? { busy.count == 1 ? busy[0] : nil }
   /// nobody there answers
   var isLost: Bool { !accounts.isEmpty && accounts.allSatisfy { if case .failed = $0.answer { true } else { false } } }
   /// its sign, by what kind of computer it is
@@ -129,9 +131,10 @@ enum Level: String, CaseIterable {
   /// "library", or "library ada" where it is somebody else's account
   func called(_ c: Crew) -> (name: String, user: String?) { (c.session, c.user == me ? nil : c.user) }
 
-  func isOpen(_ m: Machine) -> Bool { (level != .computers) != turned.contains(m.id) }
+  func isOpen(_ m: Machine) -> Bool { if let c = m.only { return isOpen(c) }; return (level != .computers) != turned.contains(m.id) }
   func isOpen(_ c: Crew) -> Bool { (level == .sessions) != turned.contains(c.id) }
   func turn(_ id: String) { turned.formSymmetricDifference([id]) }
+  func turn(_ m: Machine) { turn(m.only?.id ?? m.id) }
   func show(_ l: Level, turned: Set<String> = []) { level = l; self.turned = turned }
   func face(_ s: Session) -> Face { (reach.board.soul(of: s.chat) ?? Soul(id: s.soul, name: names[s.id] ?? s.soul, bodies: [])).face(reach.board) }
   func face(_ f: Folder) -> Face { Soul(id: f.soul, name: f.name, bodies: []).face(reach.board) }
@@ -207,7 +210,7 @@ enum Level: String, CaseIterable {
   /// it is there: its computer and its herdr session are unfolded, and it is marked for some seconds
   func arrived(_ b: Session) { opener = nil; point(at: b) }
   func point(at b: Session) {
-    if let m = machines.first(where: { $0.id == b.host }), !isOpen(m) { turn(m.id) }
+    if let m = machines.first(where: { $0.id == b.host }), !isOpen(m) { turn(m) }
     // (a herdr session that was empty until now stands in the list with the next look)
     if (level == .sessions) == turned.contains(b.place) { turn(b.place) }
     fresh = b.id

@@ -23,7 +23,7 @@ extension Desk {
       let w = corner, last = w.talk.last { !$0.text.isEmpty }
       print("WATCH " + (w.session.map { "\(names[$0.id] ?? "?")@\(at($0)) \(w.stand) \(w.talk.count) messages, last: \(Transcript.oneLine(last?.text ?? "-", 70))" } ?? "nobody") + " SCROLL \(w.scroller.numbers) shown \(min(w.shown, w.lines.count)) of \(w.lines.count)\(w.hasOlder ? " and more" : "")" + (w.asks.map { " ASKS \($0.options.map(\.label).joined(separator: " / "))" } ?? "") + (held.map { " HELD \(names[$0.session.id] ?? "?")" } ?? ""))
     case "level": if let l = Level(rawValue: v) { show(l) } else { print("STAGE no level \(v)") }
-    case "unfold": if let m { if !isOpen(m) { turn(m.id) }; if let c, !isOpen(c) { turn(c.id) } } else { print("STAGE no computer \(v)") }
+    case "unfold": if let m { if !isOpen(m) { turn(m) }; if let c, !isOpen(c) { turn(c.id) } } else { print("STAGE no computer \(v)") }
     case "new": start(m, c)
     case "computer": opener?.pick(machine: v)
     case "crew": if let t = opener?.at?.crews.first(where: { $0.session == v }) { opener?.pick(crew: t.id) } else { print("STAGE no team \(v)") }
