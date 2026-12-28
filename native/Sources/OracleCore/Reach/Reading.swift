@@ -106,6 +106,7 @@ enum Reading {
   static func message(_ line: Data) -> WireMessage? {
     guard let o = try? JSONSerialization.jsonObject(with: line) as? [String: Any], o["isSidechain"] as? Bool != true, o["isMeta"] as? Bool != true else { return nil }
     let at = (o["timestamp"] as? String).flatMap { time.date(from: $0) }.map { $0.timeIntervalSince1970 * 1000 }, id = o["uuid"] as? String
+    if let kind = o["type"] as? String, kind == "response_item" || kind == "event_msg", let p = o["payload"] as? [String: Any] { return codex(p, at) }
     // words typed while it worked: they never become a message of their own
     if let a = o["attachment"] as? [String: Any] {
       guard a["type"] as? String == "queued_command", a["commandMode"] as? String == "prompt", let p = a["prompt"] else { return nil }
@@ -113,6 +114,46 @@ enum Reading {
     }
     guard let role = o["type"] as? String, role == "user" || role == "assistant", let m = o["message"] as? [String: Any], let c = m["content"] else { return nil }
     return WireMessage(role: role, uuid: id, model: m["model"] as? String, at: at, blocks: blocks(c))
+  }
+  /// one line of Codex's, told the way Claude Code tells it: who said it, what it ran, and what came back
+  private static func codex(_ p: [String: Any], _ at: Double?) -> WireMessage? {
+    let kind = p["type"] as? String ?? "", call = p["call_id"] as? String, id = p["id"] as? String ?? "\(kind)-\(call ?? "\(at ?? 0)")"
+    func words(_ c: Any?) -> String { c as? String ?? (c as? [[String: Any]])?.compactMap { $0["text"] as? String }.joined(separator: "\n") ?? "" }
+    switch kind {
+    case "message":
+      guard let role = p["role"] as? String, role == "user" || role == "assistant" else { return nil }
+      // what Codex itself puts before the person's words: the rules of the folder, where it runs, the marks round a picture
+      func isNote(_ s: String) -> Bool { let s = s.trimmingCharacters(in: .whitespacesAndNewlines); return s.isEmpty || s.hasPrefix("# AGENTS.md instructions") || (s.hasPrefix("<") && s.hasSuffix(">")) }
+      let all = (p["content"] as? [[String: Any]] ?? []).compactMap { b -> WireBlock? in
+        if b["type"] as? String == "input_image" { return WireBlock(type: "image") }
+        return (b["text"] as? String).flatMap { role == "user" && isNote($0) ? nil : WireBlock(type: "text", text: $0) }
+      }
+      return all.isEmpty ? nil : WireMessage(role: role, uuid: id, at: at, blocks: all)
+    case "custom_tool_call", "function_call", "local_shell_call":
+      let (name, input) = tool(p)
+      return WireMessage(role: "assistant", uuid: id, at: at, blocks: [WireBlock(type: "tool_use", id: call ?? id, name: name, input: json(input))])
+    case "custom_tool_call_output", "function_call_output":
+      return WireMessage(role: "user", uuid: id, at: at, blocks: [WireBlock(type: "tool_result", text: words(p["output"]), toolUseId: call)])
+    case "turn_aborted": return WireMessage(role: "user", uuid: id, at: at, blocks: [WireBlock(type: "text", text: "[Request interrupted by user]")])
+    default: return nil
+    }
+  }
+  /// by the names that Claude Code has for the same
+  private static func tool(_ p: [String: Any]) -> (String, [String: Any]) {
+    let name = p["name"] as? String ?? "shell", raw = p["arguments"] as? String ?? p["input"] as? String ?? "", action = p["action"] as? [String: Any]
+    let args = action ?? (try? JSONSerialization.jsonObject(with: Data(raw.utf8)) as? [String: Any]) ?? [:]
+    func command(_ v: Any?) -> String? { v as? String ?? (v as? [String]).map { $0.count > 2 && ["-lc", "-c"].contains($0[1]) ? $0[2] : $0.joined(separator: " ") } }
+    switch name {
+    case "exec":
+      // a few lines of a program that calls its tools: the command in it is what one wants to read
+      if let m = raw.firstMatch(of: /cmd:\s*"((?:[^"\\]|\\.)*)"/), let s = try? JSONDecoder().decode(String.self, from: Data("\"\(m.1)\"".utf8)) { return ("Bash", ["command": s]) }
+      return ("Bash", ["command": raw.split(separator: "\n").first { !$0.hasPrefix("//") }.map(String.init) ?? raw])
+    case "shell", "shell_command", "exec_command": return ("Bash", ["command": command(args["command"] ?? args["cmd"]) ?? raw])
+    case "apply_patch": return ("Edit", ["file_path": raw.firstMatch(of: /\*\*\* (?:Update|Add|Delete) File: ([^\n]+)/).map { String($0.1) } ?? "", "new_string": raw])
+    case "view_image": return ("Read", ["file_path": args["path"] ?? ""])
+    case "spawn_agent": return ("Task", ["description": args["task_name"] ?? args["agent_type"] ?? "", "prompt": args["message"] ?? ""])
+    default: return (name, args.isEmpty ? ["input": raw] : args)
+    }
   }
   private static func blocks(_ c: Any) -> [WireBlock] {
     if let s = c as? String { return [WireBlock(type: "text", text: s)] }

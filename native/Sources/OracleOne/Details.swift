@@ -46,7 +46,7 @@ private struct DetailsBody: View {
   private var facts: some View {
     let all: [(String, String)] = [
       (L("ที่อยู่", "Place"), b.computer), ("herdr", [b.hsession, b.pane, b.name ?? ""].filter { !$0.isEmpty }.joined(separator: " · ")), (L("worktree", "Worktree"), b.worktree ?? ""),
-      (L("โฟลเดอร์", "Folder"), b.cwd), (L("ข้อความล่าสุด", "Last message"), Say.time(chat.at)),
+      (L("โฟลเดอร์", "Folder"), b.cwd), (L("ข้อความล่าสุด", "Last message"), (chat.at?.timeIntervalSince1970 ?? 0) > 0 ? Say.time(chat.at) : ""),
       (L("บทสนทนา", "Transcript"), b.size > 0 ? ByteCountFormatter.string(fromByteCount: Int64(b.size), countStyle: .file) : ""), (L("เซสชัน", "Session"), b.session),
     ].filter { !$0.1.isEmpty }
     return DetailsRows(all) { _, f in

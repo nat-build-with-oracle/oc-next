@@ -21,7 +21,8 @@ struct Overview<Top: View>: View {
   var body: some View {
     let all = desk.rows(under: over), busy = desk.busy, recent = desk.recent(besides: busy), pins = desk.pins
     GeometryReader { g in
-      let narrow = g.size.width < 600
+      // whoever is looked at stands beside the page, not on it
+      let aside = desk.corner.takes(g.size.width), width = g.size.width - aside, narrow = width < 600
       VStack(spacing: 0) {
         top()
         if !pins.isEmpty { PinBar(desk: desk, pins: pins) }
@@ -34,11 +35,12 @@ struct Overview<Top: View>: View {
               if !all.isEmpty { foot(narrow) }
             }.frame(maxWidth: 1100).frame(maxWidth: .infinity).thinScrollers()
           }
-          .contentMargins(.bottom, desk.corner.covers, for: .scrollContent)
+          .contentMargins(.bottom, aside > 0 ? 0 : desk.corner.covers, for: .scrollContent)
           .onChange(of: desk.reach.board.looked) { desk.reread(); desk.seesWhoStops() }
           .onChange(of: desk.fresh) { if let f = desk.fresh { withAnimation(Motion.isLess ? nil : .easeOut(duration: 0.3)) { to.scrollTo(f, anchor: .center) } } }
         }
-      }.environment(\.isNarrow, narrow).environment(\.isRoomy, g.size.width >= 900)
+      }.padding(desk.corner.side == .left ? .leading : .trailing, aside).moves(.spring(duration: 0.34, bounce: 0.06), "\(aside) \(desk.corner.side)")
+        .environment(\.isNarrow, narrow).environment(\.isRoomy, width >= 900)
     }
   }
   private func foot(_ narrow: Bool) -> some View {

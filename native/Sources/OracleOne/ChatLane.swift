@@ -7,7 +7,10 @@ struct ChatLane: View {
   let nav: Nav, c: Conversation, chat: Chat, column: CGFloat, foot: CGFloat
   var body: some View {
     if c.phase == .loading, c.messages.isEmpty, c.turn == nil { ChatWaits() }
-    else if case .failed(let why) = c.phase, c.messages.isEmpty { ChatLost(nav: nav, c: c, why: why) }
+    else if case .failed(let why) = c.phase, c.messages.isEmpty {
+      // an agent that writes down nothing we can read still has a terminal
+      if why == "no transcript", let b = Here.board.body(chat.id), !b.pane.isEmpty { ScreenView(b: b, foot: foot) } else { ChatLost(nav: nav, c: c, why: why) }
+    }
     else if c.isEmpty, chat.asks.isEmpty { ChatEmpty(nav: nav, c: c, chat: chat, foot: foot) }
     else {
       let hits = nav.hits, now = hits.isEmpty ? nil : hits[hits.count - 1 - min(nav.hit, hits.count - 1)], rows = c.rows

@@ -6,6 +6,11 @@ enum Scripts {
   static func isSession(_ s: String) -> Bool { s.range(of: "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$", options: .regularExpression) != nil }
   static func isWord(_ s: String) -> Bool { s.range(of: "^[A-Za-z0-9_][A-Za-z0-9_.:-]*$", options: .regularExpression) != nil }
 
+  /// Where Codex keeps a conversation: under the day on which it began, and that is told by its id (the first letters are the time)
+  private static let codex = #"""
+  sub codex { my ($s) = @_; return unless $s =~ /^([0-9a-f]{8})-([0-9a-f]{4})-7/; my $t = int(hex($1 . $2) / 1000);
+      for my $d (0, -86400, 86400) { my @t = localtime($t + $d); my ($f) = glob(sprintf("%s/.codex/sessions/%04d/%02d/%02d/rollout-*-%s.jsonl", $ENV{HOME}, $t[5] + 1900, $t[4] + 1, $t[3], $s)); return $f if $f } return }
+  """#
   /// every agent in every running herdr session of the account, then size and time of their transcripts
   static let look = path + #"""
   command -v herdr >/dev/null || { echo "herdr is not installed there" >&2; exit 3; }
@@ -18,7 +23,9 @@ enum Scripts {
     all="$all $(printf '%s' "$j" | grep -oE '"value":"[0-9a-f-]{36}"' | cut -d'"' -f4 | tr '\n' ' ')"
   done
   echo '@@FILES'
-  perl -e 'for my $s (@ARGV) { my ($f) = sort { (stat $b)[9] <=> (stat $a)[9] } glob("$ENV{HOME}/.claude/projects/*/$s.jsonl"); next unless $f; my @a = stat $f; print "$s $a[7] $a[9]\n" }' $all
+  perl -e '
+  """# + codex + #"""
+  for my $s (@ARGV) { my ($f) = sort { (stat $b)[9] <=> (stat $a)[9] } glob("$ENV{HOME}/.claude/projects/*/$s.jsonl"); $f = codex($s) unless $f; next unless $f; my @a = stat $f; print "$s $a[7] $a[9]\n" }' $all
   """#
   /// what kind of computer it is: "MacBook Pro", or the number that a PC's maker gave its case
   static let kind = #"""
@@ -37,19 +44,24 @@ enum Scripts {
     let had = had.flatMap { $0.range(of: "^[0-9]+-[0-9]+$", options: .regularExpression) != nil ? $0 : nil } ?? "-"
     return #"""
     exec perl -e '
+    """# + "\n" + codex + #"""
       my ($s, $had, $max, $back) = @ARGV;
       my ($f) = sort { (stat $b)[9] <=> (stat $a)[9] } glob("$ENV{HOME}/.claude/projects/*/$s.jsonl");
+      # (much of what Codex writes down is not for reading: more of its file for as many words)
+      my $cx = 0; unless ($f) { $f = codex($s); $cx = 1 if $f; $max *= 4 }
       unless ($f) { print "\@\@NONE\n"; exit }
       my @a = stat $f; my $tag = "$a[7]-$a[9]";
       print "\@\@AT $tag\n"; exit if $tag eq $had;
       open my $h, "<", $f or die "cannot read\n";
       sub lean {
         my ($l, $from) = @_;
+        if ($cx) { $l =~ s/data:image\/[a-z+]+;base64,[A-Za-z0-9+\/=]+//g; return $l }
         $l =~ s/"data":"([A-Za-z0-9+\/=]{400,})"/"\"data\":\"\",\"shot\":\"" . ($from + $-[1]) . "-" . length($1) . "\""/ge;
         $l =~ s/,"toolUseResult":.*?(?=,"(sourceToolAssistantUUID|session_id|sessionId|uuid|timestamp|userType|version|cwd)":)// if length $l > 60000;
         $l
       }
       sub said {
+        return $_[0] =~ /"type":"message"/ && $_[0] =~ /"role":"user"/ && $_[0] =~ /"text":"(?!<|# AGENTS\.md)/ if $cx;
         index($_[0], "\"type\":\"user\"") >= 0 && index($_[0], "\"tool_result\"") < 0 && $_[0] !~ /"(isMeta|isSidechain|isCompactSummary)":true/
           && $_[0] =~ /"(?:content|text)":"(?:<pasted_content[^>]*>(?:\\n|\s)*)?+(?!\[[a-z][^"\]]{0,60}:|\[Request interr|PANE |<(?!command-))/
       }
@@ -65,7 +77,8 @@ enum Scripts {
       seek $h, $from, 0;
       my ($found, @l);
       while (<$h>) {
-        next unless /"type":"(user|assistant)"/ or /"type":"queued_command"/;
+        if ($cx) { next if !/"type":"(message|(custom_tool|function)_call(_output)?|local_shell_call|turn_aborted)"/ or /"role":"(developer|system)"/ or length > 2e6 }
+        else { next unless /"type":"(user|assistant)"/ or /"type":"queued_command"/ }
         next if /"isSidechain":true/;
         $found ||= said($_);
         push @l, lean($_, tell($h) - length $_);

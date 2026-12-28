@@ -98,6 +98,7 @@ enum Level: String, CaseIterable {
     self.reach = reach
     self.remembers = remembers
     level = (remembers ? UserDefaults.standard.string(forKey: "level") : nil).flatMap(Level.init) ?? .teams
+    corner = Watch(remembers: remembers)
     showsWork = !remembers || UserDefaults.standard.object(forKey: "work") as? Bool ?? true
     turned = remembers ? Set(UserDefaults.standard.stringArray(forKey: "turned") ?? []) : []
   }
@@ -185,7 +186,7 @@ enum Level: String, CaseIterable {
   }
   // ── one oracle in many places, and the one that is looked at ──
   /// whoever stands in the right corner
-  let corner = Watch()
+  let corner: Watch
   /// whoever is held, with all its places round it
   private(set) var held: Held?
   /// what the places under a finger said last

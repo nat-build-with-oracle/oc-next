@@ -21,8 +21,8 @@ and herdr sessions, you see every one of them, and always which one you are talk
 ![Oracle One: every oracle with the computers it is on, a chat with its terminal beside it, and one message about to go to four chats](docs/pictures/one.jpg)
 
 **Oracle Desk** is the fifth, for the Mac and the iPad: how many computers, how many sessions on each and what they do, all on one page, and a new session on
-any of them. A click on somebody shows what they said last, and holding them shows every computer and worktree they are on. Writing happens in Oracle One,
-one click further. How it works: [native/docs/design-desk.md](native/docs/design-desk.md).
+any of them. A click on somebody shows what they said last, and one writes back there. Holding them shows every computer and worktree they are on. The whole chat is in
+Oracle One, one click further. How it works: [native/docs/design-desk.md](native/docs/design-desk.md).
 
 ![Oracle Desk: 38 sessions on 4 computers, three of them pinned, who works at this moment in rings that turn, and each computer with its teams](docs/pictures/desk.jpg)
 

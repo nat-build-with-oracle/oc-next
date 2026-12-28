@@ -29,6 +29,8 @@ struct Root: View {
     let trouble = LineTrouble.now(Boot.shared.store)
     ZStack {
       Overview(desk: desk) { VStack(spacing: 0) { bar; if let trouble { Line(t: trouble) } } }.opacity(desk.opener == nil ? 1 : 0).allowsHitTesting(desk.opener == nil).accessibilityHidden(desk.opener != nil)
+        // (a keyboard makes the sidebar shorter, not the page)
+        .ignoresSafeArea(.keyboard)
       if let o = desk.opener { NewSession(desk: desk, o: o).transition(.opacity) }
       Corner(desk: desk).opacity(desk.opener == nil ? 1 : 0).allowsHitTesting(desk.opener == nil)
       if let h = desk.held { Moons(desk: desk, held: h).transition(.opacity) }
