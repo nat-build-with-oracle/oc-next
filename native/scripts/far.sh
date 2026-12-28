@@ -66,6 +66,7 @@ say shot "$(code ask "/one/shot?id=$(s 4)&at=100-20" "")"
 # a new session: only in a folder that was told, in a herdr session that runs there; and only a terminal that was opened here is answered or closed
 at='"account":"kim@attic.example","session":"river"'; dir=/home/kim/Code/github.com/demo-co
 ask "/one/folders?account=kim%40attic.example" > "$out/folders"; say who "$(code ask "/one/folders?account=root%40attic.example" "")"
+ask "/one/skills?account=kim%40attic.example" > "$out/skills"; say whose "$(code ask "/one/skills?account=root%40attic.example" "")"
 etc="{$at,\"folder\":\"/etc\"}"; say where "$(code ask /one/open "$etc")"
 none="{\"account\":\"kim@attic.example\",\"session\":\"nobody\",\"folder\":\"$dir/night-watch-oracle\"}"; say team "$(code ask /one/open "$none")"
 ask /one/open "{$at,\"folder\":\"$dir/night-watch-oracle\"}" > "$out/pane"; ask /one/settle "$(cat "$out/pane")" > "$out/settled"
@@ -109,6 +110,7 @@ check "of a longer one only what is new" after '"uuid":"1-6"' '"uuid":"1-[0-5]"'
 check "it is packed on its way" head '[Cc]ontent-[Ee]ncoding: gzip'
 check "a terminal shows its screen" screen 'Water level'
 check "a question on it is told as one" menu 'What goes up first'
+check "it tells what Claude Code can be told to do there" skills '"name":"recap"'; check "but not of an account nobody looks at" codes '^whose 404'
 check "it tells the folders an oracle can be opened in" folders 'solis-oracle.*Solis|Solis.*solis-oracle'
 check "but not of an account it does not look at" codes '^who 404'
 check "nothing is opened in any other folder" codes '^where 404'

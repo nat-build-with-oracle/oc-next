@@ -110,6 +110,7 @@ import Observation
         // an answer may take many seconds to get here, and the terminal asks for something else by then
         guard c.menu.asks(try await reach.menu(c.id)) else { throw PurrError(status: 409, message: "it does not ask any more") }
         if let s = c.several, !c.cancel { try await reach.choose(c.id, several: s, text: c.text) } else { try await reach.choose(c.id, option: c.option, text: c.text, cancel: c.cancel) }
+      case "GET /one/skills": return .json(try await reach.skills(of: Account(a.query["account"] ?? "")))
       case "GET /one/folders": return .json(try await reach.folders(of: Account(a.query["account"] ?? "")))
       case "POST /one/open": let o: DoorOpen = try said(); return .json(try await reach.open(Folder(path: o.folder, used: 0), in: o.session, of: Account(o.account)))
       case "POST /one/settle": return .json(try await reach.settle(try said()))

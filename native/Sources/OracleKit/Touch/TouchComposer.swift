@@ -161,7 +161,7 @@ private struct Field: UIViewRepresentable {
     /// a key of a real keyboard; true = used up
     func key(_ k: UIKey) -> Bool {
       guard let v = view, v.markedTextRange == nil else { return false }
-      let keys = parent.keys, listed = parent.focus.mention != nil
+      let keys = parent.keys, listed = parent.focus.mention != nil || keys.lists()
       let plain = k.modifierFlags.intersection([.command, .alternate, .control]).isEmpty
       switch k.keyCode {
       case .keyboardReturnOrEnter, .keypadEnter:

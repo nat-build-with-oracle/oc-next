@@ -17,6 +17,8 @@ public protocol Reaching: PurrAPI {
   func session(of b: Body) -> [Body]
   // a new session, step by step (Starting.swift)
   func folders(of a: Account) async throws -> [Folder]
+  /// what Claude Code can be told to do there by its name (Skills.swift)
+  func skills(of a: Account) async throws -> [Skill]
   func open(_ f: Folder, in session: String, of a: Account) async throws -> NewPane
   func settle(_ r: NewPane) async throws -> Opened
   func trust(_ r: NewPane) async throws

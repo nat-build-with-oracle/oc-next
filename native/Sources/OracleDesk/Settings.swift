@@ -36,6 +36,6 @@ struct SettingsView: View {
       if let v = Bundle.main.object(forInfoDictionaryKey: "CalVer") as? String { Txt("Oracle Desk \(v)", .small, T.text2).textSelection(.enabled) }
     }.padding(24).frame(width: 460, alignment: .leading).background(T.page)
   }
-  private func ink(_ a: AccountState) -> Color { switch a.answer { case .ok: T.done; case .asking: T.free; case .failed: T.danger } }
-  private func words(_ a: AccountState) -> String { switch a.answer { case .ok: L("\(a.bodies) session", a.bodies == 1 ? "1 session" : "\(a.bodies) sessions"); case .asking: L("กำลังถาม", "asking"); case .failed(let why): why } }
+  private func ink(_ a: AccountState) -> Color { switch a.answer { case .ok: a.quiet == nil ? T.done : T.danger; case .asking: T.free; case .failed: T.danger } }
+  private func words(_ a: AccountState) -> String { switch a.answer { case .ok where a.quiet != nil: Say.quiet(a) ?? ""; case .ok: L("\(a.bodies) session", a.bodies == 1 ? "1 session" : "\(a.bodies) sessions"); case .asking: L("กำลังถาม", "asking"); case .failed(let why): Say.silence(why) } }
 }

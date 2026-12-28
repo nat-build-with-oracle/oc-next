@@ -212,6 +212,9 @@ public final class FarReach: Reaching, @unchecked Sendable {
     try await line.post("/one/allow", DoorVerdict(id: id, allow: allow, always: always, reason: reason), wait: 20)
     lock.withLock { asks.removeAll { $0.id == id } }
   }
+  public func skills(of a: Account) async throws -> [Skill] {
+    do { return try await line.get("/one/skills?account=\(line.esc(a.target))", wait: 35) } catch let e as PurrError where e.status == 404 && e.message == "not here" { throw PurrError(status: 0, message: PurrError.oldMac) }
+  }
   public func folders(of a: Account) async throws -> [Folder] {
     do { return try await line.get("/one/folders?account=\(line.esc(a.target))", wait: 30) } catch let e as PurrError where e.status == 404 && e.message == "not here" { throw PurrError(status: 0, message: PurrError.oldMac) }
   }

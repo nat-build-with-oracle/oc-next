@@ -63,9 +63,10 @@ struct SettingsView: View {
   }
   private func account(_ a: AccountState) -> some View {
     let (words, ink): (String, Color) = switch a.answer {
+    case .ok where a.quiet != nil: (Say.quiet(a) ?? "", T.danger)
     case .ok: (L("\(a.bodies) แชท", a.bodies == 1 ? "1 chat" : "\(a.bodies) chats"), T.success)
     case .asking: (L("กำลังถาม…", "Asking…"), T.text2)
-    case .failed(let why): (why, T.danger)
+    case .failed(let why): (Say.silence(why), T.danger)
     }
     return HStack(spacing: 12) {
       Circle().fill(ink).frame(width: 9, height: 9).accessibilityHidden(true)

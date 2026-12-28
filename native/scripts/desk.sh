@@ -30,7 +30,14 @@ go single "rclick=93,340;wait=.8;talk;tree=$out/single.tree;press=Pin to the top
 size=1000x900 go carry "carry=$solis,500,662;wait=1;talk"
 go named "press=studio · Translating the oven;wait=.8;talk"
 # the card is a chat: it scrolls, up to its start, and back to the end
-go scroll "watch=Solis/3;wait=.8;talk;wheel=180,700,4000;wait=.8;note=up;talk;tree=$out/scroll.tree"
+go scroll "watch=Solis/3;wait=.8;talk;wheel=580,700,4000;wait=.8;note=up;talk;tree=$out/scroll.tree"
+# a computer is held: one message to everybody on it, or in one of its teams; and what Claude Code can be told to do there, after a "/"
+attic="$(sed -n 's/.*Button "attic, [^"]*session" at \([0-9]*\),\([0-9]*\) size .*/\1 \2/p' "$out/work.tree" | head -1 | awk '{ print $1 + 276 "," $2 + 42 }')"
+size=1000x900 go horn "rclick=$attic;wait=.8;tree=$out/horn.tree;type=/re;wait=.5;tree=$out/horn2.tree;key=down;wait=.2;key=return;wait=.3;key=return;wait=.4;tree=$out/horn3.tree;key=return;wait=1;tree=$out/horn4.tree"
+go shout "call=studio/home;wait=.4;shout=Please push what is finished;press=Close;wait=.3;tree=$out/shout.tree"
+go some "call=attic;wait=.4;press=At work, 4;wait=.2;shout=How far are you?"
+# a computer that was there falls silent
+go hush "hush=attic;wait=6;desk;tree=$out/hush.tree"
 # an AI works the app, over a socket of its own
 export OC_NEXT_DESK_SOCK="$out/ai.sock"; go ai "wait=9;tree=$out/ai.tree;desk"; unset OC_NEXT_DESK_SOCK
 tell() { OC_NEXT_DESK_SOCK="$out/ai.sock" "$exe" tell "$@"; echo "rc=$?"; }
@@ -81,6 +88,13 @@ awk '/^NOTE beside/{on=1} on' "$out/moons" > "$out/moons2"; check "a click besid
 check "somebody who is in one place has none: the card comes at once" single '^WATCH Homekeeper@garden ada open' ' HELD '; check "and is pinned there" single 'PINS Homekeeper@garden'
 check "a click on one of them goes there" moons2 '^WATCH Solis@garden ada open'
 check "so does the held button, let go over it" carry '^WATCH Solis@garden ada open'
+check "a computer that is held takes one message for everybody on it" horn.tree 'Group "Megaphone to attic"'; check "and says to how many it goes" horn.tree 'Button "Send to 20"'
+check "what it can be told to do stands there after a slash" horn2.tree 'Button "/release-notes, ' 'Button "/weather'
+check "a command is asked about once more" horn3.tree 'runs at once in 20 terminals' 'have it'
+check "and then all of them have it" horn4.tree '20 of 20 have it · /review'
+check "words go to one team alone" shout '^HORN home on studio  to 6 of 6: .*there' 'failed'; check "and it can be closed" shout.tree 'Button "attic, ' 'Megaphone'
+check "or only to those at work" some '^HORN attic  to 4 of 20: .*there'
+check "a computer that falls silent keeps what it told" hush '^  attic 20 silent' 'attic lost'; check "and says for how long" hush.tree 'Button "attic, silent for [0-9]+ s, 20 session'
 check "only this account can open the socket" sock '^srw-------'
 check "an AI reads who is there" list '"oracle":"Homekeeper","pinned":false,"state":"waiting"'
 check "it pins somebody" pin 'pinned homekeeper@garden/studio'

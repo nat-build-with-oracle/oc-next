@@ -12,6 +12,8 @@ public struct ComposerKeys {
   /// ↑ ↓ return tab while a list of names is open
   public var pick: (Pick) -> Bool = { _ in false }
   public enum Pick { case up, down, take }
+  /// another list than that of the names after an @ is open, and takes those keys
+  public var lists: () -> Bool = { false }
   public init(send: @escaping () -> Void) { self.send = send }
   /// what goes into the field at this place: an "@" calls somebody only after a space
   static func spaced(_ s: String, in text: String, at place: Int) -> String {

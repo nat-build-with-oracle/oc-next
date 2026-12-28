@@ -1,4 +1,5 @@
 import Foundation
+import os
 
 /// runs a script in an account and gives back what it printed. The real one is a process; a demo and a test have their own
 public protocol Shell: Sendable {
@@ -19,8 +20,27 @@ public final class RealShell: Shell {
     try? FileManager.default.createDirectory(at: f, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
     sockets = f.path
   }
+  /// sshd lets ten share a connection, and Oracle One and Oracle Desk share theirs: so each has four at once and no more, and the rest wait. The look at
+  /// who is there does not wait with them: it tells whether that computer answers at all
+  private actor Gate {
+    private var free = 4, waiting: [CheckedContinuation<Void, Never>] = []
+    func enter() async { if free > 0 { free -= 1 } else { await withCheckedContinuation { waiting.append($0) } } }
+    func leave() { if waiting.isEmpty { free += 1 } else { waiting.removeFirst().resume() } }
+  }
+  private let gates = OSAllocatedUnfairLock(initialState: [Account: Gate]())
   public func run(_ script: String, in account: Account, wait: Double, feed: Data?) async throws -> Data {
     guard account.isSafe else { throw PurrError(status: 400, message: "bad address") }
+    if account.isHere || script == Scripts.look { return try await go(script, in: account, wait: wait, feed: feed) }
+    let gate = gates.withLock { all in all[account] ?? { let g = Gate(); all[account] = g; return g }() }
+    await gate.enter()
+    do {
+      try Task.checkCancellation()
+      let d = try await go(script, in: account, wait: wait, feed: feed)
+      await gate.leave()
+      return d
+    } catch { await gate.leave(); throw error }
+  }
+  private func go(_ script: String, in account: Account, wait: Double, feed: Data?) async throws -> Data {
     let p = Process()
     if account.isHere {
       p.executableURL = URL(fileURLWithPath: "/bin/bash")

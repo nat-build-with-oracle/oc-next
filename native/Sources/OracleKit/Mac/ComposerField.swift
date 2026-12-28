@@ -158,7 +158,7 @@ private struct Field: NSViewRepresentable {
     }
     func textView(_ v: NSTextView, doCommandBy s: Selector) -> Bool {
       if v.hasMarkedText() { return false }
-      let keys = parent.keys, listed = parent.focus.mention != nil
+      let keys = parent.keys, listed = parent.focus.mention != nil || keys.lists()
       switch s {
       case #selector(NSResponder.insertNewline(_:)):
         if listed, keys.pick(.take) { return true }

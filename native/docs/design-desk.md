@@ -20,13 +20,16 @@ Oracle One, and a button there leads back.
 - **A session** is a box: the oracle's face, its name, and what it is about. A ring turns around the face of one that works. Only one that waits says so in words.
 - At first every computer shows its teams, and a folded team shows a few faces of those who are in it. A click opens or closes a computer or a team, and the
   switch beside the numbers does it for all: *computers*, *teams*, *sessions* (⌘1 to ⌘3). The app remembers both.
-- Rows do not move under the pointer. One that does not answer stands last, with the reason.
+- Rows do not move under the pointer. One that does not answer stands last, with the reason in plain words.
+- **A computer that falls silent is not gone.** It may only be busy: for ten minutes it is shown as it was, dimmed, with how long it has been silent. Nobody there counts as working in
+  that time. It is asked again by itself, less and less often, up to every thirty seconds. Each app has at most five things at once on its way to a computer, because sshd lets ten
+  share a connection and refuses the rest.
 - The foot says which version this is.
 
 ## The one that is looked at
 
 **A click on anybody** (at work, a pin, a box) brings them into a **sidebar**: their picture, what they do, and their last words. The page makes room for it, so nothing is covered, and
-a click on somebody else changes it. It stands at the left; a button at its head takes it to the right, and that is remembered. A window too small for both has it over the page.
+a click on somebody else changes it. It stands at the right; a button at its head takes it to the left, and that is remembered. A window too small for both has it over the page.
 
 - It is **read** like a chat: it stands at the newest word and scrolls up to the first, and what lies further up in a long transcript is fetched on the way. Until an answer is there,
   the words the oracle writes between its steps stand in its place.
@@ -37,7 +40,7 @@ a click on somebody else changes it. It stands at the left; a button at its head
 - Pictures, files, the terminal and everything else of a chat are in Oracle One: the arrow beside the field leads there.
 - An oracle that runs in several places has a tile for each computer and worktree: a click reads there.
 - The pin at its head keeps them at the top of the page. `−` makes it a face in the corner, with a ring while it works. What it says meanwhile stands beside it for seven seconds, and
-  a blue number stays. A swipe to the edge leaves half a face there. A click brings it back, `×` ends it. A second click on the same person makes it small, too.
+  a blue number stays. It goes with a finger that draws it to the edge, and leaves half a face there. A click brings it back, `×` ends it. A second click on the same person makes it small, too.
 - It belongs to a terminal, not to a conversation: after a `/clear` it goes on with the new one.
 
 It is read every two seconds while it works, every four while it rests, every eight while only the face is there, and not at all when nobody sees the window
@@ -47,6 +50,18 @@ It is read every two seconds while it works, every four while it rests, every ei
 for each computer and worktree, always in the same order, with a ring in the colour of what goes on there. Go to one with the finger still down and let go, or let go first
 and click one. Over a place one reads what it said last. Above the face stand *Pin*, *Look here* and *Open chat* (`Moons.swift`). Somebody who is in one place has no moons:
 there is nothing to choose, and the card comes at once. With VoiceOver the places are actions of the session itself.
+
+## The megaphone
+
+**Hold a computer or a team** (or a right click): one message to everybody on it, in the place of the sidebar (`Horn.swift`). All are ticked but those who ask something, because a question
+takes no words. *All*, *At work* and *At rest* tick at once, a second click on the same one ticks nobody, and a click on a name changes that one. The button says to how many it goes, and
+beside each name stands what became of it there: on its way, there, or why not.
+
+- Words say in their first line that they went to many, so that nobody answers as if it were the only one. In Oracle One that line is a small mark on the message.
+- A **`/`** opens the list of what Claude Code can be told to do on those computers: skills, commands, and what plugins bring along, with the first words of each. The one used most lately
+  stands first. ↑ ↓ and Return choose, or a click. The same list is there in the sidebar's field, for one person.
+- A command does something at once and in every terminal, so it is sent with a second click only, and the button is red until then. It arrives bare, else it would not be one.
+- For the list only the head of each file is read, and of what Claude Code keeps about their use nothing but the counts (`Skills.swift`). It is asked for again after ten minutes.
 
 ## A new session
 

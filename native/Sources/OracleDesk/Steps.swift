@@ -3,7 +3,7 @@ import OracleCore
 import OracleKit
 
 /// what a check or a picture asks for with `--do`, the same on the Mac and on an iPad:
-///   pin=ORACLE  unpin=ORACLE  spots=ORACLE (prints where it is)  watch=ORACLE[/N]  stand=open|small|away  side=left|right  reply=WORDS  pick=N (an answer to its question)  hold=ORACLE  over=N (the Nth moon)  take  talk (prints the card)  level=computers|teams|sessions  unfold=NAME (a computer, or COMPUTER/TEAM)  new[=COMPUTER[/TEAM]]  computer=NAME  crew=NAME  oracle=NAME  first=WORDS  go
+///   pin=ORACLE  unpin=ORACLE  spots=ORACLE (prints where it is)  watch=ORACLE[/N]  stand=open|small|away  side=left|right  reply=WORDS  pick=N (an answer to its question)  call=COMPUTER[/TEAM] (the megaphone)  shout=WORDS (through it)  slash=/WO (prints the skills)  hush=COMPUTER (a made-up one falls silent)  hold=ORACLE  over=N (the Nth moon)  take  talk (prints the card)  level=computers|teams|sessions  unfold=NAME (a computer, or COMPUTER/TEAM)  new[=COMPUTER[/TEAM]]  computer=NAME  crew=NAME  oracle=NAME  first=WORDS  go
 ///   yes, no (to the question about the folder)  leave  desk (prints what there is)
 extension Desk {
   func step(_ name: String, _ v: String) async -> Bool {
@@ -13,7 +13,7 @@ extension Desk {
     case "spots": if let s = machines.flatMap(\.sessions).first(where: { names[$0.id]?.lowercased() == v.lowercased() }) { print("SPOTS " + spots(of: s).map { "\($0.words) (\($0.about))" }.joined(separator: " | ")) } else { print("STAGE nobody called \(v)") }
     case "watch":
       let who = p.first ?? "", n = p.count > 1 ? Int(p[1]) ?? 1 : 1
-      if let s = machines.flatMap(\.sessions).first(where: { names[$0.id]?.lowercased() == who.lowercased() }) { let all = spots(of: s); corner.look(p.count > 1 && all.indices.contains(n - 1) ? all[n - 1].session : s) } else { print("STAGE nobody called \(who)") }
+      if let s = machines.flatMap(\.sessions).first(where: { names[$0.id]?.lowercased() == who.lowercased() }) { let all = spots(of: s); corner.look(p.count > 1 && all.indices.contains(n - 1) ? all[n - 1].session : s); horn = nil } else { print("STAGE nobody called \(who)") }
       for _ in 0..<80 where !corner.isRead { try? await Task.sleep(for: .milliseconds(100)) }
     case "reply": corner.draft = v; corner.send(reach)
     case "pick": if let n = Int(v) { corner.answer(n, nil, reach) }
@@ -21,7 +21,16 @@ extension Desk {
     case "stand": if let w = Watch.Stand(rawValue: v) { corner.stand = w } else { print("STAGE no stand \(v)") }
     case "hold": if let s = machines.flatMap(\.sessions).first(where: { names[$0.id]?.lowercased() == v.lowercased() }) { hold(s, at: CGPoint(x: 380, y: 400)); lift() } else { print("STAGE nobody called \(v)") }
     case "over": if let h = held { let all = spots(of: h.session), n = Int(v) ?? 1; if all.indices.contains(n - 1) { hover("spot:" + all[n - 1].id) } }
-    case "take": if let h = held, let id = h.over, let p = spots(of: h.session).first(where: { "spot:" + $0.id == id }) { letGo(); corner.look(p.session) }
+    case "take": if let h = held, let id = h.over, let p = spots(of: h.session).first(where: { "spot:" + $0.id == id }) { letGo(); read(p.session) }
+    case "call": if let m { call(m, c) } else { print("STAGE no computer \(v)") }
+    case "shout", "slash":
+      guard let h = horn else { print("STAGE nobody is called"); return true }
+      h.draft = v
+      if name == "slash" { await learnSkills(sessions(of: h).map(\.account)); print("SLASH " + skills(sessions(of: h).map(\.account), Slash.asked(v) ?? "").map { "/\($0.name)" }.joined(separator: " ")); return true }
+      h.send(self)
+      for _ in 0..<200 where h.isGoing { try? await Task.sleep(for: .milliseconds(100)) }
+      print("HORN \(called(h)) \(h.isAsked ? "asks once more" : "") to \(h.picked.count) of \(sessions(of: h).count): " + sessions(of: h).map { s in "\(names[s.id] ?? "?") \(h.ways[s.id].map { "\($0)" } ?? "-")" }.joined(separator: ", "))
+    case "hush": DemoShell.hushed = v.isEmpty ? nil : v; AccountState.grace = 0.1
     case "talk":
       let w = corner, last = w.talk.last { !$0.text.isEmpty }
       print("WATCH " + (w.session.map { "\(names[$0.id] ?? "?")@\(at($0)) \(w.stand) \(w.talk.count) messages, last: \(Transcript.oneLine(last?.text ?? "-", 70))" } ?? "nobody") + " SIDE \(w.side) SCROLL \(w.scroller.numbers) shown \(min(w.shown, w.lines.count)) of \(w.lines.count)\(w.hasOlder ? " and more" : "")" + (w.problem.map { " PROBLEM \($0)" } ?? "") + (w.asks.map { " ASKS \($0.options.map(\.label).joined(separator: " / "))" } ?? "") + (held.map { " HELD \(names[$0.session.id] ?? "?")" } ?? ""))
@@ -48,7 +57,7 @@ extension Desk {
       let all = machines
       print("DESK \(all.flatMap(\.sessions).count) sessions on \(all.count) computers, " + Mood.allCases.map { m in "\(m) \(all.flatMap(\.sessions).count(m))" }.joined(separator: " ") + (opener.map { " STEP \($0.step)".prefix(300) } ?? "") + (fresh.map { " FRESH \($0)" } ?? "") + (pins.isEmpty ? "" : " PINS " + pins.map { "\(names[$0.id] ?? "?")@\($0.machine.id)" }.joined(separator: " ")))
       for m in all {
-        print("  \(m.id)\(m.isHere ? " (here)" : "") \(m.isLost ? "lost: \(m.troubles.first?.why ?? "")" : m.isAsking ? "asking" : "\(m.sessions.count)")\(isOpen(m) ? " open" : "")")
+        print("  \(m.id)\(m.isHere ? " (here)" : "") \(m.isLost ? "lost: \(m.troubles.first?.why ?? "")" : m.isAsking ? "asking" : m.isQuiet ? "\(m.sessions.count) silent" : "\(m.sessions.count)")\(isOpen(m) ? " open" : "")")
         for c in m.crews { print("    \(c.session) \(c.user) \(c.sessions.count)\(isOpen(c) ? " open" : ""): " + c.sessions.map { "\(names[$0.id] ?? "?")/\(Mood($0))" }.joined(separator: " ")) }
       }
     default: return false

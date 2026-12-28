@@ -52,12 +52,13 @@ struct PlaceSettings: View {
   /// one that herdr has saved would come back by itself: it is remembered as left out
   private func remove(_ t: String) { places.accounts.removeAll { $0 == t }; if !places.hidden.contains(t) { places.hidden.append(t) }; keep() }
   private func keep() { Boot.shared.reach!.set(places) }
-  private func ink(_ a: AccountState) -> Color { switch a.answer { case .ok: T.success; case .asking: T.text3; case .failed: T.danger } }
+  private func ink(_ a: AccountState) -> Color { switch a.answer { case .ok: a.quiet == nil ? T.success : T.danger; case .asking: T.text3; case .failed: T.danger } }
   private func words(_ a: AccountState) -> String {
     switch a.answer {
+    case .ok where a.quiet != nil: Say.quiet(a) ?? ""
     case .ok: L("\(a.bodies) แชท", a.bodies == 1 ? "1 chat" : "\(a.bodies) chats")
     case .asking: L("กำลังถาม…", "Asking…")
-    case .failed(let why): why
+    case .failed(let why): Say.silence(why)
     }
   }
 }

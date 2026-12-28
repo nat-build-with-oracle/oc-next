@@ -38,8 +38,10 @@ struct Machine: Identifiable {
   var isLost: Bool { !accounts.isEmpty && accounts.allSatisfy { if case .failed = $0.answer { true } else { false } } }
   /// its sign, by what kind of computer it is
   var symbol: String { accounts.lazy.compactMap(\.kind).first?.symbol ?? "desktopcomputer" }
+  /// It answered a moment ago, and does not now: it is shown as it was
+  var isQuiet: Bool { !isLost && !accounts.isEmpty && accounts.allSatisfy { a in if case .failed = a.answer { true } else { a.quiet != nil } } }
   var isAsking: Bool { accounts.contains { $0.answer == .asking } && sessions.isEmpty }
-  var troubles: [(user: String, why: String)] { accounts.compactMap { a in if case .failed(let why) = a.answer { (a.user, why) } else { nil } } }
+  var troubles: [(user: String, why: String)] { accounts.compactMap { a in if case .failed(let why) = a.answer { (a.user, why) } else { a.quiet.map { _ in (a.user, "silent") } } } }
 }
 
 /// a session, and the computer it is on
@@ -117,7 +119,8 @@ enum Level: String, CaseIterable {
     func host(_ a: AccountState) -> String { ["localhost", "127"].contains(a.host) ? here : a.host }
     return Dictionary(grouping: b.accounts, by: host).filter { !$0.key.isEmpty }.map { h, accounts in
       let crews = accounts.flatMap { a in
-        let own = awake.filter { $0.account == a.account }, all = Set((a.sessions ?? []) + own.map(\.hsession))
+        // nobody knows whether somebody works on a computer that is silent
+        let own = awake.filter { $0.account == a.account }.map { s in var s = s; if a.quiet != nil, s.status == "working" { s.status = "idle" }; return s }, all = Set((a.sessions ?? []) + own.map(\.hsession))
         return all.map { s in Crew(account: a.account, user: a.user, host: h, session: s, sessions: own.filter { $0.hsession == s }.sorted(names: names)) }
       }
       return Machine(id: h, isHere: h == here, accounts: accounts, crews: crews.sorted { ($1.sessions.count, $0.session, $0.user) < ($0.sessions.count, $1.session, $1.user) })
@@ -177,7 +180,7 @@ enum Level: String, CaseIterable {
   }
   /// one of this oracle's places stands in the corner
   func isLooked(_ b: Busy) -> Bool { corner.session.map { reach.board.soul(of: $0.chat)?.id == b.id || $0.id == b.first.id } ?? false }
-  func look(_ b: Busy) { if isLooked(b), corner.stand == .open { corner.stand = .small } else { corner.look(b.first) } }
+  func look(_ b: Busy) { if horn == nil, isLooked(b), corner.stand == .open { corner.stand = .small } else { read(b.first) } }
   /// The same pins as in Oracle One, on this Mac and on every device that asks it
   private var files: Files { Boot.shared.store.files }
   var pins: [Placed] {
@@ -187,6 +190,14 @@ enum Level: String, CaseIterable {
   // ── one oracle in many places, and the one that is looked at ──
   /// whoever stands in the right corner
   let corner: Watch
+  /// one message to many is being written: it stands where the sidebar is
+  var horn: Horn?
+  func call(_ m: Machine, _ c: Crew? = nil) { horn = Horn(m, c); horn?.focus.take() }
+  /// what Claude Code can be told to do in each account, and when that was asked
+  var skills: [Account: [Skill]] = [:]
+  @ObservationIgnored var learned: [Account: Date] = [:]
+  /// so much of a window of this width is the sidebar's
+  func aside(_ width: CGFloat) -> CGFloat { width >= Watch.roomy && (horn != nil || corner.isBeside) ? Hand.bar + Hand.inset : 0 }
   /// whoever is held, with all its places round it
   private(set) var held: Held?
   /// what the places under a finger said last
@@ -208,9 +219,11 @@ enum Level: String, CaseIterable {
       }
   }
   /// a click on somebody: they come to the corner. Once more on the same one: small again
-  func look(_ s: Session) { if corner.session?.id == s.id, corner.stand == .open { corner.stand = .small } else { corner.look(s) } }
+  func look(_ s: Session) { if horn == nil, corner.session?.id == s.id, corner.stand == .open { corner.stand = .small } else { read(s) } }
+  /// into the sidebar, in the place of whatever stands there
+  func read(_ s: Session) { horn = nil; corner.look(s) }
   /// only somebody who is in several places has them round the face: with one there is nothing to choose, and that one is read at once
-  func hold(_ s: Session, at p: CGPoint) { if spots(of: s).count > 1 { held = Held(session: s, at: p, finger: nil) } else { corner.look(s) } }
+  func hold(_ s: Session, at p: CGPoint) { if spots(of: s).count > 1 { held = Held(session: s, at: p, finger: nil) } else { read(s) } }
   func drag(_ p: CGPoint) {
     guard let h = held, !h.stays else { return }
     // a finger trembles: it goes somewhere only when it has gone some way
