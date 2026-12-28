@@ -245,7 +245,8 @@ private struct WorkRow: View {
       if !open, !active.isEmpty {
         let names = desk.names
         VStack(alignment: .leading, spacing: 10) {
-          Tiles(least: Lane.tile, gap: 8) { ForEach(active) { Tile(desk: desk, s: $0, name: names[$0.id] ?? $0.soul, at: desk.at($0)).id($0.id) } }
+          // (wider than the others: they say where, too)
+          Tiles(least: Lane.tile + 60, gap: 8) { ForEach(active) { Tile(desk: desk, s: $0, name: names[$0.id] ?? $0.soul, at: desk.at($0)).id($0.id) } }
           if rest > 0 { turner(L("โชว์อีก \(rest)", "Show \(rest) more")) }
         }.padding(.horizontal, narrow ? 10 : Lane.side).padding(.vertical, 12).background(T.well, in: .rect(cornerRadius: 16, style: .continuous)).padding(.bottom, 14)
       }
