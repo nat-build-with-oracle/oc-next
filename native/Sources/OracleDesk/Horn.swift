@@ -178,7 +178,7 @@ struct HornCard: View {
         FaceView(desk.face(s), size: Lane.face - 4)
         VStack(alignment: .leading, spacing: 0) {
           Txt(name, .row, T.text).lineLimit(1)
-          if case .failed(let why)? = h.ways[s.id] { Txt(why, .small, T.danger).lineLimit(2) } else { Txt([h.work == nil ? nil : desk.at(s), mood == .needs || about.isEmpty ? mood.words : about].compactMap { $0 }.joined(separator: " · "), .small, mood == .needs ? T.needsText : mood == .works ? T.worksText : T.text2).lineLimit(1) }
+          if case .failed(let why)? = h.ways[s.id] { Txt(why, .small, T.danger).lineLimit(2) } else { Txt([h.work == nil ? nil : "\(s.hsession) \(desk.at(s))", mood == .needs || about.isEmpty ? mood.words : about].compactMap { $0 }.joined(separator: " · "), .small, mood == .needs ? T.needsText : mood == .works ? T.worksText : T.text2).lineLimit(1) }
         }
         Spacer(minLength: 0)
         switch h.ways[s.id] {

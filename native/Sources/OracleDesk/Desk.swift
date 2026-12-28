@@ -79,9 +79,11 @@ struct Work: Identifiable {
   var sessions: [Session] { all.map(\.session) }
   /// the computers it is on, the one with most of it first
   var hosts: [String] { Dictionary(grouping: all, by: \.machine.id).sorted { ($1.value.count, $0.key) < ($0.value.count, $1.key) }.map(\.key) }
-  /// who is on it, apart by computer and account: "attic", "garden ada". The place with most of them first
-  @MainActor func places(_ desk: Desk) -> [(at: String, sessions: [Session])] {
-    Dictionary(grouping: sessions, by: desk.at).sorted { ($1.value.count, $0.key) < ($0.value.count, $1.key) }.map { ($0.key, $0.value) }
+  /// who is on it, apart by team and computer: "library attic", "home garden ada". Teams of one name stand together, the largest first
+  @MainActor func places(_ desk: Desk) -> [(team: String, at: String, sessions: [Session])] {
+    let many = Dictionary(grouping: sessions, by: \.hsession).mapValues(\.count)
+    return Dictionary(grouping: sessions, by: \.place).values.map { ($0[0].hsession, desk.at($0[0]), $0) }
+      .sorted { (many[$1.0] ?? 0, $0.0, $1.2.count, $0.1) < (many[$0.0] ?? 0, $1.0, $0.2.count, $1.1) }
   }
   var users: [String] { Set(sessions.map(\.user)).sorted() }
   @MainActor var name: String { owner.isEmpty ? L("ไม่มี repo", "No repository") : owner }
@@ -168,6 +170,9 @@ enum Level: String, CaseIterable {
     files.title(Dictionary(uniqueKeysWithValues: w.owners.map { ($0, to == $0 ? "" : to ?? "") }))
     if open { turned.remove(w.id); for n in to.map({ [$0] }) ?? w.owners { turned.insert("work:" + n) } }
   }
+  /// a team in an unfolded work, folded by hand
+  static func fold(_ w: Work, _ s: Session) -> String { "\(w.id) \(s.place)" }
+  func isFolded(_ w: Work, _ s: Session) -> Bool { turned.contains(Self.fold(w, s)) }
   func isOpen(_ w: Work) -> Bool { turned.contains(w.id) }
   /// "library", or "library ada" where it is somebody else's account
   func called(_ c: Crew) -> (name: String, user: String?) { (c.session, c.user == me ? nil : c.user) }
