@@ -10,7 +10,7 @@ go() { "$exe" --lang en --size "${size:-760x900}" --limit 40 --do "wait=2;$2" > 
 go all "desk;tree=$out/first.tree;press=library;wait=.3;tree=$out/team.tree;level=sessions;wait=.3;tree=$out/all.tree"
 go fold "press=Computers;wait=.3;desk;press=garden, 2 teams;wait=.3;tree=$out/fold.tree;press=Session;wait=.3;tree=$out/fold2.tree"
 go find "new=attic/library;wait=.6;oracle=night;desk;tree=$out/find.tree"
-go trust "new=attic/library;wait=.6;oracle=night;first=Say hello;go;desk;tree=$out/trust.tree;yes;wait=4;desk"
+go trust "new=attic/library;wait=.6;oracle=night;first=Say hello;go;desk;tree=$out/trust.tree;yes;wait=1.5;desk;wait=2.5;desk"
 go no "new=attic/library;wait=.6;oracle=night;go;no;desk;leave;wait=1.2;note=after;desk"
 go esc "new=attic/library;wait=.6;oracle=night;go;key=esc;wait=1;note=left;desk;new=attic/library;wait=.6;oracle=night;go;desk"
 go known "new=garden/spare;wait=.6;oracle=homekeeper;first=What is left from last night?;go;wait=1.4;desk"
@@ -26,7 +26,7 @@ go silent "watch=Solis/3;wait=.8;every;hush=garden;wait=16;every;tree=$out/silen
 go asks "watch=Homekeeper;wait=.4;talk"
 # and one writes back: words, an answer to a question, and words while a question stands
 go write "watch=Solis/3;wait=1;reply=How much did we make today?;wait=8;talk"
-go choose "watch=Homekeeper;wait=1.5;pick=2;wait=1.4;desk;wait=7;talk"
+go choose "watch=Homekeeper;wait=1.5;pick=2;wait=1.4;desk;wait=7;talk;tree=$out/choose.tree"
 go early "watch=Homekeeper;wait=1.5;reply=Only the tests;wait=.6;talk"
 size=1000x900 go moons "rclick=$solis;wait=.8;tree=$out/moons.tree;over=1;wait=.8;note=beside;click=900,850;wait=.4;talk;rclick=$solis;wait=.8;click=500,662;wait=1;talk"
 go single "rclick=93,340;wait=.8;talk;tree=$out/single.tree;press=Pin to the top;wait=.3;desk"
@@ -97,7 +97,7 @@ check "and it can be put away at the edge" look2 '^WATCH Solis@attic away' && ch
 check "it scrolls up to the first word" scroll.tree 'StaticText "The start of this chat"' && check "from the newest, where it begins" scroll 'atBottom true holdsEnd true'
 awk '/^NOTE up/{on=1} on' "$out/scroll" > "$out/scroll2"; check "and stays there" scroll2 'SCROLL offset 0 .*atBottom false'
 check "words written there arrive, and the answer comes" write 'last: Got it\. I am at this computer'
-check "a click on an answer answers its question" choose 'last: .*done as you chose' ' ASKS ' && check "and it works on" choose 'needs 0 works 8'
+check "a click on an answer answers its question" choose 'last: .*done as you chose' ' ASKS ' && check "and it is the one that was clicked" choose.tree 'done as you chose[.] [(]Everything[)]' && check "and it works on" choose 'needs 0 works 8'
 check "while it asks, words do not go astray" early 'PROBLEM It is asking you something\. .* ASKS Only today'
 check "a question is there to be read" asks "^WATCH Homekeeper@garden ada open .*ASKS Only today's changes / Everything"
 check "a right click brings out all their places" moons.tree 'Button "attic . Sun forecast for tomorrow, working' && check "and what one can do" moons.tree 'Button "Pin"' 'Button "Pin to'

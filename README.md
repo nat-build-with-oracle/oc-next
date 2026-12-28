@@ -21,19 +21,22 @@ and herdr sessions, you see every one of them, and always which one you are talk
 ![Oracle One: every oracle with the computers it is on, a chat with its terminal beside it, and one message about to go to four chats](docs/pictures/one.jpg)
 
 **Oracle Desk** is the fifth, for the Mac and the iPad: how many computers, how many sessions on each and what they do, all on one page, and a new session on
-any of them. A click on somebody shows what they said last, and one writes back there. Holding them shows every computer and worktree they are on. The whole chat is in
+any of them. A click on somebody shows what they said last, at every computer and worktree they are on, by the clock; a tab leaves one place alone, and one writes back there. The whole chat is in
 Oracle One, one click further. How it works: [native/docs/design-desk.md](native/docs/design-desk.md).
 
-![Oracle Desk: 38 sessions on 4 computers, three of them pinned, who works at this moment in rings that turn, and each computer with its teams](docs/pictures/desk.jpg)
+![Oracle Desk on an iPad: 9 sessions on 4 computers, who works at this moment in rings that turn, those who stopped paler by the minute, and beside them what was said to one oracle at all its places](docs/pictures/desk.jpg)
 
 ## Try it
 
-Needs a Mac with macOS 26 or later and Xcode 27.
+Oracle One and Oracle Desk are there to [download](https://github.com/nat-build-with-oracle/oc-next/releases) for a Mac with Apple silicon and macOS 26 or later. They read
+[herdr](https://herdr.dev) on your Mac, and on others over ssh, and need nothing else.
+
+To build all five you need Xcode 27, too.
 
 ```bash
 git clone https://github.com/nat-build-with-oracle/oc-next
 cd oc-next/native
-scripts/app.sh maus                                                      # or grok, open, all
+scripts/app.sh maus                                                      # or grok, open, one, desk, all
 "dist/Oracle Maus.app/Contents/MacOS/OracleMaus" --demo                  # made-up chats, no server needed
 ```
 

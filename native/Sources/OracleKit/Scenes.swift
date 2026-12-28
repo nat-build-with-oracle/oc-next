@@ -159,6 +159,8 @@ extension Stage {
     case "jobs": print(store.jobs.map { "JOB \($0.state) canStop=\($0.canStop) session=\($0.session?.prefix(8) ?? "-") \($0.title) => \(Transcript.oneLine($0.result ?? "-", 50))" }.joined(separator: "\n"))
     case "dump": print(dump(nav, store))
     #if os(macOS)
+    // a screen of Claude Code out of a file: menu=FILE
+    case "menu": print(readsScreen(v))
     // a conversation of this account as its own computer reads it: reads=SESSION
     case "reads": do { for l in try await readsHere(v) { print("READ " + l) } } catch { print("READ failed: \(error.localizedDescription)") }
     #endif

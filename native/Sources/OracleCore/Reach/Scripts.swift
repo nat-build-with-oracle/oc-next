@@ -112,17 +112,29 @@ enum Scripts {
     '
     """# + " \(session) \(at) \(length)\n"
   }
-  /// A picture that lies there: what does not begin like one is not given away, whatever it is called
-  static func disk(_ file: String) -> String {
+  /// A picture that lies there, and only one whose path stands in this very conversation: whoever asks cannot name another. It is looked for from the end of the
+  /// transcript, as far up as anybody can read there. What does not begin like a picture is not given away, whatever it is called
+  static func disk(_ session: String, _ file: String) -> String {
     #"""
     exec perl -MMIME::Base64 -e '
-      my $f = decode_base64($ARGV[0]); $f =~ s/^~(?=\/)/$ENV{HOME}/;
+    """# + "\n" + codex + #"""
+      my ($s, $p) = ($ARGV[0], decode_base64($ARGV[1]));
+      my ($t) = sort { (stat $b)[9] <=> (stat $a)[9] } glob("$ENV{HOME}/.claude/projects/*/$s.jsonl"); $t = codex($s) unless $t;
+      my ($told, $next, $left) = (0, "", 2e8);
+      if (length $p && $t && open my $h, "<:raw", $t) {
+        for (my $at = -s $t; $at > 0 && $left > 0 && !$told; ) {
+          my $n = $at > 8388608 ? 8388608 : $at; $at -= $n; $left -= $n;
+          seek $h, $at, 0; read $h, my $part, $n;
+          $told = index($part . $next, $p) >= 0; $next = substr $part, 0, length $p;
+        }
+      }
+      (my $f = $p) =~ s/^~(?=\/)/$ENV{HOME}/;
       my $d = "";
-      if (-f $f && -s _ <= 40e6 && open my $h, "<:raw", $f) { local $/; $d = <$h> }
+      if ($told && -f $f && -s _ <= 40e6 && open my $h, "<:raw", $f) { local $/; $d = <$h> }
       unless ($d =~ /^(?:\x89PNG\r\n|\xff\xd8\xff|GIF8|RIFF....WEBP)/s) { print STDERR "no picture there\n"; exit 4 }
       print encode_base64($d, "")
     '
-    """# + " \(Data(file.utf8).base64EncodedString())\n"
+    """# + " \(session) \(Data(file.utf8).base64EncodedString())\n"
   }
   /// puts a file where those lie that were sent to this account: its bytes follow the script. Prints where it is
   static func put(_ name: String, _ size: Int) -> String {
@@ -171,7 +183,10 @@ enum Scripts {
     """# + "\n"
   }
   static func screen(_ b: Body) -> String { still(b) + "\(herdr(b)) pane read \(b.pane) --source visible </dev/null\n" }
-  static func keys(_ b: Body, _ keys: [String]) -> String { still(b) + "\(herdr(b)) pane send-keys \(b.pane) \(keys.filter(isWord).joined(separator: " ")) </dev/null\n" }
+  static func keys(_ b: Body, _ keys: [String]) -> String { still(b) + "\(herdr(b)) pane send-keys \(b.pane) \(keys.filter(isKey).joined(separator: " ")) </dev/null\n" }
+  static func isKey(_ s: String) -> Bool { s.range(of: "^[A-Za-z0-9]+(\\+[A-Za-z0-9]+)?$", options: .regularExpression) != nil }
+  /// words into the field at the cursor, and nothing after them
+  static func type(_ b: Body, _ text: String) -> String { still(b) + "\(herdr(b)) pane send-text \(b.pane) \"$(printf %s '\(Data(text.utf8).base64EncodedString())' | base64 --decode)\" </dev/null\n" }
   /// Words of one's own, into the field that stands at the cursor. Claude Code takes letters that come at once for a paste, and a Return right behind
   /// them is lost: so there is a pause, and it is pressed again only while the words still stand at the cursor
   static func words(_ b: Body, _ text: String) -> String {

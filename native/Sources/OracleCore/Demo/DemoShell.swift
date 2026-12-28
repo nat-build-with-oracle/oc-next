@@ -18,14 +18,15 @@ public final class DemoShell: Shell, @unchecked Sendable {
         case "Down": cursor = min(last, cursor + 1)
         case "Up": cursor = max(1, cursor - 1)
         case "Space" where cursor <= all.count: on.formSymmetricDifference([cursor])
+        case "ctrl+u" where cursor == all.count + 1: own = ""
         case "Enter" where cursor == last: said = on.sorted().map { all[$0 - 1] } + (own.isEmpty ? [] : [own])
         case "esc": said = []
         default: break
         }
       }
     }
-    /// words, and Return after them
-    mutating func write(_ s: String) { if cursor == all.count + 1 { own = s; cursor = last } }
+    /// words, and no Return after them
+    mutating func write(_ s: String) { if cursor == all.count + 1 { own += s } }
     func screen(_ T: (String, String) -> String) -> String {
       func row(_ n: Int, _ s: String, _ on: Bool) -> String { "  \(cursor == n ? "❯" : " ") \(n). [\(on ? "✔" : " ")] \(s)" }
       let rows = all.enumerated().flatMap { [row($0 + 1, $1, on.contains($0 + 1)), "           " + T("หยิบได้ทันที", "at hand")] }
@@ -35,10 +36,14 @@ public final class DemoShell: Shell, @unchecked Sendable {
   private var boxes: [String: Boxes] = [:]
   /// a command Claude Code is not sure of: it asks, and says no by itself when nobody has answered by then
   private var clocks: [String: Date] = [:]
-  private func risky(_ end: Date) -> String {
+  /// where the cursor stands in a question with one answer
+  private var cursors: [String: Int] = [:]
+  private func choices(_ sid: String) -> [String] { clocks[sid] != nil ? ["Yes", "No"] : [T("เฉพาะที่แก้วันนี้", "Only today's changes"), T("ทั้งหมด", "Everything"), T("ยังไม่ส่ง", "Nothing yet")] }
+  private func rows(_ sid: String) -> String { choices(sid).enumerated().map { " \($0 + 1 == cursors[sid] ?? 1 ? "❯" : " ") \($0 + 1). \($1)" }.joined(separator: "\n") }
+  private func risky(_ end: Date, _ sid: String) -> String {
     let left = max(0, Int(end.timeIntervalSinceNow.rounded())), bar = String(repeating: "╌", count: 60)
     let command = (1...6).map { " │ tar -czf old-\($0).tgz records/2019-\($0) && rm -r records/2019-\($0) &&" }.joined(separator: "\n") + "\n │ echo packed"
-    return "\(String(repeating: "─", count: 60))\n Bash command\n \(T("เก็บบันทึกเก่า แล้วลบต้นฉบับ", "Pack the old records, then remove them"))\n\(bar)\n\(command)\n\(bar)\n ⚠ Claude Code will automatically block this request in \(left / 60):\(String(format: "%02d", left % 60)), to avoid holding up an\n unattended session\n\n Do you want to proceed?\n ❯ 1. Yes\n   2. No\n\n Esc to cancel\n"
+    return "\(String(repeating: "─", count: 60))\n Bash command\n \(T("เก็บบันทึกเก่า แล้วลบต้นฉบับ", "Pack the old records, then remove them"))\n\(bar)\n\(command)\n\(bar)\n ⚠ Claude Code will automatically block this request in \(left / 60):\(String(format: "%02d", left % 60)), to avoid holding up an\n unattended session\n\n Do you want to proceed?\n\(rows(sid))\n\n Esc to cancel\n"
   }
   private func T(_ th: String, _ en: String) -> String { DemoData.T(th, en) }
   private static func sid(_ n: Int) -> String { String(format: "00000000-0000-4000-8000-%012d", n) }
@@ -81,6 +86,8 @@ public final class DemoShell: Shell, @unchecked Sendable {
       let from = 50_000_000, s = d.base64EncodedString(), t = Date.now.addingTimeInterval(-60 * 41.5)
       shots[from] = s
       files["kim@attic.example/home/kim/posters/two.png"] = d
+      // (nobody ever spoke of this one)
+      files["kim@attic.example/home/kim/posters/private.png"] = d
       let shot: [[String: Any]] = [["type": "image", "source": ["type": "base64", "media_type": "image/png", "data": "", "shot": "\(from)-\(s.count)"]]]
       talks[Self.sid(7)]?.insert(contentsOf: Self.step("7-r", "Read", "/home/kim/posters/sketch.png", t, done: true, got: shot) + Self.step("7-w", "Bash", "render --draft 2 --out /home/kim/posters/two.png", t, done: true) + Self.step("7-x", "Bash", "render --draft 9 --out /home/kim/posters/gone.png", t, done: true), at: 1)
     }
@@ -188,16 +195,17 @@ public final class DemoShell: Shell, @unchecked Sendable {
         guard let s = Int(m.1).flatMap({ shots[$0] }), s.count == Int(m.2) else { throw PurrError(status: 4, message: "no picture there") }
         return Data(s.utf8)
       }
-      if script.contains("MIME::Base64"), let b = script.firstMatch(of: /' ([A-Za-z0-9+\/=]+)\n$/), let f = Data(base64Encoded: String(b.1)) {
-        guard let d = files[account.target + String(decoding: f, as: UTF8.self)] else { throw PurrError(status: 4, message: "no picture there") }
+      if script.contains("MIME::Base64"), let b = script.firstMatch(of: /' ([0-9a-f-]{36}) ([A-Za-z0-9+\/=]+)\n$/), let f = Data(base64Encoded: String(b.2)) {
+        let path = String(decoding: f, as: UTF8.self)
+        guard talks[String(b.1)]?.contains(where: { $0.contains(path) }) == true, let d = files[account.target + path] else { throw PurrError(status: 4, message: "no picture there") }
         return Data(d.base64EncodedString().utf8)
       }
       guard let s = script.firstMatch(of: /'"([0-9a-f-]{36})"'/), let i = agents.firstIndex(where: { $0.sid == s.1 && $0.at == account.target }) else { throw PurrError(status: 9, message: "it is not in that pane any more") }
       let sid = agents[i].sid
       if script.contains("pane read"), !script.contains("agent prompt"), !script.contains("send-text") {
         if let b = boxes[sid] { return Data(b.screen(T).utf8) }
-        if let end = clocks[sid] { return Data(risky(end).utf8) }
-        return Data((agents[i].status == "blocked" ? "\(String(repeating: "─", count: 40))\n \(T("จะส่งอะไรขึ้นไปก่อน", "What goes up first?"))\n\n ❯ 1. \(T("เฉพาะที่แก้วันนี้", "Only today's changes"))\n   2. \(T("ทั้งหมด", "Everything"))\n   3. \(T("ยังไม่ส่ง", "Nothing yet"))\n\n Enter to select · Esc to cancel\n" : "\(agents[i].title)\n\n> \n").utf8)
+        if let end = clocks[sid] { return Data(risky(end, sid).utf8) }
+        return Data((agents[i].status == "blocked" ? "\(String(repeating: "─", count: 40))\n \(T("จะส่งอะไรขึ้นไปก่อน", "What goes up first?"))\n\n\(rows(sid))\n\n Enter to select · Esc to cancel\n" : "\(agents[i].title)\n\n> \n").utf8)
       }
       if boxes[sid] != nil {
         if let b = script.firstMatch(of: /printf %s '([A-Za-z0-9+\/=]*)'/), let d = Data(base64Encoded: String(b.1)) {
@@ -213,7 +221,17 @@ public final class DemoShell: Shell, @unchecked Sendable {
         }
         return Data()
       }
-      if script.contains("send-keys"), !script.contains("agent prompt") { clocks[sid] = nil; agents[i].status = "working"; answer(sid, T("ได้เลย ทำตามที่เลือกแล้วครับ", "All right, done as you chose.")); return Data() }
+      if script.contains("send-keys"), !script.contains("agent prompt") {
+        let keys = script.firstMatch(of: /send-keys \S+ (.*?) <\/dev\/null/)?.1.split(separator: " ").map(String.init) ?? [], all = choices(sid)
+        for k in keys where ["Down", "Up"].contains(k) { cursors[sid] = min(all.count, max(1, (cursors[sid] ?? 1) + (k == "Down" ? 1 : -1))) }
+        // (as the real one: while it counts it does not hear a Return right behind an arrow)
+        guard keys.contains("esc") || (keys.contains("Enter") && (clocks[sid] == nil || keys.count == 1)) else { return Data() }
+        let n = cursors[sid] ?? 1
+        (clocks[sid], cursors[sid]) = (nil, nil)
+        agents[i].status = "working"
+        answer(sid, T("ได้เลย ทำตามที่เลือกแล้วครับ", "All right, done as you chose.") + (keys.contains("Enter") ? " (\(all[n - 1]))" : ""))
+        return Data()
+      }
       if let b = script.firstMatch(of: /printf %s '([A-Za-z0-9+\/=]*)'/), let d = Data(base64Encoded: String(b.1)) {
         let said = String(decoding: d, as: UTF8.self)
         // paths of pictures on lines of their own are taken as the pictures

@@ -1,6 +1,6 @@
 # Stands in for the model behind a real Claude Code, so that it shows the questions we want to see (scripts/asks.sh):
 #   python3 -I scripts/real/asks.py PORT LOG      then: ANTHROPIC_BASE_URL=http://127.0.0.1:PORT ANTHROPIC_AUTH_TOKEN=none claude
-# ASK-ONE, ASK-MANY, ASK-TWO, ASK-MIX or ASK-RUN in a message says which. What Claude Code sends back for an answer goes into LOG, and so does what
+# ASK-ONE, ASK-MANY, ASK-TWO, ASK-MIX, ASK-RUN, ASK-CLOCK, ASK-NUMBERS or ASK-NUMBOX in a message says which. What Claude Code sends back for an answer goes into LOG, and so does what
 # comes with a message that has pictures. SLOW in a message: the answer takes six seconds.
 import http.server, itertools, json, socketserver, sys, time
 
@@ -14,6 +14,9 @@ SHOWN = {
     "ASK-MANY": ("AskUserQuestion", {"questions": [question(*FRUIT)]}),
     "ASK-TWO": ("AskUserQuestion", {"questions": [question(*COLOUR), question(*ONE_FRUIT)]}),
     "ASK-MIX": ("AskUserQuestion", {"questions": [question(*FRUIT), question(*COLOUR)]}),
+    # (words that look like choices and like the keys under them)
+    "ASK-NUMBERS": ("AskUserQuestion", {"questions": [question("Two plans:\n1. the short one\n2. the long one\nWhich do you want to confirm?", "Plans", False, ("1. short", "enter to confirm is what you press\n2. and this is a second line"), ("2. long", "easy to navigate"), ("None", "esc to cancel, they say"))]}),
+    "ASK-NUMBOX": ("AskUserQuestion", {"questions": [question("Two lists:\n1. the short one\n2. the long one", "Lists", True, ("1. few", "2. a line that looks like a choice"), ("2. many", "esc to cancel, they say"), ("Neither", ""))]}),
     # (Claude Code cannot tell what this one does, asks in every mode, and counts down to a no)
     "ASK-CLOCK": ("Bash", {"command": 'F=$(echo counted); for f in ${(f)F}; do echo "=== $f" | cut -c1-230 | head -70; done; ' + "; ".join(f"echo a line that makes this command long enough to be opened first {i}" for i in range(8)), "description": "Count something"}),
     "ASK-RUN": ("Bash", {"command": "touch asked-first.txt", "description": "Make a file"}),
