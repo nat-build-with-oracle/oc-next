@@ -22,7 +22,7 @@ struct Overview<Top: View>: View {
     let all = desk.rows(under: over), busy = desk.busy, recent = desk.recent(besides: busy), pins = desk.pins
     GeometryReader { g in
       // whoever is looked at stands beside the page, not on it
-      let aside = desk.corner.takes(g.size.width), width = g.size.width - aside, narrow = width < 600
+      let aside = desk.aside(g.size.width), width = g.size.width - aside, narrow = width < 600
       VStack(spacing: 0) {
         top()
         if !pins.isEmpty { PinBar(desk: desk, pins: pins) }
@@ -44,7 +44,7 @@ struct Overview<Top: View>: View {
     }
   }
   private func foot(_ narrow: Bool) -> some View {
-    HStack { Txt(L("หนึ่งขีด = หนึ่ง session", "One tick = one session"), .small, T.text2); Spacer(minLength: 12); if let v = Bundle.main.object(forInfoDictionaryKey: "CalVer") as? String, !v.isEmpty { Txt(v, .small, T.text2).textSelection(.enabled) }; if !narrow { Spacer(minLength: 12) }; if !narrow { Txt(L("กดเครื่องหรือทีมเพื่อกางหรือพับ", "Click a computer or a team to open or close it"), .small, T.text2) } }
+    HStack { Txt(L("หนึ่งขีด = หนึ่ง session", "One tick = one session"), .small, T.text2); Spacer(minLength: 12); if let v = Bundle.main.object(forInfoDictionaryKey: "CalVer") as? String, !v.isEmpty { Txt(v, .small, T.text2).textSelection(.enabled) }; if !narrow { Spacer(minLength: 12) }; if !narrow { Txt(L("กดเครื่องหรือทีมเพื่อกาง กดค้างเพื่อส่งถึงทุกคน", "Click a computer or a team to open it, hold it to message everybody"), .small, T.text2) } }
       .padding(.horizontal, narrow ? 24 : 40).padding(.top, 22).padding(.bottom, 26)
   }
 }
@@ -54,7 +54,7 @@ private struct Summary: View {
   let desk: Desk, machines: [Machine]
   @Environment(\.isNarrow) private var narrow
   var body: some View {
-    let all = machines.flatMap(\.sessions), known = machines.contains { !$0.isAsking && !$0.isLost }, lost = machines.filter(\.isLost).count, role = narrow ? Role.totalNarrow : .total
+    let all = machines.flatMap(\.sessions), known = machines.contains { !$0.isAsking && !$0.isLost }, lost = machines.count { $0.isLost || $0.isQuiet }, role = narrow ? Role.totalNarrow : .total
     VStack(alignment: .leading, spacing: 26) {
       HStack(alignment: .bottom, spacing: narrow ? 12 : 16) {
         Text(known ? "\(all.count)" : "…").tracking(narrow ? -3 : -4).monospacedDigit().foregroundStyle(T.text).figures(role).contentTransition(.numericText()).moves(.easeOut(duration: 0.25), all.count)
@@ -137,7 +137,7 @@ private struct MachineRow: View {
       Hover("machine:" + m.id) { over in
         HStack(spacing: 0) {
           Button { if !m.busy.isEmpty { desk.turn(m) } } label: { (narrow ? AnyView(tight(open)) : AnyView(wide(open))).padding(.leading, Lane.side).frame(maxHeight: .infinity).contentShape(Rectangle()) }
-            .buttonStyle(.plain).hand(!m.busy.isEmpty).accessibilityLabel("\(m.id), \(about), \(m.sessions.count) session").accessibilityValue(open ? L("กางอยู่", "unfolded") : "")
+            .holdable().hand(!m.busy.isEmpty).calls(desk, m).accessibilityLabel("\(m.id), \(about), \(m.sessions.count) session").accessibilityValue(open ? L("กางอยู่", "unfolded") : "")
           Plus(words: L("เปิด session บน \(m.id)", "New session on \(m.id)"), quiet: false) { desk.start(m, m.only) }.disabled(m.isLost || m.crews.isEmpty).padding(.leading, narrow ? 14 : 24).padding(.trailing, Lane.side)
         }.frame(height: narrow ? Hand.machine + 8 : Hand.machine).background(RoundedRectangle(cornerRadius: 14).fill(T.ink(over && !open ? 0.03 : 0)).padding(.vertical, 6))
       }
@@ -149,14 +149,14 @@ private struct MachineRow: View {
   private func wide(_ open: Bool) -> some View {
     HStack(spacing: 0) {
       HStack(spacing: 0) { Chevron(open: open).opacity(m.busy.isEmpty ? 0 : 1); sign; VStack(alignment: .leading, spacing: 0) { Txt(m.id, .machine, T.text).lineLimit(1); aside }.padding(.leading, 12); Spacer(minLength: 8) }.frame(width: Lane.names)
-      if m.isLost { why } else { Ticks(sessions: m.sessions, height: 26).overlay(alignment: .trailing) { if !open, let c = m.only { FacesBeside(desk: desk, c: c) } }; count.frame(width: Lane.count, alignment: .trailing) }
+      if m.isLost { why } else { Ticks(sessions: m.sessions, height: 26).overlay(alignment: .trailing) { if !open, let c = m.only { FacesBeside(desk: desk, c: c) } }.opacity(dim); count.frame(width: Lane.count, alignment: .trailing).opacity(dim) }
     }
   }
   private func tight(_ open: Bool) -> some View {
     HStack(spacing: 0) {
       Chevron(open: open).opacity(m.busy.isEmpty ? 0 : 1)
       sign.padding(.trailing, 12)
-      VStack(alignment: .leading, spacing: 6) { HStack(alignment: .firstTextBaseline, spacing: 8) { Txt(m.id, .machine, T.text).lineLimit(1); aside }; if m.isLost { why } else { Ticks(sessions: m.sessions, height: 18) } }
+      VStack(alignment: .leading, spacing: 6) { HStack(alignment: .firstTextBaseline, spacing: 8) { Txt(m.id, .machine, T.text).lineLimit(1); aside }; if m.isLost { why } else { Ticks(sessions: m.sessions, height: 18).opacity(dim) } }
       if !m.isLost { count.fixedSize().padding(.leading, 14) }
     }
   }
@@ -165,11 +165,13 @@ private struct MachineRow: View {
     Image(systemName: m.symbol).font(.system(size: Lane.sign * 0.44, weight: .regular)).foregroundStyle(m.isLost ? T.text3 : T.text).frame(width: Lane.sign, height: Lane.sign).background(T.ink(0.07), in: .rect(cornerRadius: 12, style: .continuous)).opacity(m.isLost ? 0.6 : 1).accessibilityHidden(true)
   }
   private var aside: some View { Txt(about, .small, m.troubles.isEmpty ? T.text2 : T.danger).lineLimit(1) }
-  private var why: some View { Txt(m.troubles.first?.why ?? "", .small, T.text2).lineLimit(2).frame(maxWidth: .infinity, alignment: .leading) }
+  private var dim: Double { m.isQuiet ? 0.4 : 1 }
+  private var why: some View { Txt(Say.silence(m.troubles.first?.why ?? ""), .small, T.text2).lineLimit(2).frame(maxWidth: .infinity, alignment: .leading) }
   private var count: some View { Txt(m.isAsking ? "…" : "\(m.sessions.count)", .count, T.text).monospacedDigit() }
   private var about: String {
     let n = m.busy.count, teams = m.only.map { c in let (name, user) = desk.called(c); return L("ทีม ", "team ") + [name, user].compactMap { $0 }.joined(separator: " ") } ?? L("\(n) ทีม", "\(n) teams")
     if m.isLost { return L("ติดต่อไม่ได้", "no answer") }
+    if m.isQuiet, let q = m.accounts.lazy.compactMap(Say.quiet).first { return q }
     if m.isAsking { return L("กำลังถาม", "asking") }
     // one account of it is silent while another one answers
     if let t = m.troubles.first { return L("\(teams) · \(t.user) ไม่ตอบ", "\(teams) · \(t.user) is silent") }
@@ -201,7 +203,7 @@ private struct CrewRow: View {
               }
               Txt("\(c.sessions.count)", .crewCount, T.text).monospacedDigit().frame(width: narrow ? 34 : Lane.count, alignment: .trailing)
             }.padding(.leading, Lane.side).frame(maxHeight: .infinity).contentShape(Rectangle())
-          }.buttonStyle(.plain).hand().accessibilityLabel("\(called.name) \(called.user ?? ""), \(c.sessions.count) session").accessibilityValue(open ? L("กางอยู่", "unfolded") : "")
+          }.holdable().hand().calls(desk, m, c).accessibilityLabel("\(called.name) \(called.user ?? ""), \(c.sessions.count) session").accessibilityValue(open ? L("กางอยู่", "unfolded") : "")
           Plus(words: L("เปิด session ใน \(called.name) บน \(m.id)", "New session in \(called.name) on \(m.id)"), quiet: true) { desk.start(m, c) }.padding(.leading, narrow ? 14 : 24).padding(.trailing, Lane.side)
         }.frame(height: Hand.crew).background(T.ink(over ? 0.03 : 0))
       }

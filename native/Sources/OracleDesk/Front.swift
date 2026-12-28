@@ -94,7 +94,7 @@ private struct NamedMoon: View {
   @State private var over = false
   var body: some View {
     let mood = Mood(p.session), on = desk.corner.session?.id == p.id, size = Hand.small
-    Button { if on, desk.corner.stand == .open { desk.corner.stand = .small } else { desk.corner.look(p.session) } } label: {
+    Button { if on, desk.corner.stand == .open { desk.corner.stand = .small } else { desk.read(p.session) } } label: {
       HStack(spacing: 6) {
         ZStack { if on { Circle().fill(mood.ink).padding(4) }; if mood == .works { SpinArc(mood.ink, width: 2, part: 0.65, seconds: 1.6) } else { Circle().strokeBorder(mood.ink, lineWidth: 2) } }.frame(width: size, height: size)
         Txt(name, .small.weight(on ? .bold : .medium), over || on ? T.text : mood == .needs ? T.needsText : T.worksText).lineLimit(1)

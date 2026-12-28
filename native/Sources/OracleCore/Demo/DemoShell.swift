@@ -107,6 +107,7 @@ public final class DemoShell: Shell, @unchecked Sendable {
   /// the scripts of Starting.swift. nil: it is none of them
   private func start(_ script: String, _ at: String) throws -> Data? {
     if script == Scripts.folders { return Data(folders().utf8) }
+    if script == Scripts.skills { return Data(["900\trecap\t" + T("เล่าว่าวันนี้ทำอะไรไปแล้ว", "Tells what was done today"), "0\trelease-notes\t" + T("เขียนว่ารุ่นนี้มีอะไรใหม่", "Writes what is new in this version"), "300\treview\t" + T("อ่านโค้ดที่แก้แล้วหาจุดผิด", "Reads the changes and looks for mistakes"), "100\ttests\t" + T("รันเทสต์ทั้งหมดแล้วสรุปผล", "Runs all tests and tells the result"), "0\tweather\t" + T("ดูอากาศพรุ่งนี้", "Looks up tomorrow's weather")].joined(separator: "\n").utf8) }
     if script.contains("workspace create"), let d = script.firstMatch(of: /D=\$\(printf %s '([A-Za-z0-9+\/=]*)'/), let n = script.firstMatch(of: /N='([^']*)'/), let s = script.firstMatch(of: /--session (\S+) "\$@"/) {
       let cwd = String(decoding: Data(base64Encoded: String(d.1)) ?? Data(), as: UTF8.self), pane = "w\(90 + rooms.count):p1"
       guard folders().contains(cwd + "\n") else { throw PurrError(status: 6, message: "there is no such folder") }
@@ -124,6 +125,8 @@ public final class DemoShell: Shell, @unchecked Sendable {
   private func move(_ r: Room) {
     agents.append(Agent(sid: Self.sid(200 + agents.count), at: r.at, session: r.session, pane: r.pane, name: r.name, title: r.name, status: "idle", cwd: r.cwd))
   }
+  /// a made-up computer that answered until now, and does not any more
+  public nonisolated(unsafe) static var hushed: String?
   public static let places: Places = { var p = Places(); p.accounts = ["kim@attic.example", "ada@garden.example", "kim@barn.example"]; p.asksHerdr = false; return p }()
 
   private static func text(_ o: Any) -> String { (try? JSONSerialization.data(withJSONObject: o, options: [.sortedKeys, .withoutEscapingSlashes])).map { String(decoding: $0, as: UTF8.self) } ?? "" }
@@ -155,6 +158,7 @@ public final class DemoShell: Shell, @unchecked Sendable {
     if script == Scripts.machines { return Data("[]".utf8) }
     if script == Scripts.kind { return Data((account.isHere ? "MacBook Air" : account.target.contains("attic") ? "Mac mini" : "chassis 3").utf8) }
     try? await Task.sleep(for: .milliseconds(account.isHere ? 5 : 40))
+    if let h = Self.hushed, account.target.contains(h) { throw PurrError(status: 503, message: "Connection timed out during banner exchange") }
     if account.target.contains("barn") { throw PurrError(status: 503, message: "ssh: connect to host barn port 22: Operation timed out") }
     if script.contains("workspace create") { try? await Task.sleep(for: .seconds(1)) }
     return try lock.withLock {

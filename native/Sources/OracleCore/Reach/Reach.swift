@@ -59,6 +59,10 @@ public final class Reach: Reaching, @unchecked Sendable {
   private var ears: [UUID: AsyncThrowingStream<WireEvent, Error>.Continuation] = [:]
   private var loop: Task<Void, Never>?
   private var looking: Set<Account> = []
+  /// when each account answered last, how often it has not since then, and when it is asked again
+  private var heard: [Account: Double] = [:], misses: [Account: Int] = [:], again: [Account: Date] = [:]
+  /// so long, in ms, what a silent account told last is kept
+  private static let patience = 600_000.0
   /// more of a transcript's end than usual, when somebody asked for older messages; what the last reading had; and the person's last
   /// words there, which stay known when the oracle works on for hours and they are no longer in the part that is read
   private var wants: [String: Int] = [:], had: [String: Int] = [:], words: [String: WireMessage?] = [:]
@@ -120,7 +124,8 @@ public final class Reach: Reaching, @unchecked Sendable {
       for a in now where answers[a] == nil { answers[a] = AccountState(account: a, user: a.target.split(separator: "@").first.map(String.init) ?? "", host: a.target.split(separator: "@").last?.split(separator: ".").first.map(String.init) ?? "", answer: .asking, bodies: 0) }
     }
     await withTaskGroup(of: Void.self) { g in
-      for a in now { g.addTask { await self.look(a) } }
+      // (one that struggles is not helped by being asked again at once)
+      for a in now where lock.withLock({ (again[a] ?? .distantPast) <= .now }) { g.addTask { await self.look(a) } }
       for u in places.purrbots.compactMap({ URL(string: $0) }) where ["http", "https"].contains(u.scheme) && u.host != nil { g.addTask { await self.ask(u) } }
     }
     Task { @MainActor in board.looked = .now }
@@ -173,6 +178,7 @@ public final class Reach: Reaching, @unchecked Sendable {
       guard let r = Reading.look(d, a) else { throw PurrError(status: 0, message: "no answer") }
       lock.withLock {
         seen[a] = r.bodies
+        (heard[a], misses[a], again[a]) = (Date.now.timeIntervalSince1970 * 1000, 0, nil)
         answers[a] = AccountState(account: a, user: r.user, host: r.host, answer: .ok, bodies: r.bodies.count, sessions: r.sessions, kind: kinds[a] ?? nil)
       }
       if lock.withLock({ kinds[a] == nil }) {
@@ -185,8 +191,15 @@ public final class Reach: Reaching, @unchecked Sendable {
       }
     } catch {
       if lock.withLock({ carrying[a] ?? 0 }) > 0 { return }
-      // its bodies go: nobody knows what they do now, and a message would not reach them
-      lock.withLock { seen[a] = nil; answers[a]?.answer = .failed(error.localizedDescription); answers[a]?.bodies = 0 }
+      lock.withLock {
+        misses[a, default: 0] += 1
+        again[a] = .now + min(30, _every * pow(2, Double(misses[a]! - 1)))
+        // A computer that was there a moment ago may only be busy: what it told stays, and since when it is silent stands beside it. After that its bodies
+        // go: nobody knows what they do now, and a message would not reach them
+        if let last = heard[a], Date.now.timeIntervalSince1970 * 1000 - last < Self.patience { answers[a]?.silent = last } else {
+          seen[a] = nil; answers[a]?.answer = .failed(error.localizedDescription); answers[a]?.bodies = 0; answers[a]?.silent = nil
+        }
+      }
     }
     publish()
   }

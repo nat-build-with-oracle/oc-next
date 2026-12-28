@@ -95,6 +95,12 @@ public struct AccountState: Codable, Identifiable, Equatable, Sendable {
   public var sessions: [String]?
   /// what kind of computer it is
   public var kind: Kind?
+  /// It does not answer now, and did so last at this time (ms since epoch). What it told then is still shown: a computer that is busy for a minute is not gone
+  public var silent: Double?
+  /// for so many seconds. nil: it answers, or missed only a look or two
+  public var quiet: Double? { silent.map { Date.now.timeIntervalSince1970 - $0 / 1000 }.flatMap { $0 > Self.grace ? $0 : nil } }
+  /// (a check does not wait that long)
+  public nonisolated(unsafe) static var grace = 45.0
   public enum Kind: String, Codable, Sendable { case laptop, mini, studio, imac, macpro, pc, server }
   public var id: String { account.id }
 }

@@ -204,6 +204,16 @@ import OracleCore
 
   // ── when something did not work ──
   /// the line above the text field. What purrbot said itself is shown as it said it
+  /// "silent for 2 min": an account that answered a while ago and does not now. nil: it answers
+  public static func quiet(_ a: AccountState) -> String? { a.quiet.map { s in s < 60 ? L("เงียบมา \(Int(s)) วินาที", "silent for \(Int(s)) s") : L("เงียบมา \(Int(s / 60)) นาที", "silent for \(Int(s / 60)) min") } }
+  /// why a computer does not answer: what ssh says of it, in words for a person
+  public static func silence(_ why: String) -> String {
+    func has(_ all: String...) -> Bool { all.contains { why.localizedCaseInsensitiveContains($0) } }
+    if has("refused by peer", "banner exchange", "no answer", "kex_exchange", "connection reset", "closed by remote") { return L("เครื่องเปิดอยู่ แต่ยุ่งจนไม่ทันตอบ กำลังลองใหม่ให้เอง", "It is on, but too busy to answer. It is asked again by itself.") }
+    if has("permission denied", "host key", "too many authentication") { return L("เครื่องไม่ยอมให้เข้า ดูกุญแจ ssh ของมัน", "It does not let this Mac in: look at its ssh key.") }
+    if has("timed out", "no route", "host is down", "could not resolve", "connection refused", "network is unreachable") { return L("ต่อไม่ถึงเครื่อง อาจปิดอยู่หรือหลุดจาก tailnet", "It cannot be reached: it may be off, or off the tailnet.") }
+    return why
+  }
   public static func problem(_ s: String) -> String {
     switch s {
     // Oracle One: the line to one of many computers broke, or to the Mac that goes there. Nobody knows whether the words arrived

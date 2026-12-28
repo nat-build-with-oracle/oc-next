@@ -89,8 +89,8 @@ struct Moons: View {
     let s = held.session
     desk.letGo()
     switch m.what {
-    case .spot(let p): desk.corner.look(p.session)
-    case .look: desk.corner.look(s)
+    case .spot(let p): desk.read(p.session)
+    case .look: desk.read(s)
     case .open: OneApp.shared.open(s.chat)
     case .pin(let on): withAnimation(Motion.isLess ? nil : .easeOut(duration: 0.2)) { desk.pin(s, on) }
     }
@@ -145,6 +145,8 @@ struct Moons: View {
 extension View {
   /// face: from the top of this view to the middle of the face in it; nil: its own middle
   func holds(_ desk: Desk, _ s: Session, face: CGFloat? = nil) -> some View { modifier(Holds(desk: desk, s: s, face: face)) }
+  /// a computer or a team that is held: one message to everybody in it
+  func calls(_ desk: Desk, _ m: Machine, _ c: Crew? = nil) -> some View { modifier(Calls(desk: desk, m: m, c: c)) }
   /// the look of a button that can be held, too
   func holdable() -> some View { buttonStyle(Tapped()) }
 }
@@ -178,6 +180,19 @@ private struct Holds: ViewModifier {
         Button(desk.isPinned(s) ? L("เลิกปักหมุด", "Unpin") : L("ปักหมุดไว้ด้านบน", "Pin to the top")) { desk.pin(s, !desk.isPinned(s)) }
         if OneApp.shared.canOpen { Button(L("เปิดแชทใน Oracle One", "Open its chat in Oracle One")) { OneApp.shared.open(s.chat) } }
       }
+  }
+}
+
+private struct Calls: ViewModifier {
+  let desk: Desk, m: Machine, c: Crew?
+  func body(content: Content) -> some View {
+    if (c?.sessions ?? m.sessions).isEmpty { content } else {
+      content.gesture(Press { state, _, _ in if state == .began { desk.call(m, c) } })
+        #if os(macOS)
+        .overlay { RightClick { _, _ in desk.call(m, c) } }
+        #endif
+        .accessibilityAction(named: L("ส่งถึงทุกคนที่นี่", "Message everybody here")) { desk.call(m, c) }
+    }
   }
 }
 

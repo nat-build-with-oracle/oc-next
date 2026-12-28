@@ -10,9 +10,11 @@ import SwiftUI
   /// at which side of the window all of that is
   var side: Side { didSet { if remembers { UserDefaults.standard.set(side.rawValue, forKey: "side") } } }
   @ObservationIgnored private let remembers: Bool
-  init(remembers: Bool) { self.remembers = remembers; side = (remembers ? UserDefaults.standard.string(forKey: "side") : nil).flatMap(Side.init) ?? .left }
-  /// so much of a window of this width the page leaves to the sidebar
-  func takes(_ width: CGFloat) -> CGFloat { session != nil && stand == .open && width >= 740 ? Hand.bar + Hand.inset : 0 }
+  init(remembers: Bool) { self.remembers = remembers; side = (remembers ? UserDefaults.standard.string(forKey: "side") : nil).flatMap(Side.init) ?? .right }
+  /// a window as wide as this has room for a sidebar beside the page
+  static let roomy: CGFloat = 740
+  /// it stands open, and has its own place in a window with room for it
+  var isBeside: Bool { session != nil && stand == .open }
   private(set) var session: Session?
   var stand = Stand.open { didSet { if stand == .open { news = 0; word = nil } } }
   private(set) var talk: [Message] = []
@@ -99,7 +101,7 @@ import SwiftUI
   }
 
   // ── writing back ──
-  let focus = ComposerFocus()
+  let focus = ComposerFocus(), slash = Slash()
   /// what one is writing to them. Everybody has a draft of their own for as long as the app is open
   var draft = ""
   @ObservationIgnored private var drafts: [String: String] = [:]
@@ -227,21 +229,29 @@ struct Corner: View {
       let side = g.size.width < 600 ? 12 : Hand.corner, left = w.side == .left, from: UnitPoint = left ? .bottomLeading : .bottomTrailing, edge: Edge = left ? .leading : .trailing
       ZStack(alignment: left ? .bottomLeading : .bottomTrailing) {
         Color.clear.allowsHitTesting(false)
-        if let s = w.session {
+        let isBar = desk.aside(g.size.width) > 0
+        // one message to many is written where one person is read otherwise
+        if let h = desk.horn { place(HornCard(desk: desk, h: h, isBar: isBar), isBar, g.size, side).id(ObjectIdentifier(h)).transition(.move(edge: isBar ? edge : .bottom).combined(with: .opacity)) } else if let s = w.session {
           switch w.stand {
-          case .open where w.takes(g.size.width) > 0:
-            WatchCard(desk: desk, w: w, s: s, isBar: true, art: min(Hand.barArt, max(96, g.size.height * 0.23))).frame(width: Hand.bar).frame(maxHeight: .infinity).padding(.top, Self.top(left)).padding(.bottom, Hand.inset).padding(left ? .leading : .trailing, Hand.inset).transition(.move(edge: edge).combined(with: .opacity))
-          case .open: WatchCard(desk: desk, w: w, s: s, isBar: false, art: min(Hand.art, max(96, g.size.height * 0.24))).frame(width: min(Hand.card.width, g.size.width - 2 * side), height: min(Hand.card.height, g.size.height - 2 * side - 40)).padding(side).transition(.scale(scale: 0.12, anchor: from).combined(with: .opacity))
+          case .open where isBar: place(WatchCard(desk: desk, w: w, s: s, isBar: true, art: min(Hand.barArt, max(96, g.size.height * 0.23))), true, g.size, side).transition(.move(edge: edge).combined(with: .opacity))
+          case .open: place(WatchCard(desk: desk, w: w, s: s, isBar: false, art: min(Hand.art, max(96, g.size.height * 0.24))), false, g.size, side).transition(.scale(scale: 0.12, anchor: from).combined(with: .opacity))
           case .small: WatchFace(desk: desk, w: w, s: s).padding(side + 6).transition(.scale(scale: 0.4, anchor: from).combined(with: .opacity))
           case .away: WatchEdge(desk: desk, w: w, s: s).padding(.bottom, side + 70).transition(.move(edge: edge))
           }
         }
       }.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: left ? .bottomLeading : .bottomTrailing)
     }
-    .moves(.spring(duration: 0.34, bounce: 0.12), "\(w.stand) \(w.session == nil) \(w.side)")
+    .moves(.spring(duration: 0.34, bounce: 0.12), "\(w.stand) \(w.session == nil) \(w.side) \(desk.horn == nil)")
     // (opened again it is read at once, not when the slow round of the small face is over)
     .task(id: "\(w.session?.pane ?? "") \(w.session?.place ?? "") \(w.stand == .open)") { if w.session != nil { await w.follow(desk.reach) { desk.isSeen } } }
     .onChange(of: desk.reach.board.looked) { if w.session != nil { w.meets(desk.machines.flatMap(\.sessions)) } }
+  }
+  /// beside the page, as high as the window; or over it, where the window is too small for both
+  @ViewBuilder private func place(_ card: some View, _ isBar: Bool, _ all: CGSize, _ side: CGFloat) -> some View {
+    let left = desk.corner.side == .left
+    if isBar { card.frame(width: Hand.bar).frame(maxHeight: .infinity).padding(.top, Self.top(left)).padding(.bottom, Hand.inset).padding(left ? .leading : .trailing, Hand.inset) } else {
+      card.frame(width: min(Hand.card.width, all.width - 2 * side), height: min(Hand.card.height, all.height - 2 * side - 40)).padding(side)
+    }
   }
   /// (on a Mac the window's own buttons are at the left)
   private static func top(_ left: Bool) -> CGFloat {
@@ -252,6 +262,68 @@ struct Corner: View {
     #endif
   }
 }
+
+extension View {
+  /// It goes with the finger that draws it to its edge of the window, from wherever on it. Let go past a third of the way, or with a push, it is gone; else it
+  /// comes back
+  func drawnAway(_ w: Watch, _ gone: @escaping () -> Void) -> some View { modifier(DrawnAway(w: w, gone: gone)) }
+}
+private struct DrawnAway: ViewModifier {
+  let w: Watch, gone: () -> Void
+  @State private var drawn: CGFloat = 0
+  private func moves(_ far: CGFloat) { drawn = max(0, far) }
+  /// push: how fast it went when it was let go, points a second
+  private func ends(_ far: CGFloat, _ push: CGFloat) {
+    if far > 120 || (far > 30 && far + push * 0.18 > 220) { return gone() }
+    withAnimation(Motion.isLess ? nil : .spring(duration: 0.3, bounce: 0.12)) { drawn = 0 }
+  }
+  func body(content: Content) -> some View {
+    #if os(iOS)
+    content.background { Finger(side: w.side, moves: moves, ends: ends) }.offset(x: w.side == .left ? -drawn : drawn)
+    #else
+    content.offset(x: w.side == .left ? -drawn : drawn)
+      .gesture(DragGesture(minimumDistance: 18, coordinateSpace: .global)
+        .onChanged { d in if drawn > 0 || abs(d.translation.width) > abs(d.translation.height) * 1.4 { moves(w.out(d)) } }
+        .onEnded { d in ends(drawn > 0 ? w.out(d) : 0, w.side == .left ? -d.velocity.width : d.velocity.width) })
+    #endif
+  }
+}
+
+#if os(iOS)
+/// A finger anywhere on the card, on a row, a button or a text, too. Those have it from the moment it comes down and never give it up to a gesture of SwiftUI, so
+/// this one is UIKit's and listens at the window. Once the finger goes to the edge, whatever it had begun there is broken off: nothing is pressed when it is lifted
+private struct Finger: UIViewRepresentable {
+  let side: Watch.Side, moves: (CGFloat) -> Void, ends: (CGFloat, CGFloat) -> Void
+  func makeUIView(context: Context) -> Under { Under() }
+  func updateUIView(_ v: Under, context: Context) { (v.side, v.moves, v.ends) = (side, moves, ends) }
+  final class Under: UIView, UIGestureRecognizerDelegate {
+    var side = Watch.Side.right, moves: (CGFloat) -> Void = { _ in }, ends: (CGFloat, CGFloat) -> Void = { _, _ in }
+    private lazy var pan: UIPanGestureRecognizer = { let p = UIPanGestureRecognizer(target: self, action: #selector(goes)); p.delegate = self; p.maximumNumberOfTouches = 1; return p }()
+    override func willMove(toWindow new: UIWindow?) { super.willMove(toWindow: new); pan.view?.removeGestureRecognizer(pan); new?.addGestureRecognizer(pan) }
+    private func out(_ p: CGPoint) -> CGFloat { side == .left ? -p.x : p.x }
+    /// what lies under the finger, from the smallest to the window
+    private var below: [UIView] { window.map { w in Array(sequence(first: w.hitTest(pan.location(in: w), with: nil) ?? w) { $0.superview }) } ?? [] }
+    func gestureRecognizer(_ g: UIGestureRecognizer, shouldReceive t: UITouch) -> Bool { bounds.contains(t.location(in: self)) }
+    func gestureRecognizer(_ g: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool { true }
+    override func gestureRecognizerShouldBegin(_ g: UIGestureRecognizer) -> Bool {
+      guard g === pan else { return super.gestureRecognizerShouldBegin(g) }
+      let v = pan.velocity(in: window)
+      guard out(v) > 0, abs(v.x) > abs(v.y) * 1.4 else { return false }
+      // code that is wider than the card goes back to its beginning first
+      return !below.contains { x in (x as? UIScrollView).map { s in let rest = s.contentSize.width - s.bounds.width; return rest > 1 && (side == .right ? s.contentOffset.x > 1 : s.contentOffset.x < rest - 1) } ?? false }
+    }
+    @objc private func goes() {
+      let far = out(pan.translation(in: window))
+      switch pan.state {
+      case .began: for g in below.flatMap({ $0.gestureRecognizers ?? [] }) where g !== pan && g.isEnabled { g.isEnabled = false; g.isEnabled = true }; moves(far)
+      case .changed: moves(far)
+      case .ended: ends(far, out(pan.velocity(in: window)))
+      default: ends(0, 0)
+      }
+    }
+  }
+}
+#endif
 
 /// a picture as large as the card, or the letters on their colour
 private struct Art: View {
@@ -306,7 +378,7 @@ private struct WatchCard: View {
       WriteBack(desk: desk, w: w, s: s, name: name)
     }
     .background(T.float).clipShape(.rect(cornerRadius: 34, style: .continuous)).overlay(RoundedRectangle(cornerRadius: 34, style: .continuous).strokeBorder(T.ink(0.16), lineWidth: 1)).shadow(color: .black.opacity(isBar ? 0.18 : 0.45), radius: isBar ? 14 : 36, y: isBar ? 4 : 16)
-    .gesture(DragGesture(minimumDistance: 24).onEnded { d in if w.out(d) > 90, abs(d.translation.height) < 80 { w.stand = .away } })
+    .drawnAway(w) { w.stand = .away }
     .background { if desk.held == nil { Button("") { w.stand = .small }.keyboardShortcut(.cancelAction).opacity(0).accessibilityHidden(true) } }
     .accessibilityElement(children: .contain).accessibilityLabel(L("กำลังดู \(name)", "Looking at \(name)"))
   }
@@ -326,7 +398,7 @@ private struct WatchCard: View {
   }
   private func tile(_ p: Spot) -> some View {
     let on = p.id == s.id
-    return Button { desk.corner.look(p.session) } label: {
+    return Button { desk.read(p.session) } label: {
       VStack(alignment: .leading, spacing: 3) {
         Txt(p.what, .small.weight(.semibold), on ? T.onText : T.text).lineLimit(1)
         HStack(spacing: 5) { Circle().fill(Mood(p.session).ink).frame(width: 8, height: 8); Image(systemName: p.symbol).font(.system(size: 11)).foregroundStyle(on ? T.onText.opacity(0.7) : T.text2); Txt(p.at, .small, on ? T.onText.opacity(0.7) : T.text2).lineLimit(1) }
@@ -412,9 +484,10 @@ private struct WriteBack: View {
     @Bindable var w = w
     let size = Role.chat.size, line = ComposerField.line(size), isEmpty = w.draft.allSatisfy(\.isWhitespace), tall: CGFloat = 44
     let hint = w.asks == nil ? L("ถึง \(name)", "Message \(name)") : w.asks?.options.contains { $0.text == true } == true ? L("ตอบด้วยคำของคุณเอง", "Answer in your own words") : L("แตะเลือกคำตอบด้านบน", "Choose an answer above")
-    var keys: ComposerKeys { var k = ComposerKeys { w.send(desk.reach) }; k.escape = { w.focus.drop(); w.stand = .small; return true }; return k }
+    var keys: ComposerKeys { var k = ComposerKeys { w.send(desk.reach) }; k.escape = { w.focus.drop(); w.stand = .small; return true }; Slash.into(&k, desk, [s.account], w.slash, $w.draft); return k }
     VStack(alignment: .leading, spacing: 8) {
       if let p = w.problem { HStack(alignment: .firstTextBaseline, spacing: 7) { Image(systemName: "exclamationmark.circle.fill").font(.system(size: 13)).foregroundStyle(T.danger); Txt(p, .small, T.danger).fixedSize(horizontal: false, vertical: true) }.padding(.horizontal, 6) }
+      SlashList(desk: desk, accounts: [s.account], slash: w.slash, focus: w.focus, words: $w.draft)
       HStack(alignment: .bottom, spacing: 8) {
         if OneApp.shared.canOpen {
           let words = L("เปิดแชทใน Oracle One", "Open its chat in Oracle One")
