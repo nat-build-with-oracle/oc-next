@@ -167,7 +167,7 @@ enum Level: String, CaseIterable {
   }
   /// a click on somebody: they come to the corner. Once more on the same one: small again
   func look(_ s: Session) { if corner.session?.id == s.id, corner.stand == .open { corner.stand = .small } else { corner.look(s) } }
-  func hold(_ s: Session, at p: CGPoint) { held = Held(session: s, at: p, finger: nil) }
+  func hold(_ s: Session, at p: CGPoint, size: CGFloat, under: CGFloat = 0) { held = Held(session: s, at: p, size: size, under: under) }
   func drag(_ p: CGPoint) {
     guard let h = held, !h.stays else { return }
     // a finger trembles: it goes somewhere only when it has gone some way
@@ -180,7 +180,7 @@ enum Level: String, CaseIterable {
   func hover(_ id: String?) { if held?.over != id { held?.over = id } }
   func glance(_ s: Session) async {
     guard let r = try? await reach.transcript(s.id, etag: nil) else { return }
-    glances[s.id] = Watch.gist(Transcript.messages(r.messages), s)
+    glances[s.id] = Watch.gist(await Watch.messages(r.messages), s)
   }
   func isPinned(_ s: Session) -> Bool { files.state.pinned.contains(s.spot) }
   func pin(_ s: Session, _ on: Bool) { let k = s.spot; files.update { st in st.pinned.removeAll { $0 == k }; if on { st.pinned.append(k) } } }

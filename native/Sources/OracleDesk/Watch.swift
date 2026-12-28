@@ -14,7 +14,11 @@ import SwiftUI
   /// the first look at it is over
   private(set) var isRead = false
   private(set) var trouble: String?
-  /// answers that came while the card was not open, and the newest of them for a moment
+  /// where the card is scrolled to, and how many of its messages are there by now: further up more of them come
+  let scroller = ChatScroller()
+  private(set) var shown = Watch.some
+  private static let some = 24
+  /// what came while the card was not open, and the newest of it for a moment
   private(set) var news = 0
   private(set) var word: String?
   /// what was read last, and of whom: it is asked for again only when it has changed
@@ -23,8 +27,9 @@ import SwiftUI
   private static func seat(_ s: Session) -> String { "\(s.place) \(s.pane)" }
 
   func look(_ s: Session) {
-    if session.map(Self.seat) != Self.seat(s) { (talk, asks, isRead, trouble, mark) = ([], nil, false, nil, ("", nil)) }
+    if session.map(Self.seat) != Self.seat(s) { (talk, asks, isRead, trouble, mark, shown) = ([], nil, false, nil, ("", nil), Self.some) }
     session = s
+    if stand != .open || talk.isEmpty { scroller.waitsAbove(false); scroller.jump(animated: false) }
     stand = .open
   }
   func close() { (session, talk, asks, isRead, trouble, news, word, mark) = (nil, [], nil, false, nil, 0, nil, ("", nil)) }
@@ -35,9 +40,10 @@ import SwiftUI
   func follow(_ reach: any Reaching, isSeen: @escaping () -> Bool) async {
     while !Task.isCancelled {
       if let s = session, isSeen() {
-        if mark.of != s.id { mark = (s.id, nil) }
         do {
-          if let r = try await reach.transcript(s.id, etag: mark.etag), session?.id == s.id { mark.etag = r.etag; hears(Transcript.messages(r.messages)) }
+          try await read(s, reach)
+          // hours of work and hardly a word in them: once further up by itself, so that there is something to read
+          if lines.count < 8, lines.prefix(2).contains(where: Self.isCut), !isRead, reach.readsMore(s.id) { try await read(s, reach) }
           let asks = Mood(s) == .needs ? try? await reach.menu(s.id) : nil
           if session?.id == s.id { (self.asks, isRead, trouble) = (asks, true, nil) }
         } catch { if Task.isCancelled { return }; if session?.id == s.id { (isRead, trouble) = (true, (error as? PurrError)?.message ?? error.localizedDescription) } }
@@ -46,10 +52,36 @@ import SwiftUI
       try? await Task.sleep(for: .seconds(pause))
     }
   }
-  private func hears(_ all: [Message]) {
-    let last = all.last { $0.author == .oracle && !$0.text.isEmpty }
-    if isRead, stand != .open, let last, last.text != talk.last(where: { $0.author == .oracle && !$0.text.isEmpty })?.text { news += 1; word = Transcript.oneLine(Transcript.plain(last.text), 90) }
+  private func read(_ s: Session, _ reach: any Reaching) async throws {
+    if mark.of != s.id { mark = (s.id, nil) }
+    guard let r = try await reach.transcript(s.id, etag: mark.etag), session?.id == s.id else { return }
+    let all = await Self.messages(r.messages)
+    guard session?.id == s.id else { return }
+    mark.etag = r.etag
+    if isRead, stand != .open, let now = Self.last(all), now != Self.last(talk) { news += 1; word = Transcript.oneLine(Transcript.plain(now), 90) }
     talk = all
+  }
+  /// (hours of work are thousands of lines: they are put together beside the window, not in it)
+  static func messages(_ wire: [WireMessage]) async -> [Message] { await Task.detached { Transcript.messages(wire) }.value }
+
+  /// What an oracle said in one turn: its answer, and until there is one the words it wrote between its steps
+  static func words(_ m: Message) -> String { m.text.isEmpty ? m.steps.filter { $0.kind == .say }.compactMap(\.text).joined(separator: "\n\n") : m.text }
+  private static func last(_ all: [Message]) -> String? {
+    guard let m = all.last(where: { $0.author == .oracle && !words($0).isEmpty }) else { return nil }
+    return m.text.isEmpty ? m.steps.last { $0.kind == .say && $0.text?.isEmpty == false }?.text : m.text
+  }
+
+  /// what can be read of it, without what it only did
+  var lines: [Message] { talk.filter { $0.author == .note ? Self.isCut($0) : !Self.words($0).isEmpty || !$0.files.isEmpty || $0.failure != nil } }
+  /// the end of a long transcript was read, not all of it
+  static func isCut(_ m: Message) -> Bool { m.author == .note && (m.text == "cut" || m.text == "gap") }
+  var hasOlder: Bool { let l = lines; return l.count > shown || l.prefix(2).contains(where: Self.isCut) }
+  /// somebody scrolled up to the first message that is there: first those that are read already, then further up in the transcript
+  func older(_ reach: any Reaching) {
+    if lines.count > shown { shown += Self.some; return }
+    guard let s = session, reach.readsMore(s.id) else { scroller.waitsAbove(false); return }
+    shown += Self.some
+    Task { try? await read(s, reach); try? await Task.sleep(for: .seconds(0.3)); scroller.waitsAbove(false) }
   }
   func hush() { word = nil }
   /// what it does at this moment: the last thing it began
@@ -59,9 +91,8 @@ import SwiftUI
   }
   /// all of it in a line or two: what it does, else what it said last, else what it was asked
   static func gist(_ all: [Message], _ s: Session) -> String {
-    if Mood(s) == .works, all.last?.steps.isEmpty == false { return Transcript.oneLine(doing(all), 150) }
-    func last(_ who: (Message) -> Bool) -> String? { all.last { who($0) && !$0.text.isEmpty }.map { Transcript.oneLine(Transcript.plain($0.text), 150) } }
-    return last { $0.author == .oracle } ?? last { $0.author != .oracle && $0.author != .note } ?? L("ยังไม่มีข้อความ", "Nothing was said yet")
+    if Mood(s) == .works, let m = all.last, words(m).isEmpty, !m.steps.isEmpty { return Transcript.oneLine(doing(all), 150) }
+    return (last(all) ?? all.last { $0.author != .oracle && $0.author != .note && !$0.text.isEmpty }?.text).map { Transcript.oneLine(Transcript.plain($0), 150) } ?? L("ยังไม่มีข้อความ", "Nothing was said yet")
   }
   /// so much of the page's end lies under it: the page scrolls that much further, and nothing stays out of reach
   var covers: CGFloat { session == nil ? 0 : stand == .open ? Hand.card.height : stand == .small ? Hand.bubble + 56 : 0 }
@@ -190,27 +221,29 @@ private struct WatchCard: View {
 /// its last words, and what it does at this moment
 private struct WatchTalk: View {
   let desk: Desk, w: Watch, s: Session
-  /// more than that is for Oracle One
-  private static let most = 16
   var body: some View {
-    let mood = Mood(s), all = w.talk.filter { $0.author != .note && (!$0.text.isEmpty || !$0.files.isEmpty || $0.failure != nil) }.suffix(Self.most)
-    ScrollView {
+    let mood = Mood(s), lines = w.lines, all = lines.suffix(w.shown), older = w.hasOlder
+    ChatScroll(w.scroller, hasOlder: older, short: .top, loadOlder: { w.older(desk.reach) }) {
       VStack(alignment: .leading, spacing: 14) {
         if !w.isRead { wait(L("กำลังอ่าน", "Reading")) }
         else if let t = w.trouble, all.isEmpty { Txt(t, .body, T.danger).fixedSize(horizontal: false, vertical: true) }
         else if all.isEmpty { Txt(L("ยังไม่มีข้อความ", "Nothing was said yet"), .body, T.text2) }
-        ForEach(all) { m in row(m) }
+        else if older { wait(L("กำลังเปิดข้อความเก่า", "Loading what came before")) }
+        else { Txt(L("จุดเริ่มต้นของแชท", "The start of this chat"), .small, T.text3).frame(maxWidth: .infinity) }
+        ForEach(all) { m in row(m).message(m.id) }
         if let q = w.asks { question(q) }
         else if mood == .needs { note("exclamationmark.circle.fill", L("รอคำตอบจากคุณ", "Waits for your answer"), T.needsText) }
         else if mood == .works, w.isRead { wait(Watch.doing(w.talk)) }
-      }.padding(.horizontal, 20).padding(.vertical, 14).frame(maxWidth: .infinity, alignment: .leading).thinScrollers()
-    }.defaultScrollAnchor(.bottom).defaultScrollAnchor(.top, for: .alignment).id(s.id).frame(maxHeight: .infinity)
+      }.scrollTargetLayout().padding(.horizontal, 20).padding(.vertical, 14).frame(maxWidth: .infinity, alignment: .leading)
+    }.id(s.id).frame(maxHeight: .infinity)
   }
   private func wait(_ words: String) -> some View { HStack(spacing: 10) { SpinArc(T.works, width: 2, part: 0.7).frame(width: 14, height: 14); Txt(words, .body, T.worksText).lineLimit(2).truncationMode(.middle) } }
   private func note(_ symbol: String, _ words: String, _ ink: Color) -> some View { HStack(spacing: 9) { Image(systemName: symbol).font(.system(size: 15)).foregroundStyle(ink); Txt(words, .body.weight(.semibold), ink) } }
   @ViewBuilder private func row(_ m: Message) -> some View {
     if m.author == .oracle {
-      if let f = m.failure { Txt(f.detail, .body, T.danger).fixedSize(horizontal: false, vertical: true) } else { MarkdownView(m.text, style: T.markdown).frame(maxWidth: .infinity, alignment: .leading) }
+      if let f = m.failure { Txt(f.detail, .body, T.danger).fixedSize(horizontal: false, vertical: true) } else { MarkdownView(Watch.words(m), style: T.markdown).frame(maxWidth: .infinity, alignment: .leading) }
+    } else if m.author == .note {
+      Button { w.scroller.waitsAbove(true); w.older(desk.reach) } label: { Txt("\(Say.note(m)) · \(L("โหลดเพิ่ม", "Load more"))", .small, T.text2).lineLimit(1).frame(maxWidth: .infinity, minHeight: 30).contentShape(Rectangle()) }.buttonStyle(.plain).hand()
     } else {
       let c = RGB(desk.face(s).color)
       VStack(alignment: .trailing, spacing: 5) {

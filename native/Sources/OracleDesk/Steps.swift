@@ -16,12 +16,12 @@ extension Desk {
       if let s = machines.flatMap(\.sessions).first(where: { names[$0.id]?.lowercased() == who.lowercased() }) { let all = spots(of: s); corner.look(p.count > 1 && all.indices.contains(n - 1) ? all[n - 1].session : s) } else { print("STAGE nobody called \(who)") }
       for _ in 0..<80 where !corner.isRead { try? await Task.sleep(for: .milliseconds(100)) }
     case "stand": if let w = Watch.Stand(rawValue: v) { corner.stand = w } else { print("STAGE no stand \(v)") }
-    case "hold": if let s = machines.flatMap(\.sessions).first(where: { names[$0.id]?.lowercased() == v.lowercased() }) { hold(s, at: CGPoint(x: 380, y: 400)); lift() } else { print("STAGE nobody called \(v)") }
+    case "hold": if let s = machines.flatMap(\.sessions).first(where: { names[$0.id]?.lowercased() == v.lowercased() }) { hold(s, at: CGPoint(x: 380, y: 400), size: 64); lift() } else { print("STAGE nobody called \(v)") }
     case "over": if let h = held { let all = spots(of: h.session), n = Int(v) ?? 1; if all.indices.contains(n - 1) { hover("spot:" + all[n - 1].id) } }
     case "take": if let h = held, let id = h.over, let p = spots(of: h.session).first(where: { "spot:" + $0.id == id }) { letGo(); corner.look(p.session) }
     case "talk":
       let w = corner, last = w.talk.last { !$0.text.isEmpty }
-      print("WATCH " + (w.session.map { "\(names[$0.id] ?? "?")@\(at($0)) \(w.stand) \(w.talk.count) messages, last: \(Transcript.oneLine(last?.text ?? "-", 70))" } ?? "nobody") + (w.asks.map { " ASKS \($0.options.map(\.label).joined(separator: " / "))" } ?? "") + (held.map { " HELD \(names[$0.session.id] ?? "?")" } ?? ""))
+      print("WATCH " + (w.session.map { "\(names[$0.id] ?? "?")@\(at($0)) \(w.stand) \(w.talk.count) messages, last: \(Transcript.oneLine(last?.text ?? "-", 70))" } ?? "nobody") + " SCROLL \(w.scroller.numbers) shown \(min(w.shown, w.lines.count)) of \(w.lines.count)\(w.hasOlder ? " and more" : "")" + (w.asks.map { " ASKS \($0.options.map(\.label).joined(separator: " / "))" } ?? "") + (held.map { " HELD \(names[$0.session.id] ?? "?")" } ?? ""))
     case "level": if let l = Level(rawValue: v) { show(l) } else { print("STAGE no level \(v)") }
     case "unfold": if let m { if !isOpen(m) { turn(m.id) }; if let c, !isOpen(c) { turn(c.id) } } else { print("STAGE no computer \(v)") }
     case "new": start(m, c)

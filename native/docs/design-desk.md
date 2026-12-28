@@ -25,7 +25,9 @@ button leads back.
 **A click on anybody** (at work, a pin, a box) brings them to the right corner as a card: their picture, what they do, and their last words. The page stays as it is
 beside it, and a click on somebody else changes the card.
 
-- It is there **to read**. New words come by themselves; a question that waits for the person stands there whole. *Message in Oracle One* goes on to where one writes.
+- It is there **to read**, like a chat: it stands at the newest word and scrolls up to the first, and what lies further up in a long transcript is fetched on the way. Until an
+  answer is there, the words the oracle writes between its steps stand in its place. A question that waits for the person stands there whole. *Message in Oracle One* goes
+  on to where one writes.
 - An oracle that runs in several places has a tile for each computer and worktree: a click reads there.
 - `−` makes it a face in the corner, with a ring while it works. What it says meanwhile stands beside it for seven seconds, and a blue number stays. A swipe to
   the right leaves half a face at the edge. A click brings the card back, `×` ends it. A second click on the same person makes it small, too.
@@ -34,10 +36,10 @@ beside it, and a click on somebody else changes the card.
 It is read every two seconds while it works, every four while it rests, every eight while only the face is there, and not at all when nobody sees the window
 (`Watch.swift`).
 
-**Hold anybody** (a finger or the mouse button, or a right click) and their places come out around their face like the skills of a game: one round button for each computer
-and worktree, always in the same order, with a ring in the colour of what goes on there. Go to one with the finger still down and let go, or let go first and
-click one. Over a place one reads what it said last. Above the face stand *Pin*, *Look here* and *Open chat* (`Moons.swift`). With VoiceOver they are all
-actions of the session itself.
+**Hold anybody** (a finger or the mouse button, or a right click) and their places come out beside their face like the skills of a game, right where the face stands: one button
+for each computer and worktree, always in the same order, with a ring in the colour of what goes on there. The page stays to be seen; nothing takes its place. At an
+edge they come out to the side that has room, in the middle to both sides when there are more than four. Up is *Pin*, down is *Open chat*. Go to one with the finger still
+down and let go, or let go first and click one. Over a place one reads what it said last (`Moons.swift`). With VoiceOver they are all actions of the session itself.
 
 ## A new session
 

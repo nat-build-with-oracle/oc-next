@@ -15,7 +15,7 @@ enum T {
   /// the card in the corner
   static let float = Color(light: "#FFFFFF", dark: "#1B1B1D")
   /// over the page while somebody is held, and the moons on it
-  static let dim = Color(light: "#FFFFFF", dark: "#050508", lightAlpha: 0.4, darkAlpha: 0.42)
+  static let dim = Color(light: "#FFFFFF", dark: "#050508", lightAlpha: 0.35, darkAlpha: 0.28)
   static let moonTop = Color(light: "#FFFFFF", dark: "#3E3E42"), moonLow = Color(light: "#E9E8E4", dark: "#17171A")
   /// floats over the page
   static let bar = Color(light: "#FFFFFF", dark: "#2B2B2B")

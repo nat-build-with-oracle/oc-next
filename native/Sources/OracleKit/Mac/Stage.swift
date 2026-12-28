@@ -85,7 +85,8 @@ import SwiftUI
   }
   /// like two fingers on the trackpad: many small steps
   private static func wheel(_ w: NSWindow, _ x: Double, _ y: Double, _ dy: Double) async {
-    guard let root = w.contentView, let v = root.hitTest(NSPoint(x: x, y: root.isFlipped ? y : root.frame.height - y)) else { return }
+    // (a place for hitTest is told as the view above sees it, and the window counts from below)
+    guard let root = w.contentView, let v = root.hitTest(NSPoint(x: x, y: root.frame.height - y)) else { return }
     let target = (v as? NSScrollView) ?? v.enclosingScrollView ?? v
     var left = dy
     while abs(left) > 0.5 {
