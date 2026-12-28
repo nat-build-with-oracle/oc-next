@@ -69,6 +69,7 @@ say shot "$(code ask "/one/shot?id=$(s 4)&at=100-20" "")"
 ask "/one/talk?id=$(s 7)" > "$out/steps"; at="$(jq -r '[.messages[].blocks[] | select(.images) | .images[0].src][0]' "$out/steps" | sed 's/.*\///; s/\..*//')"
 ask "/one/shot?id=$(s 7)&at=$at" | /usr/bin/file - > "$out/seen"; ask "/one/disk?id=$(s 7)&path=%2Fhome%2Fkim%2Fposters%2Ftwo.png" | /usr/bin/file - > "$out/made"
 say disk1 "$(code ask "/one/disk?id=$(s 7)&path=%2Fhome%2Fkim%2Fposters%2Fgone.png" "")"; say disk2 "$(code ask "/one/disk?id=$(s 7)&path=%2Fetc%2Fpasswd" "")"
+say disk3 "$(code ask "/one/disk?id=$(s 7)&path=%2Fhome%2Fkim%2Fposters%2Fprivate.png" "")"; say disk4 "$(code ask "/one/disk?id=$(s 4)&path=%2Fhome%2Fkim%2Fposters%2Ftwo.png" "")"
 # a new session: only in a folder that was told, in a herdr session that runs there; and only a terminal that was opened here is answered or closed
 at='"account":"kim@attic.example","session":"river"'; dir=/home/kim/Code/github.com/demo-co
 ask "/one/folders?account=kim%40attic.example" > "$out/folders"; say who "$(code ask "/one/folders?account=root%40attic.example" "")"
@@ -105,6 +106,7 @@ check "only what came in here can be taken along, no path" codes '^path 504'
 check "it can be looked at where it stands in the transcript, every byte" shot '^same$'
 check "a picture an oracle looked at comes, too" seen 'PNG image data, 960 x 600' && check "and one that it made" made 'PNG image data, 960 x 600'
 check "but no file that is none" codes '^disk1 404' && check "whatever it is" codes '^disk2 404'
+check "nor a picture that the chat does not name" codes '^disk3 404' && check "or that another chat does" codes '^disk4 404'
 check "and nothing else can be read that way" codes '^shot 404'
 check "a name for a work comes, and one goes" titles '^\{"harbour-works":"The harbour","quay":""\}$'
 check "a pin comes, and another one goes, without touching the rest" pins '^\["b"\]$'
@@ -153,8 +155,8 @@ if [ ${#devices[@]} -gt 0 ]; then
   check "the list has every chat, and what it said last" talk1 "ROW s:$(s 1) .*last=(All 48|Done)"
   check "a message goes through the Mac into that chat, and its answer comes back" talk1 'oracle sent .*I am at this computer, in home'
   check "the same oracle in the other place heard nothing of it" talk1 'oracle sent .*Up 4 cm in one hour'
-  check "a terminal's question becomes a card, and a choice answers it" ask1 'done as you chose'
-  check "one that counts down takes its answer, too" clock1 'done as you chose'
+  check "a terminal's question becomes a card, and a choice answers it" ask1 'done as you chose[.] [(]Everything[)]'
+  check "one that counts down takes its answer, too" clock1 'done as you chose[.] [(]Yes[)]'
   check "a question with several answers becomes boxes, and they answer it" boxes1 'packed: Umbrella, Map, a good book\.'
   check "a picture goes from the device through the Mac into that chat" look1 'I see 1 picture\. I am at this computer'
   check "the next time the device has it out of the transcript" look2 'PICTURE image 300 x [0-9]+ from=the transcript'

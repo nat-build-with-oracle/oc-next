@@ -33,7 +33,7 @@ public struct PurrError: Error, Equatable, Sendable, LocalizedError {
 }
 
 extension PurrAPI {
-  /// a question with boxes: only a terminal that is read here has one (Reach)
+  /// a question with boxes: made-up data has none
   public func choose(_ session: String, several: [Int], text: String?) async throws { throw PurrError(status: 501, message: "not here") }
   /// a pane takes only words: the files are named by where they lie
   public func type(_ text: String, files: [String], into session: String) async throws {
@@ -228,8 +228,9 @@ public final class HTTPPurr: PurrAPI, @unchecked Sendable {
   public func type(_ text: String, into s: String) async throws { try await post("/api/sessions/\(esc(s))/send", Typed(text: text)) }
   private struct Verdict: Encodable { var allow: Bool; var always: Bool?; var reason: String? }
   public func approve(_ id: String, allow: Bool, always: Bool, reason: String?) async throws { try await post("/api/approvals/\(esc(id))", Verdict(allow: allow, always: always ? true : nil, reason: reason), wait: 15) }
-  private struct Choice: Encodable { var choose: Int?; var text: String?; var cancel: Bool? }
+  private struct Choice: Encodable { var choose: Int?; var several: [Int]?; var text: String?; var cancel: Bool? }
   public func choose(_ s: String, option: Int?, text: String?, cancel: Bool) async throws { try await post("/api/sessions/\(esc(s))/ask", Choice(choose: option, text: text, cancel: cancel ? true : nil), wait: 15) }
+  public func choose(_ s: String, several: [Int], text: String?) async throws { try await post("/api/sessions/\(esc(s))/ask", Choice(several: several, text: text), wait: 20) }
   private struct Title: Encodable { var title: String }
   public func rename(_ s: String, to title: String) async throws { try await post("/api/sessions/\(esc(s))/rename", Title(title: title)) }
   private struct Summon: Encodable { var show = false }

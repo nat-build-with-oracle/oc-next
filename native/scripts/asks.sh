@@ -2,7 +2,7 @@
 # Proves that Oracle One understands the Claude Code installed here: its questions, and pictures on their way to it. The real one, in herdr tabs
 # of its own, with a small stand-in for the model behind it (scripts/real/asks.py): no account, nothing leaves this computer. Worth a run after
 # every update of Claude Code or herdr. In a herdr pane, after `swift build --scratch-path .build-one --product OracleOne`:   scripts/asks.sh
-# Four parts at the same time, less than a minute; or one of them: scripts/asks.sh one|two|clock|pictures (the checks of the others fail then).
+# Six parts at the same time, about a minute; or one of them: scripts/asks.sh one|two|odd|clock|no|pictures (the checks of the others fail then).
 set -uo pipefail
 cd "$(dirname "$0")/.."
 [ "${HERDR_ENV:-}" = 1 ] || { echo "this needs herdr: run it in one of its panes" >&2; exit 2; }
@@ -55,6 +55,17 @@ clock() {
   s="$(start clock bypassPermissions)" || return
   app clock "$(say ASK-CLOCK);wait=3;dump;choose=Yes;wait=6;dump"
 }
+# the same, and a no: the cursor has to go there first, and a Return right behind an arrow is not heard while it counts
+no() {
+  s="$(start no bypassPermissions)" || return
+  app no "$(say ASK-CLOCK);choose=No;wait=4;list;dump"
+  echo "$s" > "$out/no.id"
+}
+# descriptions that begin with a number, or with the words of the keys: what is chosen is what is sent
+odd() {
+  s="$(start odd)" || return
+  app odd "$(say ASK-NUMBERS);dump;choose=2. long;wait=4;$(say ASK-NUMBOX);dump;boxes=2. many,Neither;wait=4;dump"
+}
 # a photo, a screenshot so heavy that a Return right after it is lost, and one more while the answer to another message is on its way
 pictures() {
   s="$(start pictures)" || return
@@ -74,7 +85,7 @@ P
   # what the app kept of them
   mv "$HOME"/.cache/oc-next/sent/*-asks-* "$out/" 2> /dev/null
 }
-runs=""; for part in ${*:-one two clock pictures}; do $part & runs="$runs $!"; done; wait $runs
+runs=""; for part in ${*:-one two odd clock no pictures}; do $part & runs="$runs $!"; done; wait $runs
 
 check() { if grep -Eq -- "$3" "$2" 2> /dev/null; then echo "ok    $1"; else echo "FAIL  $1"; n=$((n + 1)); fi; }
 echo "$(claude --version 2> /dev/null), $(herdr --version 2> /dev/null | head -1)"
@@ -87,6 +98,9 @@ check "boxes, and then a second question" "$out/heard" 'fruits do you like\?"="M
 [ -f "$home/asked-first.txt" ] && echo made > "$out/made"
 check "a command runs after a yes" "$out/made" made
 check "a question that counts down takes its answer" "$out/heard" 'HEARD === counted'
+check "and its no: nothing ran, and it does not ask any more" "$out/no" "ROW $(cat "$out/no.id" 2> /dev/null || echo none) .*asks=0"
+check "a description that looks like a choice is none: the one that was chosen is sent" "$out/heard" 'want to confirm\?"="2\. long"'
+check "also with boxes" "$out/heard" 'long one"="2\. many, Neither"'
 check "a picture arrives as a picture, with its words" "$out/heard" '^SAW 1 image/jpeg .*Look at this'
 check "heavy ones, too: a Return that came too early is pressed again" "$out/heard" '^SAW 2 .*Heavy ones'
 check "and one that is sent while it works waits in line" "$out/heard" '^SAW 1 image/jpeg .*Meanwhile'

@@ -11,12 +11,15 @@ go list "open=$(s 1);wait=2.5"
 go send "open=$(s 4);wait=2;type=Is the camera on?;key=return;wait=.6;until=answered;wait=1;dump;open=$(s 5);wait=1;dump"
 go news "open=$(s 4);wait=2;type=Is the camera on?;key=return;wait=.3;open=$(s 5);wait=4;list"
 go ask "open=$(s 6);until=ask;wait=1;dump;key=2;wait=5;dump"
+go no "open=$(s 4);wait=1.5;type=Pack the old records;key=return;until=ask;wait=.6;choose=No;until=here=done as you chose;dump"
 go boxes "open=$(s 1);wait=2;type=Ask me several things;key=return;until=ask;wait=.6;tree=$out/boxes1.tree;list;type=And a torch;key=return;wait=1;note=queued;list;key=1;key=3;wait=.3;key=return;until=here=packed;until=here=I am at;wait=.5;dump"
 go own "open=$(s 4);wait=2;type=Ask me several things;key=return;until=ask;wait=.6;boxes=Boots+a good book;until=here=packed;dump"
 go look "open=$(s 4);wait=1.5;file=$out/look.png;wait=.8;type=Is this high?;key=return;until=here=I see 1;wait=.5;dump;pictures"
 echo '<html>not here</html>' > "$out/fake.jpg"; echo 'at,kwh' > "$out/data.csv"
 go files "open=$(s 4);wait=1.5;file=$out/fake.jpg;file=$out/data.csv;file=$out/look.png;wait=.8;type=All three;key=return;until=here=I see 1;wait=.5;dump"
 go steps "open=$(s 7);wait=1.5;steps;wait=.4;tree=$out/steps1.tree;press=Read sketch.png;wait=1.2;tree=$out/steps2.tree;press=Ran render --draft 2;wait=1.2;tree=$out/steps3.tree;press=Ran render --draft 9;wait=1.2"
+# screens of a real Claude Code 2.1.358 (scripts/real/screens; the narrow ones are 58 columns wide), each as it is read
+"$exe" --lang en --limit 20 --do "$(for f in scripts/real/screens/*.txt; do printf 'note=%s;menu=%s;' "$(basename "$f" .txt)" "$PWD/$f"; done)wait=.1" 2> /dev/null | awk '/^NOTE /{n = $2} /^MENU /{print n ": " $0}' > "$out/screens" &
 go look2 "open=$(s 1);wait=1.5;file=$out/look.png;wait=.8;key=cmd+j;key=cmd+j;key=cmd+j;wait=.3;type=Look;key=return;wait=4.5;open=$(s 3);wait=1.5;dump;pictures;retry;wait=4;note=once more;dump"
 go find "wait=2;search=river attic;wait=1"
 go keys "open=$(s 1);wait=2;key=cmd+k;wait=.4;type=river attic;wait=.4;key=return;wait=1;note=found;nav;key=cmd+shift+i;wait=1.5;note=screen;nav;key=esc;wait=.4;note=back;nav"
@@ -67,7 +70,7 @@ check "a message is typed into that chat and answered there" send 'I am at kim@a
 check "the same oracle in the other place heard nothing of it" other 'sends a picture every 5 minutes' 'Is the camera on'
 check "an answer that came meanwhile is news" news "ROW $(s 4) .* unread=true"
 check "a terminal's question becomes a card" ask 'ASK menu:.*What goes up first'
-check "and a key answers it" ask 'done as you chose'
+check "and a key answers it, with the choice of that number" ask.tree 'done as you chose[.] [(]Everything[)]' && check "a no to a question that counts down is a no" no 'done as you chose[.] [(]No[)]'
 awk '/^NOTE queued/{on=1} on' "$out/boxes" > "$out/queued"
 check "a question with several answers is noticed, though herdr calls that pane done" boxes "ROW $(s 1) .*needsYou .*asks=1"
 check "its card has boxes, and a button that sends them" boxes1.tree 'asks you to pick one or more'
@@ -80,6 +83,13 @@ check "a step that is closed shows and loads no picture" steps1.tree 'Read sketc
 check "opened, it shows the picture that the oracle looked at" steps2.tree 'Look at sketch.png'
 check "and one that a command made, from the disk of its computer" steps3.tree 'Look at two.png'
 check "one that is not there any more is told by its name" steps.tree 'gone.png cannot be shown'
+check "a choice, what is said about it, and where the cursor stands" screens '^boxes: MENU at 3 sends [?] Which fruits do you like[?] [?] 1\[x\] Apple -- crisp [|] 2\[ \] Mango -- sweet [|] 3\[x\] Durian -- strong [|] 4\[ \] Type something else \(words\)$'
+check "a line that looks like a choice is none" screens '^boxes-odd-words: MENU at 1 sends .* 1\[ \] 1[.] short -- 2[.] a line that looks like a choice [|] 2\[ \] 2[.] long -- esc to cancel, they say [|] 3\[ \] None [|] 4' && check "and none in the question" screens '^one-answer-number-question: MENU at 1 [?] 1[.] or 2[.][?] [?] 1 One -- first [|] 2 Two'
+check "the keys' own words in a question or a choice are words" screens '^one-answer-odd-words: .*Which do you want to confirm[?] [?] 1 1[.] short .* [|] 2 2[.] long -- easy to navigate [|] 3 None [|] 4'
+check "words of one's own are told apart, however many lines they take" screens '^boxes-narrow: MENU at 4 sends .* 4\[x\] words of my own .* so that they break \(words\)$' && check "and the line that sends" screens '^boxes-on-submit: MENU at 5 sends '
+check "the clock is not part of the question" screens '^countdown-narrow: MENU at 1 left 119 .* Do you want to proceed[?] [?] 1 Yes [|] 2 No$' '⚠'
+check "one of several questions, also while it plans" screens '^planning: MENU at 1 sends [?] Which fruits do you like[?] / Fruits · Colour [?] 1' && check "and the list before all of it goes out" screens '^review: MENU at 1 [?] Fruits:  Apple / Colour:  Green [?] 1 Submit answers [|] 2 Cancel$'
+check "what is no such question is none" screens '^answered: MENU none$' && check "neither one without numbers" screens '^trust: MENU none$'
 check "and to a whole session" look2 'I see 1 picture\. I am at ada@garden\.example'
 check "a chat it was not sent from shows it out of the transcript" look2 'PICTURE image 300 x [0-9]+ from=the transcript'
 awk '/^NOTE once more/{on=1} on' "$out/look2" | grep -c 'I see 1 picture' > "$out/look3"

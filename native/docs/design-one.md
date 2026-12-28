@@ -99,7 +99,9 @@ Not there yet: topics, groups and tasks (they belong to one purrbot). New sessio
 
 ## A question on a terminal
 
-A pane that waits for an answer shows a menu; the card in the chat shows the same, and what one picks goes in as keys (`Reading.menu`, `Reach.choose`).
+A pane that waits for an answer shows a menu; the card in the chat shows the same, and what one picks goes in as keys (`Reading.menu`, `Reach.choose`). **Nobody says what they did not choose**: the
+cursor goes to the choice first, the screen is read again, and Return is pressed only when the pane shows that choice under the same question. The menu itself is read by rules that were taken
+off screens of a real Claude Code (`scripts/real/screens`): a description that begins with "2. " or speaks of "esc to cancel" is a description.
 
 | Claude Code shows | The card |
 |---|---|
@@ -125,6 +127,7 @@ Picked, taken with the camera, pasted or dropped, on the Mac, an iPad or an iPho
 | with the message | the Mac carries it to the account of the oracle, once, however many chats there get it (`Reach.place`) |
 | in the terminal | its path stands on a line of its own, and Claude Code takes that as the picture itself: the oracle sees it at once, and asks nobody whether it may read a file. Any other file is named, "(attached: path)" |
 | in the chat | pictures are shown out of the transcript, by where in the file they stand (`shot:`). So those that somebody pasted into the terminal are there, too |
+| in a step | opened, a step shows the pictures that the oracle looked at (out of the transcript: they are there when the file is gone), or else those whose whole path it names, a file it wrote or a command made (`disk:`, as the file is now). Nothing is looked for or loaded while it is closed, and its box is as high before as after |
 
 Claude Code reads a picture before it takes a Return, and one that comes too early is lost. So the script looks into the transcript until the picture is
 there, and presses Return again while it still stands in the field (`Scripts.prompt`). Nothing takes the copies away again.
@@ -156,6 +159,7 @@ loses it after ten seconds.
 | `POST /one/say`, `/choose`, `/allow`, `/esc`, `/wake`, `/sleep` | what a tap or Return does. A choice names the question it is for: another one that stands there by then is not answered |
 | `POST /one/file` | a picture or a file on its way into a message, up to 20 MB. The Mac gives it a name, and only that name can be sent with `say` |
 | `GET /one/shot` | a picture out of a transcript |
+| `GET /one/disk` | a picture from the disk of a chat's computer: only one whose path stands in that chat's own transcript, and only what begins like a PNG, JPEG, GIF or WebP |
 | `POST /one/done` | what was read, pinned or written on the device |
 | `GET /one/folders`, `POST /one/open`, `/settle`, `/trust`, `/discard` | a new session, step by step ([Oracle Desk](design-desk.md)). Only in a folder that `folders` told and in a herdr session that runs there; the last three only for a terminal that was opened this way |
 

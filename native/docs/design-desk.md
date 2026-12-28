@@ -10,8 +10,8 @@ Oracle One, and a button there leads back.
 - **At work**: every oracle that works at this moment, large and once, in a ring that turns, with what it does and where. One that is in several places has them as
   small moons on its ring, in the colours of what goes on there, and those at work have a line each under its name: a click reads there. Everybody is as wide as everybody else.
   Whoever waits for you stands first, in orange. A click on the title puts all of it away.
-- **Behind them, in the same line and in grey**: whoever worked within a day, the last to stop in front, with how long ago. The line goes on to the right until all of them have gone
-  by. The time is that of the last word, not of the file, which also changes when nobody says anything: on the Mac Oracle One leaves it in the shared folder, on an iPad the Mac tells it.
+- **Behind them, in the same line**: whoever worked within a day, the last to stop in front, with how long ago. Their colour goes with the time: nearly all of it is there when one has just
+  stopped, half of that after half an hour, and from an hour on it is grey; in full colour while one looks at them. The line goes on to the right until all of them have gone by. The time is that of the last word, not of the file, which also changes when nobody says anything: on the Mac Oracle One leaves it in the shared folder, on an iPad the Mac tells it.
 - **Pins** stand over the page and stay while it scrolls: the pin is on the card. They are the pins of Oracle One, the same on the Mac
   and on every device. A pin belongs to a place (an oracle in a herdr session), so it outlives a `/clear`.
 - **A computer** is a row: its sign (a laptop, a Mac mini, a PC: the app asks the computer what it is), one tick for each session in the colour of what it
@@ -20,8 +20,8 @@ Oracle One, and a button there leads back.
 - **A session** is a box: the oracle's face, its name, and what it is about. A ring turns around the face of one that works. Only one that waits says so in words.
 - At first every computer shows its teams, and a folded team shows a few faces of those who are in it. A click opens or closes a computer or a team, and the
   switch beside the numbers does it for all: *computers*, *teams*, *sessions* (⌘1 to ⌘3). The app remembers both.
-- **By work** (⌘4, or `desk level works`): one row for each owner of repositories, across all computers, with the computers and the accounts it runs on. A click unfolds it: everybody on it, apart by
-  computer and team ("attic library"), each of which folds with a click. A worktree goes with its repository, and a guest in another work's team with its own work. What has no repository stands last. The `…` at its end gives a work a name of
+- **By work** (⌘4, or `desk level works`): one row for each owner of repositories, across all computers, with the computers and the accounts it runs on. Under it stands whoever is at work there or waits for the person, each with the computer; *Show 16 more*,
+  or a click on the row, unfolds it: everybody on it, apart by computer and team ("attic library"), each of which folds with a click. A worktree goes with its repository, and a guest in another work's team with its own work. What has no repository stands last. The `…` at its end gives a work a name of
   one's own, joins it to another (the same name is the same row) and takes them apart again. The names are kept in `works.json` beside the pins, the same on the Mac and on every device. Only sessions that are open now, in accounts the
   app reaches, are known.
 - Rows do not move under the pointer. One that does not answer stands last, with the reason in plain words.
@@ -42,12 +42,18 @@ a click on somebody else changes it. It stands at the right; a button at its hea
 - A **question** that waits for the person is answered with a click; where several may be chosen they are ticked first, and words of one's own go into the field. The terminal is looked at
   once more before the answer goes out, so that it never answers another question than the one that was read.
 - Pictures, files, the terminal and everything else of a chat are in Oracle One: the arrow beside the field leads there.
-- An oracle that runs in several places has a tile for each computer and worktree: a click reads there.
+- An oracle that runs in several places comes up with **all of them at once**: what was said at each, in the order in which it was said, every message with its time and its place, and at the end what
+  goes on at each of them now. What goes on is seen first, and one picks one afterwards: a tile for each computer and worktree, or the name over a message, leaves that one alone. A place that was pressed
+  by its own name (the lines under an oracle at work, the moons) comes alone at once.
+  - The time of an answer is that of its last words, not of the moment its turn began.
+  - A place that was read only from some point on says so at that point, and one that cannot be read at the moment says that. What two transcripts share (a worktree may begin as a copy) stands there once.
+  - The field says which place hears what one writes: always one.
 - The pin at its head keeps them at the top of the page. `−` makes it a face in the corner, with a ring while it works. What it says meanwhile stands beside it for seven seconds, and
   a blue number stays. It goes with a finger that draws it to the edge, from wherever on it (a row, a button and a text, too, and nothing of them is pressed then), and leaves half a face there. A click brings it back, `×` ends it. A second click on the same person makes it small, too.
 - It belongs to a terminal, not to a conversation: after a `/clear` it goes on with the new one.
 
-It is read every two seconds while it works, every four while it rests, every eight while only the face is there, and not at all when nobody sees the window
+It is read every two seconds while it works, every four while it rests, every eight while only the face is there, and not at all when nobody sees the window.
+The other places are read only while all of them are looked at: one at work every two seconds, the rest every twelve, each by itself, so that a computer that takes long holds up nobody
 (`Watch.swift`).
 
 **Hold somebody who is in several places** (a finger or the mouse button, or a right click): the page blurs, the face comes to the middle, and its places come out around it like moons, one round button
