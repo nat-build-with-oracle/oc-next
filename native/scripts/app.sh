@@ -41,6 +41,8 @@ PLIST
   # a locked key chain (a terminal without a login) gives no certificate: ad hoc then, and macOS asks once more for what it had allowed
   # an address of its own: Oracle Desk asks Oracle One for a chat with it, and that one leads back (Boot.open)
   case "$app" in one|desk) plutil -insert CFBundleURLTypes -json "[{\"CFBundleURLName\":\"com.buildwithoracle.ocnext.$app\",\"CFBundleURLSchemes\":[\"oracle-$app\"]}]" "$to/Info.plist" ;; esac
+  # the command `desk`, for a terminal and for an AI (Tell.swift)
+  if [ "$app" = desk ]; then printf '%s\n' '#!/bin/sh' '# asks the Oracle Desk that is open on this Mac: desk help' 'me="$0"; [ ! -L "$me" ] || me="$(readlink "$me")"' 'exec "$(cd "$(dirname "$me")" && pwd)/../MacOS/OracleDesk" tell "$@"' > "$to/Resources/desk"; chmod +x "$to/Resources/desk"; fi
   codesign --force --sign "${sign:--}" "dist/$name.app" || { echo "signed ad hoc: the key chain gave no certificate" >&2; codesign --force --sign - "dist/$name.app"; }
   echo "dist/$name.app"
 done

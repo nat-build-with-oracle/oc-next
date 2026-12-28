@@ -222,6 +222,8 @@ import Observation
     if guests == 0, let a = awake { ProcessInfo.processInfo.endActivity(a); awake = nil }
   }
   private func snapshot() -> DoorNews {
+    // (another app of this Mac may have pinned somebody meanwhile)
+    store.files.reload()
     let (herd, rest, asks) = reach.told(), ids = Set(herd.all.keys), state = store.files.state
     var n = DoorNews()
     n.bodies = herd.all.values.sorted { $0.id < $1.id }

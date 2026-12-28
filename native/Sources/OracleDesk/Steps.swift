@@ -2,12 +2,13 @@ import OracleCore
 import OracleKit
 
 /// what a check or a picture asks for with `--do`, the same on the Mac and on an iPad:
-///   level=computers|teams|sessions  unfold=NAME (a computer, or COMPUTER/TEAM)  new[=COMPUTER[/TEAM]]  computer=NAME  crew=NAME  oracle=NAME  first=WORDS  go
+///   pin=ORACLE  unpin=ORACLE  level=computers|teams|sessions  unfold=NAME (a computer, or COMPUTER/TEAM)  new[=COMPUTER[/TEAM]]  computer=NAME  crew=NAME  oracle=NAME  first=WORDS  go
 ///   yes, no (to the question about the folder)  leave  desk (prints what there is)
 extension Desk {
   func step(_ name: String, _ v: String) async -> Bool {
     let p = v.split(separator: "/").map(String.init), m = machines.first { $0.id == p.first }, c = p.count > 1 ? m?.crews.first { $0.session == p[1] } : nil
     switch name {
+    case "pin", "unpin": if let s = machines.flatMap(\.sessions).first(where: { names[$0.id]?.lowercased() == v.lowercased() }) { pin(s, name == "pin") } else { print("STAGE nobody called \(v)") }
     case "level": if let l = Level(rawValue: v) { show(l) } else { print("STAGE no level \(v)") }
     case "unfold": if let m { if !isOpen(m) { turn(m.id) }; if let c, !isOpen(c) { turn(c.id) } } else { print("STAGE no computer \(v)") }
     case "new": start(m, c)
@@ -29,7 +30,7 @@ extension Desk {
     case "leave": opener?.leave()
     case "desk":
       let all = machines
-      print("DESK \(all.flatMap(\.sessions).count) sessions on \(all.count) computers, " + Mood.allCases.map { m in "\(m) \(all.flatMap(\.sessions).count(m))" }.joined(separator: " ") + (opener.map { " STEP \($0.step)".prefix(300) } ?? "") + (fresh.map { " FRESH \($0)" } ?? ""))
+      print("DESK \(all.flatMap(\.sessions).count) sessions on \(all.count) computers, " + Mood.allCases.map { m in "\(m) \(all.flatMap(\.sessions).count(m))" }.joined(separator: " ") + (opener.map { " STEP \($0.step)".prefix(300) } ?? "") + (fresh.map { " FRESH \($0)" } ?? "") + (pins.isEmpty ? "" : " PINS " + pins.map { "\(names[$0.id] ?? "?")@\($0.machine.id)" }.joined(separator: " ")))
       for m in all {
         print("  \(m.id)\(m.isHere ? " (here)" : "") \(m.isLost ? "lost: \(m.troubles.first?.why ?? "")" : m.isAsking ? "asking" : "\(m.sessions.count)")\(isOpen(m) ? " open" : "")")
         for c in m.crews { print("    \(c.session) \(c.user) \(c.sessions.count)\(isOpen(c) ? " open" : ""): " + c.sessions.map { "\(names[$0.id] ?? "?")/\(Mood($0))" }.joined(separator: " ")) }

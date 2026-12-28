@@ -29,6 +29,7 @@ struct Root: View {
     ZStack {
       Overview(desk: desk) { VStack(spacing: 0) { bar; if let trouble { Line(t: trouble) } } }.opacity(desk.opener == nil ? 1 : 0).allowsHitTesting(desk.opener == nil).accessibilityHidden(desk.opener != nil)
       if let o = desk.opener { NewSession(desk: desk, o: o).transition(.opacity) }
+      ToldBar(desk: desk)
     }
     .moves(.easeOut(duration: 0.16), desk.opener == nil)
     .background(T.page.ignoresSafeArea())

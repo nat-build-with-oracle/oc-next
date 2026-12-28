@@ -31,6 +31,40 @@ public struct SpinArc: UIViewRepresentable {
   }
 }
 
+/// a ring around somebody at work: bright in front, fading behind, turning. The window server turns it
+public struct Comet: UIViewRepresentable {
+  let color: Color, width: CGFloat, seconds: Double
+  public init(_ color: Color, width: CGFloat = 3, seconds: Double = 1.8) { self.color = color; self.width = width; self.seconds = seconds }
+  public func makeUIView(context: Context) -> Moving { Moving() }
+  public func updateUIView(_ v: Moving, context: Context) {
+    let width = width, seconds = seconds
+    v.set(color: UIColor(color), key: "comet \(width) \(seconds)") { box, color in
+      let all = CALayer(), tail = CAGradientLayer(), ring = CAShapeLayer(), head = CALayer(), r = CGRect(origin: .zero, size: box), c = CGPoint(x: r.midX, y: r.midY), radius = min(box.width, box.height) / 2 - width / 2
+      (all.frame, tail.frame, ring.frame) = (r, r, r)
+      ring.path = CGPath(ellipseIn: CGRect(x: c.x - radius, y: c.y - radius, width: radius * 2, height: radius * 2), transform: nil)
+      ring.fillColor = nil
+      ring.strokeColor = CGColor(gray: 0, alpha: 1)
+      ring.lineWidth = width
+      tail.type = .conic
+      // the same picture as on the Mac, where angles grow the other way: the tail lies over the top, the head at the right
+      (tail.startPoint, tail.endPoint) = (CGPoint(x: 0.5, y: 0.5), CGPoint(x: 1, y: 0.5))
+      let dim = color.copy(alpha: 0.10) ?? color
+      (tail.colors, tail.locations) = ([dim, dim, color], [0, 0.28, 1])
+      tail.mask = ring
+      head.frame = CGRect(x: c.x + radius - width / 2, y: c.y - width / 2, width: width, height: width)
+      head.cornerRadius = width / 2
+      head.backgroundColor = color
+      all.addSublayer(tail)
+      all.addSublayer(head)
+      let a = CABasicAnimation(keyPath: "transform.rotation.z")
+      a.fromValue = 0
+      a.toValue = 2 * Double.pi
+      a.duration = seconds
+      return [(all, a)]
+    }
+  }
+}
+
 /// dots that breathe one after another: three for "typing", one for "at work". rise: they hop instead
 public struct PulseDots: UIViewRepresentable {
   let color: Color, size: CGFloat, count: Int, gap: CGFloat, rise: CGFloat, seconds: Double

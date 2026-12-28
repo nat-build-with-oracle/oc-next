@@ -12,6 +12,8 @@ enum T {
   static let picked = Color(light: "#E7F1FD", dark: "#0F2A45")
   /// the chosen part of a switch
   static let chosen = Color(light: "#FFFFFF", dark: "#3A3A3A")
+  /// floats over the page
+  static let bar = Color(light: "#FFFFFF", dark: "#2B2B2B")
   static let line = Color(light: "#E2E2E2", dark: "#2A2A2A")
   static let text = Color(light: "#0B0B0C", dark: "#F5F5F5")
   static let text2 = Color(light: "#636364", dark: "#AAAAAA")
@@ -99,9 +101,9 @@ struct Chevron: View {
 /// what differs between a mouse and a finger
 @MainActor enum Hand {
   #if os(macOS)
-  static let row: CGFloat = 40, tile: CGFloat = 52, crew: CGFloat = 50, machine: CGFloat = 84, level: CGFloat = 26, tiny: CGFloat = 22, hasKeys = true
+  static let row: CGFloat = 40, tile: CGFloat = 52, crew: CGFloat = 50, machine: CGFloat = 84, level: CGFloat = 26, tiny: CGFloat = 22, pin: CGFloat = 36, face: CGFloat = 74, orbit: CGFloat = 104, hasKeys = true
   #else
-  static let row: CGFloat = 48, tile: CGFloat = 60, crew: CGFloat = 60, machine: CGFloat = 94, level: CGFloat = 34, tiny: CGFloat = 26
+  static let row: CGFloat = 48, tile: CGFloat = 60, crew: CGFloat = 60, machine: CGFloat = 94, level: CGFloat = 34, tiny: CGFloat = 26, pin: CGFloat = 44, face: CGFloat = 88, orbit: CGFloat = 122
   /// the screen's own keyboard never comes up unasked
   static var hasKeys: Bool { ComposerFocus.hasKeys }
   #endif

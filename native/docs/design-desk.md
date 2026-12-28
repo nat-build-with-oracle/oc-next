@@ -6,6 +6,10 @@ they do?* And it opens a new session on whichever computer. Nobody is talked to 
 ## The page
 
 - **One number**: all sessions, on so many computers. Under it how many work, have finished, are free, and wait for you.
+- **At work**: everybody who works at this moment, large, each in a ring that turns, with what they do and where. Whoever waits for you stands first, in orange. A
+  click on the title puts all of it away.
+- **Pins** stand over the page and stay while it scrolls: a right click on a session, or a long press on an iPad. They are the pins of Oracle One, the same on the Mac
+  and on every device. A pin belongs to a place (an oracle in a herdr session), so it outlives a `/clear`.
 - **A computer** is a row: its sign (a laptop, a Mac mini, a PC: the app asks the computer what it is), one tick for each session in the colour of what it
   does, and their number. All accounts of a computer stand together.
 - **A team** is a herdr session there; the account is told when it is not one's own.
@@ -27,6 +31,24 @@ they do?* And it opens a new session on whichever computer. Nobody is talked to 
 | the first task | goes the way of every message (`herdr agent prompt`) |
 
 Claude Code starts with the settings of that account: the app adds no permission of its own.
+
+## An AI works it
+
+While the app is open on the Mac, any program of the same account can work it: the command `desk` (in `Oracle Desk.app/Contents/Resources`; put a link to it into
+your `PATH`), or the same as tools, `claude mcp add desk -- desk mcp`.
+
+| | |
+|---|---|
+| `desk list` | every computer, team and session, as JSON |
+| `desk pin homekeeper@studio`, `desk unpin …` | also `homekeeper`, `homekeeper@studio/home`, or the id of a session. A name that means several is refused, with all of them |
+| `desk show WHO` | its team opens and it is marked |
+| `desk level computers`, `teams`, `sessions` | how far everything is unfolded |
+| `desk new --on studio --oracle solis --first "…"` | the page for a new session, filled in |
+
+Whatever an AI does is told at the foot of the window with its name, and can be taken back there. **It opens nothing**: the person presses *Open*, unless they allow more
+in the settings. It never says that a folder may be trusted, and it closes nobody's session. All of it can be switched off.
+
+The app listens on a socket in `~/.config/oc-next` that only this account can open (`Control.swift`); nothing can be asked for from another computer.
 
 ## On an iPad
 

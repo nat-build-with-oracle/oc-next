@@ -2,16 +2,22 @@ import OracleCore
 import OracleKit
 import SwiftUI
 
+/// with `tell` (the command `desk`) it is the other end of itself, and shows no window
+@main enum Start { @MainActor static func main() { let a = CommandLine.arguments; if a.count > 1, ["tell", "mcp"].contains(a[1]) { exit(Tell.run(Array(a.dropFirst(a[1] == "tell" ? 2 : 1)))) }; OracleDeskApp.main() } }
+
 /// How many computers, how many sessions on each, what they do, and a new one on whichever computer. Nothing is said to an oracle here: that is
 /// what the other apps are for
-@main struct OracleDeskApp: App {
+struct OracleDeskApp: App {
   @NSApplicationDelegateAdaptor(KitDelegate.self) private var delegate
-  private let desk: Desk, reach: Reach
+  private let desk: Desk, reach: Reach, control: Control?
   init() {
     Self.thinScrollers()
     let boot = Boot.begin("desk", places: true, chats: false)
     let reach = boot.reach!, desk = Desk(reach, remembers: !boot.isStage)
     (self.reach, self.desk) = (reach, desk)
+    // (a run for a picture or a check has one only when it is told where)
+    let asked = ProcessInfo.processInfo.environment["OC_NEXT_DESK_SOCK"] != nil
+    control = !asked && (boot.isStage || boot.store.isDemo) ? nil : Control(Control.path) { await desk.answer($0) }
     boot.ownStep = { await desk.step($0, $1) }
   }
   /// scrollers that lie over the content, also with a mouse; said once for this run of the app, nothing is saved
@@ -42,6 +48,7 @@ struct Root: View {
     ZStack {
       Overview(desk: desk) { Color.clear.frame(height: 52).dragsWindow() }.opacity(desk.opener == nil ? 1 : 0).allowsHitTesting(desk.opener == nil).accessibilityHidden(desk.opener != nil)
       if let o = desk.opener { NewSession(desk: desk, o: o).transition(.opacity) }
+      ToldBar(desk: desk)
     }
     .moves(.easeOut(duration: 0.16), desk.opener == nil)
     .background(T.page).background { Seen { reach.every = $0 ? 4 : 60 } }

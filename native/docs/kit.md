@@ -89,7 +89,7 @@ is nearest to what you want.
   is smaller than the Thai line.
 - `FaceView(face, size:, corner:)`, `Picture(file, width:, height:, radius:, crop:)` (click = Quick Look), `Pictures.image(url, max:)`,
   `RunningClock(since:)`, `Countdown(to:)`.
-- `SpinArc(color)`, `PulseDots(color, size:, count:, gap:, rise:)`: marks that move while an oracle works. Use only these for endless
+- `SpinArc(color)`, `Comet(color)` (a ring with a tail), `PulseDots(color, size:, count:, gap:, rise:)`: marks that move while an oracle works. Use only these for endless
   motion: they cost no CPU and stop with Reduce Motion.
 - `Hover(id) { over in … }`: content that depends on the pointer; `hover=ID` in a stage script points at it. `Steady`: `order(rows,
   still: over)` keeps rows in place while the pointer is over the list.

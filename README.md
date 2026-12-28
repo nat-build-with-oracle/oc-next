@@ -23,7 +23,7 @@ and herdr sessions, you see every one of them, and always which one you are talk
 **Oracle Desk** is the fifth, for the Mac and the iPad: how many computers, how many sessions on each and what they do, all on one page, and a new session on
 any of them. A click opens a session in Oracle One. How it works: [native/docs/design-desk.md](native/docs/design-desk.md).
 
-![Oracle Desk: 38 sessions on 4 computers, each computer with its teams, and every session with its oracle's face and what it does](docs/pictures/desk.jpg)
+![Oracle Desk: 38 sessions on 4 computers, three of them pinned, who works at this moment in rings that turn, and each computer with its teams](docs/pictures/desk.jpg)
 
 ## Try it
 
