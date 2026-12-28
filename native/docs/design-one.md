@@ -71,6 +71,9 @@ A row tells what the oracle answered *the person*, and is unread only for that.
 
 ## Names and pictures
 
+**A picture of one's own:** put it into `~/.config/oc-next/avatars` on the Mac, called like the oracle's repository (`solis-oracle.png`; also jpg or webp). It comes before any other and is there
+within seconds, in Oracle One and Oracle Desk, on the Mac and on every device. Taken away, the oracle has its former look again.
+
 What the person called their oracles in Oracle Chat (`~/.config/oracle-chat`, on any of the computers): name, colour, picture. Asked for once an
 hour, kept in `~/.config/oc-next/faces`. Without one: two letters on a colour.
 
