@@ -2,6 +2,7 @@ import XCTest
 
 /// Uses an app the way a hand does, from a line of steps:  scripts/ios.sh tap LOOK DEVICE "tap=needs;see=/tmp/a.png" [ARGUMENTS]
 ///   tap=NAME   hold=NAME   twice=NAME      NAME: a `Mark`, else the words on (or read out for) a control; or @x,y in points
+///   carry=x,y,NAME                         held, and with the finger still down taken x points to the right and y down, and let go there; carry=@x,y,NAME: to that place
 ///   type=WORDS                             into the field that has the cursor
 ///   swipe=up|down|left|right[,NAME]        over the middle of the app, or over one thing
 ///   drag=x1,y1,x2,y2                       with a finger; slow, so that a list or a sheet follows
@@ -107,6 +108,14 @@ final class Taps: XCTestCase {
         screen.withOffset(CGVector(dx: was.maxX - 6, dy: was.maxY - 6)).press(forDuration: 0.3, thenDragTo: screen.withOffset(CGVector(dx: was.midX + q[0] / 2 - 6, dy: was.minY + q[1] - 6)), withVelocity: .slow, thenHoldForDuration: 0.3)
         try await Task.sleep(for: .seconds(1.5))
         say("window \(was) is now \(app.windows.firstMatch.frame)")
+      case "carry":
+        let q = v.split(separator: ",", maxSplits: 2).map(String.init)
+        guard q.count == 3, let x = Double(q[0].replacingOccurrences(of: "@", with: "")), let y = Double(q[1]) else { say("carry=x,y,NAME"); continue }
+        guard let e = find(q[2]) else { say("NOT FOUND \(q[2])"); continue }
+        // (from the middle of its upper half: there the face is)
+        let from = e.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.3))
+        from.press(forDuration: 0.9, thenDragTo: v.hasPrefix("@") ? at(x, y) : from.withOffset(CGVector(dx: x, dy: y)), withVelocity: .default, thenHoldForDuration: 0.8)
+        say("carry \(v)")
       case "back": at(2, app.frame.height / 2).press(forDuration: 0.05, thenDragTo: at(app.frame.width * 0.8, app.frame.height / 2)); say("back")
       case "key": key(v)
       case "turn":

@@ -12,6 +12,11 @@ enum T {
   static let picked = Color(light: "#E7F1FD", dark: "#0F2A45")
   /// the chosen part of a switch
   static let chosen = Color(light: "#FFFFFF", dark: "#3A3A3A")
+  /// the card in the corner
+  static let float = Color(light: "#FFFFFF", dark: "#1B1B1D")
+  /// over the page while somebody is held, and the moons on it
+  static let dim = Color(light: "#FFFFFF", dark: "#050508", lightAlpha: 0.4, darkAlpha: 0.42)
+  static let moonTop = Color(light: "#FFFFFF", dark: "#3E3E42"), moonLow = Color(light: "#E9E8E4", dark: "#17171A")
   /// floats over the page
   static let bar = Color(light: "#FFFFFF", dark: "#2B2B2B")
   static let line = Color(light: "#E2E2E2", dark: "#2A2A2A")
@@ -31,6 +36,16 @@ enum T {
   static let free = Color(light: "#CFCECA", dark: "#4A4A4A")
   /// the text colour, thinned: hover 0.06, pressed 0.10
   static func ink(_ a: Double) -> Color { Color(light: "#0B0B0C", dark: "#F5F5F5", lightAlpha: a, darkAlpha: a) }
+  /// what an oracle said, in the card
+  @MainActor static var markdown: MarkdownStyle {
+    var m = MarkdownStyle()
+    let r = Role.chat
+    m.size = r.size; m.line = r.line; m.thaiLine = r.thai
+    m.text = text; m.second = text2; m.link = accentText; m.codeText = text
+    m.codeFill = Color(light: "#EDECE8", dark: "#121214"); m.inlineFill = ink(0.08); m.grid = ink(0.14); m.headFill = ink(0.05)
+    m.headings = [r.size + 2, r.size, r.size - 1]
+    return m
+  }
 }
 
 /// a tablet lies further from the eye than a window on a Mac
@@ -55,6 +70,7 @@ extension Role {
   static let body = of(14, .regular, 20, 23)
   static let small = of(12.5, .regular, 17, 20)
   static let mono = of(12, .regular, 17, 19, mono: true)
+  static let chat = of(14.5, .regular, 21, 24)
 }
 extension View {
   /// one line of figures, only as tall as `line`. (A line height below the font's own cuts them on iOS)

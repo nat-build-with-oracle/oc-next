@@ -32,6 +32,8 @@ struct Machine: Identifiable {
   var sessions: [Session] { crews.flatMap(\.sessions) }
   /// those with somebody in them; an empty one only shows where a new session goes
   var busy: [Crew] { crews.filter { !$0.sessions.isEmpty } }
+  /// the one team of a computer that has no other: a list of one is no list, and its people stand there at once
+  var only: Crew? { busy.count == 1 ? busy[0] : nil }
   /// nobody there answers
   var isLost: Bool { !accounts.isEmpty && accounts.allSatisfy { if case .failed = $0.answer { true } else { false } } }
   /// its sign, by what kind of computer it is
@@ -42,13 +44,26 @@ struct Machine: Identifiable {
 
 /// a session, and the computer it is on
 struct Placed: Identifiable { let session: Session, machine: Machine; var id: String { session.id } }
+/// An oracle that works or waits: once, in however many places it does. all: those places, and first the one that waits for the person
+struct Busy: Identifiable {
+  let id: String, all: [Placed]
+  var first: Session { all[0].session }
+  /// "attic", "attic, studio"
+  var hosts: String { var seen: Set<String> = []; return all.map(\.machine.id).filter { seen.insert($0).inserted }.joined(separator: ", ") }
+}
 
 extension OracleCore.Body {
-  /// what it does in a worktree, and what its terminal says. One Latin word is only a name once more; Thai is written without spaces
-  @MainActor func about(_ me: String) -> String {
-    let job = job(me), title = (title.contains(" ") || title.isThai) && title != job ? title : nil
-    return [job, title].compactMap { $0 }.joined(separator: " · ")
-  }
+  /// what its terminal says, where that is more than a name once more: that is one Latin word, and Thai is written without spaces
+  @MainActor func says(_ me: String) -> String? { (title.contains(" ") || title.isThai) && title != job(me) ? title : nil }
+  /// what it does in a worktree, and what its terminal says
+  @MainActor func about(_ me: String) -> String { [job(me), says(me)].compactMap { $0 }.joined(separator: " · ") }
+}
+
+/// one of the places an oracle is in. at: "attic", "garden ada"; what: its worktree, or else what its terminal is about
+struct Spot: Identifiable {
+  let session: Session, symbol: String, at: String, what: String, isJob: Bool, about: String
+  var id: String { session.id }
+  var words: String { "\(at) · \(what)" }
 }
 
 /// how far everything is unfolded
@@ -116,28 +131,74 @@ enum Level: String, CaseIterable {
   /// "library", or "library ada" where it is somebody else's account
   func called(_ c: Crew) -> (name: String, user: String?) { (c.session, c.user == me ? nil : c.user) }
 
-  func isOpen(_ m: Machine) -> Bool { (level != .computers) != turned.contains(m.id) }
+  func isOpen(_ m: Machine) -> Bool { if let c = m.only { return isOpen(c) }; return (level != .computers) != turned.contains(m.id) }
   func isOpen(_ c: Crew) -> Bool { (level == .sessions) != turned.contains(c.id) }
   func turn(_ id: String) { turned.formSymmetricDifference([id]) }
+  func turn(_ m: Machine) { turn(m.only?.id ?? m.id) }
   func show(_ l: Level, turned: Set<String> = []) { level = l; self.turned = turned }
   func face(_ s: Session) -> Face { (reach.board.soul(of: s.chat) ?? Soul(id: s.soul, name: names[s.id] ?? s.soul, bodies: [])).face(reach.board) }
   func face(_ f: Folder) -> Face { Soul(id: f.soul, name: f.name, bodies: []).face(reach.board) }
 
   // ── who works, and who is pinned ──
   /// whoever waits for the person comes first
-  var busy: [Placed] {
-    let names = names
-    return machines.flatMap { m in m.sessions.filter { [.needs, .works].contains(Mood($0)) }.map { Placed(session: $0, machine: m) } }
+  var busy: [Busy] {
+    let names = names, board = reach.board
+    let all = machines.flatMap { m in m.sessions.filter { [.needs, .works].contains(Mood($0)) }.map { Placed(session: $0, machine: m) } }
       .sorted { (Mood($0.session).rawValue, (names[$0.id] ?? "").lowercased(), $0.id) < (Mood($1.session).rawValue, (names[$1.id] ?? "").lowercased(), $1.id) }
+    var order: [String] = [], of: [String: [Placed]] = [:]
+    for p in all { let k = board.soul(of: p.session.chat)?.id ?? p.id; if of[k] == nil { order.append(k) }; of[k, default: []].append(p) }
+    return order.map { Busy(id: $0, all: of[$0]!) }
   }
+  /// one of this oracle's places stands in the corner
+  func isLooked(_ b: Busy) -> Bool { corner.session.map { reach.board.soul(of: $0.chat)?.id == b.id || $0.id == b.first.id } ?? false }
+  func look(_ b: Busy) { if isLooked(b), corner.stand == .open { corner.stand = .small } else { corner.look(b.first) } }
   /// The same pins as in Oracle One, on this Mac and on every device that asks it
   private var files: Files { Boot.shared.store.files }
   var pins: [Placed] {
     let order = Dictionary(files.state.pinned.enumerated().map { ($1, $0) }, uniquingKeysWith: { a, _ in a })
     return machines.flatMap { m in m.sessions.compactMap { s in order[s.spot] == nil ? nil : Placed(session: s, machine: m) } }.sorted { (order[$0.session.spot]!, $0.session.pane) < (order[$1.session.spot]!, $1.session.pane) }
   }
-  /// a click on somebody: the chat in Oracle One, else their place on this page
-  func go(to s: Session) { if OneApp.shared.canOpen { OneApp.shared.open(s.chat) } else { point(at: s) } }
+  // ── one oracle in many places, and the one that is looked at ──
+  /// whoever stands in the right corner
+  let corner = Watch()
+  /// whoever is held, with all its places round it
+  private(set) var held: Held?
+  /// what the places under a finger said last
+  private(set) var glances: [String: String] = [:]
+  /// somebody can see this window: else nobody is read
+  @ObservationIgnored var isSeen = true
+  /// the window's own measure, for a finger that goes from a face to a moon
+  static let space = "desk"
+
+  func at(_ x: Session) -> String { x.user == me ? x.host : "\(x.host) \(x.user)" }
+  func symbol(of x: Session) -> String { (reach.board.accounts.first { $0.host == x.host && $0.kind != nil }?.kind)?.symbol ?? "desktopcomputer" }
+  /// Every computer and worktree an oracle is on. Always in the same order, so that a finger learns where each one stands: by computer, and there its own
+  /// folder before the worktrees
+  func spots(of s: Session) -> [Spot] {
+    let me = me, all = (reach.board.soul(of: s.chat)?.bodies ?? []).filter { !$0.pane.isEmpty }
+    return all.map { x in Spot(session: x, symbol: symbol(of: x), at: at(x), what: x.job(me) ?? x.says(me) ?? L("แชทหลัก", "main chat"), isJob: x.worktree != nil, about: [Mood(x).words, x.worktree == nil ? nil : x.says(me)].compactMap { $0 }.joined(separator: " · ")) }
+      .sorted { a, b in
+        a.at != b.at ? a.at.localizedStandardCompare(b.at) == .orderedAscending : a.isJob != b.isJob ? !a.isJob : a.isJob && a.what != b.what ? a.what.localizedStandardCompare(b.what) == .orderedAscending : a.session.pane.localizedStandardCompare(b.session.pane) == .orderedAscending
+      }
+  }
+  /// a click on somebody: they come to the corner. Once more on the same one: small again
+  func look(_ s: Session) { if corner.session?.id == s.id, corner.stand == .open { corner.stand = .small } else { corner.look(s) } }
+  /// only somebody who is in several places has them round the face: with one there is nothing to choose, and that one is read at once
+  func hold(_ s: Session, at p: CGPoint) { if spots(of: s).count > 1 { held = Held(session: s, at: p, finger: nil) } else { corner.look(s) } }
+  func drag(_ p: CGPoint) {
+    guard let h = held, !h.stays else { return }
+    // a finger trembles: it goes somewhere only when it has gone some way
+    let from = h.finger ?? p
+    if !h.hasMoved, h.finger != nil, hypot(p.x - from.x, p.y - from.y) < 16 { return }
+    if h.finger == nil { held?.finger = p } else { held?.hasMoved = true; held?.finger = p }
+  }
+  func lift() { held?.stays = true }
+  func letGo() { held = nil }
+  func hover(_ id: String?) { if held?.over != id { held?.over = id } }
+  func glance(_ s: Session) async {
+    guard let r = try? await reach.transcript(s.id, etag: nil) else { return }
+    glances[s.id] = Watch.gist(await Watch.messages(r.messages), s)
+  }
   func isPinned(_ s: Session) -> Bool { files.state.pinned.contains(s.spot) }
   func pin(_ s: Session, _ on: Bool) { let k = s.spot; files.update { st in st.pinned.removeAll { $0 == k }; if on { st.pinned.append(k) } } }
   /// another app of this Mac may have changed them
@@ -149,7 +210,7 @@ enum Level: String, CaseIterable {
   /// it is there: its computer and its herdr session are unfolded, and it is marked for some seconds
   func arrived(_ b: Session) { opener = nil; point(at: b) }
   func point(at b: Session) {
-    if let m = machines.first(where: { $0.id == b.host }), !isOpen(m) { turn(m.id) }
+    if let m = machines.first(where: { $0.id == b.host }), !isOpen(m) { turn(m) }
     // (a herdr session that was empty until now stands in the list with the next look)
     if (level == .sessions) == turned.contains(b.place) { turn(b.place) }
     fresh = b.id

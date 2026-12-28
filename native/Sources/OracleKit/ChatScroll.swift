@@ -86,7 +86,8 @@ import SwiftUI
     Task { try? await Task.sleep(for: .seconds(0.1)); if place != nil, last.height == height, let top = p.top, !seen.contains(top) { position.scrollTo(id: top, anchor: .top); asked += 1 } }
     return true
   }
-  var numbers: String { "offset \(Int(last.offset)) height \(Int(last.height)) view \(Int(last.view)) foot \(Int(last.foot)) atBottom \(atBottom) holdsEnd \(holdsEnd)" }
+  /// for a check: where it is
+  public var numbers: String { "offset \(Int(last.offset)) height \(Int(last.height)) view \(Int(last.view)) foot \(Int(last.foot)) atBottom \(atBottom) holdsEnd \(holdsEnd)" }
 
   func saw(offset: CGFloat, foot: CGFloat, moved: Bool, up: Bool, height: CGFloat, view: CGFloat, hasOlder: Bool, loadOlder: @escaping () -> Void) {
     if loading, height > last.height {
@@ -148,8 +149,10 @@ import SwiftUI
 public struct ChatScroll<Content: View>: View {
   @Bindable var scroller: ChatScroller
   let hasOlder: Bool, loadOlder: () -> Void
+  /// where a chat stands that is shorter than its room
+  let short: UnitPoint
   let content: Content
-  public init(_ scroller: ChatScroller, hasOlder: Bool, loadOlder: @escaping () -> Void, @ViewBuilder content: () -> Content) { self.scroller = scroller; self.hasOlder = hasOlder; self.loadOlder = loadOlder; self.content = content() }
+  public init(_ scroller: ChatScroller, hasOlder: Bool, short: UnitPoint = .bottom, loadOlder: @escaping () -> Void, @ViewBuilder content: () -> Content) { self.scroller = scroller; self.hasOlder = hasOlder; self.short = short; self.loadOlder = loadOlder; self.content = content() }
   /// view: how much of the messages can be seen, without the bars over them (a text field that grows, a keyboard)
   private struct Seen: Equatable { var offset: CGFloat, height: CGFloat, view: CGFloat, foot: CGFloat, width: CGFloat }
   public var body: some View {
@@ -158,7 +161,7 @@ public struct ChatScroll<Content: View>: View {
       .environment(\.marking, scroller)
       .scrollPosition(Binding(get: { scroller.position }, set: { scroller.position = $0 }))
       .defaultScrollAnchor(.bottom, for: .initialOffset)
-      .defaultScrollAnchor(.bottom, for: .alignment)
+      .defaultScrollAnchor(short, for: .alignment)
       // when the content grows: hold the lower edge while reading the end, the upper edge while reading further up
       .defaultScrollAnchor(scroller.holdsEnd ? .bottom : .top, for: .sizeChanges)
       .onScrollTargetVisibilityChange(idType: String.self, threshold: 0.05) { scroller.seen = $0 }

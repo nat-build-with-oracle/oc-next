@@ -34,6 +34,7 @@ struct Overview<Top: View>: View {
               if !all.isEmpty { foot(narrow) }
             }.frame(maxWidth: 1100).frame(maxWidth: .infinity).thinScrollers()
           }
+          .contentMargins(.bottom, desk.corner.covers, for: .scrollContent)
           .onChange(of: desk.reach.board.looked) { desk.reread() }
           .onChange(of: desk.fresh) { if let f = desk.fresh { withAnimation(Motion.isLess ? nil : .easeOut(duration: 0.3)) { to.scrollTo(f, anchor: .center) } } }
         }
@@ -41,7 +42,7 @@ struct Overview<Top: View>: View {
     }
   }
   private func foot(_ narrow: Bool) -> some View {
-    HStack { Txt(L("หนึ่งขีด = หนึ่ง session", "One tick = one session"), .small, T.text2); Spacer(minLength: 12); if !narrow { Txt(L("กดเครื่องหรือทีมเพื่อกางหรือพับ", "Click a computer or a team to open or close it"), .small, T.text2) } }
+    HStack { Txt(L("หนึ่งขีด = หนึ่ง session", "One tick = one session"), .small, T.text2); Spacer(minLength: 12); if let v = Bundle.main.object(forInfoDictionaryKey: "CalVer") as? String, !v.isEmpty { Txt(v, .small, T.text2).textSelection(.enabled) }; if !narrow { Spacer(minLength: 12) }; if !narrow { Txt(L("กดเครื่องหรือทีมเพื่อกางหรือพับ", "Click a computer or a team to open or close it"), .small, T.text2) } }
       .padding(.horizontal, narrow ? 24 : 40).padding(.top, 22).padding(.bottom, 26)
   }
 }
@@ -133,20 +134,20 @@ private struct MachineRow: View {
     VStack(spacing: 0) {
       Hover("machine:" + m.id) { over in
         HStack(spacing: 0) {
-          Button { if !m.busy.isEmpty { desk.turn(m.id) } } label: { (narrow ? AnyView(tight(open)) : AnyView(wide(open))).padding(.leading, Lane.side).frame(maxHeight: .infinity).contentShape(Rectangle()) }
+          Button { if !m.busy.isEmpty { desk.turn(m) } } label: { (narrow ? AnyView(tight(open)) : AnyView(wide(open))).padding(.leading, Lane.side).frame(maxHeight: .infinity).contentShape(Rectangle()) }
             .buttonStyle(.plain).hand(!m.busy.isEmpty).accessibilityLabel("\(m.id), \(about), \(m.sessions.count) session").accessibilityValue(open ? L("กางอยู่", "unfolded") : "")
-          Plus(words: L("เปิด session บน \(m.id)", "New session on \(m.id)"), quiet: false) { desk.start(m) }.disabled(m.isLost || m.crews.isEmpty).padding(.leading, narrow ? 14 : 24).padding(.trailing, Lane.side)
+          Plus(words: L("เปิด session บน \(m.id)", "New session on \(m.id)"), quiet: false) { desk.start(m, m.only) }.disabled(m.isLost || m.crews.isEmpty).padding(.leading, narrow ? 14 : 24).padding(.trailing, Lane.side)
         }.frame(height: narrow ? Hand.machine + 8 : Hand.machine).background(RoundedRectangle(cornerRadius: 14).fill(T.ink(over && !open ? 0.03 : 0)).padding(.vertical, 6))
       }
       if open {
-        VStack(spacing: 0) { ForEach(m.busy) { CrewRow(desk: desk, m: m, c: $0) } }.padding(.vertical, 6).background(T.well, in: .rect(cornerRadius: 16, style: .continuous)).padding(.bottom, 14)
+        VStack(spacing: 0) { if let c = m.only { People(desk: desk, c: c).padding(.top, 4) } else { ForEach(m.busy) { CrewRow(desk: desk, m: m, c: $0) } } }.padding(.vertical, 6).background(T.well, in: .rect(cornerRadius: 16, style: .continuous)).padding(.bottom, 14)
       }
     }.overlay(alignment: .top) { Rectangle().fill(T.line).frame(height: 1) }
   }
   private func wide(_ open: Bool) -> some View {
     HStack(spacing: 0) {
       HStack(spacing: 0) { Chevron(open: open).opacity(m.busy.isEmpty ? 0 : 1); sign; VStack(alignment: .leading, spacing: 0) { Txt(m.id, .machine, T.text).lineLimit(1); aside }.padding(.leading, 12); Spacer(minLength: 8) }.frame(width: Lane.names)
-      if m.isLost { why } else { Ticks(sessions: m.sessions, height: 26); count.frame(width: Lane.count, alignment: .trailing) }
+      if m.isLost { why } else { Ticks(sessions: m.sessions, height: 26).overlay(alignment: .trailing) { if !open, let c = m.only { FacesBeside(desk: desk, c: c) } }; count.frame(width: Lane.count, alignment: .trailing) }
     }
   }
   private func tight(_ open: Bool) -> some View {
@@ -165,7 +166,7 @@ private struct MachineRow: View {
   private var why: some View { Txt(m.troubles.first?.why ?? "", .small, T.text2).lineLimit(2).frame(maxWidth: .infinity, alignment: .leading) }
   private var count: some View { Txt(m.isAsking ? "…" : "\(m.sessions.count)", .count, T.text).monospacedDigit() }
   private var about: String {
-    let n = m.busy.count, teams = L("\(n) ทีม", n == 1 ? "1 team" : "\(n) teams")
+    let n = m.busy.count, teams = m.only.map { c in let (name, user) = desk.called(c); return L("ทีม ", "team ") + [name, user].compactMap { $0 }.joined(separator: " ") } ?? L("\(n) ทีม", "\(n) teams")
     if m.isLost { return L("ติดต่อไม่ได้", "no answer") }
     if m.isAsking { return L("กำลังถาม", "asking") }
     // one account of it is silent while another one answers
@@ -181,7 +182,7 @@ private struct CrewRow: View {
   let desk: Desk, m: Machine, c: Crew
   @Environment(\.isNarrow) private var narrow
   var body: some View {
-    let open = desk.isOpen(c), called = desk.called(c), names = desk.names
+    let open = desk.isOpen(c), called = desk.called(c)
     VStack(spacing: 0) {
       Hover("crew:" + c.id) { over in
         HStack(spacing: 0) {
@@ -194,7 +195,7 @@ private struct CrewRow: View {
                 Spacer(minLength: 8)
               }.frame(width: narrow ? 176 : Lane.names)
               Ticks(sessions: c.sessions, height: narrow ? 14 : 18).overlay(alignment: .trailing) {
-                if !open, !narrow { GeometryReader { g in if g.size.width > CGFloat(c.sessions.count) * 10 + Faces.width(c.sessions.count) + 12 { Faces(desk: desk, sessions: c.sessions).frame(width: g.size.width, height: g.size.height, alignment: .trailing) } } }
+                if !open, !narrow { FacesBeside(desk: desk, c: c) }
               }
               Txt("\(c.sessions.count)", .crewCount, T.text).monospacedDigit().frame(width: narrow ? 34 : Lane.count, alignment: .trailing)
             }.padding(.leading, Lane.side).frame(maxHeight: .infinity).contentShape(Rectangle())
@@ -202,18 +203,35 @@ private struct CrewRow: View {
           Plus(words: L("เปิด session ใน \(called.name) บน \(m.id)", "New session in \(called.name) on \(m.id)"), quiet: true) { desk.start(m, c) }.padding(.leading, narrow ? 14 : 24).padding(.trailing, Lane.side)
         }.frame(height: Hand.crew).background(T.ink(over ? 0.03 : 0))
       }
-      if open { Tiles(least: Lane.tile, gap: 8) { ForEach(c.sessions) { Tile(desk: desk, s: $0, name: names[$0.id] ?? $0.soul).id($0.id) } }.padding(.horizontal, narrow ? 10 : Lane.side).padding(.bottom, 10) }
+      if open { People(desk: desk, c: c) }
     }
   }
 }
 
-/// One session: whose it is, what it does and what it is about. A click opens its chat in Oracle One, where there is one that can be asked for it
+/// everybody in a team, each in a box
+private struct People: View {
+  let desk: Desk, c: Crew
+  @Environment(\.isNarrow) private var narrow
+  var body: some View {
+    let names = desk.names
+    Tiles(least: Lane.tile, gap: 8) { ForEach(c.sessions) { Tile(desk: desk, s: $0, name: names[$0.id] ?? $0.soul).id($0.id) } }.padding(.horizontal, narrow ? 10 : Lane.side).padding(.bottom, 10)
+  }
+}
+/// some of those who are in a folded team, at the end of its ticks, where there is room for them
+private struct FacesBeside: View {
+  let desk: Desk, c: Crew
+  var body: some View {
+    GeometryReader { g in if g.size.width > CGFloat(c.sessions.count) * 10 + Faces.width(c.sessions.count) + 12 { Faces(desk: desk, sessions: c.sessions).frame(width: g.size.width, height: g.size.height, alignment: .trailing) } }
+  }
+}
+
+/// One session: whose it is, what it does and what it is about. A click brings it to the corner, to be read; held, it shows all its places
 private struct Tile: View {
   let desk: Desk, s: Session, name: String
   var body: some View {
-    let mood = Mood(s), app = OneApp.shared.canOpen, fresh = desk.fresh == s.id, about = s.about(desk.me)
+    let mood = Mood(s), fresh = desk.fresh == s.id, looked = desk.corner.session?.id == s.id, about = s.about(desk.me)
     Hover("session:" + s.id) { over in
-      Button { OneApp.shared.open(s.chat) } label: {
+      Button { desk.look(s) } label: {
         HStack(spacing: 11) {
           FaceView(desk.face(s), size: Lane.face)
             // at work: a ring that turns. (The window server turns it, not this app)
@@ -225,10 +243,9 @@ private struct Tile: View {
             Txt(mood == .needs || about.isEmpty ? mood.words : about, .small.weight(mood == .needs ? .semibold : .regular), mood == .needs ? T.needsText : mood == .works ? T.worksText : T.text2).lineLimit(1)
           }
           Spacer(minLength: 0)
-          if app { Image(systemName: "bubble.left").font(.system(size: 13, weight: .medium)).foregroundStyle(over ? T.accentText : T.text3.opacity(0.7)) }
         }.padding(.horizontal, 12).frame(maxWidth: .infinity, minHeight: Hand.tile, alignment: .leading).background(fresh ? T.picked : T.tile, in: .rect(cornerRadius: 13, style: .continuous))
-          .overlay(RoundedRectangle(cornerRadius: 13, style: .continuous).fill(T.ink(over && app ? 0.05 : 0))).contentShape(.rect(cornerRadius: 13, style: .continuous))
-      }.buttonStyle(.plain).hand(app).contextMenu { SessionMenu(desk: desk, s: s) }.help("\(s.place) · \(s.pane)\n\(s.title)\n\(s.cwd)" + (app ? "\n" + L("เปิดแชทใน Oracle One", "Opens its chat in Oracle One") : "")).accessibilityLabel([name, mood.words, about].filter { !$0.isEmpty }.joined(separator: ", "))
+          .overlay(RoundedRectangle(cornerRadius: 13, style: .continuous).fill(T.ink(over ? 0.05 : 0)).strokeBorder(T.ink(looked ? 0.3 : 0), lineWidth: 1.5)).contentShape(.rect(cornerRadius: 13, style: .continuous))
+      }.holdable().hand().holds(desk, s).help("\(s.place) · \(s.pane)\n\(s.title)\n\(s.cwd)").accessibilityLabel([name, mood.words, about].filter { !$0.isEmpty }.joined(separator: ", "))
     }
   }
 }
@@ -236,13 +253,21 @@ private struct Tile: View {
 /// boxes of one width, as many beside each other as fit
 struct Tiles: Layout {
   let least: CGFloat, gap: CGFloat
+  struct Span: LayoutValueKey { static let defaultValue = 1 }
   private func columns(_ w: CGFloat) -> (Int, CGFloat) { let n = max(1, Int((w + gap) / (least + gap))); return (n, (w - CGFloat(n - 1) * gap) / CGFloat(n)) }
+  /// line, column and how many columns; one that does not fit into the rest of a line begins the next
+  private func seats(_ all: Subviews, _ n: Int) -> [(line: Int, column: Int, span: Int)] {
+    var line = 0, column = 0
+    return all.map { s in let k = min(n, s[Span.self]); if column + k > n { (line, column) = (line + 1, 0) }; defer { column += k }; return (line, column, k) }
+  }
+  private func wide(_ span: Int, _ one: CGFloat) -> CGFloat { CGFloat(span) * one + CGFloat(span - 1) * gap }
   func sizeThatFits(proposal p: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-    let w = p.width ?? 600, (n, one) = columns(w), high = subviews.map { $0.sizeThatFits(ProposedViewSize(width: one, height: nil)).height }.max() ?? 0, lines = (subviews.count + n - 1) / n
+    let w = p.width ?? 600, (n, one) = columns(w), seats = seats(subviews, n), lines = (seats.last?.line ?? -1) + 1
+    let high = zip(subviews, seats).map { $0.sizeThatFits(ProposedViewSize(width: wide($1.span, one), height: nil)).height }.max() ?? 0
     return CGSize(width: w, height: CGFloat(lines) * high + CGFloat(max(0, lines - 1)) * gap)
   }
   func placeSubviews(in b: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-    let (n, one) = columns(b.width), lines = max(1, (subviews.count + n - 1) / n), high = (b.height - CGFloat(lines - 1) * gap) / CGFloat(lines)
-    for (i, s) in subviews.enumerated() { s.place(at: CGPoint(x: b.minX + CGFloat(i % n) * (one + gap), y: b.minY + CGFloat(i / n) * (high + gap)), proposal: ProposedViewSize(width: one, height: high)) }
+    let (n, one) = columns(b.width), seats = seats(subviews, n), lines = max(1, (seats.last?.line ?? 0) + 1), high = (b.height - CGFloat(lines - 1) * gap) / CGFloat(lines)
+    for (s, at) in zip(subviews, seats) { s.place(at: CGPoint(x: b.minX + CGFloat(at.column) * (one + gap), y: b.minY + CGFloat(at.line) * (high + gap)), proposal: ProposedViewSize(width: wide(at.span, one), height: high)) }
   }
 }

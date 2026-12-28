@@ -48,10 +48,13 @@ struct Root: View {
     ZStack {
       Overview(desk: desk) { Color.clear.frame(height: 52).dragsWindow() }.opacity(desk.opener == nil ? 1 : 0).allowsHitTesting(desk.opener == nil).accessibilityHidden(desk.opener != nil)
       if let o = desk.opener { NewSession(desk: desk, o: o).transition(.opacity) }
+      Corner(desk: desk).opacity(desk.opener == nil ? 1 : 0).allowsHitTesting(desk.opener == nil)
+      if let h = desk.held { Moons(desk: desk, held: h).transition(.opacity) }
       ToldBar(desk: desk)
     }
+    .coordinateSpace(.named(Desk.space)).moves(.easeOut(duration: 0.14), desk.held == nil)
     .moves(.easeOut(duration: 0.16), desk.opener == nil)
-    .background(T.page).background { Seen { reach.every = $0 ? 4 : 60 } }
+    .background(T.page).background { Seen { reach.every = $0 ? 4 : 60; desk.isSeen = $0 } }
     .ignoresSafeArea()
     .task { await desk.watch() }
   }
