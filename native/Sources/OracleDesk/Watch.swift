@@ -10,37 +10,47 @@ import SwiftUI
   /// at which side of the window all of that is
   var side: Side { didSet { if remembers { UserDefaults.standard.set(side.rawValue, forKey: "side") } } }
   @ObservationIgnored private let remembers: Bool
-  init(remembers: Bool) { self.remembers = remembers; prefersAll = remembers && UserDefaults.standard.bool(forKey: "everywhere"); side = (remembers ? UserDefaults.standard.string(forKey: "side") : nil).flatMap(Side.init) ?? .right }
+  init(remembers: Bool) { self.remembers = remembers; side = (remembers ? UserDefaults.standard.string(forKey: "side") : nil).flatMap(Side.init) ?? .right }
   /// a window as wide as this has room for a sidebar beside the page
   static let roomy: CGFloat = 740
   /// it stands open, and has its own place in a window with room for it
   var isBeside: Bool { session != nil && stand == .open }
-  private(set) var session: Session?
+  private(set) var session: Session? { didSet { if oldValue?.id != session?.id { version += 1 } } }
   var stand = Stand.open { didSet { if stand == .open { news = 0; word = nil } } }
-  private(set) var talk: [Message] = []
+  private(set) var talk: [Message] = [] { didSet { version += 1 } }
 
   // ── all its places at once ──
   /// What was said in every place of this oracle, one after the other by the clock; or in one of them alone
   private(set) var isAll = false
-  /// how somebody who is in several places comes up: as the person had it last
-  private(set) var prefersAll: Bool { didSet { if remembers { UserDefaults.standard.set(prefersAll, forKey: "everywhere") } } }
-  /// the places beside the one that is looked at, as they were read last
-  private struct Other { var session: Session, talk: [Message] = [], etag: String? = nil, read = Date.distantPast, isRead = false }
-  private var others: [String: Other] = [:]
+  /// a place beside the one that is looked at, as it was read last. trouble: why it could not be read
+  private struct Other { var session: Session, talk: [Message] = [], etag: String? = nil, trouble: String? = nil }
+  private var others: [String: Other] = [:] { didSet { version += 1 } }
   /// a message, where it was said, and when
   struct Line: Identifiable { let message: Message, from: Session, at: Date; var id: String { message.id } }
-  func showAll(_ on: Bool) { prefersAll = on; turn(all: on) }
   func turn(all: Bool) {
     guard all != isAll else { return }
     (isAll, shown) = (all, Self.some)
     scroller.waitsAbove(false); scroller.jump(animated: false)
   }
   /// how many of its other places were not read yet
-  func unread(_ places: [Session]) -> Int { places.count { p in p.id != session?.id && others[p.id]?.isRead != true } }
+  func unread(_ places: [Session]) -> Int { places.count { $0.id != session?.id && others[$0.id] == nil } }
+  /// why nothing new can be read there
+  func trouble(at p: Session) -> String? { p.id == session?.id ? trouble : others[p.id]?.trouble }
   /// the last thing it began there
   func doing(at p: Session) -> String { Self.doing(p.id == session?.id ? talk : others[p.id]?.talk ?? []) }
+
+  /// counts whatever `everywhere` is made of: it is put together once for each change, and not each time somebody asks
+  private var version = 0
+  @ObservationIgnored private var joined: (version: Int, lines: [Line])?
   /// Everything by the clock. A place that was read only from some point on says so there: before it something may be missing
   var everywhere: [Line] {
+    let now = version
+    if let j = joined, j.version == now { return j.lines }
+    let all = join()
+    joined = (now, all)
+    return all
+  }
+  func join() -> [Line] {
     guard let s = session else { return [] }
     var out: [Line] = [], seen: Set<String> = []
     for (p, all) in [(s, lines)] + others.values.filter({ $0.session.id != s.id }).sorted(by: { $0.session.id < $1.session.id }).map({ ($0.session, $0.talk.filter(Self.isRead)) }) {
@@ -49,35 +59,50 @@ import SwiftUI
         // (what has no time of its own stands with what follows it, or else with what came before)
         let at = m.said ?? m.at ?? all[i...].lazy.compactMap { $0.at }.first ?? before
         before = at
-        // a worktree's conversation may begin as a copy of another one
         var m = m
         if Self.isCut(m) { m.id += "·" + p.id }
+        // (a worktree's conversation may begin as a copy of another one: that part stands there once)
         if seen.insert(m.id).inserted { out.append(Line(message: m, from: p, at: at)) }
       }
     }
     return out.enumerated().sorted { ($0.element.at, $0.offset) < ($1.element.at, $1.offset) }.map(\.element)
   }
-  /// The places beside this one: those at work each time, the others now and then. Unchanged ones cost a line each
-  private func readOthers(_ places: [Session], _ reach: any Reaching) async {
-    let ids = Set(places.map(\.id))
-    for id in others.keys where !ids.contains(id) { others[id] = nil }
-    var due = places.filter { p in p.id != session?.id && Date.now.timeIntervalSince(others[p.id]?.read ?? .distantPast) > (Mood(p) == .works ? 1 : 12) }[...]
+  /// Reads the places beside this one for as long as all of them are looked at, each by itself: a computer that takes long holds up nobody. One at work is asked
+  /// every two seconds and the others now and then; where nothing is new that costs a line
+  func followOthers(_ reach: any Reaching, places: @escaping () -> [Session], isSeen: @escaping () -> Bool) async {
+    let ids = places().map(\.id).filter { $0 != session?.id }
+    if others.keys.contains(where: { !ids.contains($0) }) { others = others.filter { ids.contains($0.key) } }
     await withTaskGroup(of: Void.self) { g in
-      for _ in 0..<3 { if let p = due.popFirst() { g.addTask { await self.readOther(p, reach) } } }
-      while await g.next() != nil { if !Task.isCancelled, let p = due.popFirst() { g.addTask { await self.readOther(p, reach) } } }
+      for id in ids {
+        g.addTask { @MainActor in
+          var last = Date.distantPast, fine = true
+          while !Task.isCancelled {
+            if isSeen(), let p = places().first(where: { $0.id == id }), Date.now.timeIntervalSince(last) > (!fine ? 20 : Mood(p) == .works ? 1.5 : 12) {
+              fine = await self.readOther(p, reach)
+              last = .now
+            }
+            try? await Task.sleep(for: .seconds(2))
+          }
+        }
+      }
     }
   }
-  private func readOther(_ p: Session, _ reach: any Reaching) async {
-    let etag = others[p.id]?.etag, soul = session?.soul
-    let got = try? await reach.transcript(p.id, etag: etag), all = got == nil ? nil : await Self.messages(got!.messages)
+  /// false: that did not work
+  @discardableResult private func readOther(_ p: Session, _ reach: any Reaching) async -> Bool {
+    let was = others[p.id], soul = session?.soul
+    var o = was ?? Other(session: p), isNew = was == nil
+    do {
+      if let got = try await reach.transcript(p.id, etag: o.etag) { (o.etag, o.talk, isNew) = (got.etag, await Self.messages(got.messages), true) }
+      o.trouble = nil
+    } catch { o.trouble = (error as? PurrError)?.message ?? error.localizedDescription }
     // (somebody else is looked at by now, or that place itself)
-    guard !Task.isCancelled, session?.soul == soul, session?.id != p.id else { return }
-    var o = others[p.id] ?? Other(session: p)
-    (o.session, o.read, o.isRead) = (p, .now, true)
-    if let got, let all { (o.etag, o.talk) = (got.etag, all) }
-    others[p.id] = o
+    guard !Task.isCancelled, let s = session, s.soul == soul, s.id != p.id else { return true }
+    if isNew || o.trouble != was?.trouble { others[p.id] = o }
+    return o.trouble == nil
   }
-  private static func isRead(_ m: Message) -> Bool { m.author == .note ? isCut(m) : !words(m).isEmpty || !m.files.isEmpty || m.failure != nil }
+  private static func isRead(_ m: Message) -> Bool {
+    m.author == .note ? isCut(m) : !m.text.isEmpty || !m.files.isEmpty || m.failure != nil || m.steps.contains { $0.kind == .say && $0.text?.isEmpty == false }
+  }
 
   /// the question on its screen while it waits for the person
   private(set) var asks: WireMenu?
@@ -103,10 +128,10 @@ import SwiftUI
       let known = others[s.id]
       if let old = session { drafts[Self.seat(old)] = draft }
       // from one place of an oracle to another: both are there already
-      if let old = session, old.soul == s.soul { if isRead { others[old.id] = Other(session: old, talk: talk, etag: mark.of == old.id ? mark.etag : nil, read: .now, isRead: true) }; others[s.id] = nil } else { others = [:] }
+      if let old = session, old.soul == s.soul { if isRead { others[old.id] = Other(session: old, talk: talk, etag: mark.of == old.id ? mark.etag : nil, trouble: trouble) }; others[s.id] = nil } else { others = [:] }
       (draft, problem, answering, ticked, terminal) = (drafts[Self.seat(s)] ?? "", nil, nil, [], nil)
       (talk, asks, isRead, trouble, mark, shown) = ([], nil, false, nil, ("", nil), Self.some)
-      if let known, known.isRead, !known.talk.isEmpty { (talk, isRead, mark) = (known.talk, true, (s.id, known.etag)) }
+      if let known, !known.talk.isEmpty { (talk, isRead, mark) = (known.talk, true, (s.id, known.etag)) }
     }
     session = s
     if stand != .open || talk.isEmpty { scroller.waitsAbove(false); scroller.jump(animated: false) }
@@ -119,7 +144,7 @@ import SwiftUI
   func meets(_ all: [Session]) { if let s = session, let now = all.first(where: { $0.id == s.id }) ?? all.first(where: { Self.seat($0) == Self.seat(s) }), now != s { session = now } }
 
   /// reads it again and again, for as long as somebody looks: often while it works, seldom while only its face is there
-  func follow(_ reach: any Reaching, places: @escaping () -> [Session], isSeen: @escaping () -> Bool) async {
+  func follow(_ reach: any Reaching, isSeen: @escaping () -> Bool) async {
     while !Task.isCancelled {
       if let s = session, isSeen() {
         do {
@@ -134,7 +159,6 @@ import SwiftUI
           if session?.id == s.id { (isRead, trouble, terminal) = (true, why, text.map(Self.trimmed)) }
         }
       }
-      if isAll, stand == .open, isSeen() { await readOthers(places(), reach) }
       let pause = stand != .open ? 8.0 : session.map(Mood.init) == .works ? 2 : 4
       try? await Task.sleep(for: .seconds(pause))
     }
@@ -151,7 +175,14 @@ import SwiftUI
     mine.removeAll { m in m.seat == Self.seat(s) && all.contains { $0.author == .me && !m.known.contains($0.id) && Self.same($0.text, m.message.text) } }
   }
   /// (hours of work are thousands of lines: they are put together beside the window, not in it)
-  static func messages(_ wire: [WireMessage]) async -> [Message] { await Task.detached { Transcript.messages(wire) }.value }
+  static func messages(_ wire: [WireMessage]) async -> [Message] {
+    await Task.detached {
+      var all = Transcript.messages(wire)
+      // only words are read here: of what was done on the way the last turn is enough, and hours of the rest need not lie about
+      for i in all.indices.dropLast() { if all[i].text.isEmpty { all[i].steps.removeAll { $0.kind != .say } } else { all[i].steps = [] } }
+      return all
+    }.value
+  }
 
   /// What an oracle said in one turn: its answer, and until there is one the words it wrote between its steps
   static func words(_ m: Message) -> String { m.text.isEmpty ? m.steps.filter { $0.kind == .say }.compactMap(\.text).joined(separator: "\n\n") : m.text }
@@ -173,7 +204,7 @@ import SwiftUI
   @ObservationIgnored private var drafts: [String: String] = [:]
   /// words that went out and do not stand in the transcript yet. known: messages of the same words that stood there before
   private struct Mine { let seat: String; var message: Message; let known: Set<String> }
-  private var mine: [Mine] = []
+  private var mine: [Mine] = [] { didSet { version += 1 } }
   /// why the last words, or the last answer, did not get there
   private(set) var problem: String?
   /// the answer that is on its way, and what is ticked where a question takes several
@@ -253,12 +284,13 @@ import SwiftUI
     let l = lines; return l.count > shown || l.prefix(2).contains(where: Self.isCut)
   }
   /// somebody scrolled up to the first message that is there: first those that are read already, then further up in the transcript
-  func older(_ reach: any Reaching) {
+  /// at: where to, when somebody asks for one of several places
+  func older(_ reach: any Reaching, at place: Session? = nil) {
     if isAll {
       let all = everywhere
-      if all.count > shown { shown += Self.some; return }
+      if place == nil, all.count > shown { shown += Self.some; return }
       // the place that reaches back least comes first: from there on something is missing
-      guard let p = all.last(where: { Self.isCut($0.message) })?.from, reach.readsMore(p.id) else { scroller.waitsAbove(false); return }
+      guard let p = (place.map { [$0] } ?? all.reversed().filter { Self.isCut($0.message) }.map(\.from)).first(where: { reach.readsMore($0.id) }) else { scroller.waitsAbove(false); return }
       shown += Self.some
       Task { if p.id == session?.id { try? await read(p, reach) } else { await readOther(p, reach) }; try? await Task.sleep(for: .seconds(0.3)); scroller.waitsAbove(false) }
       return
@@ -302,7 +334,7 @@ extension Hand {
 struct Corner: View {
   let desk: Desk
   var body: some View {
-    let w = desk.corner
+    let w = desk.corner, isAll = w.isAll && w.stand == .open && w.session != nil
     GeometryReader { g in
       let side = g.size.width < 600 ? 12 : Hand.corner, left = w.side == .left, from: UnitPoint = left ? .bottomLeading : .bottomTrailing, edge: Edge = left ? .leading : .trailing
       ZStack(alignment: left ? .bottomLeading : .bottomTrailing) {
@@ -321,10 +353,12 @@ struct Corner: View {
     }
     .moves(.spring(duration: 0.34, bounce: 0.12), "\(w.stand) \(w.session == nil) \(w.side) \(desk.horn == nil)")
     // (opened again it is read at once, not when the slow round of the small face is over)
-    .task(id: "\(w.session?.pane ?? "") \(w.session?.place ?? "") \(w.stand == .open) \(w.isAll)") { if w.session != nil { await w.follow(desk.reach, places: { w.session.map { desk.spots(of: $0).map(\.session) } ?? [] }) { desk.isSeen } } }
+    .task(id: "\(w.session?.pane ?? "") \(w.session?.place ?? "") \(w.stand == .open)") { if w.session != nil { await w.follow(desk.reach) { desk.isSeen } } }
+    .task(id: isAll ? places().map(\.id).joined(separator: " ") + (w.session?.id ?? "") : "") { if isAll { await w.followOthers(desk.reach, places: places) { desk.isSeen } } }
     // (an iPad is told only what has changed, and never that the Mac has looked around)
     .onChange(of: desk.reach.board.looked) { meets() }.onChange(of: desk.reach.board.souls) { meets() }
   }
+  private func places() -> [Session] { desk.corner.session.map { desk.spots(of: $0).map(\.session) } ?? [] }
   /// what the one that is looked at does by now
   private func meets() { if desk.corner.session != nil { desk.corner.meets(desk.machines.flatMap(\.sessions)) } }
   /// beside the page, as high as the window; or over it, where the window is too small for both
@@ -482,7 +516,7 @@ private struct WatchCard: View {
   /// all of them in one, by the clock
   private func every(_ all: [Spot]) -> some View {
     let on = w.isAll, works = all.contains { Mood($0.session) == .works }, needs = all.contains { Mood($0.session) == .needs }
-    return Button { w.showAll(true) } label: {
+    return Button { w.turn(all: true) } label: {
       VStack(alignment: .leading, spacing: 3) {
         Txt(L("ทั้งหมด", "All"), .small.weight(.semibold), on ? T.onText : T.text).lineLimit(1)
         HStack(spacing: 5) { if needs || works { Circle().fill((needs ? Mood.needs : .works).ink).frame(width: 8, height: 8) }; Txt(L("\(all.count) ที่", "\(all.count)"), .small, on ? T.onText.opacity(0.7) : T.text2).lineLimit(1) }
@@ -491,7 +525,7 @@ private struct WatchCard: View {
   }
   private func tile(_ p: Spot, isTight: Bool = false) -> some View {
     let on = p.id == s.id && !w.isAll
-    return Button { w.showAll(false); desk.read(p.session) } label: {
+    return Button { desk.read(p.session) } label: {
       VStack(alignment: .leading, spacing: 3) {
         Txt(p.what, .small.weight(.semibold), on ? T.onText : T.text).lineLimit(1)
         HStack(spacing: 5) { Circle().fill(Mood(p.session).ink).frame(width: 8, height: 8); if !isTight { Image(systemName: p.symbol).font(.system(size: 11)).foregroundStyle(on ? T.onText.opacity(0.7) : T.text2) }; Txt(p.at, .small, on ? T.onText.opacity(0.7) : T.text2).lineLimit(1) }
@@ -515,20 +549,25 @@ private struct WatchTalk: View {
           Text(t).font(.system(size: 11, design: .monospaced)).lineSpacing(2).foregroundStyle(T.text).textSelection(.enabled).fixedSize(horizontal: false, vertical: true).padding(12).frame(maxWidth: .infinity, alignment: .leading).background(T.well, in: .rect(cornerRadius: 14, style: .continuous))
         }
         else if let t = w.trouble, all.isEmpty { Txt(Say.problem(t), .body, T.danger).fixedSize(horizontal: false, vertical: true) }
-        else if all.isEmpty { Txt(L("ยังไม่มีข้อความ", "Nothing was said yet"), .body, T.text2) }
+        else if all.isEmpty { if w.unread(spots.map(\.session)) == 0 { Txt(L("ยังไม่มีข้อความ", "Nothing was said yet"), .body, T.text2) } }
         else if older { wait(L("กำลังเปิดข้อความเก่า", "Loading what came before")) }
         else { Txt(L("จุดเริ่มต้นของแชท", "The start of this chat"), .small, T.text3).frame(maxWidth: .infinity) }
         ForEach(all) { l in
           VStack(alignment: .leading, spacing: 5) {
             // the first one, and the first of every day, say the day too
-            if l.message.author != .note, l.at > .distantPast { when(l, days[l.id] ?? true, spots.first { $0.id == l.from.id }) }
-            row(l.message, l.from)
+            let p = spots.first { $0.id == l.from.id }
+            if l.message.author != .note, l.at > .distantPast { when(l, days[l.id] ?? true, p) }
+            row(l.message, l.from, p)
           }.message(l.id)
         }
         if w.isAll { let n = w.unread(spots.map(\.session)); if n > 0 { wait(L("กำลังอ่านอีก \(n) ที่", "Reading \(n) more")) } }
+        // (without a word about it one would take the others for all there is)
+        ForEach(spots.filter { w.trouble(at: $0.session) != nil && ($0.id != s.id || !all.isEmpty) }) { p in
+          Txt("\(p.what) · \(p.at): " + (w.trouble(at: p.session) == "no transcript" ? L("ยังไม่มีบทสนทนาให้อ่าน", "there is no transcript to read") : L("ตอนนี้อ่านไม่ได้", "cannot be read at the moment")), .small, T.text2).fixedSize(horizontal: false, vertical: true)
+        }
         // what goes on at the other places
         ForEach(spots.filter { $0.id != s.id }) { p in
-          if Mood(p.session) == .needs { Button { w.showAll(false); desk.read(p.session) } label: { note("exclamationmark.circle.fill", L("\(p.what) · \(p.at) รอคำตอบจากคุณ", "\(p.what) · \(p.at) waits for your answer"), T.needsText) }.buttonStyle(.plain).hand() }
+          if Mood(p.session) == .needs { Button { desk.read(p.session) } label: { note("exclamationmark.circle.fill", L("\(p.what) · \(p.at) รอคำตอบจากคุณ", "\(p.what) · \(p.at) waits for your answer"), T.needsText) }.buttonStyle(.plain).hand() }
           else if Mood(p.session) == .works { wait("\(p.what) · \(p.at): \(w.doing(at: p.session))") }
         }
         if let q = w.asks { Asking(desk: desk, w: w, q: q) }
@@ -542,16 +581,16 @@ private struct WatchTalk: View {
     let mine = l.message.author != .oracle
     HStack(spacing: 6) {
       Txt(isNewDay ? Say.day(l.at) : Say.hour(l.at), .small.weight(.semibold), T.text2).monospacedDigit().fixedSize()
-      if let p { Button { w.showAll(false); desk.read(p.session) } label: { Txt("\(p.what) · \(p.at)", .small, p.isJob ? T.worksText : T.text2).lineLimit(1).contentShape(Rectangle()) }.buttonStyle(.plain).hand().accessibilityLabel(L("ดูเฉพาะ \(p.what) · \(p.at)", "Only \(p.what) · \(p.at)")) }
+      if let p { Button { desk.read(p.session) } label: { Txt("\(p.what) · \(p.at)", .small, p.isJob ? T.worksText : T.text2).lineLimit(1).contentShape(Rectangle()) }.buttonStyle(.plain).hand().accessibilityLabel(L("ดูเฉพาะ \(p.what) · \(p.at)", "Only \(p.what) · \(p.at)")) }
     }.frame(maxWidth: .infinity, alignment: mine ? .trailing : .leading)
   }
   private func wait(_ words: String) -> some View { HStack(spacing: 10) { SpinArc(T.works, width: 2, part: 0.7).frame(width: 14, height: 14); Txt(words, .body, T.worksText).lineLimit(2).truncationMode(.middle) } }
   private func note(_ symbol: String, _ words: String, _ ink: Color) -> some View { HStack(spacing: 9) { Image(systemName: symbol).font(.system(size: 15)).foregroundStyle(ink); Txt(words, .body.weight(.semibold), ink) } }
-  @ViewBuilder private func row(_ m: Message, _ s: Session) -> some View {
+  @ViewBuilder private func row(_ m: Message, _ s: Session, _ p: Spot?) -> some View {
     if m.author == .oracle {
       if let f = m.failure { Txt(f.detail, .body, T.danger).fixedSize(horizontal: false, vertical: true) } else { MarkdownView(Watch.words(m), style: T.markdown).frame(maxWidth: .infinity, alignment: .leading) }
     } else if m.author == .note {
-      Button { w.scroller.waitsAbove(true); w.older(desk.reach) } label: { Txt("\(Say.note(m)) · \(L("โหลดเพิ่ม", "Load more"))", .small, T.text2).lineLimit(1).frame(maxWidth: .infinity, minHeight: 30).contentShape(Rectangle()) }.buttonStyle(.plain).hand()
+      Button { w.scroller.waitsAbove(true); w.older(desk.reach, at: p?.session) } label: { Txt((p.map { "\($0.what) · \($0.at): " } ?? "") + "\(Say.note(m)) · \(L("โหลดเพิ่ม", "Load more"))", .small, T.text2).lineLimit(1).frame(maxWidth: .infinity, minHeight: 30).contentShape(Rectangle()) }.buttonStyle(.plain).hand()
     } else {
       let c = RGB(desk.face(s).color)
       VStack(alignment: .trailing, spacing: 5) {
