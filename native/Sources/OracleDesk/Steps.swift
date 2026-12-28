@@ -1,9 +1,10 @@
 import CoreGraphics
+import Foundation
 import OracleCore
 import OracleKit
 
 /// what a check or a picture asks for with `--do`, the same on the Mac and on an iPad:
-///   pin=ORACLE  unpin=ORACLE  spots=ORACLE (prints where it is)  watch=ORACLE[/N]  stand=open|small|away  side=left|right  reply=WORDS  pick=N (an answer to its question)  call=COMPUTER[/TEAM] (the megaphone)  shout=WORDS (through it)  slash=/WO (prints the skills)  hush=COMPUTER (a made-up one falls silent)  hold=ORACLE  over=N (the Nth moon)  take  talk (prints the card)  level=computers|teams|sessions  unfold=NAME (a computer, or COMPUTER/TEAM)  new[=COMPUTER[/TEAM]]  computer=NAME  crew=NAME  oracle=NAME  first=WORDS  go
+///   pin=ORACLE  unpin=ORACLE  spots=ORACLE (prints where it is)  watch=ORACLE[/N]  stand=open|small|away  side=left|right  reply=WORDS  pick=N (an answer to its question)  call=COMPUTER[/TEAM] (the megaphone)  shout=WORDS (through it)  slash=/WO (prints the skills)  hush=COMPUTER (a made-up one falls silent)  hold=ORACLE  over=N (the Nth moon)  take  talk (prints the card)  level=computers|teams|sessions  every (all places of whoever is looked at)  unfold=NAME (a computer, or COMPUTER/TEAM)  new[=COMPUTER[/TEAM]]  computer=NAME  crew=NAME  oracle=NAME  first=WORDS  go
 ///   yes, no (to the question about the folder)  leave  desk (prints what there is)
 extension Desk {
   func step(_ name: String, _ v: String) async -> Bool {
@@ -31,9 +32,16 @@ extension Desk {
       for _ in 0..<200 where h.isGoing { try? await Task.sleep(for: .milliseconds(100)) }
       print("HORN \(called(h)) \(h.isAsked ? "asks once more" : "") to \(h.picked.count) of \(sessions(of: h).count): " + sessions(of: h).map { s in "\(names[s.id] ?? "?") \(h.ways[s.id].map { "\($0)" } ?? "-")" }.joined(separator: ", "))
     case "hush": DemoShell.hushed = v.isEmpty ? nil : v; AccountState.grace = 0.1
+    // all places of whoever is looked at: how long it took to read them, and to put them together
+    case "every":
+      let w = corner, places = w.session.map { spots(of: $0).map(\.session) } ?? [], from = Date.now
+      w.turn(all: true)
+      for _ in 0..<600 where w.unread(places) > 0 || !w.isRead { try? await Task.sleep(for: .milliseconds(100)) }
+      let read = Date.now.timeIntervalSince(from), began = Date.now, all = w.join(), took = Date.now.timeIntervalSince(began) * 1000
+      print("EVERY \(all.count) messages of \(Set(all.map(\.from.id)).count) of \(places.count) places, \(zip(all, all.dropFirst()).allSatisfy { $0.at <= $1.at } ? "by the clock" : "MIXED"), read in \(String(format: "%.1f", read)) s, joined in \(String(format: "%.1f", took)) ms, unread \(w.unread(places)), silent \(places.count { w.trouble(at: $0) != nil })")
     case "talk":
       let w = corner, last = w.talk.last { !$0.text.isEmpty }
-      print("WATCH " + (w.session.map { "\(names[$0.id] ?? "?")@\(at($0)) \(w.stand) \(w.talk.count) messages, last: \(Transcript.oneLine(last?.text ?? "-", 70))" } ?? "nobody") + " SIDE \(w.side) SCROLL \(w.scroller.numbers) shown \(min(w.shown, w.lines.count)) of \(w.lines.count)\(w.hasOlder ? " and more" : "")" + (w.problem.map { " PROBLEM \($0)" } ?? "") + (w.asks.map { " ASKS \($0.options.map(\.label).joined(separator: " / "))" } ?? "") + (held.map { " HELD \(names[$0.session.id] ?? "?")" } ?? ""))
+      print("WATCH " + (w.session.map { "\(names[$0.id] ?? "?")@\(at($0)) \(w.stand) \(w.talk.count) messages, last: \(Transcript.oneLine(last?.text ?? "-", 70))" } ?? "nobody") + (w.isAll ? " ALL" : "") + " SIDE \(w.side) SCROLL \(w.scroller.numbers) shown \(min(w.shown, w.lines.count)) of \(w.lines.count)\(w.hasOlder ? " and more" : "")" + (w.problem.map { " PROBLEM \($0)" } ?? "") + (w.asks.map { " ASKS \($0.options.map(\.label).joined(separator: " / "))" } ?? "") + (held.map { " HELD \(names[$0.session.id] ?? "?")" } ?? ""))
     case "level": if let l = Level(rawValue: v) { show(l) } else { print("STAGE no level \(v)") }
     case "unfold": if let m { if !isOpen(m) { turn(m) }; if let c, !isOpen(c) { turn(c.id) } } else { print("STAGE no computer \(v)") }
     case "new": start(m, c)

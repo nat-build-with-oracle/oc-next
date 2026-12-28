@@ -18,8 +18,8 @@ import UniformTypeIdentifiers
   func settle() {
     guard let since = wanted, let v = view, let w = v.window else { return }
     wanted = nil
-    // asked long ago: the person may be typing somewhere else by now
-    guard since.timeIntervalSinceNow > -1 else { return }
+    // asked a while ago (a computer that was busy just then): not while the person is typing somewhere else by now
+    guard since.timeIntervalSinceNow > -1 || (since.timeIntervalSinceNow > -10 && !(w.firstResponder is NSText)) else { return }
     // whoever writes in it already keeps the place where they write
     guard w.firstResponder !== v else { return }
     w.makeFirstResponder(v)

@@ -21,7 +21,8 @@ size=1000x900 go work "tree=$out/work.tree;press=At work;wait=.3;tree=$out/work2
 solis="$(sed -n 's/.*Button "Solis, attic, working[^"]*" at \([0-9]*\),\([0-9]*\) size \([0-9]*\)x.*/\1 \2 \3/p' "$out/work.tree" | head -1 | awk '{ print int($1 + $3 / 2) "," $2 + 37 }')"
 # somebody is looked at, and somebody is held: with the mouse, and then where their places come out round the middle of the window
 go look "press=Solis, attic;wait=.8;talk;tree=$out/look.tree;note=again;press=Solis, attic;wait=.4;talk;stand=away;wait=.4;talk;tree=$out/away.tree"
-go every "watch=Solis/3;wait=.8;press=All 3 places;wait=1.5;tree=$out/every.tree;talk;reply=How is the sun today?;wait=5;tree=$out/every2.tree;press=Only move db;wait=.8;tree=$out/every3.tree;talk"
+go every "watch=Solis/3;wait=.8;press=All 3 places;wait=1.5;every;tree=$out/every.tree;talk;reply=How is the sun today?;wait=5;tree=$out/every2.tree;press=Only move db;wait=.8;tree=$out/every3.tree;talk"
+go silent "watch=Solis/3;wait=.8;every;hush=garden;wait=16;every;tree=$out/silent.tree"
 go asks "watch=Homekeeper;wait=.4;talk"
 # and one writes back: words, an answer to a question, and words while a question stands
 go write "watch=Solis/3;wait=1;reply=How much did we make today?;wait=8;talk"
@@ -86,6 +87,10 @@ check "by the clock" order '^in order 1$'
 check "what one writes there goes to the place that is named" every.tree 'TextArea "To Weekly solar report at studio"' && check "and to that one alone" every2.tree 'How is the sun today'
 check "a click on a place reads that one alone" every3.tree 'move the database|Move the database' 'Button "Only '
 check "a click on somebody brings them to the corner" look '^WATCH Solis@attic open 2 messages'
+check "somebody in several places comes up with all of them" look '^WATCH Solis@attic open .* ALL ' && check "each with its messages" look.tree 'Button "Only move db · garden ada"'
+check "but one that was pressed by its name comes alone" named '^WATCH (Harbor|Mosaic)@studio open' ' ALL '
+check "and they stand by the clock" every '^EVERY [0-9]+ messages of 3 of 3 places, by the clock, .*unread 0, silent 0'
+check "a place that does not answer is told, and the others stay" silent.tree 'cannot be read at the moment' && check "also what was read there before" silent '^EVERY [0-9]+ messages of 3 of 3 places, by the clock, .*unread 0, silent [1-9]'
 check "with every place they are in, and the way to Oracle One" look.tree 'Button "garden ada . move db, finished'; check "with all the rest of the chat" look.tree 'Button "Open its chat in Oracle One'
 awk '/^NOTE again/{on=1} on' "$out/look" > "$out/look2"; check "a second click makes the card small" look2 '^WATCH Solis@attic small'
 check "and it can be put away at the edge" look2 '^WATCH Solis@attic away' && check "from where it comes back" away.tree 'Button "Solis, put away at the edge'

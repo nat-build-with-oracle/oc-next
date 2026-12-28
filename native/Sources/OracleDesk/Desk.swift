@@ -263,11 +263,11 @@ enum Level: String, CaseIterable {
       }
   }
   /// a click on somebody: they come to the corner. Once more on the same one: small again
-  func look(_ s: Session) { if horn == nil, corner.session?.id == s.id, corner.stand == .open { corner.stand = .small } else { read(s) } }
-  /// into the sidebar, in the place of whatever stands there
+  func look(_ s: Session) { if horn == nil, corner.session?.id == s.id, corner.stand == .open { corner.stand = .small } else { readAll(s) } }
+  /// into the sidebar, in the place of whatever stands there: this one place
   func read(_ s: Session) { horn = nil; corner.look(s); corner.turn(all: false) }
-  /// an oracle, and none of its places more than another: all of them at once, if that is how the person reads
-  private func readAll(_ s: Session) { read(s); if corner.prefersAll, spots(of: s).count > 1 { corner.turn(all: true) } }
+  /// the same, but somebody who is in several places comes up with all of them at once. Words written there go to this one
+  private func readAll(_ s: Session) { read(s); if spots(of: s).count > 1 { corner.turn(all: true) } }
   /// only somebody who is in several places has them round the face: with one there is nothing to choose, and that one is read at once
   func hold(_ s: Session, at p: CGPoint) { if spots(of: s).count > 1 { held = Held(session: s, at: p, finger: nil) } else { read(s) } }
   func drag(_ p: CGPoint) {
