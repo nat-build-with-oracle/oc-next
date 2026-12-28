@@ -39,6 +39,8 @@ import SwiftUI
   var isBusy: Bool { step == .opening || step == .saying }
   var canOpen: Bool { to != nil && folder != nil && (step == .choosing || isFailed) }
   private var isFailed: Bool { if case .failed = step { true } else { false } }
+  /// the folders there are still on their way
+  var isLooking: Bool { to.map { folders[$0.account] == nil && troubles[$0.account] == nil } ?? false }
   func pick(machine id: String) {
     machine = id
     let c = at?.crews ?? []

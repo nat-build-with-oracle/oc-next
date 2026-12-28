@@ -19,19 +19,22 @@ struct Overview<Top: View>: View {
   @ViewBuilder let top: () -> Top
   @State private var over = false
   var body: some View {
-    let all = desk.rows(under: over)
+    let all = desk.rows(under: over), busy = desk.busy, pins = desk.pins
     GeometryReader { g in
       let narrow = g.size.width < 600
       VStack(spacing: 0) {
         top()
+        if !pins.isEmpty { PinBar(desk: desk, pins: pins) }
         ScrollViewReader { to in
           ScrollView {
             VStack(alignment: .leading, spacing: 0) {
-              Summary(desk: desk, machines: all)
+              Summary(desk: desk, machines: all).padding(.top, pins.isEmpty ? 0 : 12)
+              if !busy.isEmpty { Working(desk: desk, all: busy) }
               VStack(spacing: 0) { ForEach(all) { MachineRow(desk: desk, m: $0) } }.padding(.horizontal, narrow ? 8 : 24).onHover { over = $0 }
               if !all.isEmpty { foot(narrow) }
             }.frame(maxWidth: 1100).frame(maxWidth: .infinity).thinScrollers()
           }
+          .onChange(of: desk.reach.board.looked) { desk.reread() }
           .onChange(of: desk.fresh) { if let f = desk.fresh { withAnimation(Motion.isLess ? nil : .easeOut(duration: 0.3)) { to.scrollTo(f, anchor: .center) } } }
         }
       }.environment(\.isNarrow, narrow).environment(\.isRoomy, g.size.width >= 900)
@@ -108,13 +111,14 @@ private struct Levels: View {
 }
 
 /// who is in a folded team: a few faces, and how many more
-private struct Faces: View {
+struct Faces: View {
   let desk: Desk, sessions: [Session]
+  var ground = T.well
   static let most = 6
   var body: some View {
     let first = sessions.prefix(Self.most), more = sessions.count - first.count
     HStack(spacing: 6) {
-      HStack(spacing: -7) { ForEach(first) { s in FaceView(desk.face(s), size: Hand.tiny).padding(1.5).background(T.well, in: .circle) } }
+      HStack(spacing: -7) { ForEach(first) { s in FaceView(desk.face(s), size: Hand.tiny).padding(1.5).background(ground, in: .circle) } }
       if more > 0 { Txt("+\(more)", .small, T.text2).monospacedDigit().fixedSize() }
     }.accessibilityHidden(true)
   }
@@ -207,7 +211,7 @@ private struct CrewRow: View {
 private struct Tile: View {
   let desk: Desk, s: Session, name: String
   var body: some View {
-    let mood = Mood(s), app = OneApp.shared.canOpen, fresh = desk.fresh == s.id
+    let mood = Mood(s), app = OneApp.shared.canOpen, fresh = desk.fresh == s.id, about = s.about(desk.me)
     Hover("session:" + s.id) { over in
       Button { OneApp.shared.open(s.chat) } label: {
         HStack(spacing: 11) {
@@ -216,7 +220,7 @@ private struct Tile: View {
             .overlay { if mood == .works { SpinArc(mood.ink, width: 2, part: 0.35, seconds: 1.6).padding(-4) } }
             .overlay(alignment: .bottomTrailing) { if mood != .works { Circle().fill(mood.ink).frame(width: 9, height: 9).padding(2).background(fresh ? T.picked : T.tile, in: .circle).offset(x: 3, y: 3) } }
           VStack(alignment: .leading, spacing: 0) {
-            Txt(name, .row, T.text).lineLimit(1).truncationMode(.middle)
+            HStack(spacing: 5) { Txt(name, .row, T.text).lineLimit(1).truncationMode(.middle); if desk.isPinned(s) { Image(systemName: "pin.fill").font(.system(size: 9)).foregroundStyle(T.text2).accessibilityLabel(L("ปักหมุดไว้", "Pinned")) } }
             // (the colour says what it does: its words stand here only where there is nothing better to tell, or where somebody has to come)
             Txt(mood == .needs || about.isEmpty ? mood.words : about, .small.weight(mood == .needs ? .semibold : .regular), mood == .needs ? T.needsText : mood == .works ? T.worksText : T.text2).lineLimit(1)
           }
@@ -224,18 +228,13 @@ private struct Tile: View {
           if app { Image(systemName: "bubble.left").font(.system(size: 13, weight: .medium)).foregroundStyle(over ? T.accentText : T.text3.opacity(0.7)) }
         }.padding(.horizontal, 12).frame(maxWidth: .infinity, minHeight: Hand.tile, alignment: .leading).background(fresh ? T.picked : T.tile, in: .rect(cornerRadius: 13, style: .continuous))
           .overlay(RoundedRectangle(cornerRadius: 13, style: .continuous).fill(T.ink(over && app ? 0.05 : 0))).contentShape(.rect(cornerRadius: 13, style: .continuous))
-      }.buttonStyle(.plain).hand(app).help("\(s.place) · \(s.pane)\n\(s.title)\n\(s.cwd)" + (app ? "\n" + L("เปิดแชทใน Oracle One", "Opens its chat in Oracle One") : "")).accessibilityLabel([name, mood.words, about].filter { !$0.isEmpty }.joined(separator: ", "))
+      }.buttonStyle(.plain).hand(app).contextMenu { SessionMenu(desk: desk, s: s) }.help("\(s.place) · \(s.pane)\n\(s.title)\n\(s.cwd)" + (app ? "\n" + L("เปิดแชทใน Oracle One", "Opens its chat in Oracle One") : "")).accessibilityLabel([name, mood.words, about].filter { !$0.isEmpty }.joined(separator: ", "))
     }
-  }
-  /// what it does in a worktree, and what its terminal says. One Latin word is only a name once more; Thai is written without spaces
-  private var about: String {
-    let job = s.job(desk.me), title = (s.title.contains(" ") || s.title.isThai) && s.title != job ? s.title : nil
-    return [job, title].compactMap { $0 }.joined(separator: " · ")
   }
 }
 
 /// boxes of one width, as many beside each other as fit
-private struct Tiles: Layout {
+struct Tiles: Layout {
   let least: CGFloat, gap: CGFloat
   private func columns(_ w: CGFloat) -> (Int, CGFloat) { let n = max(1, Int((w + gap) / (least + gap))); return (n, (w - CGFloat(n - 1) * gap) / CGFloat(n)) }
   func sizeThatFits(proposal p: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {

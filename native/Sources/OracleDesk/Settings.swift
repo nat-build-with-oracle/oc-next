@@ -6,6 +6,7 @@ import SwiftUI
 struct SettingsView: View {
   let desk: Desk
   @Bindable private var p = Prefs.shared
+  @Bindable private var allow = Allow.shared
   var body: some View {
     VStack(alignment: .leading, spacing: 18) {
       Grid(alignment: .leading, horizontalSpacing: 20, verticalSpacing: 12) {
@@ -25,6 +26,12 @@ struct SettingsView: View {
           }
         }.background(T.card, in: .rect(cornerRadius: 12, style: .continuous))
         Txt(L("มาจาก herdr machine list และจากเครื่องที่เพิ่มไว้ใน Oracle One", "They come from herdr machine list, and from what was added in Oracle One."), .small, T.text2).fixedSize(horizontal: false, vertical: true)
+      }
+      VStack(alignment: .leading, spacing: 8) {
+        Txt("AI", .body, T.text2)
+        Toggle(isOn: $allow.commands) { Txt(L("ให้ AI บน Mac นี้สั่งแอปนี้ได้", "Let an AI on this Mac work this app"), .body, T.text) }.toggleStyle(.switch).controlSize(.small)
+        Toggle(isOn: $allow.opens) { Txt(L("ให้เปิด session ได้โดยไม่ต้องกด", "Let it open sessions without a press of the button"), .body, T.text) }.toggleStyle(.switch).controlSize(.small).disabled(!allow.commands)
+        Txt(L("สั่งด้วยคำสั่ง desk ในเทอร์มินัล หรือเพิ่มเป็นเครื่องมือของ Claude Code", "With the command desk in a terminal, or as a tool of Claude Code"), .small, T.text2).fixedSize(horizontal: false, vertical: true)
       }
       if let v = Bundle.main.object(forInfoDictionaryKey: "CalVer") as? String { Txt("Oracle Desk \(v)", .small, T.text2).textSelection(.enabled) }
     }.padding(24).frame(width: 460, alignment: .leading).background(T.page)

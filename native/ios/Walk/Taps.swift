@@ -9,6 +9,7 @@ import XCTest
 ///   key=return|up|down|tab|delete|cmd+k|cmd+shift+n …   a real keyboard; Escape cannot be sent (a UI test has no way to on iOS)
 ///   turn=landscapeLeft|landscapeRight|portrait|portraitUpsideDown     fold=DEGREES (iPhone Duo)
 ///   home   front                           away from the app, and back to it
+///   app=LOOK                               the steps after it are for another of our apps, which this one has opened (one, desk, …)
 ///   ios=WORDS   ioshold=WORDS              what iOS itself shows over the app: its question for a permission, a notification.
 ///                                          Held on a phone and pulled down on an iPad, a notification shows its buttons
 ///   has=WORDS   on=NAME                    says whether they can be seen; whether a control is there and works
@@ -121,6 +122,9 @@ final class Taps: XCTestCase {
         try await Task.sleep(for: .seconds(1))
         say("folded to \(Int((hinge.angle * 180 / .pi).rounded())), now \(app.frame.size)")
       case "home": XCUIDevice.shared.press(.home); say("home")
+      case "app":
+        app = XCUIApplication(bundleIdentifier: "com.buildwithoracle.ocnext.\(v)")
+        say(app.wait(for: .runningForeground, timeout: 10) ? "\(v) is in front" : "\(v) is NOT in front")
       case "ios", "ioshold":
         let system = XCUIApplication(bundleIdentifier: "com.apple.springboard")
         let exact = system.buttons.matching(NSPredicate(format: "label == %@", v)).firstMatch

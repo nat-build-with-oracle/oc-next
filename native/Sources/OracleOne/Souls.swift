@@ -52,7 +52,7 @@ import SwiftUI
 /// to know the same
 @MainActor enum Talked {
   private static var files: Files { Boot.shared.store.files }
-  static func key(_ b: OracleCore.Body) -> String { "\(b.soul)@\(b.place)" + (b.worktree.map { "#\($0)" } ?? "") }
+  static func key(_ b: OracleCore.Body) -> String { b.spot }
   static func time(_ b: OracleCore.Body, _ c: Chat?, in s: Soul) -> Double {
     let said = (c?.direct?.timeIntervalSince1970 ?? 0) * 1000, key = key(b)
     // of two panes in one place the memory belongs to the one that was written in

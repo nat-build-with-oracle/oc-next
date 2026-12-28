@@ -40,6 +40,17 @@ struct Machine: Identifiable {
   var troubles: [(user: String, why: String)] { accounts.compactMap { a in if case .failed(let why) = a.answer { (a.user, why) } else { nil } } }
 }
 
+/// a session, and the computer it is on
+struct Placed: Identifiable { let session: Session, machine: Machine; var id: String { session.id } }
+
+extension OracleCore.Body {
+  /// what it does in a worktree, and what its terminal says. One Latin word is only a name once more; Thai is written without spaces
+  @MainActor func about(_ me: String) -> String {
+    let job = job(me), title = (title.contains(" ") || title.isThai) && title != job ? title : nil
+    return [job, title].compactMap { $0 }.joined(separator: " · ")
+  }
+}
+
 /// how far everything is unfolded
 enum Level: String, CaseIterable {
   case computers, teams, sessions
@@ -59,13 +70,19 @@ enum Level: String, CaseIterable {
   private(set) var turned: Set<String> { didSet { if remembers { UserDefaults.standard.set(turned.sorted(), forKey: "turned") } } }
   /// a new session on its way; nil: everything there is
   private(set) var opener: Opener?
-  /// the one that was just opened: marked for a moment
+  /// one that was just opened, or that somebody wants to be seen: marked for a moment
   private(set) var fresh: String?
+  /// who works is told on top; false: somebody put that away
+  var showsWork: Bool { didSet { if remembers { UserDefaults.standard.set(showsWork, forKey: "work") } } }
+  /// what an AI did here a moment ago, and how to take it back (Control.swift)
+  var told: Told?
+  struct Told: Identifiable { let id = UUID(); var face: Face, who: String, what: String, undo: (() -> Void)? }
 
   init(_ reach: any Reaching, remembers: Bool) {
     self.reach = reach
     self.remembers = remembers
     level = (remembers ? UserDefaults.standard.string(forKey: "level") : nil).flatMap(Level.init) ?? .teams
+    showsWork = !remembers || UserDefaults.standard.object(forKey: "work") as? Bool ?? true
     turned = remembers ? Set(UserDefaults.standard.stringArray(forKey: "turned") ?? []) : []
   }
   /// The core looks around for as long as somebody listens. (On an iPad the store does: it knows how to come back after a sleep)
@@ -102,16 +119,36 @@ enum Level: String, CaseIterable {
   func isOpen(_ m: Machine) -> Bool { (level != .computers) != turned.contains(m.id) }
   func isOpen(_ c: Crew) -> Bool { (level == .sessions) != turned.contains(c.id) }
   func turn(_ id: String) { turned.formSymmetricDifference([id]) }
-  func show(_ l: Level) { level = l; turned = [] }
+  func show(_ l: Level, turned: Set<String> = []) { level = l; self.turned = turned }
   func face(_ s: Session) -> Face { (reach.board.soul(of: s.chat) ?? Soul(id: s.soul, name: names[s.id] ?? s.soul, bodies: [])).face(reach.board) }
   func face(_ f: Folder) -> Face { Soul(id: f.soul, name: f.name, bodies: []).face(reach.board) }
+
+  // ── who works, and who is pinned ──
+  /// whoever waits for the person comes first
+  var busy: [Placed] {
+    let names = names
+    return machines.flatMap { m in m.sessions.filter { [.needs, .works].contains(Mood($0)) }.map { Placed(session: $0, machine: m) } }
+      .sorted { (Mood($0.session).rawValue, (names[$0.id] ?? "").lowercased(), $0.id) < (Mood($1.session).rawValue, (names[$1.id] ?? "").lowercased(), $1.id) }
+  }
+  /// The same pins as in Oracle One, on this Mac and on every device that asks it
+  private var files: Files { Boot.shared.store.files }
+  var pins: [Placed] {
+    let order = Dictionary(files.state.pinned.enumerated().map { ($1, $0) }, uniquingKeysWith: { a, _ in a })
+    return machines.flatMap { m in m.sessions.compactMap { s in order[s.spot] == nil ? nil : Placed(session: s, machine: m) } }.sorted { (order[$0.session.spot]!, $0.session.pane) < (order[$1.session.spot]!, $1.session.pane) }
+  }
+  /// a click on somebody: the chat in Oracle One, else their place on this page
+  func go(to s: Session) { if OneApp.shared.canOpen { OneApp.shared.open(s.chat) } else { point(at: s) } }
+  func isPinned(_ s: Session) -> Bool { files.state.pinned.contains(s.spot) }
+  func pin(_ s: Session, _ on: Bool) { let k = s.spot; files.update { st in st.pinned.removeAll { $0 == k }; if on { st.pinned.append(k) } } }
+  /// another app of this Mac may have changed them
+  func reread() { files.reload() }
 
   // ── a new session ──
   func start(_ machine: Machine? = nil, _ crew: Crew? = nil) { opener = Opener(self, machine?.id, crew?.id) }
   func leave() { opener = nil }
   /// it is there: its computer and its herdr session are unfolded, and it is marked for some seconds
-  func arrived(_ b: Session) {
-    opener = nil
+  func arrived(_ b: Session) { opener = nil; point(at: b) }
+  func point(at b: Session) {
     if let m = machines.first(where: { $0.id == b.host }), !isOpen(m) { turn(m.id) }
     // (a herdr session that was empty until now stands in the list with the next look)
     if (level == .sessions) == turned.contains(b.place) { turn(b.place) }

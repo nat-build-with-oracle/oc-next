@@ -60,7 +60,8 @@ public struct FaceView: View {
       }
     }
     .frame(width: size, height: size)
-    .clipShape(RoundedRectangle(cornerRadius: corner.map { $0 * size } ?? size / 2, style: .continuous))
+    // (a rounded rectangle of half its size is not quite round: one sees it on a large face)
+    .clipShape(corner.map { AnyShape(RoundedRectangle(cornerRadius: $0 * size, style: .continuous)) } ?? AnyShape(Circle()))
     .accessibilityHidden(true)
   }
   private var isLetter: Bool { face.emoji.unicodeScalars.first.map { CharacterSet.alphanumerics.contains($0) } ?? false }
