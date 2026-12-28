@@ -71,7 +71,7 @@ beside each name stands what became of it there: on its way, there, or why not.
 |---|---|
 | which oracles there are | the repos under `ghq root`, the one used last on top, and every folder an oracle runs in now |
 | open | `herdr workspace create --no-focus` in that folder, then `herdr agent start --kind claude`. The shell needs a moment and a name may be taken: it is tried again for both. What does not start leaves nothing behind |
-| a folder Claude Code was never in | it asks whether the files there may be trusted, and so does the app. A no closes the terminal again |
+| a folder Claude Code was never in | it asks whether the files there may be trusted, and so does the app. A no closes the terminal again, and Esc is a no |
 | nobody is signed in there | the app says so, and sends nothing |
 | the first task | goes the way of every message (`herdr agent prompt`) |
 

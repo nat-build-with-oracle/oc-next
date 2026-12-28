@@ -12,6 +12,7 @@ go fold "press=Computers;wait=.3;desk;press=garden, 2 teams;wait=.3;tree=$out/fo
 go find "new=attic/library;wait=.6;oracle=night;desk;tree=$out/find.tree"
 go trust "new=attic/library;wait=.6;oracle=night;first=Say hello;go;desk;tree=$out/trust.tree;yes;wait=1.4;desk"
 go no "new=attic/library;wait=.6;oracle=night;go;no;desk;leave;wait=1.2;note=after;desk"
+go esc "new=attic/library;wait=.6;oracle=night;go;key=esc;wait=1;note=left;desk;new=attic/library;wait=.6;oracle=night;go;desk"
 go known "new=garden/spare;wait=.6;oracle=homekeeper;first=What is left from last night?;go;wait=1.4;desk"
 go same "new=attic;wait=.8;oracle=solis;computer=studio;wait=.8;desk;tree=$out/same.tree"
 go pins "pin=Homekeeper;pin=Solis;wait=.3;desk;tree=$out/pins.tree;unpin=Homekeeper;wait=.2;note=less;desk"
@@ -22,8 +23,8 @@ solis="$(sed -n 's/.*Button "Solis, attic, working[^"]*" at \([0-9]*\),\([0-9]*\
 go look "press=Solis, attic;wait=.8;talk;tree=$out/look.tree;note=again;press=Solis, attic;wait=.4;talk;stand=away;wait=.4;talk;tree=$out/away.tree"
 go asks "watch=Homekeeper;wait=.4;talk"
 # and one writes back: words, an answer to a question, and words while a question stands
-go write "watch=Solis/3;wait=1;reply=How much did we make today?;wait=4;talk"
-go choose "watch=Homekeeper;wait=1.5;pick=2;wait=3;talk;desk"
+go write "watch=Solis/3;wait=1;reply=How much did we make today?;wait=8;talk"
+go choose "watch=Homekeeper;wait=1.5;pick=2;wait=1.4;desk;wait=7;talk"
 go early "watch=Homekeeper;wait=1.5;reply=Only the tests;wait=.6;talk"
 size=1000x900 go moons "rclick=$solis;wait=.8;tree=$out/moons.tree;over=1;wait=.8;note=beside;click=900,850;wait=.4;talk;rclick=$solis;wait=.8;click=500,662;wait=1;talk"
 go single "rclick=93,340;wait=.8;talk;tree=$out/single.tree;press=Pin to the top;wait=.3;desk"
@@ -63,6 +64,7 @@ check "after a yes it is there, at work on its first task" trust 'DESK 39 sessio
 check "and stands in that herdr session" trust 'library kim 12 open: .*Night Watch/works'
 check "after a no nothing is left behind" no 'STEP choosing'
 awk '/^NOTE after/{on=1} on' "$out/no" > "$out/no2"; check "not in the list either" no2 '^DESK 38 sessions'
+awk '/^NOTE left/{on=1} on' "$out/esc" > "$out/esc2"; check "Esc is a no, too, and leaves no terminal behind" esc2 'STEP trust.*pane: "w90:p1"' 'w91:p1'
 check "a herdr session without anybody can be chosen" known 'spare ada 1 open: Homekeeper/works'
 check "another computer keeps the oracle that was chosen" same.tree 'demo-co/solis-oracle' 'Find an oracle'
 check "Cmd-N opens the page, Esc leaves it" keys '^DESK 38 sessions on 4 computers, needs 1 works 7 done 16 free 14$'

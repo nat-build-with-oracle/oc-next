@@ -100,5 +100,12 @@ import SwiftUI
     }
   }
   /// back to everything there is
-  func leave() { if case .half(let b, _) = step { desk.arrived(b) } else { desk.leave() } }
+  func leave() {
+    switch step {
+    case .half(let b, _): desk.arrived(b)
+    // Esc while a folder is asked about is a no: the terminal that waits there is closed again
+    case .trust(let r): desk.leave(); Task { [reach = desk.reach] in try? await reach.discard(r) }
+    default: desk.leave()
+    }
+  }
 }
