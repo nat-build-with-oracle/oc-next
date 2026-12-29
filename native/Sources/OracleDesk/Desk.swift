@@ -114,6 +114,8 @@ enum Level: String, CaseIterable {
   var showsWork: Bool { didSet { if remembers { UserDefaults.standard.set(showsWork, forKey: "work") } } }
   /// what an AI did here a moment ago, and how to take it back (Control.swift)
   var told: Told?
+  /// cards a command is at now, by their id in small letters (CardWords.swift)
+  @ObservationIgnored var busyCards: Set<String> = []
   /// what stands on the page of tasks beside the notes themselves
   let pad: TaskPad
   struct Told: Identifiable { let id = UUID(); var face: Face, who: String, what: String, undo: (() -> Void)? }
@@ -241,7 +243,7 @@ enum Level: String, CaseIterable {
   }
   static func ago(_ ms: Double) -> String {
     let s = Date.now.timeIntervalSince1970 - ms / 1000
-    return s < 60 ? L("เมื่อกี้", "just now") : s < 3600 ? L("\(Int(s / 60)) นาที", "\(Int(s / 60)) min") : L("\(Int(s / 3600)) ชม.", "\(Int(s / 3600)) h")
+    return s < 60 ? L("เมื่อกี้", "just now") : s < 3600 ? L("\(Int(s / 60)) นาที", "\(Int(s / 60)) min") : s < 86400 ? L("\(Int(s / 3600)) ชม.", "\(Int(s / 3600)) h") : L("\(Int(s / 86400)) วัน", "\(Int(s / 86400)) d")
   }
   /// How much colour is left to one that stopped then: 0.85 at once, half of it after half an hour, 0 (grey) from an hour on
   static func colour(_ ms: Double, at now: Date) -> Double { 0.85 * (1 - min(1, max(0, (now.timeIntervalSince1970 - ms / 1000) / 3600))) }

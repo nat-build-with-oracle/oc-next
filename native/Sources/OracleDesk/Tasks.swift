@@ -45,6 +45,17 @@ struct Job: Identifiable, Equatable {
   /// an AI reads what is written now; off: it is a task at once
   var sorts: Bool { didSet { if remembers { UserDefaults.standard.set(sorts, forKey: "sorts") } } }
   var only = Only.all
+  /// the same as columns (Board.swift), and what stands there: whose cards alone, how many of a column, the card that is open, an oracle that was given it and is on several
+  /// computers, and the small page that makes a file of it all
+  var isBoard: Bool { didSet { if remembers { UserDefaults.standard.set(isBoard, forKey: "board") } } }
+  var whose: String?
+  var many: [Column: Int] = [:]
+  private(set) var card: String?
+  var wants: Soul?
+  var shares = false { didSet { if shares { card = nil } } }
+  var privates = false
+  var isOver: Bool { isBoard && (card != nil || shares) }
+  func look(_ id: String?) { (card, wants) = (id, nil); if id != nil { shares = false } }
   var showsAll = false
   var showsDone = false
   /// lines whose own words, or whose whole text, can be read
@@ -57,7 +68,7 @@ struct Job: Identifiable, Equatable {
   var givings: [String: Giving] = [:]
   @ObservationIgnored private let remembers: Bool
   @ObservationIgnored private var turns: [String: UUID] = [:]
-  init(remembers: Bool) { self.remembers = remembers; sorts = !remembers || UserDefaults.standard.object(forKey: "sorts") as? Bool ?? true }
+  init(remembers: Bool) { self.remembers = remembers; isBoard = remembers && UserDefaults.standard.bool(forKey: "board"); sorts = !remembers || UserDefaults.standard.object(forKey: "sorts") as? Bool ?? true }
   func open(_ id: String) { opened.formSymmetricDifference([id]) }
   func leaves(_ n: Note) {
     let turn = UUID()
@@ -133,7 +144,7 @@ extension Desk {
   /// oracles that have a repository and are there now
   var oracles: [Soul] { reach.board.souls.filter { s in s.id.contains("/") && s.bodies.contains { !$0.pane.isEmpty } } }
   /// (one that nobody has seen since the start is called after its folder)
-  func soul(called id: String) -> Soul { reach.board.souls.first { $0.id == id } ?? Soul(id: id, name: (id as NSString).lastPathComponent.replacingOccurrences(of: "-oracle", with: "").replacingOccurrences(of: "-", with: " ").capitalized, bodies: []) }
+  func soul(called id: String) -> Soul { reach.board.souls.first { $0.id == id } ?? Soul(id: id, name: Soul.plainName(id), bodies: []) }
   func face(of id: String) -> Face { soul(called: id).face(reach.board) }
   /// where a worktree of it can be made: one chat on each computer, its own folder before a worktree
   func homes(_ s: Soul) -> [Session] { var seen: Set<String> = []; return s.bodies.filter { !$0.pane.isEmpty }.sorted { ($0.worktree == nil ? 0 : 1) < ($1.worktree == nil ? 0 : 1) }.filter { seen.insert($0.computer).inserted } }
@@ -240,6 +251,21 @@ enum DemoTasks {
       i(r + "solis-oracle#9", 50, "ส่งออกรายงานเป็น PDF", "Export the report as a PDF"), i(r + "river-oracle#27", 75, "กล้องริมน้ำส่งภาพมืด", "The river camera sends dark pictures"),
       i("harbour-works/tide-oracle#2", 120, "ปุ่มย้อนกลับไม่ทำงานบนมือถือ", "The back button does nothing on a phone"), i(r + "pigment-oracle#5", 200, "สีของโปสเตอร์เพี้ยนตอนพิมพ์", "The poster's colours change in print"),
     ]
+    // what the board makes of them: something in every column
+    func more(_ name: String, _ change: (inout Issue) -> Void) { if let k = b.issues.firstIndex(where: { $0.id == r + name || $0.id == name }) { b.issues[k].isPrivate = true; change(&b.issues[k]); b.issues[k].changed = b.issues[k].changed ?? b.issues[k].at } }
+    more("petkeeper-oracle#8") { ($0.labels, $0.taker, $0.sub) = (["doing"], "Petkeeper", [2, 5]) }
+    more("solis-oracle#12") { $0.isPrivate = false }
+    more("harbour-works/tide-oracle#4") { $0.isPrivate = false }
+    more("homekeeper-oracle#19") { ($0.labels, $0.taker, $0.why, $0.changed) = (["doing", "waiting"], "Homekeeper", L("ให้ไฟดับกี่โมงดี", "At what time shall they go off?"), now - 40 * 60_000) }
+    more("solis-oracle#9") { ($0.pr, $0.hasPR, $0.taker, $0.labels, $0.changed) = (14, true, "Solis", ["doing"], now - 5 * 3_600_000) }
+    more("river-oracle#27") { ($0.labels, $0.taker, $0.changed) = (["doing"], "River", now - 20 * 60_000) }
+    more("harbour-works/tide-oracle#2") { ($0.pr, $0.hasPR, $0.isPrivate) = (6, true, false) }
+    more("pigment-oracle#5") { ($0.who, $0.sub) = (["kim"], [1, 3]) }
+    b.closed = [("solis-oracle#7", 6.0, "แจ้งเตือนเมื่ออินเวอร์เตอร์เงียบ", "Say so when the inverter falls silent"), ("river-oracle#22", 28, "ส่งภาพทุกห้านาที", "Send a picture every five minutes"), ("homekeeper-oracle#16", 70, "รายงานเช้ามาก่อนเจ็ดโมง", "The morning report comes before seven")].map { (name, hours, th, en) in
+      var c = i(r + name, hours + 90, th, en)
+      (c.closed, c.isPrivate) = (now - hours * 3_600_000, !name.hasPrefix("river"))
+      return c
+    }
     b.at = now
     f.issue(b)
     f.reads(r + "solis-oracle", told: true)

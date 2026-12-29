@@ -7,6 +7,7 @@ import OracleKit
 ///   pin=ORACLE  unpin=ORACLE  spots=ORACLE (prints where it is)  watch=ORACLE[/N]  stand=open|small|away  side=left|right  faces (prints those at the sides)  pins=aside|bar  reply=WORDS  screen[=off]  rested (prints who rests)  settled (waits for every computer)  pick=N (an answer to its question)  call=COMPUTER[/TEAM]|work:OWNER|oracle:NAME (the megaphone)  shout=WORDS (through it)  slash=/WO (prints the skills)  hush=COMPUTER (a made-up one falls silent)  hold=ORACLE  over=N (the Nth moon)  take  talk (prints the card)  level=computers|teams|sessions|works|tasks  every (all places of whoever is looked at)  unfold=NAME (a computer, or COMPUTER/TEAM)  new[=COMPUTER[/TEAM]]  computer=NAME  crew=NAME  oracle=NAME  first=WORDS  go
 ///   tasks (prints what there is to do)  jot=WORDS (writes a note; `note` only prints)  turn (the next level, as the button for the left thumb)  idea=on|off|WORDS (the small field over a page, and words in it)  sorts=on|off (does an AI read it)  reader=ORACLE|  answer=WORDS (to the first question)  approve  keep  (the first proposal)  finish=WORDS, undone=WORDS, unmake=WORDS, visit=WORDS (the line or note with these words)
 ///   filter=all|tasks|issues  shows=WORDS (its own words)  give=WORDS/ORACLE (waits until it has it, or something asks)  trusts=yes|no  stuck=WORDS/trust|asks|half (a made-up terminal that asks: no made-up computer does)  doubt=WORDS (GitHub is silent)  work=on|off (the line of those at work)
+///   board=on|off  whose=ORACLE|  card=WORDS| (its details)  drop=WORDS/ORACLE (a card let go over an oracle)  share[=off]  privates=on|off  still=PATH (the page as a file)  cards (prints the board)
 ///   yes, no (to the question about the folder)  leave  desk (prints what there is)
 extension Desk {
   func step(_ name: String, _ v: String) async -> Bool {
@@ -74,7 +75,7 @@ extension Desk {
       if name == "yes" { opener?.trust(r) } else { opener?.drop(r) }
       for _ in 0..<600 where opener?.isBusy == true { try? await Task.sleep(for: .milliseconds(100)) }
     case "leave": opener?.leave()
-    case "tasks", "jot", "idea", "turn", "sorts", "reader", "answer", "approve", "keep", "finish", "undone", "unmake", "visit", "filter", "shows", "give", "trusts", "stuck", "doubt", "work": await taskStep(name, v)
+    case "tasks", "jot", "idea", "turn", "sorts", "reader", "answer", "approve", "keep", "finish", "undone", "unmake", "visit", "filter", "shows", "give", "trusts", "stuck", "doubt", "work", "board", "whose", "card", "drop", "share", "privates", "still", "cards": await taskStep(name, v)
     case "title", "apart": if let w = works.first(where: { $0.owner == p.first }), name == "apart" || p.count > 1 { self.name(w, name == "apart" ? nil : p[1]) } else { print("STAGE no work \(v)") }
     case "works": for w in works { print("WORK \(w.owner.isEmpty ? "-" : w.owner) \(w.all.count) on \(w.hosts.joined(separator: ",")) as \(w.users.joined(separator: ",")): " + w.all.map { "\(names[$0.id] ?? "?")@\(at($0.session))" }.joined(separator: " ")) }
     case "desk":
@@ -109,6 +110,21 @@ extension Desk {
     case "filter": pad.only = ["tasks": .tasks, "issues": .issues][v] ?? .all
     case "shows": if let job { pad.open(job.id) } else { missing() }
     case "doubt": var b = files.issues; b.trouble = v.isEmpty ? nil : v; files.issue(b)
+    case "board": pad.isBoard = v != "off"
+    case "whose": pad.whose = v.isEmpty ? nil : board.owner(called: v)?.id
+    case "card": if v.isEmpty { pad.look(nil) } else if let c = board.cards.first(where: { fits($0.job.title) || fits($0.job.name) }) { pad.look(c.id) } else { missing() }
+    case "drop":
+      let b = board
+      guard let c = b.cards.first(where: { fits($0.job.title) || fits($0.job.name) }), let o = b.owner(called: p.last ?? "") else { return missing() }
+      print("DROP \(drop(Desk.carried + c.id, on: o))")
+      await settled(c.id)
+    case "share": pad.shares = v != "off"
+    case "privates": pad.privates = v != "off"
+    case "still": let f = BoardFile.page(self, privates: pad.privates); try? Data(f.html.utf8).write(to: URL(fileURLWithPath: v)); print("FILE \(f.cards) cards, \(f.privates) private")
+    case "cards":
+      let b = board
+      print("BOARD " + Column.allCases.map { c in "\(c) \(b.cards.count { $0.column == c })" }.joined(separator: " ") + " OWNERS " + b.owners.map { "\($0.name) \($0.open)" }.joined(separator: ", "))
+      for c in b.cards { print("  \(c.column) \(c.job.name ?? "NOTE") \(b.of[c.owner]?.name ?? "?") \(Transcript.oneLine(c.job.title, 60))" + (c.who.map { " BY \($0)" } ?? "")) }
     case "give":
       guard let job, let s = oracles.first(where: { $0.name.lowercased() == p.last?.lowercased() }), let h = homes(s).first else { return missing() }
       give(job, to: h)

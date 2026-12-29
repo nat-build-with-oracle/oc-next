@@ -64,11 +64,34 @@ public struct Issue: Codable, Identifiable, Equatable, Sendable {
   public var at: Double
   /// a pull request that names it is open
   public var hasPR: Bool?
+  // What the board is made of (Column). Any of it may be missing: an older app asked for less
+  public var pr: Int?
+  public var labels: [String]?
+  /// who is assigned; and the oracle that said it took it (Cards.swift)
+  public var who: [String]?, taker: String?
+  /// why it waits for a person
+  public var why: String?
+  /// sub-issues that are done, and all of them
+  public var sub: [Int]?
+  public var changed: Double?, closed: Double?
+  /// nil: nobody knows, and then it counts as private
+  public var isPrivate: Bool?
+  /// a card command changed it here at this time: GitHub's search tells it a little later
+  public var told: Double?
   public var repo: String { String(id.split(separator: "#").first ?? "") }
   public init(id: String, title: String, url: String, at: Double, hasPR: Bool? = nil) { (self.id, self.title, self.url, self.at, self.hasPR) = (id, title, url, at, hasPR) }
 }
 
+/// Where something stands on the board. It follows from what is true, and nobody keeps it by hand
+public enum Column: String, CaseIterable, Codable, Sendable { case waiting, todo, doing, review, done }
+extension Issue {
+  public static let waits = ["waiting", "approval"], doing = "doing"
+  func has(_ label: String) -> Bool { labels?.contains { $0.lowercased() == label } == true }
+  public var column: Column { closed != nil ? .done : Self.waits.contains(where: has) ? .waiting : hasPR == true ? .review : has(Self.doing) || who?.isEmpty == false ? .doing : .todo }
+}
+
 /// notes.json. reader: whom the notes are read by, the id of an oracle; nil: nobody yet
 struct NoteBook: Codable, Equatable { var notes: [String: Note] = [:]; var reader: String? }
-/// issues.json, written by Oracle One of the Mac alone. at: when GitHub was asked; trouble: why it did not answer
-public struct IssueBook: Codable, Equatable, Sendable { public var issues: [Issue] = []; public var at: Double = 0; public var trouble: String?; public init() {} }
+/// issues.json, written by Oracle One of the Mac, and by a card command for its one issue. closed: those of the last seven days, apart from the open ones because an older app
+/// takes all of `issues` for open. at: when GitHub was asked; trouble: why it did not answer
+public struct IssueBook: Codable, Equatable, Sendable { public var issues: [Issue] = []; public var closed: [Issue]?; public var at: Double = 0; public var trouble: String?; public init() {} }

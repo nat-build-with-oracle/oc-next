@@ -42,10 +42,10 @@ import Foundation
     askGitHub()
   }
 
-  static func isID(_ s: String) -> Bool { s.range(of: "^[A-Za-z0-9][A-Za-z0-9-]{0,39}$", options: .regularExpression) != nil && !s.hasSuffix("\n") }
-  static func isRepo(_ s: String) -> Bool { s.range(of: #"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$"#, options: .regularExpression) != nil && !s.hasPrefix("-") && !s.hasSuffix("\n") }
+  nonisolated static func isID(_ s: String) -> Bool { s.range(of: "^[A-Za-z0-9][A-Za-z0-9-]{0,39}$", options: .regularExpression) != nil && !s.hasSuffix("\n") }
+  nonisolated static func isRepo(_ s: String) -> Bool { s.range(of: #"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$"#, options: .regularExpression) != nil && !s.hasPrefix("-") && !s.hasSuffix("\n") }
   /// "demo-co/solis-oracle#12" in two
-  static func parts(_ issue: String) -> (repo: String, number: String)? {
+  nonisolated static func parts(_ issue: String) -> (repo: String, number: String)? {
     guard issue.range(of: #"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+#[0-9]+$"#, options: .regularExpression) != nil, let i = issue.firstIndex(of: "#") else { return nil }
     let repo = String(issue[..<i]), number = String(issue[issue.index(after: i)...])
     return isRepo(repo) && number.allSatisfy(\.isNumber) ? (repo, number) : nil
@@ -128,29 +128,23 @@ import Foundation
     Task { await look(in: repos); isAsking = false }
   }
   private func look(in repos: [String]) async {
-    var got: [String: Result<[Issue], Error>] = [:]
-    // Four at a time, each with its own share. (Not as a task group that is filled up while it is read: in an optimised build that one brought the app down)
-    let lanes = (0..<4).map { k in
-      Task { [run] in
-        var all: [(String, Result<[Issue], Error>)] = []
-        for i in stride(from: k, to: repos.count, by: 4) { do { all.append((repos[i], .success(try await Self.issues(repos[i], run)))) } catch { all.append((repos[i], .failure(error))) } }
-        return all
-      }
-    }
-    for l in lanes { for (r, i) in await l.value { got[r] = i } }
-    var book = files.issues
-    let old = Dictionary(grouping: book.issues, by: \.repo), errors = got.values.compactMap { r -> Error? in if case .failure(let e) = r { e } else { nil } }
+    let began = Note.now, got: Result<(open: [Issue], closed: [Issue]), Error>
+    do { got = .success(try await Self.issues(repos, run)) } catch { got = .failure(error) }
+    switch got {
     // what was heard last stays, and `at` says from when it is
-    book.trouble = errors.lazy.compactMap { Self.trouble($0, self.T) }.first ?? (errors.count == got.count && !errors.contains(where: Self.isGone) ? T("GitHub ไม่ตอบ", "GitHub does not answer") : nil)
-    if book.trouble == nil {
-      book.at = Note.now
-      // one that does not answer this time keeps what it had; one that this account cannot see has none
-      book.issues = repos.flatMap { r -> [Issue] in switch got[r] { case .success(let i): i; case .failure(let e) where !Self.isGone(e): old[r] ?? []; default: [] } }.sorted { ($1.at, $0.id) < ($0.at, $1.id) }
+    case .failure(let e): files.issue { $0.trouble = Self.trouble(e, T) ?? T("GitHub ไม่ตอบ", "GitHub does not answer") }
+    case .success(let (open, closed)):
+      files.issue { b in
+        // (what a card command changed a moment ago is not in GitHub's search yet)
+        let mine = (b.issues + (b.closed ?? [])).filter { ($0.told ?? 0) > began - 60_000 }, ids = Set(mine.map(\.id))
+        func all(_ new: [Issue], _ own: [Issue]) -> [Issue] { (new.filter { !ids.contains($0.id) } + own).sorted { ($1.at, $0.id) < ($0.at, $1.id) } }
+        (b.issues, b.closed) = (all(open, mine.filter { $0.closed == nil }), all(closed, mine.filter { $0.closed != nil }))
+        (b.at, b.trouble) = (Note.now, nil)
+      }
+      await close(Dictionary(uniqueKeysWithValues: repos.map { r in (r, open.filter { $0.repo == r }) }))
     }
-    files.issue(book)
-    await close(got.compactMapValues { try? $0.get() })
   }
-  /// An issue that was closed on GitHub takes its note along. One that is only missing from the list is asked for: the list ends after fifty, and a new one may be younger than it
+  /// An issue that was closed on GitHub takes its note along. One that is only missing from the list is asked for: the list ends after a thousand, and a new one may be younger than it
   private func close(_ open: [String: [Issue]]) async {
     let missing = files.notes.values.filter { n in n.state == .open && n.wish == nil && n.issue.flatMap(Self.parts).map { p in open[p.repo].map { !$0.contains { $0.id == n.issue } } ?? false } ?? false }
     struct Row: Decodable { var state: String }
@@ -159,20 +153,55 @@ import Foundation
       for n in notes { files.note(n.id) { if $0.state == .open, $0.issue == issue, $0.wish == nil { $0.state = .done } } }
     }
   }
-  private nonisolated static func issues(_ repo: String, _ run: Run) async throws -> [Issue] {
-    struct Row: Decodable { var number: Int; var title: String; var url: String; var createdAt: String }
-    struct Pull: Decodable { var title: String; var body: String? }
-    let rows = try JSONDecoder().decode([Row].self, from: await run(["issue", "list", "--repo", repo, "--state", "open", "--limit", "50", "--json", "number,title,url,createdAt"]))
-    guard !rows.isEmpty else { return [] }
-    // (without an answer to this nothing is missing but a mark)
-    let pulls = (try? JSONDecoder().decode([Pull].self, from: await run(["pr", "list", "--repo", repo, "--state", "open", "--limit", "50", "--json", "title,body"]))) ?? []
-    let named = Set(pulls.flatMap { "\($0.title)\n\($0.body ?? "")".matches(of: /(?:^|[\s(\[,:])#(\d{1,9})\b/).compactMap { Int($0.1) } }), time = ISO8601DateFormatter()
-    return rows.map { Issue(id: "\(repo)#\($0.number)", title: String($0.title.prefix(300)), url: $0.url.hasPrefix("https://") ? $0.url : "https://github.com/\(repo)/issues/\($0.number)", at: (time.date(from: $0.createdAt)?.timeIntervalSince1970 ?? 0) * 1000, hasPR: named.contains($0.number) ? true : nil) }
+  /// All repositories in one question: the open issues, and those that were finished within seven days. (One that this account cannot see is passed over)
+  private nonisolated static func issues(_ repos: [String], _ run: Run) async throws -> (open: [Issue], closed: [Issue]) {
+    let of = repos.map { "repo:" + $0 }.joined(separator: " "), week = Date.now.addingTimeInterval(-7 * 86_400).formatted(.iso8601.year().month().day())
+    var open = try await search("is:issue is:open \(of)", run)
+    let closed = try await search("is:issue is:closed reason:completed closed:>=\(week) \(of)", run)
+    // Who took it and why it waits stands in the comments: only those of the few that are taken or wait are read. (Without an answer to this nothing is missing but a name)
+    if open.contains(where: { $0.labels?.isEmpty == false }), let said = try? await search("is:issue is:open label:\(([Issue.doing] + Issue.waits).joined(separator: ",")) \(of)", comments: true, run) {
+      let by = Dictionary(said.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+      for i in open.indices { if let s = by[open[i].id] { (open[i].taker, open[i].why) = (s.taker, s.why) } }
+    }
+    func named(_ all: [Issue]) -> [Issue] { let own = Dictionary(repos.map { ($0.lowercased(), $0) }, uniquingKeysWith: { a, _ in a }); return all.map { i in var i = i; if let r = own[i.repo.lowercased()] { i.id = r + i.id.dropFirst(i.repo.count) }; return i } }
+    return (named(open), named(closed))
   }
-  /// a repository that is not on GitHub, that this account may not see, or that has no issues
-  private static func isGone(_ e: Error) -> Bool { let s = e.localizedDescription; return ["Could not resolve to a Repository", "has disabled issues", "HTTP 404"].contains { s.contains($0) } }
+  private nonisolated static func search(_ words: String, comments: Bool = false, _ run: Run) async throws -> [Issue] {
+    struct Some<N: Decodable>: Decodable { var nodes: [N?]? }
+    struct Who: Decodable { var login: String }; struct Label: Decodable { var name: String }; struct Pull: Decodable { var number: Int }
+    struct Repo: Decodable { var nameWithOwner: String; var isPrivate: Bool }; struct Sub: Decodable { var total: Int; var completed: Int }
+    struct Row: Decodable {
+      var number: Int?; var title: String?; var url: String?; var createdAt: String?; var updatedAt: String?; var closedAt: String?; var repository: Repo?
+      var assignees: Some<Who>?; var labels: Some<Label>?; var closedByPullRequestsReferences: Some<Pull>?; var subIssuesSummary: Sub?; var comments: Some<Comment>?
+    }
+    struct Page: Decodable { var hasNextPage: Bool; var endCursor: String? }
+    struct Answer: Decodable { struct D: Decodable { var search: S }; struct S: Decodable { var pageInfo: Page; var nodes: [Row?] }; var data: D }
+    let fields = "number title url createdAt updatedAt closedAt repository{nameWithOwner isPrivate} assignees(first:3){nodes{login}} labels(first:20){nodes{name}} closedByPullRequestsReferences(first:1,includeClosedPrs:false){nodes{number}} subIssuesSummary{total completed}"
+      + (comments ? " comments(last:30){nodes{body createdAt authorAssociation}}" : "")
+    let ask = "query($q:String!,$a:String){search(query:$q,type:ISSUE,first:\(comments ? 50 : 100),after:$a){pageInfo{hasNextPage endCursor} nodes{... on Issue{\(fields)}}}}"
+    let time = ISO8601DateFormatter()
+    func ms(_ s: String?) -> Double? { s.flatMap(time.date).map { $0.timeIntervalSince1970 * 1000 } }
+    var all: [Issue] = [], after: String?
+    // (GitHub tells a thousand at most)
+    for _ in 0..<10 {
+      let s = try JSONDecoder().decode(Answer.self, from: await run(["api", "graphql", "-f", "query=" + ask, "-f", "q=" + words] + (after.map { ["-f", "a=" + $0] } ?? []))).data.search
+      for r in s.nodes {
+        guard let r, let n = r.number, let repo = r.repository, isRepo(repo.nameWithOwner) else { continue }
+        func some<N>(_ s: Some<N>?) -> [N] { s?.nodes?.compactMap { $0 } ?? [] }
+        let id = "\(repo.nameWithOwner)#\(n)", pr = some(r.closedByPullRequestsReferences).first?.number, who = some(r.assignees).map(\.login), said = Said(some(r.comments))
+        var i = Issue(id: id, title: String((r.title ?? "").prefix(300)), url: r.url?.hasPrefix("https://") == true ? r.url! : "https://github.com/\(repo.nameWithOwner)/issues/\(n)", at: ms(r.createdAt) ?? 0, hasPR: pr == nil ? nil : true)
+        (i.pr, i.labels, i.who, i.isPrivate) = (pr, some(r.labels).map(\.name), who.isEmpty ? nil : who, repo.isPrivate)
+        (i.sub, i.changed, i.closed) = (r.subIssuesSummary.flatMap { $0.total > 0 ? [$0.completed, $0.total] : nil }, ms(r.updatedAt), ms(r.closedAt))
+        (i.taker, i.why) = (said.taker, said.why)
+        all.append(i)
+      }
+      guard s.pageInfo.hasNextPage, let next = s.pageInfo.endCursor else { break }
+      after = next
+    }
+    return all
+  }
   /// what the person can do something about
-  private static func trouble(_ e: Error, _ T: (String, String) -> String) -> String? {
+  nonisolated static func trouble(_ e: Error, _ T: (String, String) -> String) -> String? {
     guard let e = e as? PurrError else { return nil }
     if e.status == 127 { return T("Mac เครื่องนี้ยังไม่มีคำสั่ง gh", "gh is not on this Mac") }
     return e.status == 4 || e.message.contains("gh auth login") || e.message.contains("HTTP 401") ? T("gh ยังไม่ได้เข้าสู่ระบบ: สั่ง gh auth login", "gh is signed out: run gh auth login") : nil

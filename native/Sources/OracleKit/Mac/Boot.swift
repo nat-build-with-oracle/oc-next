@@ -20,6 +20,8 @@ import SwiftUI
   public let door: Door?
   /// what notes wish for, the open issues, and a word to the reader: Oracle One's work alone. In a check only with `--clerk FILE`, a stand-in for gh
   public let clerk: Clerk?
+  /// gh for a card command (Oracle Desk). nil: these computers are made up, and nothing goes to GitHub
+  public var gh: Clerk.Run? { if let i = arguments.firstIndex(of: "--clerk"), i + 1 < arguments.count, store.isDemo { Clerk.gh(arguments[i + 1]) } else if isStage || store.isDemo { nil } else { Clerk.gh() } }
   /// false: an app that only looks at the places (Oracle Desk). Its store never starts, nobody comes in through it, and it tells nothing by itself
   public let hasChats: Bool
   /// steps of a stage that only this look has (Scenes.swift). false: not one of them

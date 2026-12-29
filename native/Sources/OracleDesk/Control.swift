@@ -5,10 +5,10 @@ import OracleKit
 // How an AI on this Mac works this app: `desk pin homekeeper@studio` in a terminal, or the same as tools (MCP). The app listens on a socket in its own
 // folder, which only this account can open; nothing of it is reachable from another computer. It arranges what one sees. It opens no session until
 // the person presses the button (unless they allowed it in the settings), never says that a folder may be trusted, and closes nothing. What it does
-// with notes is in NoteWords.swift.
+// with notes is in NoteWords.swift, and with the cards of the board in CardWords.swift.
 
 /// what is asked for. from: the folder of the one who asks, and by that its name
-struct Wish: Codable, Sendable { var `do`: String; var who: String?; var level: String?; var on: String?; var team: String?; var oracle: String?; var first: String?; var from: String?; var note: NoteWords? }
+struct Wish: Codable, Sendable { var `do`: String; var who: String?; var level: String?; var on: String?; var team: String?; var oracle: String?; var first: String?; var from: String?; var note: NoteWords?; var card: CardWords? }
 
 /// the answer, as JSON
 enum Reply: Sendable {
@@ -87,11 +87,12 @@ extension Desk {
   func answer(_ w: Wish) async -> Reply {
     guard Allow.shared.commands else { return .no("the person does not let an AI work this app (Settings)", []) }
     // the window may just have been opened (the notes need no computer to answer)
-    let ofNotes = w.do.hasPrefix("note_")
+    let ofNotes = w.do.hasPrefix("note_") || w.do.hasPrefix("card_") || w.do == "board_share"
     for _ in 0..<60 where !ofNotes && machines.allSatisfy(\.isAsking) { try? await Task.sleep(for: .milliseconds(200)) }
     // (a worktree of herdr says only "solis-oracle": it is the one soul of that name)
     let key = w.from.map(Soul.key), by = key.flatMap { k in let all = reach.board.souls, like = all.filter { $0.id.hasSuffix("/" + k) }; return all.first { $0.id == k } ?? (like.count == 1 ? like[0] : nil) }
     func tell(_ what: String, _ undo: (() -> Void)? = nil) { told = Told(face: by?.face(reach.board) ?? Face(emoji: "AI", color: "#4E6470", image: nil), who: by?.name ?? (ofNotes ? key.map { ($0 as NSString).lastPathComponent } : nil) ?? "AI", what: what, undo: undo) }
+    if let c = w.card { return await carded(w.do, c, by: by?.name ?? key.map { soul(called: $0).name }, id: by?.id ?? key ?? "AI") { tell($0) } }
     if ofNotes { return noted(String(w.do.dropFirst(5)), w.note ?? NoteWords(), by: by?.id ?? key ?? "AI", tell: tell) }
     /// one, and not several
     func one() -> (Placed?, Reply) {
@@ -123,7 +124,7 @@ extension Desk {
       tell(L("กางถึงระดับ\(l.words)", "unfolded as far as \(l.words.lowercased())")) { [weak self] in self?.show(was.0, turned: was.1) }
       return .fine("showing \(l.rawValue)")
     case "new": return await ready(w, tell: { tell($0) })
-    default: return .no("I know list, pin, unpin, show, level, new and note", [])
+    default: return .no("I know list, pin, unpin, show, level, new, note, card and board", [])
     }
   }
   /// The page for a new session, filled in. The button is the person's
