@@ -26,6 +26,8 @@
 		77EDCDA2AF4ED9DA06989B38 /* OracleKit in Frameworks */ = {isa = PBXBuildFile; productRef = F60CB96F3832651D6FE47F5F /* OracleKit */; };
 		780C9ED6D48A4778C7C50FF6 /* Open.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 10A4330254FAD5FC41665F78 /* Open.xcassets */; };
 		80C9ECA87E77540B5D395C0D /* AskMenu.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9326CCACDF7A05EB11E4A73A /* AskMenu.swift */; };
+		8D14071A83E5C8423DB15E06 /* Tasks.swift in Sources */ = {isa = PBXBuildFile; fileRef = ABF18EE7DEA67255EC623864 /* Tasks.swift */; };
+		99F2F1E0081E1901CD741A07 /* TasksPage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8B186B8B47B796AB22AA1987 /* TasksPage.swift */; };
 		9B2EFF994C5FA3A1D99ED437 /* LiveRow.swift in Sources */ = {isa = PBXBuildFile; fileRef = 50B3ADD7083F7DD44BDA8C16 /* LiveRow.swift */; };
 		A3AD47D86E69EA4F58DBCDAE /* AskCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = CD8647FAF5E63E0CA4A99F52 /* AskCard.swift */; };
 		A3E8A1E6AC6FF3F5B938A91B /* Sides.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6F94FE631FA6447AE10EB37D /* Sides.swift */; };
@@ -91,11 +93,13 @@
 		7F3DA1BCF4861E92F4E28BBF /* Desk.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Desk.swift; sourceTree = "<group>"; };
 		82D07C64C521F7C6143FE559 /* Overview.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Overview.swift; sourceTree = "<group>"; };
 		84378AB58A2D73349345639E /* Souls.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Souls.swift; sourceTree = "<group>"; };
+		8B186B8B47B796AB22AA1987 /* TasksPage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TasksPage.swift; sourceTree = "<group>"; };
 		9326CCACDF7A05EB11E4A73A /* AskMenu.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AskMenu.swift; sourceTree = "<group>"; };
 		95365D7EF2187DCA4DE3C8B2 /* Watch.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Watch.swift; sourceTree = "<group>"; };
 		9627778B86B120D7C2DAABDB /* Grok.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Grok.xcassets; sourceTree = "<group>"; };
 		96A99190049B93851C186ADA /* MessageParts.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MessageParts.swift; sourceTree = "<group>"; };
 		AA297C99008079A84EF54F30 /* WorkFold.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkFold.swift; sourceTree = "<group>"; };
+		ABF18EE7DEA67255EC623864 /* Tasks.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Tasks.swift; sourceTree = "<group>"; };
 		AD4959E3ED232AD33B686860 /* FailureCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FailureCard.swift; sourceTree = "<group>"; };
 		B5F85DA8756BBA350C233CD4 /* OracleOpen.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = OracleOpen.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		C665CEC36FA21747DF7746A2 /* MessageRow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MessageRow.swift; sourceTree = "<group>"; };
@@ -282,6 +286,8 @@
 				82D07C64C521F7C6143FE559 /* Overview.swift */,
 				6F94FE631FA6447AE10EB37D /* Sides.swift */,
 				1EA5E41ABEE5E04B48D1EC5C /* Steps.swift */,
+				ABF18EE7DEA67255EC623864 /* Tasks.swift */,
+				8B186B8B47B796AB22AA1987 /* TasksPage.swift */,
 				D4E63B7ADD5C0C9E4DA94E83 /* Theme.swift */,
 				95365D7EF2187DCA4DE3C8B2 /* Watch.swift */,
 			);
@@ -610,6 +616,8 @@
 				AAC8E87A41A67D9CF68052FE /* Overview.swift in Sources */,
 				A3E8A1E6AC6FF3F5B938A91B /* Sides.swift in Sources */,
 				699B63CB0952B40452EF5DC6 /* Steps.swift in Sources */,
+				8D14071A83E5C8423DB15E06 /* Tasks.swift in Sources */,
+				99F2F1E0081E1901CD741A07 /* TasksPage.swift in Sources */,
 				AFFA4908A8A76A686272ADEB /* Theme.swift in Sources */,
 				C755D46F53D97B4F900C4CED /* Watch.swift in Sources */,
 			);

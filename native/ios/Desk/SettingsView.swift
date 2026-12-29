@@ -24,6 +24,9 @@ struct SettingsView: View {
           }
         } header: { Text(L("เครื่องที่ Mac นี้ต่อถึง", "What this Mac reaches")) } footer: { Text(L("เพิ่มหรือเอาออกได้ใน Oracle One บน Mac", "Add or remove them in Oracle One on the Mac")) }
         Section {
+          ReaderPicker(desk: desk, words: L("ใครอ่านโน้ตที่จดไว้", "Who reads what you write down"))
+        } header: { Text(L("โน้ต", "Notes")) } footer: { Text(L("คนอ่านแยกว่าอันไหนเป็น issue อันไหนเป็นสิ่งที่ต้องทำ ใน repo ที่คนอื่นเห็นได้จะถามคุณก่อน", "It makes each an issue or a task. Where others can see it, it asks you first.")) }
+        Section {
           Picker(L("ภาษา", "Language"), selection: $p.lang) { Text("ไทย").tag(Lang.th); Text("English").tag(Lang.en) }
           Picker(L("หน้าจอ", "Appearance"), selection: $p.look) { Text(L("ตามเครื่อง", "Automatic")).tag(Look.auto); Text(L("สว่าง", "Light")).tag(Look.light); Text(L("มืด", "Dark")).tag(Look.dark) }
         } footer: { if let v = Bundle.main.object(forInfoDictionaryKey: "CalVer") as? String, !v.isEmpty { Text("Oracle Desk \(v)") } }
