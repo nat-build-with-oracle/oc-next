@@ -63,7 +63,7 @@ case "$verb" in
   logs) known; docker logs --tail 80 "$box";;
   stop|start) known; compose "$verb";;
   backup) known; [ -n "${3:-}" ] && [ ! -e "$3" ] || die "a new FILE.tgz"; (umask 077; docker exec -u oracle -w /home/oracle "$box" tar -cz --exclude=./.config/oracle-box/token --exclude=./.claude/.credentials.json --exclude=./.local --exclude="./.config/herdr/*.sock" . > "$3") || [ $? = 1 ] || die "the backup did not work: $3 is not whole"   # (1: somebody wrote while tar read. That is as it should be)
-    tar -tzf "$3" 2> /dev/null | grep -q CLAUDE.md || die "the backup did not work: $3 is not whole"; ls -lh "$3";;
+    [ "$(tar -tzf "$3" 2> /dev/null | grep -c CLAUDE.md)" -gt 0 ] || die "the backup did not work: $3 is not whole"; ls -lh "$3";;
   down) known; compose down; echo "the home stays in the volume oracle-box-${name}_home";;
   *) die "I do not know $verb";;
 esac
