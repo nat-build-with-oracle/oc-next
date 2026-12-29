@@ -159,7 +159,7 @@ public final class Reach: Reaching, @unchecked Sendable {
   private func picture(_ l: Reading.Look) -> URL? { l.file == nil ? nil : faceFolder?.appending(path: "\(l.id.filter { $0.isLetter || $0.isNumber || "_-".contains($0) })-\((l.tag ?? "").filter { $0.isNumber || $0 == "-" }).png") }
   /// A picture in ~/.config/oc-next/avatars, called like the oracle's repository: "solis-oracle.png". It comes before any other look. The person puts one there on this
   /// computer, and an oracle in the account it lives in: whoever did it last is right. An account speaks only for the oracles that are in it. Each round looks whether
-  /// anything has changed. A copy with its size and time in its name is shown, so that a device sees that it is another one
+  /// anything has changed. "solis-oracle.name" beside it is what it calls itself, and goes the same way. A copy with its size and time in its name is shown, so that a device sees that it is another one
   private func lookAtOwn() async {
     guard let faceFolder else { return }
     let here = faceFolder.deletingLastPathComponent().appending(path: "avatars"), keys: Set<URLResourceKey> = [.fileSizeKey, .contentModificationDateKey]
@@ -167,11 +167,16 @@ public final class Reach: Reaching, @unchecked Sendable {
       guard ["png", "jpg", "jpeg", "webp"].contains(u.pathExtension.lowercased()), let v = try? u.resourceValues(forKeys: keys), let size = v.fileSize, size > 0, size < 20_000_000, let at = v.contentModificationDate else { return nil }
       return Reading.Own(file: u.lastPathComponent, size: size, at: at.timeIntervalSince1970)
     }
+    let said = ((try? FileManager.default.contentsOfDirectory(at: here, includingPropertiesForKeys: Array(keys))) ?? []).compactMap { u -> Reading.Own? in
+      guard u.pathExtension == "name", let v = try? u.resourceValues(forKeys: keys), let size = v.fileSize, size < 1000, let at = v.contentModificationDate, let n = (try? String(contentsOf: u, encoding: .utf8))?.split(separator: "\n").first.flatMap({ Reading.called(String($0)) }) else { return nil }
+      return Reading.Own(file: u.lastPathComponent, size: 0, at: at.timeIntervalSince1970, called: n)
+    }
     let (homes, theirs) = lock.withLock { (Dictionary(grouping: seen.values.flatMap { $0 }, by: \.soul).mapValues { Set($0.map(\.account)) }, theirs) }
-    var now: [String: URL] = [:]
+    var now: [String: URL] = [:], calls: [String: String] = [:]
     for (soul, places) in homes {
       let name = (soul as NSString).lastPathComponent.lowercased()
-      let all = mine.filter { $0.name == name }.map { (p: $0, a: Account?.none) } + places.filter { !$0.isHere }.flatMap { a in (theirs[a] ?? []).filter { $0.name == name }.map { (p: $0, a: Account?.some(a)) } }
+      calls[soul] = (said + places.filter { !$0.isHere }.flatMap { theirs[$0] ?? [] }.filter { $0.called != nil }).filter { $0.name == name }.max { $0.at < $1.at }?.called
+      let all = mine.filter { $0.name == name }.map { (p: $0, a: Account?.none) } + places.filter { !$0.isHere }.flatMap { a in (theirs[a] ?? []).filter { $0.name == name && $0.called == nil }.map { (p: $0, a: Account?.some(a)) } }
       // (one that cannot be read is passed over: the one before it is still a picture)
       for (p, a) in all.sorted(by: { $0.p.at > $1.p.at }) {
         let copy = "own-\(name.filter { $0.isASCII && ($0.isLetter || $0.isNumber || "_-".contains($0)) })-\(p.size)-\(Int(p.at)).png", to = faceFolder.appending(path: copy)
@@ -190,14 +195,14 @@ public final class Reach: Reaching, @unchecked Sendable {
         break
       }
     }
-    guard lock.withLock({ let was = own; own = now; return was != now }) else { return }
+    guard lock.withLock({ let was = (own, calls: ownNames); (own, ownNames) = (now, calls); return was.0 != now || was.calls != calls }) else { return }
     show(lock.withLock { looks })
   }
   /// the pictures each account told of, and copies that turned out to be none
   private var theirs: [Account: [Reading.Own]] = [:], unread: Set<String> = []
-  private var own: [String: URL] = [:], looks: [Reading.Look] = []
+  private var own: [String: URL] = [:], ownNames: [String: String] = [:], looks: [Reading.Look] = []
   private func show(_ all: [Reading.Look]) {
-    let own = lock.withLock { looks = all; return own }
+    let (own, called) = lock.withLock { looks = all; return (own, ownNames) }
     var faces: [String: Face] = [:], names: [String: String] = [:]
     for l in all {
       guard let cwd = l.cwd else { continue }
@@ -206,6 +211,8 @@ public final class Reach: Reaching, @unchecked Sendable {
       if l.color != nil || url != nil { faces[k] = Face(emoji: l.emoji ?? "", color: l.color ?? OracleStore.colour(k), image: url) }
     }
     for (k, u) in own { faces[k] = Face(emoji: faces[k]?.emoji ?? "", color: faces[k]?.color ?? OracleStore.colour(k), image: u) }
+    // what an oracle calls itself comes before what it was called
+    for (k, n) in called { names[k] = OracleStore.short(n) }
     lock.withLock { herd.names = names }
     publish()
     Task { @MainActor [faces] in if board.faces != faces { board.faces = faces } }

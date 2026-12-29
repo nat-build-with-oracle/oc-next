@@ -103,6 +103,9 @@ A row tells what the oracle answered *the person*, and is unread only for that.
 **and an oracle in the account it lives in, on whichever computer**: so each can change its own. Whoever did it last is right. An account speaks only for the oracles that are in it.
 It comes before any other look and is there within seconds, in Oracle One and Oracle Desk, on the Mac and on every device. Taken away, the oracle has its former look again.
 
+**A name of one's own** goes the same way: one line in `solis-oracle.name` beside the pictures, up to forty letters in any language ("แม่น้ำ Oracle" is shown as แม่น้ำ). The newest counts, an account speaks only for
+who is in it, and letters that would hide or turn what stands beside them are left out.
+
 What the person called their oracles in Oracle Chat (`~/.config/oracle-chat`, on any of the computers): name, colour, picture. Asked for once an
 hour, kept in `~/.config/oc-next/faces`. Without one: two letters on a colour.
 

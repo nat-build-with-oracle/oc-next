@@ -26,7 +26,8 @@ enum Scripts {
   perl -e '
   """# + codex + #"""
   for my $s (@ARGV) { my ($f) = sort { (stat $b)[9] <=> (stat $a)[9] } glob("$ENV{HOME}/.claude/projects/*/$s.jsonl"); $f = codex($s) unless $f; next unless $f; my @a = stat $f; print "$s $a[7] $a[9]\n" }
-  for my $p (glob("$ENV{HOME}/.config/oc-next/avatars/*.{png,jpg,jpeg,webp}")) { my ($n) = $p =~ m{/([A-Za-z0-9._-]+)$} or next; my @a = stat $p; print "\@\@OWN $a[7] $a[9] $n\n" if $a[7] && $a[7] < 5e6 }' $all
+  for my $p (glob("$ENV{HOME}/.config/oc-next/avatars/*.{png,jpg,jpeg,webp}")) { my ($n) = $p =~ m{/([A-Za-z0-9._-]+)$} or next; my @a = stat $p; print "\@\@OWN $a[7] $a[9] $n\n" if $a[7] && $a[7] < 5e6 }
+  for my $p (glob("$ENV{HOME}/.config/oc-next/avatars/*.name")) { my ($n) = $p =~ m{/([A-Za-z0-9._-]+)$} or next; my @a = stat $p; next unless $a[7] && $a[7] < 1000 && open my $f, "<", $p; my $l = <$f>; $l =~ s/[\x00-\x1f\x7f]+/ /g; print "\@\@CALLED $a[9] $n $l\n" }' $all
   """#
   /// what kind of computer it is: "MacBook Pro", or the number that a PC's maker gave its case
   static let kind = #"""
