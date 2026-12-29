@@ -2,8 +2,8 @@
 import AppKit
 import SwiftUI
 
-// The marks that move while an oracle works. The window server turns them, not this app, so a list full of busy rows
-// costs nothing. With "Reduce motion" they stand still.
+// The marks that move while an oracle works. The system turns them, not this app: that costs the app nothing, but the screen is put together anew in every frame for as long
+// as one of them moves (Rings.swift says what is done about it). With "Reduce Motion" and in Low Power Mode they stand still.
 
 /// a part of a ring, turning
 public struct SpinArc: NSViewRepresentable {
@@ -12,57 +12,18 @@ public struct SpinArc: NSViewRepresentable {
   public func makeNSView(context: Context) -> Moving { Moving() }
   public func updateNSView(_ v: Moving, context: Context) {
     let width = width, part = part, seconds = seconds
-    v.set(color: NSColor(color), key: "\(width) \(part) \(seconds)") { box, color in
-      let l = CAShapeLayer()
-      let r = CGRect(origin: .zero, size: box).insetBy(dx: width / 2, dy: width / 2)
-      l.frame = CGRect(origin: .zero, size: box)
-      l.path = CGPath(ellipseIn: r, transform: nil)
-      l.fillColor = nil
-      l.strokeColor = color
-      l.lineWidth = width
-      l.lineCap = .round
-      l.strokeEnd = part
-      let a = CABasicAnimation(keyPath: "transform.rotation.z")
-      a.fromValue = 0
-      a.toValue = -2 * Double.pi
-      a.duration = seconds
-      return [(l, a)]
-    }
+    v.set(color: NSColor(color), key: "\(width) \(part) \(seconds)") { box, color, scale in [Rings.turning(Rings.arc(box, width: width, part: part, color: color, scale: scale), box, scale: scale, seconds: seconds, back: true)] }
   }
 }
 
 /// a ring around somebody at work: bright in front, fading behind, turning. The window server turns it
 public struct Comet: NSViewRepresentable {
   let color: Color, width: CGFloat, seconds: Double
-  public init(_ color: Color, width: CGFloat = 3, seconds: Double = 1.8) { self.color = color; self.width = width; self.seconds = seconds }
+  public init(_ color: Color, width: CGFloat = 3, seconds: Double = 2.6) { self.color = color; self.width = width; self.seconds = seconds }
   public func makeNSView(context: Context) -> Moving { Moving() }
   public func updateNSView(_ v: Moving, context: Context) {
     let width = width, seconds = seconds
-    v.set(color: NSColor(color), key: "comet \(width) \(seconds)") { box, color in
-      let all = CALayer(), tail = CAGradientLayer(), ring = CAShapeLayer(), head = CALayer(), r = CGRect(origin: .zero, size: box), c = CGPoint(x: r.midX, y: r.midY), radius = min(box.width, box.height) / 2 - width / 2
-      (all.frame, tail.frame, ring.frame) = (r, r, r)
-      ring.path = CGPath(ellipseIn: CGRect(x: c.x - radius, y: c.y - radius, width: radius * 2, height: radius * 2), transform: nil)
-      ring.fillColor = nil
-      ring.strokeColor = CGColor(gray: 0, alpha: 1)
-      ring.lineWidth = width
-      tail.type = .conic
-      // from the head at the right, all the way round to its back
-      (tail.startPoint, tail.endPoint) = (CGPoint(x: 0.5, y: 0.5), CGPoint(x: 1, y: 0.5))
-      let dim = color.copy(alpha: 0.10) ?? color
-      (tail.colors, tail.locations) = ([color, dim, dim], [0, 0.72, 1])
-      tail.mask = ring
-      head.frame = CGRect(x: c.x + radius - width / 2, y: c.y - width / 2, width: width, height: width)
-      head.cornerRadius = width / 2
-      head.backgroundColor = color
-      all.addSublayer(tail)
-      all.addSublayer(head)
-      let a = CABasicAnimation(keyPath: "transform.rotation.z")
-      a.fromValue = 0
-      // the gradient runs on in the direction in which angles grow: the head goes the other way
-      a.toValue = -2 * Double.pi
-      a.duration = seconds
-      return [(all, a)]
-    }
+    v.set(color: NSColor(color), key: "comet \(width) \(seconds)") { box, color, scale in [Rings.turning(Rings.comet(box, width: width, color: color, scale: scale), box, scale: scale, seconds: seconds, back: true)] }
   }
 }
 
@@ -74,7 +35,7 @@ public struct PulseDots: NSViewRepresentable {
   public func makeNSView(context: Context) -> Moving { Moving() }
   public func updateNSView(_ v: Moving, context: Context) {
     let size = size, count = count, gap = gap, rise = rise, seconds = seconds
-    v.set(color: NSColor(color), key: "\(size) \(count) \(gap) \(rise) \(seconds)") { _, color in
+    v.set(color: NSColor(color), key: "\(size) \(count) \(gap) \(rise) \(seconds)") { _, color, _ in
       (0..<count).map { i in
         let l = CALayer()
         l.frame = CGRect(x: CGFloat(i) * (size + gap), y: 0, width: size, height: size)
@@ -94,7 +55,7 @@ public struct PulseDots: NSViewRepresentable {
 public final class Moving: NSView {
   /// (a picture and no button: a click is for what lies under it)
   override public func hitTest(_ p: NSPoint) -> NSView? { nil }
-  public typealias Make = (CGSize, CGColor) -> [(CALayer, CAAnimation)]
+  public typealias Make = (CGSize, CGColor, CGFloat) -> [(CALayer, CAAnimation)]
   private var color = NSColor.clear, key = "", make: Make?, drawn = ""
   override public var isFlipped: Bool { false }
   func set(color: NSColor, key: String, _ make: @escaping Make) {
@@ -106,7 +67,16 @@ public final class Moving: NSView {
   }
   override public func layout() { super.layout(); draw() }
   override public func viewDidChangeEffectiveAppearance() { super.viewDidChangeEffectiveAppearance(); draw() }
-  override public func viewDidMoveToWindow() { super.viewDidMoveToWindow(); drawn = ""; draw() }
+  override public func viewDidMoveToWindow() {
+    super.viewDidMoveToWindow()
+    again()
+    NotificationCenter.default.removeObserver(self)
+    guard window != nil else { return }
+    NotificationCenter.default.addObserver(self, selector: #selector(power), name: .NSProcessInfoPowerStateDidChange, object: nil)
+  }
+  private func again() { drawn = ""; draw() }
+  /// (that one does not come on the main thread)
+  @objc nonisolated private func power() { Task { @MainActor in self.again() } }
   private func draw() {
     guard let make, let layer, window != nil, bounds.width > 0 else { return }
     var c = CGColor.clear
@@ -115,11 +85,12 @@ public final class Moving: NSView {
     guard now != drawn else { return }
     drawn = now
     layer.sublayers?.forEach { $0.removeFromSuperlayer() }
-    for (l, a) in make(bounds.size, c) {
+    for (l, a) in make(bounds.size, c, window?.backingScaleFactor ?? 2) {
       a.repeatCount = .infinity
+      a.preferredFrameRateRange = Rings.pace
       a.isRemovedOnCompletion = false
       layer.addSublayer(l)
-      if !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion { l.add(a, forKey: "move") }
+      if !Rings.isStill { l.add(a, forKey: "move") }
     }
   }
 }

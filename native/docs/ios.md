@@ -135,7 +135,7 @@ scripts/ios.sh shot grok "iPad Pro 13-inch (M5)" out/c.png home --side landscape
 scripts/ios.sh shot maus "iPhone 18 Pro" out/chat.png home --do "column=list;shot=$PWD/out/list.png;column=chat;up=600;shot=$PWD/out/up.png;bottom"
 scripts/ios.sh walk maus "iPhone 18 Pro"                             # taps through the app
 scripts/ios.sh tap maus "iPhone 18 Pro" "tap=Solis;type=hello;tap=send;wait=2;see=/tmp/a.png;audit" --demo --lang en
-scripts/ios.sh idle maus "iPhone 18 Pro" --scene home --do "column=chat"   # 0 to 1 % of a core is right
+scripts/ios.sh idle maus "iPhone 18 Pro" --scene home --do "column=chat"   # 0 to 1 % of a core is right; what the system draws for it: 0 where nothing moves, up to 5 with rings
 scripts/real-ios.sh maus "iPhone 18 Pro"                             # against a separate test purrbot, never a live one (PURRBOT_SRC as for real.sh)
 ```
 

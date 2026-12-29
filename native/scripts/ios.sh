@@ -165,9 +165,12 @@ case "$what" in
     look="$1"; take "$2"; shift 2; install "$look"
     pid="$(xcrun simctl launch --terminate-running-process "$id" "$(bundle "$look")" "$@" | awk '{ print $2 }')"
     secs() { ps -o time= -p "$pid" | LC_ALL=C awk -F: '{ s = 0; for (i = 1; i <= NF; i++) s = s * 60 + $i; print s }'; }
-    sleep 8; from="$(secs || true)"; sleep 4; to="$(secs || true)"
+    # what the system draws for it counts, too: a ring that turns for ever costs the app nothing, and keeps the whole screen at work
+    bb="$(ps -axo pid,command | grep -E '[b]ackboardd' | grep "$(xcrun simctl getenv "$id" SIMULATOR_ROOT)" | awk '{ print $1; exit }')"
+    draws() { ps -o time= -p "$bb" | LC_ALL=C awk -F: '{ s = 0; for (i = 1; i <= NF; i++) s = s * 60 + $i; print s }'; }
+    sleep 8; from="$(secs || true)"; one="$(draws || true)"; sleep 8; to="$(secs || true)"; two="$(draws || true)"
     xcrun simctl terminate "$id" "$(bundle "$look")" > /dev/null 2>&1 || true
     [ -n "$from" ] && [ -n "$to" ] || { words "$look" >&2; echo "it has ended" >&2; exit 1; }
-    LC_ALL=C awk -v a="$from" -v b="$to" 'BEGIN { printf "%.1f %% of a core\n", (b - a) / 4 * 100 }' ;;
+    LC_ALL=C awk -v a="$from" -v b="$to" -v c="$one" -v d="$two" 'BEGIN { printf "%.1f %% of a core, and the system draws %.1f %% for it\n", (b - a) / 8 * 100, (d - c) / 8 * 100 }' ;;
   *) sed -n '2,14p' "$0"; exit 2 ;;
 esac

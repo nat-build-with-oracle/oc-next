@@ -77,7 +77,7 @@ struct EveryRow: Identifiable, Equatable {
         g.addTask { @MainActor in
           var last = Date.distantPast
           while !Task.isCancelled {
-            if nav.store.isFront, Date.now.timeIntervalSince(last) > (nav.store.chat(id)?.state.isWorking == true || Casts.shared.last.map { $0.at.timeIntervalSinceNow > -60 } == true ? 1.5 : 9) { await nav.store.sync(id); nav.store.markRead(id); last = .now }
+            if nav.store.isFront, Date.now.timeIntervalSince(last) > Thrift.shared.wait(nav.store.chat(id)?.state.isWorking == true || Casts.shared.last.map { $0.at.timeIntervalSinceNow > -60 } == true ? 1.5 : 9) { await nav.store.sync(id); nav.store.markRead(id); last = .now }
             try? await Task.sleep(for: .seconds(1))
           }
         }
