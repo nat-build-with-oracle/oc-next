@@ -114,7 +114,7 @@ the ones of the other apps.
 | What | How |
 |---|---|
 | who is where | one script for each account, every 4 s: `herdr session list`, `herdr --session S agent list`, size and time of each transcript |
-| other computers | the same script behind `ssh` (key only, one connection kept open): the ones `herdr machine list` knows, and the ones added in the settings |
+| other computers | the same script behind `ssh` (key only, one connection kept open): the ones `herdr machine list` knows, and the ones added in the settings. A place may have a port, `oracle@attic.example:2230`: a [box](../../box/README.md) on that computer, called by its own name |
 | reading | the last 4 MB of the JSONL transcript, without the bytes of pictures; four times as much with every *Load more*. When the person said nothing in that part, their last words are looked for up to 100 MB further up |
 | Codex | keeps its conversations under `~/.codex/sessions`, in the folder of the day on which each began, which its id tells. The same script finds them, and `Reading.swift` tells every line the way Claude Code would have written it. An agent that writes down nothing we can read shows its terminal in the place of the messages |
 | writing | `herdr agent prompt`, after a look that the pane still holds that conversation |

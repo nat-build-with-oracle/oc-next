@@ -49,6 +49,8 @@ With your own agents:
 3. For teams, groups and tasks make a team, in purrbot's folder: `bun bin/purrbot.ts ws new home`, then
    `bun bin/purrbot.ts add <folder> --ws home`.
 
+**No oracle yet?** [box/](box/README.md) makes a computer for them in one Docker container, on Linux, and the apps show it like any other.
+
 ## On an iPhone, an iPad or an iPhone Duo
 
 The same three looks, each one app for all three devices (iOS 26 or later). The agents stay on your computer; the phone talks

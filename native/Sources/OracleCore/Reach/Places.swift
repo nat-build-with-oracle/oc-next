@@ -5,18 +5,23 @@ import Foundation
 
 /// an account on a computer that has oracles: this one, or one that ssh reaches
 public struct Account: Codable, Hashable, Sendable, Identifiable {
-  /// what ssh is given, "nat@white.example.ts.net"; "" is this account on this computer
+  /// what ssh is given, "nat@white.example.ts.net", with its port when it is not the usual one ("oracle@white.example.ts.net:2230": a box on that computer);
+  /// "" is this account on this computer
   public var target: String
   public var id: String { target }
   public var isHere: Bool { target.isEmpty }
   public init(_ target: String) { self.target = target }
-  /// What the person calls that computer: "attic" for kim@attic.example. A laptop's own name for itself may be a long one. nil: its address has no name in it
+  /// the port behind the name, and what stands before it
+  public var port: Int? { target.wholeMatch(of: /[^:]+:(\d{1,5})/).flatMap { Int($0.1) }.flatMap { (1...65535).contains($0) ? $0 : nil } }
+  public var address: String { port == nil ? target : String(target.prefix { $0 != ":" }) }
+  /// What the person calls that computer: "attic" for kim@attic.example. A laptop's own name for itself may be a long one. nil: its address has no name in it,
+  /// or it is a box on that computer: that one has a name of its own
   public var called: String? {
-    guard !isHere, let h = target.split(separator: "@").last?.split(separator: ".").first.map({ $0.lowercased() }), h != "localhost", h.contains(where: \.isLetter) else { return nil }
+    guard !isHere, port == nil, let h = target.split(separator: "@").last?.split(separator: ".").first.map({ $0.lowercased() }), h != "localhost", h.contains(where: \.isLetter) else { return nil }
     return h
   }
   /// ssh reads a word that begins with "-" as an option, and the rest goes into a command line
-  public var isSafe: Bool { isHere || target.range(of: #"^[A-Za-z0-9_][A-Za-z0-9_.-]*(@[A-Za-z0-9][A-Za-z0-9.-]*)?$"#, options: .regularExpression) != nil }
+  public var isSafe: Bool { isHere || address.range(of: #"^[A-Za-z0-9_][A-Za-z0-9_.-]*(@[A-Za-z0-9][A-Za-z0-9.-]*)?$"#, options: .regularExpression) != nil }
 }
 
 /// one session of an oracle, where it runs
