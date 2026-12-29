@@ -163,7 +163,8 @@ loses it after ten seconds.
 | `POST /one/done` | what was read, pinned or written on the device |
 | `GET /one/folders`, `POST /one/open`, `/settle`, `/trust`, `/discard` | a new session, step by step ([Oracle Desk](design-desk.md)). Only in a folder that `folders` told and in a herdr session that runs there; the last three only for a terminal that was opened this way |
 
-What was read, what is pinned and whom one talked with last is the same on both: read it on the iPad, and it is read on the Mac. Before iOS puts
+What was read, what is pinned and whom one talked with last is the same on both: read it on the iPad, and it is read on the Mac. So is to whom one wrote from the apps, which orders
+the line of faces in [Oracle Desk](design-desk.md). Before iOS puts
 the app to sleep it hangs up: a line that stays open for nobody would have the Mac look around once a second all night.
 
 **The look** (`ios/One`) is that of the Mac for a finger: 340 points of list, rows of 44 and more, the details beside the chat from 1100 points on. Whom one

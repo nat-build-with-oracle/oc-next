@@ -114,32 +114,7 @@ private struct Newest: View {
   }
 }
 
-/// What a pane shows right now, asked for every two seconds. As large as reads well, and smaller for a wide terminal; one far too wide scrolls
-/// to the side
 struct TerminalText: View {
   let b: OracleCore.Body, least: CGFloat, most: CGFloat
-  @State private var words: String?
-  @State private var why: String?
-  @Environment(\.scenePhase) private var phase
-  var body: some View {
-    GeometryReader { g in
-      let text = why ?? words ?? "", edge: CGFloat = 14, size = fit(text, g.size.width - 2 * edge)
-      ScrollView([.horizontal, .vertical]) {
-        Text(text).font(.system(size: size, design: .monospaced)).foregroundStyle(why == nil ? T.text : T.danger).lineSpacing(size * 0.2).textSelection(.enabled).fixedSize()
-          .padding(edge).frame(minWidth: g.size.width, minHeight: g.size.height, alignment: .bottomLeading)
-      }.defaultScrollAnchor(.bottomLeading).scrollBounceBehavior(.basedOnSize, axes: [.horizontal, .vertical])
-    }
-    .task(id: b.id) { (words, why) = (nil, nil) }
-    // nobody looks at it while the app lies behind another one
-    .task(id: "\(b.id) \(phase == .active)") {
-      while phase == .active || words == nil, !Task.isCancelled {
-        do { let s = try await Here.reach.screen(b.id); (words, why) = (s.replacingOccurrences(of: #"\n{3,}"#, with: "\n\n", options: .regularExpression).trimmingCharacters(in: .newlines), nil) } catch { if !Task.isCancelled { why = Say.problem(error.localizedDescription) } }
-        try? await Task.sleep(for: .seconds(2))
-      }
-    }
-  }
-  private func fit(_ s: String, _ width: CGFloat) -> CGFloat {
-    let longest = s.split(separator: "\n").map { $0.reversed().drop { " ─━".contains($0) }.count }.max() ?? 0
-    return longest == 0 ? most : min(most, max(least, width / (CGFloat(longest) * 0.602)))
-  }
+  var body: some View { TerminalWords(of: b.id, least: least, most: most, edge: 14, ink: T.text, danger: T.danger) { try await Here.reach.screen($0) } }
 }

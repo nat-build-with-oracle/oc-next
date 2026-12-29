@@ -88,6 +88,11 @@ struct LocalState: Codable { var said: [String: [String]]?; var queue: [ChatID: 
   /// something was changed here, not read from the disk (FarReach tells the Mac)
   @ObservationIgnored var onChange: ((_ old: SharedState, _ new: SharedState) -> Void)?
   @ObservationIgnored var onTalk: (([String: Double]) -> Void)?
+  /// Oracle Desk: when the person last wrote to somebody from one of the apps, ms, by place as in `talked`. What is typed in a terminal is not in it, nor what went to
+  /// several at once
+  public private(set) var written: [String: Double] = [:]
+  @ObservationIgnored private var writtenAt: Date?
+  @ObservationIgnored var onWrote: (([String: Double]) -> Void)?
   /// Oracle Desk: what the person calls the work of an owner of repositories; owners with one name are one work. "": its own name again. In a file of its own,
   /// because an older app that writes state.json would drop what it does not know
   public private(set) var titles: [String: String] = [:]
@@ -132,23 +137,56 @@ struct LocalState: Codable { var said: [String: [String]]?; var queue: [ChatID: 
     titled = now
     if let t: [String: String] = read("works.json"), t != titles { titles = t }
   }
-  /// Only what is new, by owner: other names may have come from elsewhere meanwhile. told: it comes from the other side, which knows it already
-  public func title(_ new: [String: String], told: Bool = false) {
+  private func rereadWritten() {
+    let now = stamp("written.json")
+    guard now != writtenAt else { return }
+    writtenAt = now
+    if let w: [String: Double] = read("written.json"), w != written { written = w }
+  }
+  /// what is there now is read, changed and written back, with the other apps kept out meanwhile
+  private func alone(_ change: () -> Void) {
     let lock = open(folder.appending(path: "state.lock").path, O_CREAT | O_RDWR, 0o600)
     if lock >= 0 { flock(lock, LOCK_EX) }
     defer { if lock >= 0 { flock(lock, LOCK_UN); close(lock) } }
-    rereadTitles()
-    let new = new.filter { !$0.key.isEmpty && $0.key.count <= 100 && $0.value.count <= 60 && titles[$0.key] ?? "" != $0.value }
-    guard !new.isEmpty, titles.count + new.count <= 500 else { return }
-    titles.merge(new) { $1 }
-    write(titles, "works.json")
-    titled = stamp("works.json")
-    if !told { onTitle?(new) }
+    change()
+  }
+  /// Only what is new, by owner: other names may have come from elsewhere meanwhile. told: it comes from the other side, which knows it already
+  public func title(_ new: [String: String], told: Bool = false) {
+    alone {
+      rereadTitles()
+      let new = new.filter { !$0.key.isEmpty && $0.key.count <= 100 && $0.value.count <= 60 && titles[$0.key] ?? "" != $0.value }
+      guard !new.isEmpty, titles.count + new.count <= 500 else { return }
+      titles.merge(new) { $1 }
+      write(titles, "works.json")
+      titled = stamp("works.json")
+      if !told { onTitle?(new) }
+    }
+  }
+  /// the person wrote to this one, or answered it, from this app
+  public func wrote(to b: Body) { wrote([b.spot: Date.now.timeIntervalSince1970 * 1000]) }
+  /// the later time counts. told: as above
+  func wrote(_ now: [String: Double], told: Bool = false) {
+    alone {
+      rereadWritten()
+      let new = now.filter { $0.value > written[$0.key] ?? 0 }
+      guard !new.isEmpty else { return }
+      written = Self.latest(written.merging(new) { $1 })
+      write(written, "written.json")
+      writtenAt = stamp("written.json")
+      if !told { onWrote?(new) }
+    }
+  }
+  /// what lies months back is of no use
+  private static func latest(_ all: [String: Double]) -> [String: Double] {
+    guard all.count > 300 else { return all }
+    let old = all.values.sorted()[all.count - 300]
+    return all.filter { $0.value >= old }
   }
 
   /// true when another app changed it
   @discardableResult public func reload() -> Bool {
     rereadTitles()
+    rereadWritten()
     let now = stamp
     guard now != seen || seen == nil else { return false }
     seen = now
@@ -158,29 +196,25 @@ struct LocalState: Codable { var said: [String: [String]]?; var queue: [ChatID: 
   }
   /// read what is there now, change it, write it back, with the other apps kept out meanwhile
   public func update(_ change: (inout SharedState) -> Void) {
-    let lock = open(folder.appending(path: "state.lock").path, O_CREAT | O_RDWR, 0o600)
-    if lock >= 0 { flock(lock, LOCK_EX) }
-    defer { if lock >= 0 { flock(lock, LOCK_UN); close(lock) } }
-    reload()
-    var next = state
-    change(&next)
-    // nobody is told of a change that is none: a read chat is marked as read every few seconds
-    guard next != state else { return }
-    let old = state
-    state = next
-    write(next, "state.json")
-    seen = stamp
-    onChange?(old, next)
+    alone {
+      reload()
+      var next = state
+      change(&next)
+      // nobody is told of a change that is none: a read chat is marked as read every few seconds
+      guard next != state else { return }
+      let old = state
+      state = next
+      write(next, "state.json")
+      seen = stamp
+      onChange?(old, next)
+    }
   }
   /// the later time counts. told: it comes from the other side, which knows it already
   public func talk(_ now: [String: Double], told: Bool = false) {
     let new = now.filter { $0.value > talked[$0.key] ?? 0 }
     guard !new.isEmpty else { return }
-    var all = talked.merging(new) { $1 }
-    // what lies months back is of no use here
-    if all.count > 300 { let old = all.values.sorted()[all.count - 300]; all = all.filter { $0.value >= old } }
-    talked = all
-    write(all, "talked.json")
+    talked = Self.latest(talked.merging(new) { $1 })
+    write(talked, "talked.json")
     if !told { onTalk?(new) }
   }
 

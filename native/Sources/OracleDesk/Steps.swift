@@ -4,7 +4,7 @@ import OracleCore
 import OracleKit
 
 /// what a check or a picture asks for with `--do`, the same on the Mac and on an iPad:
-///   pin=ORACLE  unpin=ORACLE  spots=ORACLE (prints where it is)  watch=ORACLE[/N]  stand=open|small|away  side=left|right  reply=WORDS  pick=N (an answer to its question)  call=COMPUTER[/TEAM] (the megaphone)  shout=WORDS (through it)  slash=/WO (prints the skills)  hush=COMPUTER (a made-up one falls silent)  hold=ORACLE  over=N (the Nth moon)  take  talk (prints the card)  level=computers|teams|sessions  every (all places of whoever is looked at)  unfold=NAME (a computer, or COMPUTER/TEAM)  new[=COMPUTER[/TEAM]]  computer=NAME  crew=NAME  oracle=NAME  first=WORDS  go
+///   pin=ORACLE  unpin=ORACLE  spots=ORACLE (prints where it is)  watch=ORACLE[/N]  stand=open|small|away  side=left|right  reply=WORDS  screen[=off]  rested (prints who rests)  pick=N (an answer to its question)  call=COMPUTER[/TEAM] (the megaphone)  shout=WORDS (through it)  slash=/WO (prints the skills)  hush=COMPUTER (a made-up one falls silent)  hold=ORACLE  over=N (the Nth moon)  take  talk (prints the card)  level=computers|teams|sessions  every (all places of whoever is looked at)  unfold=NAME (a computer, or COMPUTER/TEAM)  new[=COMPUTER[/TEAM]]  computer=NAME  crew=NAME  oracle=NAME  first=WORDS  go
 ///   yes, no (to the question about the folder)  leave  desk (prints what there is)
 extension Desk {
   func step(_ name: String, _ v: String) async -> Bool {
@@ -17,6 +17,10 @@ extension Desk {
       if let s = machines.flatMap(\.sessions).first(where: { names[$0.id]?.lowercased() == who.lowercased() }) { let all = spots(of: s); corner.look(p.count > 1 && all.indices.contains(n - 1) ? all[n - 1].session : s); horn = nil } else { print("STAGE nobody called \(who)") }
       for _ in 0..<80 where !corner.isRead { try? await Task.sleep(for: .milliseconds(100)) }
     case "reply": corner.draft = v; corner.send(reach)
+    // its terminal in the place of the messages, and back: screen, screen=off
+    case "screen": corner.isScreen = v != "off"
+    // the ones that rest, in the order in which they stand behind those at work
+    case "rested": print("RESTED " + recent(besides: busy).map { names[$0.first.id] ?? "?" }.joined(separator: ", "))
     // a picture or a file into the field of whoever is looked at: bag=PATH
     case "bag": corner.attach([URL(fileURLWithPath: v)], reach)
     case "pick": if let n = Int(v) { corner.answer(n, nil, reach) }

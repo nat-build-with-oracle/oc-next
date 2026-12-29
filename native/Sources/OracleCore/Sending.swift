@@ -101,6 +101,8 @@ extension OracleStore {
       if !c.queue.isEmpty && c.problem == nil { self.pump(id) } else { self.rebuild() }
     }
   }
+  /// The person wrote to this session, or answered it, from this app (Files.written)
+  func wrote(_ ses: String) { if let b = (api as? any Reaching)?.board.body("s:" + ses) { files.wrote(to: b) } }
   private func deliver(_ items: [Queued], _ id: ChatID, _ c: Conversation) async {
     let text = items.map(\.text).filter { !$0.isEmpty }.joined(separator: "\n\n")
     let attached = items.flatMap(\.files)
@@ -128,6 +130,7 @@ extension OracleStore {
       do {
         try await api.type(text, files: attached.map(\.path), into: ses)
         arrived()
+        wrote(ses)
         c.expecting = .now
         running[id] = nil
         await sync(id)

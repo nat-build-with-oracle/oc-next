@@ -37,6 +37,7 @@ public final class FarReach: Reaching, @unchecked Sendable {
     }
     s.files.onTitle = { [weak self] in self?.tell(DoorDone(titles: $0)) }
     s.files.onTalk = { [weak self] in self?.tell(DoorDone(talked: $0)) }
+    s.files.onWrote = { [weak self] in self?.tell(DoorDone(written: $0)) }
   }
   private func tell(_ d: DoorDone) { guard !d.isEmpty else { return }; lock.withLock { owed.add(d) }; Task { await pay() } }
   /// all that is owed goes out together; what does not arrive is owed again

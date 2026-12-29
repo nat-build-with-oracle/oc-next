@@ -35,8 +35,6 @@ extension AccountState.Kind {
 }
 
 extension OracleCore.Body {
-  /// Where somebody is, whatever session goes on there: a pin outlives a /clear. The same in every app and on every device
-  public var spot: String { "\(soul)@\(place)" + (worktree.map { "#\($0)" } ?? "") }
   /// what is done in a worktree: by its folder's name ("move-db-solis-issue7-26dec-sat2026" is "move db #7"), and where that
   /// is only a made-up one, by what the pane is called. nil: the oracle's own folder. me: the account one sits at
   @MainActor public func job(_ me: String) -> String? {
