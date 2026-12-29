@@ -20,6 +20,13 @@ public final class FarReach: Reaching, @unchecked Sendable {
   private var menus: [String: WireMenu] = [:]
   /// what the Mac was not told yet, because it did not answer
   private var owed = DoorDone()
+  /// Notes that were written or changed here, by id, and whether the reader was: the Mac does not have them yet. They are kept on the disk, because somebody may write
+  /// something down without a line and end the app. The words themselves stand in notes.json
+  private struct Unsent: Codable, Equatable { var notes: Set<String> = []; var reader = false }
+  private var unsent = Unsent() { didSet { if unsent != oldValue, let unsentFile { try? JSONEncoder().encode(unsent).write(to: unsentFile, options: .atomic) } } }
+  private var unsentFile: URL?
+  /// the Mac at the other end of the line knows what a note is. An older one would say yes to it and forget it
+  private var takesNotes = false, isSending = false
   private var wants: [String: Int] = [:]
   @MainActor private weak var store: OracleStore?
 
@@ -38,6 +45,52 @@ public final class FarReach: Reaching, @unchecked Sendable {
     s.files.onTitle = { [weak self] in self?.tell(DoorDone(titles: $0)) }
     s.files.onTalk = { [weak self] in self?.tell(DoorDone(talked: $0)) }
     s.files.onWrote = { [weak self] in self?.tell(DoorDone(written: $0)) }
+    let kept = s.files.folder.appending(path: "unsent.json")
+    lock.withLock { unsent = (try? JSONDecoder().decode(Unsent.self, from: Data(contentsOf: kept))) ?? Unsent(); unsentFile = kept }
+    s.files.onNote = { [weak self] new, reader in
+      guard let self else { return }
+      lock.withLock { self.unsent.notes.formUnion(new.map(\.id)); if reader != nil { self.unsent.reader = true } }
+      Task { await self.sendNotes() }
+    }
+  }
+  /// One after the other, so that an older version never arrives behind a newer one. What does not arrive goes out with the next line
+  @MainActor private func sendNotes() async {
+    guard let files = store?.files, lock.withLock({ let may = takesNotes && !isSending; if may { isSending = true }; return may }) else { return }
+    defer { lock.withLock { isSending = false } }
+    while true {
+      let now = lock.withLock { unsent }
+      // (the Mac takes two million bytes at once)
+      let some = now.notes.compactMap { files.notes[$0] }.sorted { $0.at < $1.at }.prefix(12), reader = now.reader ? files.reader ?? "" : nil
+      guard lock.withLock({ takesNotes }), !some.isEmpty || reader != nil else {
+        // those that are left are not here any more, either
+        if lock.withLock({ takesNotes }) { lock.withLock { unsent.notes.subtract(now.notes.filter { files.notes[$0] == nil }) } }
+        return
+      }
+      do { try await line.post("/one/done", DoorDone(notes: some.isEmpty ? nil : Array(some), reader: reader)) } catch { return }
+      // (one may have been changed again meanwhile)
+      let sent = some.filter { files.notes[$0.id] == $0 }.map(\.id), isSame = reader == (files.reader ?? "")
+      lock.withLock { unsent.notes.subtract(sent); if isSame { unsent.reader = false } }
+    }
+  }
+  /// What the Mac says of the notes counts, whatever the clock here says; only what it does not have yet waits for its turn, unless it is the older one
+  @MainActor private func hear(_ n: DoorNews) {
+    guard let files = store?.files else { return }
+    if n.isAll == true { lock.withLock { takesNotes = n.notes != nil } }
+    let mine = lock.withLock { unsent }
+    let new = (n.notes ?? [:]).values.compactMap { theirs -> Note? in
+      guard let ours = files.notes[theirs.id] else { return theirs }
+      if mine.notes.contains(theirs.id), theirs.changed <= ours.changed { return nil }
+      var t = theirs
+      t.changed = ours.changed
+      if t == ours { return nil }
+      // (it is taken in only as the later one)
+      t.changed = max(theirs.changed, ours.changed + 1)
+      return t
+    }
+    if !new.isEmpty { files.note(new, told: true); lock.withLock { unsent.notes.subtract(new.map(\.id)) } }
+    if let r = n.reader, !mine.reader { files.reads(r, told: true) }
+    if let i = n.issues { files.issue(i) }
+    if n.isAll == true { Task { await sendNotes() } }
   }
   private func tell(_ d: DoorDone) { guard !d.isEmpty else { return }; lock.withLock { owed.add(d) }; Task { await pay() } }
   /// all that is owed goes out together; what does not arrive is owed again
@@ -77,7 +130,7 @@ public final class FarReach: Reaching, @unchecked Sendable {
     AsyncThrowingStream { c in
       let run = Task {
         // whoever answers after this line has ended has to prove who it is first
-        defer { line.doubt() }
+        defer { line.doubt(); lock.withLock { takesNotes = false } }
         do {
           // first what was done here meanwhile: else the Mac's older word would undo it
           await pay()
@@ -119,6 +172,7 @@ public final class FarReach: Reaching, @unchecked Sendable {
     let souls = now.souls
     await MainActor.run {
       store?.take(n)
+      hear(n)
       if board.souls != souls { board.souls = souls }
       if let a = n.accounts, board.accounts != a { board.accounts = a }
     }

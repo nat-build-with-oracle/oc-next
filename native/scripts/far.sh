@@ -2,7 +2,7 @@
 # Proves the way an iPad takes, without a real one and without a network: the Mac app on made-up computers opens its door, everything a device asks
 # for is asked of it, and then the iPad app in a simulator goes in and talks to an oracle.
 #   swift build --scratch-path .build-one --product OracleOne && scripts/ios.sh build one && scripts/far.sh [DEVICE [DEVICE]]
-# Without a device only the door is asked (a quarter of a minute). Ends with the number of failures.
+# Without a device only the door is asked, and once by this app itself in the place of one (`--far`): three quarters of a minute. Ends with the number of failures.
 set -uo pipefail
 cd "$(dirname "$0")/.."
 exe="${EXE:-.build-one/debug/OracleOne}"; port="${PORT:-4799}"; out="$(mktemp -d)"; url="http://127.0.0.1:$port"; n=0
@@ -19,7 +19,7 @@ code() { "$@" -o /dev/null -w '%{http_code}'; }
 check() { if grep -Eq -- "$3" "$out/$2" 2>/dev/null && { [ -z "${4:-}" ] || ! grep -Eq -- "$4" "$out/$2"; }; then echo "ok    $1"; else echo "FAIL  $1"; n=$((n + 1)); fi; }
 
 devices=("$@")
-mac 440 "wait=$([ ${#devices[@]} -gt 0 ] && echo 420 || echo 60);list" mac.txt
+mac 440 "wait=$([ ${#devices[@]} -gt 0 ] && echo 420 || echo 90);list" mac.txt
 word="$(curl -s "$url/one/door?n=1" | jq -r .word)"
 # ── the door ──
 yes='{"id":"'$(s 4)'","text":"yes"}'; no='{"id":"'$(s 5)'","text":"no"}'; old='{"id":"'$(s 6)'","menu":{"question":["Another one"],"options":[{"n":1,"label":"Yes"},{"n":2,"label":"No"}]},"option":1,"cancel":false}'
@@ -42,6 +42,27 @@ ask /one/live '{"lasts":{}}' -N -m 1 | head -1 | jq -c .pins > "$out/pins"
 ask /one/done '{"titles":{"harbour-works":"The harbour","quay":"Quay"}}' > /dev/null; ask /one/done '{"titles":{"quay":""}}' > /dev/null
 ask /one/done '{"written":{"tide":5,"old":1}}' > /dev/null; ask /one/done '{"written":{"tide":3}}' > /dev/null
 ask /one/live '{"lasts":{}}' -N -m 2 | head -1 > "$out/told"; jq -cS .titles "$out/told" > "$out/titles"; jq -c '.written | .tide, .old' "$out/told" | xargs > "$out/written"
+# notes: a device writes and answers them, the reader (here a line of jq in the Mac's own file) says what became of them, and only the Mac says which issues there are
+data="${TMPDIR:-/tmp/}"; data="${data%/}/oc-next-places-$(cat "$out/mac.pid")"
+book() { lockf -k "$1/state.lock" sh -c 'jq -c "$2" "$1" > "$1.new" && mv "$1.new" "$1"' - "$1/notes.json" "$2"; } # FOLDER FILTER
+noted() { ask /one/live '{"lasts":{}}' -N -m 2 | head -1 | jq -cS "$1"; }
+note() { ask /one/done "{\"notes\":[{\"id\":\"$1\",\"by\":\"\",\"at\":5,\"reads\":true,$2}]}"; }
+note n1 '"text":"A longer cable","changed":5,"state":"proposed","by":"demo-co/tide-oracle","title":"Mine","issue":"demo-co/tide-oracle#1","wish":"undo"' > /dev/null; noted '.notes.n1' > "$out/note1"
+note n1 '"text":"A longer cable","changed":9,"state":"open"' > /dev/null; note n1 '"text":"A longer cable","changed":7,"state":"dropped"' > /dev/null; noted '.notes.n1.state' > "$out/note2"
+{ ask /one/live '{"lasts":{}}' -N -m 5 | tail -n +2 | jq -cS 'select(.notes or .issues) | [(.notes // {} | keys), (.issues.issues // [] | map(.id))]' > "$out/note3"; } & hears=$!; sleep 1.5
+note n2 '"text":"The gate squeaks","changed":6,"state":"waiting"' > /dev/null
+book "$data" '.notes.n1 += {issue: "demo-co/solis-oracle#7", title: "A longer cable for the camera", state: "asking", question: "How long?", choices: ["2 m", "5 m"], changed: 20}'
+echo '{"issues":[{"id":"demo-co/solis-oracle#7","title":"Cable","url":"https://github.com/demo-co/solis-oracle/issues/7","at":1}],"at":2}' > "$data/issues.json"; wait $hears
+note n1 '"text":"Other words","changed":9000000000000000,"state":"waiting","answer":"5 m","title":"Other","issue":"demo-co/tide-oracle#1","question":"Mine?"' > /dev/null
+noted "[.notes.n1 | .text, .title, .issue, .question, .answer, .state, .changed <= $(date +%s)999]" > "$out/note4"
+note 'x; id' '"text":"x","changed":5,"state":"waiting"' > /dev/null; odd='{"notes":[{"id":"n3","text":"x","by":"","at":5,"changed":5,"reads":true,"state":"nonsense"}]}'; say nonote "$(code ask /one/done "$odd")"
+ask /one/done '{"issues":{"issues":[],"at":9},"reader":"demo-co/solis-oracle"}' > /dev/null; noted '[(.notes | keys), .reader, (.issues.issues | length)]' > "$out/note5"
+# this app as a device: it writes one without a line and is ended. The next time the Mac is there, and what a clock that is far ahead has kept there gives way
+pad() { OC_NEXT_DATA="$out/pad" "$exe" --lang en --size 700x500 --limit 30 --far "$@" > "$out/pad.txt" 2>&1; }
+pad http://127.0.0.1:9 --note "Written on the ferry" --do "wait=1.5"; jq -c '.notes | length' "$out/pad/unsent.json" > "$out/pad1"
+book "$out/pad" '.notes.n1 = (.notes[] | .id = "n1" | .text = "A longer cable" | .state = "waiting" | .changed = 9000000000000000)'
+pad "$url" --do "until=listed;wait=2.5"; noted '[.notes[] | .text] | sort' > "$out/note6"
+jq -cS '[(.notes.n1 | .issue, .answer), (.notes | length), .reader]' "$out/pad/notes.json" > "$out/pad2"; jq -c '[(.notes | length), .reader]' "$out/pad/unsent.json" >> "$out/pad2"; jq -r '.issues[].id' "$out/pad/issues.json" >> "$out/pad2"
 ask "/one/talk?id=$(s 1)&after=1-5" > "$out/after"
 ask "/one/screen?id=$(s 4)" > "$out/screen"; ask "/one/menu?id=$(s 6)" > "$out/menu"
 ask "/one/talk?id=$(s 1)" "" --compressed -D "$out/head" -o "$out/zip"
@@ -117,6 +138,13 @@ check "nor a picture that the chat does not name" codes '^disk3 404' && check "o
 check "and nothing else can be read that way" codes '^shot 404'
 check "a name for a work comes, and one goes" titles '^\{"harbour-works":"The harbour","quay":""\}$'
 check "whom one wrote to from there is known here, by the later time" written '^5 1$'
+check "a note that is written there is here, as its own words and nothing else" note1 '"by":"".*"state":"waiting","text":"A longer cable"' 'issue|title|wish'
+check "of two versions the later one counts, whichever comes last" note2 '^"open"$'
+check "a device hears of what is new, note by note, and of the issues" note3 '^\[\["n2"\],|^\[\["n1"\],|^\[\["n1","n2"\],' && check "which only the Mac tells" note3 'demo-co/solis-oracle#7'
+check "it can answer, but not name an issue, a title or a question; and no clock is ahead of this one" note4 '^\["A longer cable","A longer cable for the camera","demo-co/solis-oracle#7","How long\?","5 m","waiting",true\]$'
+check "a note without a proper name is left out, and a device's word on issues; the reader comes along" note5 '^\[\["n1","n2"\],"demo-co/solis-oracle",1\]$' && check "and nonsense is refused" codes '^nonote 400'
+check "what is written without a line is kept as not sent" pad1 '^1$' && check "and arrives when there is one, also after the app was ended" note6 'Written on the ferry'
+check "the Mac's word counts there, though the clock of that device is far ahead" pad2 '^\["demo-co/solis-oracle#7","5 m",3,"demo-co/solis-oracle"\]$' && check "nothing is left to send" pad2 '^\[0,false\]$' && check "and it has the issues" pad2 '^demo-co/solis-oracle#7$'
 check "a pin comes, and another one goes, without touching the rest" pins '^\["b"\]$'
 check "who only holds a place loses it" places '^then 200'
 check "it listens on this computer alone" listen "127\.0\.0\.1:$port" "\*:$port"
