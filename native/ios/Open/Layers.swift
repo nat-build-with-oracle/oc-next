@@ -12,6 +12,7 @@ struct LayerView: View {
       case .form(.newJob(let from)): JobForm(nav: nav, from: from)
       case .form(.rename(let id)): RenameForm(nav: nav, id: id)
       case .form(.look(let id)): LookForm(nav: nav, id: id)
+      case .form: EmptyView()
       case .palette: PaletteView(nav: nav, close: nav.closeLayers)
       // an iPad has room for both sides of these two
       case .page(.tasks): TasksView(nav: nav, close: nav.closeLayers).presentationSizing(.page)

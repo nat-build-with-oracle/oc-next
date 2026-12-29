@@ -101,7 +101,7 @@ extension Stage {
     case "note": print("NOTE \(v)")
     case "panel": nav.panel = Nav.Panel(rawValue: v)
     case "page": nav.page = Nav.Page(rawValue: v) ?? .chat
-    case "sheet": nav.sheet = ["group": .newGroup, "job": .newJob(nav.chat), "rename": nav.chat.map { .rename($0) }, "look": nav.chat.map { .look($0) }][v] ?? nil
+    case "sheet": nav.sheet = ["group": .newGroup, "job": .newJob(nav.chat), "rename": nav.chat.map { .rename($0) }, "look": nav.chat.map { .look($0) }, "close": nav.chat.map { .close($0) }, "branch": boot.reach?.board.soul(of: nav.chat).map { .branch($0.id, from: nav.chat) }][v] ?? nil
     case "palette": nav.palette = true
     case "search": nav.words = v
     case "team": nav.team = v.isEmpty ? nil : v

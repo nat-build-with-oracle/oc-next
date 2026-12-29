@@ -48,6 +48,7 @@ private struct SheetView: View {
     case .form(.newJob(let c)): JobForm(nav: nav, chat: c)
     case .form(.rename(let id)): RenameForm(nav: nav, id: id)
     case .form(.look(let id)): if let c = nav.store.chat(id) { LookForm(nav: nav, chat: c) }
+    case .form: EmptyView()
     }
   }
 }

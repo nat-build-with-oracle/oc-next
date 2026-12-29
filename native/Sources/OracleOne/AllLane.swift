@@ -73,9 +73,10 @@ struct TreeAll: View {
           Image(systemName: "square.stack").font(.system(size: 11, weight: .medium)).foregroundStyle(T.text2).frame(width: 14, height: 14)
           Txt(L("ทั้งหมด", "All"), .body.weight(.medium), T.text); Txt(L("\(count) ที่", "\(count) places"), .body, T.text2)
           Spacer(minLength: 4)
-        }.padding(.leading, 7).padding(.trailing, 8).frame(maxWidth: .infinity, minHeight: 28, alignment: .leading)
+        }.padding(.leading, 7).padding(.trailing, 34).frame(maxWidth: .infinity, minHeight: 28, alignment: .leading)
       }.buttonStyle(RowStyle(on: nav.isAll(soul), over: over, radius: 8)).padding(.leading, 40).background(alignment: .leading) { TreeLines(level: 1, last: false, under: nil) }
         .help(L("อ่านรวมทุกที่ และพิมพ์ถึงทุกที่", "Read all of them in one, and write to all of them")).accessibilityLabel(L("\(soul.name) ทั้งหมด \(count) ที่", "All \(count) places of \(soul.name)")).accessibilityAddTraits(nav.isAll(soul) ? .isSelected : [])
+        .overlay(alignment: .trailing) { RoundButton(symbol: "plus", words: L("worktree ใหม่ของ \(soul.name)", "New worktree of \(soul.name)"), size: 24) { nav.sheet = .branch(soul.id, from: nil) }.padding(.trailing, 5) }
     }
   }
 }

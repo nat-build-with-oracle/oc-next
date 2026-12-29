@@ -17,6 +17,15 @@ import SwiftUI
   var rows: [ChatRow] { (main.map { [$0] } ?? []) + jobs }
   /// the one that speaks for this place where side jobs are not told: the main chat, else the one that was talked to last
   var front: ChatRow? { main ?? jobs.max { $0.talked < $1.talked } }
+  /// its side jobs show in the tree: this one's alone (Nav.fold)
+  var key: String { "jobs:\(rows.first?.soul.id ?? ""):\(id)" }
+  /// They show in any case: where all of them are told, where no chat stands over them, and while one of them is the open one
+  func mustShow(_ nav: Nav) -> Bool { nav.showsJobs || main == nil || (nav.page != .all && jobs.contains { $0.id == nav.chat }) }
+  func shows(_ nav: Nav) -> Bool { mustShow(nav) || nav.isFolded(key) }
+  /// the rows it has in the tree now
+  func told(_ nav: Nav) -> [ChatRow] { shows(nav) ? rows : [front].compactMap { $0 } }
+  /// where this chat is
+  static func all(soul id: ChatID, _ nav: Nav) -> Spot? { Here.board.soul(of: id).flatMap { all($0, nav).first { $0.rows.contains { $0.id == id } } } }
 
   /// this computer first, then the others by name; on each one's own account first
   static func all(_ s: Soul, _ nav: Nav, on host: String? = nil) -> [Spot] {
@@ -50,12 +59,23 @@ import SwiftUI
   }
 }
 
+/// the side jobs under a place in the tree: how many there are, and whether they show. nil: there are none, or they show in any case
+@MainActor struct TreeJobs {
+  let count: Int, isOpen: Bool, fold: () -> Void
+  init?(_ p: Spot, _ nav: Nav) {
+    guard !p.jobs.isEmpty, !p.mustShow(nav) else { return nil }
+    let key = p.key
+    (count, isOpen, fold) = (p.jobs.count, nav.isFolded(key), { nav.fold(key) })
+  }
+  var words: String { isOpen ? L("ซ่อนงานแยก \(count)", count == 1 ? "Hide 1 side job" : "Hide \(count) side jobs") : L("แสดงงานแยก \(count)", count == 1 ? "Show 1 side job" : "Show \(count) side jobs") }
+}
+
 /// an oracle in the tree: the chats it is told with, and whether they show. Open where something goes on, until somebody says otherwise
 @MainActor struct TreeNode {
   let spots: [Spot], rows: [ChatRow], isOpen: Bool, key: String
   init(_ s: Soul, _ nav: Nav) {
     spots = Spot.all(s, nav, on: nav.team)
-    rows = nav.showsJobs ? spots.flatMap(\.rows) : spots.compactMap(\.front)
+    rows = spots.flatMap { $0.told(nav) }
     let since = (Date.now.timeIntervalSince1970 - 2 * 86_400) * 1000, lately = rows.contains { $0.needs || $0.works || $0.talked > since }
     key = "tree:\(s.id):\(lately)"
     isOpen = rows.count > 1 && lately != nav.isFolded(key)

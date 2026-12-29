@@ -35,11 +35,11 @@ private struct TreeOracle: View {
   private func isOpen(_ r: ChatRow?) -> Bool { r?.id == nav.chat && ![.places, .all].contains(nav.page) }
   /// one computer, and its side jobs a step further in. A single side job without a chat over it needs no step of its own
   @ViewBuilder private func branch(_ p: Spot, last: Bool) -> some View {
-    if nav.showsJobs { full(p, last: last) } else if let r = p.front { TreeLeaf(nav: nav, row: r, name: p.name, more: p.session, hidden: p.rows.count - 1, level: 1, last: last, under: nil, on: isOpen(r)) }
+    if p.shows(nav) { full(p, last: last) } else if let r = p.front { TreeLeaf(nav: nav, row: r, name: p.name, more: p.session, jobs: TreeJobs(p, nav), level: 1, last: last, under: nil, on: isOpen(r)) }
   }
   @ViewBuilder private func full(_ p: Spot, last: Bool) -> some View {
     let alone = p.main == nil && p.jobs.count == 1, jobs = alone ? [] : p.jobs
-    if let m = p.main { TreeLeaf(nav: nav, row: m, name: p.name, more: p.session, level: 1, last: last, under: nil, on: isOpen(m)) }
+    if let m = p.main { TreeLeaf(nav: nav, row: m, name: p.name, more: p.session, jobs: TreeJobs(p, nav), level: 1, last: last, under: nil, on: isOpen(m)) }
     else if alone { TreeLeaf(nav: nav, row: p.jobs[0], name: p.name, more: p.title(p.jobs[0]), level: 1, last: last, under: nil, on: isOpen(p.jobs[0])) }
     else { TreeStem(name: p.name, session: p.session, last: last) }
     ForEach(Array(jobs.enumerated()), id: \.element.id) { j, r in TreeLeaf(nav: nav, row: r, name: p.title(r), more: nil, level: 2, last: j == jobs.count - 1, under: !last, on: isOpen(r)) }
@@ -80,8 +80,8 @@ private struct TreeStem: View {
 
 private struct TreeLeaf: View {
   let nav: Nav, row: ChatRow, name: String, more: String?
-  /// so many side jobs are there and not told
-  var hidden = 0
+  /// what else is done there
+  var jobs: TreeJobs?
   let level: Int, last: Bool, under: Bool?, on: Bool
   var body: some View {
     let left: CGFloat = level == 1 ? 47 : 69
@@ -91,19 +91,30 @@ private struct TreeLeaf: View {
           StateMark(row: row)
           Txt(name, level == 1 ? .body.weight(.medium) : .body, on || row.unread ? T.text : level == 1 ? T.text : T.text2).lineLimit(1)
           if let more { Txt(more, .body, T.text2).lineLimit(1) }
-          if hidden > 0 { Txt("+\(hidden)", .tiny, T.text3).fixedSize().help(L("มีงานแยกอีก \(hidden)", hidden == 1 ? "and 1 side job" : "and \(hidden) side jobs")) }
           Spacer(minLength: 4)
           if row.unread, !on { Circle().fill(T.accent).frame(width: 8, height: 8).accessibilityLabel(L("ยังไม่ได้อ่าน", "Not read")) }
           time
-        }.padding(.leading, 7).padding(.trailing, 8).frame(maxWidth: .infinity, minHeight: 28, alignment: .leading)
+        }.padding(.leading, 7).padding(.trailing, jobs == nil ? 8 : 46).frame(maxWidth: .infinity, minHeight: 28, alignment: .leading)
       }.buttonStyle(RowStyle(on: on, over: over, radius: 8)).padding(.leading, left - 7).background(alignment: .leading) { TreeLines(level: level, last: last, under: under) }
         .help("\(row.body.place) · \(row.body.pane)\n\(row.body.title)\n\(row.chat.map { nav.line($0).text } ?? "")").accessibilityLabel([name, more ?? "", BodyState.words(row.body.status)].filter { !$0.isEmpty }.joined(separator: ", ")).accessibilityAddTraits(on ? .isSelected : [])
         .contextMenu { RowMenu(nav: nav, body_: row.body) }
+        .overlay(alignment: .trailing) { if let jobs { TreeFold(jobs: jobs) } }
     }
   }
   @ViewBuilder private var time: some View {
     if case .working(_, let since) = row.chat?.state, !row.needs, RunningClock.knows(since) { RunningClock(since: since).font(Role.tiny.font).foregroundStyle(T.text2).fixedSize() }
     else if row.talked > 0 { Txt(Say.time(Date(timeIntervalSince1970: row.talked / 1000)), .tiny, T.text3).lineLimit(1).fixedSize() }
+  }
+}
+
+/// "+2" and an arrow, at the end of a place that has side jobs: they come out under it
+private struct TreeFold: View {
+  let jobs: TreeJobs
+  var body: some View {
+    Hover("fold") { over in
+      Button { jobs.fold() } label: { HStack(spacing: 4) { Txt("+\(jobs.count)", .tiny.weight(.medium), T.text2); Chevron(open: jobs.isOpen) }.frame(width: 38, height: 22).background(T.ink(over ? 0.09 : 0), in: .rect(cornerRadius: 6)).contentShape(Rectangle()) }
+        .buttonStyle(.plain).hand().help(jobs.words).accessibilityLabel(jobs.words)
+    }.padding(.trailing, 5)
   }
 }
 

@@ -14,6 +14,7 @@ struct SheetView: View {
       if let c = nav.store.chat(id) { if c.kind == .topic { SheetsName(nav: nav, chat: c) } else { SheetsLook(nav: nav, chat: c) } }
     case .look(let id):
       if let c = nav.store.chat(id) { SheetsLook(nav: nav, chat: c.parent.flatMap { nav.store.chat($0) } ?? c) }
+    case .branch, .close: EmptyView()
     }
   }
 }

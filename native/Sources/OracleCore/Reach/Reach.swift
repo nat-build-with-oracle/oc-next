@@ -128,7 +128,7 @@ public final class Reach: Reaching, @unchecked Sendable {
       for a in now where lock.withLock({ (again[a] ?? .distantPast) <= .now }) { g.addTask { await self.look(a) } }
       for u in places.purrbots.compactMap({ URL(string: $0) }) where ["http", "https"].contains(u.scheme) && u.host != nil { g.addTask { await self.ask(u) } }
     }
-    lookAtOwn()
+    await lookAtOwn()
     Task { @MainActor in board.looked = .now }
   }
   // ── names and pictures ──
@@ -157,30 +157,44 @@ public final class Reach: Reaching, @unchecked Sendable {
     if let kept, let d = try? JSONEncoder().encode(now) { try? d.write(to: kept, options: .atomic) }
   }
   private func picture(_ l: Reading.Look) -> URL? { l.file == nil ? nil : faceFolder?.appending(path: "\(l.id.filter { $0.isLetter || $0.isNumber || "_-".contains($0) })-\((l.tag ?? "").filter { $0.isNumber || $0 == "-" }).png") }
-  /// A picture the person put into ~/.config/oc-next/avatars, called like the oracle's repository: "solis-oracle.png". It comes before any other. Each round
-  /// looks whether the folder or who is there has changed. A copy with its size and time in its name is shown, so that a device sees that it is another one
-  private func lookAtOwn() {
+  /// A picture in ~/.config/oc-next/avatars, called like the oracle's repository: "solis-oracle.png". It comes before any other look. The person puts one there on this
+  /// computer, and an oracle in the account it lives in: whoever did it last is right. An account speaks only for the oracles that are in it. Each round looks whether
+  /// anything has changed. A copy with its size and time in its name is shown, so that a device sees that it is another one
+  private func lookAtOwn() async {
     guard let faceFolder else { return }
-    let from = faceFolder.deletingLastPathComponent().appending(path: "avatars"), keys: Set<URLResourceKey> = [.fileSizeKey, .contentModificationDateKey]
-    var all: [String: (URL, String)] = [:]
-    for u in ((try? FileManager.default.contentsOfDirectory(at: from, includingPropertiesForKeys: Array(keys))) ?? []) where ["png", "jpg", "jpeg", "webp"].contains(u.pathExtension.lowercased()) {
-      guard let v = try? u.resourceValues(forKeys: keys), let size = v.fileSize, size > 0, size < 20_000_000, let at = v.contentModificationDate else { continue }
-      let name = u.deletingPathExtension().lastPathComponent.lowercased()
-      all[name] = (u, "own-\(name.filter { $0.isASCII && ($0.isLetter || $0.isNumber || "_-".contains($0)) })-\(size)-\(Int(at.timeIntervalSince1970)).png")
+    let here = faceFolder.deletingLastPathComponent().appending(path: "avatars"), keys: Set<URLResourceKey> = [.fileSizeKey, .contentModificationDateKey]
+    let mine = ((try? FileManager.default.contentsOfDirectory(at: here, includingPropertiesForKeys: Array(keys))) ?? []).compactMap { u -> Reading.Own? in
+      guard ["png", "jpg", "jpeg", "webp"].contains(u.pathExtension.lowercased()), let v = try? u.resourceValues(forKeys: keys), let size = v.fileSize, size > 0, size < 20_000_000, let at = v.contentModificationDate else { return nil }
+      return Reading.Own(file: u.lastPathComponent, size: size, at: at.timeIntervalSince1970)
     }
+    let (homes, theirs) = lock.withLock { (Dictionary(grouping: seen.values.flatMap { $0 }, by: \.soul).mapValues { Set($0.map(\.account)) }, theirs) }
     var now: [String: URL] = [:]
-    for soul in Set(lock.withLock { seen.values.flatMap { $0 }.map(\.soul) }) {
-      guard let (u, copy) = all[(soul as NSString).lastPathComponent.lowercased()] else { continue }
-      let to = faceFolder.appending(path: copy)
-      if !FileManager.default.fileExists(atPath: to.path) {
-        try? FileManager.default.createDirectory(at: faceFolder, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
-        guard let d = try? Data(contentsOf: u), let small = Files.small(d), (try? small.write(to: to, options: .atomic)) != nil else { continue }
+    for (soul, places) in homes {
+      let name = (soul as NSString).lastPathComponent.lowercased()
+      let all = mine.filter { $0.name == name }.map { (p: $0, a: Account?.none) } + places.filter { !$0.isHere }.flatMap { a in (theirs[a] ?? []).filter { $0.name == name }.map { (p: $0, a: Account?.some(a)) } }
+      // (one that cannot be read is passed over: the one before it is still a picture)
+      for (p, a) in all.sorted(by: { $0.p.at > $1.p.at }) {
+        let copy = "own-\(name.filter { $0.isASCII && ($0.isLetter || $0.isNumber || "_-".contains($0)) })-\(p.size)-\(Int(p.at)).png", to = faceFolder.appending(path: copy)
+        if !FileManager.default.fileExists(atPath: to.path) {
+          guard !lock.withLock({ unread.contains(copy) }) else { continue }
+          var d: Data?
+          if let a { d = (try? await shell.run(Scripts.ownPicture(p.file), in: a, wait: 30)).flatMap { Data(base64Encoded: $0, options: .ignoreUnknownCharacters) } } else { d = try? Data(contentsOf: here.appending(path: p.file)) }
+          try? FileManager.default.createDirectory(at: faceFolder, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
+          guard let d, let small = Files.small(d), (try? small.write(to: to, options: .atomic)) != nil else {
+            // nothing came: asked again in the next round. No picture: never again
+            if d?.isEmpty == false { lock.withLock { _ = unread.insert(copy) } }
+            continue
+          }
+        }
+        now[soul] = to
+        break
       }
-      now[soul] = to
     }
     guard lock.withLock({ let was = own; own = now; return was != now }) else { return }
     show(lock.withLock { looks })
   }
+  /// the pictures each account told of, and copies that turned out to be none
+  private var theirs: [Account: [Reading.Own]] = [:], unread: Set<String> = []
   private var own: [String: URL] = [:], looks: [Reading.Look] = []
   private func show(_ all: [Reading.Look]) {
     let own = lock.withLock { looks = all; return own }
@@ -205,7 +219,7 @@ public final class Reach: Reaching, @unchecked Sendable {
       let d = try await shell.run(Scripts.look, in: a, wait: 15)
       guard let r = Reading.look(d, a) else { throw PurrError(status: 0, message: "no answer") }
       lock.withLock {
-        seen[a] = r.bodies
+        (seen[a], theirs[a]) = (r.bodies, r.pictures)
         (heard[a], misses[a], again[a]) = (Date.now.timeIntervalSince1970 * 1000, 0, nil)
         answers[a] = AccountState(account: a, user: r.user, host: r.host, answer: .ok, bodies: r.bodies.count, sessions: r.sessions, kind: kinds[a] ?? nil)
       }
@@ -530,7 +544,7 @@ public final class Reach: Reaching, @unchecked Sendable {
     lock.withLock { helpers[h.key]?.asks.removeAll { $0.id == id } }
   }
 
-  private func pane(_ s: String) throws -> Body {
+  func pane(_ s: String) throws -> Body {
     guard let b = body(s) else { throw PurrError(status: 404, message: "it is not there any more") }
     guard !b.pane.isEmpty, Scripts.isWord(b.pane), Scripts.isWord(b.hsession), Scripts.isSession(b.session) else { throw PurrError(status: 409, message: "it sleeps") }
     return b

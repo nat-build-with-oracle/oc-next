@@ -110,6 +110,12 @@ struct RowMenu: View {
       if windows { Button(L("เปิดในหน้าต่างใหม่", "Open in new window"), systemImage: "macwindow.badge.plus") { openWindow(id: "chat", value: row.id) } }
       Button(L("คัดลอกที่อยู่", "Copy its place"), systemImage: "doc.on.doc") { Clip.copy("\(row.body.place) \(row.body.pane)") }
       Rest(nav: nav, row: row)
+      if !row.body.pane.isEmpty {
+        Section {
+          Button(L("worktree ใหม่…", "New worktree…"), systemImage: "arrow.triangle.branch") { nav.sheet = .branch(row.soul.id, from: row.id) }
+          if row.body.worktree != nil { Button(L("ปิดงานนี้…", "Close this worktree…"), systemImage: "xmark.circle") { nav.sheet = .close(row.id) } }
+        }
+      }
     }.tint(T.text)
   }
   /// a purrbot there can wake it, or let it sleep

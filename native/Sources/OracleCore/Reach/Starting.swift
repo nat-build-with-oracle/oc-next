@@ -24,6 +24,8 @@ public struct NewPane: Codable, Equatable, Sendable {
   public var pane: String
   /// what herdr calls the agent in it
   public var name: String
+  /// the folder of the worktree that was made for it (Worktrees.swift)
+  public var made: String?
 }
 
 /// what became of it
@@ -72,7 +74,10 @@ extension Reach {
     for n in 0..<40 {
       await look(r.account)
       let s = String(decoding: try await shell.run(Scripts.glance(r), in: r.account, wait: 10), as: UTF8.self)
-      if let b = body(in: r.pane, r.session, of: r.account) { return Reading.isSignedOut(s) ? .signedOut(b) : .ready(b) }
+      if let b = body(in: r.pane, r.session, of: r.account) {
+        if r.made != nil, b.name == nil { _ = try? await shell.run(Scripts.call(r), in: r.account, wait: 10) }
+        return Reading.isSignedOut(s) ? .signedOut(b) : .ready(b)
+      }
       if Reading.asksForTrust(s) { return .trust }
       // (whatever else it may show at its first start: a few seconds are given to what goes away by itself)
       if n > 12, Reading.waits(s) { return .asks(s) }
@@ -144,9 +149,17 @@ extension Scripts {
     echo 'the question did not take the answer' >&2; exit 7
     """# + "\n"
   }
-  /// closes the workspace that was made for it, but never one in which there is a conversation
+  /// Closes the workspace that was made for it, but never one in which there is a conversation. A worktree that was made for it goes, too: git keeps
+  /// one in which anything was written, and a branch that has something of its own
   static func discard(_ r: NewPane) -> String {
-    path + "\(herdr(r)) agent get \(r.pane) </dev/null 2>/dev/null | grep -q '\"agent_session\":{' && { echo 'somebody talks there already' >&2; exit 9; }\n\(herdr(r)) workspace close \(r.workspace) </dev/null\n"
+    path + "\(herdr(r)) agent get \(r.pane) </dev/null 2>/dev/null | grep -q '\"agent_session\":{' && { echo 'somebody talks there already' >&2; exit 9; }\n" + (r.made.map { made in #"""
+    w=$(\#(herdr(r)) workspace get \#(r.workspace) </dev/null); T=$(printf '%s' "$w" | grep -oE '"checkout_path":"[^"]+"' | head -n 1 | cut -d'"' -f4)
+    case "$T" in */wt/\#(made))
+      M=${T%/wt/*}; git -C "$M" worktree unlock "$T" 2>/dev/null
+      \#(herdr(r)) worktree remove --workspace \#(r.workspace) </dev/null && { git -C "$M" branch -d '\#(made)' >/dev/null 2>&1; exit 0; };;
+    esac
+
+    """# } ?? "") + "\(herdr(r)) workspace close \(r.workspace) </dev/null\n"
   }
 }
 

@@ -80,6 +80,9 @@ ask "/one/skills?account=kim%40attic.example" > "$out/skills"; say whose "$(code
 etc="{$at,\"folder\":\"/etc\"}"; say where "$(code ask /one/open "$etc")"
 none="{\"account\":\"kim@attic.example\",\"session\":\"nobody\",\"folder\":\"$dir/night-watch-oracle\"}"; say team "$(code ask /one/open "$none")"
 ask /one/open "{$at,\"folder\":\"$dir/night-watch-oracle\"}" > "$out/pane"; ask /one/settle "$(cat "$out/pane")" > "$out/settled"
+# a worktree: the device names a chat and a word, and nothing else
+nobody='{"id":"nobody","text":"x"}'; say branches "$(code ask /one/branch "$nobody")"; ask /one/branch "{\"id\":\"$(s 1)\",\"text\":\"../../etc; rm x\"}" > "$out/branch"; ask /one/settle "$(cat "$out/branch")" > "$out/branched"
+job="$(jq -r .ready._0.id "$out/branched")"; ask "/one/unsaved?id=$(s 3)" > "$out/unsaved"; say own "$(code ask /one/close "{\"id\":\"$(s 1)\"}")"; say job "$(code ask /one/close "{\"id\":\"$job\"}")"; say again "$(code ask /one/close "{\"id\":\"$job\"}")"
 say strange "$(code ask /one/discard "$(jq -c '.pane = "w1:p1" | .workspace = "w1"' "$out/pane")")"
 ask /one/trust "$(cat "$out/pane")" > /dev/null; ask /one/settle "$(cat "$out/pane")" > "$out/ready"
 ask /one/say "{\"id\":\"$(jq -r .ready._0.id "$out/ready")\",\"text\":\"Good evening\"}" > /dev/null
@@ -133,6 +136,8 @@ check "nothing is opened in any other folder" codes '^where 404'
 check "nor in a herdr session that does not run" codes '^team 404'
 check "a folder Claude Code was never in is asked about" settled '^\{"trust"'
 check "a terminal that was not opened here is left alone" codes '^strange 404'
+check "a worktree is made for a chat that is there, and no other" codes '^branches 404' && check "its name keeps only what a branch can be called" branch '"made": ?"etc-rm-x-solis-[0-9]{1,2}[a-z]{3}-[a-z]{3}[0-9]{4}"' && check "and Claude Code is there" branched '"ready"'
+check "what is not saved in one is told" unsaved '"files": ?2' && check "it is closed" codes '^job 200' && check "and only once" codes '^again 404' && check "an oracle's own chat is not" codes '^own 403'
 check "after a yes the session is there" ready '"ready".*night-watch-oracle'
 check "words arrive as they were typed" answer 'Is it cold\? \$\(id\)'
 check "and are answered" answer 'I am at kim@attic\.example, in river'

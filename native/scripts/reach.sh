@@ -28,11 +28,20 @@ go many "open=$(s 1);wait=2;press=All 3 chats;wait=1;nav"
 go pick "open=$(s 1);wait=2;press=All 3 chats;wait=.6;press=move db, ada@garden;wait=1;nav"
 go screen "open=$(s 4);wait=2;page=screen;wait=2"
 go tree "open=$(s 1);wait=2;press=Tree;wait=.8"
-go leaf "open=$(s 1);wait=2;press=Tree;wait=.8;press=garden ada, home;wait=1;nav"
+go leaf "open=$(s 1);wait=2;press=Tree;wait=.8;press=garden ada, move db;wait=1;nav"
 go panel "open=$(s 1);panel=details;wait=2.5"
 go jobs "open=$(s 1);wait=2;press=Tree;wait=.6;tree=$out/jobs1.tree;press=Show side jobs;wait=.6"
 # one oracle in all its places: read in one, and written to at once; one of them left out
 go every "wait=2;press=Tree;wait=.6;press=All 3 places of Solis;wait=2.5;tree=$out/every1.tree;draft=Where are you?;wait=.3;press=Send 3;wait=7;tree=$out/every2.tree;press=Solis attic;wait=.3;draft=And now?;wait=.3;press=Send 2;wait=7;tree=$out/every3.tree;press=Go to the chat at studio;wait=1;nav"
+# a picture an oracle gave itself where it lives, and one the person gave it: the newer one is shown. (The name of a copy tells which one it is)
+for t in theirs mine; do mkdir -p "$out/$t.data/avatars"; cp ../docs/pictures/one.jpg "$out/$t.data/avatars/river-oracle.jpg"; done
+touch -t 202601010000 "$out/theirs.data/avatars/river-oracle.jpg"; touch -t 202701010000 "$out/mine.data/avatars/river-oracle.jpg"
+OC_NEXT_DATA="$out/theirs.data" go theirs "wait=5"; OC_NEXT_DATA="$out/mine.data" go mine "wait=5"
+# a worktree: made from the app, with its first task in it, and closed again; one that finishes by itself; and a chat that is none
+go branch "wait=2;press=Tree;wait=.6;press=New worktree of Solis;wait=.8;tree=$out/branch1.tree;type=Fix the gate please;press=On garden ada;wait=.4;tree=$out/branch2.tree;press=Make it;wait=6;nav;tree=$out/branch3.tree;sheet=close;wait=2;tree=$out/branch4.tree;press=Close it now;wait=3;nav"
+go finish "open=$(s 3);wait=.8;sheet=close;wait=2;tree=$out/finish1.tree;press=Let it finish by itself;wait=2.5;nav"
+go main "open=$(s 1);wait=.8;sheet=close;wait=2;press=Close it now;wait=1.5;tree=$out/main1.tree;key=esc;wait=.4;nav"
+go puts "wait=2;press=Tree;open=$(s 1);sheet=branch;wait=.8;type=ช่วยแก้ประตูหน่อย;press=Make it;wait=6;press=All 4 places of Solis;wait=1;tree=$out/puts1.tree;press=Hide 1 side job;wait=.4;tree=$out/puts2.tree"
 go wide "open=$(s 1);wait=2;key=cmd+j;key=cmd+j;key=cmd+j;wait=.3;tree=$out/wide1.tree;type=How are you?;key=return;wait=5;press=See the answers;wait=2.5"
 go family "open=$(s 1);wait=2;key=cmd+l;wait=.3;tree=$out/family1.tree;key=cmd+l;wait=.3;tree=$out/family2.tree;key=esc;wait=.2;type=Only you;key=return;until=answered;wait=1;dump;open=$(s 4);wait=1;dump"
 go command "open=$(s 1);wait=2;key=cmd+j;key=cmd+j;type=/rrr;key=return;wait=.6;tree=$out/command1.tree;note=asked;field;key=return;wait=3;dump"
@@ -103,6 +112,14 @@ check "all places of an oracle stand over them in the tree" every1.tree 'Button 
 grep -c 'StaticText "Where are you?"' "$out/every2.tree" | sed 's/^/times /' > "$out/once"; check "what went to all of them stands there once" once '^times 1$' && check "with the answer of the first" every2.tree 'I am at this computer' && check "of the second" every2.tree 'I am at kim@attic' && check "and of the third" every2.tree 'I am at ada@garden'
 awk '/And now[?]/{on=1} on' "$out/every3.tree" > "$out/every4"; check "one that was taken out is not asked" every4 'I am at ada@garden' 'I am at kim@attic'
 check "a place's name leads to its chat" every 'NAV chat=s:00000000-0000-4000-8000-000000000001 page=chat'
+/bin/ls "$out/theirs.data/faces" > "$out/faces1" 2>/dev/null; /bin/ls "$out/mine.data/faces" > "$out/faces2" 2>/dev/null
+check "an oracle can give itself a picture where it lives" faces1 '^own-river-oracle-4711-' 'petkeeper|passwd' && check "a newer one of the person comes before it" faces2 '^own-river-oracle-' 'oracle-4711'
+check "a new worktree can be on any computer the oracle is on" branch1.tree 'Button "On attic"' && check "it is called by its first words, whose it is and the day" branch2.tree 'StaticText "wt/fix-the-gate-solis-[0-9]{1,2}[a-z]{3}-[a-z]{3}[0-9]{4}"'
+check "then it is open" branch 'NAV chat=s:00000000-0000-4000-8000-0000000002[0-9]+ page=chat .*sheet=-' && check "with its first task" branch3.tree 'StaticText "Fix the gate please"' && check "it stands under its computer, beside the others there" branch3.tree 'Button "fix the gate, free"' && check "and those are still there" branch3.tree 'Button "move db, '
+check "before one is closed it says whether anything is left over" branch4.tree 'Nothing is left over' && check "and closed it is gone from the list" branch.tree 'Button "Solis, studio' 'fix the gate'
+check "what is not saved is told" finish1.tree '2 files are not committed' && check "and what is on one computer only" finish1.tree '1 commit is only on this computer' && check "or it is told to finish by itself" finish.tree 'StaticText "/herdr-done"'
+check "an oracle's own chat is not closed from here" main1.tree 'This is its own chat' && check "and stays" main.tree 'Button "Solis, studio'
+check "without a letter for a name one is made up" puts1.tree 'Button "[a-z]+ [a-z]+ [0-9a-f]{4}, free"' && check "the side jobs of one computer can be put away" puts2.tree 'Button "Show 1 side job"' 'Button "[a-z]+ [a-z]+ [0-9a-f]{4}, free"'
 check "Shift-Cmd-I shows its terminal, Esc brings the messages back" keys 'NAV chat=.* page=screen'
 check "one computer shows only who is there" place.tree 'Button "Homekeeper' 'Button "Petkeeper'
 check "an oracle in many places shows all its chats" many.tree 'Solis has 3 chats'
@@ -111,7 +128,7 @@ check "the tree has an oracle once, and its computers under it" tree.tree 'Butto
 check "a computer in the tree says what its chat does" tree.tree 'Button "attic, river, working"'
 check "a chat opens from the tree" leaf "NAV chat=$(s 3) page=chat"
 check "the details stand beside the chat, with the terminal and the other chats" panel.tree 'Solis has 3 chats'
-check "without side jobs a computer has one line" jobs1.tree 'Button "garden ada, home, finished"'
+check "without side jobs a computer has one line, and one that has nothing else says what it is" jobs1.tree 'Button "garden ada, move db, finished"'
 check "and with them they are told" jobs.tree 'Button "garden ada, move db, finished"'
 check "Cmd-J three times is the whole session" wide1.tree 'Button "Whole session home 4"'
 check "its words reach everybody there, and the answers stand on one page" wide.tree 'Sent to 4 chats at .* 4 answered'

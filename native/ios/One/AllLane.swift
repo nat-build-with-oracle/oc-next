@@ -72,9 +72,13 @@ struct TreeAll: View {
         Image(systemName: "square.stack").font(.system(size: 14, weight: .medium)).foregroundStyle(T.text2).frame(width: 18)
         Txt(L("ทั้งหมด", "All"), Role(16, .medium, line: 21, thai: 25), T.text); Txt(L("\(count) ที่", "\(count) places"), .preview, T.text2).lineLimit(1)
         Spacer(minLength: 4)
-      }.padding(.leading, 7).padding(.trailing, 12).frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+      }.padding(.leading, 7).padding(.trailing, 52).frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
     }
     .buttonStyle(.row(T.inner, on: nav.isSplit && nav.isAll(soul))).padding(.leading, 56).padding(.trailing, 8).background(alignment: .leading) { TreeLines(level: 1, last: false, under: nil) }
     .accessibilityLabel(L("\(soul.name) ทั้งหมด \(count) ที่", "All \(count) places of \(soul.name)")).accessibilityAddTraits(nav.isSplit && nav.isAll(soul) ? .isSelected : [])
+    .overlay(alignment: .trailing) {
+      Button { nav.sheet = .branch(soul.id, from: nil) } label: { Image(systemName: "plus").font(.system(size: 16, weight: .medium)).foregroundStyle(T.text2).frame(width: 48, height: 44).contentShape(Rectangle()) }
+        .buttonStyle(.plain).padding(.trailing, 8).accessibilityLabel(L("worktree ใหม่ของ \(soul.name)", "New worktree of \(soul.name)"))
+    }
   }
 }

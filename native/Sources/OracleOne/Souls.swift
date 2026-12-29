@@ -72,8 +72,8 @@ import SwiftUI
   init(_ nav: Nav) {
     let host = nav.team, souls = Here.board.souls.filter { s in host == nil || s.bodies.contains { $0.host == host } }
     let rows = souls.flatMap { s in s.bodies.filter { host == nil || $0.host == host }.map { ChatRow(s, $0, nav) } }
-    // without the side jobs one chat speaks for each place; the open one stays in any case
-    let shown = nav.showsJobs ? nil : Set(souls.flatMap { Spot.all($0, nav, on: host) }.compactMap { $0.front?.id })
+    // without the side jobs one chat speaks for each place (where there are side jobs only, all of them do); the open one stays in any case
+    let shown = nav.showsJobs ? nil : Set(souls.flatMap { Spot.all($0, nav, on: host) }.flatMap { $0.main.map { [$0] } ?? $0.jobs }.map(\.id))
     let words = nav.words.lowercased().split(separator: " ").map(String.init)
     if !words.isEmpty {
       // every word has to fit somewhere: "river attic" is River on attic
@@ -100,7 +100,7 @@ import SwiftUI
   func ids(_ nav: Nav) -> [ChatID] {
     if let found { return found.map(\.id) }
     let top = (needs + (nav.asTree ? [] : recent)).map(\.id), there = Set(top)
-    let rest = nav.asTree ? Spot.order(all, nav).flatMap { Spot.all($0, nav, on: nav.team).flatMap { nav.showsJobs ? $0.rows : [$0.front].compactMap { $0 } }.map(\.id) } : all.filter { $0.bodies.count == 1 }.map { $0.bodies[0].chat }
+    let rest = nav.asTree ? Spot.order(all, nav).flatMap { Spot.all($0, nav, on: nav.team).flatMap { $0.told(nav) }.map(\.id) } : all.filter { $0.bodies.count == 1 }.map { $0.bodies[0].chat }
     return top + rest.filter { !there.contains($0) }
   }
 }

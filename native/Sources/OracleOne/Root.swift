@@ -27,6 +27,7 @@ struct Root: View {
         }
       }
       .overlay(alignment: .trailing) { FloatingPanel(nav: nav, width: room ? nil : min(panelWidth, g.size.width - 80)) }
+      .overlay { Dialog(nav: nav) }
       .onChange(of: room, initial: true) {
         nav.panelStays = room
         // (a picture shows what its script says)
@@ -67,6 +68,7 @@ struct ChatWindow: View {
         }
       }
       .overlay(alignment: .trailing) { FloatingPanel(nav: nav, width: room ? nil : min(panelWidth, g.size.width - 48)) }
+      .overlay { Dialog(nav: nav) }
       .onChange(of: room, initial: true) { nav.panelStays = room }
     }
     .background { EscapeKey(nav: nav) }
@@ -88,6 +90,19 @@ private struct FloatingPanel: View {
           .transition(.move(edge: .trailing).combined(with: .opacity))
       }
     }.moves(.easeOut(duration: 0.22), nav.panel)
+  }
+}
+
+/// a dialog, and the window behind it darker. (A click beside it closes it only while nothing is written in it)
+private struct Dialog: View {
+  let nav: Nav
+  var body: some View {
+    ZStack {
+      if let s = nav.sheet {
+        Color.black.opacity(0.28).contentShape(Rectangle()).onTapGesture { if case .close = s { nav.sheet = nil } }.accessibilityHidden(true)
+        SheetView(nav: nav, sheet: s).transition(.scale(scale: 0.97).combined(with: .opacity))
+      }
+    }.moves(.easeOut(duration: 0.16), nav.sheet)
   }
 }
 

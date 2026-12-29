@@ -23,6 +23,10 @@ public protocol Reaching: PurrAPI {
   func settle(_ r: NewPane) async throws -> Opened
   func trust(_ r: NewPane) async throws
   func discard(_ r: NewPane) async throws
+  // a worktree of an oracle: a new one, what is in it only, and the end of its session (Worktrees.swift)
+  func branch(off s: String, called name: String) async throws -> NewPane
+  func unsaved(in s: String) async throws -> Unsaved
+  func close(_ s: String) async throws
   /// somebody waits for the answers of these: read them as soon as they grow. true: that is done elsewhere, the store has nothing to do
   func peeks(_ sessions: [String]) -> Bool
 }

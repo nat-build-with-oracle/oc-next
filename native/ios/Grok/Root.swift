@@ -86,6 +86,7 @@ struct FormView: View {
       if let c = nav.store.chat(id) { if c.kind == .topic { RenameForm(nav: nav, chat: c) } else { LookForm(nav: nav, chat: c) } }
     case .look(let id):
       if let c = nav.store.chat(id) { LookForm(nav: nav, chat: c.parent.flatMap { nav.store.chat($0) } ?? c) }
+    case .branch, .close: EmptyView()
     }
   }
 }

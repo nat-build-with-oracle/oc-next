@@ -224,12 +224,17 @@ public final class FarReach: Reaching, @unchecked Sendable {
     try await line.post("/one/allow", DoorVerdict(id: id, allow: allow, always: always, reason: reason), wait: 20)
     lock.withLock { asks.removeAll { $0.id == id } }
   }
-  public func skills(of a: Account) async throws -> [Skill] {
-    do { return try await line.get("/one/skills?account=\(line.esc(a.target))", wait: 35) } catch let e as PurrError where e.status == 404 && e.message == "not here" { throw PurrError(status: 0, message: PurrError.oldMac) }
+  /// an app on the Mac that is older than this one does not know what is asked
+  private func known<T>(_ it: () async throws -> T) async throws -> T {
+    do { return try await it() } catch let e as PurrError where e.status == 404 && e.message == "not here" { throw PurrError(status: 0, message: PurrError.oldMac) }
   }
-  public func folders(of a: Account) async throws -> [Folder] {
-    do { return try await line.get("/one/folders?account=\(line.esc(a.target))", wait: 30) } catch let e as PurrError where e.status == 404 && e.message == "not here" { throw PurrError(status: 0, message: PurrError.oldMac) }
+  public func skills(of a: Account) async throws -> [Skill] { try await known { try await line.get("/one/skills?account=\(line.esc(a.target))", wait: 35) } }
+  public func folders(of a: Account) async throws -> [Folder] { try await known { try await line.get("/one/folders?account=\(line.esc(a.target))", wait: 30) } }
+  public func branch(off s: String, called name: String) async throws -> NewPane {
+    try await known { try JSONDecoder().decode(NewPane.self, from: await line.post("/one/branch", DoorWords(id: s, text: name), wait: 110)) }
   }
+  public func unsaved(in s: String) async throws -> Unsaved { try await known { try await line.get("/one/unsaved?id=\(line.esc(s))", wait: 25) } }
+  public func close(_ s: String) async throws { try await known { _ = try await line.post("/one/close", DoorWords(id: s), wait: 30) } }
   public func open(_ f: Folder, in session: String, of a: Account) async throws -> NewPane { try JSONDecoder().decode(NewPane.self, from: await line.post("/one/open", DoorOpen(account: a.target, session: session, folder: f.path), wait: 110)) }
   public func settle(_ r: NewPane) async throws -> Opened { try JSONDecoder().decode(Opened.self, from: await line.post("/one/settle", r, wait: 90)) }
   public func trust(_ r: NewPane) async throws { try await line.post("/one/trust", r) }

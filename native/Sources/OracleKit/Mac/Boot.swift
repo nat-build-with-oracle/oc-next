@@ -56,7 +56,7 @@ import SwiftUI
       demo = nil
       let folder = isMadeUp ? FileManager.default.temporaryDirectory.appending(path: "oc-next-places-\(ProcessInfo.processInfo.processIdentifier)") : nil
       let f = folder.map { Files(app: app, folder: $0) } ?? Files(app: app)
-      let r = isMadeUp ? Reach(shell: DemoShell(english: p.lang == .en, crowd: !chats), file: nil, places: DemoShell.places, every: 1) : Reach(shell: RealShell(), file: f.folder.appending(path: "places.json"), panesOnly: !chats)
+      let r = isMadeUp ? Reach(shell: DemoShell(english: p.lang == .en, crowd: !chats), file: ProcessInfo.processInfo.environment["OC_NEXT_DATA"].map { URL(fileURLWithPath: $0).appending(path: "places.json") }, places: DemoShell.places, every: 1) : Reach(shell: RealShell(), file: f.folder.appending(path: "places.json"), panesOnly: !chats)
       reach = r
       let s = OracleStore(api: r, files: f, demo: isMadeUp, contacts: [], readsRows: true)
       store = s

@@ -46,6 +46,8 @@ private struct SheetView: View {
   var body: some View {
     switch layer {
     case .panel(let p): PanelView(nav: nav, panel: p)
+    case .form(.branch(let id, let from)): if let s = Here.board.souls.first(where: { $0.id == id }) { BranchForm(nav: nav, soul: s, from: from) }
+    case .form(.close(let id)): if let s = Here.board.soul(of: id), let b = Here.board.body(id) { CloseForm(ChatRow(s, b, nav), nav) }
     case .page(.settings): SettingsView(nav: nav)
     case .page where nav.about == Casts.page: CastPage(nav: nav)
     default: PlacesPage(nav: nav)

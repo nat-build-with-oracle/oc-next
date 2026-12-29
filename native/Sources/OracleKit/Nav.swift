@@ -8,7 +8,12 @@ import SwiftUI
   /// oracle (`about`). screen: the terminal of the open chat
   public enum Page: String, Sendable { case chat, tasks, new, menu, settings, places, screen, all }
   public enum Panel: String, Sendable { case details, needs }
-  public enum Sheet: Hashable, Identifiable, Sendable { case newGroup, newJob(ChatID?), rename(ChatID), look(ChatID); public var id: Self { self } }
+  public enum Sheet: Hashable, Identifiable, Sendable {
+    case newGroup, newJob(ChatID?), rename(ChatID), look(ChatID)
+    /// Oracle One: a new worktree of an oracle (its id), asked for at this chat, and the end of the one a chat is in
+    case branch(String, from: ChatID?), close(ChatID)
+    public var id: Self { self }
+  }
 
   @ObservationIgnored public let store: OracleStore
   @ObservationIgnored public let scroller = ChatScroller()

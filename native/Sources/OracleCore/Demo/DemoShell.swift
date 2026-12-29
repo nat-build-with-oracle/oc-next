@@ -111,7 +111,7 @@ public final class DemoShell: Shell, @unchecked Sendable {
 
   // ── a new session ──
   /// one that was opened here: its pane, and whether Claude Code still asks about its folder
-  private struct Room { var at: String; var session: String; var pane: String; var name: String; var cwd: String; var asks: Bool }
+  private struct Room { var at: String; var session: String; var pane: String; var name: String?; var cwd: String; var asks: Bool }
   private var rooms: [Room] = []
   /// herdr sessions with nobody in them
   private static let empty = ["ada@garden.example": ["spare"]]
@@ -123,7 +123,7 @@ public final class DemoShell: Shell, @unchecked Sendable {
   /// the scripts of Starting.swift. nil: it is none of them
   private func start(_ script: String, _ at: String) throws -> Data? {
     if script == Scripts.folders { return Data(folders().utf8) }
-    if script == Scripts.skills { return Data(["900\trecap\t" + T("เล่าว่าวันนี้ทำอะไรไปแล้ว", "Tells what was done today"), "0\trelease-notes\t" + T("เขียนว่ารุ่นนี้มีอะไรใหม่", "Writes what is new in this version"), "300\treview\t" + T("อ่านโค้ดที่แก้แล้วหาจุดผิด", "Reads the changes and looks for mistakes"), "100\ttests\t" + T("รันเทสต์ทั้งหมดแล้วสรุปผล", "Runs all tests and tells the result"), "0\tweather\t" + T("ดูอากาศพรุ่งนี้", "Looks up tomorrow's weather")].joined(separator: "\n").utf8) }
+    if script == Scripts.skills { return Data(["900\trecap\t" + T("เล่าว่าวันนี้ทำอะไรไปแล้ว", "Tells what was done today"), "0\trelease-notes\t" + T("เขียนว่ารุ่นนี้มีอะไรใหม่", "Writes what is new in this version"), "40\therdr-done\t" + T("ปิดงานนี้: ตรวจ เขียนรายงาน แล้วเก็บกวาด", "Ends this work: checks, reports and clears up"), "300\treview\t" + T("อ่านโค้ดที่แก้แล้วหาจุดผิด", "Reads the changes and looks for mistakes"), "100\ttests\t" + T("รันเทสต์ทั้งหมดแล้วสรุปผล", "Runs all tests and tells the result"), "0\tweather\t" + T("ดูอากาศพรุ่งนี้", "Looks up tomorrow's weather")].joined(separator: "\n").utf8) }
     if script.contains("workspace create"), let d = script.firstMatch(of: /D=\$\(printf %s '([A-Za-z0-9+\/=]*)'/), let n = script.firstMatch(of: /N='([^']*)'/), let s = script.firstMatch(of: /--session (\S+) "\$@"/) {
       let cwd = String(decoding: Data(base64Encoded: String(d.1)) ?? Data(), as: UTF8.self), pane = "w\(90 + rooms.count):p1"
       guard folders().contains(cwd + "\n") else { throw PurrError(status: 6, message: "there is no such folder") }
@@ -132,6 +132,17 @@ public final class DemoShell: Shell, @unchecked Sendable {
       if !r.asks { move(r) }
       return Data("@@PANE \(pane.split(separator: ":")[0]) \(pane) \(n.1)\n".utf8)
     }
+    if let d = script.firstMatch(of: /D=\$\(printf %s '([A-Za-z0-9+\/=]*)'/), let s = script.firstMatch(of: /--session (\S+) "\$@"/), script.contains("worktree create") || script.contains("@@UNSAVED") {
+      let cwd = String(decoding: Data(base64Encoded: String(d.1)) ?? Data(), as: UTF8.self)
+      if script.contains("@@UNSAVED") { return Data("@@UNSAVED \(cwd.hasSuffix("move-db") ? "2 1" : "0 0") 0 \((cwd as NSString).lastPathComponent)\n".utf8) }
+      guard let n = script.firstMatch(of: /N='([^']*)'; A='([^']*)'/) else { return nil }
+      let home = cwd.range(of: "/wt/").map { String(cwd[..<$0.lowerBound]) } ?? cwd, r = Room(at: at, session: String(s.1), pane: "w\(90 + rooms.count):p1", name: nil, cwd: "\(home)/wt/\(n.1)", asks: false)
+      guard !agents.contains(where: { $0.at == at && $0.cwd == r.cwd }) else { throw PurrError(status: 8, message: "there is one of that name already") }
+      rooms.append(r)
+      move(r)
+      return Data("@@PANE \(r.pane.split(separator: ":")[0]) \(r.pane) \(n.2)\n".utf8)
+    }
+    if let m = script.firstMatch(of: /agent rename (\S+) (\S+) </), let i = agents.firstIndex(where: { $0.at == at && $0.pane == m.1 && $0.cwd.contains("/wt/") }) { agents[i].name = String(m.2); return Data() }
     guard let i = rooms.firstIndex(where: { $0.at == at && script.contains("--session \($0.session) ") && script.contains(" \($0.pane) ") }), !script.contains("agent prompt"), !script.contains("agent get \(rooms[i].pane) </dev/null | grep") else { return nil }
     if script.contains("workspace close") { rooms.remove(at: i); return Data() }
     if script.contains("send-keys") { rooms[i].asks = false; move(rooms[i]); return Data() }
@@ -139,7 +150,7 @@ public final class DemoShell: Shell, @unchecked Sendable {
   }
   /// Claude Code runs in it now
   private func move(_ r: Room) {
-    agents.append(Agent(sid: Self.sid(200 + agents.count), at: r.at, session: r.session, pane: r.pane, name: r.name, title: r.name, status: "idle", cwd: r.cwd))
+    agents.append(Agent(sid: Self.sid(200 + agents.count), at: r.at, session: r.session, pane: r.pane, name: r.name, title: r.name ?? "Claude Code", status: "idle", cwd: r.cwd))
   }
   /// a made-up computer that answered until now, and does not any more
   public nonisolated(unsafe) static var hushed: String?
@@ -172,11 +183,16 @@ public final class DemoShell: Shell, @unchecked Sendable {
 
   public func run(_ script: String, in account: Account, wait: Double, feed: Data?) async throws -> Data {
     if script == Scripts.machines { return Data("[]".utf8) }
+    // two oracles of this account gave themselves a picture, one of them lives somewhere else
+    if script == Scripts.ownPicture("river-oracle.png"), account.target.contains("attic"), let u = DemoPurr.paint(FileManager.default.temporaryDirectory.appending(path: "oc-next-own-\(ProcessInfo.processInfo.processIdentifier).png")) {
+      defer { try? FileManager.default.removeItem(at: u) }
+      return Data(((try? Data(contentsOf: u)) ?? Data()).base64EncodedString().utf8)
+    }
     if script == Scripts.kind { return Data((account.isHere ? "MacBook Air" : account.target.contains("attic") ? "Mac mini" : "chassis 3").utf8) }
     try? await Task.sleep(for: .milliseconds(account.isHere ? 5 : 40))
     if let h = Self.hushed, account.target.contains(h) { throw PurrError(status: 503, message: "Connection timed out during banner exchange") }
     if account.target.contains("barn") { throw PurrError(status: 503, message: "ssh: connect to host barn port 22: Operation timed out") }
-    if script.contains("workspace create") { try? await Task.sleep(for: .seconds(1)) }
+    if script.contains("workspace create") || script.contains("worktree create") { try? await Task.sleep(for: .seconds(1)) }
     return try lock.withLock {
       if script == Scripts.look { return Data(look(account).utf8) }
       if let d = try start(script, account.target) { return d }
@@ -202,6 +218,7 @@ public final class DemoShell: Shell, @unchecked Sendable {
       }
       guard let s = script.firstMatch(of: /'"([0-9a-f-]{36})"'/), let i = agents.firstIndex(where: { $0.sid == s.1 && $0.at == account.target }) else { throw PurrError(status: 9, message: "it is not in that pane any more") }
       let sid = agents[i].sid
+      if script.contains(" pane close ") { agents.remove(at: i); return Data() }
       if script.contains("pane read"), !script.contains("agent prompt"), !script.contains("send-text") {
         if let b = boxes[sid] { return Data(b.screen(T).utf8) }
         if let end = clocks[sid] { return Data(risky(end, sid).utf8) }
@@ -278,6 +295,7 @@ public final class DemoShell: Shell, @unchecked Sendable {
     }
     out += (Self.empty[a.target] ?? []).flatMap { ["@@IN \($0)", #"{"result":{"agents":[]}}"#] }
     out.append("@@FILES")
+    if a.target.contains("attic") { out += ["@@OWN 4711 1798000000 river-oracle.png", "@@OWN 4712 1798000000 petkeeper-oracle.png", "@@OWN 12 1798000000 ../passwd"] }
     let when = ISO8601DateFormatter()
     when.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
     for g in Set(agents.filter { $0.at == a.target }.map(\.sid)) {

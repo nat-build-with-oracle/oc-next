@@ -51,7 +51,7 @@ targets:
     templates: [App]
     templateAttributes: { look: One, id: one }
     sources:
-      - { path: ../Sources/OracleOne, name: From the Mac, includes: [Everywhere.swift, Souls.swift, Spots.swift, SendTo.swift] }
+      - { path: ../Sources/OracleOne, name: From the Mac, includes: [Branching.swift, Everywhere.swift, Souls.swift, Spots.swift, SendTo.swift] }
       - { path: Maus, name: From Maus, includes: [AskCard.swift, AskMenu.swift, ComposerParts.swift, Controls.swift, FailureCard.swift, FindBar.swift, ListParts.swift, LiveRow.swift, MessageParts.swift, MessageRow.swift, Paper.swift, QueueView.swift, StateFace.swift, Theme.swift, WorkFold.swift] }
   # How many computers, how many sessions, and a new one. The pages are the Mac app's own files
   OracleDesk:
