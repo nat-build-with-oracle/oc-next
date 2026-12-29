@@ -285,7 +285,11 @@ public final class DemoShell: Shell, @unchecked Sendable {
           return Data()
         }
         agents[i].status = "working"
-        answer(sid, T("รับทราบครับ ผมอยู่ที่ \(agents[i].at.isEmpty ? "เครื่องนี้" : agents[i].at) ใน \(agents[i].session)", "Got it. I am at \(agents[i].at.isEmpty ? "this computer" : agents[i].at), in \(agents[i].session)."))
+        // "kim@attic.example": attic
+        let at = agents[i].at.split(separator: "@").last?.split(separator: ".").first.map(String.init)
+        answer(sid, said.contains("แดดแรง") || said.lowercased().contains("sunny")
+          ? T("แดดแรงครับ ช่วง 11 โมงถึงบ่าย 2 แรงที่สุด น่าจะผลิตไฟได้ราว 31 kWh", "Sunny, most of all from 11 to 2. About 31 kWh, I think.")
+          : T("รับทราบครับ ผมอยู่ที่ \(at ?? "เครื่องนี้") ใน \(agents[i].session)", "Got it. I am at \(agents[i].at.isEmpty ? "this computer" : agents[i].at), in \(agents[i].session)."))
       }
       return Data()
     }
