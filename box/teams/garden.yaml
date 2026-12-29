@@ -1,0 +1,15 @@
+# A team charter: who is in the team. `just up garden box/teams/garden.yaml` makes a box with everybody in it.
+name: garden
+purpose: "a small garden shop: its web page, its orders, its words"
+repo: demo-co/garden-team          # the part before the / is where the members' folders go: demo-co/<name>
+lead: river-oracle
+members:
+  - name: river-oracle
+    role: leads the team, hands out the work and puts the answers together
+  - name: fern-oracle
+    role: the web page
+  - name: stone-oracle
+    role: orders and numbers
+rules:
+  - Say what you did, and what you did not.
+  - Ask a person before anything leaves this box.
