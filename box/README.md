@@ -35,6 +35,8 @@ One oracle and no team: `box/box.sh up garden --oracle demo-co/river-oracle --ke
 | `box.sh up NAME …` once more | another key, port or size; the home stays |
 | `box.sh down NAME` | takes the container away. The home stays in the volume `oracle-box-NAME_home` |
 
+herdr and Claude Code lie in the home, so a new image does not bring newer ones into a box that exists: `herdr update` and `claude update` in the box do.
+
 ## The team charter
 
 A small file says who is in the team; [teams/garden.yaml](teams/garden.yaml) is one to copy.
