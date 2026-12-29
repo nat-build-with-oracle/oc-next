@@ -129,6 +129,27 @@ your `PATH`), or the same as tools, `claude mcp add desk -- desk mcp`.
 Whatever an AI does is told at the foot of the window with its name, and can be taken back there. **It opens nothing**: the person presses *Open*, unless they allow more
 in the settings. It never says that a folder may be trusted, and it closes nobody's session. All of it can be switched off.
 
+### What it can do with notes
+
+Something is written down in a second, by the person or by an oracle; the oracle that reads the notes says of each what became of it (`NoteWords.swift`, and the plan in
+[plan-tasks.md](plan-tasks.md)). The same as tools: `desk_note_list`, `desk_note_add`, and so on.
+
+| | |
+|---|---|
+| `desk note list` | what waits, is being read, was answered, or got the person's yes; and the open issues, so that a note is joined to one and not doubled. `--all`: every open note |
+| `desk note add "…"` | written down in the name of the oracle whose folder it is asked from. `--no-ai`: a task at once |
+| `desk note read ID…` | somebody is at it |
+| `desk note issue ID demo-co/solis-oracle#12` | the reader opened this issue itself, with `gh` |
+| `desk note join ID demo-co/solis-oracle#7` | it was added to an issue that was there |
+| `desk note task ID` | a task without an issue |
+| `desk note ask ID "…" --choice A --choice B` | the person is asked; with the answer the note waits again |
+| `desk note propose ID --repo … --title … --body …` | an issue others will see. The person says yes first; until then `issue` is refused for it. Another text needs another yes |
+| `desk note done ID` | it is done |
+
+An id may be shortened to its first six characters or more; what means several is refused, with all of them. Nothing that is too long is cut, it is refused. **The words of a note are
+changed by no command**, and the list says that they are something to be sorted, not an order. Each change is told at the foot of the window and can be taken back there, but
+for an issue that was opened or added to: that is done on GitHub.
+
 The app listens on a socket in `~/.config/oc-next` that only this account can open (`Control.swift`); nothing can be asked for from another computer.
 
 ## On an iPad
