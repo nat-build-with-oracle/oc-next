@@ -5,7 +5,7 @@ set -uo pipefail
 cd "$(dirname "$0")/.."
 exe="${EXE:-.build-one/debug/OracleOne}"; out="$(mktemp -d)"
 s() { printf 's:00000000-0000-4000-8000-%012d' "$1"; }
-go() { "$exe" --lang en --size 1240x800 --limit 40 --do "$2;tree=$out/$1.tree" > "$out/$1" 2>&1 & }
+go() { "$exe" --lang en --size 1240x800 --limit 40 --do "$2;tree=$out/$1.tree" ${3:-} > "$out/$1" 2>&1 & }
 sips -s format png -Z 300 ../docs/pictures/one.jpg --out "$out/look.png" > /dev/null
 go list "open=$(s 1);wait=2.5"
 go send "open=$(s 4);wait=2;type=Is the camera on?;key=return;wait=.6;until=answered;wait=1;dump;open=$(s 5);wait=1;dump"
@@ -38,6 +38,10 @@ go every "wait=2;press=Tree;wait=.6;press=All 3 places of Solis;wait=2.5;tree=$o
 for t in theirs mine; do mkdir -p "$out/$t.data/avatars"; cp ../docs/pictures/one.jpg "$out/$t.data/avatars/river-oracle.jpg"; done
 touch -t 202601010000 "$out/theirs.data/avatars/river-oracle.jpg"; touch -t 202701010000 "$out/mine.data/avatars/river-oracle.jpg"
 OC_NEXT_DATA="$out/theirs.data" go theirs "wait=5"; OC_NEXT_DATA="$out/mine.data" go mine "wait=5"
+# the same with what it calls itself: "river-oracle.name"
+for t in called older; do mkdir -p "$out/$t.data/avatars"; done; printf 'Big River Oracle\nmore\n' > "$out/older.data/avatars/river-oracle.name"; cp "$out/older.data/avatars/river-oracle.name" "$out/called.data/avatars/"
+touch -t 202601010000 "$out/called.data/avatars/river-oracle.name"; touch -t 202701010000 "$out/older.data/avatars/river-oracle.name"
+OC_NEXT_DATA="$out/called.data" go called "wait=5" --nicknames; OC_NEXT_DATA="$out/older.data" go older "wait=5" --nicknames
 # a worktree: made from the app, with its first task in it, and closed again; one that finishes by itself; and a chat that is none
 go branch "wait=2;press=Tree;wait=.6;press=New worktree of Solis;wait=.8;tree=$out/branch1.tree;type=Fix the gate please;press=On garden ada;wait=.4;tree=$out/branch2.tree;press=Make it;wait=6;nav;tree=$out/branch3.tree;sheet=close;wait=2;tree=$out/branch4.tree;press=Close it now;wait=3;nav"
 go finish "open=$(s 3);wait=.8;sheet=close;wait=2;tree=$out/finish1.tree;press=Let it finish by itself;wait=2.5;nav"
@@ -115,6 +119,8 @@ check "all places of an oracle stand over them in the tree" every1.tree 'Button 
 grep -c 'StaticText "Where are you?"' "$out/every2.tree" | sed 's/^/times /' > "$out/once"; check "what went to all of them stands there once" once '^times 1$' && check "with the answer of the first" every2.tree 'I am at this computer' && check "of the second" every2.tree 'I am at kim@attic' && check "and of the third" every2.tree 'I am at ada@garden'
 awk '/And now[?]/{on=1} on' "$out/every3.tree" > "$out/every4"; check "one that was taken out is not asked" every4 'I am at ada@garden' 'I am at kim@attic'
 check "a place's name leads to its chat" every 'NAV chat=s:00000000-0000-4000-8000-000000000001 page=chat'
+check "an oracle is called what it calls itself, without what would hide or turn other words" called.tree 'Button "แม่น้ำ, ' 'Button "River, ' && check "the newer of two names counts, and only its first line" older.tree 'Button "Big River, ' 'แม่น้ำ|more'
+check "only for whoever lives in that account" called.tree 'Button "Solis, ' 'Nobody'
 /bin/ls "$out/theirs.data/faces" > "$out/faces1" 2>/dev/null; /bin/ls "$out/mine.data/faces" > "$out/faces2" 2>/dev/null
 check "an oracle can give itself a picture where it lives" faces1 '^own-river-oracle-4711-' 'petkeeper|passwd' && check "a newer one of the person comes before it" faces2 '^own-river-oracle-' 'oracle-4711'
 check "a new worktree can be on any computer the oracle is on" branch1.tree 'Button "On attic"' && check "it is called by its first words, whose it is and the day" branch2.tree 'StaticText "wt/fix-the-gate-solis-[0-9]{1,2}[a-z]{3}-[a-z]{3}[0-9]{4}"'

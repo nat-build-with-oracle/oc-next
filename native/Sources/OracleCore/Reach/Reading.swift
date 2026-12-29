@@ -27,8 +27,15 @@ enum Reading {
   /// a picture in ~/.config/oc-next/avatars of some account. at: when it was put there, seconds since epoch
   struct Own: Equatable, Sendable {
     var file: String, size: Int, at: Double
+    /// not a picture but a name: what the oracle calls itself, out of "solis-oracle.name"
+    var called: String?
     /// whose it is: "solis-oracle"
     var name: String { (file as NSString).deletingPathExtension.lowercased() }
+  }
+  /// a name somebody gave itself: one line, forty letters at most, nothing that turns or hides what stands beside it. nil: none
+  static func called(_ s: String) -> String? {
+    let n = String(String.UnicodeScalarView(s.unicodeScalars.filter { ![.control, .format, .privateUse, .surrogate, .lineSeparator, .paragraphSeparator].contains($0.properties.generalCategory) })).trimmingCharacters(in: .whitespacesAndNewlines)
+    return n.contains(where: { $0.isLetter || $0.isNumber }) ? String(n.prefix(40)) : nil
   }
   static func look(_ d: Data, _ account: Account) -> (user: String, host: String, bodies: [Body], sessions: [String], pictures: [Own])? {
     var user = "", host = "", at = "", isFiles = false, sessions: [String] = [], pictures: [Own] = []
@@ -40,6 +47,11 @@ enum Reading {
       if line.hasPrefix("@@OWN ") {
         let w = line.split(separator: " ", maxSplits: 3).map(String.init)
         if w.count == 4, let size = Int(w[1]), let time = Double(w[2]), Scripts.isWord(w[3]) { pictures.append(Own(file: w[3], size: size, at: time)) }
+        continue
+      }
+      if line.hasPrefix("@@CALLED ") {
+        let w = line.split(separator: " ", maxSplits: 3).map(String.init)
+        if w.count == 4, let time = Double(w[1]), Scripts.isWord(w[2]), let n = called(w[3]) { pictures.append(Own(file: w[2], size: 0, at: time, called: n)) }
         continue
       }
       if isFiles {

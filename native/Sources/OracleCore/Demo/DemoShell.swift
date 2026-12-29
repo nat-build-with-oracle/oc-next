@@ -308,6 +308,7 @@ public final class DemoShell: Shell, @unchecked Sendable {
     out += (Self.empty[a.target] ?? []).flatMap { ["@@IN \($0)", #"{"result":{"agents":[]}}"#] }
     out.append("@@FILES")
     if a.target.contains("attic") { out += ["@@OWN 4711 1798000000 river-oracle.png", "@@OWN 4712 1798000000 petkeeper-oracle.png", "@@OWN 12 1798000000 ../passwd"] }
+    if ProcessInfo.processInfo.arguments.contains("--nicknames"), a.target.contains("attic") { out += ["@@CALLED 1798000000 river-oracle.name แม่น้ำ \u{202E}Oracle", "@@CALLED 1798000000 petkeeper-oracle.name Not here", "@@CALLED 1798000001 ../solis-oracle.name Nobody"] }
     let when = ISO8601DateFormatter()
     when.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
     for g in Set(agents.filter { $0.at == a.target }.map(\.sid)) {
