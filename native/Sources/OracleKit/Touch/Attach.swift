@@ -81,14 +81,16 @@ struct FileDrop: DropDelegate {
 
 /// the "+" beside the text field: camera, photos, files. The label is the look's.
 public struct AttachMenu<Mark: View>: View {
-  let nav: Nav, mark: Mark
+  public typealias Fetch = @Sendable () async -> URL?
+  let add: (String, @escaping Fetch) -> Void, done: () -> Void, mark: Mark
   @State private var photos = false
   @State private var files = false
   @State private var camera = false
   @State private var picked: [PhotosPickerItem] = []
-  public init(_ nav: Nav, @ViewBuilder label: () -> Mark) { self.nav = nav; mark = label() }
   /// to the chat it was picked for, whatever is open when it is here
-  private func add(_ name: String, _ fetch: @escaping @Sendable () async -> URL?) { if let c = nav.chat { nav.store.attach(name, to: c, from: fetch) } }
+  public init(_ nav: Nav, @ViewBuilder label: () -> Mark) { self.init(add: { name, fetch in if let c = nav.chat { nav.store.attach(name, to: c, from: fetch) } }, done: { nav.focus.take() }, label: label) }
+  /// add: a file under this name, which may still have to come here. done: all that was picked is handed on
+  public init(add: @escaping (String, @escaping Fetch) -> Void, done: @escaping () -> Void, @ViewBuilder label: () -> Mark) { self.add = add; self.done = done; mark = label() }
   public var body: some View {
     Menu {
       if UIImagePickerController.isSourceTypeAvailable(.camera) { Button(L("ถ่ายรูป", "Take a photo"), systemImage: "camera") { camera = true } }
@@ -106,12 +108,12 @@ public struct AttachMenu<Mark: View>: View {
         let name = p.supportedContentTypes.contains(.png) ? Attacher.name("picture", "png", n) : Attacher.name("photo", "jpg", n)
         add(name) { await Attacher.photo(p, name) }
       }
-      nav.focus.take()
+      done()
     }
     .fileImporter(isPresented: $files, allowedContentTypes: [.item], allowsMultipleSelection: true) {
       guard case .success(let all) = $0 else { return }
       for f in all { add(f.lastPathComponent) { await Attacher.file(f) } }
-      nav.focus.take()
+      done()
     }
     .fullScreenCover(isPresented: $camera) {
       Camera { i in
@@ -119,7 +121,7 @@ public struct AttachMenu<Mark: View>: View {
         guard let i else { return }
         let name = Attacher.name("photo", "jpg")
         add(name) { await Attacher.photo(i, name) }
-        nav.focus.take()
+        done()
       }.ignoresSafeArea()
     }
   }

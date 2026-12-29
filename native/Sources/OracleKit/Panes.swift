@@ -35,6 +35,8 @@ public struct Picture: View {
       Button { shown = Pictures.file(url, called: file.name) } label: {
         Image(platform: img).resizable().interpolation(.high).aspectRatio(contentMode: crop ? .fill : .fit)
           .frame(width: crop ? width : s.width * k, height: crop ? height : s.height * k).clipShape(.rect(cornerRadius: radius, style: .continuous))
+          // (what is cut off is not to be pressed: it would lie over the picture beside it)
+          .contentShape(.rect(cornerRadius: radius, style: .continuous))
       }.buttonStyle(.plain).hand().help(file.name).accessibilityLabel(L("ดูรูป \(file.name)", "Look at \(file.name)")).quickLookPreview($shown)
     } else if Self.fetches || file.path.hasPrefix("shot:") || file.path.hasPrefix("disk:") {
       ZStack {

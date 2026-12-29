@@ -126,7 +126,8 @@ import SwiftUI
   func look(_ s: Session) {
     if session.map(Self.seat) != Self.seat(s) {
       let known = others[s.id]
-      if let old = session { drafts[Self.seat(old)] = draft }
+      if let old = session { (drafts[Self.seat(old)], keptBags[Self.seat(old)]) = (draft, bags) }
+      bags = keptBags.removeValue(forKey: Self.seat(s)) ?? []
       // from one place of an oracle to another: both are there already
       if let old = session, old.soul == s.soul { if isRead { others[old.id] = Other(session: old, talk: talk, etag: mark.of == old.id ? mark.etag : nil, trouble: trouble) }; others[s.id] = nil } else { others = [:] }
       (draft, problem, answering, ticked, terminal) = (drafts[Self.seat(s)] ?? "", nil, nil, [], nil)
@@ -139,7 +140,7 @@ import SwiftUI
     // (the cursor goes there by itself only where that brings up no keyboard)
     focus.take()
   }
-  func close() { if let old = session { drafts[Self.seat(old)] = draft }; (draft, problem) = ("", nil); focus.drop(); (session, talk, asks, isRead, trouble, news, word, mark) = (nil, [], nil, false, nil, 0, nil, ("", nil)); others = [:] }
+  func close() { if let old = session { (drafts[Self.seat(old)], keptBags[Self.seat(old)]) = (draft, bags) }; (draft, problem, bags) = ("", nil, []); focus.drop(); (session, talk, asks, isRead, trouble, news, word, mark) = (nil, [], nil, false, nil, 0, nil, ("", nil)); others = [:] }
   /// what the board says of it by now. It stays as it was last seen when it is there no more
   func meets(_ all: [Session]) { if let s = session, let now = all.first(where: { $0.id == s.id }) ?? all.first(where: { Self.seat($0) == Self.seat(s) }), now != s { session = now } }
 
@@ -172,7 +173,11 @@ import SwiftUI
     if isRead, stand != .open, let now = Self.last(all), now != Self.last(talk) { news += 1; word = Transcript.oneLine(Transcript.plain(now), 90) }
     talk = all
     // words that went out from here are in the transcript by now
-    mine.removeAll { m in m.seat == Self.seat(s) && all.contains { $0.author == .me && !m.known.contains($0.id) && Self.same($0.text, m.message.text) } }
+    mine.removeAll { m in
+      guard m.seat == Self.seat(s), let there = all.first(where: { $0.author == .me && !m.known.contains($0.id) && Self.same($0.text, m.message.text) && $0.files.isEmpty == m.message.files.isEmpty }) else { return false }
+      if !m.message.files.isEmpty { sentFiles[there.id] = m.message.files }
+      return true
+    }
   }
   /// (hours of work are thousands of lines: they are put together beside the window, not in it)
   static func messages(_ wire: [WireMessage]) async -> [Message] {
@@ -196,6 +201,59 @@ import SwiftUI
     let seat = session.map(Self.seat)
     return talk.filter(Self.isRead) + mine.filter { $0.seat == seat }.map(\.message)
   }
+
+  // ── pictures and files for the next message ──
+  /// One that waits in the field. It is on its way from the moment it is picked, and the message waits for it
+  @MainActor @Observable final class Bag: Identifiable {
+    let id = UUID().uuidString
+    private(set) var name: String
+    private(set) var local: URL?
+    private(set) var isUp = false
+    /// why it did not get there
+    private(set) var trouble: String?
+    @ObservationIgnored private let go: (Bag) async throws -> String
+    @ObservationIgnored private var way: Task<String, Error>?
+    init(_ name: String, _ local: URL?, _ reach: any Reaching, _ fetch: @escaping @Sendable () async -> URL?) {
+      (self.name, self.local) = (name, local)
+      go = { bag in
+        if bag.local == nil || !bag.isHere {
+          guard let u = await fetch() else { throw PurrError.unreadable }
+          // (made ready beside the screen's own work, for the field and for the chat)
+          for side in [Bag.side, Shots.large.width] { await Pictures.prepare(u, max: side) }
+          (bag.local, bag.name, bag.isHere) = (u, u.lastPathComponent, true)
+        }
+        return try await reach.upload(bag.local!, name: bag.name, mediaType: Transcript.mediaType(bag.name)).path
+      }
+      start()
+    }
+    static let side: CGFloat = 64
+    private var isHere = false
+    var file: Attachment { Attachment(id: id, name: name, path: "", mediaType: Transcript.mediaType(name), local: local) }
+    func start() {
+      trouble = nil
+      way = Task {
+        do { let path = try await go(self); isUp = true; return path } catch { trouble = Say.problem((error as? PurrError)?.message ?? error.localizedDescription); throw error }
+      }
+    }
+    /// what the message calls it. One that did not get there is tried once more
+    func arrives() async throws -> String { if trouble != nil || way == nil { start() }; return try await way!.value }
+  }
+  private(set) var bags: [Bag] = []
+  /// those that wait in the fields of others, by where they are
+  @ObservationIgnored private var keptBags: [String: [Bag]] = [:]
+  func attach(_ urls: [URL], _ reach: any Reaching) { for u in urls { attach(u.lastPathComponent, u, reach) { u } } }
+  func attach(_ name: String, _ local: URL?, _ reach: any Reaching, _ fetch: @escaping @Sendable () async -> URL?) {
+    guard session != nil else { return }
+    // (an answer takes words alone)
+    guard asks == nil else { problem = Say.problem(PurrError.asks); return }
+    guard bags.count < 10 else { problem = Say.problem(PurrError.tooMany.message); return }
+    problem = nil
+    bags.append(Bag(name, local, reach, fetch))
+  }
+  func drop(_ b: Bag) { bags.removeAll { $0.id == b.id } }
+  /// what was sent from here is shown as it was picked: out of the transcript it would have to be fetched again
+  private var sentFiles: [String: [Attachment]] = [:]
+  func files(of m: Message) -> [Attachment] { sentFiles[m.id].flatMap { $0.count == m.files.count ? $0 : nil } ?? m.files }
 
   // ── writing back ──
   let focus = ComposerFocus(), slash = Slash()
@@ -223,21 +281,26 @@ import SwiftUI
   }
   /// The same way as from Oracle One: into its terminal, also while it works. While it asks something the words are the answer, if the question takes some
   func send(_ reach: any Reaching) {
-    let text = draft.trimmingCharacters(in: .whitespacesAndNewlines)
-    guard !text.isEmpty, let s = session else { return }
+    let text = draft.trimmingCharacters(in: .whitespacesAndNewlines), with = bags
+    guard !text.isEmpty || !with.isEmpty, let s = session else { return }
     if let q = asks {
-      guard !q.takesSeveral, let own = q.options.first(where: { $0.text == true }) else { problem = Say.problem(PurrError.asks); return }
+      guard !text.isEmpty, !q.takesSeveral, let own = q.options.first(where: { $0.text == true }) else { problem = Say.problem(PurrError.asks); return }
       return answer(own.n, text, reach)
     }
-    (draft, problem) = ("", nil)
+    (draft, problem, bags) = ("", nil, [])
     let seat = Self.seat(s)
     var m = Message(id: "mine-\(UUID().uuidString)", author: .me, text: text, at: .now)
     m.delivery = .sending
+    m.files = with.map(\.file)
     mine.append(Mine(seat: seat, message: m, known: Set(talk.filter { $0.author == .me && Self.same($0.text, text) }.map(\.id))))
     scroller.jump()
     Task {
       do {
-        try await reach.type(text, into: s.id)
+        var paths: [String] = []
+        for b in with { paths.append(try await b.arrives()) }
+        // (a photo may have come out of iCloud only now)
+        if !with.isEmpty, let i = mine.firstIndex(where: { $0.message.id == m.id }) { mine[i].message.files = with.map(\.file) }
+        try await reach.type(text, files: paths, into: s.id)
         if let i = mine.firstIndex(where: { $0.message.id == m.id }) { mine[i].message.delivery = .sent }
         await again(s, reach)
         // (a command of Claude Code itself never comes back as a message)
@@ -245,8 +308,12 @@ import SwiftUI
         mine.removeAll { $0.message.id == m.id }
       } catch {
         mine.removeAll { $0.message.id == m.id }
-        // nothing is lost: the words stand in the field again
-        if session.map(Self.seat) == seat { draft = draft.isEmpty ? text : text + "\n" + draft; problem = Say.problem(error.localizedDescription) } else { drafts[seat] = text }
+        // nothing is lost: words and pictures stand in the field again
+        if session.map(Self.seat) == seat {
+          draft = draft.isEmpty || text.isEmpty ? text + draft : text + "\n" + draft
+          bags = with + bags
+          problem = Say.problem((error as? PurrError)?.message ?? error.localizedDescription)
+        } else { (drafts[seat], keptBags[seat]) = (text, with + (keptBags[seat] ?? [])) }
       }
     }
   }
@@ -463,6 +530,7 @@ private struct Art: View {
 
 private struct WatchCard: View {
   let desk: Desk, w: Watch, s: Session, isBar: Bool, art: CGFloat
+  @State private var dropping = false
   var body: some View {
     let mood = Mood(s), all = desk.spots(of: s), name = desk.names[s.id] ?? s.soul
     VStack(spacing: 0) {
@@ -492,6 +560,8 @@ private struct WatchCard: View {
       Rectangle().fill(T.line).frame(height: 1)
       WriteBack(desk: desk, w: w, s: s, name: name)
     }
+    .takesFiles(over: $dropping) { w.attach($0, desk.reach); w.focus.take() }
+    .overlay { if dropping { RoundedRectangle(cornerRadius: 34, style: .continuous).fill(T.float.opacity(0.92)).overlay { VStack(spacing: 8) { Image(systemName: "photo.badge.plus").font(.system(size: 28, weight: .medium)); Txt(L("วางเพื่อส่งให้ \(name)", "Drop to send to \(name)"), .row, T.text) }.foregroundStyle(T.text) }.allowsHitTesting(false) } }
     .background(T.float).clipShape(.rect(cornerRadius: 34, style: .continuous)).overlay(RoundedRectangle(cornerRadius: 34, style: .continuous).strokeBorder(T.ink(0.16), lineWidth: 1)).shadow(color: .black.opacity(isBar ? 0.18 : 0.45), radius: isBar ? 14 : 36, y: isBar ? 4 : 16)
     .drawnAway(w) { w.stand = .away }
     .background { if desk.held == nil { Button("") { w.stand = .small }.keyboardShortcut(.cancelAction).opacity(0).accessibilityHidden(true) } }
@@ -594,7 +664,9 @@ private struct WatchTalk: View {
     } else {
       let c = RGB(desk.face(s).color)
       VStack(alignment: .trailing, spacing: 5) {
-        if !m.files.isEmpty { HStack(spacing: 6) { Image(systemName: m.files.allSatisfy(\.isImage) ? "photo" : "paperclip").font(.system(size: 12, weight: .medium)); Txt(L("\(m.files.count) ไฟล์", m.files.count == 1 ? "1 file" : "\(m.files.count) files"), .small, T.text2) }.foregroundStyle(T.text2) }
+        let files = w.files(of: m), shots = files.filter { $0.isImage && ($0.local != nil || $0.path.hasPrefix("shot:") || m.id.hasPrefix("mine-")) }, rest = files.filter { f in !shots.contains { $0.id == f.id } }
+        if !shots.isEmpty { Shots(files: shots) }
+        ForEach(rest) { f in HStack(spacing: 6) { Image(systemName: f.isImage ? "photo" : "paperclip").font(.system(size: 12, weight: .medium)); Txt(f.name, .small, T.text2).lineLimit(1).truncationMode(.middle) }.foregroundStyle(T.text2) }
         if !m.text.isEmpty { Txt(m.text, .chat, T.text).fixedSize(horizontal: false, vertical: true).lineLimit(8).padding(.horizontal, 15).padding(.vertical, 9).background(Color(light: RGB.white.mixed(c, 0.20), dark: RGB("#1B1B1D").mixed(c, 0.30)), in: .rect(cornerRadius: 20, style: .continuous)).opacity(m.delivery == .sending ? 0.55 : 1) }
         if m.delivery == .sending { Txt(L("กำลังส่ง", "Sending"), .small, T.text3) }
       }.frame(maxWidth: .infinity, alignment: .trailing).padding(.leading, 40)
@@ -631,12 +703,52 @@ private struct Asking: View {
   }
 }
 
-/// writes back to whoever is looked at. On an iPad the keyboard comes up with its microphone. All the rest of a chat is one click further, in Oracle One
+/// The pictures of a message, in boxes that are as large before they are here as after. None is fetched before it has been on the screen; a click shows it large
+struct Shots: View {
+  let files: [Attachment]
+  static let large = CGSize(width: 220, height: 165)
+  @State private var isSeen = false
+  var body: some View {
+    let n = files.count, one = n == 1 ? Self.large : n == 2 ? CGSize(width: 124, height: 110) : CGSize(width: 82, height: 82)
+    VStack(alignment: .trailing, spacing: 6) {
+      ForEach(Array(stride(from: 0, to: n, by: 3)), id: \.self) { i in
+        HStack(spacing: 6) {
+          ForEach(files[i..<min(i + 3, n)]) { f in
+            if isSeen || f.local != nil { Picture(f, width: one.width, height: one.height, radius: 14) }
+            else { RoundedRectangle(cornerRadius: 14, style: .continuous).fill(T.ink(0.06)).frame(width: one.width, height: one.height) }
+          }
+        }
+      }
+    }.onScrollVisibilityChange(threshold: 0.01) { if $0 { isSeen = true } }
+  }
+}
+
+/// a picture or a file that goes with the next message: how far it is, and a way to take it out again
+private struct BagView: View {
+  let w: Watch, b: Watch.Bag
+  var body: some View {
+    let side = Watch.Bag.side, waits = !b.isUp && b.trouble == nil
+    Group {
+      if b.file.isImage { ZStack { RoundedRectangle(cornerRadius: 14, style: .continuous).fill(T.ink(0.08)); if b.local != nil { Picture(b.file, width: side, height: side, radius: 14).allowsHitTesting(false) } }.frame(width: side, height: side) } else {
+        VStack(alignment: .leading, spacing: 4) { Image(systemName: "doc").font(.system(size: 15, weight: .medium)).foregroundStyle(T.text2); Txt(b.name, .small, T.text).lineLimit(2).truncationMode(.middle) }.padding(8).frame(width: 112, height: side, alignment: .topLeading).background(T.ink(0.08), in: .rect(cornerRadius: 14, style: .continuous))
+      }
+    }
+    .overlay { if waits { RoundedRectangle(cornerRadius: 14, style: .continuous).fill(.black.opacity(0.35)); SpinArc(.white, width: 2.2).frame(width: 20, height: 20) } else if b.trouble != nil { RoundedRectangle(cornerRadius: 14, style: .continuous).fill(.black.opacity(0.5)); Image(systemName: "arrow.clockwise").font(.system(size: 17, weight: .bold)).foregroundStyle(.white) } }
+    .contentShape(Rectangle()).onTapGesture { if b.trouble != nil { b.start() } }
+    .accessibilityElement(children: .ignore).accessibilityLabel(b.trouble != nil ? L("\(b.name) ยังไปไม่ถึง แตะเพื่อลองอีกครั้ง", "\(b.name) did not get there. Try again") : waits ? L("กำลังอัปโหลด \(b.name)", "Uploading \(b.name)") : b.name).accessibilityAddTraits(b.trouble != nil ? .isButton : [])
+    .overlay(alignment: .topTrailing) {
+      Button { withAnimation(Motion.isLess ? nil : .easeOut(duration: 0.16)) { w.drop(b) } } label: { Image(systemName: "xmark").font(.system(size: 9, weight: .bold)).foregroundStyle(T.onText).frame(width: 20, height: 20).background(T.text, in: .circle).padding(4).frame(width: 40, height: 40, alignment: .topTrailing).contentShape(Rectangle()) }
+        .buttonStyle(.plain).hand().accessibilityLabel(L("เอาออก \(b.name)", "Remove \(b.name)"))
+    }
+  }
+}
+
+/// writes back to whoever is looked at, with pictures and files. On an iPad the keyboard comes up with its microphone. All the rest of a chat is one click further, in Oracle One
 private struct WriteBack: View {
   let desk: Desk, w: Watch, s: Session, name: String
   var body: some View {
     @Bindable var w = w
-    let size = Role.chat.size, line = ComposerField.line(size), isEmpty = w.draft.allSatisfy(\.isWhitespace), tall: CGFloat = 44
+    let size = Role.chat.size, line = ComposerField.line(size), isEmpty = w.draft.allSatisfy(\.isWhitespace) && w.bags.isEmpty, tall: CGFloat = 44
     // (with all its places on the page one has to see which of them hears it)
     let to = w.isAll ? desk.spots(of: s).first { $0.id == s.id } : nil
     let hint = w.asks == nil ? to.map { L("ถึง \($0.what) ที่ \($0.at)", "To \($0.what) at \($0.at)") } ?? L("ถึง \(name)", "Message \(name)") : w.asks?.options.contains { $0.text == true } == true ? L("ตอบด้วยคำของคุณเอง", "Answer in your own words") : L("แตะเลือกคำตอบด้านบน", "Choose an answer above")
@@ -644,18 +756,30 @@ private struct WriteBack: View {
     VStack(alignment: .leading, spacing: 8) {
       if let p = w.problem { HStack(alignment: .firstTextBaseline, spacing: 7) { Image(systemName: "exclamationmark.circle.fill").font(.system(size: 13)).foregroundStyle(T.danger); Txt(p, .small, T.danger).fixedSize(horizontal: false, vertical: true) }.padding(.horizontal, 6) }
       SlashList(desk: desk, accounts: [s.account], slash: w.slash, focus: w.focus, words: $w.draft)
+      if !w.bags.isEmpty { ScrollView(.horizontal) { HStack(spacing: 8) { ForEach(w.bags) { BagView(w: w, b: $0) } }.padding(.horizontal, 4).thinScrollers() }.scrollIndicators(.hidden).fixedSize(horizontal: false, vertical: true) }
       HStack(alignment: .bottom, spacing: 8) {
         if OneApp.shared.canOpen {
           let words = L("เปิดแชทใน Oracle One", "Open its chat in Oracle One")
           Button { OneApp.shared.open(s.chat) } label: { Image(systemName: "arrow.up.right").font(.system(size: 15, weight: .semibold)).foregroundStyle(T.text).frame(width: tall, height: tall).background(T.ink(0.08), in: .circle).contentShape(Circle()) }.buttonStyle(.plain).hand().help(words).accessibilityLabel(words)
         }
-        HStack(alignment: .bottom, spacing: 6) {
-          ComposerField(text: $w.draft, focus: w.focus, placeholder: hint, size: size, color: T.text, hint: T.text3, maxHeight: line * 6, keys: keys, onFiles: { _ in }).padding(.vertical, (tall - line) / 2)
+        HStack(alignment: .bottom, spacing: 4) {
+          plus.padding(.bottom, 5).disabled(w.asks != nil).opacity(w.asks == nil ? 1 : 0.35)
+          ComposerField(text: $w.draft, focus: w.focus, placeholder: hint, size: size, color: T.text, hint: T.text3, maxHeight: line * 6, keys: keys, onFiles: { w.attach($0, desk.reach) }).padding(.vertical, (tall - line) / 2)
           Button { w.send(desk.reach) } label: { Image(systemName: "arrow.up").font(.system(size: 15, weight: .bold)).foregroundStyle(isEmpty ? T.text3 : T.onText).frame(width: 34, height: 34).background(isEmpty ? T.ink(0.1) : T.text, in: .circle).contentShape(Circle()) }
             .buttonStyle(.plain).hand(!isEmpty).disabled(isEmpty).padding(.bottom, 5).help(L("ส่ง", "Send")).accessibilityLabel(L("ส่ง", "Send"))
-        }.padding(.leading, 15).padding(.trailing, 5).frame(minHeight: tall).background(T.ink(0.06), in: .rect(cornerRadius: tall / 2, style: .continuous)).overlay(RoundedRectangle(cornerRadius: tall / 2, style: .continuous).strokeBorder(T.ink(0.14), lineWidth: 1))
+        }.padding(.leading, 5).padding(.trailing, 5).frame(minHeight: tall).background(T.ink(0.06), in: .rect(cornerRadius: tall / 2, style: .continuous)).overlay(RoundedRectangle(cornerRadius: tall / 2, style: .continuous).strokeBorder(T.ink(0.14), lineWidth: 1))
       }
-    }.padding(.horizontal, 12).padding(.vertical, 11)
+    }.padding(.horizontal, 12).padding(.vertical, 11).moves(.easeOut(duration: 0.18), w.bags.count)
+  }
+  /// a picture or a file: camera, photos and files on an iPad, a file on a Mac. Pasting one into the field, or dropping it on the card, does the same
+  private var plus: some View {
+    let mark = Image(systemName: "plus").font(.system(size: 17, weight: .medium)).foregroundStyle(T.text).frame(width: 34, height: 34).contentShape(Circle())
+    #if os(iOS)
+    return AttachMenu(add: { name, fetch in w.attach(name, nil, desk.reach, fetch) }, done: { w.focus.take() }) { mark }.tint(T.text)
+    #else
+    let words = L("แนบรูปหรือไฟล์", "Attach a picture or a file")
+    return Button { Mac.pickFiles { w.attach($0, desk.reach); w.focus.take() } } label: { mark }.buttonStyle(.plain).hand().help(words).accessibilityLabel(words)
+    #endif
   }
 }
 

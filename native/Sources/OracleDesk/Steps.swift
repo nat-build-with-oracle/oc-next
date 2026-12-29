@@ -17,6 +17,8 @@ extension Desk {
       if let s = machines.flatMap(\.sessions).first(where: { names[$0.id]?.lowercased() == who.lowercased() }) { let all = spots(of: s); corner.look(p.count > 1 && all.indices.contains(n - 1) ? all[n - 1].session : s); horn = nil } else { print("STAGE nobody called \(who)") }
       for _ in 0..<80 where !corner.isRead { try? await Task.sleep(for: .milliseconds(100)) }
     case "reply": corner.draft = v; corner.send(reach)
+    // a picture or a file into the field of whoever is looked at: bag=PATH
+    case "bag": corner.attach([URL(fileURLWithPath: v)], reach)
     case "pick": if let n = Int(v) { corner.answer(n, nil, reach) }
     case "side": if let w = Watch.Side(rawValue: v) { corner.side = w } else { print("STAGE no side \(v)") }
     case "stand": if let w = Watch.Stand(rawValue: v) { corner.stand = w } else { print("STAGE no stand \(v)") }

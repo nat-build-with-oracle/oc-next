@@ -13,7 +13,7 @@ go find "new=attic/library;wait=.6;oracle=night;desk;tree=$out/find.tree"
 go trust "new=attic/library;wait=.6;oracle=night;first=Say hello;go;desk;tree=$out/trust.tree;yes;wait=1.5;desk;wait=2.5;desk"
 go no "new=attic/library;wait=.6;oracle=night;go;no;desk;leave;wait=1.2;note=after;desk"
 go esc "new=attic/library;wait=.6;oracle=night;go;key=esc;wait=1;note=left;desk;new=attic/library;wait=.6;oracle=night;go;desk"
-go known "new=garden/spare;wait=.6;oracle=homekeeper;first=What is left from last night?;go;wait=1.4;desk"
+go known "new=garden/spare;wait=.6;oracle=homekeeper;first=What is left from last night?;go;desk;wait=.5;desk;wait=.9;desk"
 go same "new=attic;wait=.8;oracle=solis;computer=studio;wait=.8;desk;tree=$out/same.tree"
 go pins "pin=Homekeeper;pin=Solis;wait=.3;desk;tree=$out/pins.tree;unpin=Homekeeper;wait=.2;note=less;desk"
 # where Solis stands in the line of those at work: there the mouse goes
@@ -23,6 +23,10 @@ solis="$(sed -n 's/.*Button "Solis, attic, working[^"]*" at \([0-9]*\),\([0-9]*\
 go look "press=Solis, attic;wait=.8;talk;tree=$out/look.tree;note=again;press=Solis, attic;wait=.4;talk;stand=away;wait=.4;talk;tree=$out/away.tree"
 go every "watch=Solis/3;wait=.8;press=All 3 places;wait=1.5;every;tree=$out/every.tree;talk;reply=How is the sun today?;wait=5;tree=$out/every2.tree;press=Only move db;wait=.8;tree=$out/every3.tree;talk"
 go silent "watch=Solis/3;wait=.8;every;hush=garden;wait=16;every;tree=$out/silent.tree"
+# pictures and a file, picked and sent from the sidebar: to this computer, and one without a word to another; and one that cannot be read
+sips -s format png -Z 300 ../docs/pictures/one.jpg --out "$out/look.png" > /dev/null; cp "$out/look.png" "$out/second.png"; echo hello > "$out/notes.txt"
+go bags "watch=Solis/3;wait=.8;bag=$out/look.png;bag=$out/second.png;bag=$out/notes.txt;wait=.8;tree=$out/bags1.tree;press=Remove second.png;wait=.3;reply=Is this high?;wait=5;talk;tree=$out/bags2.tree"
+go bag "watch=Solis/1;wait=.8;bag=$out/look.png;reply=;wait=5;talk;tree=$out/bag1.tree;bag=$out/empty.png;wait=.6;tree=$out/bag2.tree;reply=Words;wait=1.5;talk;tree=$out/bag3.tree"
 go asks "watch=Homekeeper;wait=.4;talk"
 # and one writes back: words, an answer to a question, and words while a question stands
 go write "watch=Solis/3;wait=1;reply=How much did we make today?;wait=8;talk"
@@ -86,6 +90,10 @@ grep -Eo 'StaticText "((Yesterday|Today) )?[0-9]{2}:[0-9]{2}" at [0-9]+,-?[0-9]+
 check "by the clock" order '^in order 1$'
 check "what one writes there goes to the place that is named" every.tree 'TextArea "To Weekly solar report at studio"' && check "and to that one alone" every2.tree 'How is the sun today'
 check "a click on a place reads that one alone" every3.tree 'move the database|Move the database' 'Button "Only '
+check "a picture is seen in the field before it goes, and can be taken out" bags1.tree '"look[.]png" at .* size 64x64' && check "all of them" bags1.tree 'Button "Remove second[.]png"' && check "a file, too" bags1.tree 'Button "Remove notes[.]txt"'
+check "they go with the words, without the one that was taken out" bags 'last: I see 1 picture[.] I am at this computer' && check "and stand in the chat as they were picked" bags2.tree 'Button "Look at look[.]png"' 'second[.]png' && check "the file by its name" bags2.tree 'StaticText "notes[.]txt"'
+check "a picture without a word goes to another computer" bag 'last: I see 1 picture[.] I am at kim@attic' && check "and the field is empty again" bag1.tree 'Look at look[.]png' 'Remove look'
+check "one that cannot be read says so where it stands" bag2.tree 'empty[.]png did not get there' && check "and the words stay with it" bag3.tree 'Remove empty[.]png' && check "with the reason" bag 'PROBLEM That file could not be read'
 check "a click on somebody brings them to the corner" look '^WATCH Solis@attic open 2 messages'
 check "somebody in several places comes up with all of them" look '^WATCH Solis@attic open .* ALL ' && check "each with its messages" look.tree 'Button "Only move db · garden ada"'
 check "but one that was pressed by its name comes alone" named '^WATCH (Harbor|Mosaic)@studio open' ' ALL '
