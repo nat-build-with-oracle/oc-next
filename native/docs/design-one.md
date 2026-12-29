@@ -54,6 +54,22 @@ Over the places of an oracle in the tree stands **All** (and on the page of its 
 - Of a chat with more further up nothing is known before its first line. The others end there, too, and scrolling up brings more of it: nothing is missing without a word.
 - All of them are read while the page is looked at: one at work every two seconds, the others every nine, each by itself.
 
+## A worktree for one piece of work
+
+The **+** beside *All*, and *New worktree…* in the menu of every chat, give an oracle a folder and a branch of its own, and a new session in it (`Worktrees.swift`, `Branching.swift`).
+
+- **One says** on which of its computers, what it shall do there, and what it is called. The name may stay empty: it comes from the first words, and where they have no letter
+  that a branch can have, one is made up ("quiet fern 3f1c").
+- **What is made:** `wt/<name>-<oracle>-<day>` beside the others of the repo, from what the oracle's own folder stands on, and a branch of the same name. It is locked, so that nothing
+  that tidies up takes it away. Its space opens in the same herdr session without coming to the front.
+- **Claude Code is started by the shell there**, not by herdr: what a person's shell sets for a repo (direnv, an alias) counts in the worktree, too, since it lies inside the repo.
+- **Closing** (*Close this worktree…*) first tells what is there only: files without a commit, commits that no other branch and no remote has, and what it does right now. Then there
+  are two ways. *Let it finish by itself* sends `/herdr-done`, where that skill is there: it saves, reports and clears its folder away. *Close it now* ends the terminal, and nothing
+  else: **the app never deletes a folder in which somebody worked.** Only one it has just made, in which Claude Code was not even trusted to start, goes again, and git keeps it
+  if there is anything in it.
+- In the tree the side jobs of a place come out under it with a press on its **+2**. Where an oracle has side jobs only, all of them show. A repo may lie anywhere:
+  `/srv/garden/wt/fix-gate` is a work of *garden*.
+
 ## To several at once
 
 The keys of the terminal (`herdr-ask`, `herdr-wtcast`), press by press:
@@ -83,8 +99,9 @@ A row tells what the oracle answered *the person*, and is unread only for that.
 
 ## Names and pictures
 
-**A picture of one's own:** put it into `~/.config/oc-next/avatars` on the Mac, called like the oracle's repository (`solis-oracle.png`; also jpg or webp). It comes before any other and is there
-within seconds, in Oracle One and Oracle Desk, on the Mac and on every device. Taken away, the oracle has its former look again.
+**A picture of one's own:** `~/.config/oc-next/avatars`, called like the oracle's repository (`solis-oracle.png`; also jpg or webp, up to 5 MB). The person puts one there on the Mac,
+**and an oracle in the account it lives in, on whichever computer**: so each can change its own. Whoever did it last is right. An account speaks only for the oracles that are in it.
+It comes before any other look and is there within seconds, in Oracle One and Oracle Desk, on the Mac and on every device. Taken away, the oracle has its former look again.
 
 What the person called their oracles in Oracle Chat (`~/.config/oracle-chat`, on any of the computers): name, colour, picture. Asked for once an
 hour, kept in `~/.config/oc-next/faces`. Without one: two letters on a colour.
@@ -174,6 +191,7 @@ loses it after ten seconds.
 | `GET /one/disk` | a picture from the disk of a chat's computer: only one whose path stands in that chat's own transcript, and only what begins like a PNG, JPEG, GIF or WebP |
 | `POST /one/done` | what was read, pinned or written on the device |
 | `GET /one/folders`, `POST /one/open`, `/settle`, `/trust`, `/discard` | a new session, step by step ([Oracle Desk](design-desk.md)). Only in a folder that `folders` told and in a herdr session that runs there; the last three only for a terminal that was opened this way |
+| `POST /one/branch`, `GET /one/unsaved`, `POST /one/close` | a worktree of the oracle a chat belongs to: a new one, what is in one only, and the end of its session. The device names a chat and a word or two; of the word only letters, digits and dashes are left, and the Mac makes the path. An oracle's own chat is not closed |
 
 What was read, what is pinned and whom one talked with last is the same on both: read it on the iPad, and it is read on the Mac. So is to whom one wrote from the apps, which orders
 the line of faces in [Oracle Desk](design-desk.md). Before iOS puts

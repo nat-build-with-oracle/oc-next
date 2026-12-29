@@ -25,7 +25,8 @@ enum Scripts {
   echo '@@FILES'
   perl -e '
   """# + codex + #"""
-  for my $s (@ARGV) { my ($f) = sort { (stat $b)[9] <=> (stat $a)[9] } glob("$ENV{HOME}/.claude/projects/*/$s.jsonl"); $f = codex($s) unless $f; next unless $f; my @a = stat $f; print "$s $a[7] $a[9]\n" }' $all
+  for my $s (@ARGV) { my ($f) = sort { (stat $b)[9] <=> (stat $a)[9] } glob("$ENV{HOME}/.claude/projects/*/$s.jsonl"); $f = codex($s) unless $f; next unless $f; my @a = stat $f; print "$s $a[7] $a[9]\n" }
+  for my $p (glob("$ENV{HOME}/.config/oc-next/avatars/*.{png,jpg,jpeg,webp}")) { my ($n) = $p =~ m{/([A-Za-z0-9._-]+)$} or next; my @a = stat $p; print "\@\@OWN $a[7] $a[9] $n\n" if $a[7] && $a[7] < 5e6 }' $all
   """#
   /// what kind of computer it is: "MacBook Pro", or the number that a PC's maker gave its case
   static let kind = #"""
@@ -153,11 +154,13 @@ enum Scripts {
     }
   '
   """# + "\n"
+  /// a picture an oracle gave itself, out of its own account (`look` told of it)
+  static func ownPicture(_ file: String) -> String { "base64 < \"$HOME/.config/oc-next/avatars/\(file.filter { $0.isASCII && ($0.isLetter || $0.isNumber || "._-".contains($0)) })\"\n" }
   /// one of those pictures
   static func picture(_ file: String) -> String { "base64 < \"$HOME/.config/oracle-chat/avatars/\(file.filter { $0.isLetter || $0.isNumber || "._-".contains($0) })\"\n" }
   private static func herdr(_ b: Body) -> String { "herdr --session \(b.hsession)" }
   /// Goes on only while the pane still holds this conversation: panes are closed and taken by others between two looks
-  private static func still(_ b: Body) -> String { path + "\(herdr(b)) agent get \(b.pane) </dev/null | grep -q '\"\(b.session)\"' || { echo 'it is not in that pane any more' >&2; exit 9; }\n" }
+  static func still(_ b: Body) -> String { path + "\(herdr(b)) agent get \(b.pane) </dev/null | grep -q '\"\(b.session)\"' || { echo 'it is not in that pane any more' >&2; exit 9; }\n" }
   /// herdr refuses words for a pane that waits for an answer, but it does not know a question with boxes: they would go into it
   private static func free(_ b: Body) -> String { "\(herdr(b)) pane read \(b.pane) --source visible </dev/null | LC_ALL=C awk 'NF { l = $0 } END { print l }' | grep -q 'space to toggle.*esc to cancel' && { echo agent_blocked >&2; exit 8; }\n" }
   static func prompt(_ b: Body, _ text: String) -> String {

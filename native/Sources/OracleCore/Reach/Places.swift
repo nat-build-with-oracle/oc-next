@@ -10,6 +10,11 @@ public struct Account: Codable, Hashable, Sendable, Identifiable {
   public var id: String { target }
   public var isHere: Bool { target.isEmpty }
   public init(_ target: String) { self.target = target }
+  /// What the person calls that computer: "attic" for kim@attic.example. A laptop's own name for itself may be a long one. nil: its address has no name in it
+  public var called: String? {
+    guard !isHere, let h = target.split(separator: "@").last?.split(separator: ".").first.map({ $0.lowercased() }), h != "localhost", h.contains(where: \.isLetter) else { return nil }
+    return h
+  }
   /// ssh reads a word that begins with "-" as an option, and the rest goes into a command line
   public var isSafe: Bool { isHere || target.range(of: #"^[A-Za-z0-9_][A-Za-z0-9_.-]*(@[A-Za-z0-9][A-Za-z0-9.-]*)?$"#, options: .regularExpression) != nil }
 }
@@ -69,6 +74,8 @@ public struct Soul: Identifiable, Equatable, Sendable {
     let parts = cwd.split(separator: "/").map(String.init)
     if let i = parts.lastIndex(of: "github.com"), parts.count > i + 2 { return parts[i + 1] + "/" + parts[i + 2] }
     if let i = parts.firstIndex(of: "worktrees"), i > 0, parts[i - 1] == ".herdr", parts.count > i + 1 { return parts[i + 1] }
+    // (a repo may lie anywhere: "/srv/garden/wt/fix-gate" is a work of garden)
+    for mark in ["/wt/", "/.claude/worktrees/"] { if let r = cwd.range(of: mark), r.lowerBound > cwd.startIndex { return key(String(cwd[..<r.lowerBound])) } }
     return parts.last ?? "/"
   }
   /// every soul of these bodies, by name. A herdr worktree, which says only "solis-oracle", goes to the one repo of that name

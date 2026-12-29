@@ -35,6 +35,7 @@
 		AFFA4908A8A76A686272ADEB /* Theme.swift in Sources */ = {isa = PBXBuildFile; fileRef = D4E63B7ADD5C0C9E4DA94E83 /* Theme.swift */; };
 		BA0A5686D756BA5FF2B30F2D /* Moons.swift in Sources */ = {isa = PBXBuildFile; fileRef = EE962D105394238A4DF70317 /* Moons.swift */; };
 		C39B4D43E831A7EA847D3B35 /* Maus.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = CCA237CD81FE8672C2B4DCF6 /* Maus.xcassets */; };
+		C3E1649680320D8DFA4D675B /* Branching.swift in Sources */ = {isa = PBXBuildFile; fileRef = 26978D9BA11B1A0B45F86153 /* Branching.swift */; };
 		C4F807902C50CEEE0FA829A1 /* Front.swift in Sources */ = {isa = PBXBuildFile; fileRef = 61A3415D5B4F28D27EBEB507 /* Front.swift */; };
 		C5525B91D6F17BD0B8A6A2E5 /* ComposerParts.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A2BF44923436CD4604D6FF4 /* ComposerParts.swift */; };
 		C61EDF25BC0E244F7FE38268 /* OracleCore in Frameworks */ = {isa = PBXBuildFile; productRef = 9435E823D4405B3C7F6F6E06 /* OracleCore */; };
@@ -71,6 +72,7 @@
 		123BAF9831D49096B48EB6E8 /* OracleOne.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = OracleOne.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		132739BB274797CCB5062986 /* SendTo.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SendTo.swift; sourceTree = "<group>"; };
 		1EA5E41ABEE5E04B48D1EC5C /* Steps.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Steps.swift; sourceTree = "<group>"; };
+		26978D9BA11B1A0B45F86153 /* Branching.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Branching.swift; sourceTree = "<group>"; };
 		274933C64560D5912669F09F /* One.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = One.xcassets; sourceTree = "<group>"; };
 		2A1A8E3AAFA129EB3E463D9E /* Opener.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Opener.swift; sourceTree = "<group>"; };
 		324FDAB3F832F3CCA515FCC7 /* Controls.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Controls.swift; sourceTree = "<group>"; };
@@ -239,6 +241,7 @@
 		1AC70CEAA350BF744AB75781 /* From the Mac */ = {
 			isa = PBXGroup;
 			children = (
+				26978D9BA11B1A0B45F86153 /* Branching.swift */,
 				E1EBA6C3FE05AB5F38A38A80 /* Everywhere.swift */,
 				132739BB274797CCB5062986 /* SendTo.swift */,
 				84378AB58A2D73349345639E /* Souls.swift */,
@@ -632,6 +635,7 @@
 			files = (
 				A3AD47D86E69EA4F58DBCDAE /* AskCard.swift in Sources */,
 				80C9ECA87E77540B5D395C0D /* AskMenu.swift in Sources */,
+				C3E1649680320D8DFA4D675B /* Branching.swift in Sources */,
 				C5525B91D6F17BD0B8A6A2E5 /* ComposerParts.swift in Sources */,
 				260F35258D13C7E176553ECE /* Controls.swift in Sources */,
 				3031A8916B51B94076ADD202 /* Everywhere.swift in Sources */,

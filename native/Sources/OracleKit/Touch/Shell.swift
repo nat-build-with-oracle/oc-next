@@ -5,7 +5,7 @@ import SwiftUI
 extension Nav {
   /// what lies over the chat on a touch screen. One thing at a time: a new one takes the place of the last
   public enum Layer: Hashable, Identifiable, Sendable { case form(Sheet), palette, page(Page), panel(Panel); public var id: Self { self }
-    var isWritten: Bool { switch self { case .form(.newGroup), .form(.newJob): true; default: false } }
+    var isWritten: Bool { switch self { case .form(.newGroup), .form(.newJob), .form(.branch): true; default: false } }
   }
   public var layer: Layer? {
     if let sheet { return .form(sheet) }

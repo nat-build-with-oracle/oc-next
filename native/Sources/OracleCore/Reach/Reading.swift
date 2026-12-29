@@ -24,13 +24,24 @@ enum Reading {
     }
   }
   /// who answered, and the bodies there
-  static func look(_ d: Data, _ account: Account) -> (user: String, host: String, bodies: [Body], sessions: [String])? {
-    var user = "", host = "", at = "", isFiles = false, sessions: [String] = []
+  /// a picture in ~/.config/oc-next/avatars of some account. at: when it was put there, seconds since epoch
+  struct Own: Equatable, Sendable {
+    var file: String, size: Int, at: Double
+    /// whose it is: "solis-oracle"
+    var name: String { (file as NSString).deletingPathExtension.lowercased() }
+  }
+  static func look(_ d: Data, _ account: Account) -> (user: String, host: String, bodies: [Body], sessions: [String], pictures: [Own])? {
+    var user = "", host = "", at = "", isFiles = false, sessions: [String] = [], pictures: [Own] = []
     var out: [Body] = [], files: [String: (Double, Double)] = [:]
     for line in String(decoding: d, as: UTF8.self).split(separator: "\n") {
-      if line.hasPrefix("@@WHO ") { let w = line.split(separator: " "); if w.count > 2 { (user, host) = (String(w[1]), String(w[2]).lowercased()) }; continue }
+      if line.hasPrefix("@@WHO ") { let w = line.split(separator: " "); if w.count > 2 { (user, host) = (String(w[1]), account.called ?? String(w[2]).lowercased()) }; continue }
       if line.hasPrefix("@@IN ") { at = String(line.dropFirst(5)); if Scripts.isWord(at) { sessions.append(at) }; continue }
       if line == "@@FILES" { isFiles = true; continue }
+      if line.hasPrefix("@@OWN ") {
+        let w = line.split(separator: " ", maxSplits: 3).map(String.init)
+        if w.count == 4, let size = Int(w[1]), let time = Double(w[2]), Scripts.isWord(w[3]) { pictures.append(Own(file: w[3], size: size, at: time)) }
+        continue
+      }
       if isFiles {
         let w = line.split(separator: " ")
         if w.count == 3, let size = Double(w[1]), let time = Double(w[2]) { files[String(w[0])] = (size, time * 1000) }
@@ -44,7 +55,7 @@ enum Reading {
     }
     guard !user.isEmpty else { return nil }
     for i in out.indices { if let f = files[out[i].session] { (out[i].size, out[i].changed) = f } }
-    return (user, host, out, sessions)
+    return (user, host, out, sessions, pictures)
   }
   static func kind(_ d: Data) -> AccountState.Kind? {
     let s = String(decoding: d, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)

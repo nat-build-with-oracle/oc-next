@@ -35,11 +35,11 @@ struct TreeOracle: View {
   }
   /// one computer, and its side jobs a step further in. A single side job without a chat over it needs no step of its own
   @ViewBuilder private func branch(_ p: Spot, last: Bool) -> some View {
-    if nav.showsJobs { full(p, last: last) } else if let r = p.front { TreeLeaf(nav: nav, row: r, name: p.name, more: p.session, hidden: p.rows.count - 1, level: 1, last: last, under: nil) }
+    if p.shows(nav) { full(p, last: last) } else if let r = p.front { TreeLeaf(nav: nav, row: r, name: p.name, more: p.session, jobs: TreeJobs(p, nav), level: 1, last: last, under: nil) }
   }
   @ViewBuilder private func full(_ p: Spot, last: Bool) -> some View {
     let alone = p.main == nil && p.jobs.count == 1, jobs = alone ? [] : p.jobs
-    if let m = p.main { TreeLeaf(nav: nav, row: m, name: p.name, more: p.session, level: 1, last: last, under: nil) }
+    if let m = p.main { TreeLeaf(nav: nav, row: m, name: p.name, more: p.session, jobs: TreeJobs(p, nav), level: 1, last: last, under: nil) }
     else if alone { TreeLeaf(nav: nav, row: p.jobs[0], name: p.name, more: p.title(p.jobs[0]), level: 1, last: last, under: nil) }
     // a computer without a chat of its own: only side jobs hang under it
     else { HStack(spacing: 8) { Txt(p.name, .body.weight(.medium), T.text); Txt(p.session, .preview, T.text2).lineLimit(1); Spacer(minLength: 0) }.padding(.leading, 66).frame(minHeight: 40).background(alignment: .leading) { TreeLines(level: 1, last: last, under: nil) } }
@@ -49,8 +49,8 @@ struct TreeOracle: View {
 
 private struct TreeLeaf: View {
   let nav: Nav, row: ChatRow, name: String, more: String?
-  /// so many side jobs are there and not told
-  var hidden = 0
+  /// what else is done there
+  var jobs: TreeJobs?
   let level: Int, last: Bool, under: Bool?
   var body: some View {
     let on = nav.isOpen(row.id), left: CGFloat = level == 1 ? 56 : 82
@@ -59,15 +59,24 @@ private struct TreeLeaf: View {
         StateMark(row: row)
         Txt(name, level == 1 ? Role(16, .medium, line: 21, thai: 25) : .preview, T.text).lineLimit(1).layoutPriority(1)
         if let more { Txt(more, .preview, T.text2).lineLimit(1) }
-        if hidden > 0 { Txt("+\(hidden)", .small, T.text2).fixedSize().accessibilityLabel(L("มีงานแยกอีก \(hidden)", hidden == 1 ? "and 1 side job" : "and \(hidden) side jobs")) }
         Spacer(minLength: 4)
         if row.unread, !on { Circle().fill(T.accent).frame(width: 9, height: 9).accessibilityLabel(L("ยังไม่ได้อ่าน", "Not read")) }
         RowTime(row: row, onlyTalks: true)
-      }.padding(.leading, 9).padding(.trailing, 12).frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+      }.padding(.leading, 9).padding(.trailing, jobs == nil ? 12 : 56).frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
     }
     .buttonStyle(.row(T.inner, on: on)).padding(.leading, left).padding(.trailing, 8).background(alignment: .leading) { TreeLines(level: level, last: last, under: under) }
     .accessibilityLabel([name, more ?? "", row.unread ? L("ใหม่", "new") : "", BodyState.words(row.needs ? "blocked" : row.body.status)].filter { !$0.isEmpty }.joined(separator: ", ")).accessibilityAddTraits(on ? .isSelected : [])
     .rowActions(nav, row)
+    .overlay(alignment: .trailing) { if let jobs { TreeFold(jobs: jobs) } }
+  }
+}
+
+/// "+2" and an arrow, at the end of a place that has side jobs: they come out under it
+private struct TreeFold: View {
+  let jobs: TreeJobs
+  var body: some View {
+    Button { withAnimation(.snappy(duration: 0.25)) { jobs.fold() } } label: { HStack(spacing: 5) { Txt("+\(jobs.count)", .small.weight(.medium), T.text2); Chevron(open: jobs.isOpen) }.frame(width: 52, height: 44).contentShape(Rectangle()) }
+      .buttonStyle(.plain).padding(.trailing, 8).accessibilityLabel(jobs.words)
   }
 }
 

@@ -12,6 +12,7 @@ struct SheetView: View {
       case .newJob(let chat): JobSheet(nav: nav, from: chat)
       case .rename(let id): RenameSheet(nav: nav, id: id)
       case .look(let id): LookSheet(nav: nav, id: id)
+      case .branch, .close: EmptyView()
       }
     }.id(sheet)
   }
