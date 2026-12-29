@@ -11,6 +11,7 @@
 		0F4D995AD47D50EE089115A2 /* WorkFold.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA297C99008079A84EF54F30 /* WorkFold.swift */; };
 		20368063290C4B8A653365F5 /* MessageParts.swift in Sources */ = {isa = PBXBuildFile; fileRef = 96A99190049B93851C186ADA /* MessageParts.swift */; };
 		260F35258D13C7E176553ECE /* Controls.swift in Sources */ = {isa = PBXBuildFile; fileRef = 324FDAB3F832F3CCA515FCC7 /* Controls.swift */; };
+		2770EB7C01A4EE725BAB5A45 /* Idea.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0D403A9D5D2D57474B64EAA /* Idea.swift */; };
 		3031A8916B51B94076ADD202 /* Everywhere.swift in Sources */ = {isa = PBXBuildFile; fileRef = E1EBA6C3FE05AB5F38A38A80 /* Everywhere.swift */; };
 		40C18330B5AE060F9C3228E0 /* Theme.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7D5FDE4A578D564DAE6DD429 /* Theme.swift */; };
 		40C3D602A426D132CA44BCBB /* One.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 274933C64560D5912669F09F /* One.xcassets */; };
@@ -98,6 +99,7 @@
 		95365D7EF2187DCA4DE3C8B2 /* Watch.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Watch.swift; sourceTree = "<group>"; };
 		9627778B86B120D7C2DAABDB /* Grok.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Grok.xcassets; sourceTree = "<group>"; };
 		96A99190049B93851C186ADA /* MessageParts.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MessageParts.swift; sourceTree = "<group>"; };
+		A0D403A9D5D2D57474B64EAA /* Idea.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Idea.swift; sourceTree = "<group>"; };
 		AA297C99008079A84EF54F30 /* WorkFold.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkFold.swift; sourceTree = "<group>"; };
 		ABF18EE7DEA67255EC623864 /* Tasks.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Tasks.swift; sourceTree = "<group>"; };
 		AD4959E3ED232AD33B686860 /* FailureCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FailureCard.swift; sourceTree = "<group>"; };
@@ -280,6 +282,7 @@
 				7F3DA1BCF4861E92F4E28BBF /* Desk.swift */,
 				61A3415D5B4F28D27EBEB507 /* Front.swift */,
 				5F431D1C2D29F633FAC8909A /* Horn.swift */,
+				A0D403A9D5D2D57474B64EAA /* Idea.swift */,
 				EE962D105394238A4DF70317 /* Moons.swift */,
 				7D3CAA8E3B700150D280DC03 /* NewSession.swift */,
 				2A1A8E3AAFA129EB3E463D9E /* Opener.swift */,
@@ -610,6 +613,7 @@
 				415667EAFEB3F97868A907D1 /* Desk.swift in Sources */,
 				C4F807902C50CEEE0FA829A1 /* Front.swift in Sources */,
 				61D5BF9EC756B150C28AA9E5 /* Horn.swift in Sources */,
+				2770EB7C01A4EE725BAB5A45 /* Idea.swift in Sources */,
 				BA0A5686D756BA5FF2B30F2D /* Moons.swift in Sources */,
 				08D85699B0CB8053D65C8EC4 /* NewSession.swift in Sources */,
 				62A45C335B02DE865869BE68 /* Opener.swift in Sources */,

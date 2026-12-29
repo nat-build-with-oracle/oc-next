@@ -178,7 +178,7 @@ struct ToldBar: View {
           if let undo = t.undo { Button(L("ย้อน", "Undo")) { undo(); desk.told = nil }.buttonStyle(Pill(height: 32)).padding(.leading, 6) }
           Button { desk.told = nil } label: { Image(systemName: "xmark").font(.system(size: 11, weight: .bold)).foregroundStyle(T.text2).frame(width: 30, height: 32).contentShape(Rectangle()) }.buttonStyle(.plain).hand().accessibilityLabel(L("ปิด", "Close"))
         }.padding(.leading, 12).padding(.trailing, 8).padding(.vertical, 9).background(T.bar, in: .capsule).overlay(Capsule().strokeBorder(T.ink(0.12), lineWidth: 0.5)).shadow(color: .black.opacity(0.25), radius: 18, y: 6)
-          .padding(.horizontal, 20).padding(top ? .top : .bottom, top ? 12 : 22).transition(.move(edge: top ? .top : .bottom).combined(with: .opacity)).id(t.id)
+          .padding(.horizontal, 20).padding(top ? .top : .bottom, top ? 12 : desk.showsIdea ? 82 : 22).transition(.move(edge: top ? .top : .bottom).combined(with: .opacity)).id(t.id)
           .task(id: t.id) { try? await Task.sleep(for: .seconds(9)); if !Task.isCancelled, desk.told?.id == t.id { desk.told = nil } }
       }
     }.moves(.easeOut(duration: 0.22), desk.told?.id)

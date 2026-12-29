@@ -39,6 +39,9 @@ struct Job: Identifiable, Equatable {
   /// so many lines stand there until one asks for more
   static let most = 8
   var draft = ""
+  /// the small field over a page is open, and so many were written in it since (Idea.swift)
+  var hasIdea = false { didSet { if hasIdea != oldValue { jotted = 0 } } }
+  var jotted = 0
   /// an AI reads what is written now; off: it is a task at once
   var sorts: Bool { didSet { if remembers { UserDefaults.standard.set(sorts, forKey: "sorts") } } }
   var only = Only.all
@@ -97,7 +100,7 @@ extension Desk {
     // (a text that is far too long is not taken: it stays in the field)
     return files.notes[n.id] != nil
   }
-  func jotDraft() { if jot(pad.draft) { pad.draft = "" } }
+  func jotDraft() { if jot(pad.draft) { pad.draft = ""; pad.jotted += 1 } }
   /// the reader may have gone on meanwhile: only a question that still stands is answered
   func answer(_ n: Note, _ words: String) {
     let w = words.trimmingCharacters(in: .whitespacesAndNewlines)

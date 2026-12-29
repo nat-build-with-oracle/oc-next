@@ -71,8 +71,10 @@ private struct Box<C: View>: View {
 }
 
 // ── writing one down ──
-private struct JotField: View {
+struct JotField: View {
   let desk: Desk
+  /// it lies over a page, was asked for, and takes the cursor at once (Idea.swift)
+  var isAsked = false
   @FocusState private var on: Bool
   var body: some View {
     @Bindable var pad = desk.pad
@@ -95,6 +97,7 @@ private struct JotField: View {
         Spacer(minLength: 0)
       }.padding(.horizontal, 20).frame(minHeight: Hand.press + 4)
     }.background(T.card, in: .rect(cornerRadius: 18, style: .continuous)).overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(T.ink(on ? 0.28 : 0), lineWidth: 1.5))
+      .task { if isAsked { try? await Task.sleep(for: .milliseconds(120)); on = true } }
       // (the page never takes the cursor by itself: one that blinks keeps a whole screen at work)
       .background { Button("") { on = true }.keyboardShortcut("n", modifiers: [.command, .shift]).buttonStyle(.plain).opacity(0).frame(width: 0, height: 0).accessibilityHidden(true) }
   }

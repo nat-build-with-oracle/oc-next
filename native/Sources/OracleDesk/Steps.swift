@@ -5,7 +5,7 @@ import OracleKit
 
 /// what a check or a picture asks for with `--do`, the same on the Mac and on an iPad:
 ///   pin=ORACLE  unpin=ORACLE  spots=ORACLE (prints where it is)  watch=ORACLE[/N]  stand=open|small|away  side=left|right  faces (prints those at the sides)  pins=aside|bar  reply=WORDS  screen[=off]  rested (prints who rests)  settled (waits for every computer)  pick=N (an answer to its question)  call=COMPUTER[/TEAM]|work:OWNER|oracle:NAME (the megaphone)  shout=WORDS (through it)  slash=/WO (prints the skills)  hush=COMPUTER (a made-up one falls silent)  hold=ORACLE  over=N (the Nth moon)  take  talk (prints the card)  level=computers|teams|sessions|works|tasks  every (all places of whoever is looked at)  unfold=NAME (a computer, or COMPUTER/TEAM)  new[=COMPUTER[/TEAM]]  computer=NAME  crew=NAME  oracle=NAME  first=WORDS  go
-///   tasks (prints what there is to do)  jot=WORDS (writes a note; `note` only prints)  sorts=on|off (does an AI read it)  reader=ORACLE|  answer=WORDS (to the first question)  approve  keep  (the first proposal)  finish=WORDS, undone=WORDS, unmake=WORDS, visit=WORDS (the line or note with these words)
+///   tasks (prints what there is to do)  jot=WORDS (writes a note; `note` only prints)  turn (the next level, as the button for the left thumb)  idea=on|off|WORDS (the small field over a page, and words in it)  sorts=on|off (does an AI read it)  reader=ORACLE|  answer=WORDS (to the first question)  approve  keep  (the first proposal)  finish=WORDS, undone=WORDS, unmake=WORDS, visit=WORDS (the line or note with these words)
 ///   filter=all|tasks|issues  shows=WORDS (its own words)  give=WORDS/ORACLE (waits until it has it, or something asks)  trusts=yes|no  stuck=WORDS/trust|asks|half (a made-up terminal that asks: no made-up computer does)  doubt=WORDS (GitHub is silent)  work=on|off (the line of those at work)
 ///   yes, no (to the question about the folder)  leave  desk (prints what there is)
 extension Desk {
@@ -74,7 +74,7 @@ extension Desk {
       if name == "yes" { opener?.trust(r) } else { opener?.drop(r) }
       for _ in 0..<600 where opener?.isBusy == true { try? await Task.sleep(for: .milliseconds(100)) }
     case "leave": opener?.leave()
-    case "tasks", "jot", "sorts", "reader", "answer", "approve", "keep", "finish", "undone", "unmake", "visit", "filter", "shows", "give", "trusts", "stuck", "doubt", "work": await taskStep(name, v)
+    case "tasks", "jot", "idea", "turn", "sorts", "reader", "answer", "approve", "keep", "finish", "undone", "unmake", "visit", "filter", "shows", "give", "trusts", "stuck", "doubt", "work": await taskStep(name, v)
     case "title", "apart": if let w = works.first(where: { $0.owner == p.first }), name == "apart" || p.count > 1 { self.name(w, name == "apart" ? nil : p[1]) } else { print("STAGE no work \(v)") }
     case "works": for w in works { print("WORK \(w.owner.isEmpty ? "-" : w.owner) \(w.all.count) on \(w.hosts.joined(separator: ",")) as \(w.users.joined(separator: ",")): " + w.all.map { "\(names[$0.id] ?? "?")@\(at($0.session))" }.joined(separator: " ")) }
     case "desk":
@@ -95,6 +95,8 @@ extension Desk {
     func missing() { print("STAGE nothing with \(v)") }
     switch name {
     case "jot": if !jot(v) { print("STAGE not taken") }
+    case "turn": show(level.next)
+    case "idea": pad.hasIdea = v != "off"; if pad.hasIdea, !v.isEmpty, v != "on" { pad.draft = v; jotDraft() }
     case "work": showsWork = v != "off"
     case "sorts": pad.sorts = v != "off"
     case "reader": files.reads(v.isEmpty ? nil : oracles.first { $0.name.lowercased() == v.lowercased() }?.id ?? v)

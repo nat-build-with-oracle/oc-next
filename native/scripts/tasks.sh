@@ -10,6 +10,7 @@ go() { "$exe" --lang "${lang:-en}" --size "${size:-1000x1300}" --limit 90 --do "
 go all "tasks;tree=$out/all.tree;level=teams;wait=.4;tree=$out/teams.tree"
 go keys "key=cmd+5;wait=.3;key=cmd+shift+n;wait=.3;type=Water the plants;wait=.2;key=return;wait=.3;type=Feed the cat;wait=.2;key=return;wait=.3;tasks;tree=$out/keys.tree"
 go plus "key=cmd+shift+n;wait=.2;type=   ;wait=.2;key=return;wait=.3;note=empty;tasks;press=AI sorts it;wait=.2;key=cmd+shift+n;wait=.2;type=Clean the lens;wait=.2;press=Add the note;wait=.3;note=added;tasks"
+go idea "level=teams;wait=.4;tree=$out/foot.tree;press=Write an idea down;wait=.6;type=Paint the fence;wait=.2;key=return;wait=.4;tree=$out/idea.tree;key=esc;wait=.4;tree=$out/shut.tree;press=Shows Teams;wait=.4;desk;tree=$out/turned.tree;tasks"
 go answer "press=One year;wait=.3;tasks;tree=$out/answer.tree"
 go own "answer=Since the spring;wait=.3;tasks"
 go approve "press=Read all of it;wait=.3;tree=$out/read.tree;press=Open the issue;wait=.3;tasks;tree=$out/approve.tree"
@@ -40,6 +41,9 @@ check "the switch says how many need the person" all.tree 'Button "Tasks, 2 wait
 check "the page has no computers" all.tree 'Button "Done: Buy five metres' 'Button "attic, 3 teams'
 check "whoever has a task stands beside it, with what they do" all.tree 'Button "Solis has it: working"'
 check "Return adds a note, and the cursor stays for the next one" keys '^  NEW waiting Feed the cat$' && check "both are there" keys '^  NEW waiting Water the plants$' && check "and wait to be read" keys.tree 'waits to be read'
+check "on every other page a button takes an idea" foot.tree 'Button "Write an idea down"' && check "but not where the field stands on top" all.tree 'TextField|TextArea' 'Button "Write an idea down"'
+check "it opens a field with the cursor in it, and Return writes it down" idea '^  NEW waiting Paint the fence$' && check "it says who reads it" idea.tree 'Solis will read it' && check "Escape puts it away" shut.tree 'Button "Write an idea down"' 'Solis will read it'
+check "the button for the left thumb goes on to the next page of the bar" turned.tree 'Button "Shows Session[.]'
 check "nothing is no note" plus.empty 'new 3, '
 check "without the AI it is a task at once" plus.added '^  TASK Clean the lens FROM 1$' 'NEW .*Clean the lens' && check "with the button, too" plus.added 'sorts false'
 check "a press on an answer answers, and the note waits to be read again" answer '^  NEW waiting The solar chart .* ANSWER One year$' && check "it asks no more" answer 'for me 1,' && check "and the answer can be read" answer.tree 'How far back[?] → One year' 'Button "One month"'
