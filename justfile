@@ -8,7 +8,7 @@ calver *args:
 
 # builds an app into native/dist: just app one (maus, grok, open, one, desk, all)
 app name="one":
-    native/scripts/app.sh {{name}}
+    native/scripts/app.sh {{quote(name)}}
 
 # --- a computer for a team of oracles (Linux with Docker; how it works: box/README.md)
 
@@ -34,7 +34,7 @@ login name:
 
 # what runs, and the lines the app needs
 status name="":
-    box/box.sh status {{name}}
+    box/box.sh status {{ if name == "" { "" } else { quote(name) } }}
 
 # takes the box away, its home stays
 down name:

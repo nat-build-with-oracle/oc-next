@@ -14,6 +14,7 @@ ok() { n=$((n + 1)); echo "ok   $1"; }
 no() { n=$((n + 1)); bad=$((bad + 1)); echo "FAIL $1"; }
 is() { local what="$1"; shift; if "$@" > /dev/null 2>&1; then ok "$what"; else no "$what"; fi; }
 isnt() { local what="$1"; shift; if "$@" > /dev/null 2>&1; then no "$what"; else ok "$what"; fi; }
+refuses() { local what="$1" words="$2"; shift 2; if ! "$@" > "$tmp/no" 2>&1 && grep -q -- "$words" "$tmp/no"; then ok "$what"; else no "$what"; fi; }   # and for this reason, not for another
 until_ok() { local s="$1"; shift; for _ in $(seq "$s"); do "$@" > /dev/null 2>&1 && return; sleep 1; done; return 1; }
 free_port() { local p; for p in $(seq "$1" $(($1 + 60))); do (exec 3<> "/dev/tcp/127.0.0.1/$p") 2> /dev/null || { echo "$p"; return; }; done; die "no free port"; }
 
@@ -33,8 +34,8 @@ docker_test() {
   if [ -n "${FRESH_CACHE:-}" ]; then docker build -q -t "$BOX_IMAGE" "$here" > /dev/null; echo "(from the cache: not from nothing)"
   else docker build -q --pull --no-cache -t "$BOX_IMAGE" "$here" > /dev/null; ok "the image is built without the cache"; fi
   echo "== the box, with $(basename "$charter")"
-  isnt "0.0.0.0 is refused" "$here/box.sh" up "$name" --key "$tmp/key.pub" --port "$port" --bind 0.0.0.0 --team "$charter"
-  isnt "a private key is refused" "$here/box.sh" up "$name" --key "$tmp/key" --port "$port" --bind 127.0.0.1 --team "$charter"
+  refuses "0.0.0.0 is refused" "never 0.0.0.0" "$here/box.sh" up "$name" --key "$tmp/key.pub" --port "$port" --bind 0.0.0.0 --team "$charter"
+  refuses "a private key is refused" "that is a private key" "$here/box.sh" up "$name" --key "$tmp/key" --port "$port" --bind 127.0.0.1 --team "$charter"
   "$here/box.sh" up "$name" --key "$tmp/key.pub" --port "$port" --bind 127.0.0.1 --team "$charter" 2> "$tmp/up.err" | tee "$tmp/up" || { cat "$tmp/up.err"; die "the box did not start"; }
   key="$(sed -n 's/^HOSTKEY //p' "$tmp/up")"
   echo "== from outside, as the app comes in"
@@ -57,16 +58,16 @@ docker_test() {
   is "the new one is there too" until_ok 60 all
   "$here/box.sh" stop "$name" > /dev/null 2>&1; "$here/box.sh" start "$name" > /dev/null 2>&1
   is "after a stop and a start all run again" until_ok 120 all
-  docker logs "$box" 2>&1 | grep -q 'herdr stopped, starts again' && no "herdr ran through" || ok "herdr ran through"
+  docker logs "$box" > "$tmp/log" 2>&1; grep -q 'herdr stopped, starts again' "$tmp/log" && no "herdr ran through" || ok "herdr ran through"
   docker kill -s KILL "$box" > /dev/null; docker wait "$box" > /dev/null; "$here/box.sh" start "$name" 2> "$tmp/start.err" || cat "$tmp/start.err"
   is "after the power went all run again" until_ok 120 all
   echo "== what may not be"
   is "no sudo in the box" docker exec -u oracle "$box" sh -c '! command -v sudo'
   is "no Docker socket in the box" docker exec "$box" sh -c '! test -e /var/run/docker.sock'
-  printf 'not-a-real-token-0123456789' | docker exec -i -u oracle "$box" sh -c 'cat > ~/.config/oracle-box/token'
+  printf 'not-a-real-token-0123456789' | docker exec -i -u oracle "$box" sh -c 'cat > ~/.config/oracle-box/token; [ -e ~/.claude/.credentials.json ] || echo "{}" > ~/.claude/.credentials.json'
   "$here/box.sh" backup "$name" "$tmp/b.tgz" > /dev/null; tar -tzf "$tmp/b.tgz" > "$tmp/files"
   is "the backup has the homes" grep -q "Code/github.com/$(head -n 1 "$tmp/want")/CLAUDE.md" "$tmp/files"
-  isnt "the backup has no token" grep -Eq 'oracle-box/token|credentials.json' "$tmp/files"
+  isnt "the backup has no sign-in" grep -Eq 'oracle-box/token|[.]credentials.json' "$tmp/files"
   [ -n "${FRESH_KEEP:-}" ] || { "$here/box.sh" down "$name" > /dev/null 2>&1; is "down leaves the home" docker volume inspect "oracle-box-${name}_home"; }
 }
 

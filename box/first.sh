@@ -5,7 +5,7 @@ set -uo pipefail
 [[ "$BOX_ORACLE" =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]] || { echo "not OWNER/NAME: $BOX_ORACLE"; exit 1; }
 for _ in $(seq 60); do herdr session list 2> /dev/null | grep -q running && break; sleep 0.5; done
 mark=~/.config/oracle-box/begun; mkdir -p ~/.config/oracle-box; sleep 1
-if [ -s /run/oracle-box/team.yaml ]; then exec 9> ~/.config/oracle-box/lock; flock -w 90 9; oracle-box-team --start /run/oracle-box/team.yaml && touch "$mark"; exit; fi
+if [ -s /run/oracle-box/team.yaml ]; then exec 9> ~/.config/oracle-box/lock; flock -w 90 9 || { echo "somebody else is at the charter for too long"; exit 1; }; oracle-box-team --start /run/oracle-box/team.yaml && touch "$mark"; exit; fi
 [ -e "$mark" ] && [ "$(herdr pane list | jq '.result.panes | length')" != 0 ] && { echo "herdr brought back who was here"; exit; }
 dir=~/Code/github.com/$BOX_ORACLE; mkdir -p "$dir"
 [ -d "$dir/.git" ] || git -C "$dir" init -q -b main

@@ -26,8 +26,8 @@ def read(path):
     except yaml.YAMLError as e: die(f"this is no YAML: {e}")
     if not isinstance(c, dict): die("it is empty")
     word = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]*").fullmatch
-    owner = str(c.get("repo") or "").split("/")[0]
-    if not word(owner): die("repo: OWNER/NAME is missing")
+    owner, _, team = str(c.get("repo") or "").partition("/")
+    if not word(owner) or not word(team): die("repo: OWNER/NAME is missing")
     members = c.get("members")
     if not isinstance(members, list) or not members: die("members: is missing")
     names = []
@@ -44,7 +44,7 @@ def read(path):
 def words(c, lead, me, members):
     out = [f"# {me['name']}", "", f"You are an oracle in the team **{c.get('name', 'team')}**, in a box of its own (a container). Your home is this folder."]
     if c.get("purpose"): out += ["", f"The team: {c['purpose']}"]
-    out += ["", f"Your part: {me.get('role') or 'not written yet'}" + (" You lead the team." if me["name"] == lead else f" The lead is {lead}.")]
+    out += ["", f"Your part: {str(me.get('role') or 'not written yet').rstrip('.')}." + (" You lead the team." if me["name"] == lead else f" The lead is {lead}.")]
     others = [m for m in members if m is not me]
     if others:
         out += ["", "The others, each in the folder beside yours:", ""] + [f"- {m['name']}: {m.get('role') or 'no part written'}" for m in others]
@@ -84,8 +84,9 @@ def main():
         time.sleep(1)
     old = [m for m in members if m not in new]
     if "--start" in sys.argv and old:
-        time.sleep(8)      # (herdr starts them again itself, when there is a conversation to go on with)
-        alive = running()
+        for _ in range(12):      # (herdr starts them again itself, when there is a conversation to go on with)
+            time.sleep(1); alive = running()
+            if all(str(root / m["name"]) in alive for m in old): break
         for m in old:
             d = str(root / m["name"])
             if d not in alive: herdr("pane", "run", here[d], "claude --continue || claude"); print(f"AGAIN {owner}/{m['name']} ({here[d]})", flush=True)

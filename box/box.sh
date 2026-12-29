@@ -49,7 +49,7 @@ case "$verb" in
   team) known; [ -z "${3:-}" ] || { [ -s "$3" ] || die "there is no charter $3"; lead "$3" > /dev/null; cat "$3" > "$conf/$name.team.yaml"; }
     [ -s "$conf/$name.team.yaml" ] || die "this box has no charter: box.sh team $name CHARTER.yaml"
     # (the first start may be at it at this moment: one at a time)
-    docker exec -i -u oracle "$box" bash -lc 'umask 077; mkdir -p ~/.config/oracle-box; cat > ~/.config/oracle-box/team.yaml; exec 9> ~/.config/oracle-box/lock; flock -w 90 9; oracle-box-team ~/.config/oracle-box/team.yaml' < "$conf/$name.team.yaml";;
+    docker exec -i -u oracle "$box" bash -lc 'umask 077; mkdir -p ~/.config/oracle-box; cat > ~/.config/oracle-box/team.yaml; exec 9> ~/.config/oracle-box/lock; flock -w 90 9 || { echo "somebody else is at the charter for too long" >&2; exit 1; }; oracle-box-team ~/.config/oracle-box/team.yaml' < "$conf/$name.team.yaml";;
   login) known; echo "Sign in, then type /exit. Everybody in the box is started again after it."; docker exec -it -u oracle -w /home/oracle "$box" bash -lic 'claude /login'; "$0" again "$name";;
   token) known; IFS= read -rs t || true; [[ "$t" =~ ^[A-Za-z0-9_-]{20,}$ ]] || die "that does not look like a token"
     printf %s "$t" | docker exec -i -u oracle "$box" bash -c 'umask 077; mkdir -p ~/.config/oracle-box; cat > ~/.config/oracle-box/token'; unset t; echo "kept in the box, for its own account only"; "$0" again "$name";;
