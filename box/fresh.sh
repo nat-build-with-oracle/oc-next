@@ -43,6 +43,8 @@ docker_test() {
   is "the ssh key is the one the box told" test "$(ssh-keygen -lf "$tmp/known" | cut -d' ' -f2)" = "$key"
   is "the owner comes in" go "$tmp/key" true
   isnt "a stranger does not" go "$tmp/stranger" true
+  ssh-keygen -q -t ed25519 -N '' -f "$tmp/second"; "$here/box.sh" up "$name" --key "$tmp/second.pub" > /dev/null 2>&1 || true
+  is "a second key counts at once" go "$tmp/second" true
   docker exec -u oracle "$box" oracle-box-team /run/oracle-box/team.yaml --check | sed -n 's/^MEMBER //p' | sort > "$tmp/want"
   # two witnesses: herdr's list, which the app reads, and the processes themselves; and still so five seconds later
   who() { go "$tmp/key" 'herdr agent list' | docker exec -i "$box" jq -r '.result.agents[] | select(.agent == "claude") | .cwd' | sed 's|.*/github.com/||' | sort > "$tmp/got"
@@ -58,7 +60,7 @@ docker_test() {
   is "the new one is there too" until_ok 60 all
   "$here/box.sh" stop "$name" > /dev/null 2>&1; "$here/box.sh" start "$name" > /dev/null 2>&1
   is "after a stop and a start all run again" until_ok 120 all
-  docker logs "$box" > "$tmp/log" 2>&1; grep -q 'herdr stopped, starts again' "$tmp/log" && no "herdr ran through" || ok "herdr ran through"
+  docker logs "$box" > "$tmp/log" 2>&1 || die "no logs"; grep -q 'herdr stopped, starts again' "$tmp/log" && no "herdr ran through" || ok "herdr ran through"
   docker kill -s KILL "$box" > /dev/null; docker wait "$box" > /dev/null; "$here/box.sh" start "$name" 2> "$tmp/start.err" || cat "$tmp/start.err"
   is "after the power went all run again" until_ok 120 all
   echo "== what may not be"

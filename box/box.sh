@@ -19,7 +19,7 @@ command -v docker > /dev/null || die "Docker is not on this computer"
 env="$conf/$name.env"; box="oracle-box-$name-box-1"
 compose() { docker compose --project-directory "$here" -f "$here/compose.yaml" --env-file "$env" "$@"; }
 # the lead of a charter as OWNER/NAME, read without a YAML reader: the box reads it properly
-lead() { local o l; o="$(sed -nE 's|^repo: *"?([A-Za-z0-9_.-]+)/.*|\1|p' "$1" | head -n 1)"; l="$(sed -nE 's|^lead: *"?([A-Za-z0-9_.-]+).*|\1|p' "$1" | head -n 1)"
+lead() { local o l; o="$(sed -nE "s|^repo: *[\"']?([A-Za-z0-9_.-]+)/.*|\1|p" "$1" | head -n 1)"; l="$(sed -nE "s|^lead: *[\"']?([A-Za-z0-9_.-]+).*|\1|p" "$1" | head -n 1)"
   [ -n "$o" ] && [ -n "$l" ] || die "a charter needs repo: OWNER/NAME and lead: NAME: $1"; echo "$o/$l"; }
 known() { [ -f "$env" ] || die "there is no box $name here"; }
 say() { # what an app is given
@@ -45,7 +45,10 @@ case "$verb" in
     [ -z "$key" ] || { touch "$keys"; grep -qxF "$key" "$keys" || echo "$key" >> "$keys"; chmod 644 "$keys"; }
     touch "$conf/$name.team.yaml"; [ -z "$team" ] || cat "$team" > "$conf/$name.team.yaml"; chmod 644 "$conf/$name.team.yaml"
     printf 'BOX_NAME=%s\nBOX_PORT=%s\nBOX_BIND=%s\nBOX_ORACLE=%s\nBOX_MEMORY=%s\nBOX_CPUS=%s\nBOX_TZ=%s\nBOX_KEYS=%s\nBOX_TEAM=%s\nBOX_IMAGE=%s\n' "$name" "$port" "$bind" "$oracle" "$mem" "$cpus" "$(cat /etc/timezone 2> /dev/null || echo UTC)" "$keys" "$conf/$name.team.yaml" "${BOX_IMAGE:-oracle-box:local}" > "$env"
-    compose up -d --build --wait --wait-timeout 120 >&2; [ -z "$team" ] || "$0" team "$name"; say;;
+    compose up -d --build --wait --wait-timeout 120 >&2
+    # (a new key counts at once, also in a box that runs already)
+    docker exec "$box" install -m 644 -o root -g root /run/oracle-box/authorized_keys /etc/ssh/keys/authorized_keys
+    [ -z "$team" ] || "$0" team "$name"; say;;
   team) known; [ -z "${3:-}" ] || { [ -s "$3" ] || die "there is no charter $3"; lead "$3" > /dev/null; cat "$3" > "$conf/$name.team.yaml"; }
     [ -s "$conf/$name.team.yaml" ] || die "this box has no charter: box.sh team $name CHARTER.yaml"
     # (the first start may be at it at this moment: one at a time)
@@ -55,12 +58,12 @@ case "$verb" in
     printf %s "$t" | docker exec -i -u oracle "$box" bash -c 'umask 077; mkdir -p ~/.config/oracle-box; cat > ~/.config/oracle-box/token'; unset t; echo "kept in the box, for its own account only"; "$0" again "$name";;
   again) known; docker exec -u oracle "$box" bash -lc 'for p in $(herdr agent list | jq -r ".result.agents[] | select(.agent == \"claude\") | .pane_id"); do
       herdr pane send-keys "$p" C-c > /dev/null; sleep 0.5; herdr pane send-keys "$p" C-c > /dev/null; sleep 1.5; herdr pane run "$p" "exec bash -l" > /dev/null; sleep 1; herdr pane run "$p" "claude --continue || claude" > /dev/null; done'; echo "Claude Code starts again";;
-  status) if [ -n "$name" ]; then known; docker ps -a --filter "name=^$box\$" --format '{{.Names}}  {{.Status}}'; say; docker exec -u oracle "$box" bash -lc 'herdr agent list | jq -r ".result.agents[] | \"AGENT \(.agent) \(.agent_status) \(.cwd) \(.agent_session.value // \"not known yet\")\""'
+  status) if [ -n "$name" ]; then known; docker ps -a --filter "name=^$box\$" --format '{{.Names}}  {{.Status}}'; docker ps -q --filter "name=^$box\$" | grep -q . || exit 0; say; docker exec -u oracle "$box" bash -lc 'herdr agent list | jq -r ".result.agents[] | \"AGENT \(.agent) \(.agent_status) \(.cwd) \(.agent_session.value // \"not known yet\")\""'
     else docker ps -a --filter 'name=^oracle-box-' --format '{{.Names}}  {{.Status}}  {{.Ports}}'; fi;;
   logs) known; docker logs --tail 80 "$box";;
   stop|start) known; compose "$verb";;
-  backup) known; [ -n "${3:-}" ] && [ ! -e "$3" ] || die "a new FILE.tgz"; (umask 077; docker exec -u oracle -w /home/oracle "$box" tar -cz --exclude=./.config/oracle-box/token --exclude=./.claude/.credentials.json --exclude=./.local --exclude="./.config/herdr/*.sock" . > "$3") || [ $? = 1 ] || die "the backup did not work"   # (1: somebody wrote while tar read. That is as it should be)
-    ls -lh "$3";;
+  backup) known; [ -n "${3:-}" ] && [ ! -e "$3" ] || die "a new FILE.tgz"; (umask 077; docker exec -u oracle -w /home/oracle "$box" tar -cz --exclude=./.config/oracle-box/token --exclude=./.claude/.credentials.json --exclude=./.local --exclude="./.config/herdr/*.sock" . > "$3") || [ $? = 1 ] || die "the backup did not work: $3 is not whole"   # (1: somebody wrote while tar read. That is as it should be)
+    tar -tzf "$3" 2> /dev/null | grep -q CLAUDE.md || die "the backup did not work: $3 is not whole"; ls -lh "$3";;
   down) known; compose down; echo "the home stays in the volume oracle-box-${name}_home";;
   *) die "I do not know $verb";;
 esac
