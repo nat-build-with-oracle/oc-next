@@ -117,9 +117,9 @@ struct Chevron: View {
 /// what differs between a mouse and a finger
 @MainActor enum Hand {
   #if os(macOS)
-  static let row: CGFloat = 40, tile: CGFloat = 52, crew: CGFloat = 50, machine: CGFloat = 84, level: CGFloat = 26, tiny: CGFloat = 22, pin: CGFloat = 36, face: CGFloat = 74, orbit: CGFloat = 104, rested: CGFloat = 60, hasKeys = true
+  static let row: CGFloat = 40, tile: CGFloat = 52, crew: CGFloat = 50, machine: CGFloat = 84, level: CGFloat = 26, tiny: CGFloat = 22, pin: CGFloat = 36, face: CGFloat = 74, orbit: CGFloat = 104, rested: CGFloat = 60, host: CGFloat = 42, hasKeys = true
   #else
-  static let row: CGFloat = 48, tile: CGFloat = 60, crew: CGFloat = 60, machine: CGFloat = 94, level: CGFloat = 34, tiny: CGFloat = 26, pin: CGFloat = 44, face: CGFloat = 88, orbit: CGFloat = 122, rested: CGFloat = 72
+  static let row: CGFloat = 48, tile: CGFloat = 60, crew: CGFloat = 60, machine: CGFloat = 94, level: CGFloat = 34, tiny: CGFloat = 26, pin: CGFloat = 44, face: CGFloat = 88, orbit: CGFloat = 122, rested: CGFloat = 72, host: CGFloat = 52
   /// the screen's own keyboard never comes up unasked
   static var hasKeys: Bool { ComposerFocus.hasKeys }
   #endif

@@ -293,13 +293,50 @@ private struct WorkRow: View {
   }
 }
 
-/// everybody in a team, each in a box
+/// Everybody in a team, each in a box. Where the same team runs on other computers, too, those stand above them, and one looks at one of them or at all
 private struct People: View {
   let desk: Desk, c: Crew
   @Environment(\.isNarrow) private var narrow
   var body: some View {
-    let names = desk.names
-    Tiles(least: Lane.tile, gap: 8) { ForEach(c.sessions) { Tile(desk: desk, s: $0, name: names[$0.id] ?? $0.soul).id($0.id) } }.padding(.horizontal, narrow ? 10 : Lane.side).padding(.bottom, 10)
+    // (unfolded as far as everybody the page has all of them anyway)
+    let names = desk.names, team = desk.level == .sessions ? [] : desk.team(of: c), side = desk.side(of: c), one = team.first { $0.id == side }, isAll = side.isEmpty && !team.isEmpty
+    let people = isAll ? team.flatMap(\.sessions).sorted(names: names) : (one ?? c).sessions, isOwn = !isAll && (one ?? c).id == c.id
+    VStack(alignment: .leading, spacing: 14) {
+      if !team.isEmpty { Computers(desk: desk, c: c, team: team, side: isAll ? "" : (one ?? c).id) }
+      if let one, one.sessions.isEmpty {
+        HStack(spacing: 12) {
+          Txt(L("ยังไม่มีใครใน \(one.session) บน \(desk.at(one))", "Nobody is in \(one.session) on \(desk.at(one)) yet"), .body, T.text2).lineLimit(1)
+          Button(L("เปิด session", "New session")) { if let m = desk.machines.first(where: { $0.id == one.host }) { desk.start(m, one) } }.buttonStyle(Pill(kind: .quiet, height: Hand.level + 6))
+        }.frame(minHeight: Hand.tile)
+      }
+      // (somebody may stand under two rows then: only one of them can be scrolled to)
+      Tiles(least: Lane.tile + (isAll ? 60 : 0), gap: 8) { ForEach(people) { s in Tile(desk: desk, s: s, name: names[s.id] ?? s.soul, at: isAll ? desk.at(s) : nil).id(isOwn ? s.id : c.id + " " + s.id) } }
+    }.padding(.horizontal, narrow ? 10 : Lane.side).padding(.top, team.isEmpty ? 0 : 6).padding(.bottom, 10)
+  }
+}
+/// The computers a team runs on, round like the places of an oracle, each with a ring in the colour of what presses most there, and how many are in it. First all of them:
+/// the number in that one is how many computers there are
+private struct Computers: View {
+  let desk: Desk, c: Crew, team: [Crew], side: String
+  var body: some View {
+    let hosts = Set(team.map(\.host)).count, all = team.flatMap(\.sessions)
+    ScrollView(.horizontal) {
+      HStack(alignment: .top, spacing: 4) {
+        one("", L("ทั้งหมด", "All"), all, L("\(c.session) ทั้งหมด \(hosts) เครื่อง", "\(c.session) on all \(hosts) computers")) { ink in Text("\(hosts)").font(.system(size: Hand.host * 0.38, weight: .semibold)).monospacedDigit().foregroundStyle(ink) }
+        ForEach(team) { t in one(t.id, desk.at(t), t.sessions, L("\(c.session) บน \(desk.at(t))", "\(c.session) on \(desk.at(t))")) { ink in Image(systemName: desk.symbol(of: t.host)).font(.system(size: Hand.host * 0.34)).foregroundStyle(ink) } }
+      }.thinScrollers()
+    }.scrollIndicators(.hidden).padding(.leading, -(Hand.host * 0.28)).fixedSize(horizontal: false, vertical: true)
+  }
+  private func one(_ id: String, _ name: String, _ who: [Session], _ words: String, _ sign: (Color) -> some View) -> some View {
+    let on = side == id, mood = who.map(Mood.init).min { $0.rawValue < $1.rawValue }
+    return Button { withAnimation(Motion.isLess ? nil : .easeOut(duration: 0.2)) { desk.look(at: id, of: c) } } label: {
+      VStack(spacing: 5) {
+        Circle().fill(on ? AnyShapeStyle(T.text) : AnyShapeStyle(LinearGradient(colors: [T.moonTop, T.moonLow], startPoint: .top, endPoint: .bottom))).frame(width: Hand.host, height: Hand.host)
+          .overlay { sign(on ? T.onText : T.text) }
+          .overlay { if let mood { Circle().strokeBorder(mood.ink, lineWidth: 2.5); if mood == .works { SpinArc(mood.ink, width: 2.5, part: 0.6, seconds: 1.8) } } }
+        HStack(spacing: 4) { Txt(name, .small.weight(on ? .bold : .medium), T.text).lineLimit(1); Txt("\(who.count)", .small, T.text2).monospacedDigit() }
+      }.frame(minWidth: Hand.host * 1.56).opacity(who.isEmpty && !on ? 0.5 : 1).contentShape(Rectangle())
+    }.buttonStyle(.plain).hand().help(words).accessibilityLabel("\(words), \(who.count) session").accessibilityAddTraits(on ? .isSelected : [])
   }
 }
 /// some of those who are in a folded team, at the end of its ticks, where there is room for them

@@ -19,6 +19,10 @@ Oracle One, and a button there leads back.
 - **A computer** is a row: its sign (a laptop, a Mac mini, a PC: the app asks the computer what it is), one tick for each session in the colour of what it
   does, and their number. All accounts of a computer stand together.
 - **A team** is a herdr session there; the account is told when it is not one's own. A computer with only one team has no list of teams: a click opens it onto its people.
+- **A team that runs on several computers** (a herdr session of the same name, also in another account) shows them when it is opened, round like the places of an oracle, each with how many are in it and a ring in
+  the colour of what presses most there. The first is all of them, and the number in it says how many computers. A click filters: everybody, each with the computer, or those of one computer; at first those
+  of the computer it was opened under. One where nobody is stands there faintly and offers a new session. A team on a single computer has nothing to choose, and neither has *sessions*, where everybody is on the
+  page. herdr's `default` is no team: every computer has one.
 - **A session** is a box: the oracle's face, its name, and what it is about. A ring turns around the face of one that works. Only one that waits says so in words.
 - At first every computer shows its teams, and a folded team shows a few faces of those who are in it. A click opens or closes a computer or a team, and the
   switch beside the numbers does it for all: *computers*, *teams*, *sessions* (⌘1 to ⌘3). The app remembers both.
