@@ -19,7 +19,7 @@ RUN curl -fsSL https://herdr.dev/install.sh | sh
 RUN curl -fsSL https://claude.ai/install.sh | bash
 # herdr's hook tells which conversation runs in which pane: without it the apps cannot show anybody
 RUN mkdir -p ~/.claude && herdr integration install claude && herdr integration status | grep -q '^claude: current'
-RUN printf '%s\n' '# the token of `box.sh token`, when there is one' '[ -r ~/.config/oracle-box/token ] && export CLAUDE_CODE_OAUTH_TOKEN="$(cat ~/.config/oracle-box/token)"' >> ~/.bashrc
+RUN printf '%s\n' '# the token of `box.sh token`, when there is one' '[ -s ~/.config/oracle-box/token ] && export CLAUDE_CODE_OAUTH_TOKEN="$(cat ~/.config/oracle-box/token)"' >> ~/.bashrc
 
 USER root
 COPY start.sh /usr/local/bin/oracle-box-start
