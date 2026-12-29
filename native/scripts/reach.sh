@@ -13,6 +13,7 @@ go news "open=$(s 4);wait=2;type=Is the camera on?;key=return;wait=.3;open=$(s 5
 go ask "open=$(s 6);until=ask;wait=1;dump;key=2;wait=5;dump"
 go no "open=$(s 4);wait=1.5;type=Pack the old records;key=return;until=ask;wait=.6;choose=No;until=here=done as you chose;dump"
 go boxes "open=$(s 1);wait=2;type=Ask me several things;key=return;until=ask;wait=.6;tree=$out/boxes1.tree;list;type=And a torch;key=return;wait=1;note=queued;list;key=1;key=3;wait=.3;key=return;until=here=packed;until=here=I am at;wait=.5;dump"
+go trust "open=$(s 4);wait=1.5;type=Look into the new folder;key=return;until=ask;wait=.6;list;choose=Yes, I trust;until=here=done as you chose;dump"
 go own "open=$(s 4);wait=2;type=Ask me several things;key=return;until=ask;wait=.6;boxes=Boots+a good book;until=here=packed;dump"
 go look "open=$(s 4);wait=1.5;file=$out/look.png;wait=.8;type=Is this high?;key=return;until=here=I see 1;wait=.5;dump;pictures"
 echo '<html>not here</html>' > "$out/fake.jpg"; echo 'at,kwh' > "$out/data.csv"
@@ -100,7 +101,9 @@ check "the keys' own words in a question or a choice are words" screens '^one-an
 check "words of one's own are told apart, however many lines they take" screens '^boxes-narrow: MENU at 4 sends .* 4\[x\] words of my own .* so that they break \(words\)$' && check "and the line that sends" screens '^boxes-on-submit: MENU at 5 sends '
 check "the clock is not part of the question" screens '^countdown-narrow: MENU at 1 left 119 .* Do you want to proceed[?] [?] 1 Yes [|] 2 No$' '⚠'
 check "one of several questions, also while it plans" screens '^planning: MENU at 1 sends [?] Which fruits do you like[?] / Fruits · Colour [?] 1' && check "and the list before all of it goes out" screens '^review: MENU at 1 [?] Fruits:  Apple / Colour:  Green [?] 1 Submit answers [|] 2 Cancel$'
-check "what is no such question is none" screens '^answered: MENU none$' && check "neither one without numbers" screens '^trust: MENU none$'
+check "what is no such question is none" screens '^answered: MENU none$' && check "nor are words that look like one" screens '^keys-in-words: MENU none$' && check "nor a list to scroll in" screens '^list-to-scroll: MENU none$'
+check "a question without numbers is one, by the keys under it" screens '^trust: MENU at 1 [?] Trust this folder[?] / .* [?] 1 No, exit [|] 2 Yes, I trust this folder$' && check "also in a narrow terminal" screens '^trust-repository: MENU at 1 [?] Trust this repository[?] / .* [?] 1 No, exit [|] 2 Yes, I trust this repository$'
+check "and it is answered from here: the cursor goes to the choice first" trust 'All right, done as you chose[.] .Yes, I trust this repository.'
 check "and to a whole session" look2 'I see 1 picture\. I am at ada@garden\.example'
 check "a chat it was not sent from shows it out of the transcript" look2 'PICTURE image 300 x [0-9]+ from=the transcript'
 awk '/^NOTE once more/{on=1} on' "$out/look2" | grep -c 'I see 1 picture' > "$out/look3"

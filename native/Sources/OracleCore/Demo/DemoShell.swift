@@ -36,9 +36,11 @@ public final class DemoShell: Shell, @unchecked Sendable {
   private var boxes: [String: Boxes] = [:]
   /// a command Claude Code is not sure of: it asks, and says no by itself when nobody has answered by then
   private var clocks: [String: Date] = [:]
+  /// it asks whether it may trust a folder: two choices without a number
+  private var trusts: Set<String> = []
   /// where the cursor stands in a question with one answer
   private var cursors: [String: Int] = [:]
-  private func choices(_ sid: String) -> [String] { clocks[sid] != nil ? ["Yes", "No"] : [T("เฉพาะที่แก้วันนี้", "Only today's changes"), T("ทั้งหมด", "Everything"), T("ยังไม่ส่ง", "Nothing yet")] }
+  private func choices(_ sid: String) -> [String] { trusts.contains(sid) ? ["No, exit", "Yes, I trust this repository"] : clocks[sid] != nil ? ["Yes", "No"] : [T("เฉพาะที่แก้วันนี้", "Only today's changes"), T("ทั้งหมด", "Everything"), T("ยังไม่ส่ง", "Nothing yet")] }
   private func rows(_ sid: String) -> String { choices(sid).enumerated().map { " \($0 + 1 == cursors[sid] ?? 1 ? "❯" : " ") \($0 + 1). \($1)" }.joined(separator: "\n") }
   private func risky(_ end: Date, _ sid: String) -> String {
     let left = max(0, Int(end.timeIntervalSinceNow.rounded())), bar = String(repeating: "╌", count: 60)
@@ -222,6 +224,10 @@ public final class DemoShell: Shell, @unchecked Sendable {
       if script.contains("pane read"), !script.contains("agent prompt"), !script.contains("send-text") {
         if let b = boxes[sid] { return Data(b.screen(T).utf8) }
         if let end = clocks[sid] { return Data(risky(end, sid).utf8) }
+        if trusts.contains(sid) {
+          let rows = choices(sid).enumerated().map { " \($0 + 1 == cursors[sid] ?? 1 ? "❯" : " ") \($1)" }.joined(separator: "\n")
+          return Data("\(String(repeating: "─", count: 60))\n Trust this repository?\n\n \(agents[i].cwd)-new\n\n Files here can run code without asking.\n\n\(rows)\n\n enter to confirm · esc to cancel\n".utf8)
+        }
         return Data((agents[i].status == "blocked" ? "\(String(repeating: "─", count: 40))\n \(T("จะส่งอะไรขึ้นไปก่อน", "What goes up first?"))\n\n\(rows(sid))\n\n Enter to select · Esc to cancel\n" : "\(agents[i].title)\n\n> \n").utf8)
       }
       if boxes[sid] != nil {
@@ -245,6 +251,7 @@ public final class DemoShell: Shell, @unchecked Sendable {
         guard keys.contains("esc") || (keys.contains("Enter") && (clocks[sid] == nil || keys.count == 1)) else { return Data() }
         let n = cursors[sid] ?? 1
         (clocks[sid], cursors[sid]) = (nil, nil)
+        trusts.remove(sid)
         agents[i].status = "working"
         answer(sid, T("ได้เลย ทำตามที่เลือกแล้วครับ", "All right, done as you chose.") + (keys.contains("Enter") ? " (\(all[n - 1]))" : ""))
         return Data()
@@ -265,6 +272,11 @@ public final class DemoShell: Shell, @unchecked Sendable {
           boxes[sid] = Boxes(all: [T("ร่ม", "Umbrella"), T("รองเท้าบูต", "Boots"), T("แผนที่", "Map")])
           talks[sid]!.append(Self.text(["type": "assistant", "uuid": UUID().uuidString, "timestamp": Self.iso(.now), "message": ["role": "assistant", "content": [["type": "tool_use", "id": "boxes-\(sid)", "name": "AskUserQuestion", "input": ["questions": []]]]]]))
           agents[i].status = "done"
+          return Data()
+        }
+        if said.contains("new folder") || said.contains("โฟลเดอร์ใหม่") {
+          trusts.insert(sid)
+          agents[i].status = "blocked"
           return Data()
         }
         if said.contains("old records") || said.contains("บันทึกเก่า") {

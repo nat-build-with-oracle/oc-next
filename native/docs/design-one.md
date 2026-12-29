@@ -135,6 +135,7 @@ off screens of a real Claude Code (`scripts/real/screens`): a description that b
 | Claude Code shows | The card |
 |---|---|
 | one answer, or a command that needs a yes | the choices; a click or its number answers |
+| a question without numbers: may it trust this folder, may it run without asking | its choices as buttons. It is known by the keys that are named under it ("enter to confirm"), and a list one can scroll in is none. The cursor goes to the choice first, and Return is pressed only when it stands there |
 | a question that says no by itself when nobody answers | the same, and the time that is left. The time is told apart from the question: it is another one every second, and an answer is for the question |
 | several answers, boxes to tick | the same boxes. Nothing goes out before *Send*: the boxes are ticked over there, words of one's own are written into theirs, and the screen is read once more before all of it is sent |
 | two or more questions at once | one after the other, with the names of all of them and what is answered; at the end the answers, to send or to drop |

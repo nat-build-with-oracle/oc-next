@@ -217,7 +217,29 @@ enum Reading {
       let told = question(Array(block[..<first]), isReview: block[first].contains("Submit answers"))
       return Menu(wire: WireMenu(question: told.lines, options: c.options, left: told.left), cursor: c.cursor, sends: c.sends)
     }
-    return nil
+    return plainMenu(Array(lines[(rule.map { $0 + 1 } ?? 0)...]))
+  }
+  /// A few of Claude Code's own questions have no numbers: may it trust this folder, may it run without asking. They end with the keys that answer them, and right over
+  /// those stand a few lines that begin in one column, one of them behind the cursor. Anything else is no question: a list one can scroll in, or words that happen to look so
+  private static func plainMenu(_ lines: [String]) -> Menu? {
+    func isBlank(_ l: String) -> Bool { l.allSatisfy(\.isWhitespace) }
+    guard let keys = lines.lastIndex(where: { !isBlank($0) }), lines[keys].range(of: #"^\s*enter to (confirm|continue|select)\b"#, options: [.regularExpression, .caseInsensitive]) != nil,
+      let end = lines[..<keys].lastIndex(where: { !isBlank($0) }) else { return nil }
+    let first = lines[..<end].lastIndex(where: isBlank).map { $0 + 1 } ?? 0
+    var rows: [(label: String, sub: [String])] = [], cursor = 0, column = -1
+    for l in lines[first...end] {
+      let marked = l.prefixMatch(of: /\s*[❯›>]\s/) != nil, at = start(l), words = l.trimmingCharacters(in: CharacterSet(charactersIn: "❯›> \t"))
+      if column < 0 { column = at }
+      // (what is said about a choice stands further in; what stands further out belongs to something else)
+      if at > column, !marked, !rows.isEmpty { rows[rows.count - 1].sub.append(words); continue }
+      guard at == column, !"↑↓".contains(words.first ?? "↑") else { return nil }
+      rows.append((words, []))
+      if marked { guard cursor == 0 else { return nil }; cursor = rows.count }
+    }
+    guard (2...9).contains(rows.count), cursor > 0 else { return nil }
+    let told = question(lines[..<first].filter { !isBlank($0) }, isReview: false)
+    guard !told.lines.isEmpty else { return nil }
+    return Menu(wire: WireMenu(question: told.lines, options: rows.enumerated().map { i, r in WireAskOption(n: i + 1, label: r.label, sub: r.sub.isEmpty ? nil : r.sub.joined(separator: " "), text: nil, on: nil) }, left: told.left), cursor: cursor)
   }
   /// The choices that begin at this line. nil: fewer than two, or no cursor among them, and then nobody can say which way to go
   private static func choices(_ block: [String], from first: Int) -> (options: [WireAskOption], cursor: Int, sends: Bool)? {
