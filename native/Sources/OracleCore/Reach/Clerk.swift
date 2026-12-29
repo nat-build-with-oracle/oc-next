@@ -10,7 +10,7 @@ import Foundation
   public typealias Run = @Sendable (_ words: [String]) async throws -> Data
   /// in seconds: how often it looks, how long nothing new was written before the reader hears of it, when it hears of the same ones again, and how often GitHub is asked
   public struct Pace: Sendable {
-    var look = 2.0, calm = 20.0, again = 900.0, ask = 300.0, late = 60.0
+    var look = 2.0, calm = 20.0, again = 900.0, ask = 600.0, late = 60.0
     public static let usual = Pace(), check = Pace(look: 0.3, calm: 2, again: 12, ask: 4, late: 1)
   }
   private let files: Files, reach: Reach, run: Run, pace: Pace, T: (String, String) -> String
@@ -145,6 +145,16 @@ import Foundation
       book.issues = repos.flatMap { r -> [Issue] in switch got[r] { case .success(let i): i; case .failure(let e) where !Self.isGone(e): old[r] ?? []; default: [] } }.sorted { ($1.at, $0.id) < ($0.at, $1.id) }
     }
     files.issue(book)
+    await close(got.compactMapValues { try? $0.get() })
+  }
+  /// An issue that was closed on GitHub takes its note along. One that is only missing from the list is asked for: the list ends after fifty, and a new one may be younger than it
+  private func close(_ open: [String: [Issue]]) async {
+    let missing = files.notes.values.filter { n in n.state == .open && n.wish == nil && n.issue.flatMap(Self.parts).map { p in open[p.repo].map { !$0.contains { $0.id == n.issue } } ?? false } ?? false }
+    struct Row: Decodable { var state: String }
+    for (issue, notes) in Dictionary(grouping: missing, by: { $0.issue! }).sorted(by: { $0.key < $1.key }).prefix(20) {
+      guard let (repo, number) = Self.parts(issue), let d = try? await run(["issue", "view", number, "--repo", repo, "--json", "state"]), (try? JSONDecoder().decode(Row.self, from: d))?.state == "CLOSED" else { continue }
+      for n in notes { files.note(n.id) { if $0.state == .open, $0.issue == issue, $0.wish == nil { $0.state = .done } } }
+    }
   }
   private nonisolated static func issues(_ repo: String, _ run: Run) async throws -> [Issue] {
     struct Row: Decodable { var number: Int; var title: String; var url: String; var createdAt: String }

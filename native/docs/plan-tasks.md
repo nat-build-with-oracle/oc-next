@@ -15,7 +15,7 @@ Everything goes through the notes themselves. A view changes a note; Oracle One 
 
 | | Part | Files |
 |---|---|---|
-| A | **The way of a note.** iPad ↔ Mac through `DoorNews`/`DoorDone` as `titles` go, also what was written without a line and after the app was ended. `Clerk` in Oracle One of the Mac: open issues with `gh` every five minutes, the reader is told of new notes once in a bundle, `undo` closes the issue, `approve` is told to the reader | `Door/*`, `Reach/FarReach.swift`, new `Reach/Clerk.swift`, `OracleKit/Mac/Boot.swift`, `scripts/far.sh`, new `scripts/notes.sh` |
+| A | **The way of a note.** iPad ↔ Mac through `DoorNews`/`DoorDone` as `titles` go, also what was written without a line and after the app was ended. `Clerk` in Oracle One of the Mac: open issues with `gh` every ten minutes, the reader is told of new notes once in a bundle, `undo` closes the issue, `approve` is told to the reader | `Door/*`, `Reach/FarReach.swift`, new `Reach/Clerk.swift`, `OracleKit/Mac/Boot.swift`, `scripts/far.sh`, new `scripts/notes.sh` |
 | B | **What an AI does with it.** `desk note add|list|read|issue|join|task|ask|propose|done`, the same as tools (MCP) | `OracleDesk/Tell.swift`, `Control.swift`, new `NoteWords.swift`, `scripts/desk.sh` |
 | C | **What one sees.** The level *Tasks* on the Mac and the iPad, the field with +, the lists, answering, giving it to an oracle, the reader in the settings | new `OracleDesk/Tasks.swift`, `Overview.swift`, `Desk.swift`, `Settings.swift`, `Steps.swift`, `ios/Desk/*`, `ios/project.yml` |
 | D | Putting it together, all checks, documents, a finger on the iPad | everything |

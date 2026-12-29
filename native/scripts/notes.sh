@@ -37,6 +37,8 @@ case "$1 $2 $3 $4" in
   "issue list --repo demo-co/river-oracle") echo "GraphQL: Could not resolve to a Repository with the name 'demo-co/river-oracle'. (repository)" >&2; exit 1;;
   "issue list "*) echo '[]';;
   "pr list "*) echo '[{"title":"Heat","body":"Closes #12, see other/thing#7"}]';;
+  "issue view 21 --repo") echo '{"state":"CLOSED"}';;
+  "issue view 22 --repo") echo '{"state":"OPEN"}';;
   "issue close 13 "*) echo "GraphQL: demo-kim does not have the correct permissions (closeIssue)" >&2; exit 1;;
 esac
 G
@@ -51,6 +53,9 @@ book '.reader = "demo-co/homekeeper-oracle"'; sleep 1.5; heard 6 > "$out/busy"; 
 book '.reader = "demo-co/solis-oracle"'; sleep 2; heard 1 > "$out/two"; note c; sleep 1; heard 1 > "$out/soon"; sleep 3.5; heard 1 > "$out/three"; heard 2 > "$out/else"; heard 3 >> "$out/else"; echo end >> "$out/else"
 end; mac; sleep 4; heard 1 > "$out/anew"; echo end >> "$out/anew"; sleep 7; heard 1 > "$out/again"
 note a '{answer: "The blue one"}'; sleep 3.5; heard 1 > "$out/answered"
+# ── closed on GitHub ──
+note shut '{state: "open", issue: "demo-co/solis-oracle#21"}'; note far '{state: "open", issue: "demo-co/solis-oracle#22"}'; note lost '{state: "open", issue: "demo-co/river-oracle#21"}'; sleep 3
+for i in shut far lost; do echo "$i $(of $i)"; done > "$out/shut"
 # ── what a note wishes ──
 book '.notes = {}'; note p '{state: "proposed", title: "Kettle", repo: "demo-co/solis-oracle", body: "It drips", wish: "approve"}'; gone p; of p > "$out/yes"; sleep 1.5; heard 1 > "$out/told"
 : > "$out/asked"; note linked '{state: "open", issue: "demo-co/solis-oracle#7"}'; sleep 1.2; grep -c 'issue\]\[list.*solis' "$out/asked" > "$out/atonce"
@@ -79,6 +84,7 @@ check "a yes goes to the reader, by the number of the note" told 'yes to note p:
 [ "$(grep -c 'note p' "$out/told")" = 1 ] && echo once > "$out/yesses"; check "once" yesses once
 check "and the note is being read" yes '^\["reading",null,null,null\]$'
 check "a new issue on a note has GitHub asked at once" atonce '^[1-9]'
+check "an issue that was closed on GitHub is done" shut '^shut \["done"' && check "one that is only not in the list stays" shut '^far \["open"' && check "also when the repository does not answer" shut '^lost \["open"'
 check "undo closes the issue that was opened for a note" closed '^\[issue\]\[close\]\[12\]\[--repo\]\[demo-co/solis-oracle\]\[--reason\]\[not planned\]$'
 check "and leaves a task" undone '^u \["open",null,null,null\]$'
 check "one it was only added to stays open" undone '^j \["open",null,null,null\]$' && check "also one that is older than the note" undone '^o \["open",null,null,null\]$'

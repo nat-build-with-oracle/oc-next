@@ -125,7 +125,7 @@ extension Desk {
       let n = openCount
       print("TASKS \(n.issues) issues \(n.tasks) tasks \(n.repos) repos, new \(justWritten.count), for me \(notesForMe), done \(doneToday.count), reader \(files.reader ?? "-"), sorts \(pad.sorts)" + pad.givings.values.map { " GIVING \($0.step)" }.joined())
       for n in justWritten { print("  NEW \(n.state) \(n.text)" + (n.answer.map { " ANSWER \($0)" } ?? "") + (n.wish.map { " WISH \($0)" } ?? "")) }
-      for j in jobs { print("  \(j.isIssue ? "ISSUE \(j.name!)" : "TASK") \(j.title)" + (j.origins.isEmpty ? "" : " FROM \(j.origins.count)") + (j.given.map { " GIVEN \(reach.board.body($0).map { "\(names[$0.id] ?? "?")@\(at($0)) \($0.worktree ?? "-") \(Mood($0))" } ?? "gone")" } ?? "") + (j.notes.compactMap(\.wish).first.map { " WISH \($0)" } ?? "") + (pad.gone[j.id] == nil ? "" : " GONE")) }
+      for j in jobs { print("  \(j.isIssue ? "ISSUE \(j.name!)" : "TASK") \(j.title)" + (j.origins.isEmpty ? "" : " FROM \(j.origins.count)") + (j.given.map { _ in " GIVEN \(holder(j).map { "\(names[$0.id] ?? "?")@\(at($0)) \($0.worktree ?? "-") \(Mood($0))" } ?? "gone")" } ?? "") + (j.notes.compactMap(\.wish).first.map { " WISH \($0)" } ?? "") + (pad.gone[j.id] == nil ? "" : " GONE")) }
     }
   }
   private func settled(_ id: String) async { for _ in 0..<600 where pad.givings[id]?.isBusy == true { try? await Task.sleep(for: .milliseconds(100)) } }

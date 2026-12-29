@@ -316,7 +316,7 @@ private struct JobRow: View {
   }
   /// whoever has it and what they do now, or the way to give it to somebody
   @ViewBuilder private var who: some View {
-    if let s = desk.reach.board.body(j.given) {
+    if let s = desk.holder(j) {
       let mood = Mood(s), name = desk.names[s.id] ?? s.soul
       Button { desk.look(s) } label: {
         HStack(spacing: 8) {

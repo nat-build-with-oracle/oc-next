@@ -86,6 +86,21 @@ for each computer and worktree, always in the same order, with a ring in the col
 and click one. Over a place one reads what it said last. Above the face stand *Pin*, *Look here*, *Tell all 4* (the megaphone, to this oracle in every place it is) and *Open chat* (`Moons.swift`). Somebody who is in one place has no moons:
 there is nothing to choose, and the card comes at once. With VoiceOver the places are actions of the session itself.
 
+## Tasks
+
+The fifth level (⌘5): what was written down, what became of it, and the open issues of the repositories that the oracles in the app live in, in one list without doubles.
+The number is open issues and tasks together.
+
+- **The field with +.** Return writes it down at once, and the cursor stays for the next one (⇧⌘N goes there). Without a connection it is kept and sent later.
+  *AI sorts it* off: it is a task, and no AI reads it.
+- **Just written.** One oracle, chosen here or in the settings, reads what waits. It makes an issue or a task of it, adds it to an issue that is there, or asks back with buttons.
+  In a repository others can see it only proposes, and the person says yes. Undo closes the issue again.
+- **Open.** A box is a task and is ticked, a circle is an issue and opens on GitHub. *Give it to…* makes a worktree of that oracle with the task as its first words; the row then shows who has it.
+  An issue that is closed on GitHub leaves the list by itself.
+
+A note is only data (`Notes.swift`). Oracle One of the Mac alone asks GitHub and speaks to the reader (`Clerk.swift`); a device can ask for nothing but what a note may wish.
+The reader is told that something waits, never what is in it. `scripts/tasks.sh`, `scripts/notes.sh` and `scripts/far.sh` prove it on made-up computers.
+
 ## The megaphone
 
 **Hold a computer, a team or a work** (or a right click): one message to everybody on it, for a work on whichever computer they are, in the place of the sidebar (`Horn.swift`). The same for one

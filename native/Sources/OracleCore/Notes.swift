@@ -35,7 +35,7 @@ public struct Note: Codable, Identifiable, Equatable, Sendable {
   public var question: String?, choices: [String]?, answer: String?
   /// an issue in a repository that others can see: where, and its text. Its title is `title`
   public var repo: String?, body: String?
-  /// the chat it was given to
+  /// whom it was given to: the place (`Body.spot`), which outlives a /clear; or a chat
   public var given: String?
   public var wish: Wish?
   public init(_ text: String, by: String = "", reads: Bool = true) {

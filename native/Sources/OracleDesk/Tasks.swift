@@ -17,8 +17,8 @@ struct Job: Identifiable, Equatable {
   var at: Double { issue?.at ?? note?.at ?? 0 }
   /// The words it began with. (A note that only remembers whom an issue was given to has none of its own)
   var origins: [Note] { notes.filter { !isIssue || $0.reads || !$0.by.isEmpty } }
-  /// the chat it was given to
-  var given: ChatID? { notes.lazy.compactMap(\.given).first }
+  /// whom it was given to (Desk.holder finds them)
+  var given: String? { notes.lazy.compactMap(\.given).first }
   /// Only a page of GitHub is opened: the address came from elsewhere
   var url: URL? {
     guard let name else { return nil }
@@ -140,8 +140,11 @@ extension Desk {
     pad.givings[j.id] = g
     g.start()
   }
+  /// who has it, also when a new chat has begun there meanwhile
+  func holder(_ j: Job) -> Session? { j.given.flatMap { g in reach.board.body(g) ?? reach.board.souls.lazy.flatMap(\.bodies).first { $0.spot == g && !$0.pane.isEmpty } } }
   /// It is written down where every device sees it. An issue nobody wrote a note for gets one, which says no more than that
   func gave(_ j: Job, to chat: ChatID) {
+    let chat = reach.board.body(chat)?.spot ?? chat
     if let n = j.notes.first(where: { files.notes[$0.id] != nil }) { files.note(n.id) { $0.given = chat }; return }
     guard let name = j.name else { return }
     var n = Note(j.title, reads: false)
