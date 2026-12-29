@@ -19,7 +19,7 @@ struct Overview<Top: View>: View {
   @ViewBuilder let top: () -> Top
   @State private var over = false
   var body: some View {
-    let all = desk.rows(under: over), busy = desk.busy, recent = desk.recent(besides: busy), pins = desk.pins
+    let all = desk.rows(under: over), busy = desk.busy, recent = desk.recent(besides: busy), pins = desk.pinsAside ? [] : desk.pins
     GeometryReader { g in
       // whoever is looked at stands beside the page, not on it
       let aside = desk.aside(g.size.width), width = g.size.width - aside, narrow = width < 600
@@ -35,11 +35,11 @@ struct Overview<Top: View>: View {
               if !all.isEmpty { foot(narrow) }
             }.frame(maxWidth: 1100).frame(maxWidth: .infinity).thinScrollers()
           }
-          .contentMargins(.bottom, aside > 0 ? 0 : desk.corner.covers, for: .scrollContent)
+          .contentMargins(.bottom, desk.covers(aside), for: .scrollContent)
           .onChange(of: desk.reach.board.looked) { desk.reread() }.onChange(of: desk.reach.board.souls) { desk.seesWhoStops() }
           .onChange(of: desk.fresh) { if let f = desk.fresh { withAnimation(Motion.isLess ? nil : .easeOut(duration: 0.3)) { to.scrollTo(f, anchor: .center) } } }
         }
-      }.padding(desk.corner.side == .left ? .leading : .trailing, aside).moves(.spring(duration: 0.34, bounce: 0.06), "\(aside) \(desk.corner.side)")
+      }.padding(desk.front == .left ? .leading : .trailing, aside).moves(.spring(duration: 0.34, bounce: 0.06), "\(aside) \(desk.front)")
         .environment(\.isNarrow, narrow).environment(\.isRoomy, width >= 900)
     }
   }
@@ -353,7 +353,7 @@ private struct Tile: View {
   let desk: Desk, s: Session, name: String
   var at: String? = nil
   var body: some View {
-    let mood = Mood(s), fresh = desk.fresh == s.id, looked = desk.corner.session?.id == s.id, about = s.about(desk.me)
+    let mood = Mood(s), fresh = desk.fresh == s.id, looked = desk.isLooked(s), about = s.about(desk.me)
     Hover("session:" + s.id) { over in
       Button { desk.look(s) } label: {
         HStack(spacing: 11) {

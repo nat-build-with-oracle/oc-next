@@ -99,7 +99,7 @@ enum Level: String, CaseIterable {
 /// what the window shows. Everything about the computers comes out of the core's board; here is only what is unfolded, and the session being opened
 @MainActor @Observable final class Desk {
   @ObservationIgnored let reach: any Reaching
-  @ObservationIgnored private let remembers: Bool
+  @ObservationIgnored let remembers: Bool
   @ObservationIgnored private let steady = Steady()
   @ObservationIgnored private var asked = true
   /// The teams of every computer stand there at first, and who is in them when one opens a team. Another level unfolds or folds all of it
@@ -120,7 +120,10 @@ enum Level: String, CaseIterable {
     self.reach = reach
     self.remembers = remembers
     level = (remembers ? UserDefaults.standard.string(forKey: "level") : nil).flatMap(Level.init) ?? .teams
-    corner = Watch(remembers: remembers)
+    let last = (remembers ? UserDefaults.standard.string(forKey: "side") : nil).flatMap(Watch.Side.init) ?? .right
+    (side, corner) = (last, Watch(last))
+    pinsAside = remembers && UserDefaults.standard.bool(forKey: "pinsAside")
+    waiting = remembers ? Self.savedFaces() : []
     showsWork = !remembers || UserDefaults.standard.object(forKey: "work") as? Bool ?? true
     turned = remembers ? Set(UserDefaults.standard.stringArray(forKey: "turned") ?? []) : []
   }
@@ -238,9 +241,10 @@ enum Level: String, CaseIterable {
   }
   /// How much colour is left to one that stopped then: 0.85 at once, half of it after half an hour, 0 (grey) from an hour on
   static func colour(_ ms: Double, at now: Date) -> Double { 0.85 * (1 - min(1, max(0, (now.timeIntervalSince1970 - ms / 1000) / 3600))) }
-  /// one of this oracle's places stands in the corner
-  func isLooked(_ b: Busy) -> Bool { corner.session.map { reach.board.soul(of: $0.chat)?.id == b.id || $0.id == b.first.id } ?? false }
-  func look(_ b: Busy) { if horn == nil, isLooked(b), corner.stand == .open { corner.stand = .small } else { readAll(b.first) } }
+  /// one of this oracle's places is open
+  func isLooked(_ b: Busy) -> Bool { corner.isBeside && corner.session.map { reach.board.soul(of: $0.chat)?.id == b.id || $0.id == b.first.id } ?? false }
+  func isLooked(_ s: Session) -> Bool { corner.isBeside && corner.session?.id == s.id }
+  func look(_ b: Busy) { if horn == nil, isLooked(b) { fold(corner) } else { readAll(b.first) } }
   /// The same pins as in Oracle One, on this Mac and on every device that asks it
   private var files: Files { Boot.shared.store.files }
   var pins: [Placed] {
@@ -248,12 +252,23 @@ enum Level: String, CaseIterable {
     return machines.flatMap { m in m.sessions.compactMap { s in order[s.spot] == nil ? nil : Placed(session: s, machine: m) } }.sorted { (order[$0.session.spot]!, $0.session.pane) < (order[$1.session.spot]!, $1.session.pane) }
   }
   // ── one oracle in many places, and the one that is looked at ──
-  /// whoever stands in the right corner
-  let corner: Watch
+  /// whoever is open, or was last
+  var corner: Watch
+  /// the others that have a face at a side (Sides.swift), and those that are remembered and were not seen yet
+  var kept: [Watch] = []
+  @ObservationIgnored var waiting: [Kept]
+  /// at which side somebody new opens, and the megaphone
+  var side: Watch.Side { didSet { if remembers { UserDefaults.standard.set(side.rawValue, forKey: "side") } } }
+  /// the side of whatever is open now
+  var front: Watch.Side { horn == nil ? corner.side : side }
+  /// the pinned ones stand at the sides instead of in the bar
+  var pinsAside: Bool { didSet { if remembers { UserDefaults.standard.set(pinsAside, forKey: "pinsAside") }; setPins() } }
   /// one message to many is being written: it stands where the sidebar is
   var horn: Horn?
   func call(_ m: Machine, _ c: Crew? = nil) { horn = Horn(m, c); horn?.focus.take() }
   func call(_ w: Work) { horn = Horn(w); horn?.focus.take() }
+  /// one message to this oracle in every place it is
+  func callAll(_ s: Session) { horn = Horn(soul(s), in: spots(of: s).map(\.session)); horn?.focus.take() }
   /// what Claude Code can be told to do in each account, and when that was asked
   var skills: [Account: [Skill]] = [:]
   @ObservationIgnored var learned: [Account: Date] = [:]
@@ -281,10 +296,10 @@ enum Level: String, CaseIterable {
         a.at != b.at ? a.at.localizedStandardCompare(b.at) == .orderedAscending : a.isJob != b.isJob ? !a.isJob : a.isJob && a.what != b.what ? a.what.localizedStandardCompare(b.what) == .orderedAscending : a.session.pane.localizedStandardCompare(b.session.pane) == .orderedAscending
       }
   }
-  /// a click on somebody: they come to the corner. Once more on the same one: small again
-  func look(_ s: Session) { if horn == nil, corner.session?.id == s.id, corner.stand == .open { corner.stand = .small } else { readAll(s) } }
+  /// a click on somebody: they come into the sidebar. Once more on the same one: a face at the side
+  func look(_ s: Session) { if horn == nil, isLooked(s) { fold(corner) } else { readAll(s) } }
   /// into the sidebar, in the place of whatever stands there: this one place
-  func read(_ s: Session) { horn = nil; corner.look(s); corner.turn(all: false) }
+  func read(_ s: Session) { horn = nil; bring(s); corner.look(s); corner.turn(all: false) }
   /// the same, but somebody who is in several places comes up with all of them at once. Words written there go to this one
   private func readAll(_ s: Session) { read(s); if spots(of: s).count > 1 { corner.turn(all: true) } }
   /// only somebody who is in several places has them round the face: with one there is nothing to choose, and that one is read at once

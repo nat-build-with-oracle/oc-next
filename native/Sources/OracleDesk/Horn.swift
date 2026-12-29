@@ -2,11 +2,11 @@ import OracleCore
 import OracleKit
 import SwiftUI
 
-/// The megaphone: one message to everybody on a computer, in a team, or on a work. One that is held opens it, in the place of the sidebar
+/// The megaphone: one message to everybody on a computer, in a team, or on a work, or to one oracle in every place it is. One that is held opens it, in the place of the sidebar
 @MainActor @Observable final class Horn {
   enum Way: Equatable { case going, there, failed(String) }
-  /// machine: "" for a work, which may run on several
-  let machine: String, crew: String?, work: String?
+  /// machine: "" for a work and for an oracle, which may be on several. soul: that oracle
+  let machine: String, crew: String?, work: String?, soul: String?
   /// who gets it
   var picked: Set<String> { didSet { isAsked = false } }
   var draft = "" { didSet { if draft != oldValue { isAsked = false; slash.index = 0 } } }
@@ -17,11 +17,13 @@ import SwiftUI
   private(set) var ways: [String: Way] = [:]
   let focus = ComposerFocus(), slash = Slash()
   init(_ m: Machine, _ c: Crew?) {
-    (machine, crew, work) = (m.id, c?.id, nil)
+    (machine, crew, work, soul) = (m.id, c?.id, nil, nil)
     // whoever asks something takes no words now
     picked = Set((c?.sessions ?? m.sessions).filter { Mood($0) != .needs }.map(\.id))
   }
-  init(_ w: Work) { (machine, crew, work) = ("", nil, w.id); picked = Set(w.sessions.filter { Mood($0) != .needs }.map(\.id)) }
+  init(_ w: Work) { (machine, crew, work, soul) = ("", nil, w.id, nil); picked = Set(w.sessions.filter { Mood($0) != .needs }.map(\.id)) }
+  /// one oracle, in every place it is
+  init(_ soul: String, in all: [Session]) { (machine, crew, work, self.soul) = ("", nil, nil, soul); picked = Set(all.filter { Mood($0) != .needs }.map(\.id)) }
   var isGoing: Bool { ways.values.contains(.going) }
   static func isCommand(_ s: String) -> Bool { s.hasPrefix("/") && s.dropFirst().first?.isLetter == true }
 
@@ -30,7 +32,9 @@ import SwiftUI
     guard !text.isEmpty, !to.isEmpty, !isGoing else { return }
     if Self.isCommand(text), !isAsked { isAsked = true; return }
     // (a command has to arrive bare to be one. Words say that they went to many: an oracle need not answer as if it were the only one)
-    let words = Self.isCommand(text) ? text : "[⌘J from Oracle Desk → \(desk.called(self))] \(text)", reach = desk.reach
+    let words = Self.isCommand(text) ? text : "[⌘J from Oracle Desk → \(soul == nil ? "" : "all ")\(desk.called(self))] \(text)", reach = desk.reach
+    // (what goes to many is no talk with any of them; this is one with one)
+    if soul != nil { for s in to { Boot.shared.store.files.wrote(to: s) } }
     (said, draft) = (text, "")
     ways = Dictionary(uniqueKeysWithValues: to.map { ($0.id, .going) })
     // four at a time in each account: ssh lets only so many share one connection
@@ -50,9 +54,9 @@ import SwiftUI
 extension Desk {
   func machine(of h: Horn) -> Machine? { machines.first { $0.id == h.machine } }
   func work(of h: Horn) -> Work? { h.work.flatMap { id in works.first { $0.id == id } } }
-  func sessions(of h: Horn) -> [Session] { if h.work != nil { return work(of: h)?.sessions ?? [] }; return machine(of: h).map { m in h.crew.flatMap { c in m.crews.first { $0.id == c }?.sessions } ?? m.sessions } ?? [] }
+  func sessions(of h: Horn) -> [Session] { if let k = h.soul { return (reach.board.souls.first { $0.id == k }?.bodies.first).map { spots(of: $0).map(\.session) } ?? [] }; if h.work != nil { return work(of: h)?.sessions ?? [] }; return machine(of: h).map { m in h.crew.flatMap { c in m.crews.first { $0.id == c }?.sessions } ?? m.sessions } ?? [] }
   /// "black", "library on attic"
-  func called(_ h: Horn) -> String { if h.work != nil { return work(of: h)?.name ?? "" }; return h.crew.flatMap { c in machine(of: h)?.crews.first { $0.id == c }?.session }.map { "\($0) on \(h.machine)" } ?? h.machine }
+  func called(_ h: Horn) -> String { if let k = h.soul { return reach.board.souls.first { $0.id == k }?.name ?? "" }; if h.work != nil { return work(of: h)?.name ?? "" }; return h.crew.flatMap { c in machine(of: h)?.crews.first { $0.id == c }?.session }.map { "\($0) on \(h.machine)" } ?? h.machine }
 
   // ── skills ──
   func isSkill(_ accounts: [Account], _ name: String) -> Bool { accounts.contains { skills[$0]?.contains { $0.name == name } ?? false } }
@@ -126,15 +130,18 @@ struct HornCard: View {
     let all = desk.sessions(of: h), to = all.filter { h.picked.contains($0.id) }, m = desk.machine(of: h), there = h.ways.values.count { $0 == .there }, lost = h.ways.values.count { if case .failed = $0 { true } else { false } }
     VStack(spacing: 0) {
       HStack(alignment: .top, spacing: 14) {
-        Image(systemName: "megaphone.fill").font(.system(size: 22, weight: .medium)).foregroundStyle(T.onText).frame(width: 54, height: 54).background(T.text, in: .circle)
+        if h.soul != nil, let s = all.first {
+          FaceView(desk.face(s), size: 54).overlay(alignment: .bottomTrailing) { Image(systemName: "megaphone.fill").font(.system(size: 10, weight: .semibold)).foregroundStyle(T.onText).frame(width: 24, height: 24).background(T.text, in: .circle).overlay(Circle().strokeBorder(T.float, lineWidth: 2)).offset(x: 5, y: 3) }
+        } else { Image(systemName: "megaphone.fill").font(.system(size: 22, weight: .medium)).foregroundStyle(T.onText).frame(width: 54, height: 54).background(T.text, in: .circle) }
         VStack(alignment: .leading, spacing: 1) {
-          Txt(L("ถึงทุกคน", "To everybody"), .small, T.text2)
-          HStack(spacing: 7) { Txt(h.work == nil ? h.machine : desk.called(h), .title, T.text).lineLimit(1).minimumScaleFactor(0.7); if let m { Image(systemName: m.symbol).font(.system(size: 14)).foregroundStyle(T.text2) } }
+          Txt(h.soul == nil ? L("ถึงทุกคน", "To everybody") : L("ถึงทุกที่ของ", "To every place of"), .small, T.text2)
+          HStack(spacing: 7) { Txt(h.machine.isEmpty ? desk.called(h) : h.machine, .title, T.text).lineLimit(1).minimumScaleFactor(0.7); if let m { Image(systemName: m.symbol).font(.system(size: 14)).foregroundStyle(T.text2) } }
+          if h.soul != nil { var seen: Set<String> = []; Txt(all.map(desk.at).filter { seen.insert($0).inserted }.joined(separator: ", "), .small, T.text2).lineLimit(1) }
           if let w = desk.work(of: h) { Txt(w.hosts.joined(separator: ", "), .small, T.text2).lineLimit(1) }
           if let c = h.crew.flatMap({ id in m?.crews.first { $0.id == id } }) { Txt(L("ทีม \(c.session)", "team \(c.session)"), .small, T.text2) }
         }
         Spacer(minLength: 0)
-        if isBar { let left = desk.corner.side == .left; round(left ? "sidebar.right" : "sidebar.left", left ? L("ย้ายไปด้านขวา", "Move it to the right") : L("ย้ายไปด้านซ้าย", "Move it to the left")) { desk.corner.side = left ? .right : .left } }
+        if isBar { let left = desk.side == .left; round(left ? "sidebar.right" : "sidebar.left", left ? L("ย้ายไปด้านขวา", "Move it to the right") : L("ย้ายไปด้านซ้าย", "Move it to the left")) { desk.side = left ? .right : .left } }
         round("xmark", L("ปิด", "Close")) { desk.horn = nil }
       }.padding(.leading, 18).padding(.trailing, 14).padding(.top, 16).padding(.bottom, 12)
       HStack(spacing: 7) {
@@ -157,7 +164,7 @@ struct HornCard: View {
       }.padding(.horizontal, 12).padding(.vertical, 11)
     }
     .background(T.float).clipShape(.rect(cornerRadius: 34, style: .continuous)).overlay(RoundedRectangle(cornerRadius: 34, style: .continuous).strokeBorder(T.ink(0.16), lineWidth: 1)).shadow(color: .black.opacity(isBar ? 0.18 : 0.45), radius: isBar ? 14 : 36, y: isBar ? 4 : 16)
-    .drawnAway(desk.corner) { desk.horn = nil }
+    .drawnAway(desk.side) { desk.horn = nil }
     .background { Button("") { desk.horn = nil }.keyboardShortcut(.cancelAction).opacity(0).accessibilityHidden(true) }
     .accessibilityElement(children: .contain).accessibilityLabel(L("โทรโข่งถึง \(desk.called(h))", "Megaphone to \(desk.called(h))"))
   }
@@ -175,10 +182,11 @@ struct HornCard: View {
     return Button { if on { h.picked.remove(s.id) } else if mood != .needs { h.picked.insert(s.id) } } label: {
       HStack(spacing: 11) {
         Image(systemName: on ? "checkmark.circle.fill" : "circle").font(.system(size: 19)).foregroundStyle(on ? T.accent : T.text3)
-        FaceView(desk.face(s), size: Lane.face - 4)
+        // (one oracle has one face: there its places are told apart by their computers and by what goes on there)
+        if h.soul == nil { FaceView(desk.face(s), size: Lane.face - 4) } else { Image(systemName: desk.symbol(of: s)).font(.system(size: 14)).foregroundStyle(T.text).frame(width: Lane.face - 4, height: Lane.face - 4).background(T.ink(0.08), in: .circle).overlay(Circle().strokeBorder(mood.ink, lineWidth: 2)) }
         VStack(alignment: .leading, spacing: 0) {
-          Txt(name, .row, T.text).lineLimit(1)
-          if case .failed(let why)? = h.ways[s.id] { Txt(why, .small, T.danger).lineLimit(2) } else { Txt([h.work == nil ? nil : "\(desk.at(s)) \(s.hsession)", mood == .needs || about.isEmpty ? mood.words : about].compactMap { $0 }.joined(separator: " · "), .small, mood == .needs ? T.needsText : mood == .works ? T.worksText : T.text2).lineLimit(1) }
+          Txt(h.soul == nil ? name : s.job(desk.me) ?? s.says(desk.me) ?? L("แชทหลัก", "main chat"), .row, T.text).lineLimit(1)
+          if case .failed(let why)? = h.ways[s.id] { Txt(why, .small, T.danger).lineLimit(2) } else { Txt([h.machine.isEmpty ? "\(desk.at(s)) \(s.hsession)" : nil, h.soul != nil || mood == .needs || about.isEmpty ? mood.words : about].compactMap { $0 }.joined(separator: " · "), .small, mood == .needs ? T.needsText : mood == .works ? T.worksText : T.text2).lineLimit(1) }
         }
         Spacer(minLength: 0)
         switch h.ways[s.id] {
@@ -188,7 +196,7 @@ struct HornCard: View {
         case nil: Circle().fill(mood.ink).frame(width: 8, height: 8)
         }
       }.padding(.horizontal, 18).frame(minHeight: Hand.tile - 6).opacity(on || h.ways[s.id] != nil ? 1 : 0.55).contentShape(Rectangle())
-    }.buttonStyle(.plain).hand().accessibilityLabel([name, mood.words, about].filter { !$0.isEmpty }.joined(separator: ", ")).accessibilityAddTraits(on ? .isSelected : [])
+    }.buttonStyle(.plain).hand().accessibilityLabel([name, h.machine.isEmpty ? desk.at(s) : "", mood.words, about].filter { !$0.isEmpty }.joined(separator: ", ")).accessibilityAddTraits(on ? .isSelected : [])
   }
   private func field(_ to: [Session]) -> some View {
     @Bindable var h = h

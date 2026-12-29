@@ -3,20 +3,35 @@ import OracleKit
 import SwiftUI
 
 /// Whoever is looked at now. They stand in a sidebar, and the page makes room for it: read there, and written back to. A window too small for both has them over the page
-@MainActor @Observable final class Watch {
-  /// the sidebar, a face in the corner, or half of one at the edge
+@MainActor @Observable final class Watch: Identifiable {
+  nonisolated let id = UUID()
+  /// the sidebar, a face at a side of the page, or half of one behind the edge
   enum Stand: String { case open, small, away }
   enum Side: String { case left, right }
   /// at which side of the window all of that is
-  var side: Side { didSet { if remembers { UserDefaults.standard.set(side.rawValue, forKey: "side") } } }
-  @ObservationIgnored private let remembers: Bool
-  init(remembers: Bool) { self.remembers = remembers; side = (remembers ? UserDefaults.standard.string(forKey: "side") : nil).flatMap(Side.init) ?? .right }
+  var side: Side
+  init(_ side: Side) { self.side = side }
+
+  // ── as a face (Sides.swift) ──
+  /// how far down its side, 0 at the top and 1 at the foot
+  var high: CGFloat = 1
+  /// it has a place at a side, and goes back there when it is no longer open
+  var isKept = false
+  /// how it stands there
+  var rest = Stand.small
+  /// Two that were left at the same height: the one that came first stands lower, also when it was open meanwhile
+  var came = 0
+  /// it is there because it is pinned
+  var isPin = false
+  /// since when the computer does not know it any more
+  @ObservationIgnored var gone: Date?
   /// a window as wide as this has room for a sidebar beside the page
   static let roomy: CGFloat = 740
   /// it stands open, and has its own place in a window with room for it
   var isBeside: Bool { session != nil && stand == .open }
   private(set) var session: Session? { didSet { if oldValue?.id != session?.id { version += 1 } } }
-  var stand = Stand.open { didSet { if stand == .open { news = 0; word = nil } } }
+  var stand = Stand.open { didSet { if stand == .open { news = 0; word = nil } else { if !isKept { Self.count += 1; came = Self.count }; (isKept, rest) = (true, stand) } } }
+  private static var count = 0
   private(set) var talk: [Message] = [] { didSet { version += 1 } }
 
   // ── all its places at once ──
@@ -125,24 +140,25 @@ import SwiftUI
   /// a conversation begun anew in the same pane is still the one that is looked at
   private static func seat(_ s: Session) -> String { "\(s.place) \(s.pane)" }
 
-  func look(_ s: Session) {
+  func look(_ s: Session, opens: Bool = true) {
     if session.map(Self.seat) != Self.seat(s) {
       let known = others[s.id]
-      if let old = session { (drafts[Self.seat(old)], keptBags[Self.seat(old)]) = (draft, bags) }
-      bags = keptBags.removeValue(forKey: Self.seat(s)) ?? []
+      if let old = session { (Self.drafts[Self.seat(old)], Self.keptBags[Self.seat(old)]) = (draft, bags) }
+      bags = Self.keptBags.removeValue(forKey: Self.seat(s)) ?? []
       // from one place of an oracle to another: both are there already
       if let old = session, old.soul == s.soul { if isRead { others[old.id] = Other(session: old, talk: talk, etag: mark.of == old.id ? mark.etag : nil, trouble: trouble) }; others[s.id] = nil } else { others = [:] }
-      (draft, problem, answering, ticked, terminal) = (drafts[Self.seat(s)] ?? "", nil, nil, [], nil)
+      (draft, problem, answering, ticked, terminal) = (Self.drafts[Self.seat(s)] ?? "", nil, nil, [], nil)
       (talk, asks, isRead, trouble, mark, shown) = ([], nil, false, nil, ("", nil), Self.some)
       if let known, !known.talk.isEmpty { (talk, isRead, mark) = (known.talk, true, (s.id, known.etag)) }
     }
     session = s
+    guard opens else { return }
     if stand != .open || talk.isEmpty { scroller.waitsAbove(false); scroller.jump(animated: false) }
     stand = .open
     // (the cursor goes there by itself only where that brings up no keyboard)
     focus.take()
   }
-  func close() { if let old = session { (drafts[Self.seat(old)], keptBags[Self.seat(old)]) = (draft, bags) }; (draft, problem, bags, isScreen) = ("", nil, [], false); focus.drop(); (session, talk, asks, isRead, trouble, news, word, mark) = (nil, [], nil, false, nil, 0, nil, ("", nil)); others = [:] }
+  func close() { if let old = session { (Self.drafts[Self.seat(old)], Self.keptBags[Self.seat(old)]) = (draft, bags) }; (draft, problem, bags, isScreen) = ("", nil, [], false); focus.drop(); (session, talk, asks, isRead, trouble, news, word, mark) = (nil, [], nil, false, nil, 0, nil, ("", nil)); others = [:] }
   /// what the board says of it by now. It stays as it was last seen when it is there no more
   func meets(_ all: [Session]) { if let s = session, let now = all.first(where: { $0.id == s.id }) ?? all.first(where: { Self.seat($0) == Self.seat(s) }), now != s { session = now } }
 
@@ -242,7 +258,7 @@ import SwiftUI
   }
   private(set) var bags: [Bag] = []
   /// those that wait in the fields of others, by where they are
-  @ObservationIgnored private var keptBags: [String: [Bag]] = [:]
+  private static var keptBags: [String: [Bag]] = [:]
   func attach(_ urls: [URL], _ reach: any Reaching) { for u in urls { attach(u.lastPathComponent, u, reach) { u } } }
   func attach(_ name: String, _ local: URL?, _ reach: any Reaching, _ fetch: @escaping @Sendable () async -> URL?) {
     guard session != nil else { return }
@@ -261,7 +277,7 @@ import SwiftUI
   let focus = ComposerFocus(), slash = Slash()
   /// what one is writing to them. Everybody has a draft of their own for as long as the app is open
   var draft = ""
-  @ObservationIgnored private var drafts: [String: String] = [:]
+  private static var drafts: [String: String] = [:]
   /// words that went out and do not stand in the transcript yet. known: messages of the same words that stood there before
   private struct Mine { let seat: String; var message: Message; let known: Set<String> }
   private var mine: [Mine] = [] { didSet { version += 1 } }
@@ -316,7 +332,7 @@ import SwiftUI
           draft = draft.isEmpty || text.isEmpty ? text + draft : text + "\n" + draft
           bags = with + bags
           problem = Say.problem((error as? PurrError)?.message ?? error.localizedDescription)
-        } else { (drafts[seat], keptBags[seat]) = (text, with + (keptBags[seat] ?? [])) }
+        } else { (Self.drafts[seat], Self.keptBags[seat]) = (text, with + (Self.keptBags[seat] ?? [])) }
       }
     }
   }
@@ -377,8 +393,6 @@ import SwiftUI
     s.split(separator: "\n", omittingEmptySubsequences: false).map { String($0.reversed().drop { " \u{a0}".contains($0) }.reversed()) }.filter { !($0.count > 8 && Set($0).isSubset(of: "─━═ ")) }
       .joined(separator: "\n").replacingOccurrences(of: #"\n{3,}"#, with: "\n\n", options: .regularExpression).trimmingCharacters(in: .newlines)
   }
-  /// how far a finger went towards the edge
-  func out(_ d: DragGesture.Value) -> CGFloat { side == .left ? -d.translation.width : d.translation.width }
   /// what it does at this moment: the last thing it began
   static func doing(_ all: [Message]) -> String {
     guard let last = all.last, last.author == .oracle, let step = last.steps.last(where: { $0.kind == .tool }) else { return L("กำลังทำ", "At work") }
@@ -389,8 +403,6 @@ import SwiftUI
     if Mood(s) == .works, let m = all.last, words(m).isEmpty, !m.steps.isEmpty { return Transcript.oneLine(doing(all), 150) }
     return (last(all) ?? all.last { $0.author != .oracle && $0.author != .note && !$0.text.isEmpty }?.text).map { Transcript.oneLine(Transcript.plain($0), 150) } ?? L("ยังไม่มีข้อความ", "Nothing was said yet")
   }
-  /// so much of the page's end lies under it: the page scrolls that much further, and nothing stays out of reach
-  var covers: CGFloat { session == nil ? 0 : stand == .open ? Hand.card.height : stand == .small ? Hand.bubble + 56 : 0 }
 }
 
 extension Hand {
@@ -401,13 +413,13 @@ extension Hand {
   #endif
 }
 
-/// the right corner: the one that is looked at, as a card, as a face, or half behind the edge
+/// the one that is looked at, as a card. (As a face it stands at a side: Sides.swift)
 struct Corner: View {
   let desk: Desk
   var body: some View {
     let w = desk.corner, isAll = w.isAll && w.stand == .open && w.session != nil
     GeometryReader { g in
-      let side = g.size.width < 600 ? 12 : Hand.corner, left = w.side == .left, from: UnitPoint = left ? .bottomLeading : .bottomTrailing, edge: Edge = left ? .leading : .trailing
+      let side = g.size.width < 600 ? 12 : Hand.corner, left = desk.front == .left, from: UnitPoint = left ? .bottomLeading : .bottomTrailing, edge: Edge = left ? .leading : .trailing
       ZStack(alignment: left ? .bottomLeading : .bottomTrailing) {
         Color.clear.allowsHitTesting(false)
         let isBar = desk.aside(g.size.width) > 0
@@ -416,25 +428,20 @@ struct Corner: View {
           switch w.stand {
           case .open where isBar: place(WatchCard(desk: desk, w: w, s: s, isBar: true, art: min(Hand.barArt, max(96, g.size.height * 0.23))), true, g.size, side).transition(.move(edge: edge).combined(with: .opacity))
           case .open: place(WatchCard(desk: desk, w: w, s: s, isBar: false, art: min(Hand.art, max(96, g.size.height * 0.24))), false, g.size, side).transition(.scale(scale: 0.12, anchor: from).combined(with: .opacity))
-          case .small: WatchFace(desk: desk, w: w, s: s).padding(side + 6).transition(.scale(scale: 0.4, anchor: from).combined(with: .opacity))
-          case .away: WatchEdge(desk: desk, w: w, s: s).padding(.bottom, side + 70).transition(.move(edge: edge))
+          case .small, .away: EmptyView()
           }
         }
       }.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: left ? .bottomLeading : .bottomTrailing)
     }
-    .moves(.spring(duration: 0.34, bounce: 0.12), "\(w.stand) \(w.session == nil) \(w.side) \(desk.horn == nil)")
-    // (opened again it is read at once, not when the slow round of the small face is over)
-    .task(id: "\(w.session?.pane ?? "") \(w.session?.place ?? "") \(w.stand == .open)") { if w.session != nil { await w.follow(desk.reach) { desk.isSeen } } }
+    .moves(.spring(duration: 0.34, bounce: 0.12), "\(w.stand == .open) \(w.session == nil) \(desk.front) \(desk.horn == nil)")
+    // (opened again it is read at once, not when the slow round of its face is over)
+    .task(id: "\(w.id) \(w.session?.pane ?? "") \(w.session?.place ?? "") \(w.stand == .open)") { if w.session != nil, w.stand == .open { await w.follow(desk.reach) { desk.isSeen } } }
     .task(id: isAll ? places().map(\.id).joined(separator: " ") + (w.session?.id ?? "") : "") { if isAll { await w.followOthers(desk.reach, places: places) { desk.isSeen } } }
-    // (an iPad is told only what has changed, and never that the Mac has looked around)
-    .onChange(of: desk.reach.board.looked) { meets() }.onChange(of: desk.reach.board.souls) { meets() }
   }
   private func places() -> [Session] { desk.corner.session.map { desk.spots(of: $0).map(\.session) } ?? [] }
-  /// what the one that is looked at does by now
-  private func meets() { if desk.corner.session != nil { desk.corner.meets(desk.machines.flatMap(\.sessions)) } }
   /// beside the page, as high as the window; or over it, where the window is too small for both
   @ViewBuilder private func place(_ card: some View, _ isBar: Bool, _ all: CGSize, _ side: CGFloat) -> some View {
-    let left = desk.corner.side == .left
+    let left = desk.front == .left
     if isBar { card.frame(width: Hand.bar).frame(maxHeight: .infinity).padding(.top, Self.top(left)).padding(.bottom, Hand.inset).padding(left ? .leading : .trailing, Hand.inset) } else {
       card.frame(width: min(Hand.card.width, all.width - 2 * side), height: min(Hand.card.height, all.height - 2 * side - 40)).padding(side)
     }
@@ -452,11 +459,12 @@ struct Corner: View {
 extension View {
   /// It goes with the finger that draws it to its edge of the window, from wherever on it. Let go past a third of the way, or with a push, it is gone; else it
   /// comes back
-  func drawnAway(_ w: Watch, _ gone: @escaping () -> Void) -> some View { modifier(DrawnAway(w: w, gone: gone)) }
+  func drawnAway(_ side: Watch.Side, _ gone: @escaping () -> Void) -> some View { modifier(DrawnAway(side: side, gone: gone)) }
 }
 private struct DrawnAway: ViewModifier {
-  let w: Watch, gone: () -> Void
+  let side: Watch.Side, gone: () -> Void
   @State private var drawn: CGFloat = 0
+  private func out(_ d: CGSize) -> CGFloat { side == .left ? -d.width : d.width }
   private func moves(_ far: CGFloat) { drawn = max(0, far) }
   /// push: how fast it went when it was let go, points a second
   private func ends(_ far: CGFloat, _ push: CGFloat) {
@@ -465,12 +473,12 @@ private struct DrawnAway: ViewModifier {
   }
   func body(content: Content) -> some View {
     #if os(iOS)
-    content.background { Finger(side: w.side, moves: moves, ends: ends) }.offset(x: w.side == .left ? -drawn : drawn)
+    content.background { Finger(side: side, moves: moves, ends: ends) }.offset(x: side == .left ? -drawn : drawn)
     #else
-    content.offset(x: w.side == .left ? -drawn : drawn)
+    content.offset(x: side == .left ? -drawn : drawn)
       .gesture(DragGesture(minimumDistance: 18, coordinateSpace: .global)
-        .onChanged { d in if drawn > 0 || abs(d.translation.width) > abs(d.translation.height) * 1.4 { moves(w.out(d)) } }
-        .onEnded { d in ends(drawn > 0 ? w.out(d) : 0, w.side == .left ? -d.velocity.width : d.velocity.width) })
+        .onChanged { d in if drawn > 0 || abs(d.translation.width) > abs(d.translation.height) * 1.4 { moves(out(d.translation)) } }
+        .onEnded { d in ends(drawn > 0 ? out(d.translation) : 0, out(d.velocity)) })
     #endif
   }
 }
@@ -545,9 +553,9 @@ private struct WatchCard: View {
           Spacer(minLength: 0)
           let on = desk.isPinned(s)
           round(on ? "pin.slash.fill" : "pin.fill", on ? L("เลิกปักหมุด", "Unpin") : L("ปักหมุดไว้ด้านบน", "Pin to the top")) { withAnimation(Motion.isLess ? nil : .easeOut(duration: 0.2)) { desk.pin(s, !on) } }
-          if isBar { let left = w.side == .left; round(left ? "sidebar.right" : "sidebar.left", left ? L("ย้ายไปด้านขวา", "Move it to the right") : L("ย้ายไปด้านซ้าย", "Move it to the left")) { w.side = left ? .right : .left } }
-          round("minus", L("ย่อ", "Make it small")) { w.stand = .small }
-          round("xmark", L("ปิด", "Close")) { w.close() }
+          if isBar { let left = w.side == .left; round(left ? "sidebar.right" : "sidebar.left", left ? L("ย้ายไปด้านขวา", "Move it to the right") : L("ย้ายไปด้านซ้าย", "Move it to the left")) { w.side = left ? .right : .left; desk.side = w.side } }
+          round("minus", L("ย่อไว้ที่ขอบ", "Make it small")) { desk.fold(w) }
+          round("xmark", L("ปิด", "Close")) { desk.shut(w) }
         }.padding(14)
       }.overlay(alignment: .bottomLeading) {
         VStack(alignment: .leading, spacing: 2) {
@@ -568,8 +576,8 @@ private struct WatchCard: View {
     .takesFiles(over: $dropping) { w.attach($0, desk.reach); w.focus.take() }
     .overlay { if dropping { RoundedRectangle(cornerRadius: 34, style: .continuous).fill(T.float.opacity(0.92)).overlay { VStack(spacing: 8) { Image(systemName: "photo.badge.plus").font(.system(size: 28, weight: .medium)); Txt(L("วางเพื่อส่งให้ \(name)", "Drop to send to \(name)"), .row, T.text) }.foregroundStyle(T.text) }.allowsHitTesting(false) } }
     .background(T.float).clipShape(.rect(cornerRadius: 34, style: .continuous)).overlay(RoundedRectangle(cornerRadius: 34, style: .continuous).strokeBorder(T.ink(0.16), lineWidth: 1)).shadow(color: .black.opacity(isBar ? 0.18 : 0.45), radius: isBar ? 14 : 36, y: isBar ? 4 : 16)
-    .drawnAway(w) { w.stand = .away }
-    .background { if desk.held == nil { Button("") { w.stand = .small }.keyboardShortcut(.cancelAction).opacity(0).accessibilityHidden(true); Button("") { w.isScreen.toggle() }.keyboardShortcut("i", modifiers: [.command, .shift]).opacity(0).accessibilityHidden(true) } }
+    .drawnAway(w.side) { desk.put(w, w.side, high: w.high, away: true) }
+    .background { if desk.held == nil { Button("") { desk.fold(w) }.keyboardShortcut(.cancelAction).opacity(0).accessibilityHidden(true); Button("") { w.isScreen.toggle() }.keyboardShortcut("i", modifiers: [.command, .shift]).opacity(0).accessibilityHidden(true) } }
     .accessibilityElement(children: .contain).accessibilityLabel(L("กำลังดู \(name)", "Looking at \(name)"))
   }
   /// its name, and the switch between what was said and its terminal
@@ -790,7 +798,7 @@ private struct WriteBack: View {
     // (with all its places on the page one has to see which of them hears it)
     let to = w.isAll ? desk.spots(of: s).first { $0.id == s.id } : nil
     let hint = w.asks == nil ? to.map { L("ถึง \($0.what) ที่ \($0.at)", "To \($0.what) at \($0.at)") } ?? L("ถึง \(name)", "Message \(name)") : w.asks?.options.contains { $0.text == true } == true ? L("ตอบด้วยคำของคุณเอง", "Answer in your own words") : L("แตะเลือกคำตอบด้านบน", "Choose an answer above")
-    var keys: ComposerKeys { var k = ComposerKeys { w.send(desk.reach) }; k.escape = { w.focus.drop(); w.stand = .small; return true }; Slash.into(&k, desk, [s.account], w.slash, $w.draft); return k }
+    var keys: ComposerKeys { var k = ComposerKeys { w.send(desk.reach) }; k.escape = { w.focus.drop(); desk.fold(w); return true }; Slash.into(&k, desk, [s.account], w.slash, $w.draft); return k }
     VStack(alignment: .leading, spacing: 8) {
       if let p = w.problem { HStack(alignment: .firstTextBaseline, spacing: 7) { Image(systemName: "exclamationmark.circle.fill").font(.system(size: 13)).foregroundStyle(T.danger); Txt(p, .small, T.danger).fixedSize(horizontal: false, vertical: true) }.padding(.horizontal, 6) }
       SlashList(desk: desk, accounts: [s.account], slash: w.slash, focus: w.focus, words: $w.draft)
@@ -818,45 +826,6 @@ private struct WriteBack: View {
     let words = L("แนบรูปหรือไฟล์", "Attach a picture or a file")
     return Button { Mac.pickFiles { w.attach($0, desk.reach); w.focus.take() } } label: { mark }.buttonStyle(.plain).hand().help(words).accessibilityLabel(words)
     #endif
-  }
-}
-
-/// only the face: a click opens it again, and what it says meanwhile stands beside it for a moment
-private struct WatchFace: View {
-  let desk: Desk, w: Watch, s: Session
-  var body: some View {
-    let mood = Mood(s), name = desk.names[s.id] ?? s.soul, size = Hand.bubble, left = w.side == .left
-    HStack(spacing: 10) {
-      if !left { said(name) }
-      Button { w.stand = .open } label: {
-        FaceView(desk.face(s), size: size).padding(10).background(T.float, in: .circle).overlay { if mood == .works { Comet(T.works, width: 3.5).padding(2) } else { Circle().strokeBorder(mood == .needs ? T.needs : T.ink(0.16), lineWidth: mood == .needs ? 3.5 : 1).padding(2) } }.contentShape(Circle())
-      }.buttonStyle(.plain).hand().shadow(color: .black.opacity(0.4), radius: 20, y: 8)
-        .overlay(alignment: .topTrailing) { if w.news > 0 { Text("\(w.news)").font(.system(size: 14, weight: .bold)).foregroundStyle(.white).padding(.horizontal, 7).frame(minWidth: 26, minHeight: 26).background(T.accent, in: .capsule).overlay(Capsule().strokeBorder(T.float, lineWidth: 2.5)) } }
-        .accessibilityLabel(L("\(name) ย่อไว้ กดเพื่อเปิด", "\(name), made small. Open")).help(L("กดเพื่อเปิด ลากไปที่ขอบเพื่อซ่อน", "Click to open, drag to the edge to put away"))
-      if left { said(name) }
-    }
-    .moves(.easeOut(duration: 0.22), w.word)
-    .gesture(DragGesture(minimumDistance: 14).onEnded { d in if w.out(d) > 24 { w.stand = .away } else if d.translation.height < -40 { w.stand = .open } })
-  }
-  /// what it said meanwhile
-  @ViewBuilder private func said(_ name: String) -> some View {
-    if let word = w.word {
-      Button { w.stand = .open } label: { VStack(alignment: .leading, spacing: 1) { Txt(word, .row, T.onText).lineLimit(1); Txt("\(name) · \(desk.at(s))", .small, T.onText.opacity(0.65)).lineLimit(1) }.padding(.horizontal, 18).padding(.vertical, 11).frame(maxWidth: 320, alignment: .leading).fixedSize(horizontal: false, vertical: true).background(T.text, in: .rect(cornerRadius: 24, style: .continuous)) }
-        .buttonStyle(.plain).hand().shadow(color: .black.opacity(0.3), radius: 16, y: 6).transition(.move(edge: w.side == .left ? .leading : .trailing).combined(with: .opacity)).task(id: word) { try? await Task.sleep(for: .seconds(7)); if !Task.isCancelled { w.hush() } }
-    }
-  }
-}
-
-/// half a face at the edge
-private struct WatchEdge: View {
-  let desk: Desk, w: Watch, s: Session
-  var body: some View {
-    let mood = Mood(s), size = Hand.bubble, name = desk.names[s.id] ?? s.soul
-    Button { w.stand = .open } label: {
-      FaceView(desk.face(s), size: size).padding(8).background(T.float, in: .circle).overlay { if mood == .works { Comet(T.works, width: 3).padding(2) } else { Circle().strokeBorder(mood == .needs ? T.needs : T.ink(0.16), lineWidth: mood == .needs ? 3 : 1).padding(2) } }
-        .overlay(alignment: w.side == .left ? .topTrailing : .topLeading) { if w.news > 0 { Circle().fill(T.accent).frame(width: 15, height: 15).overlay(Circle().strokeBorder(T.float, lineWidth: 2)).offset(x: w.side == .left ? -6 : 6, y: 8) } }.contentShape(Circle())
-    }.buttonStyle(.plain).hand().offset(x: (size + 16) * (w.side == .left ? -0.5 : 0.5)).accessibilityLabel(L("\(name) ซ่อนอยู่ที่ขอบ กดเพื่อเปิด", "\(name), put away at the edge. Open")).help(L("กดเพื่อเปิด", "Open"))
-      .gesture(DragGesture(minimumDistance: 14).onEnded { d in if w.out(d) < -20 { w.stand = .open } })
   }
 }
 

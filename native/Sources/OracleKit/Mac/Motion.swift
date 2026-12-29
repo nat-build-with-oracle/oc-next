@@ -92,6 +92,8 @@ public struct PulseDots: NSViewRepresentable {
 }
 
 public final class Moving: NSView {
+  /// (a picture and no button: a click is for what lies under it)
+  override public func hitTest(_ p: NSPoint) -> NSView? { nil }
   public typealias Make = (CGSize, CGColor) -> [(CALayer, CAAnimation)]
   private var color = NSColor.clear, key = "", make: Make?, drawn = ""
   override public var isFlipped: Bool { false }

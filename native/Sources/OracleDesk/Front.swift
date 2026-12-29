@@ -8,7 +8,7 @@ struct PinBar: View {
   @Environment(\.isNarrow) private var narrow
   var body: some View {
     HStack(spacing: 10) {
-      Image(systemName: "pin.fill").font(.system(size: 12, weight: .medium)).foregroundStyle(T.text2).accessibilityLabel(L("ปักหมุดไว้", "Pinned"))
+      PinSwitch(desk: desk).padding(.horizontal, -12)
       ScrollView(.horizontal) { HStack(spacing: 8) { ForEach(pins) { PinChip(desk: desk, p: $0) } }.thinScrollers() }.scrollIndicators(.hidden).scrollBounceBehavior(.basedOnSize, axes: .horizontal)
     }.padding(.leading, narrow ? 24 : 40).padding(.trailing, narrow ? 12 : 24).padding(.bottom, 12).overlay(alignment: .bottom) { Rectangle().fill(T.line).frame(height: 1) }
   }
@@ -94,8 +94,8 @@ private struct NamedMoon: View {
   let desk: Desk, p: Spot, name: String
   @State private var over = false
   var body: some View {
-    let mood = Mood(p.session), on = desk.corner.session?.id == p.id, size = Hand.small
-    Button { if on, desk.corner.stand == .open { desk.corner.stand = .small } else { desk.read(p.session) } } label: {
+    let mood = Mood(p.session), on = desk.isLooked(p.session), size = Hand.small
+    Button { if on { desk.fold(desk.corner) } else { desk.read(p.session) } } label: {
       HStack(spacing: 6) {
         ZStack { if on { Circle().fill(mood.ink).padding(4) }; if mood == .works { SpinArc(mood.ink, width: 2, part: 0.65, seconds: 1.6) } else { Circle().strokeBorder(mood.ink, lineWidth: 2) } }.frame(width: size, height: size)
         Txt(name, .small.weight(on ? .bold : .medium), over || on ? T.text : mood == .needs ? T.needsText : T.worksText).lineLimit(1)

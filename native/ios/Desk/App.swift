@@ -32,6 +32,7 @@ struct Root: View {
         // (a keyboard makes the sidebar shorter, not the page)
         .ignoresSafeArea(.keyboard)
       if let o = desk.opener { NewSession(desk: desk, o: o).transition(.opacity) }
+      Sides(desk: desk).opacity(desk.opener == nil ? 1 : 0).allowsHitTesting(desk.opener == nil).ignoresSafeArea(.keyboard)
       Corner(desk: desk).opacity(desk.opener == nil ? 1 : 0).allowsHitTesting(desk.opener == nil)
       if let h = desk.held { Moons(desk: desk, held: h).transition(.opacity) }
       ToldBar(desk: desk)
@@ -44,7 +45,7 @@ struct Root: View {
     .onAppear { Self.shown = desk; Boot.shared.ownStep = { [desk] n, v in if n == "settings" { settings = true; return true }; return await desk.step(n, v) } }
   }
   private var bar: some View {
-    HStack { Spacer(minLength: 0); Button { settings = true } label: { Image(systemName: "gearshape").font(.system(size: 17, weight: .medium)).foregroundStyle(T.text2).touchable() }.buttonStyle(.plain).mark(.settings).accessibilityLabel(L("ตั้งค่า", "Settings")) }
+    HStack(spacing: 4) { Spacer(minLength: 0); if desk.pinsAside, !desk.pins.isEmpty { PinSwitch(desk: desk) }; Button { settings = true } label: { Image(systemName: "gearshape").font(.system(size: 17, weight: .medium)).foregroundStyle(T.text2).touchable() }.buttonStyle(.plain).mark(.settings).accessibilityLabel(L("ตั้งค่า", "Settings")) }
       .padding(.horizontal, 18).frame(height: 52)
   }
 }

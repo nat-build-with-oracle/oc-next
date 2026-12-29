@@ -18,7 +18,7 @@ struct Held: Equatable {
 
 /// a round place in the ring: another place of the oracle, or something to do
 private struct Moon: Identifiable {
-  enum What { case spot(Spot), look, open, pin(Bool) }
+  enum What { case spot(Spot), look, open, tell(Int), pin(Bool) }
   let id: String, what: What, at: CGPoint, size: CGFloat
   /// where its name stands, and how long that may be (nothing: only the line over the ring tells it)
   var side = Edge.bottom, wide: CGFloat = 0
@@ -78,9 +78,11 @@ struct Moons: View {
       }
     }
     let small: CGFloat = Hand.moon - 6
-    if OneApp.shared.canOpen { all.append(Moon(id: "open", what: .open, at: at(-42), size: small)) }
-    all.append(Moon(id: "look", what: .look, at: at(-90), size: small))
-    all.append(Moon(id: "pin", what: .pin(!desk.isPinned(held.session)), at: at(-138), size: small))
+    // (the first of them, at the left, is the one that is there longest; all four keep their places)
+    if OneApp.shared.canOpen { all.append(Moon(id: "open", what: .open, at: at(-30), size: small)) }
+    if n > 1 { all.append(Moon(id: "tell", what: .tell(n), at: at(-70), size: small)) }
+    all.append(Moon(id: "look", what: .look, at: at(-110), size: small))
+    all.append(Moon(id: "pin", what: .pin(!desk.isPinned(held.session)), at: at(-150), size: small))
     return all
   }
   private func far(_ m: Moon, _ f: CGPoint) -> CGFloat { hypot(m.at.x - f.x, m.at.y - f.y) }
@@ -92,6 +94,7 @@ struct Moons: View {
     case .spot(let p): desk.read(p.session)
     case .look: desk.read(s)
     case .open: OneApp.shared.open(s.chat)
+    case .tell: desk.callAll(s)
     case .pin(let on): withAnimation(Motion.isLess ? nil : .easeOut(duration: 0.2)) { desk.pin(s, on) }
     }
   }
@@ -114,6 +117,7 @@ struct Moons: View {
         .contentShape(Circle()).accessibilityElement(children: .ignore).accessibilityLabel("\(p.words), \(p.about)")
     case .look: skill("eye", L("ดูที่นี่", "Look here"), m, on)
     case .open: skill("arrow.up.right", L("เปิดแชท", "Open chat"), m, on)
+    case .tell(let n): skill("megaphone.fill", L("บอกทั้ง \(n) ที่", "Tell all \(n)"), m, on)
     case .pin(let to): skill(to ? "pin.fill" : "pin.slash.fill", to ? L("ปักหมุด", "Pin") : L("เลิกปัก", "Unpin"), m, on)
     }
   }
@@ -178,6 +182,7 @@ private struct Holds: ViewModifier {
       // (without a finger: the same things by name)
       .accessibilityActions {
         ForEach(spots.count > 1 ? spots : []) { p in Button(p.words) { desk.look(p.session) } }
+        if spots.count > 1 { Button(L("ส่งข้อความถึงทุกที่ของมัน", "Message all its places")) { desk.callAll(s) } }
         Button(desk.isPinned(s) ? L("เลิกปักหมุด", "Unpin") : L("ปักหมุดไว้ด้านบน", "Pin to the top")) { desk.pin(s, !desk.isPinned(s)) }
         if OneApp.shared.canOpen { Button(L("เปิดแชทใน Oracle One", "Open its chat in Oracle One")) { OneApp.shared.open(s.chat) } }
       }
