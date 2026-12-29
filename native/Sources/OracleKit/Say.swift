@@ -30,6 +30,8 @@ import OracleCore
   }
   /// for a list: 14:05 today, "เมื่อวาน", the weekday this week, else 21 ธ.ค.
   public static func time(_ d: Date?) -> String {
+    // a chat in which nothing was said yet has no time
+    if let d, d.timeIntervalSince1970 <= 0 { return "" }
     guard let d else { return "" }
     let cal = Calendar.current
     // shortly after midnight the evening before is still told by its hour

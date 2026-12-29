@@ -20,7 +20,7 @@ struct PlaceSettings: View {
           if !a.account.isHere { Button(L("เอาออก", "Remove")) { remove(a.account.target) }.buttonStyle(Pill(height: 28)) }
         }.padding(.horizontal, 14).padding(.vertical, 8).frame(minHeight: 48)
       }
-      adder(L("เพิ่มเครื่อง: user@เครื่อง หรือ https://เครื่อง:4748 ของ purrbot", "Add: user@computer, or a purrbot's https://computer:4748"))
+      adder(L("เพิ่มเครื่อง: user@เครื่อง (หรือ :พอร์ต) หรือ https://เครื่อง:4748 ของ purrbot", "Add: user@computer (or with :port), or a purrbot's https://computer:4748"))
       if !places.purrbots.isEmpty {
         VStack(alignment: .leading, spacing: 4) {
           DetailsLabel(L("purrbot (ปลุกและให้หลับได้)", "purrbots (they wake oracles, and let them sleep)"))
