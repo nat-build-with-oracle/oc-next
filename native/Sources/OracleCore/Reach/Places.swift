@@ -5,7 +5,7 @@ import Foundation
 
 /// an account on a computer that has oracles: this one, or one that ssh reaches
 public struct Account: Codable, Hashable, Sendable, Identifiable {
-  /// what ssh is given, "nat@white.example.ts.net", with its port when it is not the usual one ("oracle@white.example.ts.net:2230": a box on that computer);
+  /// what ssh is given, "kim@attic.example", with its port when it is not the usual one ("oracle@attic.example:2230": a box on that computer);
   /// "" is this account on this computer
   public var target: String
   public var id: String { target }
@@ -49,7 +49,7 @@ public struct Body: Codable, Identifiable, Equatable, Sendable {
   /// the same conversation is open in another pane as well: two writers of one transcript
   public var isTwin = false
   public var chat: ChatID { "s:" + id }
-  /// "nat@white/laris-co"
+  /// "kim@attic/river"
   public var place: String { "\(user)@\(host)/\(hsession)" }
   public var computer: String { "\(user)@\(host)" }
   public var soul: String { Soul.key(cwd) }

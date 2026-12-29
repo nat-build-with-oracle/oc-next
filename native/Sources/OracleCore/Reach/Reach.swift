@@ -3,7 +3,7 @@ import Observation
 
 /// what a person set: which accounts and purrbots there are. ~/.config/oc-next/places.json, on this computer only
 public struct Places: Codable, Equatable, Sendable {
-  /// "nat@white.example.ts.net": accounts beside this one and the saved computers of herdr
+  /// "kim@attic.example": accounts beside this one and the saved computers of herdr
   public var accounts: [String] = []
   /// "https://white.example.ts.net:4748": where a purrbot answers. It wakes sleeping bodies and brings the requests of turns without a pane
   public var purrbots: [String] = []
