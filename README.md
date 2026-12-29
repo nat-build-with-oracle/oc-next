@@ -26,10 +26,15 @@ Oracle One, one click further. How it works: [native/docs/design-desk.md](native
 
 ![Oracle Desk on an iPad: 9 sessions on 4 computers, who works at this moment in rings that turn, those who stopped paler by the minute, and beside them what was said to one oracle at all its places](docs/pictures/desk.jpg)
 
+It keeps the work, too: ideas, tasks and the open GitHub issues of the repositories your oracles live in, as a list or as a board. The columns come from what is true on GitHub, and an AI
+takes a card with `desk card take`.
+
+![The board in Oracle Desk: five columns from "waits for you" to "done in 7 days", and above them a row of oracles with what each has](docs/pictures/board.jpg)
+
 ## Try it
 
 Oracle One and Oracle Desk are there to [download](https://github.com/nat-build-with-oracle/oc-next/releases) for a Mac with Apple silicon and macOS 26 or later. They read
-[herdr](https://herdr.dev) on your Mac, and on others over ssh, and need nothing else.
+[herdr](https://herdr.dev) on your Mac, and on others over ssh. The tasks and the board also need the GitHub command `gh`, signed in.
 
 To build all five you need Xcode 27, too.
 
