@@ -3,7 +3,7 @@ name: oracle-box-${BOX_NAME:?use box.sh}
 services:
   box:
     build: .
-    image: oracle-box:local
+    image: ${BOX_IMAGE:-oracle-box:local}
     hostname: ${BOX_NAME}
     restart: unless-stopped
     environment: { BOX_ORACLE: "${BOX_ORACLE}", TZ: "${BOX_TZ:-UTC}" }
@@ -11,6 +11,7 @@ services:
       - home:/home/oracle
       - keys:/etc/ssh/keys
       - ${BOX_KEYS}:/run/oracle-box/authorized_keys:ro
+      - ${BOX_TEAM:-/dev/null}:/run/oracle-box/team.yaml:ro
     # only the way in, and only on the address given: the tailnet's, or this computer itself. Never 0.0.0.0
     ports: ["${BOX_BIND}:${BOX_PORT}:22"]
     # what sshd needs to let somebody in, and no more: no sudo in the box, nothing of the host in it, no Docker socket

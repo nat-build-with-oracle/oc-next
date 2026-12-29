@@ -54,7 +54,8 @@ With your own agents:
 3. For teams, groups and tasks make a team, in purrbot's folder: `bun bin/purrbot.ts ws new home`, then
    `bun bin/purrbot.ts add <folder> --ws home`.
 
-**No oracle yet?** [box/](box/README.md) makes a computer for them in one Docker container, on Linux, and the apps show it like any other.
+**No oracle yet?** [box/](box/README.md) makes a computer for a whole team of them in one Docker container, on Linux, from a small file that says who is in it. The apps show it like any other:
+`just setup`, then `just up garden box/teams/garden.yaml your-mac.pub`. `just` alone lists the rest.
 
 ## On an iPhone, an iPad or an iPhone Duo
 
