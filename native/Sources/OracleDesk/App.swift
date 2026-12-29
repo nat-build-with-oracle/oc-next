@@ -51,6 +51,8 @@ struct Root: View {
       if let o = desk.opener { NewSession(desk: desk, o: o).transition(.opacity) }
       Sides(desk: desk).opacity(desk.opener == nil ? 1 : 0).allowsHitTesting(desk.opener == nil)
       Corner(desk: desk).opacity(desk.opener == nil ? 1 : 0).allowsHitTesting(desk.opener == nil)
+      Turner(desk: desk)
+      Idea(desk: desk)
       if let h = desk.held { Moons(desk: desk, held: h).transition(.opacity) }
       ToldBar(desk: desk)
     }

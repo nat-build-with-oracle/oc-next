@@ -66,6 +66,8 @@ a click on somebody else changes it. It stands at the right; a button at its hea
 
 ### Faces at the sides
 
+No more than three: whoever was looked at longest ago gives up the place. Pins do not count.
+
 There may be as many as one likes, left and right (`Sides.swift`). Each is an oracle, in a ring in the colour of what it does. What it says meanwhile stands beside it for seven seconds, and a blue number stays.
 
 - A click brings its card, at that side. Whoever is opened next leaves it where it was: it goes back to its place, and nobody else moves up meanwhile.
@@ -100,6 +102,14 @@ The number is open issues and tasks together.
 
 A note is only data (`Notes.swift`). Oracle One of the Mac alone asks GitHub and speaks to the reader (`Clerk.swift`); a device can ask for nothing but what a note may wish.
 The reader is told that something waits, never what is in it. `scripts/tasks.sh`, `scripts/notes.sh` and `scripts/far.sh` prove it on made-up computers.
+
+## Two buttons at the foot
+
+**+ Idea** (⇧⌘N) is in the middle of the foot on every page but *Tasks*, where the field stands on top anyway. A small field comes up over the page, takes the cursor, and stays for the next
+idea; it says who will read it, and *See all* goes to *Tasks*. Not at the right: every row has a + of its own there, for a new session.
+
+**The page one is on, and ›**, at the lower left for the thumb: a press goes on to the next level of the bar above, held it shows all of them (`Turner`, `Idea.swift`). Both make way while a face is carried, and in a
+small window while somebody is looked at.
 
 ## The megaphone
 

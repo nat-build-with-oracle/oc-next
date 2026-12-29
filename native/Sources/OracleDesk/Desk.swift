@@ -261,6 +261,8 @@ enum Level: String, CaseIterable {
   /// the others that have a face at a side (Sides.swift), and those that are remembered and were not seen yet
   var kept: [Watch] = []
   @ObservationIgnored var waiting: [Kept]
+  /// a finger takes one of them somewhere else
+  var isCarrying = false
   /// at which side somebody new opens, and the megaphone
   var side: Watch.Side { didSet { if remembers { UserDefaults.standard.set(side.rawValue, forKey: "side") } } }
   /// the side of whatever is open now

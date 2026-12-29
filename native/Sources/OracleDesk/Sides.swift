@@ -14,7 +14,8 @@ extension Desk {
   var faces: [Watch] { placed.filter { $0.stand != .open } }
   /// so much of the page's end lies under a card or a face: the page scrolls that much further, and nothing stays out of reach
   func covers(_ aside: CGFloat) -> CGFloat {
-    max(aside == 0 && corner.isBeside ? Hand.card.height : 0, faces.contains { $0.stand == .small && $0.high > 0.8 } ? Hand.bubble + 56 : 0)
+    // (the button at its foot is always there: Idea.swift)
+    max(aside == 0 && corner.isBeside ? Hand.card.height : 60, faces.contains { $0.stand == .small && $0.high > 0.8 } ? Hand.bubble + 56 : 0)
   }
 
   /// The one that was open goes back to its side, if it came from there, and whoever has a face comes forward with it
@@ -26,7 +27,14 @@ extension Desk {
       if corner.stand == .open { corner.stand = corner.rest }
       kept.append(corner)
       corner = its ?? Watch(side)
+      few()
     } else if let its { corner.close(); corner = its }
+  }
+  /// Three faces, and no more: whoever was looked at longest ago gives up the place. Pins do not count, somebody put them there
+  static let most = 3
+  func few() {
+    let all = placed.filter { !$0.isPin && $0.stand != .open }.sorted { $0.used < $1.used }
+    for w in all.dropLast(Self.most) { leave(w) }
   }
   /// a face is pressed
   func open(_ w: Watch) {
@@ -36,7 +44,7 @@ extension Desk {
     corner.stand = .open
   }
   /// the card becomes a face, where it stood before, or at the foot of its side
-  func fold(_ w: Watch) { w.stand = w.rest }
+  func fold(_ w: Watch) { w.stand = w.rest; few() }
   /// The card is closed. Somebody who is pinned and stands at the sides goes back there
   func shut(_ w: Watch) { if w.isPin { w.stand = w.rest } else { leave(w) } }
   /// a finger put it there
@@ -98,6 +106,7 @@ extension Desk {
     UserDefaults.standard.set(try? JSONEncoder().encode(all + waiting.filter { now - $0.last < 7 * 86_400_000 }), forKey: "faces")
   }
   private func comeBack(_ all: [Session]) {
+    defer { few() }
     for k in waiting {
       guard let s = all.first(where: { $0.spot == k.spot }) else { continue }
       waiting.removeAll { $0.spot == k.spot }
@@ -166,7 +175,9 @@ struct Sides: View {
     }
     .onChange(of: desk.reach.board.looked, initial: true) { desk.meets() }.onChange(of: desk.reach.board.souls) { desk.meets() }
     .onChange(of: desk.pins.map(\.id)) { desk.setPins() }
-    .onChange(of: desk.placed.map { "\($0.id)\($0.side)\($0.rest)\($0.high)\($0.isPin)" }) { desk.remember() }
+    .onChange(of: desk.placed.map { "\($0.id)\($0.side)\($0.rest)\($0.high)\($0.isPin)" }) { desk.few(); desk.remember() }
+    // (the cross stands where the button for an idea is)
+    .onChange(of: carried == nil) { desk.isCarrying = carried != nil }
   }
   private func goes(_ w: Watch, _ home: CGPoint, _ cross: CGPoint, _ d: CGSize) {
     let at = CGPoint(x: home.x + d.width, y: home.y + d.height)

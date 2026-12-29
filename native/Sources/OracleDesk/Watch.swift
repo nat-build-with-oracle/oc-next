@@ -21,6 +21,8 @@ import SwiftUI
   var rest = Stand.small
   /// Two that were left at the same height: the one that came first stands lower, also when it was open meanwhile
   var came = 0
+  /// when it was looked at last, counted: of those that are not pinned only the last ones keep a place (Desk.few)
+  @ObservationIgnored private(set) var used = 0
   /// it is there because it is pinned
   var isPin = false
   /// since when the computer does not know it any more
@@ -30,7 +32,7 @@ import SwiftUI
   /// it stands open, and has its own place in a window with room for it
   var isBeside: Bool { session != nil && stand == .open }
   private(set) var session: Session? { didSet { if oldValue?.id != session?.id { version += 1 } } }
-  var stand = Stand.open { didSet { if stand == .open { news = 0; word = nil } else { if !isKept { Self.count += 1; came = Self.count }; (isKept, rest) = (true, stand) } } }
+  var stand = Stand.open { didSet { if stand == .open { news = 0; word = nil } else { Self.count += 1; used = Self.count; if !isKept { came = Self.count }; (isKept, rest) = (true, stand) } } }
   private static var count = 0
   private(set) var talk: [Message] = [] { didSet { version += 1 } }
 
