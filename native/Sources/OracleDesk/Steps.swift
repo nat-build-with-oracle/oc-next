@@ -4,7 +4,9 @@ import OracleCore
 import OracleKit
 
 /// what a check or a picture asks for with `--do`, the same on the Mac and on an iPad:
-///   pin=ORACLE  unpin=ORACLE  spots=ORACLE (prints where it is)  watch=ORACLE[/N]  stand=open|small|away  side=left|right  faces (prints those at the sides)  pins=aside|bar  reply=WORDS  screen[=off]  rested (prints who rests)  settled (waits for every computer)  pick=N (an answer to its question)  call=COMPUTER[/TEAM]|work:OWNER|oracle:NAME (the megaphone)  shout=WORDS (through it)  slash=/WO (prints the skills)  hush=COMPUTER (a made-up one falls silent)  hold=ORACLE  over=N (the Nth moon)  take  talk (prints the card)  level=computers|teams|sessions  every (all places of whoever is looked at)  unfold=NAME (a computer, or COMPUTER/TEAM)  new[=COMPUTER[/TEAM]]  computer=NAME  crew=NAME  oracle=NAME  first=WORDS  go
+///   pin=ORACLE  unpin=ORACLE  spots=ORACLE (prints where it is)  watch=ORACLE[/N]  stand=open|small|away  side=left|right  faces (prints those at the sides)  pins=aside|bar  reply=WORDS  screen[=off]  rested (prints who rests)  settled (waits for every computer)  pick=N (an answer to its question)  call=COMPUTER[/TEAM]|work:OWNER|oracle:NAME (the megaphone)  shout=WORDS (through it)  slash=/WO (prints the skills)  hush=COMPUTER (a made-up one falls silent)  hold=ORACLE  over=N (the Nth moon)  take  talk (prints the card)  level=computers|teams|sessions|works|tasks  every (all places of whoever is looked at)  unfold=NAME (a computer, or COMPUTER/TEAM)  new[=COMPUTER[/TEAM]]  computer=NAME  crew=NAME  oracle=NAME  first=WORDS  go
+///   tasks (prints what there is to do)  jot=WORDS (writes a note; `note` only prints)  sorts=on|off (does an AI read it)  reader=ORACLE|  answer=WORDS (to the first question)  approve  keep  (the first proposal)  finish=WORDS, undone=WORDS, unmake=WORDS, visit=WORDS (the line or note with these words)
+///   filter=all|tasks|issues  shows=WORDS (its own words)  give=WORDS/ORACLE (waits until it has it, or something asks)  trusts=yes|no  stuck=WORDS/trust|asks|half (a made-up terminal that asks: no made-up computer does)  doubt=WORDS (GitHub is silent)  work=on|off (the line of those at work)
 ///   yes, no (to the question about the folder)  leave  desk (prints what there is)
 extension Desk {
   func step(_ name: String, _ v: String) async -> Bool {
@@ -72,6 +74,7 @@ extension Desk {
       if name == "yes" { opener?.trust(r) } else { opener?.drop(r) }
       for _ in 0..<600 where opener?.isBusy == true { try? await Task.sleep(for: .milliseconds(100)) }
     case "leave": opener?.leave()
+    case "tasks", "jot", "sorts", "reader", "answer", "approve", "keep", "finish", "undone", "unmake", "visit", "filter", "shows", "give", "trusts", "stuck", "doubt", "work": await taskStep(name, v)
     case "title", "apart": if let w = works.first(where: { $0.owner == p.first }), name == "apart" || p.count > 1 { self.name(w, name == "apart" ? nil : p[1]) } else { print("STAGE no work \(v)") }
     case "works": for w in works { print("WORK \(w.owner.isEmpty ? "-" : w.owner) \(w.all.count) on \(w.hosts.joined(separator: ",")) as \(w.users.joined(separator: ",")): " + w.all.map { "\(names[$0.id] ?? "?")@\(at($0.session))" }.joined(separator: " ")) }
     case "desk":
@@ -85,4 +88,45 @@ extension Desk {
     }
     return true
   }
+  private func taskStep(_ name: String, _ v: String) async {
+    let p = v.split(separator: "/").map(String.init), key = (p.first ?? "").lowercased()
+    func fits(_ words: String?) -> Bool { !key.isEmpty && words?.lowercased().contains(key) == true }
+    let job = jobs.first { fits($0.title) || fits($0.name) }, note = files.notes.values.sorted { $0.id < $1.id }.first { fits($0.text) || fits($0.title) }
+    func missing() { print("STAGE nothing with \(v)") }
+    switch name {
+    case "jot": if !jot(v) { print("STAGE not taken") }
+    case "work": showsWork = v != "off"
+    case "sorts": pad.sorts = v != "off"
+    case "reader": files.reads(v.isEmpty ? nil : oracles.first { $0.name.lowercased() == v.lowercased() }?.id ?? v)
+    case "answer": if let n = justWritten.first(where: { $0.state == .asking }) { answer(n, v) } else { print("STAGE nothing asks") }
+    case "approve", "keep": if let n = justWritten.first(where: { $0.state == .proposed }) { if name == "keep" { keep(n) } else { approve(n) } } else { print("STAGE nothing is proposed") }
+    case "finish": if let n = job?.note, job?.isIssue == false { leave(n, as: .done) } else { missing() }
+    case "undone": if let note { putBack(note) } else { missing() }
+    case "unmake": if let n = job?.origins.first(where: { $0.reads }) { unmake(n) } else { missing() }
+    case "visit": if let job { visit(job) } else { missing() }
+    case "filter": pad.only = ["tasks": .tasks, "issues": .issues][v] ?? .all
+    case "shows": if let job { pad.open(job.id) } else { missing() }
+    case "doubt": var b = files.issues; b.trouble = v.isEmpty ? nil : v; files.issue(b)
+    case "give":
+      guard let job, let s = oracles.first(where: { $0.name.lowercased() == p.last?.lowercased() }), let h = homes(s).first else { return missing() }
+      give(job, to: h)
+      await settled(job.id)
+    case "stuck":
+      guard Boot.shared.store.isDemo, let job, let h = oracles.first.flatMap({ homes($0).first }), let at = try? JSONEncoder().encode(h.account),
+        let r = try? JSONDecoder().decode(NewPane.self, from: Data(#"{"account":\#(String(decoding: at, as: UTF8.self)),"session":"home","workspace":"w0","pane":"w0:p1","name":"work","made":"fence-solis-29dec-tue2026"}"#.utf8)) else { return missing() }
+      let g = Giving(job, to: h, self)
+      g.step = p.last == "trust" ? .trust(r) : p.last == "asks" ? .asks(r, "Choose a colour\n❯ 1. Dark\n  2. Light") : .half(r, h, L("ต่อไม่ติด", "No connection."))
+      pad.givings[job.id] = g
+    case "trusts":
+      guard let g = pad.givings.values.first(where: { if case .trust = $0.step { true } else { false } }), case .trust(let r) = g.step else { print("STAGE nothing asks"); return }
+      if v == "no" { g.drop(r) } else { g.trust(r) }
+      await settled(g.job.id)
+    default:
+      let n = openCount
+      print("TASKS \(n.issues) issues \(n.tasks) tasks \(n.repos) repos, new \(justWritten.count), for me \(notesForMe), done \(doneToday.count), reader \(files.reader ?? "-"), sorts \(pad.sorts)" + pad.givings.values.map { " GIVING \($0.step)" }.joined())
+      for n in justWritten { print("  NEW \(n.state) \(n.text)" + (n.answer.map { " ANSWER \($0)" } ?? "") + (n.wish.map { " WISH \($0)" } ?? "")) }
+      for j in jobs { print("  \(j.isIssue ? "ISSUE \(j.name!)" : "TASK") \(j.title)" + (j.origins.isEmpty ? "" : " FROM \(j.origins.count)") + (j.given.map { " GIVEN \(reach.board.body($0).map { "\(names[$0.id] ?? "?")@\(at($0)) \($0.worktree ?? "-") \(Mood($0))" } ?? "gone")" } ?? "") + (j.notes.compactMap(\.wish).first.map { " WISH \($0)" } ?? "") + (pad.gone[j.id] == nil ? "" : " GONE")) }
+    }
+  }
+  private func settled(_ id: String) async { for _ in 0..<600 where pad.givings[id]?.isBusy == true { try? await Task.sleep(for: .milliseconds(100)) } }
 }

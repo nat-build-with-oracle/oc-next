@@ -89,11 +89,11 @@ struct Work: Identifiable {
   @MainActor var name: String { owner.isEmpty ? L("ไม่มี repo", "No repository") : owner }
 }
 
-/// how far everything is unfolded; or all of it by what one works on, across the computers
+/// how far everything is unfolded; or all of it by what one works on, across the computers; or what there is to do (Tasks.swift)
 enum Level: String, CaseIterable {
-  case computers, teams, sessions, works
-  @MainActor var words: String { switch self { case .computers: L("เครื่อง", "Computers"); case .teams: L("ทีม", "Teams"); case .sessions: "Session"; case .works: L("งาน", "Works") } }
-  var symbol: String { switch self { case .computers: "desktopcomputer"; case .teams: "person.2"; case .sessions: "square.grid.2x2"; case .works: "briefcase" } }
+  case computers, teams, sessions, works, tasks
+  @MainActor var words: String { switch self { case .computers: L("เครื่อง", "Computers"); case .teams: L("ทีม", "Teams"); case .sessions: "Session"; case .works: L("งาน", "Works"); case .tasks: L("สิ่งที่ต้องทำ", "Tasks") } }
+  var symbol: String { switch self { case .computers: "desktopcomputer"; case .teams: "person.2"; case .sessions: "square.grid.2x2"; case .works: "briefcase"; case .tasks: "checklist" } }
 }
 
 /// what the window shows. Everything about the computers comes out of the core's board; here is only what is unfolded, and the session being opened
@@ -114,11 +114,14 @@ enum Level: String, CaseIterable {
   var showsWork: Bool { didSet { if remembers { UserDefaults.standard.set(showsWork, forKey: "work") } } }
   /// what an AI did here a moment ago, and how to take it back (Control.swift)
   var told: Told?
+  /// what stands on the page of tasks beside the notes themselves
+  let pad: TaskPad
   struct Told: Identifiable { let id = UUID(); var face: Face, who: String, what: String, undo: (() -> Void)? }
 
   init(_ reach: any Reaching, remembers: Bool) {
     self.reach = reach
     self.remembers = remembers
+    pad = TaskPad(remembers: remembers)
     level = (remembers ? UserDefaults.standard.string(forKey: "level") : nil).flatMap(Level.init) ?? .teams
     let last = (remembers ? UserDefaults.standard.string(forKey: "side") : nil).flatMap(Watch.Side.init) ?? .right
     (side, corner) = (last, Watch(last))
@@ -126,6 +129,7 @@ enum Level: String, CaseIterable {
     waiting = remembers ? Self.savedFaces() : []
     showsWork = !remembers || UserDefaults.standard.object(forKey: "work") as? Bool ?? true
     turned = remembers ? Set(UserDefaults.standard.stringArray(forKey: "turned") ?? []) : []
+    DemoTasks.seed(files)
   }
   /// The core looks around for as long as somebody listens. (On an iPad the store does: it knows how to come back after a sleep)
   func watch() async { while !Task.isCancelled { do { for try await _ in reach.events() {} } catch {}; try? await Task.sleep(for: .seconds(2)) } }
@@ -246,7 +250,7 @@ enum Level: String, CaseIterable {
   func isLooked(_ s: Session) -> Bool { corner.isBeside && corner.session?.id == s.id }
   func look(_ b: Busy) { if horn == nil, isLooked(b) { fold(corner) } else { readAll(b.first) } }
   /// The same pins as in Oracle One, on this Mac and on every device that asks it
-  private var files: Files { Boot.shared.store.files }
+  var files: Files { Boot.shared.store.files }
   var pins: [Placed] {
     let order = Dictionary(files.state.pinned.enumerated().map { ($1, $0) }, uniquingKeysWith: { a, _ in a })
     return machines.flatMap { m in m.sessions.compactMap { s in order[s.spot] == nil ? nil : Placed(session: s, machine: m) } }.sorted { (order[$0.session.spot]!, $0.session.pane) < (order[$1.session.spot]!, $1.session.pane) }
@@ -338,6 +342,8 @@ enum Level: String, CaseIterable {
   /// it is there: its computer and its herdr session are unfolded, and it is marked for some seconds
   func arrived(_ b: Session) { opener = nil; point(at: b) }
   func point(at b: Session) {
+    // (on the page of tasks nobody stands anywhere)
+    if level == .tasks { show(.teams) }
     if level == .works { if let w = works.first(where: { $0.sessions.contains { $0.id == b.id } }) { turned.insert(w.id) } }
     if let m = machines.first(where: { $0.id == b.host }), !isOpen(m) { turn(m) }
     // (a herdr session that was empty until now stands in the list with the next look)

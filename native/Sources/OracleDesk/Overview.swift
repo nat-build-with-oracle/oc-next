@@ -31,7 +31,8 @@ struct Overview<Top: View>: View {
             VStack(alignment: .leading, spacing: 0) {
               Summary(desk: desk, machines: all).padding(.top, pins.isEmpty ? 0 : 12)
               if !busy.isEmpty || !recent.isEmpty { Working(desk: desk, all: busy, before: recent) }
-              VStack(spacing: 0) { if desk.level == .works { ForEach(desk.works) { WorkRow(desk: desk, w: $0) } } else { ForEach(all) { MachineRow(desk: desk, m: $0) } } }.padding(.horizontal, narrow ? 8 : 24).onHover { over = $0 }
+              VStack(spacing: 0) { if desk.level == .works { ForEach(desk.works) { WorkRow(desk: desk, w: $0) } } else if desk.level != .tasks { ForEach(all) { MachineRow(desk: desk, m: $0) } } }.padding(.horizontal, narrow ? 8 : 24).onHover { over = $0 }
+              if desk.level == .tasks { TasksPage(desk: desk) }
               if !all.isEmpty { foot(narrow) }
             }.frame(maxWidth: 1100).frame(maxWidth: .infinity).thinScrollers()
           }
@@ -44,7 +45,7 @@ struct Overview<Top: View>: View {
     }
   }
   private func foot(_ narrow: Bool) -> some View {
-    HStack { Txt(L("หนึ่งขีด = หนึ่ง session", "One tick = one session"), .small, T.text2); Spacer(minLength: 12); if let v = Bundle.main.object(forInfoDictionaryKey: "CalVer") as? String, !v.isEmpty { Txt(v, .small, T.text2).textSelection(.enabled) }; if !narrow { Spacer(minLength: 12) }; if !narrow { Txt(L("กดเครื่องหรือทีมเพื่อกาง กดค้างเพื่อส่งถึงทุกคน", "Click a computer or a team to open it, hold it to message everybody"), .small, T.text2) } }
+    HStack { if desk.level != .tasks { Txt(L("หนึ่งขีด = หนึ่ง session", "One tick = one session"), .small, T.text2) }; Spacer(minLength: 12); if let v = Bundle.main.object(forInfoDictionaryKey: "CalVer") as? String, !v.isEmpty { Txt(v, .small, T.text2).textSelection(.enabled) }; if !narrow { Spacer(minLength: 12) }; if !narrow, desk.level != .tasks { Txt(L("กดเครื่องหรือทีมเพื่อกาง กดค้างเพื่อส่งถึงทุกคน", "Click a computer or a team to open it, hold it to message everybody"), .small, T.text2) } }
       .padding(.horizontal, narrow ? 24 : 40).padding(.top, 22).padding(.bottom, 26)
   }
 }
@@ -57,11 +58,13 @@ private struct Summary: View {
     let all = machines.flatMap(\.sessions), known = machines.contains { !$0.isAsking && !$0.isLost }, lost = machines.count { $0.isLost || $0.isQuiet }, role = narrow ? Role.totalNarrow : .total
     VStack(alignment: .leading, spacing: 26) {
       HStack(alignment: .bottom, spacing: narrow ? 12 : 16) {
+        if desk.level == .tasks { TaskFigures(desk: desk) } else {
         Text(known ? "\(all.count)" : "…").tracking(narrow ? -3 : -4).monospacedDigit().foregroundStyle(T.text).figures(role).contentTransition(.numericText()).moves(.easeOut(duration: 0.25), all.count)
         VStack(alignment: .leading, spacing: 0) {
           Txt(all.count == 1 ? "session" : L("session", "sessions"), .beside, T.text)
           Txt(machines.isEmpty ? L("กำลังถาม", "asking") : L("บน \(machines.count) เครื่อง", machines.count == 1 ? "on 1 computer" : "on \(machines.count) computers"), .beside.weight(.regular), T.text2).lineLimit(1).minimumScaleFactor(0.7)
         }.padding(.bottom, narrow ? 2 : 8)
+        }
         Spacer(minLength: 8)
         Button { desk.start() } label: { HStack(spacing: 7) { Image(systemName: "plus").font(.system(size: 13, weight: .bold)); if !narrow { Text(L("เปิด session", "New session")) } } }.buttonStyle(Pill(kind: .primary, height: 44)).help("⌘N").accessibilityLabel(L("เปิด session", "New session")).disabled(!known).padding(.bottom, narrow ? 2 : 8)
       }.accessibilityElement(children: .contain)
@@ -103,11 +106,11 @@ private struct Levels: View {
   private func row(_ words: Bool) -> some View {
     HStack(spacing: 2) {
       ForEach(Level.allCases, id: \.self) { l in
-        let on = desk.level == l
+        let on = desk.level == l, asks = l == .tasks ? desk.notesForMe : 0
         Button { withAnimation(Motion.isLess ? nil : .easeOut(duration: 0.2)) { desk.show(l) } } label: {
-          HStack(spacing: 6) { Image(systemName: l.symbol).font(.system(size: 12.5, weight: .medium)); if words { Text(l.words).font(.system(size: Role.small.size, weight: .medium)).lineLimit(1).fixedSize() } }
-            .foregroundStyle(on ? T.text : T.text2).padding(.horizontal, words ? 11 : 10).frame(height: Hand.level).background { if on { Capsule().fill(T.chosen).shadow(color: .black.opacity(0.14), radius: 1, y: 1) } }.contentShape(Capsule())
-        }.buttonStyle(.plain).hand().help(l == .works ? L("แยกตามงาน ข้ามทุกเครื่อง", "By what one works on, across all computers") : L("กางถึงระดับ\(l.words)", "Unfold as far as \(l.words.lowercased())")).accessibilityLabel(l.words).accessibilityAddTraits(on ? .isSelected : [])
+          HStack(spacing: 6) { Image(systemName: l.symbol).font(.system(size: 12.5, weight: .medium)); if words { Text(l.words).font(.system(size: Role.small.size, weight: .medium)).lineLimit(1).fixedSize() }; if asks > 0 { Text("\(asks)").font(.system(size: Role.small.size, weight: .bold)).monospacedDigit().foregroundStyle(T.needsText) } }
+            .foregroundStyle(on ? T.text : T.text2).padding(.horizontal, words ? 11 : 10).frame(height: Hand.level).background { if on { Capsule().fill(T.chosen).shadow(color: .black.opacity(0.14), radius: 1, y: 1) } }.contentShape(Rectangle().inset(by: -5))
+        }.buttonStyle(.plain).hand().help(l == .tasks ? L("สิ่งที่ต้องทำ และ issue ที่เปิดอยู่", "What there is to do, and the open issues") : l == .works ? L("แยกตามงาน ข้ามทุกเครื่อง", "By what one works on, across all computers") : L("กางถึงระดับ\(l.words)", "Unfold as far as \(l.words.lowercased())")).accessibilityLabel(asks > 0 ? L("\(l.words) รอคุณ \(asks)", "\(l.words), \(asks) waiting for you") : l.words).accessibilityAddTraits(on ? .isSelected : [])
       }
     }.padding(2).background(T.ink(0.07), in: .capsule)
   }

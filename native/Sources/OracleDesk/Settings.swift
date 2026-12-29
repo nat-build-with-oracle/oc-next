@@ -28,6 +28,11 @@ struct SettingsView: View {
         Txt(L("มาจาก herdr machine list และจากเครื่องที่เพิ่มไว้ใน Oracle One", "They come from herdr machine list, and from what was added in Oracle One."), .small, T.text2).fixedSize(horizontal: false, vertical: true)
       }
       VStack(alignment: .leading, spacing: 8) {
+        Txt(L("โน้ต", "Notes"), .body, T.text2)
+        HStack(spacing: 12) { Txt(L("ใครอ่านโน้ตที่จดไว้", "Who reads what you write down"), .body, T.text); ReaderPicker(desk: desk, words: L("คนอ่าน", "Reader")).labelsHidden().fixedSize() }
+        Txt(L("คนอ่านแยกว่าอันไหนเป็น issue อันไหนเป็นสิ่งที่ต้องทำ ใน repo ที่คนอื่นเห็นได้จะถามคุณก่อน", "It makes each an issue or a task. Where others can see it, it asks you first."), .small, T.text2).fixedSize(horizontal: false, vertical: true)
+      }
+      VStack(alignment: .leading, spacing: 8) {
         Txt("AI", .body, T.text2)
         Toggle(isOn: $allow.commands) { Txt(L("ให้ AI บน Mac นี้สั่งแอปนี้ได้", "Let an AI on this Mac work this app"), .body, T.text) }.toggleStyle(.switch).controlSize(.small)
         Toggle(isOn: $allow.opens) { Txt(L("ให้เปิด session ได้โดยไม่ต้องกด", "Let it open sessions without a press of the button"), .body, T.text) }.toggleStyle(.switch).controlSize(.small).disabled(!allow.commands)
