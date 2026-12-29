@@ -31,6 +31,7 @@ struct ListView: View {
     .onChange(of: nav.palette) { if nav.palette { nav.palette = false; nav.listHidden = false; if !nav.isSplit { nav.isInChat = false }; searches = true } }
     .toolbar {
       ToolbarItemGroup(placement: .topBarTrailing) {
+        if Sister.desk.canOpen { Button("Oracle Desk", systemImage: Sister.deskSymbol) { Sister.desk.open() }.tint(T.text) }
         Button(nav.asTree ? L("แสดงเป็นรายชื่อ", "Show as a list") : L("แสดงเป็นต้นไม้ แยกตามเครื่อง", "Show as a tree, by computer"), systemImage: nav.asTree ? "list.bullet.indent" : "list.bullet") { withAnimation { nav.asTree.toggle() } }.tint(T.text)
         Button(nav.showsJobs ? L("ซ่อนงานแยก (worktree)", "Hide side jobs (worktrees)") : L("แสดงงานแยก (worktree)", "Show side jobs (worktrees)"), systemImage: "arrow.triangle.branch") { withAnimation { nav.showsJobs.toggle() } }.tint(nav.showsJobs ? T.accentText : T.text)
         Button(L("ตั้งค่า", "Settings"), systemImage: "gearshape") { nav.page = .settings }.tint(T.text).mark(.settings)

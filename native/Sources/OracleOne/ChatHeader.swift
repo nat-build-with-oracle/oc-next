@@ -66,6 +66,7 @@ struct ChatHeader: View {
       Image(systemName: "ellipsis").font(.system(size: 14, weight: .semibold)).foregroundStyle(T.text2).frame(width: 30, height: 30).background(T.ink(over ? 0.07 : 0), in: .circle).contentShape(Circle())
         .opensMenu(L("เพิ่มเติม", "More")) {
           Button { nav.page = .chat; nav.find = nav.find ?? "" } label: { Label(L("ค้นในแชทนี้", "Find in this chat"), systemImage: "magnifyingglass") }
+          if Sister.desk.canOpen, !b.pane.isEmpty { Button { Sister.desk.open(chat.id) } label: { Label(L("ดูใน Oracle Desk", "Show in Oracle Desk"), systemImage: Sister.deskSymbol) } }
           RowMenu(nav: nav, body_: b)
           if Casts.shared.last != nil { Button { nav.about = Casts.page; nav.page = .places } label: { Label(L("คำตอบของข้อความที่ส่งหลายแชท", "Answers to the message for several"), systemImage: "bubble.left.and.bubble.right") } }
           if Here.reach.canRest(b.id) {

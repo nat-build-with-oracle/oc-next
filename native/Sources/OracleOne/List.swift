@@ -14,6 +14,7 @@ struct ChatList: View {
     VStack(spacing: 0) {
       HStack(spacing: 0) {
         Spacer(minLength: 0)
+        if Sister.desk.canOpen { RoundButton(symbol: Sister.deskSymbol, words: L("ไปที่ Oracle Desk", "Go to Oracle Desk"), size: 28) { Sister.desk.open() }.padding(.trailing, 2) }
         LayoutSwitch(nav: nav).padding(.trailing, 4)
         RoundButton(symbol: "arrow.triangle.branch", words: nav.showsJobs ? L("ซ่อนงานแยก (worktree)", "Hide side jobs (worktrees)") : L("แสดงงานแยก (worktree)", "Show side jobs (worktrees)"), size: 28, on: nav.showsJobs) { nav.showsJobs.toggle() }
         RoundButton(symbol: "sidebar.left", words: L("ซ่อนรายชื่อ ⌃⌘S", "Hide the list ⌃⌘S"), size: 30) { nav.listHidden = true }

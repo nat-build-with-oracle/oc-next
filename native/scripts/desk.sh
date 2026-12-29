@@ -31,6 +31,8 @@ sips -s format png -Z 300 ../docs/pictures/one.jpg --out "$out/look.png" > /dev/
 go bags "watch=Solis/3;wait=.8;bag=$out/look.png;bag=$out/second.png;bag=$out/notes.txt;wait=.8;tree=$out/bags1.tree;press=Remove second.png;wait=.3;reply=Is this high?;wait=5;talk;tree=$out/bags2.tree"
 go bag "watch=Solis/1;wait=.8;bag=$out/look.png;reply=;wait=5;talk;tree=$out/bag1.tree;bag=$out/empty.png;wait=.6;tree=$out/bag2.tree;reply=Words;wait=1.5;talk;tree=$out/bag3.tree"
 go asks "watch=Homekeeper;wait=.4;talk"
+# Oracle One sends somebody here, by an address
+go address "url=oracle-desk://chat/s%3A00000000-0000-4000-8000-000000000004?from=oracle-one;wait=1.2;talk;note=nobody;url=oracle-desk://;url=oracle-desk://chat/nobody;wait=.5;talk"
 # round faces at the sides: several of them, carried with the mouse, one onto the cross; and the pins there
 size=1000x900 go faces "watch=Solis;wait=.6;stand=small;wait=1;note=one;faces;carry=942,842,200,300;wait=1;note=left;faces;carry=58,300,8,300;wait=1;watch=Tide;wait=.6;stand=small;wait=1;note=two;faces;tree=$out/faces.tree;watch=Harbor;wait=.6;note=third;faces;stand=small;wait=1;note=three;faces;click=20,300;wait=1;note=open;faces;press=Close;wait=.8;note=shut;faces"
 size=1000x900 go crossed "watch=Tide;wait=.6;stand=small;wait=1;faces;carry=942,842,500,824;wait=1.2;note=gone;faces"
@@ -127,6 +129,7 @@ check "over the cross a face is gone" crossed.gone '^FACES $'
 check "the pins can stand at the sides" pinned '^FACES Homekeeper right away 0.02 pin [|] Solis right away 0.12 pin$' 'STAGE' && check "and not in the bar" pinned.tree 'Button "Pins back into the bar"' 'Button "Solis, attic, (working|finished|free)"'
 check "a pin goes with its face" pinned.off '^FACES Solis right away 0.12 pin$' && check "and is no pin any more" pinned.off 'PINS Solis@' 'PINS Homekeeper' && check "and it can be had back, where it was" pinned.back '^FACES Homekeeper right away 0.02 pin [|] Solis'
 check "and all of them go back into the bar" pinned.bar '^FACES $' && check "which is there again" pinned2.tree 'Button "Pins to the sides"'
+check "an address shows whose it is" address '^WATCH River@attic open 2 messages'; part address nobody; check "and one of nobody changes nothing" address.nobody '^WATCH River@attic open 2 messages'
 check "a click on somebody brings them to the corner" look '^WATCH Solis@attic open 2 messages'
 check "somebody in several places comes up with all of them" look '^WATCH Solis@attic open .* ALL ' && check "each with its messages" look.tree 'Button "Only move db · garden ada"'
 check "but one that was pressed by its name comes alone" named '^WATCH (Harbor|Mosaic)@studio open' ' ALL '
@@ -179,7 +182,11 @@ if [ $# -gt 0 ]; then
   # with a finger: held, carried to one of the places and let go; a tap, the chat in the other app, and the button that leads back. (No language is named: the
   # words that are looked for stand in both)
   scripts/ios.sh run one "$1" --server "http://127.0.0.1:$port/?pair=stage" > /dev/null 2>&1; sleep 3
-  scripts/ios.sh tap desk "$1" "wait=3;carry=@512,955,Solis, attic;wait=1;has=It is moved;tap=Message Solis;wait=.6;type=Thank you;tap=Send;wait=4;has=Got it;tap=Homekeeper, garden;wait=3;has=Only today;tap=2, Everything;wait=6;has=as you chose;has=Waits for your answer;tap=Oracle One;app=one;wait=1;tap=Oracle Desk;app=desk;wait=2;tap=Teams;wait=1;hold=attic, 2 teams;wait=3;has=Megaphone to;drag=700,200,960,205;wait=1;has=Megaphone to" --server "http://127.0.0.1:$port/?pair=stage" > "$out/hand" 2>&1; kill $mac 2> /dev/null
+  scripts/ios.sh tap desk "$1" "wait=3;carry=@512,955,Solis, attic;wait=1;has=It is moved;tap=Message Solis;wait=.6;type=Thank you;tap=Send;wait=4;has=Got it;tap=Homekeeper, garden;wait=3;has=Only today;tap=2, Everything;wait=6;has=as you chose;has=Waits for your answer;tap=Oracle One;app=one;wait=1;tap=Oracle Desk;app=desk;wait=2;tap=Teams;wait=1;hold=attic, 2 teams;wait=3;has=Megaphone to;drag=700,200,960,205;wait=1;has=Megaphone to" --server "http://127.0.0.1:$port/?pair=stage" > "$out/hand" 2>&1
+  # the other way: a chat's menu leads here, with that oracle, and so does the button over the list
+  scripts/ios.sh tap one "$1" "wait=3;tap=River;wait=1.5;tap=More;wait=.8;tap=Show in Oracle Desk;wait=2.5;app=desk;wait=1;has=Looking at River;tap=Open its chat in Oracle One;wait=2;app=one;wait=1;tap=Oracle Desk;wait=2;app=desk" --lang en --server "http://127.0.0.1:$port/?pair=stage" > "$out/over" 2>&1; kill $mac 2> /dev/null
+  check "a chat in Oracle One leads here, with its oracle" over '^HAS Looking at River: yes'
+  check "and the arrow leads back" over '^one is in front' && check "from where a button over the list comes here again" over '^tap Oracle Desk'
   check "the iPad has every session, through the Mac" pad '^DESK 9 sessions on 4 computers'
   check "and opens one there" pad '^DESK 10 sessions .* FRESH'
   check "and pins one" pad 'PINS Homekeeper@garden'

@@ -804,9 +804,9 @@ private struct WriteBack: View {
       SlashList(desk: desk, accounts: [s.account], slash: w.slash, focus: w.focus, words: $w.draft)
       if !w.bags.isEmpty { ScrollView(.horizontal) { HStack(spacing: 8) { ForEach(w.bags) { BagView(w: w, b: $0) } }.padding(.horizontal, 4).thinScrollers() }.scrollIndicators(.hidden).fixedSize(horizontal: false, vertical: true) }
       HStack(alignment: .bottom, spacing: 8) {
-        if OneApp.shared.canOpen {
+        if Sister.one.canOpen {
           let words = L("เปิดแชทใน Oracle One", "Open its chat in Oracle One")
-          Button { OneApp.shared.open(s.chat) } label: { Image(systemName: "arrow.up.right").font(.system(size: 15, weight: .semibold)).foregroundStyle(T.text).frame(width: tall, height: tall).background(T.ink(0.08), in: .circle).contentShape(Circle()) }.buttonStyle(.plain).hand().help(words).accessibilityLabel(words)
+          Button { Sister.one.open(s.chat) } label: { Image(systemName: "arrow.up.right").font(.system(size: 15, weight: .semibold)).foregroundStyle(T.text).frame(width: tall, height: tall).background(T.ink(0.08), in: .circle).contentShape(Circle()) }.buttonStyle(.plain).hand().help(words).accessibilityLabel(words)
         }
         HStack(alignment: .bottom, spacing: 4) {
           plus.padding(.bottom, 5).disabled(w.asks != nil).opacity(w.asks == nil ? 1 : 0.35)
