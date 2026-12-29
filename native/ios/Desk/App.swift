@@ -42,7 +42,7 @@ struct Root: View {
     .moves(.easeOut(duration: 0.16), desk.opener == nil)
     .background(T.page.ignoresSafeArea())
     .sheet(isPresented: $settings) { SettingsView(desk: desk) }
-    .onAppear { Self.shown = desk; Boot.shared.ownStep = { [desk] n, v in if n == "settings" { settings = true; return true }; return await desk.step(n, v) } }
+    .onAppear { Self.shown = desk; Boot.shared.ownChat = { Self.shown?.shows($0) }; Boot.shared.ownStep = { [desk] n, v in if n == "settings" { settings = true; return true }; return await desk.step(n, v) } }
   }
   private var bar: some View {
     HStack(spacing: 4) { Spacer(minLength: 0); if desk.pinsAside, !desk.pins.isEmpty { PinSwitch(desk: desk) }; Button { settings = true } label: { Image(systemName: "gearshape").font(.system(size: 17, weight: .medium)).foregroundStyle(T.text2).touchable() }.buttonStyle(.plain).mark(.settings).accessibilityLabel(L("ตั้งค่า", "Settings")) }

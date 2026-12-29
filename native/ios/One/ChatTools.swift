@@ -35,6 +35,7 @@ struct ChatTools: ToolbarContent {
         if hasPane, isTight { screen }
         if isNarrow { Button(L("รายละเอียด", "Details"), systemImage: "info.circle") { nav.toggle(.details) }.mark(.details) }
         if let soul, soul.bodies.count > 1 { Button(L("ทุกแชทของ \(soul.name)", "All chats of \(soul.name)"), systemImage: "circle.hexagongrid") { nav.about = soul.id; nav.page = .places } }
+        if Sister.desk.canOpen, hasPane { Button(L("ดูใน Oracle Desk", "Show in Oracle Desk"), systemImage: Sister.deskSymbol) { Sister.desk.open(chat.id) } }
         if Casts.shared.last != nil { Button(L("คำตอบของข้อความที่ส่งหลายแชท", "Answers to the message for several"), systemImage: "bubble.left.and.bubble.right") { nav.about = Casts.page; nav.page = .places } }
         if let b, let soul { Section { RowMenu(nav: nav, row: ChatRow(soul, b, nav)) } }
       } label: { Label(L("เพิ่มเติม", "More"), systemImage: "ellipsis") }.tint(T.text).menuOrder(.fixed)

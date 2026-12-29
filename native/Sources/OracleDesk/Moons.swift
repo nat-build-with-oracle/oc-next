@@ -79,7 +79,7 @@ struct Moons: View {
     }
     let small: CGFloat = Hand.moon - 6
     // (the first of them, at the left, is the one that is there longest; all four keep their places)
-    if OneApp.shared.canOpen { all.append(Moon(id: "open", what: .open, at: at(-30), size: small)) }
+    if Sister.one.canOpen { all.append(Moon(id: "open", what: .open, at: at(-30), size: small)) }
     if n > 1 { all.append(Moon(id: "tell", what: .tell(n), at: at(-70), size: small)) }
     all.append(Moon(id: "look", what: .look, at: at(-110), size: small))
     all.append(Moon(id: "pin", what: .pin(!desk.isPinned(held.session)), at: at(-150), size: small))
@@ -93,7 +93,7 @@ struct Moons: View {
     switch m.what {
     case .spot(let p): desk.read(p.session)
     case .look: desk.read(s)
-    case .open: OneApp.shared.open(s.chat)
+    case .open: Sister.one.open(s.chat)
     case .tell: desk.callAll(s)
     case .pin(let on): withAnimation(Motion.isLess ? nil : .easeOut(duration: 0.2)) { desk.pin(s, on) }
     }
@@ -184,7 +184,7 @@ private struct Holds: ViewModifier {
         ForEach(spots.count > 1 ? spots : []) { p in Button(p.words) { desk.look(p.session) } }
         if spots.count > 1 { Button(L("ส่งข้อความถึงทุกที่ของมัน", "Message all its places")) { desk.callAll(s) } }
         Button(desk.isPinned(s) ? L("เลิกปักหมุด", "Unpin") : L("ปักหมุดไว้ด้านบน", "Pin to the top")) { desk.pin(s, !desk.isPinned(s)) }
-        if OneApp.shared.canOpen { Button(L("เปิดแชทใน Oracle One", "Open its chat in Oracle One")) { OneApp.shared.open(s.chat) } }
+        if Sister.one.canOpen { Button(L("เปิดแชทใน Oracle One", "Open its chat in Oracle One")) { Sister.one.open(s.chat) } }
       }
   }
 }

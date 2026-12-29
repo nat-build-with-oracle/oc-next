@@ -302,6 +302,15 @@ enum Level: String, CaseIterable {
   func read(_ s: Session) { horn = nil; bring(s); corner.look(s); corner.turn(all: false) }
   /// the same, but somebody who is in several places comes up with all of them at once. Words written there go to this one
   private func readAll(_ s: Session) { read(s); if spots(of: s).count > 1 { corner.turn(all: true) } }
+  /// Oracle One sends somebody here: their card, as soon as their computer has answered
+  func shows(_ chat: ChatID) {
+    Task {
+      for _ in 0..<150 {
+        if let s = machines.flatMap(\.sessions).first(where: { $0.chat == chat }) { return readAll(s) }
+        try? await Task.sleep(for: .milliseconds(200))
+      }
+    }
+  }
   /// only somebody who is in several places has them round the face: with one there is nothing to choose, and that one is read at once
   func hold(_ s: Session, at p: CGPoint) { if spots(of: s).count > 1 { held = Held(session: s, at: p, finger: nil) } else { read(s) } }
   func drag(_ p: CGPoint) {

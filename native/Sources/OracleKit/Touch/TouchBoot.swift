@@ -172,10 +172,13 @@ import UserNotifications
     nav.start(inFront: startsInChat)
     if !isDemo, hasChats { Notifier.shared.start(store) { [weak self] in self?.lookedAt.go($0) } }
   }
+  /// an app without chats shows whose it is in its own way (Oracle Desk)
+  @ObservationIgnored public var ownChat: ((ChatID) -> Void)?
   /// An address of this app: `oracle-one://chat/<id>?from=oracle-desk` opens that chat (Oracle Desk asks for it). Any app and any web page can open one, so it does
   /// nothing else, and a chat that is not there is not opened
   func open(_ u: URL) {
-    guard hasChats, isOpen, u.host() == "chat", let id = u.path(percentEncoded: true).dropFirst().removingPercentEncoding, !id.isEmpty else { return }
+    guard isOpen, u.host() == "chat", let id = u.path(percentEncoded: true).dropFirst().removingPercentEncoding, !id.isEmpty else { return }
+    if !hasChats { ownChat?(id); return }
     Task {
       for _ in 0..<150 where store.chat(id) == nil { try? await Task.sleep(for: .milliseconds(200)) }
       if store.chat(id) != nil { let n = lookedAt; n.go(id); n.cameFrom = Self.back(u) }

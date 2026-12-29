@@ -19,6 +19,7 @@ struct OracleDeskApp: App {
     let asked = ProcessInfo.processInfo.environment["OC_NEXT_DESK_SOCK"] != nil
     control = !asked && (boot.isStage || boot.store.isDemo) ? nil : Control(Control.path) { await desk.answer($0) }
     boot.ownStep = { await desk.step($0, $1) }
+    boot.ownChat = { desk.shows($0) }
   }
   /// scrollers that lie over the content, also with a mouse; said once for this run of the app, nothing is saved
   private static func thinScrollers() {
