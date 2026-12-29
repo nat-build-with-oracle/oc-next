@@ -8,7 +8,7 @@ struct SendBar: View {
   var body: some View {
     let scope = to.scope ?? .chat, all = SendTo.all(scope, nav)
     VStack(alignment: .leading, spacing: 10) {
-      HStack(spacing: 8) {
+      if scope != .all { HStack(spacing: 8) {
         Txt(L("ส่งถึงใครบ้าง", "Send to whom"), .label.weight(.semibold), T.text).accessibilityAddTraits(.isHeader)
         Spacer(minLength: 0)
         RoundButton("xmark", L("ส่งถึงแชทนี้เท่านั้น", "Only this chat"), size: 30) { to.close() }
@@ -19,7 +19,7 @@ struct SendBar: View {
         option(.session, scope)
         option(.family, scope)
         option(.familyAll, scope)
-      }
+      } }
       if to.isWide {
         ScrollView { FlowRow(spacing: 6) { ForEach(all) { target($0, scope) } }.padding(.vertical, 1) }.frame(maxHeight: 176).fixedSize(horizontal: false, vertical: true).scrollBounceBehavior(.basedOnSize)
         if to.isAsked {

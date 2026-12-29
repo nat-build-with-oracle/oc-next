@@ -31,6 +31,8 @@ go tree "open=$(s 1);wait=2;press=Tree;wait=.8"
 go leaf "open=$(s 1);wait=2;press=Tree;wait=.8;press=garden ada, home;wait=1;nav"
 go panel "open=$(s 1);panel=details;wait=2.5"
 go jobs "open=$(s 1);wait=2;press=Tree;wait=.6;tree=$out/jobs1.tree;press=Show side jobs;wait=.6"
+# one oracle in all its places: read in one, and written to at once; one of them left out
+go every "wait=2;press=Tree;wait=.6;press=All 3 places of Solis;wait=2.5;tree=$out/every1.tree;draft=Where are you?;wait=.3;press=Send 3;wait=7;tree=$out/every2.tree;press=Solis attic;wait=.3;draft=And now?;wait=.3;press=Send 2;wait=7;tree=$out/every3.tree;press=Go to the chat at studio;wait=1;nav"
 go wide "open=$(s 1);wait=2;key=cmd+j;key=cmd+j;key=cmd+j;wait=.3;tree=$out/wide1.tree;type=How are you?;key=return;wait=5;press=See the answers;wait=2.5"
 go family "open=$(s 1);wait=2;key=cmd+l;wait=.3;tree=$out/family1.tree;key=cmd+l;wait=.3;tree=$out/family2.tree;key=esc;wait=.2;type=Only you;key=return;until=answered;wait=1;dump;open=$(s 4);wait=1;dump"
 go command "open=$(s 1);wait=2;key=cmd+j;key=cmd+j;type=/rrr;key=return;wait=.6;tree=$out/command1.tree;note=asked;field;key=return;wait=3;dump"
@@ -97,6 +99,10 @@ check "it can be sent once more from there, too" look3 '^2$'
 check "words of one's own go along with the boxes" own 'packed: Boots, a good book\.'
 check "search takes a name and a computer" find.tree 'Button "River, attic' 'Button "River, studio'
 check "Cmd-K, some letters and Return open a chat" keys "NAV chat=$(s 4) page=chat"
+check "all places of an oracle stand over them in the tree" every1.tree 'Button "All 3 places of Solis"' && check "every message says where it was said" every1.tree 'Button "Go to the chat at garden ada . move db"' && check "and the field is for all of them" every1.tree 'TextArea "To all 3 of Solis"'
+grep -c 'StaticText "Where are you?"' "$out/every2.tree" | sed 's/^/times /' > "$out/once"; check "what went to all of them stands there once" once '^times 1$' && check "with the answer of the first" every2.tree 'I am at this computer' && check "of the second" every2.tree 'I am at kim@attic' && check "and of the third" every2.tree 'I am at ada@garden'
+awk '/And now[?]/{on=1} on' "$out/every3.tree" > "$out/every4"; check "one that was taken out is not asked" every4 'I am at ada@garden' 'I am at kim@attic'
+check "a place's name leads to its chat" every 'NAV chat=s:00000000-0000-4000-8000-000000000001 page=chat'
 check "Shift-Cmd-I shows its terminal, Esc brings the messages back" keys 'NAV chat=.* page=screen'
 check "one computer shows only who is there" place.tree 'Button "Homekeeper' 'Button "Petkeeper'
 check "an oracle in many places shows all its chats" many.tree 'Solis has 3 chats'

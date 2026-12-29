@@ -13,7 +13,12 @@ struct ChatView: View {
     let c = nav.store.conversation(id), chat = nav.store.chat(id).map(Here.dress)
     Group {
       if let chat {
-        if nav.page == .screen, let b = Here.board.body(id), !b.pane.isEmpty { screen(b, c, chat) } else { talk(c, chat) }
+        if nav.page == .screen, let b = Here.board.body(id), !b.pane.isEmpty { screen(b, c, chat) }
+        else if nav.page == .all, let all = Everywhere(Here.board.soul(of: id), nav) {
+          foot(c, chat, AllLane(nav: nav, all: all, width: column) { picks = $0 }
+            .overlay(alignment: .bottom) { Newest(nav: nav, last: all.rows.last?.id).frame(maxWidth: column, alignment: .trailing).padding(.bottom, 12).accessibilitySortPriority(-1) }.mark(.chat))
+        }
+        else { talk(c, chat) }
       }
       // the list is here and this chat is not in it
       else if nav.store.isListed { ChatNone(nav: nav) }
@@ -54,7 +59,7 @@ struct ChatView: View {
       else if case .failed(let why) = c.phase, c.messages.isEmpty { if why == "no transcript", let b = Here.board.body(id), !b.pane.isEmpty { terminal(b, note: L("แชทนี้ไม่มีบทสนทนาให้อ่าน นี่คือจอเทอร์มินัลของมัน", "There is no transcript of this chat. This is its terminal")) } else { ChatLost(nav: nav, c: c, why: why) } }
       else if c.isEmpty, chat.asks.isEmpty { ChatEmpty(nav: nav, chat: chat) }
       // (VoiceOver comes to the button after the messages: read first, it lies over them and cannot be pressed)
-      else { lane(c, chat).overlay(alignment: .bottom) { Newest(nav: nav, c: c).frame(maxWidth: column, alignment: .trailing).padding(.bottom, 12).accessibilitySortPriority(-1) } }
+      else { lane(c, chat).overlay(alignment: .bottom) { Newest(nav: nav, last: c.messages.last?.id).frame(maxWidth: column, alignment: .trailing).padding(.bottom, 12).accessibilitySortPriority(-1) } }
     }.mark(.chat))
   }
 
@@ -81,7 +86,7 @@ struct ChatView: View {
 }
 extension View {
   /// in the chat's column
-  fileprivate func lane(_ column: CGFloat) -> some View { frame(maxWidth: .infinity, alignment: .leading).frame(width: column).frame(maxWidth: .infinity) }
+  func lane(_ column: CGFloat) -> some View { frame(maxWidth: .infinity, alignment: .leading).frame(width: column).frame(maxWidth: .infinity) }
 }
 
 /// Esc in the terminal of this chat
@@ -96,10 +101,10 @@ private struct StopThere: View {
 
 /// back to the newest message; says so when something came meanwhile. Not while one searches: that has its own way up and down
 private struct Newest: View {
-  let nav: Nav, c: Conversation
+  let nav: Nav, last: String?
   @State private var seen: String?
   var body: some View {
-    let s = nav.scroller, last = c.messages.last?.id, news = seen != nil && last != seen, away = s.below >= 200 && nav.find == nil
+    let s = nav.scroller, news = seen != nil && last != seen, away = s.below >= 200 && nav.find == nil
     ZStack {
       if away {
         Button { s.jump() } label: {

@@ -20,6 +20,7 @@ struct ChatView: View {
         ChatHeader(nav: nav, chat: chat, lead: lead, showsList: showsList)
         ZStack(alignment: .top) {
           if nav.page == .screen, let b = Here.board.body(chat.id), !b.pane.isEmpty { ScreenView(b: b, foot: foot) }
+          else if nav.page == .all, let all = Everywhere(Here.board.soul(of: chat.id), nav) { AllLane(nav: nav, all: all, column: column, foot: foot) }
           else { ChatLane(nav: nav, c: c, chat: chat, column: column, foot: foot) }
           VStack(spacing: 0) {
             Spacer(minLength: 0)

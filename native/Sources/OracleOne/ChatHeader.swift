@@ -23,7 +23,8 @@ struct ChatHeader: View {
       VStack(alignment: .leading, spacing: 1) {
         Txt(soul?.name ?? Here.name(chat), Role(15, .semibold, line: 20, thai: 22), T.text).lineLimit(1)
         HStack(spacing: 7) {
-          if let b, let soul { place(b, soul); Txt(state(b), .small, chat.needsYou ? T.needs : T.text2).lineLimit(1) } else { Txt(L("ไม่อยู่แล้ว", "Not there any more"), .small, T.danger) }
+          if nav.page == .all, let soul { Txt(L("ทั้งหมด \(Everywhere.places(soul, nav).count) ที่", "All \(Everywhere.places(soul, nav).count) places"), .small.weight(.medium), T.text2).lineLimit(1) }
+          else if let b, let soul { place(b, soul); Txt(state(b), .small, chat.needsYou ? T.needs : T.text2).lineLimit(1) } else { Txt(L("ไม่อยู่แล้ว", "Not there any more"), .small, T.danger) }
         }
       }
       Spacer(minLength: 4)

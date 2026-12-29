@@ -17,6 +17,8 @@ struct PlacesPage: View {
             Txt(L("แต่ละแชทไม่รู้เรื่องของอีกแชท เลือกอันที่จะคุย", "None knows what the other was told. Choose one."), .preview, T.text2).whole()
           }
         }.padding(.horizontal, 6)
+        let all = Everywhere.places(soul, nav).count
+        if all > 1 { Button { nav.closeLayers(); nav.goAll(soul) } label: { Label(L("อ่านรวมทั้ง \(all) ที่ และพิมพ์ถึงทุกที่", "All \(all) in one, and write to all"), systemImage: "square.stack").frame(maxWidth: .infinity) }.buttonStyle(Pill(kind: .ink)) }
         ForEach(Spot.all(soul, nav)) { p in PaperBlock([p.name, p.session == "default" ? "" : p.session].filter { !$0.isEmpty }.joined(separator: "  ")) { ForEach(p.rows) { PlaceLine(nav: nav, row: $0, title: p.title($0)) } } }
       } else { Nothing("circle.hexagongrid", L("ไม่อยู่แล้ว", "Not there any more"), L("oracle ตัวนี้ไม่ได้เปิดอยู่ที่ไหนเลย", "This oracle is not open anywhere.")) }
     }

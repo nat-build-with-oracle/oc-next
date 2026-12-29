@@ -30,8 +30,8 @@ struct Root: View {
       NavigationStack { SheetView(nav: nav, layer: layer) }.environment(\.closes, Closer(nav: nav, layer: layer)).tint(T.accent).presentationBackground(T.side).presentationDetents([.large])
     }
     .tint(T.accent)
-    // the terminal stands in the place of the messages, and the search is in the list
-    .onAppear { nav.ownPages = [.screen]; nav.ownsPalette = true }
+    // the terminal, and all places of one oracle, stand in the place of the messages, and the search is in the list
+    .onAppear { nav.ownPages = [.screen, .all]; nav.ownsPalette = true }
     // somebody one looked at stands in the list of lately, too
     .onChange(of: nav.chat, initial: true) { if let b = Here.board.body(nav.chat), let s = Here.board.soul(of: nav.chat), Talked.time(b, nav.current, in: s) == 0 { Talked.touch(b) } }
   }
@@ -64,7 +64,7 @@ extension Here {
 }
 extension Nav {
   /// marked in the list: only where the chat stands beside it
-  func isOpen(_ id: ChatID) -> Bool { isSplit && chat == id }
+  func isOpen(_ id: ChatID) -> Bool { isSplit && chat == id && page != .all }
   var isSearching: Bool { !words.trimmingCharacters(in: .whitespaces).isEmpty }
   func speaker(_ c: Chat) -> String { Here.board.soul(of: c.id)?.name ?? Say.speaker(c) }
 }

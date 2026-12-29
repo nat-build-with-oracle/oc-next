@@ -48,7 +48,7 @@ struct Root: View {
 
   @ViewBuilder private var page: some View {
     switch nav.page {
-    case .chat, .places, .screen: ChatView(nav: nav)
+    case .chat, .places, .screen, .all: ChatView(nav: nav)
     case .tasks: beside { TasksPage(nav: nav) }
     case .new: beside { NewChatPage(nav: nav) }
     // for pictures only: their real place is the menu bar and the settings window

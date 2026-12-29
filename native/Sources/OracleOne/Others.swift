@@ -40,15 +40,17 @@ struct OtherLine: View {
 /// the edge of what was loaded: a transcript may be a gigabyte, so its end is read first
 struct CutLine: View {
   let nav: Nav, words: String
+  /// nil: the open one
+  var chat: ChatID?
   @State private var busy = false
   var body: some View {
     HStack(spacing: 8) {
       Txt(words, .small, T.text2)
       Button(busy ? L("กำลังโหลด…", "Loading…") : L("โหลดเพิ่ม", "Load more")) {
-        guard let c = nav.conversation, let b = Here.board.body(c.id), Here.reach.readsMore(b.id) else { return }
+        guard let id = chat ?? nav.conversation?.id, let b = Here.board.body(id), Here.reach.readsMore(b.id) else { return }
         busy = true
         nav.scroller.waitsAbove(true)
-        Task { await nav.store.sync(c.id); try? await Task.sleep(for: .seconds(0.3)); nav.scroller.waitsAbove(false); busy = false }
+        Task { await nav.store.sync(id); try? await Task.sleep(for: .seconds(0.3)); nav.scroller.waitsAbove(false); busy = false }
       }.buttonStyle(Pill(kind: .quiet, height: 24)).disabled(busy)
     }.padding(.leading, 12).padding(.trailing, 4).padding(.vertical, 4).background(T.ink(0.04), in: .capsule).frame(maxWidth: .infinity)
   }

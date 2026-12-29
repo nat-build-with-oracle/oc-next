@@ -6,12 +6,14 @@ import SwiftUI
 /// ⌘J again takes the oracle on every computer, once more its whole herdr session, once more this chat alone. ⌘L takes the side jobs along, ⌘L
 /// again the other computers, too
 @MainActor @Observable final class SendTo {
-  enum Scope { case chat, everywhere, session, family, familyAll }
+  /// all: the open oracle in every place it is, on the page of all of them (Everywhere.swift)
+  enum Scope { case chat, everywhere, session, family, familyAll, all }
   private(set) var scope: Scope?
   /// taken out with a click
   private(set) var out: Set<ChatID> = []
   /// a command for several chats was asked for once; the next Return runs it
   private(set) var isAsked = false
+  /// (on the page of all places the bar and its button stay, also with one of them left)
   var isWide: Bool { scope.map { $0 != .chat } ?? false }
 
   func press(_ family: Bool) {
@@ -33,6 +35,7 @@ import SwiftUI
     case .session: [me] + Here.reach.session(of: me)
     case .family: [me] + family
     case .familyAll: [me] + family + main
+    case .all: soul.bodies
     }
     var seen: Set<String> = []
     let rows = bodies.filter { !$0.pane.isEmpty && seen.insert($0.session).inserted }.compactMap { b in Here.board.soul(of: b.chat).map { ChatRow($0, b, nav) } }
@@ -48,6 +51,7 @@ import SwiftUI
     case .session: L("ทั้ง session \(session)", "Whole session \(session)")
     case .family: L("ตัวหลัก + งานแยก", "With side jobs")
     case .familyAll: L("ตัวหลัก + งานแยก + เครื่องอื่น", "With side jobs, everywhere")
+    case .all: L("\(name) ทุกที่", "All of \(name)")
     }
   }
 
@@ -61,12 +65,13 @@ import SwiftUI
     let command = text.hasPrefix("/") && text.dropFirst().first?.isLetter == true
     if command, files.isEmpty, !isAsked { isAsked = true; return }
     let from = "\(me.host) \(me.hsession) \(me.pane)", repo = (soul.id as NSString).lastPathComponent
-    let tag = switch scope { case .family, .familyAll: "[⌘L from \(from) → all \(repo)] "; case .session: "[⌘J from \(from) → session] "; default: "[⌘J from \(from) → remote] " }
+    let tag = switch scope { case .family, .familyAll: "[⌘L from \(from) → all \(repo)] "; case .session: "[⌘J from \(from) → session] "; case .all: to.count > 1 ? "[⌘J from Oracle One → all \(soul.name)] " : ""; default: "[⌘J from \(from) → remote] " }
     let quote = c.quote.map { q in q.text.split(separator: "\n", omittingEmptySubsequences: false).prefix(6).map { "> \($0)" }.joined(separator: "\n") + "\n\n" } ?? ""
     c.draft = ""
     c.files = []
     c.quote = nil
-    close()
+    // (on its own page the next one goes to the same places; and it is a talk with that one oracle)
+    if scope == .all { isAsked = false; Talked.touch(me); for r in to { nav.store.files.wrote(to: r.body) } } else { close() }
     Casts.shared.send(command && files.isEmpty ? text : tag + quote + text, files: files.map(\.path), shown: text.isEmpty ? files.map(\.name).joined(separator: ", ") : text, to: to.map(\.id))
   }
 }

@@ -44,6 +44,16 @@ sent to "the oracle": the text field names the place.
   window it lies over the chat, and only when it is called.
 - The version stands at the foot of the list (`just calver`).
 
+## One oracle, everywhere
+
+Over the places of an oracle in the tree stands **All** (and on the page of its chats a button): everything that was said to it, wherever it is, by the clock (`Everywhere.swift`).
+
+- Every message has its time and its place; a click on the place goes to that chat. A question at one of them is answered there and then, and at the end stands what is done at each of them now.
+- **The field writes to all of them.** They stand over it, and a click takes one out, until one goes elsewhere. What went to all stands there once, with all of its places, and their answers under it. It carries the mark
+  `[⌘J from Oracle One → all Solis]`, so none of them answers as if it were the only one. It counts as a talk with that oracle, unlike words for a whole session.
+- Of a chat with more further up nothing is known before its first line. The others end there, too, and scrolling up brings more of it: nothing is missing without a word.
+- All of them are read while the page is looked at: one at work every two seconds, the others every nine, each by itself.
+
 ## To several at once
 
 The keys of the terminal (`herdr-ask`, `herdr-wtcast`), press by press:

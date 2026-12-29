@@ -18,6 +18,8 @@ private struct TreeOracle: View {
     VStack(spacing: 0) {
       Hover("tree:" + soul.id) { over in head(n, over: over) }
       if n.isOpen {
+        let all = Everywhere.places(soul, nav).count
+        if all > 1 { TreeAll(nav: nav, soul: soul, count: all) }
         ForEach(n.spots) { p in branch(p, last: p.id == n.spots.last?.id) }
         Color.clear.frame(height: 6)
       }
@@ -30,7 +32,7 @@ private struct TreeOracle: View {
       .help(many ? L("มี \(n.rows.count) แชท", "\(n.rows.count) chats") : n.rows.first?.body.place ?? "").accessibilityLabel(words.joined(separator: ", "))
       .contextMenu { if !many, let r = n.rows.first { RowMenu(nav: nav, body_: r.body) } }
   }
-  private func isOpen(_ r: ChatRow?) -> Bool { r?.id == nav.chat && nav.page != .places }
+  private func isOpen(_ r: ChatRow?) -> Bool { r?.id == nav.chat && ![.places, .all].contains(nav.page) }
   /// one computer, and its side jobs a step further in. A single side job without a chat over it needs no step of its own
   @ViewBuilder private func branch(_ p: Spot, last: Bool) -> some View {
     if nav.showsJobs { full(p, last: last) } else if let r = p.front { TreeLeaf(nav: nav, row: r, name: p.name, more: p.session, hidden: p.rows.count - 1, level: 1, last: last, under: nil, on: isOpen(r)) }
@@ -106,7 +108,7 @@ private struct TreeLeaf: View {
 }
 
 /// the lines of a tree: down from the parent, and across to this row
-private struct TreeLines: View {
+struct TreeLines: View {
   let level: Int, last: Bool
   /// on the second level: does the first one go on below
   let under: Bool?

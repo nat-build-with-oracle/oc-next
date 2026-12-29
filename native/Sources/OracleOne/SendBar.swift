@@ -8,7 +8,7 @@ struct SendBar: View {
   var body: some View {
     let scope = to.scope ?? .chat, all = SendTo.all(scope, nav), wideFamily = scope == .familyAll
     VStack(alignment: .leading, spacing: 8) {
-      HStack(alignment: .top, spacing: 6) {
+      if scope != .all { HStack(alignment: .top, spacing: 6) {
         FlowRow(spacing: 6) {
           option(.chat, scope)
           option(.everywhere, scope)
@@ -16,7 +16,7 @@ struct SendBar: View {
           option(wideFamily ? .familyAll : .family, scope)
         }
         RoundButton(symbol: "xmark", words: L("ส่งถึงแชทนี้เท่านั้น Esc", "Only this chat Esc"), size: 24) { to.close(); nav.focus.take() }
-      }
+      } }
       if to.isWide {
         ScrollView { FlowRow(spacing: 5) { ForEach(all) { r in target(r, scope) } }.padding(.vertical, 1) }.frame(maxHeight: 108).fixedSize(horizontal: false, vertical: true).scrollBounceBehavior(.basedOnSize)
         if to.isAsked {
@@ -29,7 +29,7 @@ struct SendBar: View {
     }.padding(.leading, 12).padding(.trailing, 8).padding(.vertical, 10).sheetCard(16)
   }
   private func option(_ s: SendTo.Scope, _ now: SendTo.Scope) -> some View {
-    let on = s == now, n = SendTo.all(s, nav).count, keys = switch s { case .chat: "⌘J"; case .everywhere: "⌘J ⌘J"; case .session: "⌘J ⌘J ⌘J"; case .family: "⌘L"; case .familyAll: "⌘L ⌘L" }
+    let on = s == now, n = SendTo.all(s, nav).count, keys = switch s { case .chat: "⌘J"; case .everywhere: "⌘J ⌘J"; case .session: "⌘J ⌘J ⌘J"; case .family: "⌘L"; case .familyAll: "⌘L ⌘L"; case .all: "" }
     return Button { to.set(s); nav.focus.take() } label: {
       HStack(spacing: 5) {
         Text(SendTo.words(s, nav)).font(.system(size: 13, weight: on ? .semibold : .medium)).lineLimit(1)

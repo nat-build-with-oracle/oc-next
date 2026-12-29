@@ -44,7 +44,7 @@ struct Root: View {
     switch nav.page {
     case .places where nav.about == Casts.page: CastPage(nav: nav, lead: lead, showsList: alone)
     case .places: PlacesPage(nav: nav, lead: lead, showsList: alone)
-    case .chat, .tasks, .new, .screen: ChatView(nav: nav, lead: lead, showsList: alone)
+    case .chat, .tasks, .new, .screen, .all: ChatView(nav: nav, lead: lead, showsList: alone)
     // for pictures only: their real place is the menu bar and the settings window
     case .menu: MenuBarPanel(nav: nav).clipShape(.rect(cornerRadius: 12)).shadow(radius: 12).frame(maxWidth: .infinity, maxHeight: .infinity)
     case .settings: SettingsView().clipShape(.rect(cornerRadius: 12)).shadow(radius: 12).frame(maxWidth: .infinity, maxHeight: .infinity)
