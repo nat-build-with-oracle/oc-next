@@ -48,7 +48,7 @@ A small file says who is in the team; [teams/garden.yaml](teams/garden.yaml) is 
 | `members:` with `name:` and `role:` | needed (the role may wait). Each gets a folder, a `CLAUDE.md` that says who it is and who the others are, and a Claude Code of its own |
 | `name:`, `purpose:`, `rules:` | go into everybody's `CLAUDE.md` |
 
-`just charter FILE` reads it and says who would be there (it needs Python with PyYAML). Somebody new: write the name into the file, `just team garden FILE`. A `CLAUDE.md` that exists is never
+`just charter FILE` reads it and says who would be there (it needs Python with PyYAML, which `setup.sh` brings). `just up` and `just team` read it the same way first: with a wrong charter nothing is built or written. Somebody new: write the name into the file, `just team garden FILE`. A `CLAUDE.md` that exists is never
 written over, and nobody is taken away: who leaves the charter stays until a person closes the pane. When the box starts, everybody in the charter runs again.
 
 Other repositories are cloned in the box: `ssh` in, or open a session with Oracle Desk.

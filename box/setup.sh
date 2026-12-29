@@ -1,9 +1,10 @@
 #!/bin/bash
-# What a bare Ubuntu or Debian needs for a box: git, just, Docker with Compose. Run it as yourself; it asks sudo. What is there already is left alone.
+# What a bare Ubuntu or Debian needs for a box: git, just, a YAML reader for the charter, Docker with Compose. Run it as yourself; it asks sudo. What is there already is left alone.
 set -euo pipefail
 [ "$(uname -s)" = Linux ] || { echo "setup.sh: the box runs on Linux. A Mac needs only the app: just app one" >&2; exit 1; }
 command -v apt-get > /dev/null || { echo "setup.sh: no apt here. Install git, just and Docker with Compose 2 by hand" >&2; exit 1; }
 want=(); for p in git just curl; do command -v $p > /dev/null || want+=($p); done
+python3 -c 'import yaml' 2> /dev/null || want+=(python3-yaml)
 command -v docker > /dev/null || want+=(docker.io)
 docker compose version > /dev/null 2>&1 || want+=(docker-compose-v2)
 docker buildx version > /dev/null 2>&1 || want+=(docker-buildx)

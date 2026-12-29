@@ -21,6 +21,10 @@ compose() { docker compose --project-directory "$here" -f "$here/compose.yaml" -
 # the lead of a charter as OWNER/NAME, read without a YAML reader: the box reads it properly
 lead() { local o l; o="$(sed -nE "s|^repo: *[\"']?([A-Za-z0-9_.-]+)/.*|\1|p" "$1" | head -n 1)"; l="$(sed -nE "s|^lead: *[\"']?([A-Za-z0-9_.-]+).*|\1|p" "$1" | head -n 1)"
   [ -n "$o" ] && [ -n "$l" ] || die "a charter needs repo: OWNER/NAME and lead: NAME: $1"; echo "$o/$l"; }
+# the charter is read before anything is written or built, by the reader of the box and of `just charter`, so the words are the same
+charter() { [ -s "$1" ] || die "there is no charter $1"
+  if python3 -c 'import yaml' 2> /dev/null; then python3 "$here/team.py" "$1" --check > /dev/null
+  else lead "$1" > /dev/null; echo "box.sh: python3-yaml is not here, so only repo: and lead: are looked at now; the box reads the members" >&2; fi; }
 known() { [ -f "$env" ] || die "there is no box $name here"; }
 say() { # what an app is given
   ( . "$env"; f="$(docker exec "$box" ssh-keygen -lf /etc/ssh/keys/ssh_host_ed25519_key.pub | cut -d' ' -f2)"; echo "CONNECT oracle@$BOX_BIND:$BOX_PORT"; echo "HOSTKEY $f"; echo "ORACLE $BOX_ORACLE" ) }
@@ -37,7 +41,7 @@ case "$verb" in
     port="${port:-${BOX_PORT:-2230}}"; [[ "$port" =~ ^[0-9]+$ ]] && [ "$port" -ge 1024 ] && [ "$port" -le 65535 ] || die "a port from 1024 to 65535"
     bind="${bind:-${BOX_BIND:-$(tailscale ip -4 2> /dev/null | head -n 1 || true)}}"; bind="${bind:-127.0.0.1}"
     [[ "$bind" =~ ^[0-9]+(\.[0-9]+){3}$ ]] && [ "$bind" != 0.0.0.0 ] || die "--bind is one address of this computer, never 0.0.0.0: $bind"
-    if [ -n "$team" ]; then [ -z "$oracle" ] || die "--oracle or --team, not both"; [ -s "$team" ] || die "there is no charter $team"; oracle="$(lead "$team")"; fi
+    if [ -n "$team" ]; then [ -z "$oracle" ] || die "--oracle or --team, not both"; charter "$team"; oracle="$(lead "$team")"; fi
     oracle="${oracle:-${BOX_ORACLE:-me/$name-oracle}}"; [[ "$oracle" =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]] || die "--oracle is OWNER/NAME"
     [[ "${mem:=${BOX_MEMORY:-4g}}" =~ ^[0-9]+[mg]$ ]] || die "--memory like 4g"; [[ "${cpus:=${BOX_CPUS:-2}}" =~ ^[0-9]+(\.[0-9]+)?$ ]] || die "--cpus like 2"
     docker ps -q --filter "name=^$box\$" | grep -q . || ! (exec 3<> "/dev/tcp/$bind/$port") 2> /dev/null || die "port $port is taken: --port"
@@ -49,7 +53,7 @@ case "$verb" in
     # (a new key counts at once, also in a box that runs already)
     docker exec "$box" install -m 644 -o root -g root /run/oracle-box/authorized_keys /etc/ssh/keys/authorized_keys
     [ -z "$team" ] || "$0" team "$name"; say;;
-  team) known; [ -z "${3:-}" ] || { [ -s "$3" ] || die "there is no charter $3"; lead "$3" > /dev/null; cat "$3" > "$conf/$name.team.yaml"; }
+  team) known; [ -z "${3:-}" ] || { charter "$3"; cat "$3" > "$conf/$name.team.yaml"; }
     [ -s "$conf/$name.team.yaml" ] || die "this box has no charter: box.sh team $name CHARTER.yaml"
     # (the first start may be at it at this moment: one at a time)
     docker exec -i -u oracle "$box" bash -lc 'umask 077; mkdir -p ~/.config/oracle-box; cat > ~/.config/oracle-box/team.yaml; exec 9> ~/.config/oracle-box/lock; flock -w 90 9 || { echo "somebody else is at the charter for too long" >&2; exit 1; }; oracle-box-team ~/.config/oracle-box/team.yaml' < "$conf/$name.team.yaml";;

@@ -36,6 +36,9 @@ docker_test() {
   echo "== the box, with $(basename "$charter")"
   refuses "0.0.0.0 is refused" "never 0.0.0.0" "$here/box.sh" up "$name" --key "$tmp/key.pub" --port "$port" --bind 0.0.0.0 --team "$charter"
   refuses "a private key is refused" "that is a private key" "$here/box.sh" up "$name" --key "$tmp/key" --port "$port" --bind 127.0.0.1 --team "$charter"
+  sed 's/^lead:.*/lead: nobody/' "$charter" > "$tmp/wrong.yaml"
+  refuses "a charter whose lead is no member is refused" "charter: the lead nobody is no member" "$here/box.sh" up "$name" --key "$tmp/key.pub" --port "$port" --bind 127.0.0.1 --team "$tmp/wrong.yaml"
+  is "and nothing is written for it" test ! -e "$XDG_CONFIG_HOME/oracle-box/$name.env"
   "$here/box.sh" up "$name" --key "$tmp/key.pub" --port "$port" --bind 127.0.0.1 --team "$charter" 2> "$tmp/up.err" | tee "$tmp/up" || { cat "$tmp/up.err"; die "the box did not start"; }
   key="$(sed -n 's/^HOSTKEY //p' "$tmp/up")"
   echo "== from outside, as the app comes in"
