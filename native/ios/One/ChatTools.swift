@@ -14,9 +14,10 @@ struct ChatTools: ToolbarContent {
   }
   var body: some ToolbarContent {
     let b = Here.board.body(chat.id), soul = Here.board.soul(of: chat.id), hasPane = b?.pane.isEmpty == false
-    if let back = nav.cameFrom {
+    // always there, and not only when Desk opened this chat. (A slim window needs the room for the name: there the way stands in the menu)
+    if nav.cameFrom != nil || (Sister.desk.canOpen && !isTight) {
       ToolbarItem(placement: .topBarLeading) {
-        Button { nav.cameFrom = nil; openURL(back) } label: { HStack(spacing: 4) { Image(systemName: "chevron.left").font(.system(size: 14, weight: .semibold)); Text("Desk").font(.system(size: 16, weight: .medium)) }.padding(.horizontal, 4) }.tint(T.text).accessibilityLabel(L("กลับไปที่ Oracle Desk", "Back to Oracle Desk"))
+        Button { if let back = nav.cameFrom { nav.cameFrom = nil; openURL(back) } else { Sister.desk.open() } } label: { HStack(spacing: 4) { Image(systemName: "chevron.left").font(.system(size: 14, weight: .semibold)); Text("Desk").font(.system(size: 16, weight: .medium)) }.padding(.horizontal, 4) }.tint(T.text).accessibilityLabel(nav.cameFrom == nil ? L("ไปที่ Oracle Desk", "Go to Oracle Desk") : L("กลับไปที่ Oracle Desk", "Back to Oracle Desk"))
       }
     }
     // (made anew when the window gets another shape: the bar gives it no more room than it had)

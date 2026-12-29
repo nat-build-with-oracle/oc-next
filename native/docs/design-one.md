@@ -38,7 +38,7 @@ sent to "the oracle": the text field names the place.
 - A mark in the list means something: a ring works, an orange dot waits, a blue dot is an answer nobody read. Free is no news and has no mark.
 - **The chat's head**: name, place, what it does. The place is a button when there are more chats. *Chat | Screen* (⇧⌘I) puts the terminal in
   the place of the messages, with the text field still under it.
-- **To Oracle Desk**: a button over the list brings it to the front as it was left, and *Show in Oracle Desk* in a chat's menu brings it with the card of that oracle
+- **To Oracle Desk**: a button over the list and *‹ Desk* in every chat, whoever opened it, bring it to the front as it was left, and *Show in Oracle Desk* in a chat's menu brings it with the card of that oracle
   (`oracle-desk://chat/…`, `Sister.swift`). There the arrow beside the field leads back to the chat. Without Oracle Desk on that device neither is there.
 - **Details** (⌘I): terminal, place, transcript and the oracle's other chats beside the chat, wherever 440 points are left for it. In a narrower
   window it lies over the chat, and only when it is called.
