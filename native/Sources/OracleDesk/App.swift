@@ -13,7 +13,7 @@ struct OracleDeskApp: App {
   init() {
     Self.thinScrollers()
     let boot = Boot.begin("desk", places: true, chats: false)
-    let reach = boot.reach!, desk = Desk(reach, remembers: !boot.isStage)
+    let reach = boot.reach!, desk = Desk(reach, remembers: !boot.isStage || CommandLine.arguments.contains("--remembers"))   // (a check wants to see what is remembered)
     (self.reach, self.desk) = (reach, desk)
     // (a run for a picture or a check has one only when it is told where)
     let asked = ProcessInfo.processInfo.environment["OC_NEXT_DESK_SOCK"] != nil
@@ -46,8 +46,9 @@ struct Root: View {
   let desk: Desk, reach: Reach
   var body: some View {
     ZStack {
-      Overview(desk: desk) { Color.clear.frame(height: 52).dragsWindow() }.opacity(desk.opener == nil ? 1 : 0).allowsHitTesting(desk.opener == nil).accessibilityHidden(desk.opener != nil)
+      Overview(desk: desk) { Color.clear.frame(height: 52).dragsWindow().overlay(alignment: .trailing) { if desk.pinsAside, !desk.pins.isEmpty { PinSwitch(desk: desk).padding(.trailing, 22) } } }.opacity(desk.opener == nil ? 1 : 0).allowsHitTesting(desk.opener == nil).accessibilityHidden(desk.opener != nil)
       if let o = desk.opener { NewSession(desk: desk, o: o).transition(.opacity) }
+      Sides(desk: desk).opacity(desk.opener == nil ? 1 : 0).allowsHitTesting(desk.opener == nil)
       Corner(desk: desk).opacity(desk.opener == nil ? 1 : 0).allowsHitTesting(desk.opener == nil)
       if let h = desk.held { Moons(desk: desk, held: h).transition(.opacity) }
       ToldBar(desk: desk)

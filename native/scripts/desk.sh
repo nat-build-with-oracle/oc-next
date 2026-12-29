@@ -31,6 +31,10 @@ sips -s format png -Z 300 ../docs/pictures/one.jpg --out "$out/look.png" > /dev/
 go bags "watch=Solis/3;wait=.8;bag=$out/look.png;bag=$out/second.png;bag=$out/notes.txt;wait=.8;tree=$out/bags1.tree;press=Remove second.png;wait=.3;reply=Is this high?;wait=5;talk;tree=$out/bags2.tree"
 go bag "watch=Solis/1;wait=.8;bag=$out/look.png;reply=;wait=5;talk;tree=$out/bag1.tree;bag=$out/empty.png;wait=.6;tree=$out/bag2.tree;reply=Words;wait=1.5;talk;tree=$out/bag3.tree"
 go asks "watch=Homekeeper;wait=.4;talk"
+# round faces at the sides: several of them, carried with the mouse, one onto the cross; and the pins there
+size=1000x900 go faces "watch=Solis;wait=.6;stand=small;wait=1;note=one;faces;carry=942,842,200,300;wait=1;note=left;faces;carry=58,300,8,300;wait=1;watch=Tide;wait=.6;stand=small;wait=1;note=two;faces;tree=$out/faces.tree;watch=Harbor;wait=.6;note=third;faces;stand=small;wait=1;note=three;faces;click=20,300;wait=1;note=open;faces;press=Close;wait=.8;note=shut;faces"
+size=1000x900 go crossed "watch=Tide;wait=.6;stand=small;wait=1;faces;carry=942,842,500,824;wait=1.2;note=gone;faces"
+size=1000x900 go pinned "pin=Homekeeper;pin=Solis;wait=.3;press=Pins to the sides;wait=.8;faces;tree=$out/pinned.tree;carry=996,100,500,824;wait=1.2;note=off;faces;desk;press=Undo;wait=.8;note=back;faces;press=Pins back;wait=.8;note=bar;faces;tree=$out/pinned2.tree"
 # its terminal in the place of the messages, and back to them: with the switch, with the keys, and from a question
 go screen "watch=Solis/3;wait=.8;press=Screen;wait=2.2;tree=$out/screen.tree;press=All 3 places;wait=1;tree=$out/screen2.tree;key=cmd+shift+i;wait=1.5;tree=$out/screen3.tree"
 go screens "watch=Homekeeper;wait=1;screen;wait=1.5;tree=$out/screens.tree;press=Waits for you;wait=.5;tree=$out/screens2.tree"
@@ -49,6 +53,8 @@ go scroll "watch=Solis/3;wait=.8;talk;wheel=580,700,4000;wait=.8;note=up;talk;tr
 # a computer is held: one message to everybody on it, or in one of its teams; and what Claude Code can be told to do there, after a "/"
 attic="$(sed -n 's/.*Button "attic, [^"]*session" at \([0-9]*\),\([0-9]*\) size .*/\1 \2/p' "$out/work.tree" | head -1 | awk '{ print $1 + 276 "," $2 + 42 }')"
 size=1000x900 go horn "rclick=$attic;wait=.8;tree=$out/horn.tree;type=/re;wait=.5;tree=$out/horn2.tree;key=down;wait=.2;key=return;wait=.3;key=return;wait=.4;tree=$out/horn3.tree;key=return;wait=3;tree=$out/horn4.tree"
+# one oracle in all its places: out of the ring round its face
+size=1000x900 go tellall "rclick=$solis;wait=.8;tree=$out/tell1.tree;press=Tell all 3;wait=.6;tree=$out/tell2.tree;shout=Where are you all?;tree=$out/tell3.tree;wait=5;rested;watch=Solis/3;wait=1;tree=$out/tell4.tree"
 go shout "call=studio/home;wait=.4;shout=Please push what is finished;press=Close;wait=.3;tree=$out/shout.tree"
 go some "call=attic;wait=.4;press=At work, 4;wait=.2;shout=How far are you?"
 # by what one works on, wherever it runs; and one message to everybody on it
@@ -111,6 +117,16 @@ check "all of its places are a chat again" screen2.tree 'Button "Only .* · atti
 check "the keys do the same, for the place the words go to" screen3.tree '"Its terminal"' 'Button "Only ' && check "and it says which one that is" screen3.tree 'TextArea "To Weekly solar report at studio"'
 check "a question there leads to its answers" screens.tree 'Button "Waits for you[.] Answer in the chat"' 'Button "2, Everything"' && check "in the chat" screens2.tree 'Button "2, Everything"' '"Its terminal"'
 check "whoever was written to from here stays in front of what ran after it" wrote '^RESTED Tide, Pigment, River'
+part() { awk -v n="NOTE $2" '$0 == n {on=1; next} /^NOTE /{on=0} on' "$out/$1" > "$out/$1.$2"; }
+for p in one left two third three open shut; do part faces $p; done; part crossed gone; for p in off back bar; do part pinned $p; done
+check "made small, somebody is a round face at the side" faces.one '^FACES Solis right small 1.00$' && check "the mouse takes it to the other side" faces.left '^FACES Solis left small 0[.]3'
+check "pushed over the edge half of it is left, and there may be more of them" faces.two '^FACES Solis left away 0[.]3[0-9] [|] Tide right small 1.00$' && check "each a button" faces.tree 'Button "Solis, put away at the edge' && check "the other one, too" faces.tree 'Button "Tide, made small'
+check "whoever comes next leaves them where they are" faces.third '^FACES Solis left away 0[.]3[0-9] [|] Tide right small 1.00 OPEN Harbor$' && check "and becomes the third" faces.three '^FACES Harbor right small 1.00 [|] Solis left away .* [|] Tide right small 1.00$'
+check "a click opens it" faces.open 'OPEN Solis$' 'FACES .*Solis .*OPEN' && check "closed, it is gone, and the others stay" faces.shut '^FACES Harbor right small 1.00 [|] Tide right small 1.00$'
+check "over the cross a face is gone" crossed.gone '^FACES $'
+check "the pins can stand at the sides" pinned '^FACES Homekeeper right away 0.02 pin [|] Solis right away 0.12 pin$' 'STAGE' && check "and not in the bar" pinned.tree 'Button "Pins back into the bar"' 'Button "Solis, attic, (working|finished|free)"'
+check "a pin goes with its face" pinned.off '^FACES Solis right away 0.12 pin$' && check "and is no pin any more" pinned.off 'PINS Solis@' 'PINS Homekeeper' && check "and it can be had back, where it was" pinned.back '^FACES Homekeeper right away 0.02 pin [|] Solis'
+check "and all of them go back into the bar" pinned.bar '^FACES $' && check "which is there again" pinned2.tree 'Button "Pins to the sides"'
 check "a click on somebody brings them to the corner" look '^WATCH Solis@attic open 2 messages'
 check "somebody in several places comes up with all of them" look '^WATCH Solis@attic open .* ALL ' && check "each with its messages" look.tree 'Button "Only move db · garden ada"'
 check "but one that was pressed by its name comes alone" named '^WATCH (Harbor|Mosaic)@studio open' ' ALL '
@@ -134,6 +150,8 @@ check "a computer that is held takes one message for everybody on it" horn.tree 
 check "what it can be told to do stands there after a slash" horn2.tree 'Button "/release-notes, ' 'Button "/weather'
 check "a command is asked about once more" horn3.tree 'runs at once in 20 terminals' 'have it'
 check "and then all of them have it" horn4.tree '20 of 20 have it · /review'
+check "somebody in several places can be told something in all of them" tell1.tree 'Button "Tell all 3"' && check "each place is there" tell2.tree 'Group "Megaphone to Solis"' && check "by its computer" tell2.tree 'Button "Solis, garden ada, finished' && check "all of them are meant" tell2.tree 'Button "Send to 3"'
+check "and all of them have it" tellall '^HORN Solis  to 3 of 3: .*there' 'failed' && check "that is a talk with it" tellall '^RESTED (.*, )?Solis, River'
 check "words go to one team alone" shout '^HORN home on studio  to 6 of 6: .*there' 'failed'; check "and it can be closed" shout.tree 'Button "attic, ' 'Megaphone'
 check "or only to those at work" some '^HORN attic  to 4 of 20: .*there'
 check "a work is one row, on all its computers and accounts" works '^WORK harbour-works 6 on .*studio.* as ada,kim: '; check "and says so on the page" works.tree 'Button "harbour-works, .*attic.*, 6 session' 'Button "attic, '

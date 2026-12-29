@@ -60,9 +60,22 @@ a click on somebody else changes it. It stands at the right; a button at its hea
   - The time of an answer is that of its last words, not of the moment its turn began.
   - A place that was read only from some point on says so at that point, and one that cannot be read at the moment says that. What two transcripts share (a worktree may begin as a copy) stands there once.
   - The field says which place hears what one writes: always one.
-- The pin at its head keeps them at the top of the page. `−` makes it a face in the corner, with a ring while it works. What it says meanwhile stands beside it for seven seconds, and
-  a blue number stays. It goes with a finger that draws it to the edge, from wherever on it (a row, a button and a text, too, and nothing of them is pressed then), and leaves half a face there. A click brings it back, `×` ends it. A second click on the same person makes it small, too.
+- The pin at its head keeps them at the top of the page. `−` makes it a round face at the side (see below), and so do a second click on the same person and a finger that draws the sidebar to the edge, from wherever on it (a row, a
+  button and a text, too, and nothing of them is pressed then); that one leaves half a face there. `×` ends it.
 - It belongs to a terminal, not to a conversation: after a `/clear` it goes on with the new one.
+
+### Faces at the sides
+
+There may be as many as one likes, left and right (`Sides.swift`). Each is an oracle, in a ring in the colour of what it does. What it says meanwhile stands beside it for seven seconds, and a blue number stays.
+
+- A click brings its card, at that side. Whoever is opened next leaves it where it was: it goes back to its place, and nobody else moves up meanwhile.
+- A finger or the mouse carries it **anywhere**: let go it sticks to the nearer side, at that height. Pushed against the edge half of it goes behind, where it covers nothing. While it is carried a cross stands at the foot
+  of the page: let go there it is gone.
+- Two that would lie over each other make room. Where a side is full they close up.
+- The **pins** can stand there, too, instead of in the bar over the page: the pin in the bar takes all of them to the sides, and the same one at the top of the page takes them back. `×` on such a card only puts it back; over the cross
+  the pin goes as well, and can be had back for nine seconds.
+- They are remembered from one start to the next, on that device alone: each screen has its own room. Which ones are pinned is the same everywhere. A face belongs to an oracle and not to a session: when that one ends it goes on with another of its
+  places, and it goes when there is none for a minute.
 
 It is read every two seconds while it works, every four while it rests, every eight while only the face is there, and not at all when nobody sees the window.
 The other places are read only while all of them are looked at: one at work every two seconds, the rest every twelve, each by itself, so that a computer that takes long holds up nobody
@@ -70,12 +83,13 @@ The other places are read only while all of them are looked at: one at work ever
 
 **Hold somebody who is in several places** (a finger or the mouse button, or a right click): the page blurs, the face comes to the middle, and its places come out around it like moons, one round button
 for each computer and worktree, always in the same order, with a ring in the colour of what goes on there. Go to one with the finger still down and let go, or let go first
-and click one. Over a place one reads what it said last. Above the face stand *Pin*, *Look here* and *Open chat* (`Moons.swift`). Somebody who is in one place has no moons:
+and click one. Over a place one reads what it said last. Above the face stand *Pin*, *Look here*, *Tell all 4* (the megaphone, to this oracle in every place it is) and *Open chat* (`Moons.swift`). Somebody who is in one place has no moons:
 there is nothing to choose, and the card comes at once. With VoiceOver the places are actions of the session itself.
 
 ## The megaphone
 
-**Hold a computer, a team or a work** (or a right click): one message to everybody on it, for a work on whichever computer they are, in the place of the sidebar (`Horn.swift`). All are ticked but those who ask something, because a question
+**Hold a computer, a team or a work** (or a right click): one message to everybody on it, for a work on whichever computer they are, in the place of the sidebar (`Horn.swift`). The same for one
+oracle that is in several places: hold its face and choose *Tell all 4*; the list has its places then, and it counts as a talk with it. All are ticked but those who ask something, because a question
 takes no words. *All*, *At work* and *At rest* tick at once, a second click on the same one ticks nobody, and a click on a name changes that one. The button says to how many it goes, and
 beside each name stands what became of it there: on its way, there, or why not.
 

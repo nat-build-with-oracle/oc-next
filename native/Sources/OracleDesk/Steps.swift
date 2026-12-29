@@ -4,7 +4,7 @@ import OracleCore
 import OracleKit
 
 /// what a check or a picture asks for with `--do`, the same on the Mac and on an iPad:
-///   pin=ORACLE  unpin=ORACLE  spots=ORACLE (prints where it is)  watch=ORACLE[/N]  stand=open|small|away  side=left|right  reply=WORDS  screen[=off]  rested (prints who rests)  settled (waits for every computer)  pick=N (an answer to its question)  call=COMPUTER[/TEAM] (the megaphone)  shout=WORDS (through it)  slash=/WO (prints the skills)  hush=COMPUTER (a made-up one falls silent)  hold=ORACLE  over=N (the Nth moon)  take  talk (prints the card)  level=computers|teams|sessions  every (all places of whoever is looked at)  unfold=NAME (a computer, or COMPUTER/TEAM)  new[=COMPUTER[/TEAM]]  computer=NAME  crew=NAME  oracle=NAME  first=WORDS  go
+///   pin=ORACLE  unpin=ORACLE  spots=ORACLE (prints where it is)  watch=ORACLE[/N]  stand=open|small|away  side=left|right  faces (prints those at the sides)  pins=aside|bar  reply=WORDS  screen[=off]  rested (prints who rests)  settled (waits for every computer)  pick=N (an answer to its question)  call=COMPUTER[/TEAM]|work:OWNER|oracle:NAME (the megaphone)  shout=WORDS (through it)  slash=/WO (prints the skills)  hush=COMPUTER (a made-up one falls silent)  hold=ORACLE  over=N (the Nth moon)  take  talk (prints the card)  level=computers|teams|sessions  every (all places of whoever is looked at)  unfold=NAME (a computer, or COMPUTER/TEAM)  new[=COMPUTER[/TEAM]]  computer=NAME  crew=NAME  oracle=NAME  first=WORDS  go
 ///   yes, no (to the question about the folder)  leave  desk (prints what there is)
 extension Desk {
   func step(_ name: String, _ v: String) async -> Bool {
@@ -14,7 +14,7 @@ extension Desk {
     case "spots": if let s = machines.flatMap(\.sessions).first(where: { names[$0.id]?.lowercased() == v.lowercased() }) { print("SPOTS " + spots(of: s).map { "\($0.words) (\($0.about))" }.joined(separator: " | ")) } else { print("STAGE nobody called \(v)") }
     case "watch":
       let who = p.first ?? "", n = p.count > 1 ? Int(p[1]) ?? 1 : 1
-      if let s = machines.flatMap(\.sessions).first(where: { names[$0.id]?.lowercased() == who.lowercased() }) { let all = spots(of: s); corner.look(p.count > 1 && all.indices.contains(n - 1) ? all[n - 1].session : s); horn = nil } else { print("STAGE nobody called \(who)") }
+      if let s = machines.flatMap(\.sessions).first(where: { names[$0.id]?.lowercased() == who.lowercased() }) { let all = spots(of: s); read(p.count > 1 && all.indices.contains(n - 1) ? all[n - 1].session : s) } else { print("STAGE nobody called \(who)") }
       for _ in 0..<80 where !corner.isRead { try? await Task.sleep(for: .milliseconds(100)) }
     case "reply": corner.draft = v; corner.send(reach)
     // its terminal in the place of the messages, and back: screen, screen=off
@@ -26,12 +26,15 @@ extension Desk {
     // a picture or a file into the field of whoever is looked at: bag=PATH
     case "bag": corner.attach([URL(fileURLWithPath: v)], reach)
     case "pick": if let n = Int(v) { corner.answer(n, nil, reach) }
-    case "side": if let w = Watch.Side(rawValue: v) { corner.side = w } else { print("STAGE no side \(v)") }
+    case "side": if let w = Watch.Side(rawValue: v) { corner.side = w; side = w } else { print("STAGE no side \(v)") }
     case "stand": if let w = Watch.Stand(rawValue: v) { corner.stand = w } else { print("STAGE no stand \(v)") }
+    // every face at a side: whose, where, and whether it is there on account of a pin. pins=aside|bar
+    case "faces": print("FACES " + faces.map { w in "\(w.session.flatMap { names[$0.id] } ?? "?") \(w.side) \(w.stand) \(String(format: "%.2f", w.high))\(w.isPin ? " pin" : "")" }.sorted().joined(separator: " | ") + (corner.isBeside ? " OPEN \(corner.session.flatMap { names[$0.id] } ?? "?")" : ""))
+    case "pins": pinsAside = v == "aside"
     case "hold": if let s = machines.flatMap(\.sessions).first(where: { names[$0.id]?.lowercased() == v.lowercased() }) { hold(s, at: CGPoint(x: 380, y: 400)); lift() } else { print("STAGE nobody called \(v)") }
     case "over": if let h = held { let all = spots(of: h.session), n = Int(v) ?? 1; if all.indices.contains(n - 1) { hover("spot:" + all[n - 1].id) } }
     case "take": if let h = held, let id = h.over, let p = spots(of: h.session).first(where: { "spot:" + $0.id == id }) { letGo(); read(p.session) }
-    case "call": if v.hasPrefix("work:") { if let w = works.first(where: { $0.id == v }) { call(w) } else { print("STAGE no work \(v)") } } else if let m { call(m, c) } else { print("STAGE no computer \(v)") }
+    case "call": if v.hasPrefix("oracle:") { let who = v.dropFirst(7).lowercased(); if let s = machines.flatMap(\.sessions).first(where: { names[$0.id]?.lowercased() == who }) { callAll(s) } else { print("STAGE nobody called \(who)") } } else if v.hasPrefix("work:") { if let w = works.first(where: { $0.id == v }) { call(w) } else { print("STAGE no work \(v)") } } else if let m { call(m, c) } else { print("STAGE no computer \(v)") }
     case "shout", "slash":
       guard let h = horn else { print("STAGE nobody is called"); return true }
       h.draft = v
