@@ -137,3 +137,15 @@ It asks the Oracle One of a Mac, through the same door and with the same code as
 stays narrow: a folder that the Mac has told, a herdr session that runs there, and only terminals that were opened this way are answered or closed.
 
 `scripts/desk.sh` proves the app on made-up computers, and with a simulator's name the iPad app through a Mac's door.
+
+## What it costs to look at it
+
+A page like this lies open for hours. On 29 December 2026 it took a quarter of an iPad's battery in 34 minutes: the rings round those at work turned for ever, and while one
+of them moves, the screen is put together anew in every frame, however still the rest is. The app itself had nothing to do. So:
+
+- **A ring is one finished picture that turns** (`Rings.swift`): no gradient and no mask that would be drawn again each time, and it asks for 20 frames a second and no more.
+- **In Low Power Mode and with Reduce Motion the rings stand still.** Bright in front and fading behind them they say the same.
+- **On a phone's line and in Low Power Mode news comes in bundles** (`Thrift.swift`): the device tells the Mac that it wants to hear something every four seconds, not every second, and
+  asks half as often itself. The radio stays awake for seconds after every bit that comes.
+
+`scripts/ios.sh idle desk DEVICE …` tells what the app takes while nobody does anything, and what the system draws for it. With nine at work that was 10 to 12 % of a core, and is 3 to 5.

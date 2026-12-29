@@ -94,11 +94,11 @@ import SwiftUI
         g.addTask { @MainActor in
           var last = Date.distantPast, fine = true
           while !Task.isCancelled {
-            if isSeen(), let p = places().first(where: { $0.id == id }), Date.now.timeIntervalSince(last) > (!fine ? 20 : Mood(p) == .works ? 1.5 : 12) {
+            if isSeen(), let p = places().first(where: { $0.id == id }), Date.now.timeIntervalSince(last) > Thrift.shared.wait(!fine ? 20 : Mood(p) == .works ? 1.5 : 12) {
               fine = await self.readOther(p, reach)
               last = .now
             }
-            try? await Task.sleep(for: .seconds(2))
+            try? await Task.sleep(for: .seconds(Thrift.shared.wait(2)))
           }
         }
       }
@@ -179,7 +179,7 @@ import SwiftUI
         }
       }
       let pause = stand != .open ? 8.0 : session.map(Mood.init) == .works ? 2 : 4
-      try? await Task.sleep(for: .seconds(pause))
+      try? await Task.sleep(for: .seconds(Thrift.shared.wait(pause)))
     }
   }
   private func read(_ s: Session, _ reach: any Reaching) async throws {

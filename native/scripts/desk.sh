@@ -57,7 +57,7 @@ go scroll "watch=Solis/3;wait=.8;talk;wheel=580,700,4000;wait=.8;note=up;talk;tr
 attic="$(sed -n 's/.*Button "attic, [^"]*session" at \([0-9]*\),\([0-9]*\) size .*/\1 \2/p' "$out/work.tree" | head -1 | awk '{ print $1 + 276 "," $2 + 42 }')"
 size=1000x900 go horn "rclick=$attic;wait=.8;tree=$out/horn.tree;type=/re;wait=.5;tree=$out/horn2.tree;key=down;wait=.2;key=return;wait=.3;key=return;wait=.4;tree=$out/horn3.tree;key=return;wait=3;tree=$out/horn4.tree"
 # one oracle in all its places: out of the ring round its face
-size=1000x900 go tellall "rclick=$solis;wait=.8;tree=$out/tell1.tree;press=Tell all 3;wait=.6;tree=$out/tell2.tree;shout=Where are you all?;tree=$out/tell3.tree;wait=5;rested;watch=Solis/3;wait=1;tree=$out/tell4.tree"
+size=1000x900 go tellall "rclick=$solis;wait=.8;tree=$out/tell1.tree;press=Tell all 3;wait=.6;tree=$out/tell2.tree;shout=Where are you all?;tree=$out/tell3.tree;wait=2$(printf ';wait=1;rested%.0s' 1 2 3 4 5 6 7 8);watch=Solis/3;wait=1;tree=$out/tell4.tree"
 go shout "call=studio/home;wait=.4;shout=Please push what is finished;press=Close;wait=.3;tree=$out/shout.tree"
 go some "call=attic;wait=.4;press=At work, 4;wait=.2;shout=How far are you?"
 # by what one works on, wherever it runs; and one message to everybody on it

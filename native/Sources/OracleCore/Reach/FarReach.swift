@@ -81,10 +81,19 @@ public final class FarReach: Reaching, @unchecked Sendable {
         do {
           // first what was done here meanwhile: else the Mac's older word would undo it
           await pay()
-          let known = await MainActor.run { DoorKnown(lasts: store?.lasts.filter { $0.value.v == 3 }.mapValues(\.modified) ?? [:]) }
-          // the Mac says every ten seconds that it is there
-          let all: AsyncThrowingStream<DoorNews, Error> = line.lines("/one/live", known, silence: 35)
-          for try await n in all { for e in await take(n) { c.yield(e) } }
+          while !Task.isCancelled {
+            let pace = Thrift.shared.pace
+            let known = await MainActor.run { DoorKnown(lasts: store?.lasts.filter { $0.value.v == 3 }.mapValues(\.modified) ?? [:], every: pace) }
+            // the Mac says every ten seconds that it is there
+            let all: AsyncThrowingStream<DoorNews, Error> = line.lines("/one/live", known, silence: 35)
+            var isOver = true
+            for try await n in all {
+              for e in await take(n) { c.yield(e) }
+              // back in a wireless network, or out of it: the Mac is told anew how often
+              if Thrift.shared.pace != pace { isOver = false; break }
+            }
+            if isOver { break }
+          }
           c.finish()
         } catch { c.finish(throwing: Self.why(error, line.base)) }
       }

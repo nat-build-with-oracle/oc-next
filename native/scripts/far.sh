@@ -32,6 +32,8 @@ lsof -nP -iTCP:"$port" -sTCP:LISTEN 2>/dev/null > "$out/listen"
 ask /one/hello > "$out/hello"
 sleep 2
 { ask /one/live '{"lasts":{}}' -N -m 8 > "$out/live"; } &
+# a device on a phone's line wants its news in bundles
+{ ask /one/live '{"lasts":{},"every":4}' -N -m 9 | while read -r l; do echo "$(date +%s) ${#l}"; done > "$out/bundles"; } &
 { sleep 2; ask /one/say "{\"id\":\"$(s 4)\",\"text\":\"Is it cold? \$(id)\"}" > "$out/say"; } & wait $!
 ask "/one/talk?id=$(s 1)" > "$out/talk"
 ask "/one/talk?id=$(s 1)&had=$(jq -r .etag "$out/talk")" > "$out/same"
@@ -84,6 +86,7 @@ ask /one/say "{\"id\":\"$(jq -r .ready._0.id "$out/ready")\",\"text\":\"Good eve
 # more callers than it has places for, who say nothing
 if [ ${#devices[@]} = 0 ]; then for _ in $(seq 70); do (sleep 16 | nc 127.0.0.1 "$port" > /dev/null 2>&1) & done; sleep 1; echo "full $(code ask /one/hello "" -m 2)" > "$out/places"; sleep 11; echo "then $(code ask /one/hello "" -m 4)" >> "$out/places"; else echo "then 200" > "$out/places"; fi
 jq -r 'if .isAll then "all \(.bodies|length) bodies, \(.lasts|length) last lines, \([.accounts[]|.host]|join(" "))" else "then \(keys|join(" "))" end' "$out/live" > "$out/lines" 2>/dev/null
+awk 'NR == 1 { a = $1 } NR == 2 { print ($1 - a >= 3 ? "apart" : "at once") }' "$out/bundles" > "$out/apart"; check "a device that saves gets its news in bundles" apart '^apart'
 check "without the key nobody comes in" codes '^none 401'
 check "nor by saying the key: only a seal made with it counts" codes '^key 401'
 check "nor with another key" codes '^wrong 401'

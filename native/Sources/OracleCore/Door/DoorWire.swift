@@ -32,8 +32,8 @@ struct DoorNews: Codable, Sendable, Equatable {
   var isAll: Bool?
 }
 struct DoorWork: Codable, Sendable, Equatable { var doing: Doing?; var since: Double? }
-/// what the device knows already, so that only the rest is sent: session -> the time of the last line it has
-struct DoorKnown: Codable, Sendable { var lasts: [String: Double] }
+/// what the device knows already, so that only the rest is sent: session -> the time of the last line it has. every: it wants news no more often than that, in seconds
+struct DoorKnown: Codable, Sendable { var lasts: [String: Double]; var every: Double? }
 /// the end of a transcript. from: only what came after this message; same: nothing did
 struct DoorTalk: Codable, Sendable { var same: Bool?; var etag: String?; var from: String?; var messages: [WireMessage]? }
 /// files: as `/one/file` named them

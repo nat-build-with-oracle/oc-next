@@ -200,11 +200,14 @@ import Observation
   private final class Line: Sendable {
     private let door: Door
     @MainActor private var known: DoorKnown?, last = DoorNews(), isFirst = true
-    @MainActor init(_ d: Door, _ k: DoorKnown) { (door, known) = (d, k); d.came(1) }
+    /// a device on a phone's line wants its news in bundles
+    private let every: Double
+    @MainActor init(_ d: Door, _ k: DoorKnown) { every = min(30, max(1, k.every ?? 1)); (door, known) = (d, k); d.came(1) }
     deinit { Task { @MainActor [door] in door.came(-1) } }
     @MainActor func next() async -> Data? {
-      for n in 1... {
-        if !isFirst { try? await Task.sleep(for: .seconds(1)) }
+      var waited = 0.0
+      while true {
+        if !isFirst { try? await Task.sleep(for: .seconds(every)); waited += every }
         isFirst = false
         if Task.isCancelled { return nil }
         var line = DoorNews()
@@ -215,9 +218,9 @@ import Observation
           if let k = known { line.lasts = now.lasts?.filter { k.lasts[$0.key] != $0.value.modified || $0.value.v != 3 }; line.isAll = true; known = nil }
           last = now
         }
-        if line != DoorNews() || n % 10 == 0 { return try? JSONEncoder().encode(line) }
+        // (a sign of life every ten seconds)
+        if line != DoorNews() || waited >= 10 { return try? JSONEncoder().encode(line) }
       }
-      return nil
     }
   }
   /// while somebody listens macOS must not put the app to rest, although its window may lie behind others
