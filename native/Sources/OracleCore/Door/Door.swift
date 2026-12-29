@@ -188,9 +188,34 @@ import Observation
     if let t = d.talked { store.files.talk(t) }
     if let t = d.titles { store.files.title(t) }
     if let w = d.written { store.files.wrote(w) }
+    if let n = d.notes { store.files.note(n.compactMap(allowed), told: true) }
+    if let r = d.reader, r.count <= 200 { store.files.reads(r, told: true) }
     store.setNeedsRebuild()
     // the device has read an answer that may be news here: without it the chat would look unread
     store.peek(Array(marks.keys))
+  }
+
+  /// What a device may say of a note is what a person does: write one, answer, put it somewhere, give it to an oracle, wish for something. What the reader made of it (its
+  /// title, its issue, what it asks) stays as it is here: with `undo` an issue is closed, and a device must not name just any
+  private func allowed(_ said: Note) -> Note? {
+    guard Clerk.isID(said.id), (said.answer?.utf8.count ?? 0) <= 20_000, (said.given?.count ?? 0) <= 300 else { return nil }
+    var n = said
+    // a clock that is far ahead there would win for ever
+    n.changed = min(n.changed, Note.now)
+    guard let mine = store.files.notes[n.id] else {
+      n.at = min(n.at, n.changed)
+      (n.by, n.title, n.issue, n.joined, n.question, n.choices, n.repo, n.body, n.wish) = ("", nil, nil, nil, nil, nil, nil, nil, nil)
+      if [.reading, .asking, .proposed].contains(n.state) { n.state = n.reads ? .waiting : .open }
+      return n
+    }
+    // a yes is for the words that stood there
+    if n.wish == .approve, (n.title, n.repo, n.body) != (mine.title, mine.repo, mine.body) { n.wish = nil }
+    (n.text, n.by, n.at, n.title, n.issue, n.joined, n.repo, n.body) = (mine.text, mine.by, mine.at, mine.title, mine.issue, mine.joined, mine.repo, mine.body)
+    // (an answered question may go, but no other one comes from there)
+    if n.question != nil { n.question = mine.question }
+    if n.choices != nil { n.choices = mine.choices }
+    if [.reading, .asking, .proposed].contains(n.state) { n.state = mine.state }
+    return n
   }
 
   // ── the stream ──
@@ -218,6 +243,7 @@ import Observation
         if door.store.isListed {
           let now = door.snapshot()
           line = Door.changes(now, since: last)
+          if known != nil { line.notes = now.notes }
           if let k = known { line.lasts = now.lasts?.filter { k.lasts[$0.key] != $0.value.modified || $0.value.v != 3 }; line.isAll = true; known = nil }
           last = now
         }
@@ -252,6 +278,9 @@ import Observation
     n.talked = store.files.talked
     n.titles = store.files.titles
     n.written = store.files.written
+    n.notes = store.files.notes
+    n.reader = store.files.reader ?? ""
+    n.issues = store.files.issues
     return n
   }
   private static func changes(_ now: DoorNews, since old: DoorNews) -> DoorNews {
@@ -278,6 +307,9 @@ import Observation
     n.talked = more(now.talked, old.talked)
     n.titles = more(now.titles, old.titles)
     n.written = more(now.written, old.written)
+    n.notes = more(now.notes, old.notes)
+    n.reader = whole(now.reader, old.reader)
+    n.issues = whole(now.issues, old.issues)
     return n
   }
 }

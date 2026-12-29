@@ -190,13 +190,18 @@ loses it after ten seconds.
 | `POST /one/file` | a picture or a file on its way into a message, up to 20 MB. The Mac gives it a name, and only that name can be sent with `say` |
 | `GET /one/shot` | a picture out of a transcript |
 | `GET /one/disk` | a picture from the disk of a chat's computer: only one whose path stands in that chat's own transcript, and only what begins like a PNG, JPEG, GIF or WebP |
-| `POST /one/done` | what was read, pinned or written on the device |
+| `POST /one/done` | what was read, pinned or written on the device, and its notes |
 | `GET /one/folders`, `POST /one/open`, `/settle`, `/trust`, `/discard` | a new session, step by step ([Oracle Desk](design-desk.md)). Only in a folder that `folders` told and in a herdr session that runs there; the last three only for a terminal that was opened this way |
 | `POST /one/branch`, `GET /one/unsaved`, `POST /one/close` | a worktree of the oracle a chat belongs to: a new one, what is in one only, and the end of its session. The device names a chat and a word or two; of the word only letters, digits and dashes are left, and the Mac makes the path. An oracle's own chat is not closed |
 
 What was read, what is pinned and whom one talked with last is the same on both: read it on the iPad, and it is read on the Mac. So is to whom one wrote from the apps, which orders
 the line of faces in [Oracle Desk](design-desk.md). Before iOS puts
 the app to sleep it hangs up: a line that stays open for nobody would have the Mac look around once a second all night.
+
+**Notes** (`Notes.swift`) and who reads them go both ways like that, the open issues only to the device. What is written without a line waits on the device's disk (`unsent.json`), also when the
+app is ended, and goes out when a Mac answers that knows notes. Of two versions the later one counts, and no time is later than the Mac's own clock. A device can write, answer, move and give
+away a note and wish for something; its title, its issue and what is asked stay as the Mac has them. What a wish sets off is decided on the Mac alone (`Reach/Clerk.swift`): it runs `gh` for the open issues
+and to close one, and tells the reader how many notes wait, never what is in them. `scripts/notes.sh` proves that part with a stand-in for `gh`.
 
 **The look** (`ios/One`) is that of the Mac for a finger: 340 points of list, rows of 44 and more, the details beside the chat from 1100 points on. Whom one
 can talk to and to whom a message goes are the Mac's own files (`Souls`, `Spots`, `SendTo`), and how a chat looks are the parts of
