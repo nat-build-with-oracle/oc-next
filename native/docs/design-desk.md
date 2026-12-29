@@ -41,7 +41,11 @@ a click on somebody else changes it. It stands at the right; a button at its hea
   there stands in the field again, with the reason. Everybody has a draft of their own.
 - A **question** that waits for the person is answered with a click; where several may be chosen they are ticked first, and words of one's own go into the field. The terminal is looked at
   once more before the answer goes out, so that it never answers another question than the one that was read.
-- Pictures, files, the terminal and everything else of a chat are in Oracle One: the arrow beside the field leads there.
+- **Pictures and files** go with a message: `+` (camera, photos and files on an iPad), pasted into the field, or dropped on the sidebar. Each is seen before it goes and can be taken out. It is on
+  its way from the moment it is picked, and the message waits for it. One that did not get there says so where it stands: a click tries it again, and so does sending. They take the way of Oracle One
+  ([design-one.md](design-one.md)), so they get to every computer.
+- In the chat pictures stand as pictures; a click shows one large. Those of the transcript are fetched when they come on the screen, and their boxes are as large before as after.
+- The steps, the terminal and everything else of a chat are in Oracle One: the arrow beside the field leads there.
 - An oracle that runs in several places comes up with **all of them at once**: what was said at each, in the order in which it was said, every message with its time and its place, and at the end what
   goes on at each of them now. What goes on is seen first, and one picks one afterwards: a tile for each computer and worktree, or the name over a message, leaves that one alone. A place that was pressed
   by its own name (the lines under an oracle at work, the moons) comes alone at once.
