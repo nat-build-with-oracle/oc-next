@@ -2,6 +2,7 @@
 # Proves what Oracle One of the Mac does for the notes (Reach/Clerk.swift): the open issues, a word to the reader, an issue that is closed again. On made-up computers, with a
 # stand-in for gh that writes down what it was asked: nothing reaches GitHub, no real oracle hears of it, and all files are in a folder of their own.
 #   swift build --scratch-path .build-one --product OracleOne && scripts/notes.sh
+# Before a release also on the optimised build, EXE=.build-release/release/OracleOne: one fault showed itself only there.
 # About three quarters of a minute (seconds stand for minutes: Clerk.Pace.check). Ends with the number of failures.
 set -uo pipefail
 cd "$(dirname "$0")/.."

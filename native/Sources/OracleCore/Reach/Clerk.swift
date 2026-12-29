@@ -129,12 +129,15 @@ import Foundation
   }
   private func look(in repos: [String]) async {
     var got: [String: Result<[Issue], Error>] = [:]
-    await withTaskGroup(of: (String, Result<[Issue], Error>).self) { g in
-      var all = repos.makeIterator()
-      func next() { if let r = all.next() { g.addTask { [run] in do { return (r, .success(try await Self.issues(r, run))) } catch { return (r, .failure(error)) } } } }
-      for _ in 0..<4 { next() }
-      for await (r, i) in g { got[r] = i; next() }
+    // Four at a time, each with its own share. (Not as a task group that is filled up while it is read: in an optimised build that one brought the app down)
+    let lanes = (0..<4).map { k in
+      Task { [run] in
+        var all: [(String, Result<[Issue], Error>)] = []
+        for i in stride(from: k, to: repos.count, by: 4) { do { all.append((repos[i], .success(try await Self.issues(repos[i], run)))) } catch { all.append((repos[i], .failure(error))) } }
+        return all
+      }
     }
+    for l in lanes { for (r, i) in await l.value { got[r] = i } }
     var book = files.issues
     let old = Dictionary(grouping: book.issues, by: \.repo), errors = got.values.compactMap { r -> Error? in if case .failure(let e) = r { e } else { nil } }
     // what was heard last stays, and `at` says from when it is
