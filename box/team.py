@@ -36,7 +36,7 @@ def read(path):
         if not isinstance(n, str) or not word(n): die(f"a member needs a name of letters, digits, - and _: {m}")
         if n in names: die(f"{n} is in it twice")
         names.append(n)
-    lead = c.get("lead") or names[0]
+    lead = c.get("lead") or die("lead: NAME is missing")
     if lead not in names: die(f"the lead {lead} is no member")
     members.sort(key=lambda m: m["name"] != lead)      # the lead first, the others as written
     return c, owner, lead, members
