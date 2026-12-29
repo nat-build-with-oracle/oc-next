@@ -98,6 +98,14 @@ struct LocalState: Codable { var said: [String: [String]]?; var queue: [ChatID: 
   public private(set) var titles: [String: String] = [:]
   @ObservationIgnored private var titled: Date?
   @ObservationIgnored var onTitle: (([String: String]) -> Void)?
+  /// what was written down, by its id, and which oracle reads it (Notes.swift); and the open issues, as Oracle One of the Mac last heard of them
+  public private(set) var notes: [String: Note] = [:]
+  public private(set) var reader: String?
+  public private(set) var issues = IssueBook()
+  @ObservationIgnored private var notedAt: Date?
+  @ObservationIgnored private var issuedAt: Date?
+  /// changed here, not told by the other side. nil reader: not changed; "": nobody
+  @ObservationIgnored var onNote: (([Note], _ reader: String?) -> Void)?
 
   public init(app: String, folder: URL? = nil, old: URL? = nil) {
     let env = ProcessInfo.processInfo.environment
@@ -136,6 +144,46 @@ struct LocalState: Codable { var said: [String: [String]]?; var queue: [ChatID: 
     guard now != titled else { return }
     titled = now
     if let t: [String: String] = read("works.json"), t != titles { titles = t }
+  }
+  private func rereadNotes() {
+    let now = stamp("notes.json"), issued = stamp("issues.json")
+    if now != notedAt { notedAt = now; if let b: NoteBook = read("notes.json"), b != NoteBook(notes: notes, reader: reader) { (notes, reader) = (b.notes, b.reader) } }
+    if issued != issuedAt { issuedAt = issued; if let i: IssueBook = read("issues.json"), i != issues { issues = i } }
+  }
+  /// New notes and changed ones: the later version of each counts. told: they come from the other side, which knows them already
+  public func note(_ new: [Note], told: Bool = false) { book(told: told, new) { $0.notes = Note.merge($0.notes, new) } }
+  /// one is changed, and its time with it. false: it is not there
+  @discardableResult public func note(_ id: String, _ change: (inout Note) -> Void) -> Bool {
+    reload()
+    guard var n = notes[id] else { return false }
+    let was = n
+    change(&n)
+    guard n != was else { return true }
+    n.changed = max(Note.now, was.changed + 1)
+    note([n])
+    return true
+  }
+  /// which oracle reads them; nil: nobody
+  public func reads(_ soul: String?, told: Bool = false) { book(told: told, reader: soul ?? "") { $0.reader = soul?.isEmpty == false ? soul : nil } }
+  private func book(told: Bool, _ new: [Note] = [], reader said: String? = nil, _ change: (inout NoteBook) -> Void) {
+    alone {
+      rereadNotes()
+      let was = NoteBook(notes: notes, reader: reader)
+      var b = was
+      change(&b)
+      b.notes = Note.fresh(b.notes)
+      guard b != was else { return }
+      (notes, reader) = (b.notes, b.reader)
+      write(b, "notes.json")
+      notedAt = stamp("notes.json")
+      if !told { onNote?(new.filter { b.notes[$0.id] == $0 }, said) }
+    }
+  }
+  public func issue(_ i: IssueBook) {
+    guard i != issues else { return }
+    issues = i
+    write(i, "issues.json")
+    issuedAt = stamp("issues.json")
   }
   private func rereadWritten() {
     let now = stamp("written.json")
@@ -187,6 +235,7 @@ struct LocalState: Codable { var said: [String: [String]]?; var queue: [ChatID: 
   @discardableResult public func reload() -> Bool {
     rereadTitles()
     rereadWritten()
+    rereadNotes()
     let now = stamp
     guard now != seen || seen == nil else { return false }
     seen = now
