@@ -180,6 +180,19 @@ enum Level: String, CaseIterable {
   func isOpen(_ m: Machine) -> Bool { if let c = m.only { return isOpen(c) }; return (level != .computers) != turned.contains(m.id) }
   func isOpen(_ c: Crew) -> Bool { (level == .sessions) != turned.contains(c.id) }
   func turn(_ id: String) { turned.formSymmetricDifference([id]) }
+
+  // ── one team on several computers ──
+  /// Every herdr session of this name, on whichever computer and in whichever account, in the order of the page: to the person it is one team. Nothing when there is only one, and
+  /// none for "default": so herdr calls the one without a name, every computer has it, and they have nothing to do with each other
+  func team(of c: Crew) -> [Crew] {
+    guard c.session != "default" else { return [] }
+    let all = machines.flatMap(\.crews).filter { $0.session == c.session }
+    return all.count > 1 ? all : []
+  }
+  /// which of them one looks at under a team's row, by the id of that row; "": all of them. At first the one the row stands for
+  private var sides: [String: String] = [:]
+  func side(of c: Crew) -> String { sides[c.id] ?? c.id }
+  func look(at side: String, of c: Crew) { sides[c.id] = side }
   func turn(_ m: Machine) { turn(m.only?.id ?? m.id) }
   func show(_ l: Level, turned: Set<String> = []) { level = l; self.turned = turned }
   func face(_ s: Session) -> Face { (reach.board.soul(of: s.chat) ?? Soul(id: s.soul, name: names[s.id] ?? s.soul, bodies: [])).face(reach.board) }
@@ -256,7 +269,9 @@ enum Level: String, CaseIterable {
   static let space = "desk"
 
   func at(_ x: Session) -> String { x.user == me ? x.host : "\(x.host) \(x.user)" }
-  func symbol(of x: Session) -> String { (reach.board.accounts.first { $0.host == x.host && $0.kind != nil }?.kind)?.symbol ?? "desktopcomputer" }
+  func at(_ c: Crew) -> String { c.user == me ? c.host : "\(c.host) \(c.user)" }
+  func symbol(of x: Session) -> String { symbol(of: x.host) }
+  func symbol(of host: String) -> String { (reach.board.accounts.first { $0.host == host && $0.kind != nil }?.kind)?.symbol ?? "desktopcomputer" }
   /// Every computer and worktree an oracle is on. Always in the same order, so that a finger learns where each one stands: by computer, and there its own
   /// folder before the worktrees
   func spots(of s: Session) -> [Spot] {

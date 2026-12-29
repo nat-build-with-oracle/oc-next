@@ -4,7 +4,7 @@ import OracleCore
 import OracleKit
 
 /// what a check or a picture asks for with `--do`, the same on the Mac and on an iPad:
-///   pin=ORACLE  unpin=ORACLE  spots=ORACLE (prints where it is)  watch=ORACLE[/N]  stand=open|small|away  side=left|right  reply=WORDS  screen[=off]  rested (prints who rests)  pick=N (an answer to its question)  call=COMPUTER[/TEAM] (the megaphone)  shout=WORDS (through it)  slash=/WO (prints the skills)  hush=COMPUTER (a made-up one falls silent)  hold=ORACLE  over=N (the Nth moon)  take  talk (prints the card)  level=computers|teams|sessions  every (all places of whoever is looked at)  unfold=NAME (a computer, or COMPUTER/TEAM)  new[=COMPUTER[/TEAM]]  computer=NAME  crew=NAME  oracle=NAME  first=WORDS  go
+///   pin=ORACLE  unpin=ORACLE  spots=ORACLE (prints where it is)  watch=ORACLE[/N]  stand=open|small|away  side=left|right  reply=WORDS  screen[=off]  rested (prints who rests)  settled (waits for every computer)  pick=N (an answer to its question)  call=COMPUTER[/TEAM] (the megaphone)  shout=WORDS (through it)  slash=/WO (prints the skills)  hush=COMPUTER (a made-up one falls silent)  hold=ORACLE  over=N (the Nth moon)  take  talk (prints the card)  level=computers|teams|sessions  every (all places of whoever is looked at)  unfold=NAME (a computer, or COMPUTER/TEAM)  new[=COMPUTER[/TEAM]]  computer=NAME  crew=NAME  oracle=NAME  first=WORDS  go
 ///   yes, no (to the question about the folder)  leave  desk (prints what there is)
 extension Desk {
   func step(_ name: String, _ v: String) async -> Bool {
@@ -20,6 +20,8 @@ extension Desk {
     // its terminal in the place of the messages, and back: screen, screen=off
     case "screen": corner.isScreen = v != "off"
     // the ones that rest, in the order in which they stand behind those at work
+    // until every computer has answered, or has not: what stands on the page moves until then, and on a busy Mac that takes longer
+    case "settled": for _ in 0..<150 where reach.board.accounts.isEmpty || reach.board.accounts.contains(where: { $0.answer == .asking }) { try? await Task.sleep(for: .milliseconds(100)) }; try? await Task.sleep(for: .milliseconds(500))
     case "rested": print("RESTED " + recent(besides: busy).map { names[$0.first.id] ?? "?" }.joined(separator: ", "))
     // a picture or a file into the field of whoever is looked at: bag=PATH
     case "bag": corner.attach([URL(fileURLWithPath: v)], reach)

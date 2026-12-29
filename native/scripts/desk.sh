@@ -6,9 +6,12 @@
 set -uo pipefail
 cd "$(dirname "$0")/.."
 exe="${EXE:-.build-one/debug/OracleDesk}"; out="$(mktemp -d)"; n=0
-go() { "$exe" --lang en --size "${size:-760x900}" --limit 40 --do "wait=2;$2" > "$out/$1" 2>&1 & }
+go() { "$exe" --lang en --size "${size:-760x900}" --limit 60 --do "settled;$2" > "$out/$1" 2>&1 & }
 go all "desk;tree=$out/first.tree;press=library;wait=.3;tree=$out/team.tree;level=sessions;wait=.3;tree=$out/all.tree"
 go fold "press=Computers;wait=.3;desk;press=garden, 2 teams;wait=.3;tree=$out/fold.tree;press=Session;wait=.3;tree=$out/fold2.tree"
+# one team on two computers: its people here, everywhere, over there; and a team that is on one computer only
+go team "level=computers;unfold=studio/home;wait=.5;tree=$out/team1.tree;press=home on all;wait=.5;tree=$out/team2.tree;press=home on garden;wait=.5;tree=$out/team3.tree"
+go teams "level=computers;unfold=attic/library;wait=.5;tree=$out/team4.tree;level=sessions;wait=.5;tree=$out/team5.tree"
 go find "new=attic/library;wait=.6;oracle=night;desk;tree=$out/find.tree"
 go trust "new=attic/library;wait=.6;oracle=night;first=Say hello;go;desk;tree=$out/trust.tree;yes;wait=1.5;desk;wait=2.5;desk"
 go no "new=attic/library;wait=.6;oracle=night;go;no;desk;leave;wait=1.2;note=after;desk"
@@ -73,6 +76,10 @@ check "a computer that does not answer says why" all 'barn lost: ssh: connect to
 check "folded, the computers alone are left" fold.tree 'Button "attic, 3 teams, 20 session"' 'Button "library'
 check "and one of them unfolds by itself" fold.tree 'Button "studio ada, 2 session"' 'Button "library'
 check "the switch brings all of them back" fold2.tree 'Button "Homekeeper, waiting for you'
+check "a team tells on how many computers it runs" team1.tree 'Button "home on all 2 computers, 9 session"' && check "and at first shows those of the one it was opened under" team1.tree 'Button "Petkeeper, working, The cat.s collar"' 'Button "Atlas, free'
+check "a press shows all of them, and where each one is" team2.tree 'Button "Atlas, free, .*, garden ada"' && check "with those from here" team2.tree 'Button "Petkeeper, working, .*, studio"'
+check "or those of one computer" team3.tree 'Button "Atlas, free' 'Button "Petkeeper, working, The cat.s collar'
+check "one that runs on a single computer has nothing to choose" team4.tree 'Button "Beacon, finished' 'library on all' && check "nor has a page that shows everybody" team5.tree 'Button "Atlas, free' 'home on all'
 check "a new session begins with the computer it was asked for" find.tree 'Open on attic'
 check "a folder Claude Code was never in is asked about, and not answered for the person" trust.tree 'Yes, go on'
 check "after a yes it is there, at work on its first task" trust 'DESK 39 sessions .*works 8 .* FRESH'
