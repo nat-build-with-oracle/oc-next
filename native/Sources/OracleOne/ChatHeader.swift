@@ -12,9 +12,11 @@ struct ChatHeader: View {
     let b = Here.board.body(chat.id), soul = Here.board.soul(of: chat.id)
     HStack(spacing: 10) {
       if showsList { ShowList(nav: nav).padding(.leading, lead) }
-      if let back = nav.cameFrom {
-        Button { nav.cameFrom = nil; Mac.open(back) } label: { HStack(spacing: 4) { Image(systemName: "chevron.left").font(.system(size: 11, weight: .bold)); Text("Desk") } }
-          .buttonStyle(Pill(height: 28)).help(L("กลับไปที่ Oracle Desk", "Back to Oracle Desk")).accessibilityLabel(L("กลับไปที่ Oracle Desk", "Back to Oracle Desk"))
+      // always there, and not only when Desk opened this chat
+      if nav.cameFrom != nil || Sister.desk.canOpen {
+        let words = nav.cameFrom == nil ? L("ไปที่ Oracle Desk", "Go to Oracle Desk") : L("กลับไปที่ Oracle Desk", "Back to Oracle Desk")
+        Button { if let back = nav.cameFrom { nav.cameFrom = nil; Mac.open(back) } else { Sister.desk.open() } } label: { HStack(spacing: 4) { Image(systemName: "chevron.left").font(.system(size: 11, weight: .bold)); Text("Desk") } }
+          .buttonStyle(Pill(height: 28)).help(words).accessibilityLabel(words)
       }
       FaceView(Here.face(chat), size: 32).padding(4).overlay {
         // as in Oracle Desk: it turns while the oracle works, and stands still in orange while it waits for the person
