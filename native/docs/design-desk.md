@@ -103,6 +103,10 @@ The number is open issues and tasks together.
 A note is only data (`Notes.swift`). Oracle One of the Mac alone asks GitHub and speaks to the reader (`Clerk.swift`); a device can ask for nothing but what a note may wish.
 The reader is told that something waits, never what is in it. `scripts/tasks.sh`, `scripts/notes.sh` and `scripts/far.sh` prove it on made-up computers.
 
+**The board** is the same as columns: *Waits for you, To do, Doing, Review, Done in 7 days*. In which one a card stands follows from what is true, in this order: closed; a note that asks or
+the label `waiting` or `approval`; an open pull request that closes it; the label `doing`, somebody assigned, or an oracle it was given to and that is there; else to do. So no card is dragged from
+column to column. Dragged onto an oracle in the row above it is given to that one. *Share* writes one still HTML file (`BoardFile.swift`), without private repositories and notes unless one says so.
+
 ## Two buttons at the foot
 
 **+ Idea** (⇧⌘N) is in the middle of the foot on every page but *Tasks*, where the field stands on top anyway. A small field comes up over the page, takes the cursor, and stays for the next
@@ -153,6 +157,23 @@ your `PATH`), or the same as tools, `claude mcp add desk -- desk mcp`.
 
 Whatever an AI does is told at the foot of the window with its name, and can be taken back there. **It opens nothing**: the person presses *Open*, unless they allow more
 in the settings. It never says that a folder may be trusted, and it closes nobody's session. All of it can be switched off.
+
+### What it can do with cards
+
+Unlike a note a card is changed on GitHub itself, by `gh` of this Mac (`CardWords.swift`, `Reach/Cards.swift`): the labels `doing` and `waiting`, made in that repository when they are missing,
+and one comment that begins with *Taken by NAME*, *Given back by NAME* or *Waits for a person, says NAME:*. An agent without the app does the same with plain `gh`. Of comments only those by
+people who may work in the repository count.
+
+| | |
+|---|---|
+| `desk card list --column waiting --oracle solis` | the cards, as JSON |
+| `desk card take demo-co/solis-oracle#12 --as Solis` | refused when somebody has it, and says who |
+| `desk card wait …#12 "…"`, `desk card back …#12` | it waits for the person; it is given back |
+| `desk card done …#12 --pr 34` | the issue is closed. Not while it waits, and not while that pull request is open |
+| `desk card new demo-co/solis-oracle --title … --body …` | an issue in a private repository; in any other it is proposed, and the person says yes first |
+| `desk board share OUT.html --private --without WORD` | the still page, of the repositories everybody can see. With `--private` the others and the notes are in it too, and the answer says how many |
+
+`scripts/board.sh` proves it, with a stand-in for `gh`.
 
 ### What it can do with notes
 

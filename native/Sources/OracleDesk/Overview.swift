@@ -34,13 +34,13 @@ struct Overview<Top: View>: View {
               VStack(spacing: 0) { if desk.level == .works { ForEach(desk.works) { WorkRow(desk: desk, w: $0) } } else if desk.level != .tasks { ForEach(all) { MachineRow(desk: desk, m: $0) } } }.padding(.horizontal, narrow ? 8 : 24).onHover { over = $0 }
               if desk.level == .tasks { TasksPage(desk: desk) }
               if !all.isEmpty { foot(narrow) }
-            }.frame(maxWidth: 1100).frame(maxWidth: .infinity).thinScrollers()
+            }.frame(maxWidth: desk.level == .tasks && desk.pad.isBoard ? 1680 : 1100).frame(maxWidth: .infinity).thinScrollers()
           }
           .contentMargins(.bottom, desk.covers(aside), for: .scrollContent)
           .onChange(of: desk.reach.board.looked) { desk.reread() }.onChange(of: desk.reach.board.souls) { desk.seesWhoStops() }
           .onChange(of: desk.fresh) { if let f = desk.fresh { withAnimation(Motion.isLess ? nil : .easeOut(duration: 0.3)) { to.scrollTo(f, anchor: .center) } } }
         }
-      }.padding(desk.front == .left ? .leading : .trailing, aside).moves(.spring(duration: 0.34, bounce: 0.06), "\(aside) \(desk.front)")
+      }.overlay { if desk.level == .tasks, desk.pad.isOver { BoardOver(desk: desk) } }.padding(desk.front == .left ? .leading : .trailing, aside).moves(.spring(duration: 0.34, bounce: 0.06), "\(aside) \(desk.front)")
         .environment(\.isNarrow, narrow).environment(\.isRoomy, width >= 900)
     }
   }

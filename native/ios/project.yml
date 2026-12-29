@@ -58,7 +58,7 @@ targets:
     templates: [App]
     templateAttributes: { look: Desk, id: desk }
     sources:
-      - { path: ../Sources/OracleDesk, name: From the Mac, includes: [Desk.swift, Front.swift, Horn.swift, Idea.swift, Moons.swift, NewSession.swift, Opener.swift, Overview.swift, Sides.swift, Steps.swift, Tasks.swift, TasksPage.swift, Theme.swift, Watch.swift] }
+      - { path: ../Sources/OracleDesk, name: From the Mac, includes: [Board.swift, BoardFile.swift, BoardPage.swift, Desk.swift, Front.swift, Horn.swift, Idea.swift, Moons.swift, NewSession.swift, Opener.swift, Overview.swift, Sides.swift, Steps.swift, Tasks.swift, TasksPage.swift, Theme.swift, Watch.swift] }
   # taps through an app like a person would; not a unit test
   Walk:
     type: bundle.ui-testing

@@ -179,11 +179,18 @@ struct LocalState: Codable { var said: [String: [String]]?; var queue: [ChatID: 
       if !told { onNote?(new.filter { b.notes[$0.id] == $0 }, said) }
     }
   }
-  public func issue(_ i: IssueBook) {
-    guard i != issues else { return }
-    issues = i
-    write(i, "issues.json")
-    issuedAt = stamp("issues.json")
+  public func issue(_ i: IssueBook) { issue { $0 = i } }
+  /// what is there now is changed: Oracle One and Oracle Desk of this Mac both write it
+  public func issue(_ change: (inout IssueBook) -> Void) {
+    alone {
+      rereadNotes()
+      var b = issues
+      change(&b)
+      guard b != issues else { return }
+      issues = b
+      write(b, "issues.json")
+      issuedAt = stamp("issues.json")
+    }
   }
   private func rereadWritten() {
     let now = stamp("written.json")

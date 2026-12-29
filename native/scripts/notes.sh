@@ -32,12 +32,14 @@ cat > "$out/gh" <<'G'
 #!/bin/bash
 here="$(dirname "$0")"; { printf '[%s]' "$@"; echo; } >> "$here/asked"
 [ -f "$here/out" ] && { echo "To get started with GitHub CLI, please run:  gh auth login" >&2; exit 4; }
-row() { printf '{"number":%s,"title":"%s","url":"https://github.com/demo-co/solis-oracle/issues/%s","createdAt":"%s"}' "$1" "$2" "$1" "$3"; }
+row() { printf '{"number":%s,"title":"%s","url":"https://github.com/demo-co/solis-oracle/issues/%s","createdAt":"%s","repository":{"nameWithOwner":"demo-co/solis-oracle","isPrivate":true},"closedByPullRequestsReferences":{"nodes":[%s]}}' "$1" "$2" "$1" "$3" "${4:-}"; }
+found() { echo "{\"data\":{\"search\":{\"pageInfo\":{\"hasNextPage\":false,\"endCursor\":null},\"nodes\":[$1]}}}"; }
+case "$*" in
+  "api graphql "*"q=is:issue is:open repo:"*) found "$(row 12 "The kettle" 2099-01-01T10:00:00Z '{"number":40}'),$(row 7 "An old one" 2020-01-01T10:00:00Z)"; exit;;
+  "api graphql "*) found ""; exit;;
+  *"--repo demo-co/river-oracle"*) echo "GraphQL: Could not resolve to a Repository with the name 'demo-co/river-oracle'. (repository)" >&2; exit 1;;
+esac
 case "$1 $2 $3 $4" in
-  "issue list --repo demo-co/solis-oracle") echo "[$(row 12 "The kettle" 2099-01-01T10:00:00Z),$(row 7 "An old one" 2020-01-01T10:00:00Z)]";;
-  "issue list --repo demo-co/river-oracle") echo "GraphQL: Could not resolve to a Repository with the name 'demo-co/river-oracle'. (repository)" >&2; exit 1;;
-  "issue list "*) echo '[]';;
-  "pr list "*) echo '[{"title":"Heat","body":"Closes #12, see other/thing#7"}]';;
   "issue view 21 --repo") echo '{"state":"CLOSED"}';;
   "issue view 22 --repo") echo '{"state":"OPEN"}';;
   "issue close 13 "*) echo "GraphQL: demo-kim does not have the correct permissions (closeIssue)" >&2; exit 1;;
@@ -59,11 +61,11 @@ note shut '{state: "open", issue: "demo-co/solis-oracle#21"}'; note far '{state:
 for i in shut far lost; do echo "$i $(of $i)"; done > "$out/shut"
 # ── what a note wishes ──
 book '.notes = {}'; note p '{state: "proposed", title: "Kettle", repo: "demo-co/solis-oracle", body: "It drips", wish: "approve"}'; gone p; of p > "$out/yes"; sleep 1.5; heard 1 > "$out/told"
-: > "$out/asked"; note linked '{state: "open", issue: "demo-co/solis-oracle#7"}'; sleep 1.2; grep -c 'issue\]\[list.*solis' "$out/asked" > "$out/atonce"
+: > "$out/asked"; note linked '{state: "open", issue: "demo-co/solis-oracle#7"}'; sleep 1.2; grep -c 'q=is:issue is:open repo:.*solis' "$out/asked" > "$out/atonce"
 : > "$out/asked"
 note u '{state: "open", issue: "demo-co/solis-oracle#12", wish: "undo"}'; note j '{state: "open", issue: "demo-co/solis-oracle#14", joined: true, wish: "undo"}'; note o '{state: "open", issue: "demo-co/solis-oracle#7", wish: "undo"}'
 note f '{state: "open", issue: "demo-co/solis-oracle#13", wish: "undo"}'; note x '{state: "open", issue: "demo-co/solis-oracle#12 --reason completed", wish: "undo"}'; note t '{state: "open", wish: "undo"}'
-for i in u j o f x t; do gone $i; echo "$i $(of $i)"; done > "$out/undone"; grep close "$out/asked" > "$out/closed"
+for i in u j o f x t; do gone $i; echo "$i $(of $i)"; done > "$out/undone"; grep '\[close\]' "$out/asked" > "$out/closed"
 # ── when gh does not answer ──
 touch "$out/out"; sleep 5.5; jq -c '[(.issues | length), .trouble]' "$data/issues.json" > "$out/signed"; rm "$out/out"; mv "$out/gh" "$out/gh.away"; sleep 5.5; jq -c '[(.issues | length), .trouble]' "$data/issues.json" > "$out/missing"
 mv "$out/gh.away" "$out/gh"; sleep 5.5; jq -c '[(.issues | length), .trouble]' "$data/issues.json" > "$out/back"

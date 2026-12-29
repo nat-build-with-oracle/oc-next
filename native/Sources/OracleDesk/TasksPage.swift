@@ -18,12 +18,17 @@ struct TasksPage: View {
   let desk: Desk
   @Environment(\.isNarrow) private var narrow
   var body: some View {
-    VStack(alignment: .leading, spacing: 26) {
-      JotField(desk: desk)
-      JustWritten(desk: desk)
-      OpenJobs(desk: desk)
-      DoneToday(desk: desk)
-    }.padding(.horizontal, narrow ? 16 : 40).padding(.top, 20).overlay(alignment: .top) { Rectangle().fill(T.line).frame(height: 1).padding(.horizontal, narrow ? 8 : 24) }
+    let side: CGFloat = narrow ? 16 : 40
+    VStack(alignment: .leading, spacing: desk.pad.isBoard ? 14 : 26) {
+      VStack(alignment: .leading, spacing: 14) { TasksHead(desk: desk); if !desk.pad.isBoard { JotField(desk: desk) } }.padding(.horizontal, side)
+      if desk.pad.isBoard { BoardPage(desk: desk, side: side) } else {
+        Group {
+          JustWritten(desk: desk)
+          OpenJobs(desk: desk)
+          DoneToday(desk: desk)
+        }.padding(.horizontal, side)
+      }
+    }.padding(.top, 20).overlay(alignment: .top) { Rectangle().fill(T.line).frame(height: 1).padding(.horizontal, narrow ? 8 : 24) }
   }
 }
 
@@ -54,7 +59,7 @@ private struct Head<Beside: View>: View {
   }
 }
 /// two things at the two ends of a line, or under each other where there is no room
-private struct FlowEnds<C: View>: View {
+struct FlowEnds<C: View>: View {
   @ViewBuilder let it: () -> C
   @Environment(\.isNarrow) private var narrow
   var body: some View {
@@ -62,7 +67,7 @@ private struct FlowEnds<C: View>: View {
   }
 }
 /// rows in one box, with a line between them
-private struct Box<C: View>: View {
+struct Box<C: View>: View {
   @ViewBuilder let rows: () -> C
   var body: some View {
     VStack(spacing: 0) { Group(subviews: rows()) { all in ForEach(Array(all.enumerated()), id: \.element.id) { i, r in r.overlay(alignment: .top) { if i > 0 { Rectangle().fill(T.line).frame(height: 1).padding(.leading, 16) } } } } }
@@ -142,7 +147,7 @@ struct ReaderPicker: View {
     }
   }
 }
-private struct ReaderMenu: View {
+struct ReaderMenu: View {
   let desk: Desk
   var body: some View {
     let reader = desk.files.reader
@@ -169,7 +174,7 @@ private struct GoneRow: View {
 }
 
 /// one the reader is not through with: it waits, it is read, it asks something, or it would be an issue that everybody can see
-private struct NewNote: View {
+struct NewNote: View {
   let desk: Desk, n: Note
   @Environment(\.isNarrow) private var narrow
   var body: some View {
@@ -257,13 +262,18 @@ private struct OpenJobs: View {
       }
     }
   }
-  private var filter: some View {
+  private var filter: some View { OneOf(all: TaskPad.Only.allCases, on: desk.pad.only, words: \.words) { desk.pad.only = $0 } }
+}
+/// one of a few: the chosen part lies higher
+struct OneOf<V: Hashable>: View {
+  let all: [V], on: V, words: (V) -> String, pick: (V) -> Void
+  var body: some View {
     HStack(spacing: 2) {
-      ForEach(TaskPad.Only.allCases, id: \.self) { o in
-        let on = desk.pad.only == o
-        Button { desk.pad.only = o } label: {
-          Txt(o.words, .small.weight(.medium), on ? T.text : T.text2).fixedSize().padding(.horizontal, 12).frame(height: Hand.level).background { if on { Capsule().fill(T.chosen).shadow(color: .black.opacity(0.14), radius: 1, y: 1) } }.frame(height: Hand.press).contentShape(Rectangle())
-        }.buttonStyle(.plain).hand().accessibilityLabel(L("ดู\(o.words)", "Show \(o.words.lowercased())")).accessibilityAddTraits(on ? .isSelected : [])
+      ForEach(all, id: \.self) { o in
+        let on = on == o
+        Button { pick(o) } label: {
+          Txt(words(o), .small.weight(.medium), on ? T.text : T.text2).fixedSize().padding(.horizontal, 12).frame(height: Hand.level).background { if on { Capsule().fill(T.chosen).shadow(color: .black.opacity(0.14), radius: 1, y: 1) } }.frame(height: Hand.press).contentShape(Rectangle())
+        }.buttonStyle(.plain).hand().accessibilityLabel(L("ดู\(words(o))", "Show \(words(o).lowercased())")).accessibilityAddTraits(on ? .isSelected : [])
       }
     }.padding(.horizontal, 2).background { Capsule().fill(T.ink(0.07)).frame(height: Hand.level + 4) }.frame(height: Hand.press)
   }
@@ -336,7 +346,7 @@ private struct JobRow: View {
 }
 
 /// Those who live in the repository of the issue stand first. One that is on several computers is asked for once more, by computer
-private struct GiveMenu: View {
+struct GiveMenu: View {
   let desk: Desk, j: Job, short: Bool
   var body: some View {
     let all = desk.oracles, own = all.filter { $0.id.lowercased() == j.repo?.lowercased() }, others = all.filter { s in !own.contains { $0.id == s.id } }
@@ -354,8 +364,9 @@ private struct GiveMenu: View {
 }
 
 /// how far it is on its way to somebody, and whatever stands in the way
-private struct GivingBox: View {
+struct GivingBox: View {
   let desk: Desk, g: Giving
+  var lead = Hand.press + 10
   var body: some View {
     Group {
       switch g.step {
@@ -376,7 +387,7 @@ private struct GivingBox: View {
       case .failed(let why):
         ask(L("ยังไม่ได้มอบให้ \(g.name)", "\(g.name) did not get it"), why, nil) { Button(L("ลองอีกครั้ง", "Try again")) { g.start() }.buttonStyle(Pill(kind: .primary, height: Hand.press)); Button(L("พอแค่นี้", "Leave it")) { g.end() }.buttonStyle(Pill(kind: .plain, height: Hand.press)) }
       }
-    }.padding(.leading, Hand.press + 10).padding(.trailing, 16).padding(.bottom, 14).padding(.top, 4)
+    }.padding(.leading, lead).padding(.trailing, 16).padding(.bottom, 14).padding(.top, 4)
   }
   private func busy(_ s: String) -> some View { HStack(spacing: 8) { Image(systemName: "hourglass").font(.system(size: 13)).foregroundStyle(T.worksText); Txt(s, .body, T.worksText) }.accessibilityElement(children: .combine) }
   private func ask(_ title: String, _ more: String, _ mono: String?, @ViewBuilder _ buttons: () -> some View) -> some View {
