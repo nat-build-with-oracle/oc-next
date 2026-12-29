@@ -58,7 +58,7 @@ struct ChatList: View {
   @ViewBuilder private func part(_ title: String, _ rows: [ChatRow], _ ink: Color) -> some View {
     if !rows.isEmpty {
       heading(title, ink) { EmptyView() }
-      ForEach(rows) { r in ChatRowView(nav: nav, row: r, on: nav.page != .places && r.id == nav.chat).id("\(title)·\(r.id)") }
+      ForEach(rows) { r in ChatRowView(nav: nav, row: r, on: ![.places, .all].contains(nav.page) && r.id == nav.chat).id("\(title)·\(r.id)") }
     }
   }
   /// while nobody works there is nothing to choose, and it goes back by itself

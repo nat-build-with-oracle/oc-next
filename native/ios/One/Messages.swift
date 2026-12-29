@@ -33,6 +33,7 @@ struct OneMessage: View, @MainActor Equatable {
     switch scope {
     case "session": L("ส่งถึงทั้ง session", "Sent to the whole session")
     case "remote": L("ส่งถึงทุกเครื่อง", "Sent to every computer")
+    case let s where s.hasPrefix("all "): L("ส่งถึงทุกที่ของตัวนี้", "Sent to all its places")
     default: L("ส่งถึงหลายแชท", "Sent to several chats")
     }
   }
@@ -72,17 +73,19 @@ private struct OtherLine: View {
 }
 
 /// the edge of what was loaded: a transcript may be a gigabyte, so its end is read first
-private struct CutLine: View {
+struct CutLine: View {
   let nav: Nav, words: String
+  /// nil: the open one
+  var chat: ChatID?
   @State private var busy = false
   var body: some View {
     HStack(spacing: 8) {
       Txt(words, .small, T.text2).whole()
       Button(busy ? L("กำลังโหลด…", "Loading…") : L("โหลดเพิ่ม", "Load more")) {
-        guard let c = nav.conversation, let b = Here.board.body(c.id), Here.reach.readsMore(b.id) else { return }
+        guard let id = chat ?? nav.conversation?.id, let b = Here.board.body(id), Here.reach.readsMore(b.id) else { return }
         busy = true
         nav.scroller.waitsAbove(true)
-        Task { await nav.store.sync(c.id); try? await Task.sleep(for: .seconds(0.3)); nav.scroller.waitsAbove(false); busy = false }
+        Task { await nav.store.sync(id); try? await Task.sleep(for: .seconds(0.3)); nav.scroller.waitsAbove(false); busy = false }
       }.buttonStyle(Pill()).disabled(busy)
     }.padding(.leading, 16).padding(.trailing, 6).padding(.vertical, 4).background(T.ink(0.04), in: .rect(cornerRadius: 26, style: .continuous)).frame(maxWidth: .infinity)
   }

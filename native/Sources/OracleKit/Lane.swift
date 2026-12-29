@@ -12,6 +12,7 @@ public struct LaneRow: Identifiable, Equatable {
   public var stamp: Date?
   /// the "new messages" line goes above it
   public var isNew: Bool
+  public init(message: Message, first: Bool, last: Bool, stamp: Date?, isNew: Bool) { (self.message, self.first, self.last, self.stamp, self.isNew) = (message, first, last, stamp, isNew) }
 }
 
 extension Conversation {

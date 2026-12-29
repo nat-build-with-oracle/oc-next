@@ -14,6 +14,7 @@ struct PlacesPage: View {
         ScrollView {
           VStack(alignment: .leading, spacing: 18) {
             head(soul)
+            if Everywhere.places(soul, nav).count > 1 { Button { nav.goAll(soul) } label: { Label(L("อ่านรวมทุกที่ และพิมพ์ถึงทุกที่", "All of them in one, and write to all"), systemImage: "square.stack") }.buttonStyle(Pill(kind: .primary, height: 32)) }
             ForEach(Spot.all(soul, nav)) { p in
               VStack(alignment: .leading, spacing: 6) {
                 HStack(alignment: .firstTextBaseline, spacing: 6) { Txt(p.name, Role(14, .semibold, line: 20, thai: 22), T.text); if p.session != "default" { Txt(p.session, .body, T.text2) } }.padding(.leading, 2).accessibilityElement(children: .combine).accessibilityAddTraits(.isHeader)

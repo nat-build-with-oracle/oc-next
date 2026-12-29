@@ -14,6 +14,7 @@ struct Composer: View {
   private var placeholder: String {
     guard let b = Here.board.body(chat.id), let s = Here.board.soul(of: chat.id) else { return L("แชทนี้ไม่อยู่แล้ว", "This chat is not there any more") }
     let at = Here.spot(b, s)
+    if to.scope == .all { let n = to.targets(nav).count, all = SendTo.all(.all, nav).count; return n == all ? L("ถึง \(s.name) ทั้ง \(n) ที่", "To all \(n) of \(s.name)") : L("ถึง \(s.name) \(n) ที่", "To \(n) of \(s.name)") }
     if to.isWide, let scope = to.scope { let n = to.targets(nav).count; return L("ถึง \(n) แชท: \(SendTo.words(scope, nav))", "To \(n) chats: \(SendTo.words(scope, nav))") }
     return b.pane.isEmpty ? L("ปลุก \(s.name) ที่ \(at)", "Wake \(s.name) at \(at)") : L("ถึง \(s.name) ที่ \(at)", "To \(s.name) at \(at)")
   }
@@ -26,7 +27,7 @@ struct Composer: View {
       // one reason at a time: without a connection every other trouble is only its echo
       if Here.board.body(chat.id)?.isTwin == true { notice("rectangle.on.rectangle", L("แชทเดียวกันนี้เปิดอยู่สองที่ พิมพ์ที่เดียวพอ อีกที่จะไม่รู้เรื่อง", "This same chat is open in two places. Write in one only: the other does not hear of it."), T.needs) }
       if !offline, let p = c.problem { notice("exclamationmark.triangle", Say.problem(p), T.danger) { c.problem = nil } }
-      if let cast = Casts.shared.last, !Casts.shared.isShut, to.scope == nil { CastNote(nav: nav, cast: cast) }
+      if let cast = Casts.shared.last, !Casts.shared.isShut, to.scope == nil || to.scope == .all && !cast.failed.isEmpty { CastNote(nav: nav, cast: cast) }
       if to.scope != nil { SendBar(nav: nav, to: to) }
       VStack(spacing: -14) {
         if !c.queue.isEmpty { WaitingTray(nav: nav, c: c).padding(.horizontal, 12) }
@@ -36,10 +37,11 @@ struct Composer: View {
     // at the start, and back from a page, the cursor stands here and not in the list's search
     .onAppear {
       if nav.words.isEmpty, !nav.palette, nav.sheet == nil { nav.focus.take() }
-      nav.wide = { [to] family in to.press(family); nav.focus.take() }
+      nav.wide = { [to] family in if to.scope != .all { to.press(family) }; nav.focus.take() }
     }
+    // the page of all its places writes to all of them
+    .onChange(of: "\(nav.page == .all) \(c.id)", initial: true) { to.set(nav.page == .all ? .all : nil) }
     .onDisappear { nav.wide = nil }
-    .onChange(of: c.id) { to.close() }
     .onChange(of: c.draft) { to.changed() }
   }
 
@@ -48,7 +50,7 @@ struct Composer: View {
     var k = nav.keys
     let usual = k.escape
     k.send = { if to.scope == nil { nav.send() } else { to.send(nav) } }
-    k.escape = { if to.scope != nil { to.close(); return true }; return usual() }
+    k.escape = { if to.scope != nil, to.scope != .all { to.close(); return true }; return usual() }
     return k
   }
 

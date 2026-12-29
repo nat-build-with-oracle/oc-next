@@ -60,6 +60,7 @@ struct BubbleRow: View, @MainActor Equatable {
     switch scope {
     case "session": L("ส่งถึงทั้ง session", "Sent to the whole session")
     case "remote": L("ส่งถึงทุกเครื่อง", "Sent to every computer")
+    case let s where s.hasPrefix("all "): L("ส่งถึงทุกที่ของตัวนี้", "Sent to all its places")
     default: L("ส่งถึงหลายแชท", "Sent to several chats")
     }
   }

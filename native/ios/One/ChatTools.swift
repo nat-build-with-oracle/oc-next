@@ -55,6 +55,7 @@ private struct ChatTitle: View {
     .accessibilityElement(children: .ignore).accessibilityAddTraits(.isButton).accessibilityLabel([chat.name, place, words].filter { !$0.isEmpty }.joined(separator: ", ")).accessibilityHint(many ? L("ดูทุกแชทของตัวนี้", "Shows all its chats") : L("เปิดรายละเอียด", "Opens the details"))
   }
   private var place: String {
+    if nav.page == .all, let soul { let n = Everywhere.places(soul, nav).count; return L("ทั้งหมด \(n) ที่", "All \(n) places") }
     guard let b else { return "" }
     return [Here.home(b), Here.job(b) ?? (["default", ""].contains(b.hsession) ? nil : b.hsession)].compactMap { $0 }.joined(separator: " · ")
   }
@@ -72,7 +73,7 @@ private struct ChatTitle: View {
         HStack(spacing: 4) {
           if !place.isEmpty { Txt(place, small.weight(.medium), T.text2).lineLimit(1) }
           if many { Image(systemName: "chevron.down").font(.system(size: 9, weight: .bold)).foregroundStyle(T.text2) }
-          if state || b == nil { Txt((place.isEmpty ? "" : "· ") + words, small, b == nil ? T.danger : chat.needsYou ? T.needs : T.text2).lineLimit(1) }
+          if state || b == nil, nav.page != .all { Txt((place.isEmpty ? "" : "· ") + words, small, b == nil ? T.danger : chat.needsYou ? T.needs : T.text2).lineLimit(1) }
         }
       }
     }.padding(.leading, face ? 6 : 16).padding(.trailing, face ? 14 : 16)

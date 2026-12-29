@@ -32,7 +32,7 @@ struct Root: View {
     // with no rail and no list the window's three buttons lie over this pane
     let bare = p.rail == 0 && p.list == 0
     switch nav.page {
-    case .chat, .places, .screen: ChatView(nav: nav, lead: bare ? 78 : 0)
+    case .chat, .places, .screen, .all: ChatView(nav: nav, lead: bare ? 78 : 0)
     case .tasks: TasksPage(nav: nav).padding(.top, bare ? 38 : 0)
     case .new: NewChatPage(nav: nav).padding(.top, bare ? 38 : 0)
     // for pictures only: their real place is the menu bar and the settings window

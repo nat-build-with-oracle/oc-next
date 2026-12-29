@@ -36,7 +36,7 @@ import SwiftUI
     if animated && last.foot < 2400 { withAnimation(.easeOut(duration: 0.25)) { ask { $0.scrollTo(edge: .bottom) } } } else { ask { $0.scrollTo(edge: .bottom) } }
   }
   /// a chat was opened
-  func reset() { loading = false; jump(animated: false) }
+  public func reset() { loading = false; jump(animated: false) }
   /// To one message, and light it up. words: to the words a search marked in it, which in a message taller than the screen may lie
   /// far from its middle
   public func show(_ message: String, words: Bool = false) {

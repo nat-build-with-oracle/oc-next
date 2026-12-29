@@ -8,6 +8,7 @@ struct TreeOracle: View {
   var body: some View {
     let n = TreeNode(soul, nav)
     head(n)
+    if n.isOpen { let all = Everywhere.places(soul, nav).count; if all > 1 { TreeAll(nav: nav, soul: soul, count: all) } }
     if n.isOpen { ForEach(n.spots) { p in branch(p, last: p.id == n.spots.last?.id) } }
   }
   private func head(_ n: TreeNode) -> some View {
@@ -71,7 +72,7 @@ private struct TreeLeaf: View {
 }
 
 /// the lines of a tree: down from the parent, and across to this row
-private struct TreeLines: View {
+struct TreeLines: View {
   let level: Int, last: Bool
   /// on the second level: does the first one go on below
   let under: Bool?

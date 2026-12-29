@@ -13,7 +13,8 @@ go fold "press=Computers;wait=.3;desk;press=garden, 2 teams;wait=.3;tree=$out/fo
 go team "level=computers;unfold=studio/home;wait=.5;tree=$out/team1.tree;press=home on all;wait=.5;tree=$out/team2.tree;press=home on garden;wait=.5;tree=$out/team3.tree"
 go teams "level=computers;unfold=attic/library;wait=.5;tree=$out/team4.tree;level=sessions;wait=.5;tree=$out/team5.tree"
 go find "new=attic/library;wait=.6;oracle=night;desk;tree=$out/find.tree"
-go trust "new=attic/library;wait=.6;oracle=night;first=Say hello;go;desk;tree=$out/trust.tree;yes;wait=1.5;desk;wait=2.5;desk"
+# (its first task takes two seconds: looked at once, a busy computer misses it)
+go trust "new=attic/library;wait=.6;oracle=night;first=Say hello;go;desk;tree=$out/trust.tree;yes$(printf ';wait=.5;desk%.0s' 1 2 3 4 5 6 7 8)"
 go no "new=attic/library;wait=.6;oracle=night;go;no;desk;leave;wait=1.2;note=after;desk"
 go esc "new=attic/library;wait=.6;oracle=night;go;key=esc;wait=1;note=left;desk;new=attic/library;wait=.6;oracle=night;go;desk"
 go known "new=garden/spare;wait=.6;oracle=homekeeper;first=What is left from last night?;go;desk;wait=.5;desk;wait=.9;desk"
