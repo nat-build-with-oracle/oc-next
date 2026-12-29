@@ -270,6 +270,7 @@ extension OracleStore {
     files.onChange = tells
     if let t = n.talked { files.talk(t, told: true) }
     if let t = n.titles { files.title(t, told: true) }
+    if let w = n.written { files.wrote(w, told: true) }
     setNeedsRebuild()
   }
   /// they come as often as once a second, and all of them make a large file

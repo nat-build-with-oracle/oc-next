@@ -28,6 +28,11 @@ sips -s format png -Z 300 ../docs/pictures/one.jpg --out "$out/look.png" > /dev/
 go bags "watch=Solis/3;wait=.8;bag=$out/look.png;bag=$out/second.png;bag=$out/notes.txt;wait=.8;tree=$out/bags1.tree;press=Remove second.png;wait=.3;reply=Is this high?;wait=5;talk;tree=$out/bags2.tree"
 go bag "watch=Solis/1;wait=.8;bag=$out/look.png;reply=;wait=5;talk;tree=$out/bag1.tree;bag=$out/empty.png;wait=.6;tree=$out/bag2.tree;reply=Words;wait=1.5;talk;tree=$out/bag3.tree"
 go asks "watch=Homekeeper;wait=.4;talk"
+# its terminal in the place of the messages, and back to them: with the switch, with the keys, and from a question
+go screen "watch=Solis/3;wait=.8;press=Screen;wait=2.2;tree=$out/screen.tree;press=All 3 places;wait=1;tree=$out/screen2.tree;key=cmd+shift+i;wait=1.5;tree=$out/screen3.tree"
+go screens "watch=Homekeeper;wait=1;screen;wait=1.5;tree=$out/screens.tree;press=Waits for you;wait=.5;tree=$out/screens2.tree"
+# somebody is written to, and then two others get work with one message to both
+go wrote "watch=Tide;wait=.6;reply=How is the tide?;wait=6;call=attic/studio;wait=.3;shout=Hello there;press=Close;wait=7;rested"
 # and one writes back: words, an answer to a question, and words while a question stands
 go write "watch=Solis/3;wait=1;reply=How much did we make today?;wait=8;talk"
 go choose "watch=Homekeeper;wait=1.5;pick=2;wait=1.4;desk;wait=7;talk;tree=$out/choose.tree"
@@ -94,6 +99,11 @@ check "a picture is seen in the field before it goes, and can be taken out" bags
 check "they go with the words, without the one that was taken out" bags 'last: I see 1 picture[.] I am at this computer' && check "and stand in the chat as they were picked" bags2.tree 'Button "Look at look[.]png"' 'second[.]png' && check "the file by its name" bags2.tree 'StaticText "notes[.]txt"'
 check "a picture without a word goes to another computer" bag 'last: I see 1 picture[.] I am at kim@attic' && check "and the field is empty again" bag1.tree 'Look at look[.]png' 'Remove look'
 check "one that cannot be read says so where it stands" bag2.tree 'empty[.]png did not get there' && check "and the words stay with it" bag3.tree 'Remove empty[.]png' && check "with the reason" bag 'PROBLEM That file could not be read'
+check "the switch puts its terminal in the place of the messages" screen.tree '"Its terminal"' 'StaticText "The start of this chat"'
+check "all of its places are a chat again" screen2.tree 'Button "Only .* · attic"' '"Its terminal"'
+check "the keys do the same, for the place the words go to" screen3.tree '"Its terminal"' 'Button "Only ' && check "and it says which one that is" screen3.tree 'TextArea "To Weekly solar report at studio"'
+check "a question there leads to its answers" screens.tree 'Button "Waits for you[.] Answer in the chat"' 'Button "2, Everything"' && check "in the chat" screens2.tree 'Button "2, Everything"' '"Its terminal"'
+check "whoever was written to from here stays in front of what ran after it" wrote '^RESTED Tide, Pigment, River'
 check "a click on somebody brings them to the corner" look '^WATCH Solis@attic open 2 messages'
 check "somebody in several places comes up with all of them" look '^WATCH Solis@attic open .* ALL ' && check "each with its messages" look.tree 'Button "Only move db · garden ada"'
 check "but one that was pressed by its name comes alone" named '^WATCH (Harbor|Mosaic)@studio open' ' ALL '

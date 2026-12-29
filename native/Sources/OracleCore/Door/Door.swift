@@ -184,6 +184,7 @@ import Observation
     }
     if let t = d.talked { store.files.talk(t) }
     if let t = d.titles { store.files.title(t) }
+    if let w = d.written { store.files.wrote(w) }
     store.setNeedsRebuild()
     // the device has read an answer that may be news here: without it the chat would look unread
     store.peek(Array(marks.keys))
@@ -244,6 +245,7 @@ import Observation
     n.pins = state.pinned
     n.talked = store.files.talked
     n.titles = store.files.titles
+    n.written = store.files.written
     return n
   }
   private static func changes(_ now: DoorNews, since old: DoorNews) -> DoorNews {
@@ -269,6 +271,7 @@ import Observation
     n.pins = whole(now.pins, old.pins)
     n.talked = more(now.talked, old.talked)
     n.titles = more(now.titles, old.titles)
+    n.written = more(now.written, old.written)
     return n
   }
 }

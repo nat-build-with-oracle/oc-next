@@ -10,7 +10,9 @@ Oracle One, and a button there leads back.
 - **At work**: every oracle that works at this moment, large and once, in a ring that turns, with what it does and where. One that is in several places has them as
   small moons on its ring, in the colours of what goes on there, and those at work have a line each under its name: a click reads there. Everybody is as wide as everybody else.
   Whoever waits for you stands first, in orange. A click on the title puts all of it away.
-- **Behind them, in the same line**: whoever worked within a day, the last to stop in front, with how long ago. Their colour goes with the time: nearly all of it is there when one has just
+- **Behind them, in the same line**: whoever worked within a day, with how long ago. In front stand those **you wrote to from one of the apps** in that time, the last one first; after them the others, the last to
+  stop first. So whoever you talk with is not pushed away by what runs by itself. A message, an answer to a question and the first words of a new session count, from any device. What is typed in a terminal does not,
+  nor what goes to many at once (`written.json` beside the pins, by place). Their colour goes with the time: nearly all of it is there when one has just
   stopped, half of that after half an hour, and from an hour on it is grey; in full colour while one looks at them. The line goes on to the right until all of them have gone by. The time is that of the last word, not of the file, which also changes when nobody says anything: on the Mac Oracle One leaves it in the shared folder, on an iPad the Mac tells it.
 - **Pins** stand over the page and stay while it scrolls: the pin is on the card. They are the pins of Oracle One, the same on the Mac
   and on every device. A pin belongs to a place (an oracle in a herdr session), so it outlives a `/clear`.
@@ -45,7 +47,9 @@ a click on somebody else changes it. It stands at the right; a button at its hea
   its way from the moment it is picked, and the message waits for it. One that did not get there says so where it stands: a click tries it again, and so does sending. They take the way of Oracle One
   ([design-one.md](design-one.md)), so they get to every computer.
 - In the chat pictures stand as pictures; a click shows one large. Those of the transcript are fetched when they come on the screen, and their boxes are as large before as after.
-- The steps, the terminal and everything else of a chat are in Oracle One: the arrow beside the field leads there.
+- **Chat | Screen** beside the name (⇧⌘I) puts its terminal in the place of the messages, as it is at that moment, and back. It is the terminal of the place the words go to, also while all places are looked
+  at. Lines that are too long go on in the next one, because a sidebar is narrow. It stays that way for whoever is looked at next. A question on it leads back to the chat, where its answers are buttons.
+- The steps and everything else of a chat are in Oracle One: the arrow beside the field leads there.
 - An oracle that runs in several places comes up with **all of them at once**: what was said at each, in the order in which it was said, every message with its time and its place, and at the end what
   goes on at each of them now. What goes on is seen first, and one picks one afterwards: a tile for each computer and worktree, or the name over a message, leaves that one alone. A place that was pressed
   by its own name (the lines under an oracle at work, the moons) comes alone at once.

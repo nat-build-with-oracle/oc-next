@@ -38,7 +38,8 @@ ask "/one/talk?id=$(s 1)&had=$(jq -r .etag "$out/talk")" > "$out/same"
 ask /one/done '{"pins":{"a":true,"b":true},"marks":{"s:x":"1"}}' > /dev/null; ask /one/done '{"pins":{"a":false}}' > /dev/null
 ask /one/live '{"lasts":{}}' -N -m 1 | head -1 | jq -c .pins > "$out/pins"
 ask /one/done '{"titles":{"harbour-works":"The harbour","quay":"Quay"}}' > /dev/null; ask /one/done '{"titles":{"quay":""}}' > /dev/null
-ask /one/live '{"lasts":{}}' -N -m 2 | head -1 | jq -cS .titles > "$out/titles"
+ask /one/done '{"written":{"tide":5,"old":1}}' > /dev/null; ask /one/done '{"written":{"tide":3}}' > /dev/null
+ask /one/live '{"lasts":{}}' -N -m 2 | head -1 > "$out/told"; jq -cS .titles "$out/told" > "$out/titles"; jq -c '.written | .tide, .old' "$out/told" | xargs > "$out/written"
 ask "/one/talk?id=$(s 1)&after=1-5" > "$out/after"
 ask "/one/screen?id=$(s 4)" > "$out/screen"; ask "/one/menu?id=$(s 6)" > "$out/menu"
 ask "/one/talk?id=$(s 1)" "" --compressed -D "$out/head" -o "$out/zip"
@@ -109,6 +110,7 @@ check "but no file that is none" codes '^disk1 404' && check "whatever it is" co
 check "nor a picture that the chat does not name" codes '^disk3 404' && check "or that another chat does" codes '^disk4 404'
 check "and nothing else can be read that way" codes '^shot 404'
 check "a name for a work comes, and one goes" titles '^\{"harbour-works":"The harbour","quay":""\}$'
+check "whom one wrote to from there is known here, by the later time" written '^5 1$'
 check "a pin comes, and another one goes, without touching the rest" pins '^\["b"\]$'
 check "who only holds a place loses it" places '^then 200'
 check "it listens on this computer alone" listen "127\.0\.0\.1:$port" "\*:$port"
@@ -150,7 +152,7 @@ if [ ${#devices[@]} -gt 0 ]; then
   if [ "$a" = "$b" ]; then { first; second; } & runs=$!; else first & runs=$!; second & runs="$runs $!"; fi
   # when both have what they need the Mac's app goes, and another one comes
   for _ in $(seq 600); do grep -q 'NOTE before' "$out/lost" 2>/dev/null && [ -f "$out/ask1.png" ] && break; sleep 0.5; done
-  sleep 1; ask /one/live '{"lasts":{}}' -N -m 2 | head -1 | jq -c '.marks' > "$out/marks"; { kill "$(cat "$out/mac.pid")"; wait "$(cat "$out/mac.pid")"; } 2>/dev/null; sleep 5; mac 200 "wait=190" mac2.txt
+  sleep 1; ask /one/live '{"lasts":{}}' -N -m 2 | head -1 > "$out/told"; jq -c .marks "$out/told" > "$out/marks"; jq -c .written "$out/told" > "$out/wrote"; { kill "$(cat "$out/mac.pid")"; wait "$(cat "$out/mac.pid")"; } 2>/dev/null; sleep 5; mac 200 "wait=190" mac2.txt
   wait $runs
   check "the list has every chat, and what it said last" talk1 "ROW s:$(s 1) .*last=(All 48|Done)"
   check "a message goes through the Mac into that chat, and its answer comes back" talk1 'oracle sent .*I am at this computer, in home'
@@ -163,6 +165,7 @@ if [ ${#devices[@]} -gt 0 ]; then
   check "a transcript is read, with what other oracles wrote" others 'me sent .*I need yesterday'
   check "the terminal stands in the place of the messages" others 'page=screen'
   check "what was read on the device is read on the Mac" marks "$(s 5)"
+  check "and whom one wrote to there is known here" wrote '"[^"]*@studio[^"]*/home":[0-9]{13}'
   check "without the Mac it says so" lost 'CONNECTION offline'
   check "and why: the app is not open there" lost 'CONNECTION .*not open'
   awk '/^NOTE back/{on=1} on' "$out/lost" > "$out/back"

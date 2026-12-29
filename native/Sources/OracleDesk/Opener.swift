@@ -95,6 +95,7 @@ import SwiftUI
       if !w.isEmpty {
         step = .saying
         do { try await desk.reach.type(w, into: b.id) } catch { step = .half(b, Say.problem(error.localizedDescription)); return }
+        Boot.shared.store.files.wrote(to: b)
       }
       desk.arrived(b)
     }

@@ -50,6 +50,8 @@ public struct Body: Codable, Identifiable, Equatable, Sendable {
     for mark in ["/wt/", "/.claude/worktrees/", "/.herdr/worktrees/"] { if let r = cwd.range(of: mark) { return (String(cwd[r.upperBound...]) as NSString).lastPathComponent } }
     return nil
   }
+  /// Where somebody is, whatever session goes on there: a pin outlives a /clear. The same in every app and on every device
+  public var spot: String { "\(soul)@\(place)" + (worktree.map { "#\($0)" } ?? "") }
 }
 
 public struct Soul: Identifiable, Equatable, Sendable {

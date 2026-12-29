@@ -27,6 +27,8 @@ import SwiftUI
   private var others: [String: Other] = [:] { didSet { version += 1 } }
   /// a message, where it was said, and when
   struct Line: Identifiable { let message: Message, from: Session, at: Date; var id: String { message.id } }
+  /// its terminal instead of what was said, until one goes back to the chat: of the place the words go to, also while all of them are looked at
+  var isScreen = false
   func turn(all: Bool) {
     guard all != isAll else { return }
     (isAll, shown) = (all, Self.some)
@@ -140,7 +142,7 @@ import SwiftUI
     // (the cursor goes there by itself only where that brings up no keyboard)
     focus.take()
   }
-  func close() { if let old = session { (drafts[Self.seat(old)], keptBags[Self.seat(old)]) = (draft, bags) }; (draft, problem, bags) = ("", nil, []); focus.drop(); (session, talk, asks, isRead, trouble, news, word, mark) = (nil, [], nil, false, nil, 0, nil, ("", nil)); others = [:] }
+  func close() { if let old = session { (drafts[Self.seat(old)], keptBags[Self.seat(old)]) = (draft, bags) }; (draft, problem, bags, isScreen) = ("", nil, [], false); focus.drop(); (session, talk, asks, isRead, trouble, news, word, mark) = (nil, [], nil, false, nil, 0, nil, ("", nil)); others = [:] }
   /// what the board says of it by now. It stays as it was last seen when it is there no more
   func meets(_ all: [Session]) { if let s = session, let now = all.first(where: { $0.id == s.id }) ?? all.first(where: { Self.seat($0) == Self.seat(s) }), now != s { session = now } }
 
@@ -301,6 +303,7 @@ import SwiftUI
         // (a photo may have come out of iCloud only now)
         if !with.isEmpty, let i = mine.firstIndex(where: { $0.message.id == m.id }) { mine[i].message.files = with.map(\.file) }
         try await reach.type(text, files: paths, into: s.id)
+        Boot.shared.store.files.wrote(to: s)
         if let i = mine.firstIndex(where: { $0.message.id == m.id }) { mine[i].message.delivery = .sent }
         await again(s, reach)
         // (a command of Claude Code itself never comes back as a message)
@@ -333,6 +336,7 @@ import SwiftUI
         // whatever its terminal asks takes the answer: so it is looked at once more
         guard q.asks(try await reach.menu(s.id)) else { throw PurrError.another }
         try await go(s)
+        Boot.shared.store.files.wrote(to: s)
         done = (q, .now)
         if session?.id == s.id { asks = nil; if ownWords { draft = "" }; scroller.jump() }
         await again(s, reach)
@@ -547,7 +551,8 @@ private struct WatchCard: View {
         }.padding(14)
       }.overlay(alignment: .bottomLeading) {
         VStack(alignment: .leading, spacing: 2) {
-          Txt(name, .title, T.text).lineLimit(1)
+          // (a long name leaves room for two signs only)
+          ViewThatFits(in: .horizontal) { headed(name, false); headed(name, true) }
           HStack(spacing: 6) {
             if s.worktree != nil { Image(systemName: "arrow.triangle.branch").font(.system(size: 13, weight: .semibold)).foregroundStyle(T.worksText) }
             if let what = s.job(desk.me) ?? s.says(desk.me) { Txt(what, .row, s.worktree != nil ? T.worksText : T.text).lineLimit(1).padding(.trailing, 4) }
@@ -556,7 +561,7 @@ private struct WatchCard: View {
         }.padding(.horizontal, 20).padding(.bottom, 10)
       }
       if all.count > 1 { places(all) }
-      WatchTalk(desk: desk, w: w, s: s)
+      if w.isScreen { WatchScreen(desk: desk, w: w, s: s) } else { WatchTalk(desk: desk, w: w, s: s) }
       Rectangle().fill(T.line).frame(height: 1)
       WriteBack(desk: desk, w: w, s: s, name: name)
     }
@@ -564,8 +569,25 @@ private struct WatchCard: View {
     .overlay { if dropping { RoundedRectangle(cornerRadius: 34, style: .continuous).fill(T.float.opacity(0.92)).overlay { VStack(spacing: 8) { Image(systemName: "photo.badge.plus").font(.system(size: 28, weight: .medium)); Txt(L("วางเพื่อส่งให้ \(name)", "Drop to send to \(name)"), .row, T.text) }.foregroundStyle(T.text) }.allowsHitTesting(false) } }
     .background(T.float).clipShape(.rect(cornerRadius: 34, style: .continuous)).overlay(RoundedRectangle(cornerRadius: 34, style: .continuous).strokeBorder(T.ink(0.16), lineWidth: 1)).shadow(color: .black.opacity(isBar ? 0.18 : 0.45), radius: isBar ? 14 : 36, y: isBar ? 4 : 16)
     .drawnAway(w) { w.stand = .away }
-    .background { if desk.held == nil { Button("") { w.stand = .small }.keyboardShortcut(.cancelAction).opacity(0).accessibilityHidden(true) } }
+    .background { if desk.held == nil { Button("") { w.stand = .small }.keyboardShortcut(.cancelAction).opacity(0).accessibilityHidden(true); Button("") { w.isScreen.toggle() }.keyboardShortcut("i", modifiers: [.command, .shift]).opacity(0).accessibilityHidden(true) } }
     .accessibilityElement(children: .contain).accessibilityLabel(L("กำลังดู \(name)", "Looking at \(name)"))
+  }
+  /// its name, and the switch between what was said and its terminal
+  private func headed(_ name: String, _ isTight: Bool) -> some View {
+    HStack(spacing: 12) {
+      Txt(name, .title, T.text).lineLimit(1)
+      Spacer(minLength: 0)
+      HStack(spacing: 0) {
+        half("bubble.left.fill", L("แชท", "Chat"), isTight, !w.isScreen) { w.isScreen = false }
+        half("terminal", L("หน้าจอ", "Screen"), isTight, w.isScreen) { w.isScreen = true }
+      }.padding(3).background(T.float.opacity(0.6), in: .capsule).background(T.ink(0.1), in: .capsule).overlay(Capsule().strokeBorder(T.ink(0.14), lineWidth: 1)).fixedSize()
+    }
+  }
+  private func half(_ symbol: String, _ words: String, _ isTight: Bool, _ on: Bool, _ then: @escaping () -> Void) -> some View {
+    Button(action: then) {
+      Group { if isTight { Image(systemName: symbol).font(.system(size: 13, weight: .semibold)).foregroundStyle(on ? T.onText : T.text) } else { Txt(words, .small.weight(.semibold), on ? T.onText : T.text) } }
+        .padding(.horizontal, isTight ? 10 : 12).frame(height: Hand.level).background(on ? T.text : .clear, in: .capsule).contentShape(Capsule())
+    }.buttonStyle(.plain).hand().help(words + " ⇧⌘I").accessibilityLabel(words).accessibilityAddTraits(on ? .isSelected : [])
   }
   private func round(_ symbol: String, _ words: String, _ then: @escaping () -> Void) -> some View {
     Button(action: then) { Image(systemName: symbol).font(.system(size: 13, weight: .bold)).foregroundStyle(.white).frame(width: Hand.level + 4, height: Hand.level + 4).background(.black.opacity(0.5), in: .circle).contentShape(Circle()) }.buttonStyle(.plain).hand().help(words).accessibilityLabel(words)
@@ -585,8 +607,9 @@ private struct WatchCard: View {
   }
   /// all of them in one, by the clock
   private func every(_ all: [Spot]) -> some View {
-    let on = w.isAll, works = all.contains { Mood($0.session) == .works }, needs = all.contains { Mood($0.session) == .needs }
-    return Button { w.turn(all: true) } label: {
+    let on = w.isAll && !w.isScreen, works = all.contains { Mood($0.session) == .works }, needs = all.contains { Mood($0.session) == .needs }
+    // (a terminal is that of one place)
+    return Button { w.isScreen = false; w.turn(all: true) } label: {
       VStack(alignment: .leading, spacing: 3) {
         Txt(L("ทั้งหมด", "All"), .small.weight(.semibold), on ? T.onText : T.text).lineLimit(1)
         HStack(spacing: 5) { if needs || works { Circle().fill((needs ? Mood.needs : .works).ink).frame(width: 8, height: 8) }; Txt(L("\(all.count) ที่", "\(all.count)"), .small, on ? T.onText.opacity(0.7) : T.text2).lineLimit(1) }
@@ -594,13 +617,28 @@ private struct WatchCard: View {
     }.buttonStyle(.plain).hand().accessibilityLabel(L("ทั้งหมด \(all.count) ที่ เรียงตามเวลา", "All \(all.count) places, by time")).accessibilityAddTraits(on ? .isSelected : [])
   }
   private func tile(_ p: Spot, isTight: Bool = false) -> some View {
-    let on = p.id == s.id && !w.isAll
+    let on = p.id == s.id && (!w.isAll || w.isScreen)
     return Button { desk.read(p.session) } label: {
       VStack(alignment: .leading, spacing: 3) {
         Txt(p.what, .small.weight(.semibold), on ? T.onText : T.text).lineLimit(1)
         HStack(spacing: 5) { Circle().fill(Mood(p.session).ink).frame(width: 8, height: 8); if !isTight { Image(systemName: p.symbol).font(.system(size: 11)).foregroundStyle(on ? T.onText.opacity(0.7) : T.text2) }; Txt(p.at, .small, on ? T.onText.opacity(0.7) : T.text2).lineLimit(1) }
       }.padding(.horizontal, isTight ? 9 : 11).frame(minWidth: 84, maxWidth: .infinity, minHeight: 56, alignment: .leading).background(on ? T.text : T.ink(0.08), in: .rect(cornerRadius: 16, style: .continuous)).contentShape(Rectangle())
     }.buttonStyle(.plain).hand().accessibilityLabel("\(p.words), \(p.about)").accessibilityAddTraits(on ? .isSelected : [])
+  }
+}
+
+/// its terminal as it is right now, in the place of the messages
+private struct WatchScreen: View {
+  let desk: Desk, w: Watch, s: Session
+  var body: some View {
+    VStack(spacing: 10) {
+      TerminalWords(of: s.id, least: 9.5, most: 13, edge: 14, wraps: true, isSeen: desk.isSeen, ink: T.text, danger: T.danger) { [reach = desk.reach] in try await reach.screen($0) }
+        .background(T.well, in: .rect(cornerRadius: 16, style: .continuous)).clipShape(.rect(cornerRadius: 16, style: .continuous)).accessibilityElement(children: .contain).accessibilityLabel(L("หน้าจอเทอร์มินัล", "Its terminal"))
+      // (what it asks is answered with the buttons of the chat: a press here cannot reach the terminal)
+      if w.asks != nil || Mood(s) == .needs {
+        Button { w.isScreen = false } label: { HStack(spacing: 8) { Image(systemName: "exclamationmark.circle.fill").font(.system(size: 15)); Txt(L("รอคำตอบจากคุณ ตอบในแชท", "Waits for you. Answer in the chat"), .body.weight(.semibold), T.needsText) }.foregroundStyle(T.needsText).frame(maxWidth: .infinity, minHeight: 34).contentShape(Rectangle()) }.buttonStyle(.plain).hand()
+      }
+    }.padding(.horizontal, 12).padding(.vertical, 10).frame(maxHeight: .infinity)
   }
 }
 

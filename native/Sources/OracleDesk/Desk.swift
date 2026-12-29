@@ -199,12 +199,16 @@ enum Level: String, CaseIterable {
     for p in all { let k = reach.board.soul(of: p.session.chat)?.id ?? p.id; if of[k] == nil { order.append(k) }; of[k, default: []].append(p) }
     return order.map { Busy(id: $0, all: of[$0]!) }
   }
-  /// Whoever worked within a day and rests now, the last to stop in front. Not those who are at work: they stand before them
+  /// Whoever worked within a day and rests now. In front those the person wrote to from one of the apps in that time, the last one first: what runs by itself does not push
+  /// them away. Behind them the others, the last to stop first. Not those who are at work: they stand before all of these
   func recent(besides busy: [Busy]) -> [Busy] {
     let at = Set(busy.map(\.id)), since = (Date.now.timeIntervalSince1970 - 86400) * 1000
     let all = machines.flatMap { m in m.sessions.filter { [.done, .free].contains(Mood($0)) }.map { (Placed(session: $0, machine: m), said($0)) } }.filter { $1 > since }
-    return once(all.sorted { $0.1 == $1.1 ? $0.0.id < $1.0.id : $0.1 > $1.1 }.map(\.0)).filter { !at.contains($0.id) }
+    let rest = once(all.sorted { $0.1 == $1.1 ? $0.0.id < $1.0.id : $0.1 > $1.1 }.map(\.0)).filter { !at.contains($0.id) }.map { ($0, written($0)) }
+    return rest.filter { $1 > since }.sorted { $0.1 == $1.1 ? $0.0.id < $1.0.id : $0.1 > $1.1 }.map(\.0) + rest.filter { $1 <= since }.map(\.0)
   }
+  /// when the person wrote to it last from an app, at whichever of its places, ms; 0: never
+  private func written(_ b: Busy) -> Double { spots(of: b.first).compactMap { files.written[$0.session.spot] }.max() ?? 0 }
   /// When it said something last, ms: as Oracle One knows it, or the moment this app saw it stop
   func said(_ s: Session) -> Double { max(Boot.shared.store.isDemo ? s.changed : Boot.shared.store.said(s.id) ?? Boot.shared.store.said(s.session) ?? 0, stopped[s.id] ?? 0) }
   /// sessions that were at work a moment ago, and when others were seen to stop

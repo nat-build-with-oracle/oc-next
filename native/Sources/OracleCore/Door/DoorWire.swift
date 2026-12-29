@@ -26,6 +26,8 @@ struct DoorNews: Codable, Sendable, Equatable {
   var talked: [String: Double]?
   /// what the person calls a work (Files.titles)
   var titles: [String: String]?
+  /// whom the person wrote to last from one of the apps (Files.written)
+  var written: [String: Double]?
   /// the first line
   var isAll: Bool?
 }
@@ -50,12 +52,14 @@ struct DoorDone: Codable, Sendable {
   var pins: [String: Bool]?
   var talked: [String: Double]?
   var titles: [String: String]?
-  var isEmpty: Bool { marks == nil && pins == nil && talked == nil && titles == nil }
+  var written: [String: Double]?
+  var isEmpty: Bool { marks == nil && pins == nil && talked == nil && titles == nil && written == nil }
   mutating func add(_ d: DoorDone) {
     if let m = d.marks { marks = (marks ?? [:]).merging(m) { $1 } }
     if let p = d.pins { pins = (pins ?? [:]).merging(p) { $1 } }
     if let t = d.titles { titles = (titles ?? [:]).merging(t) { $1 } }
     if let t = d.talked { talked = (talked ?? [:]).merging(t) { max($0, $1) } }
+    if let w = d.written { written = (written ?? [:]).merging(w) { max($0, $1) } }
   }
 }
 

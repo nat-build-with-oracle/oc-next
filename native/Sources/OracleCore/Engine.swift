@@ -225,6 +225,7 @@ extension OracleStore {
       do {
         if ask.request != nil {
           try await api.approve(r, allow: yes, always: a == .allowAlways, reason: why)
+          wrote(ses)
           if said.removeValue(forKey: r) != nil { saveLocal() }
           // a turn of this app tells by itself that it goes on; one that is only followed does not
           if running[place(id)] == nil { if chat(id)?.session == ses { c.expecting = .now }; readsOn(id); await loadStates() }
@@ -238,6 +239,7 @@ extension OracleStore {
         case .several(let all, let text): try await api.choose(ses, several: all, text: text)
         default: try await api.choose(ses, option: nil, text: nil, cancel: true)
         }
+        wrote(ses)
         // it goes on at once: say so now, purrbot sees it about a second later
         c.expecting = .now
         readsOn(id)
