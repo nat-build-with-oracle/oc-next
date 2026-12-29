@@ -48,7 +48,7 @@ public final class RealShell: Shell {
     } else {
       p.executableURL = URL(fileURLWithPath: "/usr/bin/ssh")
       p.arguments = ["-T", "-C", "-o", "BatchMode=yes", "-o", "ConnectTimeout=6", "-o", "ServerAliveInterval=10", "-o", "ServerAliveCountMax=2",
-        "-o", "ControlMaster=auto", "-o", "ControlPersist=600", "-o", "ControlPath=\(sockets)/%C", "--", account.target, "/bin/bash", "-s"]
+        "-o", "ControlMaster=auto", "-o", "ControlPersist=600", "-o", "ControlPath=\(sockets)/%C"] + (account.port.map { ["-p", String($0)] } ?? []) + ["--", account.address, "/bin/bash", "-s"]
     }
     let put = Pipe(), out = Pipe(), err = Pipe()
     (p.standardInput, p.standardOutput, p.standardError) = (put, out, err)

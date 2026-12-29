@@ -121,7 +121,7 @@ public final class Reach: Reaching, @unchecked Sendable {
     lock.withLock {
       for a in seen.keys where !now.contains(a) { seen[a] = nil }
       for a in answers.keys where !now.contains(a) { answers[a] = nil }
-      for a in now where answers[a] == nil { answers[a] = AccountState(account: a, user: a.target.split(separator: "@").first.map(String.init) ?? "", host: a.target.split(separator: "@").last?.split(separator: ".").first.map(String.init) ?? "", answer: .asking, bodies: 0) }
+      for a in now where answers[a] == nil { answers[a] = AccountState(account: a, user: a.target.split(separator: "@").first.map(String.init) ?? "", host: a.address.split(separator: "@").last?.split(separator: ".").first.map(String.init) ?? "", answer: .asking, bodies: 0) }
     }
     await withTaskGroup(of: Void.self) { g in
       // (one that struggles is not helped by being asked again at once)
