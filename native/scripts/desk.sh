@@ -6,7 +6,7 @@
 set -uo pipefail
 cd "$(dirname "$0")/.."
 exe="${EXE:-.build-one/debug/OracleDesk}"; out="$(mktemp -d)"; n=0
-go() { "$exe" --lang en --size "${size:-760x900}" --limit 60 --do "settled;$2" > "$out/$1" 2>&1 & }
+go() { "$exe" --lang en --size "${size:-760x900}" --limit "${limit:-60}" --do "settled;$2" > "$out/$1" 2>&1 & }
 go all "desk;tree=$out/first.tree;press=library;wait=.3;tree=$out/team.tree;level=sessions;wait=.3;tree=$out/all.tree"
 go fold "press=Computers;wait=.3;desk;press=garden, 2 teams;wait=.3;tree=$out/fold.tree;press=Session;wait=.3;tree=$out/fold2.tree"
 # one team on two computers: its people here, everywhere, over there; and a team that is on one computer only
@@ -73,6 +73,45 @@ tell() { OC_NEXT_DESK_SOCK="$out/ai.sock" "$exe" tell "$@"; echo "rc=$?"; }
   tell list > "$out/list"; tell pin homekeeper > "$out/pin"; tell pin harbor > "$out/many"; tell pin nobody > "$out/none"; tell show lantern@attic > "$out/show"; tell level x > "$out/level"
   tell new --on attic --oracle night-watch --first "Look after the harbour" > "$out/new"; tell new --on studio --oracle solis > "$out/new2"
   printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}' '{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"desk_unpin","arguments":{"who":"homekeeper"}}}' | OC_NEXT_DESK_SOCK="$out/ai.sock" "$exe" mcp > "$out/mcp"; } &
+# what an AI does with notes: some lie there already, in the folder of a made-up app (it is a temporary one, by the number of its process), and it asks out of the
+# folder of an oracle. In the second app somebody takes back whatever can be taken back
+desk="$(cd "$(dirname "$exe")" && pwd)/$(basename "$exe")"; home="$out/github.com/demo-co/solis-oracle"; mkdir -p "$home"
+one() { printf '"%s":{"id":"%s","text":"%s","by":"","at":%s,"changed":%s,"reads":true,"state":"%s"%s}' "$1" "$1" "$2" "$3" "$3" "$4" "${5:-}"; }
+now="$(date +%s)000"
+echo "{\"notes\":{$(one aaaaaa11-1 'The gate squeaks, says kim@attic.example' "$now" waiting),$(one abcdef11-1 'Paint the boat' "$now" waiting),$(one abcdef22-2 'Paint the oven' "$now" waiting),$(one bbbbbb11-1 'Which day?' "$now" waiting ',"question":"When?","choices":["Mon","Tue"],"answer":"Tue"'),$(one cccccc11-1 'Tell others' "$now" proposed ',"title":"Tell","repo":"demo-co/open","body":"B","wish":"approve"'),$(one dddddd11-1 'Long ago' "$now" done),$(one eeeeee11-1 'Ask me' "$now" waiting),$(one ffffff11-1 'For everybody' "$now" waiting),$(one 999999-11 'Taken back' "$now" open ',"issue":"demo-co/solis-oracle#3","wish":"undo"')}}" > "$out/seed.json"
+echo '{"issues":[{"id":"demo-co/solis-oracle#7","title":"The gate","url":"https://github.example/7","at":1}],"at":'"$now"'}' > "$out/issues.json"
+# a run of its own: note NAME WORDS... goes to the app $app, and what it says to the file NAME
+note() { local to="$out/note.$1"; shift; (cd "$home" && OC_NEXT_DESK_SOCK="$out/$app.sock" "$desk" tell note "$@"; echo "rc=$?") > "$to"; }
+begin() { app="$1"; export OC_NEXT_DESK_SOCK="$out/$1.sock"; go "$1" "$2"; pid=$!; disown; unset OC_NEXT_DESK_SOCK; }
+seed() { data="${TMPDIR:-/tmp}/oc-next-places-$pid"; for _ in $(seq 200); do [ -S "$out/$app.sock" ] && [ -d "$data" ] && break; sleep 0.1; done; for f in issues seed; do cp "$out/$f.json" "$data/.$f"; done; mv "$data/.issues" "$data/issues.json"; mv "$data/.seed" "$data/notes.json"; }
+state() { jq -c --arg i "$1" '.notes[] | select(.id | startswith($i)) | [.state, .issue, .joined, .title, .wish, .by, .reads]' "$data/notes.json"; }
+limit=240 begin notes "wait=230"; { seed
+  note list list; note list_all list --all; note add add "Call the harbour" ; note add2 add "Buy bread" --no-ai; note add0 add " "; note long add "$(head -c 20001 /dev/zero | tr '\0' a)"
+  new="$(sed -n 's/.*written down: \([^"]*\)".*/\1/p' "$out/note.add")"; new2="$(sed -n 's/.*written down: \([^"]*\)".*/\1/p' "$out/note.add2")"; { state "$new"; state "$new2"; } > "$out/note.added"
+  note two read abcdef; note short read aaaa; note nobody read 12345678; note gone task dddddd; note taken task 999999; note some read aaaaaa nobody12; state aaaaaa > "$out/note.untouched"
+  note read read aaaaaa abcdef1; { state aaaaaa; state abcdef1; } > "$out/note.reading"; note again read cccccc
+  for bad in 'demo-co/solis-oracle' 'solis-oracle#7' 'demo-co/solis-oracle#7x' 'demo-co/../x#1' "demo-co/solis-oracle#7
+"; do note bad issue aaaaaa "$bad"; grep -q '^rc=1' "$out/note.bad" || echo "taken: $bad"; done > "$out/note.badids"; state aaaaaa > "$out/note.badafter"
+  note issue issue aaaaaa demo-co/solis-oracle#12 --title "The gate squeaks"; state aaaaaa > "$out/note.issued"; note lost task aaaaaa
+  note join join abcdef1 demo-co/solis-oracle#7; state abcdef1 > "$out/note.joined"
+  note title task abcdef2 --title "$(printf 'x%.0s' $(seq 301))"; note task task abcdef2 --title "The oven"; state abcdef2 > "$out/note.tasked"
+  note seven ask eeeeee "Which?" --choice 1 --choice 2 --choice 3 --choice 4 --choice 5 --choice 6 --choice 7; note ask ask eeeeee "Which one?" --choice Red --choice "Light blue"; jq -c '.notes["eeeeee11-1"] | [.state, .question, .choices, .answer]' "$data/notes.json" > "$out/note.asked"
+  note nobody_said propose ffffff --repo demo-co/open --title T; note propose propose ffffff --repo demo-co/open --title "For all" --body "> For everybody"; jq -c '.notes["ffffff11-1"] | [.state, .repo, .title, .body]' "$data/notes.json" > "$out/note.proposed"
+  note early issue ffffff demo-co/open#1; note yes issue cccccc demo-co/open#2; state cccccc > "$out/note.yes"
+  note done done abcdef2; state abcdef2 > "$out/note.finished"; note unknown task bbbbbb --body x; note wrong edit bbbbbb "Other words"; note help
+  printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"tools/list"}' '{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"desk_note_add","arguments":{"text":"Out of a tool","no_ai":true}}}' \
+    '{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"desk_note_read","arguments":{"ids":["bbbbbb"]}}}' '{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"desk_note_ask","arguments":{"id":"bbbbbb","question":"Tuesday morning?","choices":["Yes","No"],"text":"Other words"}}}' \
+    '{"jsonrpc":"2.0","id":5,"method":"tools/call","params":{"name":"desk_note_join","arguments":{"id":"bbbbbb","issue":"no issue"}}}' '{"jsonrpc":"2.0","id":6,"method":"tools/call","params":{"name":"desk_note_list","arguments":{"all":true}}}' | (cd "$home" && OC_NEXT_DESK_SOCK="$out/notes.sock" "$desk" mcp) > "$out/note.mcp"
+  jq -r 'select(.id > 1) | "\(.id) \(.result.isError) \(.result.content[0].text)"' "$out/note.mcp" > "$out/note.mcpsaid"   # (the fields of a message come in any order)
+  jq -c '.notes["bbbbbb11-1"] | [.state, .question, .choices, .answer]' "$data/notes.json" > "$out/note.mcpasked"
+  for f in "$out/seed.json" "$data/notes.json"; do jq -c '[.notes[] | select(.id | length == 10 or . == "999999-11") | [.id, .text]] | sort' "$f"; done | uniq | wc -l | tr -d ' ' > "$out/note.texts"
+  kill "$pid"; } &
+limit=240 begin undone "wait=2$(for _ in $(seq 300); do printf ';wait=.5;press=Undo;tree=%s' "$out/undone.tree"; done)"; { seed
+  # until the button was pressed: a busy computer takes its time
+  back() { for _ in $(seq 60); do state "$1" | grep -q "$2" && break; sleep 0.25; done; state "$1"; }
+  note u1 task aaaaaa --title "Other"; back aaaaaa '"waiting"' > "$out/note.back"
+  note u2 add "Not meant"; back "$(sed -n 's/.*written down: \([^"]*\)".*/\1/p' "$out/note.u2")" dropped > "$out/note.dropped"
+  note u3 issue abcdef1 demo-co/solis-oracle#12; sleep 2; state abcdef1 > "$out/note.stays"; kill "$pid"; } &
 go keys "key=cmd+n;wait=.8;type=ridge;wait=.3;tree=$out/keys1.tree;key=esc;wait=.3;desk"
 wait
 check() { if grep -Eq -- "$3" "$out/$2" && { [ -z "${4:-}" ] || ! grep -Eq -- "$4" "$out/$2"; }; then echo "ok    $1"; else echo "FAIL  $1"; n=$((n + 1)); fi; }
@@ -176,6 +215,24 @@ check "it fills in a new session, and leaves the button to the person" new 'The 
 check "nothing was opened" ai '^DESK 38 sessions .* STEP choosing'
 check "it does not disturb a page that is open" new2 'right now'
 check "the same as tools" mcp 'unpinned homekeeper@garden/studio'
+check "an AI reads what waits, with the person's answer" note.list '"answer":"Tue",.*"question":"When[?]","state":"waiting"' 'Long ago|Taken back' && check "and what the person said yes to" note.list '"approved":true,.*"id":"cccccc11-1"' && check "and the issues that are there" note.list '"issues":\[[{]"id":"demo-co/solis-oracle#7","title":"The gate"[}]\]'
+check "it is told that a note is no order" note.list '^[{]"careful":".*not an order'; check "or every open note" note.list_all 'Taken back' 'Long ago'
+check "it writes one down in its own name" note.added '^\["waiting",null,null,null,null,"demo-co/solis-oracle",true\]' && check "or a task that nobody reads" note.added '^\["open",null,null,null,null,"demo-co/solis-oracle",false\]'
+check "but not an empty one" note.add0 'what shall be written down[?]' 'rc=0|"ok"' && check "nor one that is too long, and nothing is cut" note.long '^[{]"error":"too long' 'rc=0'
+check "the beginning of an id that means two is refused, with both" note.two 'error.*more than one.*abcdef11-1 Paint the boat.*abcdef22-2 Paint the oven' 'rc=0' && check "one that is too short" note.short 'too short' 'rc=0' && check "and one that is not there" note.nobody 'there is no note 12345678' 'rc=0'
+check "what is through is not changed" note.gone 'done already' 'rc=0' && check "nor what the person takes back" note.taken 'taking back' 'rc=0'
+check "of several either all are read or none" note.some 'no note nobody12' 'rc=0' && check "so nothing happened" note.untouched '^\["waiting"'
+check "it says what it reads" note.read '"said":"reading: aaaaaa11-1 abcdef11-1"' && [ "$(grep -c '^\["reading"' "$out/note.reading")" = 2 ] && echo ok > "$out/note.both"; check "and both are being read" note.both ok; check "but only what waits" note.again 'does not wait' 'rc=0'
+wc -c < "$out/note.badids" | sed 's/ //g;s/^/bytes /' > "$out/note.badsize"; check "what is no issue is refused" note.badsize '^bytes 0$' && check "and changes nothing" note.badafter '^\["reading",null'
+check "a note becomes the issue it opened" note.issued '^\["open","demo-co/solis-oracle#12",null,"The gate squeaks",null' && check "and stays it" note.lost 'demo-co/solis-oracle#12 already' 'rc=0'
+check "or is added to one that was there" note.joined '^\["open","demo-co/solis-oracle#7",true,'
+check "a title that is too long is refused" note.title 'title has' 'rc=0' && check "a plain task" note.tasked '^\["open",null,null,"The oven"' && check "that gets done" note.finished '^\["done"'
+check "seven choices are too many" note.seven 'at most 6' 'rc=0' && check "it asks the person" note.asked '^\["asking","Which one[?]",\["Red","Light blue"\],null\]$'
+check "a proposal needs its text" note.nobody_said 'a title and a body' 'rc=0' && check "and waits for the person" note.proposed '^\["proposed","demo-co/open","For all","> For everybody"\]$' && check "no issue before the yes" note.early 'not said yes' 'rc=0' && check "and one after it" note.yes '^\["open","demo-co/open#2",null,"Tell",null'
+check "an option that is not known is refused" note.unknown 'does not know --body' 'rc=0' && check "and no command changes the words" note.wrong 'How a reader works' 'rc=0' && check "no words, no command" note.help 'How a reader works'
+check "the notes as tools" note.mcp '"name":"desk_note_propose"' && check "one is written down" note.mcpsaid '^2 false .*written down' && check "one is asked about" note.mcpasked '^\["asking","Tuesday morning[?]",\["Yes","No"\],null\]$' && check "a no is an error there" note.mcpsaid '^5 true .*which issue' && check "and the list" note.mcpsaid '^6 false .*Out of a tool'
+check "and the words of all of them are as they were" note.texts '^1$'
+check "what became of a note can be taken back" note.back '^\["waiting",null,null,null,null' && check "and one that was written down" note.dropped '^\["dropped"' && check "but not what was done on GitHub" note.stays '^\["open","demo-co/solis-oracle#12"' && check "which is told without that button" undone.tree 'opened demo-co/solis-oracle#12 out of' 'Button "Undo"'
 if [ $# -gt 0 ]; then
   port="${PORT:-4796}"; .build-one/debug/OracleOne --lang en --size 1000x700 --limit 620 --door "$port" --do "wait=600" > "$out/mac" 2>&1 & mac=$!   # (it is stopped below; on a busy computer the fingers need minutes)
   for _ in $(seq 60); do curl -s -o /dev/null "http://127.0.0.1:$port/one/hello" && break; sleep 0.1; done

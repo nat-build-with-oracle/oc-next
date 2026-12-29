@@ -28,6 +28,11 @@ struct DoorNews: Codable, Sendable, Equatable {
   var titles: [String: String]?
   /// whom the person wrote to last from one of the apps (Files.written)
   var written: [String: Double]?
+  /// what was written down, by its id; who reads it ("": nobody); and the open issues, which only the Mac can ask for. The first line has all three, also when there
+  /// is nothing in them: a Mac's app without them is older than notes are, and is told of none
+  var notes: [String: Note]?
+  var reader: String?
+  var issues: IssueBook?
   /// the first line
   var isAll: Bool?
 }
@@ -53,7 +58,10 @@ struct DoorDone: Codable, Sendable {
   var talked: [String: Double]?
   var titles: [String: String]?
   var written: [String: Double]?
-  var isEmpty: Bool { marks == nil && pins == nil && talked == nil && titles == nil && written == nil }
+  /// notes that were written, answered or given away there, and whom the person chose to read them. FarReach sends these on their own, and keeps them on the disk until then
+  var notes: [Note]?
+  var reader: String?
+  var isEmpty: Bool { marks == nil && pins == nil && talked == nil && titles == nil && written == nil && notes == nil && reader == nil }
   mutating func add(_ d: DoorDone) {
     if let m = d.marks { marks = (marks ?? [:]).merging(m) { $1 } }
     if let p = d.pins { pins = (pins ?? [:]).merging(p) { $1 } }
