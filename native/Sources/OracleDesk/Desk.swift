@@ -349,6 +349,8 @@ enum Level: String, CaseIterable {
   private var passed = 0
   /// somebody is looked for by name (Finder.swift)
   var seek: Seek?
+  /// a message to many that is still on its way, wave after wave (Horn.swift)
+  var sounding: Horn?
   /// a worktree that is being made (Sprout.swift)
   var sprout: Sprout?
   let both = Both()
@@ -444,7 +446,7 @@ enum Level: String, CaseIterable {
   /// one message to this oracle in every place it is
   func callAll(_ s: Session) { horn = Horn(soul(s), in: spots(of: s).map(\.session)); horn?.focus.take() }
   /// Something of the person's own is on its way: from a sidebar, to many at once, a session that is being opened. An iPad lets it go before it sleeps
-  var isSending: Bool { watches.contains(where: \.isSending) || horn?.isGoing == true || opener?.isBusy == true || pad.givings.values.contains(where: \.isBusy) }
+  var isSending: Bool { watches.contains(where: \.isSending) || horn?.isGoing == true || sounding?.isGoing == true || opener?.isBusy == true || pad.givings.values.contains(where: \.isBusy) }
   /// what Claude Code can be told to do in each account, and when that was asked
   var skills: [Account: [Skill]] = [:]
   @ObservationIgnored var learned: [Account: Date] = [:]

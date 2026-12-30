@@ -7,6 +7,7 @@ set -uo pipefail
 cd "$(dirname "$0")/.."
 exe="${EXE:-.build-one/debug/OracleDesk}"; out="$(mktemp -d)"; n=0
 # (two at a time: each is a whole app, and somebody works on this Mac. MOST=60 is much quicker where nobody does)
+export OC_NEXT_WAVE=0.3   # (seconds between the waves of a message to many)
 go() { while [ "$(pgrep -P $$ -f -- "--do settled" | wc -l)" -ge "${MOST:-2}" ]; do sleep 0.2; done; "$exe" --lang en --size "${size:-760x900}" --limit "${limit:-60}" --do "settled;$2" > "$out/$1" 2>&1 & }
 go all "desk;tree=$out/first.tree;press=library;wait=.3;tree=$out/team.tree;level=sessions;wait=.3;tree=$out/all.tree"
 size=834x1150 go tear "watch=Solis;wait=.8;tear=50;snap=900;tear=-40;snap=0;tear=-50;snap=-900;tear=150;snap=0;tear=-150;snap=0;tear=50;snap=0;beside=Petkeeper;wait=.5;tear=300;snap=0;two;tear=-300;snap=0;two"
@@ -14,6 +15,8 @@ size=834x1150 go smart "talks=Tide/3;wait=.4;tree=$out/smart1.tree;smart;tree=$o
 size=834x1150 go sprout "hold=Solis;wait=.4;stay;take=sprout;wait=.4;tree=$out/sprout.tree;sprout=fix the solar chart;sprouted;wait=.6;sent;two"
 size=834x1150 go board "canvas=Pigment;wait=1;board=0.45,0,0;tree=$out/board.tree;press=45 percent;wait=.5;board=1.08,30,0;board=1,400,0"
 for t in on off; do OC_NEXT_THRIFT=$t size=1000x900 go shots$t "watch=Pigment;wait=1.2;press=3 steps;wait=.4;press=Ran render;wait=1.5;tree=$out/shots$t.tree"; done
+OC_NEXT_WAVE=2 size=1000x900 go waves "call=attic;wait=.4;tree=$out/waves0.tree;shouts=Where are you all?;wait=1.2;waves;tree=$out/waves1.tree;press=Close;wait=.4;tree=$out/waves2.tree;press=Do not send the rest;wait=2.6;sent;tree=$out/waves3.tree"
+OC_NEXT_WAVE=5 size=1000x900 go hurry "call=attic;wait=.4;shouts=All of you now;wait=1;press=Send the rest at once;wait=2.5;waves;sent"
 size=834x1150 go both "watch=Solis/2;wait=.5;beside=Petkeeper;wait=.8;tree=$out/both.tree;both=Good night;wait=1;sent"
 size=834x1150 go face "watch=Solis/2;wait=.8;press=Ask for a picture;wait=1.5;sent;tree=$out/face.tree;pass=Good night;wait=.3;takes1=1;sent"
 go fold "level=computers;wait=.3;desk;press=garden, 2 teams;wait=.3;tree=$out/fold.tree;level=sessions;wait=.3;tree=$out/fold2.tree"
@@ -79,7 +82,7 @@ go named "press=studio · Translating the oven;wait=.8;talk"
 go scroll "watch=Solis/3;wait=.8;talk;wheel=580,700,4000;wait=.8;note=up;talk;tree=$out/scroll.tree"
 # a computer is held: one message to everybody on it, or in one of its teams; and what Claude Code can be told to do there, after a "/"
 # (on a device by holding it; on a Mac it is the first line of its menu, and a menu of the system cannot be opened unseen)
-size=1000x900 go horn "call=attic;wait=.8;tree=$out/horn.tree;type=/re;wait=.5;tree=$out/horn2.tree;key=down;wait=.2;key=return;wait=.3;key=return;wait=.4;tree=$out/horn3.tree;key=return;wait=3;tree=$out/horn4.tree"
+size=1000x900 go horn "call=attic;wait=.8;tree=$out/horn.tree;type=/re;wait=.5;tree=$out/horn2.tree;key=down;wait=.2;key=return;wait=.3;key=return;wait=.4;tree=$out/horn3.tree;key=return;press=Send the rest at once;wait=3;tree=$out/horn4.tree"
 # those who are free, in the line of a computer and in the head of a card (all of sleeping: sleep.sh)
 go moon "level=computers;wait=.3;tree=$out/moon1.tree;press=Let the free ones sleep (;wait=.6;tree=$out/moon2.tree"; go moonat "watch=Solis;wait=.8;tree=$out/moon3.tree"
 # one oracle in all its places: out of the menu at its face
@@ -281,6 +284,8 @@ check "the app says how many may well sleep" smart1.tree 'Button "[0-9]+ may wel
 check "a worktree is made out of the satellites" sprout '^SPROUT wt/fix-the-solar-chart-solis-' && check "  it hears what it is about, and one is in its chat" sprout 'SENT .*fix the solar chart' && check "  " sprout '^TWO .*Solis@' && check "  the card says that the chat it has goes on" sprout.tree 'New worktree of Solis'
 check "the endless canvas gets small, and says how small" board '^BOARD 0.45' && check "  near its width it snaps there" board '^BOARD 1.00 at 0,' && check "  a press brings it back" board.tree 'Button "45 percent. Back to the width'
 check "a step that made a picture shows it" shotsoff.tree 'Button "Look at two.png"' && check "  saving power or data it asks first" shotson.tree 'Button "Show the picture' 'Look at two.png'
+check "a message to many goes in waves, and says so before" waves0.tree 'Goes to 5 at a time' && check "  five have it, the others wait" waves '^WAVES 5 there, 1[0-9] wait' && check "  with the way to stop and to hurry" waves1.tree 'Button "Send the rest at once"' && check "  the card may be closed, the page says how far it is" waves2.tree 'Telling attic: 5 of' && check "  stopped, nobody else gets it" waves '^SENT 5$' && check "  and the line is gone" waves3.tree 'Button "attic' 'Telling attic'
+check "the rest at once, when one says so" hurry '^SENT (1[0-9]|20)$'
 check "one field under two, and what is written there goes to each" both 'SENT .*→ Petkeeper \+ Solis\] Good night' && check "  it says who hears it" both.tree 'To both: Petkeeper and Solis'
 check "who has only letters can be asked for a picture" face 'SENT .*/oracle-avatar' && check "  once" face.tree 'Asked for a picture' && check "words that are passed on stand in the field there, not sent" face '^PASSED to Homekeeper: Good night' 'SENT .*Good night'
 check "out over its own edge it is put away, as ever" across.out '^FACES Solis left away 0.50$' && check "of two each goes to the side of the other" swaps.swap '^TWO left Solis@.* right Tide@.*'

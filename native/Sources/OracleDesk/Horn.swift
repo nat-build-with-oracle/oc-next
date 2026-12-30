@@ -4,7 +4,8 @@ import SwiftUI
 
 /// The megaphone: one message to everybody on a computer, in a team, or on a work, or to one oracle in every place it is. One that is held opens it, in the place of the sidebar
 @MainActor @Observable final class Horn {
-  enum Way: Equatable { case going, there, failed(String) }
+  /// waits: its wave has not come yet
+  enum Way: Equatable { case waits, going, there, failed(String) }
   /// machine: "" for a work and for an oracle, which may be on several. soul: that oracle
   let machine: String, crew: String?, work: String?, soul: String?
   /// who gets it
@@ -24,7 +25,26 @@ import SwiftUI
   init(_ w: Work) { (machine, crew, work, soul) = ("", nil, w.id, nil); picked = Set(w.sessions.filter { Mood($0) != .needs }.map(\.id)) }
   /// one oracle, in every place it is
   init(_ soul: String, in all: [Session]) { (machine, crew, work, self.soul) = ("", nil, nil, soul); picked = Set(all.filter { Mood($0) != .needs }.map(\.id)) }
-  var isGoing: Bool { ways.values.contains(.going) }
+  var isGoing: Bool { ways.values.contains(.going) || isWaiting }
+  var isWaiting: Bool { ways.values.contains(.waits) }
+
+  // ── waves ──
+  // Eighty who all begin to think in the same second are eighty requests on one or two accounts, and that is what a provider slows down or shuts out. So more than a handful are told
+  // one wave after the other, and the next one also waits a while for those before it, when many of them are still at it.
+  static let wave = 5, crowd = 10, patience: Double = 120
+  /// seconds between two waves
+  static let pause: Double = ProcessInfo.processInfo.environment["OC_NEXT_WAVE"].flatMap(Double.init) ?? 20
+  /// so long it takes until the last one has it, about
+  static func lasts(_ n: Int) -> Double { Double((n - 1) / wave) * pause }
+  /// when the next one goes; nil: none waits
+  private(set) var next: Date?
+  /// it waits for those who are at work, longer than the pause
+  private(set) var isPatient = false
+  @ObservationIgnored private var hurries = false
+  /// the rest at once: the person has said so
+  func hurry() { hurries = true }
+  /// Whoever does not have it yet does not get it
+  func stop() { for (id, w) in ways where w == .waits { ways[id] = nil }; (next, isPatient) = (nil, false) }
   static func isCommand(_ s: String) -> Bool { s.hasPrefix("/") && s.dropFirst().first?.isLetter == true }
 
   func send(_ desk: Desk) {
@@ -36,18 +56,57 @@ import SwiftUI
     // (what goes to many is no talk with any of them; this is one with one)
     if soul != nil { for s in to { Boot.shared.store.files.wrote(to: s) } }
     (said, draft) = (text, "")
-    ways = Dictionary(uniqueKeysWithValues: to.map { ($0.id, .going) })
-    // four at a time in each account: ssh lets only so many share one connection
-    for all in Dictionary(grouping: to, by: \.account).values {
-      Task {
-        await withTaskGroup(of: (String, Way).self) { g in
-          var rest = all.map(\.id).makeIterator()
-          func next() { if let id = rest.next() { g.addTask { do { try await reach.type(words, into: id); return (id, .there) } catch { return (id, .failed(await Say.problem(error.localizedDescription))) } } } }
-          for _ in 0..<4 { next() }
-          for await (id, way) in g { ways[id] = way; next() }
+    ways = Dictionary(uniqueKeysWithValues: to.map { ($0.id, .waits) })
+    hurries = false
+    // (a handful goes at once. A second message to many stands in line behind the first)
+    let isMany = to.count > Self.wave
+    Task {
+      while isMany, isWaiting, let o = desk.sounding, o !== self, o.isGoing { try? await Task.sleep(for: .milliseconds(300)) }
+      if isMany, isWaiting { desk.sounding = self }
+      var rest = to[...], told: [String] = []
+      while !rest.isEmpty {
+        let some = Array(rest.prefix(hurries ? rest.count : Self.wave)); rest = rest.dropFirst(some.count)
+        // (somebody may have asked something meanwhile, or is gone, or the person has stopped it)
+        let now = Dictionary(desk.machines.flatMap(\.sessions).map { ($0.id, $0) }) { a, _ in a }
+        var go: [Session] = []
+        for s in some where ways[s.id] == .waits { if let t = now[s.id], Mood(t) == .needs { ways[s.id] = .failed(L("รอคำตอบของคุณอยู่ เลยข้ามไป", "It waits for your answer, so it was left out")) } else { go.append(s) } }
+        await tells(go, words, reach); told += go.map(\.id)
+        guard !rest.isEmpty, isWaiting else { break }
+        await rests(told, desk)
+      }
+      (next, isPatient) = (nil, false)
+      if desk.sounding === self { desk.sounding = nil }
+    }
+  }
+  /// four at a time in each account: ssh lets only so many share one connection
+  private func tells(_ to: [Session], _ words: String, _ reach: any Reaching) async {
+    for s in to { ways[s.id] = .going }
+    await withTaskGroup(of: Void.self) { all in
+      for some in Dictionary(grouping: to, by: \.account).values {
+        all.addTask { @MainActor in
+          await withTaskGroup(of: (String, Way).self) { g in
+            var rest = some.map(\.id).makeIterator()
+            func next() { if let id = rest.next() { g.addTask { do { try await reach.type(words, into: id); return (id, .there) } catch { return (id, .failed(await Say.problem(error.localizedDescription))) } } } }
+            for _ in 0..<4 { next() }
+            for await (id, way) in g { self.ways[id] = way; next() }
+          }
         }
       }
     }
+  }
+  private func rests(_ told: [String], _ desk: Desk) async {
+    let from = Date.now
+    next = from + Self.pause
+    while isWaiting, !hurries {
+      let gone = -from.timeIntervalSinceNow
+      if gone >= Self.pause {
+        let ids = Set(told), busy = desk.machines.flatMap(\.sessions).count { ids.contains($0.id) && Mood($0) == .works }
+        if busy < Self.crowd || gone >= Self.pause + Self.patience { break }
+        if !isPatient { isPatient = true }
+      }
+      try? await Task.sleep(for: .milliseconds(200))
+    }
+    isPatient = false
   }
 }
 
@@ -123,6 +182,37 @@ struct SlashList: View {
   }
 }
 
+/// when the next wave goes, and the two things one can do about it
+struct WaveLine: View {
+  let h: Horn
+  static func about(_ s: Double) -> String { s < 90 ? L("ราว \(Int(s)) วินาที", "about \(Int(s)) s") : L("ราว \(Int((s / 60).rounded(.up))) นาที", "about \(Int((s / 60).rounded(.up))) min") }
+  var body: some View {
+    HStack(spacing: 8) {
+      TimelineView(.periodic(from: .now, by: 1)) { t in
+        let s = Int(max(0, h.next?.timeIntervalSince(t.date) ?? 0).rounded(.up))
+        Txt(h.isPatient ? L("รอให้ชุดก่อนทำเสร็จบ้าง", "Waits for some of them to finish") : h.next == nil || s == 0 ? L("กำลังส่ง", "Sending") : L("ชุดถัดไปในอีก \(s) วินาที", "The next ones in \(s) s"), .small, T.text2).monospacedDigit().lineLimit(2)
+      }
+      Spacer(minLength: 4)
+      Button(L("หยุด", "Stop")) { h.stop() }.buttonStyle(Pill(height: 32)).fixedSize().accessibilityLabel(L("ไม่ส่งที่เหลือ", "Do not send the rest"))
+      Button(L("ส่งเลย", "Send now")) { h.hurry() }.buttonStyle(Pill(height: 32)).fixedSize().accessibilityLabel(L("ส่งที่เหลือทั้งหมดเลย", "Send the rest at once"))
+    }
+  }
+}
+/// The card is closed, and some still wait for their wave: it says so on the page, and a press opens the card again
+struct SoundingLine: View {
+  let desk: Desk
+  @Environment(\.isNarrow) private var narrow
+  var body: some View {
+    if let h = desk.sounding, desk.horn !== h, h.isGoing {
+      let there = h.ways.values.count { $0 == .there }
+      VStack(alignment: .leading, spacing: 6) {
+        Button { desk.horn = h } label: { HStack(spacing: 10) { Image(systemName: "megaphone.fill").font(.system(size: 13, weight: .semibold)).foregroundStyle(T.onText).frame(width: 32, height: 32).background(T.text, in: .circle); Txt(L("บอก \(desk.called(h)) ถึงแล้ว \(there) จาก \(h.ways.count)", "Telling \(desk.called(h)): \(there) of \(h.ways.count) have it"), .row, T.text).lineLimit(1); Spacer(minLength: 0) }.contentShape(Rectangle()) }.buttonStyle(.plain).hand()
+        if h.isWaiting { WaveLine(h: h) }
+      }.padding(12).background(T.well, in: .rect(cornerRadius: 18, style: .continuous)).padding(.horizontal, narrow ? 12 : 24).padding(.bottom, 16)
+    }
+  }
+}
+
 struct HornCard: View {
   let desk: Desk, h: Horn, isBar: Bool
   var body: some View {
@@ -159,10 +249,11 @@ struct HornCard: View {
       VStack(alignment: .leading, spacing: 9) {
         if let said = h.said, h.draft.isEmpty {
           HStack(alignment: .firstTextBaseline, spacing: 8) {
-            if h.isGoing { SpinArc(T.works, width: 2, part: 0.7).frame(width: 12, height: 12) } else { Image(systemName: lost == 0 ? "checkmark.circle.fill" : "exclamationmark.circle.fill").font(.system(size: 14)).foregroundStyle(lost == 0 ? T.done : T.needs) }
+            if h.isGoing, !h.isWaiting { SpinArc(T.works, width: 2, part: 0.7).frame(width: 12, height: 12) } else { Image(systemName: lost == 0 ? "checkmark.circle.fill" : "exclamationmark.circle.fill").font(.system(size: 14)).foregroundStyle(lost == 0 ? T.done : T.needs) }
             Txt((lost == 0 ? L("ถึงแล้ว \(there) จาก \(h.ways.count)", "\(there) of \(h.ways.count) have it") : L("ถึงแล้ว \(there) ไม่ถึง \(lost)", "\(there) have it, \(lost) do not")) + " · " + said, .small, T.text2).lineLimit(2)
           }.padding(.horizontal, 6)
-        }
+          if h.isWaiting { WaveLine(h: h).padding(.horizontal, 6) }
+        } else if to.count > Horn.wave { Txt(L("ส่งทีละ \(Horn.wave) ตัว ครบใน\(WaveLine.about(Horn.lasts(to.count))) บัญชีจะได้ไม่ถูกจำกัด", "Goes to \(Horn.wave) at a time, all of them within \(WaveLine.about(Horn.lasts(to.count))), so that no account is held back"), .small, T.text2).fixedSize(horizontal: false, vertical: true).padding(.horizontal, 6) }
         if h.isAsked { Txt(L("คำสั่งนี้จะทำทันทีใน \(to.count) เทอร์มินัล กดส่งอีกครั้งเพื่อยืนยัน", "This runs at once in \(to.count) terminals. Send it once more to be sure"), .small.weight(.semibold), T.needsText).fixedSize(horizontal: false, vertical: true).padding(.horizontal, 6) }
         SlashList(desk: desk, accounts: accounts(all), slash: h.slash, focus: h.focus, words: $h.draft)
         field(to)
@@ -195,6 +286,7 @@ struct HornCard: View {
         }
         Spacer(minLength: 0)
         switch h.ways[s.id] {
+        case .waits?: Image(systemName: "clock").font(.system(size: 13, weight: .medium)).foregroundStyle(T.text2)
         case .going?: SpinArc(T.works, width: 2, part: 0.7).frame(width: 14, height: 14)
         case .there?: Image(systemName: "checkmark").font(.system(size: 13, weight: .bold)).foregroundStyle(T.done)
         case .failed?: Image(systemName: "exclamationmark.triangle.fill").font(.system(size: 13)).foregroundStyle(T.needs)

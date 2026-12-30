@@ -353,3 +353,5 @@ of them moves, the screen is put together anew in every frame, however still the
 **A worktree from the satellites** (`Sprout.swift`): one field asks what it is about, the name comes out of the first words, and the new chat opens with them. The chat one held goes on.
 
 **A step that looked at a picture, or made one, shows it** when one opens it, and not before. On a phone's line and in Low Power Mode it asks first: nothing large comes by itself.
+
+**A message to many goes in waves** (`Horn.swift`). Eighty who begin to think in the same second are eighty requests on one or two accounts. More than five are told five at a time, 20 seconds apart, and the next five also wait for the ones before them, for up to two minutes, while ten or more of them are at work. Whoever has begun to ask something meanwhile is left out and says so. The card may be closed: a line on the page says how far it is, with *Stop* and *Send now*. A second message to many stands in line behind the first. Nobody outside knows where a provider's limit is: this keeps the bursts away, and promises nothing.
