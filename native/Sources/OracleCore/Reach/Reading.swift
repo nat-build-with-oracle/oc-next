@@ -29,6 +29,8 @@ enum Reading {
     var file: String, size: Int, at: Double
     /// not a picture but a name: what the oracle calls itself, out of "solis-oracle.name"
     var called: String?
+    /// not a picture but a mission: "solis-oracle.json"
+    var isMission: Bool { file.lowercased().hasSuffix(".json") }
     /// whose it is: "solis-oracle"
     var name: String { (file as NSString).deletingPathExtension.lowercased() }
   }

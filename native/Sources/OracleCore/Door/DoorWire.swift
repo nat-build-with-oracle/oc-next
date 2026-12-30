@@ -39,6 +39,8 @@ struct DoorNews: Codable, Sendable, Equatable {
   /// whose canvases there are, in a few words each. The first line has them, also when there are none: a Mac's app without them is older than canvases are, and is told of
   /// no deed. The rows are asked for when somebody looks (GET /one/canvas), a picture when it is on the screen
   var canvases: [String: SlateHead]?
+  /// what the oracles are after (Mission.swift). An older Mac's app tells of none
+  var missions: [String: Mission]?
   /// the first line
   var isAll: Bool?
 }

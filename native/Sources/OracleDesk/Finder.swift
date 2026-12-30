@@ -99,7 +99,7 @@ extension Desk {
   func take(_ f: Found, beside: Bool = Desk.isAside) {
     let carries = seek?.carries
     seek = nil
-    defer { if let carries, let w = lands(f) { w.draft = w.draft.isEmpty ? carries : w.draft + "\n\n" + carries; w.isScreen = false; w.isCanvas = false; w.focus.take() } }
+    defer { if let carries, let w = lands(f) { w.draft = w.draft.isEmpty ? carries : w.draft + "\n\n" + carries; w.toChat(); w.focus.take() } }
     switch f.what {
     case .asleep(let s): read(s, beside: beside)
     case .oracle(let b): if horn == nil, let w = looked(b) { w.focus.call() } else { readAll(b.first, beside: beside) }

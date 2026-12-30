@@ -209,6 +209,7 @@ public final class FarReach: Reaching, @unchecked Sendable {
       hear(n)
       board.take(souls)
       if let a = n.accounts, board.accounts != a { board.accounts = a }
+      if n.missions != nil || n.isAll == true, board.missions != n.missions ?? [:] { board.missions = n.missions ?? [:] }
       if let p = n.apps, board.plugins != p { board.plugins = p }
       board.hearsSilence()
     }

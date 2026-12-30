@@ -253,6 +253,16 @@ public final class DemoShell: Shell, @unchecked Sendable {
     if Self.breaks == "after" { throw PurrError(status: 504, message: "no answer") }
     return d
   }
+  private static let missionAt = Date.now.timeIntervalSince1970 - 180
+  /// what Solis is after
+  var mission: Data {
+    func i(_ t: String, _ s: String, _ say: String? = nil) -> [String: Any] { ["title": t, "state": s].merging(say.map { ["say": $0] } ?? [:]) { a, _ in a } }
+    let now: [String: Any] = i(T("พยากรณ์แดดล่วงหน้า", "Forecast the sun"), "now").merging(["flow": [i(T("อ่าน", "Read"), "done"), i(T("คำนวณ", "Reckon"), "now"), i(T("ตรวจ", "Check"), "next"), i(T("ส่ง", "Send"), "next")],
+      "steps": [i(T("อ่านแดดย้อนหลัง 90 วัน", "Read 90 days of sun"), "done"), i(T("เทียบกับเมฆของสถานี", "Hold it against the clouds"), "now", T("ผ่านแล้ว 41 จาก 90 วัน", "41 of 90 days are through")), i(T("ส่งตัวเลขให้ Homekeeper", "Give the numbers to Homekeeper"), "next")]]) { a, _ in a }
+    let j: [String: Any] = ["title": T("บ้านใช้ไฟจากแดดให้มากที่สุด", "Run the house on the sun"), "milestones": [i(T("เก็บข้อมูลทุก 5 นาที", "A reading every 5 minutes"), "done"), i(T("รายงานรายสัปดาห์", "A report every week"), "done"), now, i(T("เปิดเครื่องซักผ้าตอนแดดแรง", "Wash when the sun is out"), "next")],
+      "ask": ["words": T("พรุ่งนี้มีเมฆ เลื่อนซักผ้าไปวันศุกร์ไหม", "Clouds tomorrow. Wash on Friday?"), "choices": [T("เลื่อนเลย", "Yes, Friday"), T("ไม่ต้อง", "No, tomorrow")]]]
+    return (try? JSONSerialization.data(withJSONObject: j)) ?? Data()
+  }
   private func really(_ script: String, in account: Account, wait: Double, feed: Data?) async throws -> Data {
     if script == Scripts.machines { return Data("[]".utf8) }
     // two oracles of this account gave themselves a picture, one of them lives somewhere else
@@ -260,6 +270,7 @@ public final class DemoShell: Shell, @unchecked Sendable {
       defer { try? FileManager.default.removeItem(at: u) }
       return Data(((try? Data(contentsOf: u)) ?? Data()).base64EncodedString().utf8)
     }
+    if script == Scripts.mission("solis-oracle.json"), account.target.contains("attic") { return mission }
     if script == Scripts.kind { return Data((account.isHere ? "MacBook Air" : account.target.contains("attic") ? "Mac mini" : "chassis 3").utf8) }
     try? await Task.sleep(for: .milliseconds(account.isHere ? 5 : 40))
     if let h = Self.hushed, account.target.contains(h) { throw PurrError(status: 503, message: "Connection timed out during banner exchange") }
@@ -398,7 +409,7 @@ public final class DemoShell: Shell, @unchecked Sendable {
     }
     out += (Self.empty[a.target] ?? []).flatMap { ["@@IN \($0)", #"{"result":{"agents":[]}}"#] }
     out.append("@@FILES")
-    if a.target.contains("attic") { out += ["@@OWN 4711 1798000000 river-oracle.png", "@@OWN 4712 1798000000 petkeeper-oracle.png", "@@OWN 12 1798000000 ../passwd"] }
+    if a.target.contains("attic") { out += ["@@OWN 900 \(Int(Self.missionAt)) solis-oracle.json", "@@OWN 900 1798000000 nobody-oracle.json", "@@OWN 4711 1798000000 river-oracle.png", "@@OWN 4712 1798000000 petkeeper-oracle.png", "@@OWN 12 1798000000 ../passwd"] }
     if ProcessInfo.processInfo.arguments.contains("--nicknames"), a.target.contains("attic") { out += ["@@CALLED 1798000000 river-oracle.name แม่น้ำ \u{202E}Oracle", "@@CALLED 1798000000 petkeeper-oracle.name Not here", "@@CALLED 1798000001 ../solis-oracle.name Nobody"] }
     let when = ISO8601DateFormatter()
     when.formatOptions = [.withInternetDateTime, .withFractionalSeconds]

@@ -30,6 +30,8 @@ public struct Places: Codable, Equatable, Sendable {
   private var silence: [String: Int] = [:]
   /// by an oracle's id: the look the person gave it in Oracle Chat, on whichever of the computers
   public internal(set) var faces: [String: Face] = [:]
+  /// by an oracle's id: what it is after, and how far it is
+  public internal(set) var missions: [String: Mission] = [:]
   /// on a device: another number when what plugins show may be another one (DoorNews.plugins). nil: that Mac's app knows none
   public internal(set) var plugins: Int?
   /// when everybody had been asked the last time
@@ -206,6 +208,8 @@ public final class Reach: Reaching, @unchecked Sendable {
   /// computer, and an oracle in the account it lives in: whoever did it last is right. An account speaks only for the oracles that are in it. Each round looks whether
   /// anything has changed. "solis-oracle.name" beside it is what it calls itself, and goes the same way. A copy with its size and time in its name is shown, so that a device sees that it is another one
   private func lookAtOwn() async {
+    let homes = lock.withLock { Dictionary(grouping: seen.values.flatMap { $0 }, by: \.soul).mapValues { Set($0.map(\.account)) } }
+    await lookAtMissions(homes)
     guard let faceFolder else { return }
     let here = faceFolder.deletingLastPathComponent().appending(path: "avatars"), keys: Set<URLResourceKey> = [.fileSizeKey, .contentModificationDateKey]
     let mine = ((try? FileManager.default.contentsOfDirectory(at: here, includingPropertiesForKeys: Array(keys))) ?? []).compactMap { u -> Reading.Own? in
@@ -216,12 +220,12 @@ public final class Reach: Reaching, @unchecked Sendable {
       guard u.pathExtension == "name", let v = try? u.resourceValues(forKeys: keys), let size = v.fileSize, size < 1000, let at = v.contentModificationDate, let n = (try? String(contentsOf: u, encoding: .utf8))?.split(separator: "\n").first.flatMap({ Reading.called(String($0)) }) else { return nil }
       return Reading.Own(file: u.lastPathComponent, size: 0, at: at.timeIntervalSince1970, called: n)
     }
-    let (homes, theirs) = lock.withLock { (Dictionary(grouping: seen.values.flatMap { $0 }, by: \.soul).mapValues { Set($0.map(\.account)) }, theirs) }
+    let theirs = lock.withLock { theirs }
     var now: [String: URL] = [:], calls: [String: String] = [:]
     for (soul, places) in homes {
       let name = (soul as NSString).lastPathComponent.lowercased()
       calls[soul] = (said + places.filter { !$0.isHere }.flatMap { theirs[$0] ?? [] }.filter { $0.called != nil }).filter { $0.name == name }.max { $0.at < $1.at }?.called
-      let all = mine.filter { $0.name == name }.map { (p: $0, a: Account?.none) } + places.filter { !$0.isHere }.flatMap { a in (theirs[a] ?? []).filter { $0.name == name && $0.called == nil }.map { (p: $0, a: Account?.some(a)) } }
+      let all = mine.filter { $0.name == name }.map { (p: $0, a: Account?.none) } + places.filter { !$0.isHere }.flatMap { a in (theirs[a] ?? []).filter { $0.name == name && $0.called == nil && !$0.isMission }.map { (p: $0, a: Account?.some(a)) } }
       // (one that cannot be read is passed over: the one before it is still a picture)
       for (p, a) in all.sorted(by: { $0.p.at > $1.p.at }) {
         let copy = "own-\(name.filter { $0.isASCII && ($0.isLetter || $0.isNumber || "_-".contains($0)) })-\(p.size)-\(Int(p.at)).png", to = faceFolder.appending(path: copy)
@@ -243,6 +247,35 @@ public final class Reach: Reaching, @unchecked Sendable {
     guard lock.withLock({ let was = (own, calls: ownNames); (own, ownNames) = (now, calls); return was.0 != now || was.calls != calls }) else { return }
     show(lock.withLock { looks })
   }
+  /// What the oracles wrote down of their missions, each in the account it lives in; the newest counts. One is read again only when its size or its time is another one
+  private func lookAtMissions(_ homes: [String: Set<Account>]) async {
+    // (without a folder of the apps there are only those of other accounts)
+    let here = file?.deletingLastPathComponent().appending(path: "missions"), keys: Set<URLResourceKey> = [.fileSizeKey, .contentModificationDateKey]
+    let mine = (here.flatMap { try? FileManager.default.contentsOfDirectory(at: $0, includingPropertiesForKeys: Array(keys)) } ?? []).compactMap { u -> Reading.Own? in
+      guard u.pathExtension == "json", let v = try? u.resourceValues(forKeys: keys), let size = v.fileSize, size > 0, size <= Mission.largest, let at = v.contentModificationDate else { return nil }
+      return Reading.Own(file: u.lastPathComponent, size: size, at: at.timeIntervalSince1970)
+    }
+    let (theirs, kept) = lock.withLock { (theirs, missions) }
+    var now: [String: Mission] = [:], known: [String: Mission?] = [:]
+    for (soul, places) in homes {
+      let name = (soul as NSString).lastPathComponent.lowercased()
+      let all = mine.filter { $0.name == name }.map { (p: $0, a: Account?.none) } + places.filter { !$0.isHere }.flatMap { a in (theirs[a] ?? []).filter { $0.name == name && $0.isMission }.map { (p: $0, a: Account?.some(a)) } }
+      for (p, a) in all.sorted(by: { $0.p.at > $1.p.at }) {
+        let key = "\(a?.target ?? "") \(p.file) \(p.size) \(p.at)"
+        if kept[key] == nil {
+          let d = if let a { try? await shell.run(Scripts.mission(p.file), in: a, wait: 20) } else { here.flatMap { try? Data(contentsOf: $0.appending(path: p.file)) } }
+          // (nothing came: asked again in the next round)
+          guard let d, !d.isEmpty else { continue }
+          known[key] = .some(Mission.read(d, at: p.at * 1000))
+        } else { known[key] = kept[key]! }
+        if let m = known[key] ?? nil { now[soul] = m; break }
+      }
+    }
+    lock.withLock { missions = known }
+    await MainActor.run { [now] in if board.missions != now { board.missions = now } }
+  }
+  /// by account, file, size and time; nil in it: there was nothing in that one to show
+  private var missions: [String: Mission?] = [:]
   /// the pictures each account told of, and copies that turned out to be none
   private var theirs: [Account: [Reading.Own]] = [:], unread: Set<String> = []
   private var own: [String: URL] = [:], ownNames: [String: String] = [:], looks: [Reading.Look] = []
