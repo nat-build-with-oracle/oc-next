@@ -41,6 +41,7 @@ struct DoorNews: Codable, Sendable, Equatable {
   var canvases: [String: SlateHead]?
   /// what the oracles are after (Mission.swift). An older Mac's app tells of none
   var missions: [String: Mission]?
+  var oldMissions: [String: [Mission]]?
   /// the first line
   var isAll: Bool?
 }

@@ -48,9 +48,11 @@
 		586AA842F34976501A3A7400 /* Heat.swift in Sources */ = {isa = PBXBuildFile; fileRef = 37D0634D73E3EA0B494A1B8F /* Heat.swift */; };
 		588CFA30B75B41774DDB47DC /* ThumbGrid.swift in Sources */ = {isa = PBXBuildFile; fileRef = 27B1263D97317729545753AD /* ThumbGrid.swift */; };
 		58AE7B389A25FB80298A1B65 /* Steplines.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4EEA61137BFC432F760AC61A /* Steplines.swift */; };
+		5A9A7A71D2CE416AC7875C29 /* FieldMoons.swift in Sources */ = {isa = PBXBuildFile; fileRef = BCCB4F4D96623821591C56FD /* FieldMoons.swift */; };
 		5CD19E74A965479F13E5DE98 /* Satellites.swift in Sources */ = {isa = PBXBuildFile; fileRef = C5EC0AA9DCFE9BB6BB753F11 /* Satellites.swift */; };
 		5CF0394C8B864188621B035B /* PackPage.swift in Sources */ = {isa = PBXBuildFile; fileRef = BEDB809FEB72FFCA28CB11B6 /* PackPage.swift */; };
 		5D66AC28CEDA810391F891BA /* OracleKit in Frameworks */ = {isa = PBXBuildFile; productRef = D5CB26483BD3F347961BA1F2 /* OracleKit */; };
+		5F8BCA8AA92FE5D251893173 /* FieldMoons.swift in Sources */ = {isa = PBXBuildFile; fileRef = BCCB4F4D96623821591C56FD /* FieldMoons.swift */; };
 		61056D353A542C450F819F6C /* Bar.swift in Sources */ = {isa = PBXBuildFile; fileRef = 10D2A8DB79E328EC74D3D914 /* Bar.swift */; };
 		615B02C0869DB522CBBAF392 /* Sides.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6F94FE631FA6447AE10EB37D /* Sides.swift */; };
 		61D5BF9EC756B150C28AA9E5 /* Horn.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5F431D1C2D29F633FAC8909A /* Horn.swift */; };
@@ -216,6 +218,7 @@
 		AD4959E3ED232AD33B686860 /* FailureCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FailureCard.swift; sourceTree = "<group>"; };
 		B5F85DA8756BBA350C233CD4 /* OracleOpen.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = OracleOpen.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		B90BFC1666CE4934EF4BEDE2 /* SlatePad.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SlatePad.swift; sourceTree = "<group>"; };
+		BCCB4F4D96623821591C56FD /* FieldMoons.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FieldMoons.swift; sourceTree = "<group>"; };
 		BE121BFD8C2318F58B94FEF8 /* OracleDeskLab.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = OracleDeskLab.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		BEDB809FEB72FFCA28CB11B6 /* PackPage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PackPage.swift; sourceTree = "<group>"; };
 		C5EC0AA9DCFE9BB6BB753F11 /* Satellites.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Satellites.swift; sourceTree = "<group>"; };
@@ -420,6 +423,7 @@
 				1AE631769F6CE7AC533C389E /* BoardPage.swift */,
 				189CF51482D7D4FDDDFC96F9 /* Both.swift */,
 				7F3DA1BCF4861E92F4E28BBF /* Desk.swift */,
+				BCCB4F4D96623821591C56FD /* FieldMoons.swift */,
 				522360D51126461A33A31309 /* Finder.swift */,
 				D4BE083F3036E713478BD92B /* Flight.swift */,
 				61A3415D5B4F28D27EBEB507 /* Front.swift */,
@@ -827,6 +831,7 @@
 				7A89532FFFA110412E92554C /* BoardPage.swift in Sources */,
 				C0FF6C85430003E280287EAD /* Both.swift in Sources */,
 				415667EAFEB3F97868A907D1 /* Desk.swift in Sources */,
+				5A9A7A71D2CE416AC7875C29 /* FieldMoons.swift in Sources */,
 				83A4E0F29172F8F3AFCB0D2A /* Finder.swift in Sources */,
 				2A829DB8EC11C38826AB9DDB /* Flight.swift in Sources */,
 				C4F807902C50CEEE0FA829A1 /* Front.swift in Sources */,
@@ -936,6 +941,7 @@
 				61F7389C31CF678A2E9D6796 /* BoardPage.swift in Sources */,
 				B3BEB429D53CC1D0DE1848A3 /* Both.swift in Sources */,
 				FC04CF8FF8BB26C8019B0CA9 /* Desk.swift in Sources */,
+				5F8BCA8AA92FE5D251893173 /* FieldMoons.swift in Sources */,
 				0F607E396EF48ABCBC50646B /* Finder.swift in Sources */,
 				482CC5518C13F9819BD24215 /* Flight.swift in Sources */,
 				3D1CE3706D6EAD309AF5BC15 /* Front.swift in Sources */,

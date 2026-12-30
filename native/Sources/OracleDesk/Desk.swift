@@ -437,6 +437,8 @@ enum Level: String, CaseIterable {
   @ObservationIgnored var waiting: [Kept]
   /// a finger takes one of them somewhere else
   var isCarrying = false
+  /// the card that became a face last, until somebody is opened
+  weak var lastAway: Watch?
   /// how wide the button for the left thumb is: something may stand beside it (Idea.swift)
   var thumbWide: CGFloat = 0
   /// at which side the next one opens, and the megaphone, when nobody is open: where the last card stood that was alone
@@ -484,7 +486,7 @@ enum Level: String, CaseIterable {
   func read(_ s: Session, beside: Bool = Desk.isAside) { reads(s, beside, all: false) }
   /// the same, but somebody who is in several places comes up with all of them at once. Words written there go to this one
   func readAll(_ s: Session, beside: Bool = Desk.isAside) { reads(s, beside, all: spots(of: s).count > 1) }
-  private func reads(_ s: Session, _ beside: Bool, all: Bool) { horn = nil; hears(s); let w = card(for: s, beside: beside); w.look(s); w.turn(all: false); if all { w.turn(all: true) }; evens() }
+  private func reads(_ s: Session, _ beside: Bool, all: Bool) { (horn, lastAway) = (nil, nil); hears(s); let w = card(for: s, beside: beside); w.look(s); w.turn(all: false); if all { w.turn(all: true) }; evens() }
   /// Oracle One sends somebody here: their card, as soon as their computer has answered
   func shows(_ chat: ChatID) {
     Task {

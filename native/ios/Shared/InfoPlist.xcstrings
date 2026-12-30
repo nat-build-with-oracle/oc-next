@@ -51,6 +51,23 @@
           }
         }
       }
+    },
+    "NSPhotoLibraryUsageDescription" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Attach the last picture of your screen to a message, when you press that button."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "แนบภาพแคปหน้าจอล่าสุดไปกับข้อความ เมื่อคุณกดปุ่มนั้น"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

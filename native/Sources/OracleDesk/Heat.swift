@@ -10,7 +10,7 @@ struct Heat: Equatable {
   /// 1 for the first, less for whoever hears less
   let warmth: Double
   @MainActor var place: String { L("ที่ \(rank)", rank == 1 ? "1st" : rank == 2 ? "2nd" : rank == 3 ? "3rd" : "\(rank)th") }
-  @MainActor var words: String { L("คุย \(times) ครั้ง", times == 1 ? "1 message" : "\(times) messages") }
+  @MainActor var words: String { L("คุณส่ง \(times)", "you sent \(times)") }
   @MainActor var spoken: String { L("คุยบ่อยเป็นอันดับ \(rank) \(times) ครั้งในหนึ่งวัน", "\(place) of those you talk to, \(times) messages in a day") }
   var ink: Color { Color(light: RGB("#C2255C").mixed(.white, 0.42 * (1 - warmth)), dark: RGB("#F0427F").mixed(.black, 0.5 * (1 - warmth))) }
   static let text = Color(light: RGB("#B01E52"), dark: RGB("#FF7BA8"))

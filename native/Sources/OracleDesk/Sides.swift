@@ -31,21 +31,29 @@ extension Desk {
     hears(s)
     let w = card(for: s, beside: beside)
     w.stand = .open
+    lastAway = nil
     evens()
     w.focus.take()
   }
   /// the card becomes a face, where it stood before, or at the foot of its side
-  func fold(_ w: Watch) { goes(w) { w.stand = w.rest } }
+  func fold(_ w: Watch) { goes(w) { w.stand = w.rest }; lastAway = w }
   /// A finger drew the card to its edge. There its face waits, half behind it and in the middle, where one finds it again; of several the last one, and the others above it. Whoever has a
   /// place of its own at that side goes back there, and a pin wherever it is
   func tuck(_ w: Watch) {
     let isOwn = w.isPin || (w.side == w.edge && w.high != 1 && w.high != Self.middle)
     if !isOwn { (w.side, w.high) = (w.edge, Self.middle) }
     goes(w) { w.stand = .away; if !isOwn { w.came = -w.used } }
+    lastAway = w
   }
   static let middle: CGFloat = 0.5
   /// The card is closed. Somebody who is pinned and stands at the sides goes back there
-  func shut(_ w: Watch) { goes(w) { if w.isPin { w.stand = w.rest } else { leave(w) } } }
+  func shut(_ w: Watch) {
+    guard !w.isPin, let s = w.session else { goes(w) { if w.isPin { w.stand = w.rest } else { leave(w) } }; if w.isPin { lastAway = w }; return }
+    let edge = w.edge, all = w.isAll
+    goes(w) { leave(w) }
+    // (closed by mistake, one wants it back at once, at the side where it was. What was being written there is kept anyway)
+    told = Told(face: face(s), who: names[s.id] ?? s.soul, what: L("ปิดแล้ว", "is closed"), undo: nil, yes: (L("เปิดกลับ", "Open again"), { [weak self] in guard let self else { return }; if fitsTwo { opens(s, at: edge, alone: !all) } else if all { readAll(s) } else { read(s) } }), seconds: 12)
+  }
   /// a finger put it there
   func put(_ w: Watch, _ side: Watch.Side, high: CGFloat, away: Bool) { (w.side, w.high, w.stand) = (side, min(1, max(0, high)), away ? .away : .small) }
   /// it was let go over the cross. A pin goes with its face, and can be had back for a moment
@@ -125,6 +133,10 @@ extension Desk {
 struct Sides: View {
   let desk: Desk
   @State private var carried: Carried?
+  #if os(iOS)
+  /// a finger is on its way with one of them. It goes back to false by itself also when the system breaks the drag off, and `onEnded` is never told then
+  @GestureState private var isDrawn = false
+  #endif
   /// the mouse is down on one, and has not gone anywhere yet
   @State private var pressed: UUID?
   /// it was held first: until the mouse is up again it belongs to the menu, or goes to a side of the window
@@ -183,6 +195,9 @@ struct Sides: View {
     .onChange(of: desk.placed.map { "\($0.id)\($0.side)\($0.rest)\($0.high)\($0.isPin)" } + desk.two.map { $0.side + $0.spot }) { desk.few(); desk.remember() }
     // (the cross stands where the button for an idea is)
     .onChange(of: carried == nil) { desk.isCarrying = carried != nil }
+    #if os(iOS)
+    .onChange(of: isDrawn) { if !isDrawn { Task { try? await Task.sleep(for: .milliseconds(80)); if !isDrawn, carried != nil { carried = nil } } } }
+    #endif
   }
   private func goes(_ w: Watch, _ home: CGPoint, _ cross: CGPoint, _ d: CGSize) {
     // (held still first, its menu came up: the finger is on its way to a line of that)
@@ -204,7 +219,7 @@ struct Sides: View {
   }
   #if os(iOS)
   private func drag(_ w: Watch, _ home: CGPoint, _ room: CGRect, _ cross: CGPoint) -> some Gesture {
-    DragGesture(minimumDistance: 8, coordinateSpace: .named(Self.space)).onChanged { goes(w, home, cross, $0.translation) }
+    DragGesture(minimumDistance: 8, coordinateSpace: .named(Self.space)).updating($isDrawn) { _, on, _ in on = true }.onChanged { goes(w, home, cross, $0.translation) }
       .onEnded { d in ends(w, home, room, d.translation, more: CGSize(width: d.predictedEndTranslation.width - d.translation.width, height: d.predictedEndTranslation.height - d.translation.height)) }
   }
   #else
@@ -271,9 +286,13 @@ private struct SideFace: View {
       .overlay(alignment: left ? .topTrailing : .topLeading) {
         if w.news > 0 { Text("\(w.news)").font(.system(size: 14, weight: .bold)).foregroundStyle(.white).padding(.horizontal, 7).frame(minWidth: 26, minHeight: 26).background(T.accent, in: .capsule).overlay(Capsule().strokeBorder(T.page, lineWidth: 2.5)).allowsHitTesting(false) }
       }
+      // (whoever was put away last has a bright ring, so that one finds it again without reading: the hand that sent it there by mistake goes right back)
+      .overlay { if desk.lastAway === w { Circle().strokeBorder(T.text, lineWidth: 3).padding(-3).allowsHitTesting(false).transition(.opacity) } }
+      // (the same number as over the page, on the side of the face that is in sight also when it is put away. Above it stands how much is new)
+      .overlay(alignment: left ? .bottomTrailing : .bottomLeading) { if let heat = desk.heat(s) { HeatBadge(heat: heat, ground: T.page).offset(x: left ? 4 : -4, y: -6).allowsHitTesting(false) } }
       .overlay(alignment: left ? .trailing : .leading) { if !isHeld { said(name, left) } }
       .moves(.easeOut(duration: 0.22), w.word)
-      .accessibilityLabel(away ? L("\(name) ซ่อนอยู่ที่ขอบ กดเพื่อเปิด", "\(name), put away at the edge. Open") : L("\(name) ย่อไว้ กดเพื่อเปิด", "\(name), made small. Open"))
+      .accessibilityLabel((away ? L("\(name) ซ่อนอยู่ที่ขอบ กดเพื่อเปิด", "\(name), put away at the edge. Open") : L("\(name) ย่อไว้ กดเพื่อเปิด", "\(name), made small. Open")) + (desk.heat(s).map { $0.rank <= 3 ? ", " + $0.spoken : "" } ?? ""))
       .help(L("กดเพื่อเปิด ลากไปวางที่ไหนก็ได้", "Click to open, drag it anywhere"))
       .accessibilityAction(named: L("ย้ายไปอีกฝั่ง", "Move to the other side")) { desk.put(w, left ? .right : .left, high: w.high, away: away) }
       .accessibilityAction(named: away ? L("เอาออกมาจากขอบ", "Bring it out") : L("ซ่อนไว้ที่ขอบ", "Put it away at the edge")) { desk.put(w, w.side, high: w.high, away: !away) }

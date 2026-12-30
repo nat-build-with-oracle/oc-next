@@ -27,18 +27,15 @@ extension Desk {
     var deeds: [Satellite] = []
     for r in o.rows {
       switch r.what {
-      case .rest: deeds.append(deed("rest", r.symbol, L("ให้หลับ", "Sleep"), r.name + here))
       case .wake: deeds.append(deed("wake", r.symbol, L("ปลุก", "Wake"), r.name + here))
-      case .screen: deeds.append(deed("screen", r.symbol, r.name, L("ดูหน้าจอ", "See its screen") + here))
       case .chat: deeds.append(deed("chat", "bubble.left.fill", r.name, L("เปิดแชท", "Open the chat") + here))
       case .task: deeds.append(deed("task", r.symbol, L("ให้งาน", "Task"), r.name))
       case .sprout: deeds.append(deed("sprout", r.symbol, L("แตกงาน", "Worktree"), r.name + here))
-      // (Oracle One is on this machine: one press leads there. Else there is room for the pin)
-      case .pin(let on): deeds.append(Sister.one.canOpen ? deed("one", "arrow.up.right", "Oracle One", L("เปิดใน Oracle One", "Open in Oracle One")) : deed("pin", on ? "pin.fill" : "pin.slash.fill", r.name, r.name))
+      // (sleep, its screen and Oracle One are on its card, one press away; the pin is brought up by hand. All of them stand in the list, too)
       default: break
       }
     }
-    let order = ["wake", "rest", "screen", "chat", "task", "sprout", "one", "pin"]
+    let order = ["wake", "chat", "task", "sprout"]
     deeds.sort { order.firstIndex(of: $0.id)! < order.firstIndex(of: $1.id)! }
     deeds.append(deed("list", "ellipsis", L("เพิ่มเติม", "More"), L("เพิ่มเติม", "More"), asks: o.rows.first(where: \.asks).flatMap { Int($0.value ?? "") } ?? 0))
     guard many else { return (deeds, []) }
