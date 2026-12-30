@@ -367,7 +367,9 @@ enum Level: String, CaseIterable {
   /// who stands behind those at work: whom one talks to a lot, and who stopped last. Nobody twice
   func behind(_ line: [Busy]) -> [Busy] {
     let at = Set(line.map(\.id)), often = oftens.map { Busy(id: soul($0.session), all: [$0]) }.filter { !at.contains($0.id) && !$0.first.isAsleep }
-    return often + late(besides: line + often)
+    // Those with a rank stand in the order of it, also one that is here only because it stopped a moment ago (and is pinned, too): a second after a fifth looked like a mistake
+    let all = often + late(besides: line + often), heats = heats
+    return all.enumerated().sorted { (heats[$0.element.id]?.rank ?? .max, $0.offset) < (heats[$1.element.id]?.rank ?? .max, $1.offset) }.map(\.element)
   }
   /// Whoever stopped last, within a day, the last one first, each at the place where that was: they stand behind those at work (Front.swift)
   func late(besides line: [Busy]) -> [Busy] {
@@ -499,6 +501,19 @@ enum Level: String, CaseIterable {
   /// Two that are open stand side by side at this side, and the page has all the rest. nil: one at each side. It stays so for the next two, and after a new start
   var joined = UserDefaults.standard.string(forKey: "joined").flatMap(Watch.Side.init) { didSet { if joined != oldValue { UserDefaults.standard.set(joined?.rawValue, forKey: "joined") } } }
   func isPinned(_ s: Session) -> Bool { files.state.pinned.contains(s.spot) }
+  /// put among the pins by hand: before the one that stands at this place, or behind all of them. An oracle that is pinned already goes there
+  func pin(_ s: Session, at i: Int, alone: Bool) {
+    let was = files.state.pinned, mine = pins.map(\.session).filter { alone ? $0.spot == s.spot : soul($0) == soul(s) }, k = mine.first?.spot ?? s.spot, others = taking.chips.map(\.spot).filter { $0 != k }
+    withAnimation(Motion.isLess ? nil : .easeOut(duration: 0.22)) {
+      files.update { st in
+        st.pinned.removeAll { $0 == k }
+        st.pinned.insert(k, at: i < others.count ? st.pinned.firstIndex(of: others[i]) ?? st.pinned.count : others.last.flatMap { l in st.pinned.firstIndex(of: l).map { $0 + 1 } } ?? st.pinned.count)
+      }
+    }
+    guard mine.isEmpty else { return }
+    if pinsAside { setPins() }
+    told = Told(face: face(s), who: names[s.id] ?? s.soul, what: L("ปักหมุดแล้ว", "is pinned")) { [weak self] in guard let self else { return }; files.update { st in if !was.contains(k) { st.pinned.removeAll { $0 == k } } }; if pinsAside { setPins() } }
+  }
   func pin(_ s: Session, _ on: Bool) { let k = s.spot; files.update { st in st.pinned.removeAll { $0 == k }; if on { st.pinned.append(k) } } }
   /// another app of this Mac may have changed them
   func reread() { files.reload() }

@@ -366,4 +366,8 @@ of them moves, the screen is put together anew in every frame, however still the
  "ask": {"words": "Clouds tomorrow. Wash on Friday?", "choices": ["Yes, Friday", "No, tomorrow"]}}
 ```
 
-`state` is done, now, next or blocked. Up to 16 KB; what is too long is cut, and nothing in it is ever carried out. Whoever has none can be asked for one there, and the words say where and how. A ring that turns stands nowhere in it: a file does not know who is at work this moment.
+A milestone and a step may have `detail` (what was done, how it was checked, what came out), `proof` (`{"title", "link"}` with https, or `{"title", "code"}`: lines of a program, a check, a log), and `afk`: true when its oracle can go on while the person is away, false when it needs them. A step may have `steps` of its own, one level deep. Every one of them opens with a press; whatever is said to be done and has nothing to hold it against says so, and one can ask for it there.
+
+`state` is done, now, next or blocked. Up to 32 KB; what is too long is cut, and nothing in it is ever carried out. Whoever has none can be asked for one there, and the words say where and how. A ring that turns stands nowhere in it: a file does not know who is at work this moment.
+
+**Pins by hand.** A face that is held and brought to the top becomes a pin where the mark stands; a pin brought along the line gets another place; without pins a dashed line comes up for them. Let go anywhere else nothing has happened, and a new pin can be taken back. The order goes to the Mac and to every device. Those behind who works stand in the order of their rank, also one that is there only because it stopped a moment ago.

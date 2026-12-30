@@ -223,6 +223,8 @@ import Observation
     store.files.update { s in
       s.marks.merge(marks) { $1 }
       for (k, on) in d.pins ?? [:] { if !on { s.pinned.removeAll { $0 == k } } else if !s.pinned.contains(k) { s.pinned.append(k) } }
+      // (one that was pinned here meanwhile, and that the device did not know of, stands behind them)
+      if let o = d.order, o.count <= 500 { let at = Dictionary(o.enumerated().map { ($1, $0) }) { a, _ in a }; s.pinned = s.pinned.enumerated().sorted { (at[$0.element] ?? .max, $0.offset) < (at[$1.element] ?? .max, $1.offset) }.map(\.element) }
     }
     if let t = d.talked { store.files.talk(t) }
     if let t = d.titles { store.files.title(t) }

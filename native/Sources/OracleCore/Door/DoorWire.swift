@@ -68,6 +68,8 @@ struct DoorDone: Codable, Sendable {
   var marks: [String: String]?
   /// pinned now, or no longer. Never the whole list: other pins may have come on the Mac meanwhile
   var pins: [String: Bool]?
+  /// in which order they stand now, as far as they are known there. (An older Mac's app leaves them as they are)
+  var order: [String]?
   var talked: [String: Double]?
   var titles: [String: String]?
   var written: [String: Double]?
@@ -76,10 +78,11 @@ struct DoorDone: Codable, Sendable {
   var reader: String?
   /// what the person did on the canvases, one deed after the other. FarReach keeps these on the disk, too
   var deeds: [SlateDeed]?
-  var isEmpty: Bool { marks == nil && pins == nil && talked == nil && titles == nil && written == nil && notes == nil && reader == nil && deeds == nil }
+  var isEmpty: Bool { marks == nil && pins == nil && order == nil && talked == nil && titles == nil && written == nil && notes == nil && reader == nil && deeds == nil }
   mutating func add(_ d: DoorDone) {
     if let m = d.marks { marks = (marks ?? [:]).merging(m) { $1 } }
     if let p = d.pins { pins = (pins ?? [:]).merging(p) { $1 } }
+    if let o = d.order { order = o }
     if let t = d.titles { titles = (titles ?? [:]).merging(t) { $1 } }
     if let t = d.talked { talked = (talked ?? [:]).merging(t) { max($0, $1) } }
     if let w = d.written { written = (written ?? [:]).merging(w) { max($0, $1) } }

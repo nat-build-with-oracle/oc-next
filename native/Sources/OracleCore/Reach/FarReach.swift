@@ -46,6 +46,7 @@ public final class FarReach: Reaching, @unchecked Sendable {
       let marks = new.marks.filter { $0.key.hasPrefix("s:") && old.marks[$0.key] != $0.value }, on = Set(new.pinned), was = Set(old.pinned)
       if !marks.isEmpty { d.marks = marks }
       if on != was { d.pins = Dictionary(uniqueKeysWithValues: on.symmetricDifference(was).map { ($0, on.contains($0)) }) }
+      if new.pinned != old.pinned { d.order = new.pinned }
       self?.tell(d)
     }
     s.files.onTitle = { [weak self] in self?.tell(DoorDone(titles: $0)) }

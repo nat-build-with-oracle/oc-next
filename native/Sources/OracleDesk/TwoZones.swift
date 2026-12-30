@@ -19,16 +19,39 @@ import SwiftUI
   private(set) var joins = false
   /// somebody who stands at an edge already is held inside of a zone, and has to be taken out of it first, or on towards the edge
   @ObservationIgnored private var mayGo = false
+  // ── among the pins ──
+  /// where the line of the pins is, and each of them in it; nil: there is no line. (Read only while somebody is held)
+  @ObservationIgnored var bar: CGRect?
+  @ObservationIgnored var frames: [String: CGRect] = [:]
+  @ObservationIgnored var order: [String] = []
+  var chips: [(spot: String, at: CGRect)] { var told: Set<String> = []; return order.compactMap { k in told.insert(k).inserted ? frames[k].map { (k, $0) } : nil } }
+  /// over the pins: at which place it would stand, and where the line for that is
+  struct Slot: Equatable { let i: Int, x: CGFloat }
+  private(set) var slot: Slot?
+  /// where somebody can be let go to be pinned; without pins a line comes up at the top
+  func field(_ width: CGFloat) -> CGRect { bar.map { $0.insetBy(dx: -6, dy: -5) } ?? CGRect(x: 16, y: Zones.top, width: max(0, width - 32), height: Hand.pin + 14) }
+  private func slot(_ p: CGPoint, _ width: CGFloat, _ mine: Set<String>) -> Slot? {
+    let f = field(width)
+    // (a finger is thick, and above the line there is nothing else to mean)
+    guard p.y < f.maxY + 10, p.x > f.minX - 40 else { return nil }
+    guard let bar else { return Slot(i: 0, x: f.midX) }
+    let all = chips.filter { !mine.contains($0.spot) }.map(\.at), i = all.firstIndex { p.x < $0.midX } ?? all.count
+    let x = i < all.count ? all[i].minX - 4 : all.last.map { $0.maxX + 4 } ?? bar.minX + 4
+    return Slot(i: i, x: min(max(x, bar.minX + 1), bar.maxX - 1))
+  }
 
-  func begin(_ s: Session, alone: Bool, at p: CGPoint, goes: Bool) { (held, at, over, joins, mayGo, self.goes) = (Held(session: s, alone: alone, from: p), p, nil, false, false, goes) }
-  func ends() { if held != nil { (held, over, joins, goes) = (nil, nil, false, false) } }
+  func begin(_ s: Session, alone: Bool, at p: CGPoint, goes: Bool) { (held, at, over, joins, mayGo, slot, self.goes) = (Held(session: s, alone: alone, from: p), p, nil, false, false, nil, goes) }
+  func ends() { if held != nil { (held, over, joins, slot, goes) = (nil, nil, false, nil, false) } }
   /// on: a line of the menu under the finger; menu: where all of them are. true: the face goes along, and the menu has nothing more to do
-  func moves(_ p: CGPoint, _ width: CGFloat, on: Bool = false, menu: CGRect? = nil, beside: Zones.Beside? = nil) -> Bool {
+  /// sides: there is room for a card at each side; mine: the pins of the one that is held
+  func moves(_ p: CGPoint, _ width: CGFloat, on: Bool = false, menu: CGRect? = nil, beside: Zones.Beside? = nil, sides: Bool = true, mine: Set<String> = []) -> Bool {
     guard let h = held else { return false }
+    let moved = hypot(p.x - h.from.x, p.y - h.from.y) > 16, pin = moved && !(on && !goes) ? slot(p, width, mine) : nil
+    if slot != pin { slot = pin }
     let isBeside = beside?.at.contains(p.x) == true && beside?.at.contains(h.from.x) != true, near = isBeside ? beside?.side : Zones.zone(p, width), first = Zones.zone(h.from, width), out = (first == .left ? h.from.x - p.x : p.x - h.from.x), room = first == .left ? h.from.x : width - h.from.x
-    if near != first || first == nil || out > min(36, room / 2) { mayGo = mayGo || hypot(p.x - h.from.x, p.y - h.from.y) > 16 }
-    let to = mayGo && !(on && !goes) ? near : nil
-    if !goes, to != nil || (menu.map { !$0.union(CGRect(origin: h.from, size: .zero)).insetBy(dx: -30, dy: -30).contains(p) } ?? false) { goes = true }
+    if near != first || first == nil || out > min(36, room / 2) { mayGo = mayGo || moved }
+    let to = sides && pin == nil && mayGo && !(on && !goes) ? near : nil
+    if !goes, to != nil || pin != nil || (menu.map { !$0.union(CGRect(origin: h.from, size: .zero)).insetBy(dx: -30, dy: -30).contains(p) } ?? false) { goes = true }
     if goes { at = p }
     if over != to { over = to }
     if joins != (isBeside && to != nil) { joins.toggle() }
@@ -38,19 +61,21 @@ import SwiftUI
 
 extension Desk {
   // ── a finger or a mouse has somebody ──
-  func holds(_ s: Session, alone: Bool, at p: CGPoint, goes: Bool = false) { if fitsTwo { taking.begin(s, alone: alone, at: p, goes: goes) } }
+  func holds(_ s: Session, alone: Bool, at p: CGPoint, goes: Bool = false) { taking.begin(s, alone: alone, at: p, goes: goes) }
   /// true: it is on its way to a side, and no longer to a line of the menu
   func takes(_ p: CGPoint) -> Bool {
     // (before the menu is all there nobody can want to go past it)
-    let goes = taking.moves(p, width, on: menu.isOpen && menu.under(p) != nil, menu: menu.isOpen ? menu.bounds : nil, beside: besides)
+    let goes = taking.moves(p, width, on: menu.isOpen && menu.under(p) != nil, menu: menu.isOpen ? menu.bounds : nil, beside: besides, sides: fitsTwo, mine: taking.held.map(minePins) ?? [])
     if goes, menu.isOpen { menu.close() }
     return goes
   }
+  private func minePins(_ h: Taking.Held) -> Set<String> { Set(pins.map(\.session).filter { h.alone ? $0.spot == h.session.spot : soul($0) == soul(h.session) }.prefix(1).map(\.spot)) }
   /// true: it was on its way, over a zone or not
   func letsGo() -> Bool {
-    let was = taking.goes ? (taking.held, taking.over, taking.joins) : nil
+    let was = taking.goes ? (taking.held, taking.over, taking.joins, taking.slot) : nil
     taking.ends()
-    guard let (held, over, joins) = was else { return false }
+    guard let (held, over, joins, slot) = was else { return false }
+    if let held, let slot { pin(held.session, at: slot.i, alone: held.alone); return true }
     if let held, let over { seek = nil; if joins { joined = over.across } else if joined == over.across { joined = nil }; opens(held.session, at: over, alone: held.alone) }
     return true
   }
@@ -87,12 +112,27 @@ struct Zones: View {
     let t = desk.taking
     ZStack {
       // (one that would lie over the face that is held, or its name, waits until that is on its way)
-      if let h = t.held { ForEach([Watch.Side.left, .right], id: \.self) { if t.goes || (Self.zone(h.from, desk.width) != $0 && isFree($0)) { zone($0, t.over == $0 && !t.joins) } }; if let b = desk.besides, !b.at.contains(h.from.x) || t.goes { zone(b.side, t.joins, beside: true) } }
+      if t.goes, let h = t.held { field(isIn: desk.isPinned(h.session)) }
+      if let h = t.held, desk.fitsTwo, t.slot == nil { ForEach([Watch.Side.left, .right], id: \.self) { if t.goes || (Self.zone(h.from, desk.width) != $0 && isFree($0)) { zone($0, t.over == $0 && !t.joins) } }; if let b = desk.besides, !b.at.contains(h.from.x) || t.goes { zone(b.side, t.joins, beside: true) } }
       if t.goes, let s = t.held?.session { Moving(face: desk.face(s), mood: Mood(s), taking: t).transition(.scale(scale: 0.6).combined(with: .opacity)) }
     }.frame(maxWidth: .infinity, maxHeight: .infinity).allowsHitTesting(false).accessibilityHidden(true)
-      .moves(.easeOut(duration: 0.18), "\(t.held == nil) \(t.goes)").moves(.easeOut(duration: 0.14), t.over).moves(.easeOut(duration: 0.14), t.joins)
-      .sensoryFeedback(.selection, trigger: t.over) { _, new in new != nil }
+      .moves(.easeOut(duration: 0.18), "\(t.held == nil) \(t.goes)").moves(.easeOut(duration: 0.14), t.over).moves(.easeOut(duration: 0.14), t.joins).moves(.easeOut(duration: 0.12), t.slot)
+      .sensoryFeedback(.selection, trigger: t.over) { _, new in new != nil }.sensoryFeedback(.selection, trigger: t.slot) { _, new in new != nil }
   }
+  /// The line of the pins, as long as a face is on its way: dashed, and with somebody over it full, with a mark where they would come to stand
+  @ViewBuilder private func field(isIn: Bool) -> some View {
+    let t = desk.taking, f = t.field(desk.width), on = t.slot != nil, shape = RoundedRectangle(cornerRadius: 20, style: .continuous), has = t.bar != nil
+    ZStack(alignment: .topLeading) {
+      shape.fill(has ? T.accent.opacity(on ? 0.16 : 0.04) : T.bar.opacity(0.97)).overlay(shape.fill(T.accent.opacity(on && !has ? 0.2 : 0))).overlay(shape.strokeBorder(on ? T.accent : T.ink(0.4), style: StrokeStyle(lineWidth: on ? 2 : 1.5, dash: on ? [] : [6, 5])))
+        .overlay { if !has { sign(on ? L("ปล่อยเพื่อปักหมุด", "Let go to pin") : L("ลากมาปักหมุดที่นี่", "Bring it here to pin"), on) } }
+        .frame(width: f.width, height: f.height).offset(x: f.minX, y: f.minY)
+      if has, let s = t.slot { Capsule().fill(T.accent).frame(width: 4, height: f.height - 8).offset(x: s.x - 2, y: f.minY + 4) }
+      // (under the line, and beside the finger: the face lies over what is right below it)
+      if has { sign(on ? isIn ? L("ปล่อยเพื่อวางตรงนี้", "Let go to put it here") : L("ปล่อยเพื่อปักหมุด", "Let go to pin") : isIn ? L("ลากสลับที่หมุดได้", "Move it among the pins") : L("ลากมาปักหมุดที่นี่", "Bring it here to pin"), on).padding(.horizontal, 12).frame(height: 32).background(on ? T.accent.opacity(0.24) : .clear, in: .capsule).background(T.bar, in: .capsule).fixedSize()
+        .offset(x: t.at.x > f.midX ? f.minX + 6 : max(f.minX + 6, f.maxX - 210), y: f.maxY + 8) }
+    }.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading).transition(.opacity)
+  }
+  private func sign(_ words: String, _ on: Bool) -> some View { HStack(spacing: 7) { Image(systemName: "pin.fill").font(.system(size: 12, weight: .semibold)); Text(words).font(.system(size: 14, weight: .semibold)).lineLimit(1) }.foregroundStyle(on ? T.accentText : T.text) }
   /// no satellite and no name stands where its sign would be
   private func isFree(_ side: Watch.Side) -> Bool { desk.menu.ring.map { side == .left ? $0.box.minX > 44 : $0.box.maxX < desk.width - 44 } ?? true }
   /// As long as somebody is only held, their satellites are what counts: a small sign at the edge, as high as the finger, says that there is a way, and covers nothing. It grows once the
@@ -105,12 +145,12 @@ struct Zones: View {
     }.foregroundStyle(ink).frame(width: goes ? Self.wide - 12 + (on ? 14 : 0) : 26).padding(.top, goes ? 72 : 0).frame(maxHeight: goes ? .infinity : 104, alignment: goes ? .top : .center)
       // (the words stand near its top: in the middle the face would lie over them)
       .background(T.accent.opacity(on ? 0.24 : 0), in: shape).background(T.bar.opacity(0.97), in: shape).overlay(shape.strokeBorder(on ? T.accent : T.ink(0.2), lineWidth: on ? 2 : 1)).shadow(color: .black.opacity(0.22), radius: 16, y: 5)
-      .padding(left ? .leading : .trailing, 8 + (beside ? Hand.bar + Hand.inset : 0)).padding(.top, goes ? Self.top : max(Self.top, (desk.taking.held?.from.y ?? 0) - 52)).padding(.bottom, 10)
+      .padding(left ? .leading : .trailing, 8 + (beside ? Hand.bar + Hand.inset : 0)).padding(.top, goes ? desk.taking.field(desk.width).maxY + 8 : max(Self.top, (desk.taking.held?.from.y ?? 0) - 52)).padding(.bottom, 10)
       .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: left ? .topLeading : .topTrailing)
       .transition(beside ? .opacity : .offset(x: left ? -Self.wide : Self.wide).combined(with: .opacity))
   }
   /// (under the window's own buttons)
-  private static var top: CGFloat {
+  static var top: CGFloat {
     #if os(macOS)
     46
     #else
@@ -122,7 +162,7 @@ struct Zones: View {
     let face: Face, mood: Mood, taking: Taking
     var body: some View {
       MenuFace(face: face, mood: mood, size: Hand.bubble).padding(5).background { Circle().fill(T.float).shadow(color: .black.opacity(0.4), radius: 24, y: 12) }
-        .scaleEffect(taking.over == nil ? 1 : 1.08).position(taking.at)
+        .scaleEffect(taking.slot != nil ? 0.62 : taking.over == nil ? 1 : 1.08).offset(y: taking.slot != nil ? 44 : 0).position(taking.at)
     }
   }
 }
