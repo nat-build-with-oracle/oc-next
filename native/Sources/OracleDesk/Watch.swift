@@ -453,9 +453,10 @@ struct Corner: View {
   private static func side(_ all: CGSize) -> CGFloat { all.width < 600 ? 12 : Hand.corner }
   /// Beside the page, as high as the window; two without a page between them have half of it each. Or over the page, where the window is too small for both
   private func place(_ card: some View, _ edge: Watch.Side, _ ground: Ground, _ all: CGSize) -> some View {
-    let left = edge == .left, isBar = !ground.isOver, side = Self.side(all)
+    let inner = desk.inner(edge, ground), left = (inner ?? edge) == .left, isBar = !ground.isOver, side = Self.side(all)
     return card.frame(width: wide(ground, all), height: isBar ? nil : min(Hand.card.height, all.height - 2 * side - 40)).frame(maxHeight: isBar ? .infinity : nil)
-      .padding(.top, isBar ? Self.top(left || desk.areTwo) : side).padding(.bottom, isBar ? Hand.inset : side).padding(.horizontal, isBar ? Hand.inset : side)
+      .padding(.top, isBar ? Self.top(left || desk.areTwo && ground.left > 0 || ground.isFull) : side).padding(.bottom, isBar ? Hand.inset : side).padding(.horizontal, isBar ? Hand.inset : side)
+      .padding(left ? .leading : .trailing, inner == nil ? 0 : Hand.bar + Hand.inset)
       .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: left ? .bottomLeading : .bottomTrailing)
       .transition(isBar ? .move(edge: left ? .leading : .trailing).combined(with: .opacity) : .scale(scale: 0.12, anchor: left ? .bottomLeading : .bottomTrailing).combined(with: .opacity))
   }
@@ -583,6 +584,10 @@ private struct WatchCard: View {
           Spacer(minLength: 0)
           if desk.canSleep(s) { let at = desk.place(of: s); round(Resting.moon, at.map { L("ให้ \($0) หลับ", "Let \($0) sleep") } ?? Resting.sleep, at: at, isGoing: Resting.shared.going.contains(s.id)) { desk.letSleep(s, shown: true) } }
           // (its pin, and the way to the other side, are in its menu: a right click or a hold on this head)
+          // (the left one goes to the right one, or back; which of them it is does not change)
+          if two, desk.joined == nil ? w.edge == .left : w.edge != desk.joined, desk.hasPage(desk.width) {
+            round(desk.joined == nil ? "rectangle.righthalf.inset.filled.arrow.right" : "arrow.left.and.right", desk.joined == nil ? L("ให้ยืนชิดกันทางขวา", "Put both at the right") : L("แยกไว้คนละข้าง", "One at each side")) { desk.joined = desk.joined == nil ? .right : nil }
+          }
           round("minus", two ? L("ย่อ \(name) ไว้ที่ขอบ", "Make \(name) small") : L("ย่อไว้ที่ขอบ", "Make it small")) { desk.fold(w) }
           round("xmark", two ? L("ปิด \(name)", "Close \(name)") : L("ปิด", "Close")) { desk.shut(w) }
         }.padding(14)
@@ -609,7 +614,7 @@ private struct WatchCard: View {
     .overlay { if dropping { RoundedRectangle(cornerRadius: 34, style: .continuous).fill(T.float.opacity(0.92)).overlay { VStack(spacing: 8) { Image(systemName: "photo.badge.plus").font(.system(size: 28, weight: .medium)); Txt(L("วางเพื่อส่งให้ \(name)", "Drop to send to \(name)"), .row, T.text) }.foregroundStyle(T.text) }.allowsHitTesting(false) } }
     .background(T.float).clipShape(.rect(cornerRadius: 34, style: .continuous)).overlay { let has = two && w.focus.hasCursor; RoundedRectangle(cornerRadius: 34, style: .continuous).strokeBorder(T.ink(has ? 0.55 : 0.16), lineWidth: has ? 1.5 : 1).allowsHitTesting(false) }
     .background { RoundedRectangle(cornerRadius: 34, style: .continuous).fill(T.float).shadow(color: .black.opacity(isBar ? 0.18 : 0.45), radius: isBar ? 14 : 36, y: isBar ? 4 : 16) }
-    .drawnAway(w.edge) { desk.tuck(w) }
+    .drawnAway(w.edge) { if desk.inner(w.edge, desk.ground(desk.width)) != nil { desk.joined = nil } else { desk.tuck(w) } }
     .background { if desk.slate.near == nil, desk.seek == nil, desk.active === w { Button("") { if !desk.menuKey(.escape) { desk.fold(w) } }.keyboardShortcut(.cancelAction).opacity(0).accessibilityHidden(true); Button("") { w.isScreen.toggle() }.keyboardShortcut("i", modifiers: [.command, .shift]).opacity(0).accessibilityHidden(true) } }
     .accessibilityElement(children: .contain).accessibilityLabel(L("กำลังดู \(name)", "Looking at \(name)"))
   }

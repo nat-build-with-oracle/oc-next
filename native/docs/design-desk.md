@@ -81,6 +81,8 @@ a click on somebody else changes it. It stands at the right; a button at its hea
 
 No more than three: whoever was looked at longest ago gives up the place. Pins do not count.
 
+Two can be open (`Two.swift`): one at each side, or side by side at the right with the page at their left. The left card has the button for it, and whoever is let go right beside the open one stands there. It stays so until one takes them apart.
+
 There may be as many as one likes, left and right (`Sides.swift`). Each is an oracle, in a ring in the colour of what it does. What it says meanwhile stands beside it for seven seconds, and a blue number stays.
 
 - A click brings its card, at that side. Whoever is opened next leaves it where it was: it goes back to its place, and nobody else moves up meanwhile.

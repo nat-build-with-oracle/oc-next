@@ -10,6 +10,19 @@ calver *args:
 app name="one":
     native/scripts/app.sh {{quote(name)}}
 
+# Oracle Desk on made-up computers, nothing of yours: just demo, or just demo --lang th
+demo *args:
+    cd native && swift run -c release --scratch-path .build-release OracleDesk --demo {{args}}
+
+# presses its way through the real app and counts what fails: just check desk (apps, sleep, context, canvas, tasks, …)
+check name="desk":
+    cd native && swift build -c release --scratch-path .build-release --product OracleDesk && swift build -c release --scratch-path .build-release --product OracleOne
+    cd native && EXE="$PWD/.build-release/release/OracleDesk" ONE="$PWD/.build-release/release/OracleOne" scripts/{{quote(name)}}.sh
+
+# a picture of Oracle Desk on made-up data: just picture first.png, or with steps: just picture two.png "watch=Solis;wait=1;beside=Homekeeper;wait=1"
+picture file steps="wait=.1" size="760x820" *args:
+    cd native && .build-release/release/OracleDesk --demo --plugins none --size {{size}} --limit 60 {{args}} --do "settled;wait=.4;"{{quote(steps)}}";shot="{{quote(absolute_path(file))}}
+
 # --- a computer for a team of oracles (Linux with Docker; how it works: box/README.md)
 
 # what a bare Ubuntu needs: git, just, Docker

@@ -42,6 +42,7 @@ extension Desk {
     // every face at a side: whose, where, and whether it is there on account of a pin. pins=aside|bar
     case "faces": print("FACES " + faces.map { w in "\(w.session.flatMap { names[$0.id] } ?? "?") \(w.side) \(w.stand) \(String(format: "%.2f", w.high))\(w.isPin ? " pin" : "")" }.sorted().joined(separator: " | ") + (opened.isEmpty ? "" : " OPEN " + opened.reversed().map { $0.session.flatMap { names[$0.id] } ?? "?" }.joined(separator: ", ")))
     // from the left to the right: who, what stands in the field, how it is read, and who has the cursor (*) and was opened last (last); the room of the page, and where the next one opens
+    case "together": joined = Watch.Side(rawValue: v)
     case "two":
       let g = ground(width), all: [(Watch.Side, String)] = cards.map { w in
         (w.edge, "\(w.session.flatMap { names[$0.id] } ?? "?")@\(w.session.map(at) ?? "?")\(w.focus.hasCursor ? "*" : "")\(w === corner ? " last" : "")\(w.isCanvas ? " canvas" : w.isScreen ? " screen" : " chat")\(w.draft.isEmpty ? "" : " “\(w.draft)”")\(w.scroller.atBottom ? "" : " up")")
