@@ -131,6 +131,10 @@ import SwiftUI
 
   /// the question on its screen while it waits for the person
   private(set) var asks: WireMenu?
+  /// herdr says that it asks, and no question can be read there: what stands on its screen instead. (Looked at again every few seconds, for one may come)
+  private(set) var instead: String?
+  /// it works in truth: Claude Code says so at the foot of its screen
+  var isAtWork: Bool { asks == nil && instead?.localizedCaseInsensitiveContains("esc to interrupt") == true }
   /// the first look at it is over
   private(set) var isRead = false
   private(set) var trouble: String?
@@ -180,7 +184,8 @@ import SwiftUI
           // hours of work and hardly a word in them: once further up by itself, so that there is something to read
           if lines.count < 8, lines.prefix(2).contains(where: Self.isCut), !isRead, reach.readsMore(s.id) { try await read(s, reach) }
           let asks = Mood(s) == .needs ? try? await reach.menu(s.id) : nil
-          if session?.id == s.id { stands(asks); (isRead, trouble, terminal) = (true, nil, nil) }
+          let shows = Mood(s) == .needs && asks == nil ? (try? await reach.screen(s.id)).map(Self.trimmed) : nil
+          if session?.id == s.id { stands(asks); (isRead, trouble, terminal) = (true, nil, nil); if instead != shows { instead = shows } }
         } catch {
           if Task.isCancelled { return }
           let why = (error as? PurrError)?.message ?? error.localizedDescription, text = why == "no transcript" ? try? await reach.screen(s.id) : nil
@@ -501,21 +506,23 @@ extension View {
   /// It goes with the finger that draws it to its edge of the window, from wherever on it. Let go past a third of the way, or with a push, it is gone; else it
   /// comes back. Drawn the other way it goes across the window: past the middle, or with a push, it stands at the other side from then on
   /// wide: how wide it is. nil: there is no other side for it
-  func drawnAway(_ side: Watch.Side, _ desk: Desk, wide: CGFloat? = nil, crosses: @escaping () -> Void = {}, _ gone: @escaping () -> Void) -> some View { modifier(DrawnAway(side: side, desk: desk, wide: wide, crosses: crosses, gone: gone)) }
+  /// now: at which side it stands at this moment
+  func drawnAway(_ side: Watch.Side, now: @escaping () -> Watch.Side, _ desk: Desk, wide: CGFloat? = nil, crosses: @escaping () -> Void = {}, _ gone: @escaping () -> Void) -> some View { modifier(DrawnAway(side: side, now: now, desk: desk, wide: wide, crosses: crosses, gone: gone)) }
 }
 /// a card on its way to the other side, and whether it would stay there if it were let go now
 struct Crossing: Equatable { let to: Watch.Side, isOver: Bool }
 
 private struct DrawnAway: ViewModifier {
-  let side: Watch.Side, desk: Desk, wide: CGFloat?, crosses: () -> Void, gone: () -> Void
+  let side: Watch.Side, now: () -> Watch.Side, desk: Desk, wide: CGFloat?, crosses: () -> Void, gone: () -> Void
   @State private var drawn: CGFloat = 0
-  private func out(_ d: CGSize) -> CGFloat { side == .left ? -d.width : d.width }
+  /// (a gesture may still hold this view as it was before the card changed sides, and what goes across would be taken for out: so it never uses `side`)
+  private func out(_ d: CGSize) -> CGFloat { now() == .left ? -d.width : d.width }
   /// so far it is to the other side
   private var across: CGFloat? { wide.map { desk.width - $0 - 2 * Hand.inset }.flatMap { $0 > 80 ? $0 : nil } }
   private func moves(_ far: CGFloat) {
     let way = across
     drawn = way == nil ? max(0, far) : max(-(way ?? 0), far)
-    let to = way.flatMap { far < -28 ? Crossing(to: side.across, isOver: -far > $0 * 0.5) : nil }
+    let to = way.flatMap { far < -28 ? Crossing(to: now().across, isOver: -far > $0 * 0.5) : nil }
     if desk.crossing != to { desk.crossing = to }
   }
   /// push: how fast it went when it was let go, points a second
@@ -528,7 +535,7 @@ private struct DrawnAway: ViewModifier {
   }
   func body(content: Content) -> some View {
     #if os(iOS)
-    content.background { Finger(side: side, crosses: across != nil, moves: moves, ends: ends) }.offset(x: side == .left ? -drawn : drawn)
+    content.background { Finger(now: now, crosses: across != nil, moves: moves, ends: ends) }.offset(x: side == .left ? -drawn : drawn)
     #else
     let draws = Draws(moves: { if drawn != 0 || abs($0.width) > max(12, abs($0.height) * 1.4) { moves(out($0)) } }, ends: { ends(drawn != 0 ? out($0) : 0, out($1)) })
     content.environment(\.draws, draws).offset(x: side == .left ? -drawn : drawn)
@@ -557,14 +564,14 @@ extension Draws {
 /// A finger anywhere on the card, on a row, a button or a text, too. Those have it from the moment it comes down and never give it up to a gesture of SwiftUI, so
 /// this one is UIKit's and listens at the window. Once the finger goes to the edge, whatever it had begun there is broken off: nothing is pressed when it is lifted
 private struct Finger: UIViewRepresentable {
-  let side: Watch.Side, crosses: Bool, moves: (CGFloat) -> Void, ends: (CGFloat, CGFloat) -> Void
+  let now: () -> Watch.Side, crosses: Bool, moves: (CGFloat) -> Void, ends: (CGFloat, CGFloat) -> Void
   func makeUIView(context: Context) -> Under { Under() }
-  func updateUIView(_ v: Under, context: Context) { (v.side, v.crosses, v.moves, v.ends) = (side, crosses, moves, ends) }
+  func updateUIView(_ v: Under, context: Context) { (v.now, v.crosses, v.moves, v.ends) = (now, crosses, moves, ends) }
   final class Under: UIView, UIGestureRecognizerDelegate {
-    var side = Watch.Side.right, crosses = false, moves: (CGFloat) -> Void = { _ in }, ends: (CGFloat, CGFloat) -> Void = { _, _ in }
+    var now: () -> Watch.Side = { .right }, crosses = false, moves: (CGFloat) -> Void = { _ in }, ends: (CGFloat, CGFloat) -> Void = { _, _ in }
     private lazy var pan: UIPanGestureRecognizer = { let p = UIPanGestureRecognizer(target: self, action: #selector(goes)); p.delegate = self; p.maximumNumberOfTouches = 1; return p }()
     override func willMove(toWindow new: UIWindow?) { super.willMove(toWindow: new); pan.view?.removeGestureRecognizer(pan); new?.addGestureRecognizer(pan) }
-    private func out(_ p: CGPoint) -> CGFloat { side == .left ? -p.x : p.x }
+    private func out(_ p: CGPoint) -> CGFloat { now() == .left ? -p.x : p.x }
     /// what lies under the finger, from the smallest to the window
     private var below: [UIView] { window.map { w in Array(sequence(first: w.hitTest(pan.location(in: w), with: nil) ?? w) { $0.superview }) } ?? [] }
     func gestureRecognizer(_ g: UIGestureRecognizer, shouldReceive t: UITouch) -> Bool { bounds.contains(t.location(in: self)) }
@@ -610,6 +617,19 @@ private struct Art: View {
   }
 }
 
+/// quietly in the head of the card, on the line that says where it is: the same chat in the other app
+private struct OpensInOne: View {
+  let s: Session
+  @State private var over = false
+  var body: some View {
+    let words = L("เปิดแชทใน Oracle One", "Open its chat in Oracle One")
+    Button { Sister.one.open(s.chat) } label: {
+      HStack(spacing: 4) { Text("Oracle One").font(Role.small.weight(.medium).font); Image(systemName: "arrow.up.right").font(.system(size: 10.5, weight: .bold)) }
+        .foregroundStyle(over ? T.text : T.text2).fixedSize().padding(.trailing, 4).contentShape(Rectangle().inset(by: -10))
+    }.buttonStyle(.plain).hand().onHover { over = $0 }.help(words).accessibilityLabel(words)
+  }
+}
+
 private struct WatchCard: View {
   let desk: Desk, w: Watch, s: Session, isBar: Bool, art: CGFloat, wide: CGFloat
   @State private var dropping = false
@@ -618,7 +638,7 @@ private struct WatchCard: View {
   private var isFilled: Bool { desk.filled === w }
   var body: some View {
     // (while all its places are read together, the head says how all of them are, and where it goes on: one of them may be at work when the one that hears us is not)
-    let all = desk.spots(of: s), together = w.isAll && !w.isScreen && !w.isCanvas && all.count > 1, moods = together ? all.map { Mood($0.session) } : [Mood(s)], name = desk.names[s.id] ?? s.soul, two = desk.areTwo
+    let all = desk.spots(of: s), together = w.isAll && !w.isScreen && !w.isCanvas && all.count > 1, moods = together ? all.map { $0.id == s.id && w.isAtWork ? .works : Mood($0.session) } : [w.isAtWork ? .works : Mood(s)], name = desk.names[s.id] ?? s.soul, two = desk.areTwo
     let mood = moods.min { $0.rawValue < $1.rawValue } ?? .free, these = together ? all.filter { Mood($0.session) == mood } : []
     let said = these.isEmpty || these.count == all.count ? mood.words : mood.words + " · " + (these.count == 1 ? desk.at(these[0].session) : L("\(these.count) ใน \(all.count) ที่", "\(these.count) of \(all.count)"))
     return VStack(spacing: 0) {
@@ -634,7 +654,6 @@ private struct WatchCard: View {
           if two, desk.joined == nil ? w.edge == .left : w.edge != desk.joined, desk.hasPage(desk.width) {
             round(desk.joined == nil ? "rectangle.righthalf.inset.filled.arrow.right" : "arrow.left.and.right", desk.joined == nil ? L("ให้ยืนชิดกันทางขวา", "Put both at the right") : L("แยกไว้คนละข้าง", "One at each side")) { desk.joined = desk.joined == nil ? .right : nil }
           }
-          round(isFilled ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right", isFilled ? L("ย่อกลับ", "Leave full screen") : two ? L("กาง \(name) เต็มจอ", "\(name) in full screen") : L("เต็มจอ", "Full screen")) { desk.fills(w) }
           round("minus", two ? L("ย่อ \(name) ไว้ที่ขอบ", "Make \(name) small") : L("ย่อไว้ที่ขอบ", "Make it small")) { desk.fold(w) }
           round("xmark", two ? L("ปิด \(name)", "Close \(name)") : L("ปิด", "Close")) { desk.shut(w) }
         }.padding(14)
@@ -648,11 +667,14 @@ private struct WatchCard: View {
             if let what = s.job(desk.me) ?? s.says(desk.me) { Txt(what, .row, s.worktree != nil ? T.worksText : T.text).lineLimit(1).padding(.trailing, 4) }
             Image(systemName: desk.symbol(of: s)).font(.system(size: 12)).foregroundStyle(T.text2); Txt(desk.at(s), .body, T.text2).lineLimit(1).fixedSize()
             }
+            Spacer(minLength: 6)
+            // (seldom wanted: so not beside the field, where a finger that sends would hit it)
+            if Sister.one.canOpen { OpensInOne(s: s) }
           }
         }.padding(.horizontal, 20).padding(.bottom, 10)
       }.contentShape(Rectangle()).holds(desk, s, from: .card)
       if all.count > 1 { places(all) }
-      if w.isScreen, !s.isAsleep { WatchScreen(desk: desk, w: w, s: s) } else if w.isCanvas, let of = canvas { WatchCanvas(desk: desk, of: of, width: isBar ? wide : nil) } else { WatchTalk(desk: desk, w: w, s: s).frame(maxWidth: column) }
+      if w.isScreen, !s.isAsleep { WatchScreen(desk: desk, w: w, s: s) } else if w.isCanvas, let of = canvas { WatchCanvas(desk: desk, of: of, width: isBar ? wide : nil, name: name) { w.isCanvas = false; if w.draft.isEmpty { w.draft = L("ช่วยวาดลงกระดาน (desk canvas) ให้ดูหน่อย: ", "Please draw this on your canvas: ") }; w.focus.take() } } else { WatchTalk(desk: desk, w: w, s: s).frame(maxWidth: column) }
       Rectangle().fill(T.line).frame(height: 1)
       if s.isAsleep || Resting.shared.stands[s.id] != nil { WakeStrip(desk: desk, s: s) }
       WriteBack(desk: desk, w: w, s: s, name: name).frame(maxWidth: column)
@@ -661,12 +683,12 @@ private struct WatchCard: View {
     .overlay { if dropping { RoundedRectangle(cornerRadius: 34, style: .continuous).fill(T.float.opacity(0.92)).overlay { VStack(spacing: 8) { Image(systemName: "photo.badge.plus").font(.system(size: 28, weight: .medium)); Txt(L("วางเพื่อส่งให้ \(name)", "Drop to send to \(name)"), .row, T.text) }.foregroundStyle(T.text) }.allowsHitTesting(false) } }
     .background(T.float).clipShape(.rect(cornerRadius: 34, style: .continuous)).overlay { let has = two && w.focus.hasCursor; RoundedRectangle(cornerRadius: 34, style: .continuous).strokeBorder(T.ink(has ? 0.55 : 0.16), lineWidth: has ? 1.5 : 1).allowsHitTesting(false) }
     .background { RoundedRectangle(cornerRadius: 34, style: .continuous).fill(T.float).shadow(color: .black.opacity(isBar ? 0.18 : 0.45), radius: isBar ? 14 : 36, y: isBar ? 4 : 16) }
-    .drawnAway(w.edge, desk, wide: isFilled ? nil : wide, crosses: { desk.joined = nil; desk.shift(w) }) { if isFilled { desk.fills(w) } else if desk.inner(w.edge, desk.ground(desk.width)) != nil { desk.joined = nil } else { desk.tuck(w) } }
+    .drawnAway(w.edge, now: { w.edge }, desk, wide: isFilled ? nil : wide, crosses: { desk.joined = nil; desk.shift(w) }) { if isFilled { desk.fills(w) } else if desk.inner(w.edge, desk.ground(desk.width)) != nil { desk.joined = nil } else { desk.tuck(w) } }
     .background { if desk.slate.near == nil, desk.seek == nil, desk.active === w { Button("") { if !desk.menuKey(.escape) { if isFilled { desk.fills(w) } else { desk.fold(w) } } }.keyboardShortcut(.cancelAction).opacity(0).accessibilityHidden(true); Button("") { w.isScreen.toggle() }.keyboardShortcut("i", modifiers: [.command, .shift]).opacity(0).accessibilityHidden(true) } }
     .accessibilityElement(children: .contain).accessibilityLabel(L("กำลังดู \(name)", "Looking at \(name)"))
   }
-  /// it has one, and something lies there
-  private var canvas: String? { desk.folder(of: s).flatMap { of in desk.files.slateHeads[of] == nil ? nil : of } }
+  /// everybody has one; where nothing lies yet it says how something gets there
+  private var canvas: String? { desk.folder(of: s) }
   /// its name, and the switch between what was said, its canvas and its terminal
   private func headed(_ name: String, _ isTight: Bool) -> some View {
     HStack(spacing: 12) {
@@ -735,11 +757,25 @@ private struct WatchCanvas: View {
   let desk: Desk, of: String
   /// nil: as wide as the card
   var width: CGFloat?
+  let name: String, asks: () -> Void
   @State private var wide: CGFloat = 0
   var body: some View {
+    if desk.files.slateHeads[of] == nil { empty } else { there }
+  }
+  private var empty: some View {
+    VStack(spacing: 6) {
+      Image(systemName: Level.canvas.symbol).font(.system(size: 30, weight: .medium)).foregroundStyle(T.text3).padding(.bottom, 6)
+      Txt(L("ยังไม่มีอะไรบนกระดานของ \(name)", "Nothing lies on \(name)'s canvas yet"), .crew, T.text).multilineTextAlignment(.center)
+      Txt(L("บอกในแชทว่าอยากเห็นอะไร แล้วมันวาดมาวางให้ดูที่นี่", "Say in the chat what you want to see, and it lays it here"), .body, T.text2).multilineTextAlignment(.center)
+      Button(L("ขอให้วาด", "Ask for a picture"), action: asks).buttonStyle(Pill(kind: .primary, height: 40)).padding(.top, 12)
+    }.fixedSize(horizontal: false, vertical: true).padding(.horizontal, 28).frame(maxWidth: .infinity, maxHeight: .infinity)
+  }
+  private var there: some View {
     let w = (width ?? wide) - 16
+    return Group {
     ScrollView { if w > 60 { SlateView(desk.rows(of: of), width: w, look: T.slate, face: desk.painter(of).face, pad: 10, low: 20, corner: 22, does: desk.does(of)).padding(.horizontal, 8).padding(.top, 8).padding(.bottom, 12).thinScrollers() } }
       .scrollIndicators(.hidden).frame(maxWidth: .infinity, maxHeight: .infinity).onGeometryChange(for: CGFloat.self) { $0.size.width } action: { if wide != $0 { wide = $0 } }.reads(of, desk)
+    }
   }
 }
 
@@ -795,8 +831,15 @@ private struct WatchTalk: View {
           else if Mood(p.session) == .works { wait("\(p.what) · \(p.at): \(w.doing(at: p.session))") }
         }
         if let q = w.asks { Asking(desk: desk, w: w, q: q) }
-        else if mood == .needs { note("exclamationmark.circle.fill", L("รอคำตอบจากคุณ", "Waits for your answer"), T.needsText) }
-        else if mood == .works, w.isRead { wait((spots.first { $0.id == s.id }.map { "\($0.what) · \($0.at): " } ?? "") + Watch.doing(w.talk)) }
+        else if mood == .needs, !w.isAtWork {
+          note("exclamationmark.circle.fill", L("รอคำตอบจากคุณ", "Waits for your answer"), T.needsText)
+          // (a question that we cannot read is shown as it stands there)
+          if let there = w.instead, !there.isEmpty {
+            Text(there.split(separator: "\n", omittingEmptySubsequences: false).suffix(14).joined(separator: "\n")).font(Role.mono.font).foregroundStyle(T.text).frame(maxWidth: .infinity, alignment: .leading).padding(12).background(T.well, in: .rect(cornerRadius: 14, style: .continuous))
+            Button(L("ดูหน้าจอของมัน", "See its screen")) { w.isScreen = true }.buttonStyle(Pill(height: 36))
+          }
+        }
+        else if mood == .works || w.isAtWork, w.isRead { wait((spots.first { $0.id == s.id }.map { "\($0.what) · \($0.at): " } ?? "") + Watch.doing(w.talk)) }
       }.scrollTargetLayout().padding(.horizontal, 20).padding(.vertical, 14).frame(maxWidth: .infinity, alignment: .leading)
     }.id(w.isAll ? "all " + s.soul : s.id).frame(maxHeight: .infinity)
   }
@@ -921,11 +964,9 @@ private struct WriteBack: View {
           Button { w.send(desk.reach) } label: { Image(systemName: "arrow.up").font(.system(size: 15, weight: .bold)).foregroundStyle(isEmpty ? T.text3 : T.onText).frame(width: 34, height: 34).background(isEmpty ? T.ink(0.1) : T.text, in: .circle).contentShape(Circle()) }
             .buttonStyle(.plain).hand(!isEmpty).disabled(isEmpty).padding(.bottom, 5).help(L("ส่ง", "Send")).accessibilityLabel(L("ส่ง", "Send"))
         }.padding(.leading, 5).padding(.trailing, 5).frame(minHeight: tall).background(T.ink(0.06), in: .rect(cornerRadius: tall / 2, style: .continuous)).overlay(RoundedRectangle(cornerRadius: tall / 2, style: .continuous).strokeBorder(T.ink(0.14), lineWidth: 1))
-        // (behind the field, at its right end)
-        if Sister.one.canOpen {
-          let words = L("เปิดแชทใน Oracle One", "Open its chat in Oracle One")
-          Button { Sister.one.open(s.chat) } label: { Image(systemName: "arrow.up.right").font(.system(size: 15, weight: .semibold)).foregroundStyle(T.text).frame(width: tall, height: tall).background(T.ink(0.08), in: .circle).contentShape(Circle()) }.buttonStyle(.plain).hand().help(words).accessibilityLabel(words)
-        }
+        // (where the thumb is, at the right end)
+        let fills = desk.filled === w, words = fills ? L("ย่อกลับ", "Leave full screen") : desk.areTwo ? L("กาง \(name) เต็มจอ", "\(name) in full screen") : L("เต็มจอ", "Full screen")
+        Button { desk.fills(w) } label: { Image(systemName: fills ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right").font(.system(size: 14, weight: .semibold)).foregroundStyle(T.text).frame(width: tall, height: tall).background(T.ink(0.08), in: .circle).contentShape(Circle()) }.buttonStyle(.plain).hand().help(words).accessibilityLabel(words)
       }
     }.padding(.horizontal, 12).padding(.vertical, 11).moves(.easeOut(duration: 0.18), w.bags.count)
   }
