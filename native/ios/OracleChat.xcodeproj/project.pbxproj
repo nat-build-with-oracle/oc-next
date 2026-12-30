@@ -88,10 +88,12 @@
 		AC2BE8B0C8EC0C82BC48A42B /* SlatePad.swift in Sources */ = {isa = PBXBuildFile; fileRef = B90BFC1666CE4934EF4BEDE2 /* SlatePad.swift */; };
 		ACBD08339F4771D8E471C962 /* BoardFile.swift in Sources */ = {isa = PBXBuildFile; fileRef = 844443B055FACD799FA27193 /* BoardFile.swift */; };
 		AFFA4908A8A76A686272ADEB /* Theme.swift in Sources */ = {isa = PBXBuildFile; fileRef = D4E63B7ADD5C0C9E4DA94E83 /* Theme.swift */; };
+		B3BEB429D53CC1D0DE1848A3 /* Both.swift in Sources */ = {isa = PBXBuildFile; fileRef = 189CF51482D7D4FDDDFC96F9 /* Both.swift */; };
 		B4279A5EA1DB985443E33EE3 /* DeskSigns.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = E9B9D7B1AEBFC37262E92F6E /* DeskSigns.xcassets */; };
 		B9AB0E00F430E9293328EEEB /* TwoZones.swift in Sources */ = {isa = PBXBuildFile; fileRef = 11474FCC7B9527B4BEAAE262 /* TwoZones.swift */; };
 		BC4C5CB41FCEA7187246AE8E /* SlatePage.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10997D30518D74F88F723D0 /* SlatePage.swift */; };
 		BE9C1CFAF97B86E07CA42D84 /* Tasks.swift in Sources */ = {isa = PBXBuildFile; fileRef = ABF18EE7DEA67255EC623864 /* Tasks.swift */; };
+		C0FF6C85430003E280287EAD /* Both.swift in Sources */ = {isa = PBXBuildFile; fileRef = 189CF51482D7D4FDDDFC96F9 /* Both.swift */; };
 		C30501CF675C400848B32852 /* SlatePage.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10997D30518D74F88F723D0 /* SlatePage.swift */; };
 		C39B4D43E831A7EA847D3B35 /* Maus.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = CCA237CD81FE8672C2B4DCF6 /* Maus.xcassets */; };
 		C3E1649680320D8DFA4D675B /* Branching.swift in Sources */ = {isa = PBXBuildFile; fileRef = 26978D9BA11B1A0B45F86153 /* Branching.swift */; };
@@ -151,6 +153,7 @@
 		11474FCC7B9527B4BEAAE262 /* TwoZones.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TwoZones.swift; sourceTree = "<group>"; };
 		123BAF9831D49096B48EB6E8 /* OracleOne.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = OracleOne.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		132739BB274797CCB5062986 /* SendTo.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SendTo.swift; sourceTree = "<group>"; };
+		189CF51482D7D4FDDDFC96F9 /* Both.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Both.swift; sourceTree = "<group>"; };
 		1AE631769F6CE7AC533C389E /* BoardPage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BoardPage.swift; sourceTree = "<group>"; };
 		1EA5E41ABEE5E04B48D1EC5C /* Steps.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Steps.swift; sourceTree = "<group>"; };
 		1F26644003393A016ADA92F6 /* Apps.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Apps.swift; sourceTree = "<group>"; };
@@ -400,6 +403,7 @@
 				DD1F4012B6103A521BEED792 /* Board.swift */,
 				844443B055FACD799FA27193 /* BoardFile.swift */,
 				1AE631769F6CE7AC533C389E /* BoardPage.swift */,
+				189CF51482D7D4FDDDFC96F9 /* Both.swift */,
 				7F3DA1BCF4861E92F4E28BBF /* Desk.swift */,
 				522360D51126461A33A31309 /* Finder.swift */,
 				D4BE083F3036E713478BD92B /* Flight.swift */,
@@ -801,6 +805,7 @@
 				C5A512D76906D83653CDD5C3 /* Board.swift in Sources */,
 				ACBD08339F4771D8E471C962 /* BoardFile.swift in Sources */,
 				7A89532FFFA110412E92554C /* BoardPage.swift in Sources */,
+				C0FF6C85430003E280287EAD /* Both.swift in Sources */,
 				415667EAFEB3F97868A907D1 /* Desk.swift in Sources */,
 				83A4E0F29172F8F3AFCB0D2A /* Finder.swift in Sources */,
 				2A829DB8EC11C38826AB9DDB /* Flight.swift in Sources */,
@@ -904,6 +909,7 @@
 				23E557C68FCE433D324CAA1B /* Board.swift in Sources */,
 				3EE08738C9FA4B0C1E40E0CA /* BoardFile.swift in Sources */,
 				61F7389C31CF678A2E9D6796 /* BoardPage.swift in Sources */,
+				B3BEB429D53CC1D0DE1848A3 /* Both.swift in Sources */,
 				FC04CF8FF8BB26C8019B0CA9 /* Desk.swift in Sources */,
 				0F607E396EF48ABCBC50646B /* Finder.swift in Sources */,
 				482CC5518C13F9819BD24215 /* Flight.swift in Sources */,

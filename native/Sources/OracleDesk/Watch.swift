@@ -319,6 +319,24 @@ import SwiftUI
     (asks, asked, ticked) = (now, .now, Set(now?.options.filter { $0.on == true }.map(\.n) ?? []))
   }
   /// The same way as from Oracle One: into its terminal, also while it works. While it asks something the words are the answer, if the question takes some
+  /// It shall make a picture of itself. What stands in the field stays there
+  func asksForFace(_ reach: any Reaching) {
+    guard asks == nil, session != nil, !hasAskedForFace else { return }
+    (isScreen, isCanvas) = (false, false)
+    says(L("ช่วยตั้งรูปประจำตัวของคุณเองหน่อย ในแอปคุณยังเป็นแค่ตัวอักษรอยู่ ใช้ \(Self.facePart) ถ้ามีรูปเดิมอยู่แล้วใช้รูปนั้นได้เลย ถ้าไม่มีวาดใหม่ให้เป็นตัวคุณ: สี่เหลี่ยมจัตุรัส ตัวเดียวตรงกลาง ไม่มีตัวหนังสือ ดูรูปก่อนแล้วค่อยตั้ง ถ้าไม่มี skill นี้ วางรูปไว้ที่ ~/.config/oc-next/avatars/ ชื่อไฟล์คือชื่อโฟลเดอร์ repo ของคุณ (.png ไม่เกิน 5 MB) ถ้าวาดไม่ได้ บอกว่าติดอะไร",
+      "Please set a picture of your own: in the app you are only letters so far. Use \(Self.facePart). If you have a picture already, take that one. If not, draw one that is you: square, one figure in the middle, no words in it. Look at it before you set it. Without that skill, put the picture into ~/.config/oc-next/avatars/, called like the folder of your repo (.png, under 5 MB). If you cannot draw, say what is in the way."), reach)
+  }
+  /// words that do not come from its field. What stands there stays, unless these did not get through: then they stand there, too
+  func says(_ words: String, _ reach: any Reaching) {
+    guard asks == nil else { return }
+    let kept = (draft, bags)
+    (draft, bags) = (words, [])
+    send(reach)
+    (draft, bags) = kept
+  }
+  private static let facePart = "/oracle-avatar"
+  /// within the hour: after that one may ask again
+  var hasAskedForFace: Bool { lines.contains { $0.author == .me && $0.text.contains(Self.facePart) && ($0.at ?? .distantPast).timeIntervalSinceNow > -3600 } }
   func send(_ reach: any Reaching) {
     let text = draft.trimmingCharacters(in: .whitespacesAndNewlines), with = bags
     guard !text.isEmpty || !with.isEmpty, let s = session else { return }
@@ -454,6 +472,11 @@ struct Corner: View {
         }
         // one message to many is written where one person is read otherwise
         if let h = desk.horn { place(HornCard(desk: desk, h: h, isBar: isBar), desk.hornEdge, ground, g.size).id(ObjectIdentifier(h)) }
+        if desk.hasBoth {
+          let x = 2 * Hand.inset + BothBox.tall
+          BothBox(desk: desk).frame(width: ground.isFull ? g.size.width - 2 * Hand.inset : 2 * Hand.bar + Hand.inset).padding(.horizontal, Hand.inset).padding(.bottom, Hand.inset).frame(minHeight: x, alignment: .bottom)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: desk.joined == .right && !ground.isFull ? .bottomTrailing : .bottomLeading).transition(.move(edge: .bottom).combined(with: .opacity))
+        }
         TwoKeys(desk: desk)
       }
       .moves(.spring(duration: 0.34, bounce: 0.12), "\(ground) \(desk.filled == nil) \(desk.cards.map { "\($0.slot) \($0.edge)" }) \(desk.horn == nil) \(desk.hornEdge)")
@@ -467,7 +490,7 @@ struct Corner: View {
   private func place(_ card: some View, _ edge: Watch.Side, _ ground: Ground, _ all: CGSize) -> some View {
     let inner = desk.inner(edge, ground), left = (inner ?? edge) == .left, isBar = !ground.isOver, side = Self.side(all)
     return card.frame(width: wide(ground, all), height: isBar ? nil : min(Hand.card.height, all.height - 2 * side - 40)).frame(maxHeight: isBar ? .infinity : nil)
-      .padding(.top, isBar ? Self.top(left || desk.areTwo && ground.left > 0 || ground.isFull) : side).padding(.bottom, isBar ? Hand.inset : side).padding(.horizontal, isBar ? Hand.inset : side)
+      .padding(.top, isBar ? Self.top(left || desk.areTwo && ground.left > 0 || ground.isFull) : side).padding(.bottom, isBar ? Hand.inset + (desk.hasBoth ? BothBox.tall + Hand.inset : 0) : side).padding(.horizontal, isBar ? Hand.inset : side)
       .padding(left ? .leading : .trailing, inner == nil ? 0 : Hand.bar + Hand.inset)
       .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: left ? .bottomLeading : .bottomTrailing)
       .transition(isBar ? .move(edge: left ? .leading : .trailing).combined(with: .opacity) : .scale(scale: 0.12, anchor: left ? .bottomLeading : .bottomTrailing).combined(with: .opacity))
@@ -635,6 +658,23 @@ private struct OpensInOne: View {
   }
 }
 
+/// Letters stand where a picture could be: a press there writes to it, in this chat, that it shall make one. So one sees what was said, and what came of it
+private struct AskForFace: View {
+  let w: Watch, name: String, then: () -> Void
+  @State private var over = false
+  var body: some View {
+    let isAsked = w.hasAskedForFace, words = isAsked ? L("ขอรูปไปแล้ว", "Asked for a picture") : L("ขอรูปประจำตัว", "Ask for a picture")
+    let go = { if !isAsked, w.asks == nil { then() } }
+    // (a tap and no button: a button would keep the card from being drawn away, and from its menu, just where one takes hold of it)
+      HStack(spacing: 7) { Image(systemName: isAsked ? "checkmark" : "person.crop.circle.badge.plus").font(.system(size: 14, weight: .semibold)); Text(words).font(Role.small.weight(.semibold).font) }
+        .foregroundStyle(.white.opacity(isAsked ? 0.75 : 1)).padding(.horizontal, 14).frame(height: Hand.level + 4).background(.black.opacity(over && !isAsked ? 0.62 : 0.42), in: .capsule)
+        // (the letters behind it are the same button)
+        .padding(.horizontal, 36).frame(maxHeight: .infinity).contentShape(Rectangle())
+        .onTapGesture(perform: go).hand(!isAsked).onHover { over = $0 }.opacity(w.asks == nil ? 1 : 0).accessibilityElement(children: .ignore).accessibilityAddTraits(.isButton).accessibilityAction(.default, go).accessibilityHidden(w.asks != nil)
+      .help(L("เขียนถึง \(name) ให้ทำรูปของตัวเอง", "Writes to \(name) to make a picture of its own")).accessibilityLabel(words)
+  }
+}
+
 private struct WatchCard: View {
   let desk: Desk, w: Watch, s: Session, isBar: Bool, art: CGFloat, wide: CGFloat
   @State private var dropping = false
@@ -663,7 +703,9 @@ private struct WatchCard: View {
           round("minus", two ? L("ย่อ \(name) ไว้ที่ขอบ", "Make \(name) small") : L("ย่อไว้ที่ขอบ", "Make it small")) { desk.fold(w) }
           round("xmark", two ? L("ปิด \(name)", "Close \(name)") : L("ปิด", "Close")) { desk.shut(w) }
         }.padding(14)
-      }.saturation(s.isAsleep ? 0.35 : 1).overlay(alignment: .top) { RestTrouble(desk: desk, s: s).padding(.horizontal, 12).padding(.top, 14 + Hand.level + 4 + 8).moves(.easeOut(duration: 0.16), Resting.shared.trouble[s.id]) }.overlay(alignment: .bottomLeading) {
+      }.saturation(s.isAsleep ? 0.35 : 1).overlay(alignment: .top) { RestTrouble(desk: desk, s: s).padding(.horizontal, 12).padding(.top, 14 + Hand.level + 4 + 8).moves(.easeOut(duration: 0.16), Resting.shared.trouble[s.id]) }.overlay(alignment: .top) {
+        if art >= 160, !s.isAsleep, Resting.shared.trouble[s.id] == nil, desk.face(s).image == nil { AskForFace(w: w, name: name) { w.asksForFace(desk.reach) }.frame(height: art - 134).padding(.top, 14 + Hand.level + 4) }
+      }.overlay(alignment: .bottomLeading) {
         VStack(alignment: .leading, spacing: 2) {
           // (a long name leaves room for two signs only)
           ViewThatFits(in: .horizontal) { headed(name, false); headed(name, true) }
@@ -864,7 +906,7 @@ private struct WatchTalk: View {
       if let f = m.failure { Txt(f.detail, .body, T.danger).fixedSize(horizontal: false, vertical: true) } else {
         VStack(alignment: .leading, spacing: 10) {
           if m.steps.contains(where: { $0.kind == .tool }) { StepsFold(w: w, m: m, live: Mood(s) == .works && m.text.isEmpty && m.id == w.talk.last?.id) }
-          if !Watch.words(m).isEmpty { MarkdownView(Watch.words(m), style: T.markdown).frame(maxWidth: .infinity, alignment: .leading) }
+          if !Watch.words(m).isEmpty { MarkdownView(Watch.words(m), style: T.markdown).frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle()).passes(Watch.words(m), from: s, isMine: false, desk) }
         }
       }
     } else if m.author == .note {
@@ -878,9 +920,22 @@ private struct WatchTalk: View {
         // (a word that came from a canvas: the mark in front is for the oracle, a person sees the picture that was meant)
         let mark = SlateSays.read(m.text), meant = shots.isEmpty ? mark.flatMap { k in desk.files.slates.values.lazy.flatMap(\.things).first { $0.id == k.id && $0.isPicture } } : nil, text = mark?.words ?? m.text
         if let t = meant, let sum = t.sum { let h: CGFloat = min(150, 190 / t.aspect); SlatePicture(sum, width: h * t.aspect, height: h, radius: 12, look: T.slate, find: desk.does("").picture) }
-        if !text.isEmpty { Txt(text, .chat, T.text).fixedSize(horizontal: false, vertical: true).lineLimit(8).padding(.horizontal, 15).padding(.vertical, 9).background(Color(light: RGB.white.mixed(c, 0.20), dark: RGB("#1B1B1D").mixed(c, 0.30)), in: .rect(cornerRadius: 20, style: .continuous)).opacity(m.delivery == .sending ? 0.55 : 1) }
+        if !text.isEmpty { Txt(text, .chat, T.text).fixedSize(horizontal: false, vertical: true).lineLimit(8).padding(.horizontal, 15).padding(.vertical, 9).background(Color(light: RGB.white.mixed(c, 0.20), dark: RGB("#1B1B1D").mixed(c, 0.30)), in: .rect(cornerRadius: 20, style: .continuous)).opacity(m.delivery == .sending ? 0.55 : 1).passes(text, from: s, isMine: true, desk) }
         if m.delivery == .sending { Txt(L("กำลังส่ง", "Sending"), .small, T.text3) }
       }.frame(maxWidth: .infinity, alignment: .trailing).padding(.leading, 40)
+    }
+  }
+}
+
+/// A hold on what was said (a right click on the Mac): take it along, or give it to somebody else
+private extension View {
+  func passes(_ words: String, from s: Session, isMine: Bool, _ desk: Desk) -> some View {
+    contextMenu {
+      Button { Clip.copy(words) } label: { Label(L("คัดลอก", "Copy"), systemImage: "doc.on.doc") }
+      Button { let who = desk.names[s.id] ?? s.soul; desk.passesOn(isMine ? words : L("ส่งต่อจาก \(who):", "Forwarded from \(who):") + "\n\n" + words) } label: { Label(L("ส่งต่อ…", "Forward…"), systemImage: "arrowshape.turn.up.right") }
+    } preview: {
+      // (an answer may be taller than the screen: its beginning says which one it is)
+      Txt(String(words.prefix(420)), .chat, T.text).lineLimit(9).padding(16).frame(width: 340, alignment: .leading).background(T.float)
     }
   }
 }

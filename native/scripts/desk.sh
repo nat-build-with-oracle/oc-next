@@ -9,6 +9,8 @@ exe="${EXE:-.build-one/debug/OracleDesk}"; out="$(mktemp -d)"; n=0
 # (two at a time: each is a whole app, and somebody works on this Mac. MOST=60 is much quicker where nobody does)
 go() { while [ "$(pgrep -P $$ -f -- "--do settled" | wc -l)" -ge "${MOST:-2}" ]; do sleep 0.2; done; "$exe" --lang en --size "${size:-760x900}" --limit "${limit:-60}" --do "settled;$2" > "$out/$1" 2>&1 & }
 go all "desk;tree=$out/first.tree;press=library;wait=.3;tree=$out/team.tree;level=sessions;wait=.3;tree=$out/all.tree"
+size=834x1150 go both "watch=Solis/2;wait=.5;beside=Petkeeper;wait=.8;tree=$out/both.tree;both=Good night;wait=1;sent"
+size=834x1150 go face "watch=Solis/2;wait=.8;press=Ask for a picture;wait=1.5;sent;tree=$out/face.tree;pass=Good night;wait=.3;takes1=1;sent"
 go fold "level=computers;wait=.3;desk;press=garden, 2 teams;wait=.3;tree=$out/fold.tree;level=sessions;wait=.3;tree=$out/fold2.tree"
 # one team on two computers: its people here, everywhere, over there; and a team that is on one computer only
 go team "level=computers;unfold=studio/home;wait=.5;tree=$out/team1.tree;press=home on all;wait=.5;tree=$out/team2.tree;press=home on garden;wait=.5;tree=$out/team3.tree"
@@ -269,6 +271,8 @@ part gohome home
 check "Home leads to the first page" goes '^LIT .* first$' && check "  with those at work unfolded, though they were folded" goes.tree 'Button "Petkeeper, studio, working' && check "  (they were)" goes0.tree 'Button "At work, 7' 'Button "Petkeeper, studio, working' && check "  and brings the page back from under a full screen" gohome.home '^TWO right Solis.* PAGE 0..752'
 for p in back short held out; do part across $p; done; part swaps swap
 check "a card taken across the window stands at the other side" across '^TWO left Solis@attic.* last chat PAGE 348..1100' && check "  and comes back the same way" across.back '^TWO right Solis@attic.* PAGE 0..752 foot' && check "  a short way and it stays" across.short '^TWO right Solis@attic' && check "  past the middle it is over there already" across.held '^TWO left Solis@attic'
+check "one field under two, and what is written there goes to each" both 'SENT .*→ Petkeeper \+ Solis\] Good night' && check "  it says who hears it" both.tree 'To both: Petkeeper and Solis'
+check "who has only letters can be asked for a picture" face 'SENT .*/oracle-avatar' && check "  once" face.tree 'Asked for a picture' && check "words that are passed on stand in the field there, not sent" face '^PASSED to Homekeeper: Good night' 'SENT .*Good night'
 check "out over its own edge it is put away, as ever" across.out '^FACES Solis left away 0.50$' && check "of two each goes to the side of the other" swaps.swap '^TWO left Solis@.* right Tide@.*'
 check "the megaphone takes the place of the last one" horned '^TWO left MEGAPHONE attic[*] . right Solis@attic chat PAGE 348..752' && check "and gives it to whoever comes next" horned.read '^TWO left River@.* last chat . right Solis@attic chat'
 check "both are there again after a start" kept2 '^TWO left Tide@.* chat . right Solis@attic.* PAGE 348..752 foot' && check "and one that was closed is not" kept3 '^TWO  PAGE ' 'Tide'

@@ -333,3 +333,9 @@ of them moves, the screen is put together anew in every frame, however still the
   asks half as often itself. The radio stays awake for seconds after every bit that comes.
 
 `scripts/ios.sh idle desk DEVICE …` tells what the app takes while nobody does anything, and what the system draws for it. With nine at work that was 10 to 12 % of a core, and is 3 to 5.
+
+**No picture yet.** Where an oracle is only letters, the head of its card has *Ask for a picture*: a press writes to it, in the same chat, that it shall make its own (`/oracle-avatar`). What stood in the field stays there, and for an hour the button only says that it was asked.
+
+**A hold on what was said** (a right click on the Mac) has *Copy* and *Forward…*. Forward opens the finder; the words go into the field of whoever is chosen, with the name of who said them, and nothing is sent before one sends it.
+
+**One field for both.** Two who stand side by side have a field under them that goes to each (`Both.swift`). The words say so, as ⌘J of herdr does; whoever waits for an answer is left out, and a command wants a second press. Their own fields stay.

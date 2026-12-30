@@ -330,6 +330,7 @@ enum Level: String, CaseIterable {
   private var passed = 0
   /// somebody is looked for by name (Finder.swift)
   var seek: Seek?
+  let both = Both()
   /// Whoever worked within a day and rests now. In front those the person wrote to from one of the apps in that time, the last one first: what runs by itself does not push
   /// them away. Behind them the others, the last to stop first. Not those who are at work: they stand before all of these
   func recent(besides busy: [Busy]) -> [Busy] {
