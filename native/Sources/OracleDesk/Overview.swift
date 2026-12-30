@@ -19,20 +19,20 @@ struct Overview<Top: View>: View {
   @ViewBuilder let top: () -> Top
   @State private var over = false
   var body: some View {
-    let all = desk.rows(under: over), pins = desk.pinsAside ? [] : desk.pins, isList = desk.page.isList
+    let all = desk.rows(under: over), pins = desk.pinsAside ? [] : desk.pins, oftens = desk.pinsAside ? [] : desk.oftens, isList = desk.page.isList
     GeometryReader { g in
       // whoever is looked at stands beside the page, not on it
       let ground = desk.ground(g.size.width), width = g.size.width - ground.taken, narrow = width < 600, slim = width < 480 || g.size.height < 420
       VStack(spacing: 0) {
         top()
-        if !pins.isEmpty, !(slim && Hand.hasTouch && desk.list == .canvas) { PinBar(desk: desk, pins: pins) }
+        if !pins.isEmpty || !oftens.isEmpty, !(slim && Hand.hasTouch && desk.list == .canvas) { PinBar(desk: desk, pins: pins, oftens: oftens) }
         ScrollViewReader { to in
           ScrollView {
             VStack(alignment: .leading, spacing: 0) {
               Color.clear.frame(height: 0).id("top")
               // (both as wide as on every other page, also over a canvas or a board that takes the whole window: nothing of them moves when one goes there)
               VStack(alignment: .leading, spacing: 0) {
-                Summary(desk: desk, machines: all, width: width).padding(.top, pins.isEmpty ? 0 : 12)
+                Summary(desk: desk, machines: all, width: width).padding(.top, pins.isEmpty && oftens.isEmpty ? 0 : 12)
                 if desk.list != nil, desk.list != .canvas { Working(desk: desk, width: min(1100, width)) }
               }.frame(maxWidth: 1100).frame(maxWidth: .infinity)
               // (what the person has put there, on the first page alone. All of them live in Apps)
@@ -103,7 +103,7 @@ private struct Summary: View {
         }
         Spacer(minLength: 8)
         // (it stands with the pins; where there are none, here)
-        if desk.pinsAside || desk.pins.isEmpty { HomeButton(desk: desk, size: narrow ? 36 : 44).padding(.trailing, narrow ? -2 : 2).padding(.bottom, narrow ? 2 : 8) }
+        if desk.pinsAside || desk.pins.isEmpty && desk.oftens.isEmpty { HomeButton(desk: desk, size: narrow ? 36 : 44).padding(.trailing, narrow ? -2 : 2).padding(.bottom, narrow ? 2 : 8) }
         if let app {
           // (without a number of its own its icon and name stand at the left already)
           if !narrow, desk.shelf.view(app, .page).map({ $0.parts?.head != nil }) ?? (desk.pack(app) != nil) { AppSign(desk: desk, id: app).padding(.bottom, 8) }

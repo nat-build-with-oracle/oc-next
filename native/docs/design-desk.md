@@ -101,6 +101,8 @@ The other places are read only while all of them are looked at: one at work ever
 
 **Home.** The icon of the app stands first in the line of the pins, or beside the search where nobody is pinned, on every page (`Home.swift`, ⇧⌘H). It leads to the first page, to its top; a card that fills the window makes room. Whoever comes to the first page finds those at work unfolded. Behind them, after a thin line, stand up to three who stopped last, with how long ago.
 
+**Whoever you talk to a lot** stands behind the pins by itself, only outlined (`Talks.swift`): written to three times within a day from one of the apps, at most three of them, and gone after a day of silence. *Take out of the bar* is in the menu. Where many are let sleep they have no tick, and whoever has been quiet for more than a day says for how long.
+
 **A card goes to the other side** when it is swiped across the window (on a Mac: taken by its head), past the middle or with a push; the place lights up there. Out over its own edge it is put away, as before.
 
 **The satellites of an oracle.** Hold somebody, with a finger or the left button (a third of a second), and round their face, where it is, come out what one can do with them and every place they are in, in the

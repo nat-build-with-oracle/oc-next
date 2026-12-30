@@ -2,21 +2,22 @@ import OracleCore
 import OracleKit
 import SwiftUI
 
-/// The pinned ones. They stand over the page and not in it, so they stay where they are while it scrolls
+/// The pinned ones, and behind them whoever one talks to a lot (Talks.swift), only outlined: they come and go by themselves. They stand over the page and not in it, so they stay where they are while it scrolls
 struct PinBar: View {
-  let desk: Desk, pins: [Placed]
+  let desk: Desk, pins: [Placed], oftens: [Placed]
   @Environment(\.isNarrow) private var narrow
   var body: some View {
     HStack(spacing: 10) {
       HomeButton(desk: desk, size: Hand.pin).padding(.trailing, 4)
-      PinSwitch(desk: desk).padding(.horizontal, -12)
-      ScrollView(.horizontal) { HStack(spacing: 8) { ForEach(pins) { PinChip(desk: desk, p: $0) } }.thinScrollers() }.scrollIndicators(.hidden).scrollBounceBehavior(.basedOnSize, axes: .horizontal)
+      if !pins.isEmpty { PinSwitch(desk: desk).padding(.horizontal, -12) }
+      ScrollView(.horizontal) { HStack(spacing: 8) { ForEach(pins) { PinChip(desk: desk, p: $0) }; ForEach(oftens) { PinChip(desk: desk, p: $0, isOften: true).transition(.opacity) } }.moves(.easeOut(duration: 0.25), oftens.map(\.id)).thinScrollers() }.scrollIndicators(.hidden).scrollBounceBehavior(.basedOnSize, axes: .horizontal)
     }.padding(.leading, narrow ? 24 : 40).padding(.trailing, narrow ? 12 : 24).padding(.bottom, 12).overlay(alignment: .bottom) { Rectangle().fill(T.line).frame(height: 1) }
   }
 }
 
 private struct PinChip: View {
   let desk: Desk, p: Placed
+  var isOften = false
   @State private var over = false
   var body: some View {
     let s = p.session, mood = Mood(s), name = desk.names[s.id] ?? s.soul
@@ -26,8 +27,8 @@ private struct PinChip: View {
           .overlay(alignment: .bottomTrailing) { if mood != .works { Circle().fill(mood.ink).frame(width: 8, height: 8).padding(2).background(T.card, in: .circle).offset(x: 3, y: 3) } }
         Txt(name, .small.weight(.medium), T.text).lineLimit(1)
         Txt(p.machine.id, .small, T.text2).lineLimit(1)
-      }.padding(.leading, 7).padding(.trailing, 13).frame(height: Hand.pin).background(T.card, in: .capsule).overlay(Capsule().fill(T.ink(over ? 0.06 : 0))).contentShape(Capsule())
-    }.holdable().hand().onHover { over = $0 }.holds(desk, s).accessibilityLabel("\(name), \(p.machine.id), \(mood.words)")
+      }.padding(.leading, 7).padding(.trailing, 13).frame(height: Hand.pin).background(isOften ? .clear : T.card, in: .capsule).overlay(Capsule().fill(T.ink(over ? 0.06 : 0)).strokeBorder(T.ink(isOften ? 0.2 : 0), lineWidth: 1)).contentShape(Capsule())
+    }.holdable().hand().onHover { over = $0 }.holds(desk, s).help(isOften ? L("ขึ้นเองเพราะคุยกันบ่อย เงียบไปหนึ่งวันก็หายไปเอง", "Here because you talk a lot. It goes after a day of silence") : name).accessibilityLabel("\(name), \(p.machine.id), \(mood.words)" + (isOften ? L(", คุยกันบ่อย", ", you talk a lot") : ""))
   }
 }
 
