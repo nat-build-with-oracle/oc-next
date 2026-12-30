@@ -78,19 +78,25 @@ private struct PinChip: View {
 }
 
 /// Who works at this moment or waits for the person, large. Who waits stands first, and then the newest: it comes in at the left and pushes the others on. Six at most, however wide the window is; the others are behind "+3",
-/// where one finds everybody by name. Nobody at work: nothing stands here
+/// where one finds everybody by name. Behind a thin line stand up to three who stopped last: where there is room for six, two of them always have a place. Nobody within a day: nothing stands here
 struct Working: View {
   let desk: Desk, width: CGFloat
   @State private var over = false
+  /// those who stopped last, as they stood when the pointer came: nobody changes places under it
+  @State private var stood: [Busy]?
   @Environment(\.isNarrow) private var narrow
   var body: some View {
-    let still = over || desk.menu.isOpen, all = desk.reminded(desk.line(still: still), still: still)
-    if !all.isEmpty { line(all) }
+    let still = over || desk.menu.isOpen, all = desk.reminded(desk.line(still: still), still: still), ids = Set(all.map(\.id)), late = (still ? stood : nil).map { $0.filter { !ids.contains($0.id) } } ?? desk.late(besides: all)
+    if !all.isEmpty || !late.isEmpty { line(all, late).onChange(of: over) { stood = over ? late : nil } }
   }
-  private func line(_ all: [Busy]) -> some View {
+  private func line(_ all: [Busy], _ late: [Busy]) -> some View {
     let moods = desk.busy.flatMap(\.all).map { Mood($0.session) }, needs = moods.count { $0 == .needs }, works = moods.count - needs, open = desk.showsWork, due = desk.due.count
-    let side: CGFloat = narrow ? 24 : 40, one: CGFloat = narrow ? 104 : Hand.orbit, gap: CGFloat = narrow ? 6 : 10, room = min(6, max(2, Int((width - 2 * side + gap) / (one + gap))))
-    let shown = all.count > room ? Array(all.prefix(room - 1)) : all, more = all.count - shown.count
+    let side: CGFloat = narrow ? 24 : 40, gap: CGFloat = narrow ? 6 : 10, inside = width - 2 * side, full: CGFloat = narrow ? 104 : Hand.orbit
+    // (a little closer where that lets one more stand there)
+    let room = min(9, max(2, Int((inside + gap) / (full * (narrow ? 1 : 0.92) + gap)))), one = min(full, (inside - gap * CGFloat(room - 1)) / CGFloat(room))
+    // (a face and its name need all of their width: the thin line stands in the gap)
+    let kept = all.count < min(room, 6) ? 0 : room > 5 ? min(2, late.count) : room > 4 ? min(1, late.count) : 0, own = min(6, room - kept), shown = all.count > own ? Array(all.prefix(own - 1)) : all, more = all.count - shown.count
+    let after = Array(late.prefix(max(0, room - shown.count - (more > 0 ? 1 : 0))))
     return VStack(alignment: .leading, spacing: 14) {
       Button { withAnimation(Motion.isLess ? nil : .easeOut(duration: 0.2)) { desk.showsWork.toggle() } } label: {
         HStack(spacing: 8) {
@@ -101,7 +107,7 @@ struct Working: View {
           if due > 0 { HStack(spacing: 4) { Image(systemName: "bell.fill").font(.system(size: 10.5)).foregroundStyle(T.accentText); Txt(L("เตือน \(due)", due == 1 ? "1 reminder" : "\(due) reminders"), .small.weight(.semibold), T.accentText).fixedSize() }.padding(.leading, 6) }
           Spacer(minLength: 8)
           // (the words stand whole, and as many faces as there is room for)
-          if !open { let who = all.map(\.first); ViewThatFits(in: .horizontal) { ForEach([Faces.most, 4, 2, 1], id: \.self) { Faces(desk: desk, sessions: who, ground: T.page, most: $0) }; Color.clear.frame(width: 0, height: 1) }.layoutPriority(1) }
+          if !open { let who = (all.isEmpty ? late : all).map(\.first); ViewThatFits(in: .horizontal) { ForEach([Faces.most, 4, 2, 1], id: \.self) { Faces(desk: desk, sessions: who, ground: T.page, most: $0) }; Color.clear.frame(width: 0, height: 1) }.layoutPriority(1) }
           Chevron(open: open).padding(.leading, 4)
           // (as high as with the small faces in it)
         }.frame(height: Hand.tiny + 3).contentShape(Rectangle())
@@ -110,8 +116,12 @@ struct Working: View {
         HStack(alignment: .top, spacing: gap) {
           ForEach(shown) { Orbit(desk: desk, b: $0, one: one).transition(.asymmetric(insertion: .move(edge: .leading).combined(with: .opacity), removal: .opacity)) }
           if more > 0 { More(desk: desk, n: more).frame(width: one).transition(.opacity) }
+          ForEach(after) { b in
+            Orbit(desk: desk, b: b, one: one, stopped: desk.said(b.first)).transition(.opacity)
+              .overlay(alignment: .topLeading) { if b.id == after.first?.id, !shown.isEmpty { Rectangle().fill(T.ink(0.16)).frame(width: 1, height: Hand.face).offset(x: -gap / 2 - 0.5, y: 6) } }
+          }
           // (moons stand higher than their face)
-        }.modifier(Pushed(by: shown.map(\.id) + ["\(more > 0)"])).padding(.horizontal, side).padding(.vertical, 24).frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle()).onHover { over = $0 }
+        }.modifier(Pushed(by: shown.map(\.id) + ["\(more > 0)"] + after.map(\.id))).padding(.horizontal, side).padding(.vertical, 24).frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle()).onHover { over = $0 }
       }
     // (folded it is one line, and its words stand as high as unfolded: so nothing jumps from page to page)
     }.padding(.top, 18).padding(.bottom, open ? 22 : 18).overlay(alignment: .top) { Rectangle().fill(T.line).frame(height: 1).padding(.horizontal, narrow ? 8 : 24) }
@@ -150,12 +160,14 @@ extension Hand {
 /// name, a line for each: a click reads there. Everybody is as wide as everybody else
 private struct Orbit: View {
   let desk: Desk, b: Busy, one: CGFloat
+  /// it rests: when it stopped, ms
+  var stopped: Double? = nil
   /// so many lines have room under a name
   private static let most = 3
   var body: some View {
     let spots = desk.spots(of: b.first), at = Set(b.all.map(\.id)), named = b.all.count > 1 ? spots.filter { at.contains($0.id) } : [], rest = named.count - Self.most
     VStack(spacing: 0) {
-      OrbitFace(desk: desk, b: b, spots: spots).fliesFrom(b.id, desk)
+      OrbitFace(desk: desk, b: b, spots: spots, stopped: stopped).fliesFrom(b.id, desk)
       if !named.isEmpty {
         VStack(alignment: .leading, spacing: 0) {
           ForEach(named.prefix(rest == 1 ? Self.most + 1 : Self.most)) { p in
@@ -187,7 +199,7 @@ private struct NamedMoon: View {
 
 /// the face of one at work, its name and where it is
 private struct OrbitFace: View {
-  let desk: Desk, b: Busy, spots: [Spot]
+  let desk: Desk, b: Busy, spots: [Spot], stopped: Double?
   @State private var over = false
   var body: some View {
     let s = b.first, mood = Mood(s), name = desk.names[s.id] ?? s.soul, many = b.all.count, size = Hand.face, bell = desk.bell(of: b), isDue = bell?.remind.isDue == true
@@ -203,12 +215,18 @@ private struct OrbitFace: View {
         Txt(name, .row.weight(.semibold), T.text).lineLimit(1).truncationMode(.middle).padding(.top, 8)
         // (several places tell all of that themselves, under it)
         if many == 1 {
-          Txt(isDue && [.done, .free].contains(mood) ? L("เสร็จแล้ว", "has finished") : mood != .works || about.isEmpty ? mood.words : about, .small, mood == .needs ? T.needsText : mood == .works ? T.worksText : isDue ? T.done : T.text2).lineLimit(1)
+          if let stopped, !isDue { Txt(Self.ago(stopped), .small, T.text2).lineLimit(1).fixedSize() } else {
+          Txt(isDue && [.done, .free].contains(mood) ? L("เสร็จแล้ว", "has finished") : mood != .works || about.isEmpty ? mood.words : about, .small, mood == .needs ? T.needsText : mood == .works ? T.worksText : isDue ? T.done : T.text2).lineLimit(1) }
           if isDue { Txt(L("ที่ขอให้เตือน", "you asked for it"), .small, T.accentText).lineLimit(1).padding(.top, 1) } else { HStack(spacing: 4) { Image(systemName: b.all[0].machine.symbol).font(.system(size: 10.5)).foregroundStyle(T.text3); Txt(b.hosts, .small, T.text2).lineLimit(1) }.padding(.top, 1) }
         }
       }.frame(maxWidth: .infinity).contentShape(Rectangle())
     }.holdable().hand().onHover { over = $0 }.holds(desk, s, from: .face).help("\(s.place) · \(s.pane)\n\(s.title)").accessibilityLabel([name, b.hosts, mood.words, about, isDue ? L("ที่ขอให้เตือน", "you asked for it") : bell == nil ? "" : L("ตั้งเตือนไว้", "a reminder is set")].filter { !$0.isEmpty }.joined(separator: ", "))
   }
+}
+
+extension OrbitFace {
+  /// "just now", "5 min ago"
+  fileprivate static func ago(_ ms: Double) -> String { let s = Resting.since(ms); return Date.now.timeIntervalSince1970 * 1000 - ms < 60_000 ? s : L(s + "ก่อน", s + " ago") }
 }
 
 /// the person wants to be reminded of this one. Grey: it is set. Blue: now

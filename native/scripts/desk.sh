@@ -194,7 +194,7 @@ check "another computer keeps the oracle that was chosen" same.tree 'demo-co/sol
 check "Cmd-N opens the page, Esc leaves it" keys '^DESK 38 sessions on 4 computers, needs 1 works 7 done 16 free 14$'
 check "who works is told on top, and first whoever waits" work.tree 'Button "Homekeeper, garden, waiting for you'
 check "and can be put away" work2.tree 'Button "At work' 'Button "Harbor, studio'
-grep -c 'Button "Mosaic' "$out/work.tree" | sed 's/^/times /' > "$out/once"; check "an oracle stands there once, however many of its places work" once '^times 1$' && check "and nobody who rests" work.tree 'Button "Petkeeper, studio, working' 'Button "(River|Pigment|Tide), '
+grep -c 'Button "Mosaic' "$out/work.tree" | sed 's/^/times /' > "$out/once"; check "an oracle stands there once, however many of its places work" once '^times 1$' && check "and behind them who stopped last" work.tree 'Button "Petkeeper, studio, working' && check "  the last one first" work.tree 'Button "River, attic, free'
 check "whoever begins to work comes in at the front, behind those who wait" line '^LINE Homekeeper [a-z]+, Tide works, ' && awk '/^NOTE river/{on=1} on' "$out/line" > "$out/line2"; check "and pushes the others on" line2 '^LINE Homekeeper [a-z]+, River works, Tide '
 awk '/^NOTE ended/{on=1} on' "$out/line" | head -2 > "$out/line3"; check "who has stopped stands there a moment longer" line3 '^LINE Homekeeper [a-z]+, River (done|free), Tide (done|free), '
 awk '/^NOTE again/{on=1} on' "$out/line" | head -2 > "$out/line4"; check "who goes on soon has the place it had" line4 '^LINE Homekeeper [a-z]+, River (done|free), Tide works, '

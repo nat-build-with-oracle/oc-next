@@ -338,6 +338,12 @@ enum Level: String, CaseIterable {
     let rest = once(all.sorted { $0.1 == $1.1 ? $0.0.id < $1.0.id : $0.1 > $1.1 }.map(\.0)).filter { !at.contains($0.id) }.map { ($0, written($0)) }
     return rest.filter { $1 > since }.sorted { $0.1 == $1.1 ? $0.0.id < $1.0.id : $0.1 > $1.1 }.map(\.0) + rest.filter { $1 <= since }.map(\.0)
   }
+  /// Whoever stopped last, within a day, the last one first, each at the place where that was: they stand behind those at work (Front.swift)
+  func late(besides line: [Busy]) -> [Busy] {
+    let at = Set(line.map(\.id)), since = (Date.now.timeIntervalSince1970 - 86400) * 1000
+    let all = machines.flatMap { m in m.sessions.filter { [.done, .free].contains(Mood($0)) }.map { (Placed(session: $0, machine: m), said($0)) } }.filter { $1 > since }
+    return once(all.sorted { $0.1 == $1.1 ? $0.0.id < $1.0.id : $0.1 > $1.1 }.map(\.0)).filter { !at.contains($0.id) }.prefix(3).map { Busy(id: $0.id, all: [$0.all[0]]) }
+  }
   /// when the person wrote to it last from an app, at whichever of its places, ms; 0: never
   private func written(_ b: Busy) -> Double { spots(of: b.first).compactMap { files.written[$0.session.spot] }.max() ?? 0 }
   /// When it said something last, ms: as Oracle One knows it, or the moment this app saw it stop
