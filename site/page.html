@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="{{lang}}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{title}}</title>
+<meta name="description" content="{{about}}">
+<meta name="theme-color" content="#FFC31F">
+<link rel="canonical" href="{{home}}{{path}}">
+<link rel="alternate" hreflang="en" href="{{home}}"><link rel="alternate" hreflang="th" href="{{home}}th/">
+<meta property="og:type" content="website"><meta property="og:title" content="{{title}}"><meta property="og:description" content="{{about}}"><meta property="og:url" content="{{home}}{{path}}"><meta property="og:image" content="{{home}}a/og-{{lang}}.jpg"><meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="{{root}}a/icon.png"><link rel="stylesheet" href="{{root}}a/fonts.css"><link rel="stylesheet" href="{{root}}a/site.css">
+<link rel="preload" as="image" href="{{root}}a/side.webp"><link rel="preload" as="image" href="{{root}}a/wave.webp"><link rel="preload" as="image" href="{{root}}a/sit.webp">
+<script src="{{root}}a/site.js" defer></script>
+</head>
+<body>
+<header>
+  <a class="brand" href="./"><img src="{{root}}a/desk.webp" width="44" height="44" alt=""><b>Oracle Desk</b></a>
+  <nav><a href="#setup">{{nav_setup}}</a><a href="https://github.com/nat-build-with-oracle/oc-next">GitHub</a><a class="lang" href="{{other}}" hreflang="{{other_lang}}">{{other_name}}</a></nav>
+</header>
+
+<main>
+<section class="hero">
+  <h1>{{h1}}</h1>
+  <p class="lead">{{lead}}</p>
+  <p class="acts"><a class="btn" href="https://github.com/nat-build-with-oracle/oc-next/releases">{{download}}</a><a class="btn quiet" href="#install">{{let_ai}}</a></p>
+  <div class="stage" data-words='{{stage_words}}'>
+    <div class="crew" role="group" aria-label="{{crew}}"></div>
+    <p class="count" aria-live="polite"><span><i class="w"></i><b data-n="works">4</b> {{works}}</span><span><i class="f"></i><b data-n="rests">1</b> {{rests}}</span><span class="needs"><i class="q"></i><b data-n="needs">1</b> {{needs}}</span></p>
+  </div>
+</section>
+
+<section class="night">
+  {{film1}}
+  <div class="show first">
+    <div class="says"><h2>{{f1}}</h2><p>{{f1p}}</p></div>
+    <img class="pad" src="{{root}}a/home-{{lang}}.webp" width="1000" height="1451" alt="{{f1a}}">
+  </div>
+  <div class="show flip">
+    <div class="says"><h2>{{f2}}</h2><p>{{f2p}}</p></div>
+    <img class="pad" loading="lazy" src="{{root}}a/hold-{{lang}}.webp" width="1000" height="1451" alt="{{f2a}}">
+  </div>
+  <div class="show">
+    <div class="says"><h2>{{f3}}</h2><p>{{f3p}}</p></div>
+    <img class="pad" loading="lazy" src="{{root}}a/both-{{lang}}.webp" width="1000" height="1451" alt="{{f3a}}">
+  </div>
+  <div class="show flip">
+    <div class="says"><h2>{{f4}}</h2><p>{{f4p}}</p></div>
+    <img class="pad" loading="lazy" src="{{root}}a/canvas-{{lang}}.webp" width="1000" height="1451" alt="{{f4a}}">
+  </div>
+  <p class="made-up">{{made_up}}</p>
+</section>
+
+<section class="pair">
+  <h2>{{two}}</h2>
+  <div><img src="{{root}}a/desk.webp" width="128" height="128" alt=""><h3>Oracle Desk</h3><p>{{desk_p}}</p></div>
+  <div><img src="{{root}}a/one.webp" width="128" height="128" alt=""><h3>Oracle One</h3><p>{{one_p}}</p></div>
+</section>
+
+<section class="setup" id="setup">
+  <h2>{{set}}</h2>
+  <p class="lead">{{set_p}}</p>
+  {{film2}}
+  <ol>{{steps}}</ol>
+  <div class="help"><h3>{{odd}}</h3><dl>{{odd_l}}</dl></div>
+</section>
+
+<section class="install" id="install">
+  <h2>{{ins}}</h2>
+  <p class="lead">{{ins_p}}</p>
+  <div class="paste"><button class="btn" type="button" data-done="{{copied}}">{{copy}}</button><pre>{{prompt}}</pre></div>
+  <div class="facts">
+    <div><h3>{{need}}</h3><ul>{{need_l}}</ul></div>
+    <div><h3>{{know}}</h3><ul>{{know_l}}</ul></div>
+  </div>
+  <p class="acts"><a class="btn quiet" href="https://github.com/nat-build-with-oracle/oc-next/releases">{{download_zip}}</a></p>
+</section>
+</main>
+
+<footer><span class="cat end" aria-hidden="true"></span><p>{{foot}}</p><p><a href="https://github.com/nat-build-with-oracle/oc-next">{{source}}</a></p></footer>
+</body>
+</html>
