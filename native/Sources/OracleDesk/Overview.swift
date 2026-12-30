@@ -57,6 +57,8 @@ struct Overview<Top: View>: View {
           .onChange(of: desk.page) { was, now in if desk.fresh == nil, !was.isList || !now.isList || narrow && Hand.hasTouch { to.scrollTo("top", anchor: .top) }; if now != .apps { AppFind.one.close() } }
           // (the page does not move for a keyboard, and on a phone that one lies over the field)
           .onChange(of: desk.pad.isJotting) { if desk.pad.isJotting, narrow, Hand.hasTouch { withAnimation(Motion.isLess ? nil : .easeOut(duration: 0.25)) { to.scrollTo("jot", anchor: UnitPoint(x: 0.5, y: 0.03)) } } }
+          .onChange(of: desk.isFirst, initial: true) { if desk.isFirst { desk.comesHome() } }
+          .onChange(of: desk.homes) { withAnimation(Motion.isLess ? nil : .easeOut(duration: 0.25)) { to.scrollTo("top", anchor: .top) } }
           .onChange(of: desk.packs.filter(\.isPlaced).map(\.id), initial: true) { desk.settle() }
           // (one that was taken out or switched off meanwhile has no page any more)
           .onChange(of: desk.shelf.all) { desk.settle(); if case .pack(let id) = desk.page, !desk.shelf.all.isEmpty, desk.pack(id)?.page == nil { desk.show(.apps) } }

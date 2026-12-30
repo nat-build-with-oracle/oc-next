@@ -99,6 +99,8 @@ It is read every two seconds while it works, every four while it rests, every ei
 The other places are read only while all of them are looked at: one at work every two seconds, the rest every twelve, each by itself, so that a computer that takes long holds up nobody
 (`Watch.swift`).
 
+**Home.** The icon of the app stands small in the upper left corner of every page (`Home.swift`, ⇧⌘H). It leads to the first page, to its top; a card that fills the window makes room. Whoever comes to the first page finds those at work unfolded.
+
 **A card goes to the other side** when it is swiped across the window (on a Mac: taken by its head), past the middle or with a push; the place lights up there. Out over its own edge it is put away, as before.
 
 **The satellites of an oracle.** Hold somebody, with a finger or the left button (a third of a second), and round their face, where it is, come out what one can do with them and every place they are in, in the

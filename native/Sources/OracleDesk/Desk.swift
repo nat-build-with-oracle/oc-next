@@ -134,6 +134,10 @@ enum Level: String, CaseIterable {
     set { workTurned[isFirst ? "first" : page.id] = newValue }
   }
   var isFirst: Bool { list == chosen }
+  /// whoever comes to the first page finds those at work unfolded, also if they were folded there the last time
+  func comesHome() { if workTurned["first"] != true { workTurned["first"] = true } }
+  /// counts every way home: the page goes to its top
+  var homes = 0
   private var workTurned: [String: Bool] { didSet { if remembers { UserDefaults.standard.set(workTurned, forKey: "workOn") } } }
   /// (an older app had one switch for all pages: whoever put them away there finds them so on the first)
   @ObservationIgnored private let wasPutAway: Bool

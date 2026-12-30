@@ -144,6 +144,7 @@ extension Desk {
       let took = Date.now.timeIntervalSince(from)
       try? await Task.sleep(for: .milliseconds(150))
       print("DOZE \(names[s.id] ?? "?") " + (asksSleep.map { "asks: \(Resting.question($0.why))" } ?? Resting.shared.trouble[s.id].map { "trouble: \($0)" } ?? "sleeps") + " in \(String(format: "%.1f", took)) s")
+    case "home": goesHome()
     case "doubts": if let s = machines.flatMap(\.sessions).first(where: { names[$0.id]?.lowercased() == v.lowercased() }) { letSleep(s) } else { print("STAGE nobody called \(v)") }
     case "rouse":
       let q = v.split(separator: "/", maxSplits: 1).map(String.init)

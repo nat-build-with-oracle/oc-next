@@ -108,6 +108,8 @@ size=1100x900 go each "watch=Solis/3;wait=.8;beside=Homekeeper;wait=.8;press=Scr
 size=1100x900 go drawn "watch=Solis;wait=.6;beside=Tide;wait=.8;tuck=left;wait=1.2;two;faces;note=left;tuck=right;wait=1.2;two;faces"
 # a card taken by its head: out to its own edge, and across the window to the other side, alone and with a second one; a short way is no way
 size=1100x900 go across "watch=Solis;wait=1;pull=840,120,200,125;wait=1;two;note=back;pull=100,120,760,125;wait=1;two;note=short;pull=840,120,700,122;wait=1;two;note=held;grab=840,120,400,125;wait=.3;tree=$out/across.tree;letgo=400,125;wait=1;two;note=out;pull=240,120,80,122;wait=1;two;faces"
+# the way home, in the corner: from the foot of another page, and out of a card that fills the window; those at work are unfolded again
+go goes "press=At work;wait=.4;tree=$out/goes0.tree;level=tasks;wait=.4;press=Home;wait=.6;lit;tree=$out/goes.tree"; size=1100x900 go gohome "watch=Solis;wait=.8;press=Full screen;wait=.8;two;note=home;press=Home;wait=1;two"
 size=1100x900 go swaps "together=;watch=Solis;wait=.8;beside=Tide;wait=1;two;note=swap;pull=100,120,800,125;wait=1;two"
 # the megaphone stands where the last one was
 size=1100x900 go horned "watch=Solis;wait=.6;beside=Tide;wait=.8;two;call=attic;wait=.8;two;note=read;watch=River;wait=.8;two"
@@ -256,6 +258,8 @@ check "each is read in its own way" each '^TWO left Homekeeper@garden ada[*]? la
 check "each has its own words" each '^TWO left Homekeeper@.* “Good morning” . right Solis@studio[*] chat “Only today”' && check "  and its own place in what was said" each '“Good morning” . right Solis@studio[*] chat “Only today” up' && check "the keys for its terminal are meant for the one with the cursor" each.other '^TWO left Homekeeper@garden ada[*] last chat “Good morning” . right Solis@studio chat “Only today” up'
 check "Esc makes the one with the cursor small" each.esc '^TWO left Homekeeper@garden ada[*] last screen .*PAGE 348..1100' && check "  and then the other" each.esc '^FACES Homekeeper left small 1.00 . Solis right small 1.00$'
 check "drawn to its own edge one of them is a face there, and the other stays" drawn '^TWO right Solis@attic.* PAGE 0..752 foot' && check "  in the middle of the edge" drawn '^FACES Tide left away 0.50 OPEN Solis$' && check "the other one goes to the right" drawn.left '^FACES Solis right away 0.50 . Tide left away 0.50$'
+part gohome home
+check "Home leads to the first page" goes '^LIT .* first$' && check "  with those at work unfolded, though they were folded" goes.tree 'Button "Petkeeper, studio, working' && check "  (they were)" goes0.tree 'Button "At work, 7' 'Button "Petkeeper, studio, working' && check "  and brings the page back from under a full screen" gohome.home '^TWO right Solis.* PAGE 0..752'
 for p in back short held out; do part across $p; done; part swaps swap
 check "a card taken across the window stands at the other side" across '^TWO left Solis@attic.* last chat PAGE 348..1100' && check "  and comes back the same way" across.back '^TWO right Solis@attic.* PAGE 0..752 foot' && check "  a short way and it stays" across.short '^TWO right Solis@attic' && check "  past the middle it is over there already" across.held '^TWO left Solis@attic'
 check "out over its own edge it is put away, as ever" across.out '^FACES Solis left away 0.50$' && check "of two each goes to the side of the other" swaps.swap '^TWO left Solis@.* right Tide@.*'
