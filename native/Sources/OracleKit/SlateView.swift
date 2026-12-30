@@ -42,10 +42,10 @@ private extension VerticalAlignment {
 }
 
 public struct SlateView: View {
-  let rows: [SlateRow], width: CGFloat, look: SlateLook, dot: Color, pad: CGFloat, least: CGFloat, low: CGFloat, corner: CGFloat, face: Face, does: SlateDoes
+  let rows: [SlateRow], width: CGFloat, look: SlateLook, dot: Color, pad: CGFloat, least: CGFloat, low: CGFloat, corner: CGFloat, face: Face, hasGround: Bool, does: SlateDoes
   /// width: of all of it, with its edge. least: as high at least. low: free room at its foot. face: whose it is
-  public init(_ rows: [SlateRow], width: CGFloat, look: SlateLook, face: Face, pad: CGFloat = 16, least: CGFloat = 0, low: CGFloat = 26, corner: CGFloat = 26, does: SlateDoes) {
-    (self.rows, self.width, self.look, self.face, self.pad, self.least, self.low, self.corner, self.does) = (rows, width, look, face, pad, least, low, corner, does)
+  public init(_ rows: [SlateRow], width: CGFloat, look: SlateLook, face: Face, pad: CGFloat = 16, least: CGFloat = 0, low: CGFloat = 26, corner: CGFloat = 26, hasGround: Bool = true, does: SlateDoes) {
+    (self.rows, self.width, self.look, self.face, self.pad, self.least, self.low, self.corner, self.hasGround, self.does) = (rows, width, look, face, pad, least, low, corner, hasGround, does)
     dot = SlateDots.ink(face)
   }
   public var body: some View {
@@ -59,9 +59,15 @@ public struct SlateView: View {
       }
     }
     .padding(pad).padding(.bottom, low - pad).frame(width: width, alignment: .topLeading).frame(minHeight: least, alignment: .top)
-    .background { SlateDots(ink: dot) }.background(look.well).clipShape(.rect(cornerRadius: corner, style: .continuous))
+    // (on the endless one the ground is under all of it: SlateBoard.swift)
+    .modifier(Ground(dot: hasGround ? dot : nil, well: look.well, corner: corner))
     .moves(.easeOut(duration: 0.4), rows.map { "\($0.id)\($0.took ?? -1)\($0.mine?.none == nil)\($0.things.count)" })
   }
+}
+
+private struct Ground: ViewModifier {
+  let dot: Color?, well: Color, corner: CGFloat
+  func body(content: Content) -> some View { if let dot { content.background { SlateDots(ink: dot) }.background(well).clipShape(.rect(cornerRadius: corner, style: .continuous)) } else { content } }
 }
 
 /// The dots of the ground, in the colour of its face. One small picture that the system lays side by side: however large a canvas is, that costs no memory
@@ -125,6 +131,7 @@ extension EnvironmentValues { @Entry public var slateFetcher: SlateFetcher? = ni
 
 /// a picture so and so large; nothing is cut but the foot of a very long page. Until it is read there is a quiet box
 public struct SlatePicture: View {
+  @Environment(\.slateZoom) private var zoom
   let sum: String, width: CGFloat, height: CGFloat, radius: CGFloat, look: SlateLook, find: (String, Bool) -> URL?, sharp: Bool?, whole: Bool
   @Environment(\.slateFetcher) private var fetcher
   /// (drawn again when it is there)
@@ -145,7 +152,7 @@ public struct SlatePicture: View {
     return Self.sides.lazy.compactMap { Pictures.ready(small, max: $0) }.first
   }
   public var body: some View {
-    let _ = read, side = whole ? min(4096, height) : sharp == true ? 1024 : sharp == false ? min(480, Self.side(max(width, height))) : Self.side(max(width, height)), large = side > 480, url = find(sum, large), shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
+    let _ = read, side = whole ? min(4096, height) : sharp == true ? 1024 : sharp == false ? min(480, Self.side(max(width, height) * max(1, zoom))) : Self.side(max(width, height) * max(1, zoom)), large = side > 480, url = find(sum, large), shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
     let key = "\(sum) \(side) \(url?.lastPathComponent ?? "")"
     let lacks = fetcher != nil && !sum.isEmpty && (url == nil || large && url!.lastPathComponent.contains("-s."))
     ZStack(alignment: .top) {
@@ -168,8 +175,23 @@ public struct SlatePicture: View {
 private struct OnScreen: ViewModifier {
   let asks: Bool
   @Binding var isSeen: Bool
+  @Environment(\.slateSight) private var sight
   func body(content: Content) -> some View {
-    if asks { content.onGeometryChange(for: Bool.self) { g in g.bounds(of: .scrollView).map { $0.insetBy(dx: -40, dy: -160).intersects(CGRect(origin: .zero, size: g.size)) } ?? true } action: { isSeen = $0 } } else { content }
+    if asks, let sight { content.modifier(InSight(sight: sight, part: 0, near: 160) { isSeen = $0 }) }
+    else if asks { content.onGeometryChange(for: Bool.self) { g in g.bounds(of: .scrollView).map { $0.insetBy(dx: -40, dy: -160).intersects(CGRect(origin: .zero, size: g.size)) } ?? true } action: { isSeen = $0 } } else { content }
+  }
+}
+/// On the endless canvas: how much of it is in the window. part: so much of it, or of the window; near: so far beside it counts, too
+private struct InSight: ViewModifier {
+  let sight: SlateSight, part: CGFloat, near: CGFloat, then: (Bool) -> Void
+  @State private var frame = CGRect.zero
+  private var isIn: Bool {
+    let r = sight.rect.insetBy(dx: -near, dy: -near).intersection(frame)
+    guard !frame.isEmpty, !sight.rect.isEmpty, !r.isNull, !r.isEmpty else { return false }
+    return r.width * r.height >= part * min(frame.width * frame.height, sight.rect.width * sight.rect.height)
+  }
+  func body(content: Content) -> some View {
+    content.onGeometryChange(for: CGRect.self) { $0.frame(in: .named(SlateSight.space)) } action: { frame = $0 }.onChange(of: isIn, initial: true) { then(isIn) }
   }
 }
 
@@ -386,8 +408,9 @@ struct SlateMark: View {
 /// says once that something was on the screen for a second; and where nothing is new it asks nothing
 private struct Seen: ViewModifier {
   let isNew: Bool, isLooked: Bool, mark: Double, then: () -> Void
+  @Environment(\.slateSight) private var sight
   @State private var isHere = false
   func body(content: Content) -> some View {
-    if isNew { content.onScrollVisibilityChange(threshold: 0.4) { isHere = $0 }.task(id: "\(isHere) \(isLooked) \(mark)") { if isHere, isLooked, (try? await Task.sleep(for: .seconds(1))) != nil { then() } } } else { content }
+    if isNew { Group { if let sight { content.modifier(InSight(sight: sight, part: 0.4, near: 0) { isHere = $0 }) } else { content.onScrollVisibilityChange(threshold: 0.4) { isHere = $0 } } }.task(id: "\(isHere) \(isLooked) \(mark)") { if isHere, isLooked, (try? await Task.sleep(for: .seconds(1))) != nil { then() } } } else { content }
   }
 }

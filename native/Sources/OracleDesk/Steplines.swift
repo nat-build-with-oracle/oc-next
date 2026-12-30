@@ -4,7 +4,7 @@ import SwiftUI
 
 /// What an oracle did on the way to an answer: one quiet line over it, "7 steps". Opened, every step is a line on a rail, and every line opens too, with what it was asked and what came back
 struct StepsFold: View {
-  let w: Watch, m: Message, live: Bool
+  let w: Watch, m: Message, live: Bool, chat: ChatID
   private static let few = 12
   var body: some View {
     let open = w.unfolded.contains(m.id), all = w.unfolded.contains(m.id + " all"), no = m.steps.contains { $0.state == .denied }, failed = Say.failedSteps(m), n = m.steps.count
@@ -22,7 +22,7 @@ struct StepsFold: View {
         let shown = all || n <= Self.few + 1 ? m.steps[...] : live ? m.steps.suffix(Self.few) : m.steps.prefix(Self.few)
         VStack(alignment: .leading, spacing: 0) {
           if live, shown.count < n { more(n) }
-          ForEach(shown) { s in StepLine(w: w, id: m.id + " " + s.id, step: s, isFirst: s.id == shown.first?.id, isLast: s.id == shown.last?.id) }
+          ForEach(shown) { s in StepLine(w: w, chat: chat, id: m.id + " " + s.id, step: s, isFirst: s.id == shown.first?.id, isLast: s.id == shown.last?.id) }
           if !live, shown.count < n { more(n) }
         }.transition(.opacity)
       }
@@ -33,11 +33,11 @@ struct StepsFold: View {
 }
 
 private struct StepLine: View {
-  let w: Watch, id: String, step: Step, isFirst: Bool, isLast: Bool
+  let w: Watch, chat: ChatID, id: String, step: Step, isFirst: Bool, isLast: Bool
   static let sign: CGFloat = Hand.hasTouch ? 28 : 24
   private static let tall: CGFloat = Hand.hasTouch ? 44 : 34
   var body: some View {
-    let s = Say.step(step), open = w.unfolded.contains(id), opens = [step.input, step.text].contains { $0?.isEmpty == false }, bad = step.state == .failed
+    let s = Say.step(step), open = w.unfolded.contains(id), opens = !step.pictures.isEmpty || [step.input, step.text].contains { $0?.isEmpty == false }, bad = step.state == .failed
     VStack(alignment: .leading, spacing: 0) {
       Button { withAnimation(Motion.isLess ? nil : .easeOut(duration: 0.16)) { w.unfolded.formSymmetricDifference([id]) } } label: {
         HStack(spacing: 10) {
@@ -50,6 +50,9 @@ private struct StepLine: View {
       if open {
         VStack(alignment: .leading, spacing: 8) {
           if step.kind == .tool {
+            // (what it looked at, or made: that is why one opens such a step. What it was asked stands under it)
+            let shots = Boot.shared.store.pictures(of: step, in: chat)
+            if !shots.isEmpty { StepShots(w: w, id: id, files: Array(shots.prefix(4))) }
             if let i = step.input, !i.isEmpty { box(L("สั่งว่า", "Asked"), i, " in") }
             if let t = step.text, !t.isEmpty { box(Say.outcome(step, L("ได้ผลว่า", "Result")), t, " out") }
           } else if let t = step.text { Txt(t, .body, T.text2).fixedSize(horizontal: false, vertical: true).textSelection(.enabled) }
@@ -67,6 +70,31 @@ private struct StepLine: View {
       Text(all || !long ? text : String(text.prefix(1200))).font(Role.mono.font).foregroundStyle(T.text).lineLimit(all || !long ? nil : 8).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading)
       if long { Button { w.unfolded.formSymmetricDifference([id + part]) } label: { Txt(all ? L("ย่อ", "Show less") : L("ดูทั้งหมด", "Show all"), .small.weight(.semibold), T.accentText).frame(minHeight: Hand.hasTouch ? 34 : 24).contentShape(Rectangle()) }.buttonStyle(.plain).hand() }
     }.padding(.horizontal, 12).padding(.top, 6).padding(.bottom, 10).background(T.well, in: .rect(cornerRadius: 12, style: .continuous))
+  }
+}
+
+/// The pictures of a step. They come only when one has opened it and they are on the screen, no larger than they stand there. On a phone's line and in Low Power Mode one press more
+/// brings them: nothing large comes by itself then
+private struct StepShots: View {
+  let w: Watch, id: String, files: [Attachment]
+  @State private var isSeen = false
+  @State private var room: CGFloat = 230
+  /// (as it was when the step was opened: a picture that is there does not go because the power changed)
+  @State private var saves = Thrift.shared.saves
+  var body: some View {
+    let asked = !saves || w.unfolded.contains(id + " shots"), one = files.count == 1, wide: CGFloat = one ? min(320, room) : min(144, (room - 8) / 2), high: CGFloat = one ? 220 : wide * 0.75
+    Group {
+      if asked {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: max(40, wide), maximum: max(40, wide)), spacing: 8, alignment: .topLeading)], alignment: .leading, spacing: 8) {
+          ForEach(files) { f in if isSeen { Picture(f, width: wide, height: high, radius: 12, crop: !one) } else { RoundedRectangle(cornerRadius: 12, style: .continuous).fill(T.ink(0.06)).frame(width: wide, height: high) } }
+        }
+      } else {
+        Button { w.unfolded.formUnion([id + " shots"]) } label: {
+          HStack(spacing: 9) { Image(systemName: "photo").font(.system(size: 14, weight: .medium)); Txt(files.count == 1 ? L("ดูรูป", "Show the picture") : L("ดูรูป \(files.count) รูป", "Show \(files.count) pictures"), .small.weight(.semibold), T.text).lineLimit(1).fixedSize(); Txt(L("ประหยัดอยู่", "saving power or data"), .small, T.text2).lineLimit(1) }.foregroundStyle(T.text)
+            .padding(.horizontal, 14).frame(minHeight: Hand.hasTouch ? 44 : 32).background(T.well, in: .rect(cornerRadius: 12, style: .continuous)).contentShape(Rectangle())
+        }.buttonStyle(.plain).hand()
+      }
+    }.frame(maxWidth: .infinity, alignment: .leading).onGeometryChange(for: CGFloat.self) { $0.size.width } action: { if $0 > 60, room != $0 { room = $0 } }.onScrollVisibilityChange(threshold: 0.01) { if $0 { isSeen = true } }
   }
 }
 

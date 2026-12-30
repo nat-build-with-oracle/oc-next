@@ -40,7 +40,7 @@ struct Overview<Top: View>: View {
               if desk.isFirst { PluginTiles(desk: desk, width: width) }
               VStack(spacing: 0) { if desk.list == .works { ForEach(desk.works) { WorkRow(desk: desk, w: $0) } } else if isList { ForEach(all) { MachineRow(desk: desk, m: $0) } } }.padding(.horizontal, narrow ? 8 : 24).onHover { over = $0 }
               if desk.list == .tasks { TasksPage(desk: desk) }
-              if desk.list == .canvas { SlatePage(desk: desk, wide: min(1680, width)) }
+              if desk.list == .canvas { SlatePage(desk: desk, wide: min(1680, width), tall: max(360, g.size.height - (slim ? 170 : pins.isEmpty ? 276 : 340))) }
               if desk.page == .apps { AppsPage(desk: desk, width: min(1100, width)) }
               if case .pack(let id) = desk.page { PackPage(desk: desk, id: id, width: min(1100, width)).id(id) }
               if !all.isEmpty { foot(narrow) }

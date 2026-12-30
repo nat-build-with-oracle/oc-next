@@ -32,12 +32,13 @@ extension Desk {
       case .screen: deeds.append(deed("screen", r.symbol, r.name, L("ดูหน้าจอ", "See its screen") + here))
       case .chat: deeds.append(deed("chat", "bubble.left.fill", r.name, L("เปิดแชท", "Open the chat") + here))
       case .task: deeds.append(deed("task", r.symbol, L("ให้งาน", "Task"), r.name))
+      case .sprout: deeds.append(deed("sprout", r.symbol, L("แตกงาน", "Worktree"), r.name + here))
       // (Oracle One is on this machine: one press leads there. Else there is room for the pin)
       case .pin(let on): deeds.append(Sister.one.canOpen ? deed("one", "arrow.up.right", "Oracle One", L("เปิดใน Oracle One", "Open in Oracle One")) : deed("pin", on ? "pin.fill" : "pin.slash.fill", r.name, r.name))
       default: break
       }
     }
-    let order = ["wake", "rest", "screen", "chat", "task", "one", "pin"]
+    let order = ["wake", "rest", "screen", "chat", "task", "sprout", "one", "pin"]
     deeds.sort { order.firstIndex(of: $0.id)! < order.firstIndex(of: $1.id)! }
     deeds.append(deed("list", "ellipsis", L("เพิ่มเติม", "More"), L("เพิ่มเติม", "More"), asks: o.rows.first(where: \.asks).flatMap { Int($0.value ?? "") } ?? 0))
     guard many else { return (deeds, []) }

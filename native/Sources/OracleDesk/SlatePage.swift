@@ -122,6 +122,8 @@ extension Desk {
 /// what lies there. wide: of the page
 struct SlatePage: View {
   let desk: Desk, wide: CGFloat
+  /// the board has the window but for the head over it; on it one goes every way with a finger
+  let tall: CGFloat
   @Environment(\.isNarrow) private var narrow
   @Environment(\.isSlim) private var slim
   @State private var over = false
@@ -129,7 +131,7 @@ struct SlatePage: View {
     let of = desk.easel, rows = desk.rows(of: of), side: CGFloat = narrow ? 8 : 24, width = max(200, wide - 2 * side)
     VStack(alignment: .leading, spacing: 12) {
       if let t = desk.slate.trouble { Txt(t, .small, T.danger).padding(.horizontal, 16).onTapGesture { desk.slate.trouble = nil } }
-      Group { if rows.isEmpty, desk.files.slateHeads[of] != nil { SlateDots(desk.painter(of).face).frame(width: width, height: 420).background(T.well).clipShape(.rect(cornerRadius: 26, style: .continuous)) } else if rows.isEmpty { SlateEmpty(desk: desk, of: of).frame(width: width, height: 320) } else { SlateView(rows, width: width, look: T.slate, face: desk.painter(of).face, pad: narrow ? 10 : 16, least: 420, low: 40, does: desk.does(of)) } }
+      Group { if rows.isEmpty, desk.files.slateHeads[of] != nil { SlateDots(desk.painter(of).face).frame(width: width, height: 420).background(T.well).clipShape(.rect(cornerRadius: 26, style: .continuous)) } else if rows.isEmpty { SlateEmpty(desk: desk, of: of).frame(width: width, height: 320) } else { SlateBoard(rows, width: width, look: T.slate, face: desk.painter(of).face, pad: narrow ? 10 : 16, does: desk.does(of)).frame(width: width, height: tall).clipShape(.rect(cornerRadius: 26, style: .continuous)) } }
         .overlay { if over { RoundedRectangle(cornerRadius: 26, style: .continuous).strokeBorder(T.accent, lineWidth: 2.5).allowsHitTesting(false) } }
     }
     #if os(macOS)

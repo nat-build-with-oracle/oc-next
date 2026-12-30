@@ -824,9 +824,8 @@ private struct WatchCanvas: View {
   private var there: some View {
     let w = (width ?? wide) - 16
     return Group {
-    ScrollView { if w > 60 { SlateView(desk.rows(of: of), width: w, look: T.slate, face: desk.painter(of).face, pad: 10, low: 20, corner: 22, does: desk.does(of)).padding(.horizontal, 8).padding(.top, 8).padding(.bottom, 12).thinScrollers() } }
-      .scrollIndicators(.hidden).frame(maxWidth: .infinity, maxHeight: .infinity).onGeometryChange(for: CGFloat.self) { $0.size.width } action: { if wide != $0 { wide = $0 } }.reads(of, desk)
-    }
+      if w > 60 { SlateBoard(desk.rows(of: of), width: w, look: T.slate, face: desk.painter(of).face, pad: 10, does: desk.does(of)) } else { Color.clear }
+    }.frame(maxWidth: .infinity, maxHeight: .infinity).onGeometryChange(for: CGFloat.self) { $0.size.width } action: { if wide != $0 { wide = $0 } }.reads(of, desk)
   }
 }
 
@@ -908,7 +907,7 @@ private struct WatchTalk: View {
     if m.author == .oracle {
       if let f = m.failure { Txt(f.detail, .body, T.danger).fixedSize(horizontal: false, vertical: true) } else {
         VStack(alignment: .leading, spacing: 10) {
-          if m.steps.contains(where: { $0.kind == .tool }) { StepsFold(w: w, m: m, live: Mood(s) == .works && m.text.isEmpty && m.id == w.talk.last?.id) }
+          if m.steps.contains(where: { $0.kind == .tool }) { StepsFold(w: w, m: m, live: Mood(s) == .works && m.text.isEmpty && m.id == w.talk.last?.id, chat: s.chat) }
           if !Watch.words(m).isEmpty { MarkdownView(Watch.words(m), style: T.markdown).frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle()).passes(Watch.words(m), from: s, isMine: false, desk) }
         }
       }
