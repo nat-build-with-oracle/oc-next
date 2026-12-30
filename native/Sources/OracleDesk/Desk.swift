@@ -353,6 +353,8 @@ enum Level: String, CaseIterable {
   var missionSaid: [String: String] = [:]
   /// a message to many that is still on its way, wave after wave (Horn.swift)
   var sounding: Horn?
+  /// a check on made-up computers: whoever is open has a token that is used up
+  @ObservationIgnored var actsSpent = false
   /// a worktree that is being made (Sprout.swift)
   var sprout: Sprout?
   let both = Both()
@@ -364,11 +366,16 @@ enum Level: String, CaseIterable {
     let rest = once(all.sorted { $0.1 == $1.1 ? $0.0.id < $1.0.id : $0.1 > $1.1 }.map(\.0)).filter { !at.contains($0.id) }.map { ($0, written($0)) }
     return rest.filter { $1 > since }.sorted { $0.1 == $1.1 ? $0.0.id < $1.0.id : $0.1 > $1.1 }.map(\.0) + rest.filter { $1 <= since }.map(\.0)
   }
+  /// When one talked with it last, ms: what the person wrote, or what it said, whichever was later
+  func talkedLast(_ b: Busy) -> Double { max(written(b), b.all.map { said($0.session) }.max() ?? 0) }
+  /// longer ago than this it stands there in grey
+  static let fades: Double = 2 * 3_600_000
   /// who stands behind those at work: whom one talks to a lot, and who stopped last. Nobody twice
   func behind(_ line: [Busy]) -> [Busy] {
     let at = Set(line.map(\.id)), often = oftens.map { Busy(id: soul($0.session), all: [$0]) }.filter { !at.contains($0.id) && !$0.first.isAsleep }
     // Those with a rank stand in the order of it, also one that is here only because it stopped a moment ago (and is pinned, too): a second after a fifth looked like a mistake
-    let all = often + late(besides: line + often), heats = heats
+    // Behind these the row goes on, as far as one draws it: whom one talked to last, the last one first
+    let near = often + late(besides: line + often), told = Set(near.map(\.id)), all = near + recent(besides: line).filter { !told.contains($0.id) }.prefix(18).map { Busy(id: $0.id, all: [$0.all[0]]) }, heats = heats
     return all.enumerated().sorted { (heats[$0.element.id]?.rank ?? .max, $0.offset) < (heats[$1.element.id]?.rank ?? .max, $1.offset) }.map(\.element)
   }
   /// Whoever stopped last, within a day, the last one first, each at the place where that was: they stand behind those at work (Front.swift)
@@ -437,6 +444,10 @@ enum Level: String, CaseIterable {
   @ObservationIgnored var waiting: [Kept]
   /// a finger takes one of them somewhere else
   var isCarrying = false
+  /// a card is drawn down by its head, far enough to become a face there: whose, and where the finger is
+  var falling: (s: Session, at: CGPoint)?
+  /// the row of the list that is drawn aside (RowSwipe.swift)
+  var swiped: String?
   /// the card that became a face last, until somebody is opened
   weak var lastAway: Watch?
   /// how wide the button for the left thumb is: something may stand beside it (Idea.swift)

@@ -132,6 +132,8 @@ import Observation
       case "POST /one/esc": let w: DoorWords = try said(); try await reach.interrupt(w.id)
       case "POST /one/wake": let w: DoorWords = try said(); return .json(try await reach.rouse(w.id))
       case "POST /one/sleep": let w: DoorWords = try said(); try await reach.sleep(w.id, anyway: w.anyway == true)
+      case "POST /one/tokens": let w: DoorWords = try said(); return .json(try await reach.tokens(w.id))
+      case "POST /one/restart": let w: DoorRestart = try said(); return .json(try await reach.restart(w.id, token: w.token, words: w.words.map { String($0.prefix(2000)) }))
       case "POST /one/stirs": let i: DoorIDs = try said(); return .json(try await reach.stirs(Array(i.ids.prefix(200))))
       case "POST /one/stop": let s: DoorStop = try said(); try await reach.stop(turn: s.turn, session: s.id)
       case "POST /one/turn": return .lines(try turn(try said()))

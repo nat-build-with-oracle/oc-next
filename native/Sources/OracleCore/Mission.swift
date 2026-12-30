@@ -8,7 +8,10 @@ public struct Mission: Codable, Equatable, Sendable {
   /// What one can hold a step against: a page to open (https alone), or some lines out of a program, a check or a log
   public struct Proof: Codable, Equatable, Sendable { public var title: String, link: String?, code: String?, at: Double? = nil }
   /// When it began and when it was through, ms. `told`: as its oracle wrote it down. `seen`: when the file said so for the first time, by the clock of the computer it lies on: nobody typed that
-  public struct Stamps: Codable, Equatable, Sendable { public var began: Double?, ended: Double?, due: Double? = nil }
+  public struct Stamps: Codable, Equatable, Sendable { public var began: Double?, ended: Double?, due: Double? = nil
+    /// told: when the person asked for it. seen: when it stood in the file for the first time
+    public var asked: Double? = nil, added: Double? = nil
+    public init(began: Double? = nil, ended: Double? = nil, due: Double? = nil, asked: Double? = nil, added: Double? = nil) { (self.began, self.ended, self.due, self.asked, self.added) = (began, ended, due, asked, added) } }
   /// (whatever is optional here came later: a Mac's app from before does not send it.) afk: its oracle can do it while the person is away; false: it needs the person. steps: smaller ones in it
   public struct Item: Codable, Equatable, Sendable { public var title: String, state: State, say: String?, detail: String? = nil, proof: [Proof]? = nil, afk: Bool? = nil, steps: [Item]? = nil, told: Stamps? = nil, seen: Stamps? = nil }
   public struct Milestone: Codable, Equatable, Sendable { public var title: String, state: State, say: String?, flow: [Item], steps: [Item], detail: String? = nil, proof: [Proof]? = nil, afk: Bool? = nil, told: Stamps? = nil, seen: Stamps? = nil }
@@ -37,7 +40,8 @@ public struct Mission: Codable, Equatable, Sendable {
       let b = time(o["began"]), e = time(o["ended"]).flatMap { e in b.map { e >= $0 } ?? true ? e : nil }
       // (when it shall be through may lie ahead, a year at most)
       let due = (o["due"] as? String).flatMap { s in (try? Date(s, strategy: .iso8601)).map { $0.timeIntervalSince1970 * 1000 } }.flatMap { $0 > 1_500_000_000_000 && $0 < at + 366 * 86_400_000 ? $0 : nil }
-      return b == nil && e == nil && due == nil ? nil : Stamps(began: b, ended: e, due: due)
+      let asked = time(o["asked"])
+      return b == nil && e == nil && due == nil && asked == nil ? nil : Stamps(began: b, ended: e, due: due, asked: asked)
     }
     /// several lines stay several lines
     func lines(_ v: Any?, _ most: Int) -> String? {
@@ -95,7 +99,7 @@ public struct Mission: Codable, Equatable, Sendable {
     }
   }
   /// what was seen of one milestone or step: its state, and when the file came that said so first
-  struct Mark: Codable, Equatable, Sendable { var state: State, began: Double? = nil, ended: Double? = nil }
+  struct Mark: Codable, Equatable, Sendable { var state: State, began: Double? = nil, ended: Double? = nil, added: Double? = nil }
   /// With what this app saw itself. log: by the titles on the way to it. What was there when the app read this mission for the first time began and ended at a time that it does not know, and then
   /// it says none
   func seen(_ log: inout [String: Mark]) -> Mission {
@@ -109,8 +113,9 @@ public struct Mission: Codable, Equatable, Sendable {
         m.ended = state == .done && (log[key] != nil) ? at : nil
         m.state = state
       }
+      if !isFirst, log[key] == nil { m.added = at }
       now[key] = m
-      return m.began == nil && m.ended == nil ? nil : Stamps(began: m.began, ended: m.ended)
+      return m.began == nil && m.ended == nil && m.added == nil ? nil : Stamps(began: m.began, ended: m.ended, added: m.added)
     }
     func items(_ all: [Item], _ on: String) -> [Item] { all.map { x in var x = x; let k = on + "\n" + x.title; x.seen = look(k, x.state); x.steps = x.steps.map { items($0, k) }; return x } }
     var m = self

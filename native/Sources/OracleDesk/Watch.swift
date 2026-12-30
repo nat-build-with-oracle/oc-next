@@ -53,8 +53,11 @@ import SwiftUI
   /// what it is after, and how far it is (MissionView.swift)
   var isMission = false { didSet { if isMission { (isScreen, isCanvas) = (false, false) } } }
   func toChat() { (isScreen, isCanvas, isMission) = (false, false, false) }
+  /// its card about tokens was asked for by hand (TokenCard.swift)
+  var wantsToken = false
   /// so far a finger has drawn what is shown under the head, on its way to the tab beside it
   var slide: CGFloat = 0
+  @ObservationIgnored var turning = 0
   /// what lies on its canvas, in the place of what was said
   var isCanvas = false { didSet { if isCanvas { (isScreen, isMission) = (false, false) } } }
   func turn(all: Bool) {
@@ -178,7 +181,7 @@ import SwiftUI
     // (the cursor goes there by itself only where that brings up no keyboard)
     focus.take()
   }
-  func close() { if let old = session { (Self.drafts[Self.seat(old)], Self.keptBags[Self.seat(old)]) = (draft, bags) }; (draft, problem, bags) = ("", nil, []); toChat(); focus.drop(); (session, talk, asks, isRead, trouble, news, word, mark) = (nil, [], nil, false, nil, 0, nil, ("", nil)); others = [:] }
+  func close() { if let old = session { (Self.drafts[Self.seat(old)], Self.keptBags[Self.seat(old)]) = (draft, bags) }; (draft, problem, bags, wantsToken) = ("", nil, [], false); toChat(); focus.drop(); (session, talk, asks, isRead, trouble, news, word, mark) = (nil, [], nil, false, nil, 0, nil, ("", nil)); others = [:] }
   /// what the board says of it by now. It stays as it was last seen when it is there no more
   func meets(_ all: [Session]) { if let s = session, let now = all.first(where: { $0.id == s.id }) ?? all.first(where: { Self.seat($0) == Self.seat(s) }), now != s { session = now } }
 
@@ -541,13 +544,13 @@ extension View {
   /// comes back. Drawn the other way it goes across the window: past the middle, or with a push, it stands at the other side from then on
   /// wide: how wide it is. nil: there is no other side for it
   /// now: at which side it stands at this moment
-  func drawnAway(_ side: Watch.Side, now: @escaping () -> Watch.Side, _ desk: Desk, turns: Turns? = nil, wide: CGFloat? = nil, crosses: @escaping () -> Void = {}, _ gone: @escaping () -> Void) -> some View { modifier(DrawnAway(side: side, now: now, desk: desk, turns: turns, wide: wide, crosses: crosses, gone: gone)) }
+  func drawnAway(_ side: Watch.Side, now: @escaping () -> Watch.Side, _ desk: Desk, turns: Turns? = nil, wide: CGFloat? = nil, crosses: @escaping () -> Void = {}, card: Session? = nil, close: @escaping (CGPoint) -> Void = { _ in }, _ gone: @escaping () -> Void) -> some View { modifier(DrawnAway(side: side, now: now, desk: desk, turns: turns, wide: wide, crosses: crosses, gone: gone, card: card, close: close)) }
 }
 /// a card on its way to the other side, and whether it would stay there if it were let go now
 struct Crossing: Equatable { let to: Watch.Side, isOver: Bool }
 
 private struct DrawnAway: ViewModifier {
-  let side: Watch.Side, now: () -> Watch.Side, desk: Desk, turns: Turns?, wide: CGFloat?, crosses: () -> Void, gone: () -> Void
+  let side: Watch.Side, now: () -> Watch.Side, desk: Desk, turns: Turns?, wide: CGFloat?, crosses: () -> Void, gone: () -> Void, card: Session?, close: (CGPoint) -> Void
   @State private var drawn: CGFloat = 0
   /// (a gesture may still hold this view as it was before the card changed sides, and what goes across would be taken for out: so it never uses `side`)
   private func out(_ d: CGSize) -> CGFloat { now() == .left ? -d.width : d.width }
@@ -567,9 +570,22 @@ private struct DrawnAway: ViewModifier {
     if let way = across, -far > way * 0.5 || (far < -40 && -(far + push * 0.2) > way * 0.75) { return withAnimation(Motion.isLess ? nil : .spring(duration: 0.34, bounce: 0.12)) { drawn = 0; crosses() } }
     withAnimation(Motion.isLess ? nil : .spring(duration: 0.3, bounce: 0.12)) { drawn = 0 }
   }
+  #if os(iOS)
+  @State private var fallen = CGPoint.zero
+  /// By its head it comes along downwards. A little further, and it is a face under the finger, which stays at the nearer edge when it is let go. (Closed it is from there, over the cross)
+  private func falls(_ state: UIGestureRecognizer.State, _ far: CGPoint, _ at: CGPoint, _ push: CGFloat) {
+    let isFace = far.y > 110
+    switch state {
+    case .began, .changed: fallen = CGPoint(x: far.x, y: max(0, far.y)); desk.falling = isFace ? card.map { ($0, at) } : nil
+    case .ended where isFace || far.y > 40 && push > 700: desk.falling = nil; close(at); fallen = .zero
+    default: desk.falling = nil; withAnimation(Motion.isLess ? nil : .spring(duration: 0.32, bounce: 0.14)) { fallen = .zero }
+    }
+  }
+  #endif
   func body(content: Content) -> some View {
     #if os(iOS)
-    content.background { Finger(now: now, turns: turns, crosses: across != nil, moves: moves, ends: ends) }.offset(x: side == .left ? -drawn : drawn)
+    content.background { Finger(now: now, turns: turns, crosses: across != nil, moves: moves, ends: ends, falls: falls) }.offset(x: side == .left ? -drawn : drawn)
+      .scaleEffect(1 - min(0.55, fallen.y / 1300), anchor: .top).offset(x: fallen.x, y: fallen.y).opacity(fallen.y > 110 ? 0 : 1)
     #else
     let draws = Draws(moves: { if drawn != 0 || abs($0.width) > max(12, abs($0.height) * 1.4) { moves(out($0)) } }, ends: { ends(drawn != 0 ? out($0) : 0, out($1)) })
     content.environment(\.draws, draws).offset(x: side == .left ? -drawn : drawn)
@@ -598,12 +614,15 @@ extension Draws {
 /// A finger anywhere on the card, on a row, a button or a text, too. Those have it from the moment it comes down and never give it up to a gesture of SwiftUI, so
 /// this one is UIKit's and listens at the window. Once the finger goes to the edge, whatever it had begun there is broken off: nothing is pressed when it is lifted
 private struct Finger: UIViewRepresentable {
-  let now: () -> Watch.Side, turns: Turns?, crosses: Bool, moves: (CGFloat) -> Void, ends: (CGFloat, CGFloat) -> Void
+  let now: () -> Watch.Side, turns: Turns?, crosses: Bool, moves: (CGFloat) -> Void, ends: (CGFloat, CGFloat) -> Void, falls: (UIGestureRecognizer.State, _ far: CGPoint, _ at: CGPoint, _ push: CGFloat) -> Void
   func makeUIView(context: Context) -> Under { Under() }
-  func updateUIView(_ v: Under, context: Context) { (v.now, v.turns, v.crosses, v.moves, v.ends) = (now, turns, crosses, moves, ends) }
+  func updateUIView(_ v: Under, context: Context) { (v.now, v.turns, v.crosses, v.moves, v.ends, v.falls) = (now, turns, crosses, moves, ends, falls) }
   final class Under: UIView, UIGestureRecognizerDelegate {
     /// it goes from tab to tab, and the card stays
     private var isTurn = false
+    /// taken by its head and drawn down: to the bin
+    private var isFall = false
+    var falls: (UIGestureRecognizer.State, _ far: CGPoint, _ at: CGPoint, _ push: CGFloat) -> Void = { _, _, _, _ in }
     var turns: Turns?
     var now: () -> Watch.Side = { .right }, crosses = false, moves: (CGFloat) -> Void = { _ in }, ends: (CGFloat, CGFloat) -> Void = { _, _ in }
     private lazy var pan: UIPanGestureRecognizer = { let p = UIPanGestureRecognizer(target: self, action: #selector(goes)); p.delegate = self; p.maximumNumberOfTouches = 1; return p }()
@@ -616,13 +635,24 @@ private struct Finger: UIViewRepresentable {
     override func gestureRecognizerShouldBegin(_ g: UIGestureRecognizer) -> Bool {
       guard g === pan else { return super.gestureRecognizerShouldBegin(g) }
       let v = pan.velocity(in: window)
+      isFall = turns.map { t in pan.location(in: self).y - pan.translation(in: self).y <= t.head && v.y > 0 && v.y > abs(v.x) * 1.3 } ?? false
+      if isFall { isTurn = false; return true }
       isTurn = turns.map { t in pan.location(in: self).y > t.head && t.has(v.x < 0 ? 1 : -1) } ?? false
       guard isTurn || out(v) > 0 || crosses, abs(v.x) > abs(v.y) * 1.4 else { return false }
+      // (from the very edge of the card it always goes to the tab beside it, whatever lies there)
+      let x = pan.location(in: self).x - pan.translation(in: self).x
+      if isTurn, x < 36 || x > bounds.width - 36 { return true }
+      // a canvas has no end: a finger moves it only as long as something of it is out of sight on that side
+      if let b = below.lazy.compactMap({ $0 as? BoardView }).first { return !b.hides(v.x > 0) }
       // code that is wider than the card goes to its own end first
       return !below.contains { x in (x as? UIScrollView).map { s in let rest = s.contentSize.width - s.bounds.width; return rest > 1 && (v.x > 0 ? s.contentOffset.x > 1 : s.contentOffset.x < rest - 1) } ?? false }
     }
     @objc private func goes() {
       let far = out(pan.translation(in: window))
+      if isFall {
+        if pan.state == .began { for g in below.flatMap({ $0.gestureRecognizers ?? [] }) where g !== pan && g.isEnabled { g.isEnabled = false; g.isEnabled = true } }
+        return falls(pan.state, pan.translation(in: window), pan.location(in: window), pan.velocity(in: window).y)
+      }
       if isTurn, let t = turns {
         let x = pan.translation(in: window).x
         switch pan.state {
@@ -766,7 +796,7 @@ private struct WatchCard: View {
     .overlay { if dropping { RoundedRectangle(cornerRadius: 34, style: .continuous).fill(T.float.opacity(0.92)).overlay { VStack(spacing: 8) { Image(systemName: "photo.badge.plus").font(.system(size: 28, weight: .medium)); Txt(L("วางเพื่อส่งให้ \(name)", "Drop to send to \(name)"), .row, T.text) }.foregroundStyle(T.text) }.allowsHitTesting(false) } }
     .background(T.float).clipShape(.rect(cornerRadius: 34, style: .continuous)).overlay { let has = two && w.focus.hasCursor; RoundedRectangle(cornerRadius: 34, style: .continuous).strokeBorder(T.ink(has ? 0.55 : 0.16), lineWidth: has ? 1.5 : 1).allowsHitTesting(false) }
     .background { RoundedRectangle(cornerRadius: 34, style: .continuous).fill(T.float).shadow(color: .black.opacity(isBar ? 0.18 : 0.45), radius: isBar ? 14 : 36, y: isBar ? 4 : 16) }
-    .drawnAway(w.edge, now: { w.edge }, desk, turns: turns(all.count > 1), wide: isFilled ? nil : wide, crosses: { desk.joined = nil; desk.shift(w) }) { if isFilled { desk.fills(w) } else if desk.inner(w.edge, desk.ground(desk.width)) != nil { desk.joined = nil } else { desk.tuck(w) } }
+    .drawnAway(w.edge, now: { w.edge }, desk, turns: turns(all.count > 1), wide: isFilled ? nil : wide, crosses: { desk.joined = nil; desk.shift(w) }, card: s, close: { desk.circles(w, at: $0) }) { if isFilled { desk.fills(w) } else if desk.inner(w.edge, desk.ground(desk.width)) != nil { desk.joined = nil } else { desk.tuck(w) } }
     .tornOpen(desk, w, isAlone: !two || isFilled, head: w.isCanvas && !w.isScreen && !w.isMission ? art + (all.count > 1 ? 68 : 0) : nil, isOff: desk.menu.open != nil || desk.slate.near != nil || desk.seek != nil)
     .background { if desk.slate.near == nil, desk.seek == nil, desk.active === w { Button("") { if !desk.menuKey(.escape) { if isFilled { desk.fills(w) } else { desk.fold(w) } } }.keyboardShortcut(.cancelAction).opacity(0).accessibilityHidden(true); Button("") { w.isScreen.toggle() }.keyboardShortcut("i", modifiers: [.command, .shift]).opacity(0).accessibilityHidden(true) } }
     .accessibilityElement(children: .contain).accessibilityLabel(L("กำลังดู \(name)", "Looking at \(name)"))
@@ -781,14 +811,21 @@ private struct WatchCard: View {
   /// Under the head a finger goes from tab to tab; behind the last one, and on the head, it takes the card
   private func turns(_ hasPlaces: Bool) -> Turns {
     func beside(_ by: Int) -> Tab? { let all = tabs; return all.firstIndex(of: tab).flatMap { all.indices.contains($0 + by) ? all[$0 + by] : nil } }
-    return Turns(head: art + (hasPlaces ? 68 : 0), has: { beside($0) != nil }, moves: { w.slide = beside($0 < 0 ? 1 : -1) == nil ? $0 * 0.15 : $0 }, ends: { far, push, wide in
+    return Turns(head: art + (hasPlaces ? 68 : 0), has: { beside($0) != nil }, moves: { w.turning += 1; w.slide = beside($0 < 0 ? 1 : -1) == nil ? $0 * 0.15 : $0 }, ends: { far, push, wide in
       let to = beside(far < 0 ? 1 : -1), goes = abs(far) > wide * 0.32 || abs(far) > 24 && far * push > 0 && abs(far + push * 0.18) > wide * 0.5
       guard let to, goes else { return withAnimation(Motion.isLess ? nil : .spring(duration: 0.26, bounce: 0.1)) { w.slide = 0 } }
       if Motion.isLess { w.slide = 0; return show(to) }
       let out = far < 0 ? -wide : wide
-      withAnimation(.easeOut(duration: 0.11), completionCriteria: .logicallyComplete) { w.slide = out } completion: {
+      withAnimation(.easeOut(duration: 0.11)) { w.slide = out }
+      // (by the clock, and not by the end of the animation: that is not always told, and then nothing at all would stand there)
+      w.turning += 1
+      let turn = w.turning
+      Task { @MainActor in
+        try? await Task.sleep(for: .milliseconds(115))
+        guard w.turning == turn else { return }
         var t = Transaction(); t.disablesAnimations = true
         withTransaction(t) { show(to); w.slide = -out * 0.6 }
+        try? await Task.sleep(for: .milliseconds(16))
         withAnimation(.spring(duration: 0.24, bounce: 0.12)) { w.slide = 0 }
       }
     })
@@ -934,6 +971,7 @@ private struct WatchTalk: View {
           if Mood(p.session) == .needs { Button { desk.read(p.session) } label: { note("exclamationmark.circle.fill", L("\(p.what) · \(p.at) รอคำตอบจากคุณ", "\(p.what) · \(p.at) waits for your answer"), T.needsText) }.buttonStyle(.plain).hand() }
           else if Mood(p.session) == .works { wait("\(p.what) · \(p.at): \(w.doing(at: p.session))") }
         }
+        if !s.isAsleep, s.agent == "claude", w.wantsToken || isSpent(all) || Tokens.shared.going[s.id] != nil { TokenCard(desk: desk, w: w, s: s, isSpent: isSpent(all)) }
         if let q = w.asks { Asking(desk: desk, w: w, q: q) }
         else if mood == .needs, !w.isAtWork {
           note("exclamationmark.circle.fill", L("รอคำตอบจากคุณ", "Waits for your answer"), T.needsText)
@@ -946,6 +984,12 @@ private struct WatchTalk: View {
         else if mood == .works || w.isAtWork, w.isRead { wait((spots.first { $0.id == s.id }.map { "\($0.what) · \($0.at): " } ?? "") + Watch.doing(w.talk)) }
       }.scrollTargetLayout().padding(.horizontal, 20).padding(.vertical, 14).frame(maxWidth: .infinity, alignment: .leading)
     }.id(w.isAll ? "all " + s.soul : s.id).frame(maxHeight: .infinity)
+  }
+  /// the last thing this one said is that its limit is reached, and that is so still
+  private func isSpent(_ all: ArraySlice<Watch.Line>) -> Bool {
+    if desk.actsSpent { return true }
+    guard Mood(s) != .works, let f = all.last(where: { $0.from.id == s.id && $0.message.author == .oracle })?.message.failure else { return false }
+    return f.kind == .limit && !f.isOver
   }
   /// when it was said, and where: a click there reads that place alone
   @ViewBuilder private func when(_ l: Watch.Line, _ isNewDay: Bool, _ p: Spot?) -> some View {

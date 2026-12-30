@@ -8,12 +8,12 @@ import SwiftUI
 
 /// one line of it. Every line is about the one place that the menu is about
 struct MenuRow: Identifiable, Equatable {
-  enum What: Equatable { case chat, beside, rest, wake, screen, canvas, task, sprout, pin(Bool), unoften, side, one, app(String), more, add }
+  enum What: Equatable { case chat, shot, beside, rest, wake, screen, canvas, task, sprout, pin(Bool), unoften, side, one, token, app(String), more, add }
   let what: What, name: String, symbol: String
   /// at the right; asks: in orange, somebody has to come
   var value: String? = nil, asks = false
   var id: String {
-    switch what { case .chat: "chat"; case .beside: "beside"; case .rest: "rest"; case .wake: "wake"; case .screen: "screen"; case .canvas: "canvas"; case .task: "task"; case .sprout: "sprout"; case .one: "one"; case .pin: "pin"; case .unoften: "unoften"; case .side: "side"; case .app(let id): "app:" + id; case .more: "more"; case .add: "add" }
+    switch what { case .chat: "chat"; case .shot: "shot"; case .beside: "beside"; case .rest: "rest"; case .wake: "wake"; case .screen: "screen"; case .canvas: "canvas"; case .task: "task"; case .sprout: "sprout"; case .one: "one"; case .token: "token"; case .pin: "pin"; case .unoften: "unoften"; case .side: "side"; case .app(let id): "app:" + id; case .more: "more"; case .add: "add" }
   }
 }
 
@@ -111,6 +111,10 @@ extension Desk {
   private func menuRows(_ s: Session, _ from: OracleMenu.From) -> [MenuRow] {
     let slate = canvas(of: s), pinned = isPinned(s)
     var all: [MenuRow] = from == .card ? [] : [MenuRow(what: .chat, name: L("แชท", "Chat"), symbol: "bubble.left")]
+    #if os(iOS)
+    // (what one has just taken a picture of is mostly what one wants to say something about)
+    all.append(MenuRow(what: .shot, name: L("ส่งแคปล่าสุด", "Send the last shot"), symbol: "camera.viewfinder"))
+    #endif
     // (somebody else is open, and there is room for two)
     if from != .card, fitsTwo, !opened.isEmpty, looked(s) == nil { all.append(MenuRow(what: .beside, name: L("เปิดคู่กัน", "Open beside"), symbol: "rectangle.split.2x1")) }
     // (near the finger: one after the other is let sleep from here. Of somebody in several places it says which one)
@@ -121,6 +125,8 @@ extension Desk {
     all.append(MenuRow(what: .task, name: L("ให้งานมัน", "Give it a task"), symbol: Level.tasks.symbol))
     if canSprout(s) { all.append(MenuRow(what: .sprout, name: L("worktree ใหม่…", "New worktree…"), symbol: "arrow.triangle.branch")) }
     all.append(MenuRow(what: .pin(!pinned), name: pinned ? L("เลิกปัก", "Unpin") : L("ปักหมุด", "Pin"), symbol: pinned ? "pin.slash" : "pin"))
+    // (in the short menu of a tile it would push the first line away from the pointer: there the card has it)
+    if from == .face || from == .card, !s.isAsleep, s.agent == "claude" { all.append(MenuRow(what: .token, name: L("Token และเริ่มใหม่…", "Token and restart…"), symbol: "arrow.triangle.2.circlepath")) }
     if from == .face, Sister.one.canOpen { all.append(MenuRow(what: .one, name: L("เปิดใน Oracle One", "Open in Oracle One"), symbol: "arrow.up.right")) }
     if from != .card, !pinned, isOften(s) { all.append(MenuRow(what: .unoften, name: L("เอาออกจากที่คุยบ่อย", "Not one I talk to a lot"), symbol: "rectangle.portrait.and.arrow.right")) }
     if from == .card, hasSides { all.append(MenuRow(what: .side, name: L("ย้ายไปอีกฝั่ง", "To the other side"), symbol: looked(s)?.edge == .left ? "sidebar.right" : "sidebar.left")) }
@@ -162,6 +168,12 @@ extension Desk {
     case .unoften: withAnimation(Motion.isLess ? nil : .easeOut(duration: 0.2)) { let k = soul(o.session); for p in oftens where soul(p.session) == k { files.forgetsTalks(p.session.spot) } }
     case .side: if let w = looked(o.session) { shift(w) }
     case .one: Sister.one.open(o.session.chat)
+    case .shot:
+      reads(o.session)
+      #if os(iOS)
+      looked(o.session)?.takesLastShot(reach)
+      #endif
+    case .token: reads(o.session); if let w = looked(o.session) { w.wantsToken = true; w.scroller.jump() }
     case .add: asksForApp(o)
     case .app, .more: break
     }

@@ -37,16 +37,19 @@ private struct StepLine: View {
   static let sign: CGFloat = Hand.hasTouch ? 28 : 24
   private static let tall: CGFloat = Hand.hasTouch ? 44 : 34
   var body: some View {
-    let s = Say.step(step), open = w.unfolded.contains(id), opens = !step.pictures.isEmpty || [step.input, step.text].contains { $0?.isEmpty == false }, bad = step.state == .failed
+    let s = Say.step(step), open = w.unfolded.contains(id), opens = !step.pictures.isEmpty || [step.input, step.text].contains { $0?.isEmpty == false }, bad = step.state == .failed, looks = open ? nil : looked
     VStack(alignment: .leading, spacing: 0) {
       Button { withAnimation(Motion.isLess ? nil : .easeOut(duration: 0.16)) { w.unfolded.formSymmetricDifference([id]) } } label: {
         HStack(spacing: 10) {
           Image(systemName: bad ? "xmark" : step.pictures.isEmpty ? s.symbol : "photo").font(.system(size: Hand.hasTouch ? 12 : 10.5, weight: .medium)).foregroundStyle(bad ? T.danger : T.text2).frame(width: Self.sign, height: Self.sign).background(T.float, in: .circle).background(T.ink(0.08), in: .circle).overlay(Circle().fill(T.ink(0.07)))
           Txt(s.text, .body, bad ? T.danger : T.text).lineLimit(1).truncationMode(.middle)
           Spacer(minLength: 4)
+          if looks != nil { Color.clear.frame(width: StepGlance.room, height: 1) }
           if step.state == .running { SpinArc(T.works, width: 1.5, part: 0.7).frame(width: 11, height: 11) } else if opens { Image(systemName: "chevron.right").font(.system(size: 10.5, weight: .semibold)).foregroundStyle(T.text3).rotationEffect(.degrees(open ? 90 : 0)) }
         }.frame(height: Self.tall).contentShape(Rectangle())
       }.buttonStyle(.plain).hand(opens).disabled(!opens).accessibilityValue(open ? L("กางอยู่", "unfolded") : "")
+        // (it fits in the line, and its place is there before it is: nothing moves when it comes. A press on it shows it large)
+        .overlay(alignment: .trailing) { if let looks { StepGlance(file: looks).padding(.trailing, 20) } }
       if open {
         VStack(alignment: .leading, spacing: 8) {
           if step.kind == .tool {
@@ -62,6 +65,8 @@ private struct StepLine: View {
     // (the rail goes behind the signs, from the first to the last)
     .background(alignment: .topLeading) { GeometryReader { g in Rectangle().fill(T.ink(0.14)).frame(width: 1, height: isLast ? (isFirst ? 0 : Self.tall / 2) : g.size.height - (isFirst ? Self.tall / 2 : 0)).offset(x: Self.sign / 2, y: isFirst ? Self.tall / 2 : 0) } }
   }
+  /// the picture it looked at. (Not those that a command only names: most of them are not there yet, or not any more)
+  private var looked: Attachment? { step.state == .ok && (step.tool == "Read" || !step.pictures.isEmpty) ? Boot.shared.store.pictures(of: step, in: chat).first : nil }
   /// as it was, eight lines of it; the rest with a press
   private func box(_ title: String, _ text: String, _ part: String) -> some View {
     let all = w.unfolded.contains(id + part), long = text.count > 600 || text.split(separator: "\n", omittingEmptySubsequences: false).count > 9
@@ -73,12 +78,31 @@ private struct StepLine: View {
   }
 }
 
+/// A picture in the line of its step, as large as the line is high. Where power or data is saved it does not come by itself: the line opens as before
+private struct StepGlance: View {
+  let file: Attachment
+  static let box = CGSize(width: Hand.hasTouch ? 48 : 38, height: Hand.hasTouch ? 34 : 26)
+  @MainActor static var room: CGFloat { Thrift.shared.saves ? 0 : box.width }
+  @State private var isSeen = false
+  @State private var isGone = false
+  var body: some View {
+    if !Thrift.shared.saves {
+      ZStack { if isSeen, !isGone { Picture(file, width: Self.box.width, height: Self.box.height, radius: 7) { isGone = true } } else if !isGone { RoundedRectangle(cornerRadius: 7, style: .continuous).fill(T.ink(0.06)) } }
+        .frame(width: Self.box.width, height: Self.box.height).onScrollVisibilityChange(threshold: 0.01) { if $0 { isSeen = true } }
+    }
+  }
+}
+
 /// The pictures of a step. They come only when one has opened it and they are on the screen, no larger than they stand there. On a phone's line and in Low Power Mode one press more
 /// brings them: nothing large comes by itself then
 private struct StepShots: View {
   let w: Watch, id: String, files: [Attachment]
   @State private var isSeen = false
-  @State private var room: CGFloat = 230
+  /// named in the command, and not there: it was never made, or is gone again. No empty box for it
+  @State private var missing: Set<String> = []
+  /// (as wide as the last one found it: a new one does not begin smaller and grow)
+  @State private var room = Self.lastRoom
+  @MainActor private static var lastRoom: CGFloat = 230
   /// (as it was when the step was opened: a picture that is there does not go because the power changed)
   @State private var saves = Thrift.shared.saves
   var body: some View {
@@ -86,7 +110,7 @@ private struct StepShots: View {
     Group {
       if asked {
         LazyVGrid(columns: [GridItem(.adaptive(minimum: max(40, wide), maximum: max(40, wide)), spacing: 8, alignment: .topLeading)], alignment: .leading, spacing: 8) {
-          ForEach(files) { f in if isSeen { Picture(f, width: wide, height: high, radius: 12, crop: !one) } else { RoundedRectangle(cornerRadius: 12, style: .continuous).fill(T.ink(0.06)).frame(width: wide, height: high) } }
+          ForEach(files.filter { !missing.contains($0.id) }) { f in if isSeen { Picture(f, width: wide, height: high, radius: 12, crop: !one) { missing.insert(f.id) }.frame(height: high, alignment: .topLeading) } else { RoundedRectangle(cornerRadius: 12, style: .continuous).fill(T.ink(0.06)).frame(width: wide, height: high) } }
         }
       } else {
         Button { w.unfolded.formUnion([id + " shots"]) } label: {
@@ -94,7 +118,7 @@ private struct StepShots: View {
             .padding(.horizontal, 14).frame(minHeight: Hand.hasTouch ? 44 : 32).background(T.well, in: .rect(cornerRadius: 12, style: .continuous)).contentShape(Rectangle())
         }.buttonStyle(.plain).hand()
       }
-    }.frame(maxWidth: .infinity, alignment: .leading).onGeometryChange(for: CGFloat.self) { $0.size.width } action: { if $0 > 60, room != $0 { room = $0 } }.onScrollVisibilityChange(threshold: 0.01) { if $0 { isSeen = true } }
+    }.frame(maxWidth: .infinity, alignment: .leading).onGeometryChange(for: CGFloat.self) { $0.size.width } action: { if $0 > 60, room != $0 { room = $0; Self.lastRoom = $0 } }.onScrollVisibilityChange(threshold: 0.01) { if $0 { isSeen = true } }
   }
 }
 

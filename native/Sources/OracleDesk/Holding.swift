@@ -99,6 +99,17 @@ private struct Holds: ViewModifier {
       // (the right button works like a finger, too: held down, taken to a line and let go there)
       .overlay { RightClick({ begins($0, $1, .list) }, moves: desk.menu.drag) { if let id = desk.menu.lift() { desk.chooses(id) } } }
       #endif
+      #if os(iOS)
+      // (A face is drawn off at once, too, without waiting for its menu: a tap opens it, a pull takes it to a side or to the pins, a hold brings what one can do)
+      .gesture(Pull(isOn: from == .face && !atSide) { state, there in
+        switch state {
+        case .began: if desk.taking.held == nil, !desk.menu.isOpen { desk.holds(s, alone: alone, at: there, goes: true) }
+        case .changed: if desk.taking.goes { _ = desk.takes(there) }
+        case .ended: if desk.taking.goes { _ = desk.letsGo() }
+        default: desk.taking.ends()
+        }
+      })
+      #endif
       // (without a finger: the same things by name)
       .accessibilityActions {
         let spots = desk.spots(of: s)
@@ -136,6 +147,26 @@ struct Press: UIGestureRecognizerRepresentable {
   let then: (Stage, _ here: CGPoint, _ there: CGPoint) -> Void
   func makeUIGestureRecognizer(context: Context) -> UILongPressGestureRecognizer { let r = UILongPressGestureRecognizer(); r.minimumPressDuration = 0.32; r.allowableMovement = 12; r.isEnabled = isOn; return r }
   func handleUIGestureRecognizerAction(_ r: UILongPressGestureRecognizer, context: Context) { then(r.state, context.converter.localLocation, context.converter.location(in: .named(Desk.space))) }
+}
+/// A finger that rests for a blink and then goes sideways. One that swipes at once moves the row it is in. One that goes up or down moves the page, as ever; and the page waits until that is clear, which it is after a few points
+struct Pull: UIGestureRecognizerRepresentable {
+  let isOn: Bool, then: (UIGestureRecognizer.State, _ there: CGPoint) -> Void
+  final class Way: NSObject, UIGestureRecognizerDelegate {
+    private var down = 0.0
+    func gestureRecognizer(_ g: UIGestureRecognizer, shouldReceive t: UITouch) -> Bool { down = CACurrentMediaTime(); return true }
+    func gestureRecognizerShouldBegin(_ g: UIGestureRecognizer) -> Bool {
+      guard let p = g as? UIPanGestureRecognizer else { return true }
+      let v = p.velocity(in: p.view)
+      // (how long it lay still: the time since it came down, less what it took for the way at the speed it has now. A slow swipe has been on its way all the time, and moves the row)
+      let far = p.translation(in: p.view), still = CACurrentMediaTime() - down - hypot(far.x, far.y) / max(1, hypot(v.x, v.y))
+      return still > 0.14 && abs(v.x) > abs(v.y) * 1.2
+    }
+    func gestureRecognizer(_ g: UIGestureRecognizer, shouldBeRequiredToFailBy other: UIGestureRecognizer) -> Bool { other is UIPanGestureRecognizer && other.view is UIScrollView }
+  }
+  func makeCoordinator(converter: CoordinateSpaceConverter) -> Way { Way() }
+  func makeUIGestureRecognizer(context: Context) -> UIPanGestureRecognizer { let r = UIPanGestureRecognizer(); r.maximumNumberOfTouches = 1; r.delegate = context.coordinator; r.isEnabled = isOn; return r }
+  func updateUIGestureRecognizer(_ r: UIPanGestureRecognizer, context: Context) { if r.isEnabled != isOn { r.isEnabled = isOn } }
+  func handleUIGestureRecognizerAction(_ r: UIPanGestureRecognizer, context: Context) { then(r.state, context.converter.location(in: .named(Desk.space))) }
 }
 /// the keys of a keyboard on the desk, while the menu is up
 struct MenuKeys: UIViewRepresentable {

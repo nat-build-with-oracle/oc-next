@@ -312,7 +312,7 @@ extension Scripts {
   }
   static func keeps(_ b: Body, minutes: Int) -> String { path + tell(b.session, #"{"sleep":"longrun","hsession":"\#(b.hsession)"\#(minutes > 0 ? ",\"quietMin\":\(minutes)" : "")}"#, only: false) + "\n" }
 
-  private static func quoted(_ s: String) -> String { "\"$(printf %s '\(Data(s.utf8).base64EncodedString())' | base64 --decode)\"" }
+  static func quoted(_ s: String) -> String { "\"$(printf %s '\(Data(s.utf8).base64EncodedString())' | base64 --decode)\"" }
   /// waits until herdr takes words for it
   static func ready(_ r: NewPane) -> String { path + "i=0; while [ $i -lt 200 ]; do i=$((i + 1)); herdr --session \(r.session) agent get \(r.pane) </dev/null | grep -q '\"interactive_ready\":true' && exit 0; sleep 0.25; done\n" }
   /// The same conversation in the same herdr session: beside the others of its workspace when that is still there, else in one of the old name at the old place. Nobody's focus moves.
