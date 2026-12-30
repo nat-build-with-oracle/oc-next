@@ -69,11 +69,15 @@ private struct PinChip: View {
     return all
   }
   func sorted(_ all: [Busy], began: (Busy) -> Double) -> [Busy] {
-    all.map { b in (b, places[b.id].map { ($0.since, $0.began) } ?? (.infinity, began(b) / 1000)) }.sorted { ($1.1.0, $1.1.1, $0.0.id) < ($0.1.0, $0.1.1, $1.0.id) }.map(\.0)
+    all.map { b in (b, places[b.id].map { ($0.since, $0.began) } ?? (.infinity, began(b) / 1000)) }.sorted { a, b in
+      // (whoever waits for the person stands before all who only work)
+      let (x, y) = (Mood(a.0.first) == .needs, Mood(b.0.first) == .needs)
+      return x != y ? x : (b.1.0, b.1.1, a.0.id) < (a.1.0, a.1.1, b.0.id)
+    }.map(\.0)
   }
 }
 
-/// Who works at this moment or waits for the person, large, the newest in front: it comes in at the left and pushes the others on. Six at most, however wide the window is; the others are behind "+3",
+/// Who works at this moment or waits for the person, large. Who waits stands first, and then the newest: it comes in at the left and pushes the others on. Six at most, however wide the window is; the others are behind "+3",
 /// where one finds everybody by name. Nobody at work: nothing stands here
 struct Working: View {
   let desk: Desk, width: CGFloat
