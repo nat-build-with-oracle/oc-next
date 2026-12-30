@@ -62,7 +62,7 @@ targets:
         # (a phone that lies has no room for this page; an iPad turns as it likes)
         INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone: UIInterfaceOrientationPortrait
         # what one can choose in the settings (Signs.swift), beside the app's own
-        ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES: AppIconLab AppIconTeal AppIconViolet AppIconPaper AppIconGrey
+        ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES: AppIconLab AppIconGold AppIconTeal AppIconViolet AppIconPaper AppIconGrey
     sources:
       - &deskFiles { path: ../Sources/OracleDesk, name: From the Mac, includes: [Apps.swift, Bar.swift, Board.swift, BoardFile.swift, BoardPage.swift, Desk.swift, Finder.swift, Flight.swift, Front.swift, Holding.swift, Horn.swift, Idea.swift, MenuApps.swift, NewSession.swift, Opener.swift, Moons.swift, OracleMenu.swift, OracleMenuView.swift, Overview.swift, PackPage.swift, Packs.swift, Plugins.swift, Shelf.swift, Sides.swift, Signs.swift, SlateDemo.swift, SlateItem.swift, SlatePad.swift, SlatePage.swift, Sleep.swift, Steps.swift, Tasks.swift, TasksPage.swift, Theme.swift, ThumbGrid.swift, Two.swift, TwoZones.swift, Watch.swift] }
       - &labIcon { path: Icons/DeskLab.xcassets }
@@ -78,7 +78,7 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: com.buildwithoracle.ocnext.desk.lab
         OC_SCHEME: oracle-desk-lab
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIconLab
-        ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES: AppIcon AppIconTeal AppIconViolet AppIconPaper AppIconGrey
+        ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES: AppIcon AppIconGold AppIconTeal AppIconViolet AppIconPaper AppIconGrey
         INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone: UIInterfaceOrientationPortrait
         INFOPLIST_KEY_CFBundleDisplayName: Desk Lab
   # taps through an app like a person would; not a unit test
