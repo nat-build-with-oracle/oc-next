@@ -105,6 +105,7 @@
 		C6796AA44A0DB69F7432FA85 /* Plugins.swift in Sources */ = {isa = PBXBuildFile; fileRef = 577D725130B910031D454A7B /* Plugins.swift */; };
 		C755D46F53D97B4F900C4CED /* Watch.swift in Sources */ = {isa = PBXBuildFile; fileRef = 95365D7EF2187DCA4DE3C8B2 /* Watch.swift */; };
 		C80BA5BD83CF801ED1EDB52E /* OracleMenu.swift in Sources */ = {isa = PBXBuildFile; fileRef = FC6E7E2EC85F58ABFBB79C4D /* OracleMenu.swift */; };
+		C9362E95FC6A94EFC3E13E9A /* Tear.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2CDD155205D4DCC22417FFC0 /* Tear.swift */; };
 		CC35C56A515FAD377755C96F /* OracleKit in Frameworks */ = {isa = PBXBuildFile; productRef = 1E5F88DEB7AE25733B6093F2 /* OracleKit */; };
 		CEBBFAD72DAA902D927BF8C9 /* MoonRing.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6EF7C99EE4DE93C81C367BA4 /* MoonRing.swift */; };
 		CF3D9AAB10A1E12FFF9168E9 /* Grok.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 9627778B86B120D7C2DAABDB /* Grok.xcassets */; };
@@ -118,6 +119,7 @@
 		E0C1DC0E85BCFD75D06030D6 /* QueueView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0FF5A9ECDB41400CDD03B65E /* QueueView.swift */; };
 		E122D965D86728E1F481B0DB /* ListParts.swift in Sources */ = {isa = PBXBuildFile; fileRef = 520D8CBE1F48345BC3212DC0 /* ListParts.swift */; };
 		E128BEC5D18B8DC5F5D70A45 /* Packs.swift in Sources */ = {isa = PBXBuildFile; fileRef = 403F8D724BBD51F0C79D2CC1 /* Packs.swift */; };
+		E2388A5F709DE14BBDFA85D3 /* Tear.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2CDD155205D4DCC22417FFC0 /* Tear.swift */; };
 		E2A3FCA44B1A5C9934D58027 /* Spots.swift in Sources */ = {isa = PBXBuildFile; fileRef = DA4786BD9A45C42014887B86 /* Spots.swift */; };
 		E39D657E7818041D15DBBB18 /* SlateDemo.swift in Sources */ = {isa = PBXBuildFile; fileRef = 841283E86C85FE6F0E6A2FC6 /* SlateDemo.swift */; };
 		E7E664A478BDD0AB94F44149 /* Sleep.swift in Sources */ = {isa = PBXBuildFile; fileRef = 78A155996254EBA2E7879011 /* Sleep.swift */; };
@@ -161,6 +163,7 @@
 		274933C64560D5912669F09F /* One.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = One.xcassets; sourceTree = "<group>"; };
 		27B1263D97317729545753AD /* ThumbGrid.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ThumbGrid.swift; sourceTree = "<group>"; };
 		2A1A8E3AAFA129EB3E463D9E /* Opener.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Opener.swift; sourceTree = "<group>"; };
+		2CDD155205D4DCC22417FFC0 /* Tear.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Tear.swift; sourceTree = "<group>"; };
 		324FDAB3F832F3CCA515FCC7 /* Controls.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Controls.swift; sourceTree = "<group>"; };
 		385BFD4D9C4BEBE7C7E8616D /* Walk.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = Walk.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		403F8D724BBD51F0C79D2CC1 /* Packs.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Packs.swift; sourceTree = "<group>"; };
@@ -435,6 +438,7 @@
 				1EA5E41ABEE5E04B48D1EC5C /* Steps.swift */,
 				ABF18EE7DEA67255EC623864 /* Tasks.swift */,
 				8B186B8B47B796AB22AA1987 /* TasksPage.swift */,
+				2CDD155205D4DCC22417FFC0 /* Tear.swift */,
 				D4E63B7ADD5C0C9E4DA94E83 /* Theme.swift */,
 				27B1263D97317729545753AD /* ThumbGrid.swift */,
 				F9F37FBB79C763055B2D10BB /* Two.swift */,
@@ -837,6 +841,7 @@
 				699B63CB0952B40452EF5DC6 /* Steps.swift in Sources */,
 				8D14071A83E5C8423DB15E06 /* Tasks.swift in Sources */,
 				99F2F1E0081E1901CD741A07 /* TasksPage.swift in Sources */,
+				E2388A5F709DE14BBDFA85D3 /* Tear.swift in Sources */,
 				AFFA4908A8A76A686272ADEB /* Theme.swift in Sources */,
 				588CFA30B75B41774DDB47DC /* ThumbGrid.swift in Sources */,
 				9E019F62938784D340D9DBBB /* Two.swift in Sources */,
@@ -941,6 +946,7 @@
 				518C0D9720C72717B67B832C /* Steps.swift in Sources */,
 				BE9C1CFAF97B86E07CA42D84 /* Tasks.swift in Sources */,
 				2DFE2437268DCC22AAA40319 /* TasksPage.swift in Sources */,
+				C9362E95FC6A94EFC3E13E9A /* Tear.swift in Sources */,
 				00F03C7F8C687F214E4761BC /* Theme.swift in Sources */,
 				EDD505D045C7C2ECC970C8C0 /* ThumbGrid.swift in Sources */,
 				F7561578BE1F074D989D1249 /* Two.swift in Sources */,

@@ -35,7 +35,8 @@ extension Desk {
   var cards: [Watch] { horn == nil ? filled.map { [$0] } ?? opened : [other].compactMap { $0 }.filter(\.isBeside) }
   /// (closed or made small it fills nothing any more)
   var filled: Watch? { horn == nil ? opened.first { $0 === filling } : nil }
-  func fills(_ w: Watch) { filling = filled === w ? nil : w; w.focus.call() }
+  /// (on glass the keys would come up and take half of what was just won: only who writes already keeps them)
+  func fills(_ w: Watch) { filling = filled === w ? nil : w; if !Hand.hasTouch || w.focus.hasCursor { w.focus.call() } }
   var areTwo: Bool { cards.count + (horn == nil ? 0 : 1) == 2 }
   var hornEdge: Watch.Side { corner.isBeside ? corner.edge : side }
   /// Esc and the keys for its terminal are meant for this one: the one that has the cursor, else the last one

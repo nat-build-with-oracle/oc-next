@@ -339,3 +339,5 @@ of them moves, the screen is put together anew in every frame, however still the
 **A hold on what was said** (a right click on the Mac) has *Copy* and *Forward…*. Forward opens the finder; the words go into the field of whoever is chosen, with the name of who said them, and nothing is sent before one sends it.
 
 **One field for both.** Two who stand side by side have a field under them that goes to each (`Both.swift`). The words say so, as ⌘J of herdr does; whoever waits for an answer is left out, and a command wants a second press. Their own fields stay.
+
+**A card is torn open.** Two fingers, or two hands, take a card and go apart: it fills the screen. Together again, and it is as it was (`Tear.swift`). With one card open one of the hands may stand on the page beside it. On a Mac the trackpad does it.
