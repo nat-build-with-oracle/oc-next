@@ -33,11 +33,11 @@ private struct DetailsBody: View {
       }
       facts
       if Here.reach.canRest(b.id) {
-        // (one press. Where something stops with it that does not come back by itself the question stands here, and the same button answers it)
+        // (the first press asks, here, and the same button answers it)
         let r = Resting.shared, why = r.asks[b.id], wakes = b.isWaking || r.rousing.contains(b.id), isBusy = r.going.contains(b.id) || wakes
         VStack(spacing: 8) {
           if let why { Txt(Resting.question(why), .body, T.needs).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true) } else if let t = r.trouble[b.id] { Txt(t, .small, T.danger).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true) }
-          Button { Task { if b.pane.isEmpty { await r.wake(b.id, Here.reach) } else { _ = await r.sleep(b.id, Here.reach) } } } label: { Label(wakes ? Resting.waking : b.pane.isEmpty ? Resting.wake : Resting.sleep, systemImage: b.pane.isEmpty || wakes ? Resting.sun : Resting.moon) }.buttonStyle(Pill(height: 32)).disabled(isBusy)
+          Button { Task { if b.pane.isEmpty { await r.wake(b.id, Here.reach) } else { _ = await r.sleep(b.id, Here.reach, knows: b.stirs) } } } label: { Label(wakes ? Resting.waking : b.pane.isEmpty ? Resting.wake : Resting.sleep, systemImage: b.pane.isEmpty || wakes ? Resting.sun : Resting.moon) }.buttonStyle(Pill(height: 32)).disabled(isBusy)
         }.frame(maxWidth: .infinity)
       }
       if soul.bodies.count > 1 { others }

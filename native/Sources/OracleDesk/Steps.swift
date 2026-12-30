@@ -13,6 +13,13 @@ import OracleKit
 ///   breaks=before|after|picture| (the line of made-up computers, while words are sent)  slow=SECONDS (so long that takes)  twin (a second oracle of the same name)  sent (prints what got into their chats)  hears=ROW[/SESSION] (which chat the choice goes into)  again=ROW[/no] (what nobody knows of is told once more)
 ///   yes, no (to the question about the folder)  leave  desk (prints what there is)
 extension Desk {
+  private var heldFor: Int {
+    #if os(macOS)
+    Hand.held
+    #else
+    0
+    #endif
+  }
   func step(_ name: String, _ v: String) async -> Bool {
     let p = v.split(separator: "/").map(String.init), m = machines.first { $0.id == p.first }, c = p.count > 1 ? m?.crews.first { $0.session == p[1] } : nil
     switch name {
@@ -52,9 +59,17 @@ extension Desk {
     // the menu of somebody, out of the middle of the page, as if a mouse had pressed there; hold=NAME/N its Nth place, hold=NAME/N/finger under a finger, /card out of its card
     case "hold":
       let who = p.first ?? "", all = machines.flatMap(\.sessions).first(where: { names[$0.id]?.lowercased() == who.lowercased() }).map { s in ((p.count > 1 ? Int(p[1]) : nil).flatMap { n in let all = spots(of: s); return all.indices.contains(n - 1) ? all[n - 1].session : nil }) ?? s }
-      if let s = all { openMenu(s, from: p.last == "card" ? .card : .row, box: CGRect(x: 280, y: 370, width: 200, height: 52), at: CGPoint(x: 380, y: 396), isFinger: p.last == "finger"); if p.last != "finger" { _ = menu.lift() }; try? await Task.sleep(for: .milliseconds(200)) } else { print("STAGE nobody called \(who)") }
+      if let s = all { openMenu(s, from: p.last == "card" ? .card : .row, box: CGRect(x: 280, y: 370, width: 200, height: 52), at: CGPoint(x: 380, y: 396), isFinger: p.last == "finger", look: p.last == "ring" ? .ring : .list); if p.last != "finger" { _ = menu.lift() }; try? await Task.sleep(for: .milliseconds(200)) } else { print("STAGE nobody called \(who)") }
     // what stands in it (lines), a line under the pointer (over=ID), and that one pressed (take, or take=ID)
-    case "lines": print("MENU " + (menu.open.map { o in "\(names[o.session.id] ?? "?")@\(at(o.session)) | " + (o.spots.count > 1 ? placeIDs(o).count.description + " places | " : "") + (o.rows + menuApps(o)).map { r in r.name + (r.value.map { " (\($0))" } ?? "") }.joined(separator: ", ") + (menu.over.map { " OVER \($0)" } ?? "") + (menu.app.map { " APP \($0)" } ?? "") } ?? "closed"))
+    case "lines":
+      if let o = menu.open, o.look == .ring, let ring = menu.ring {
+        // (whose, how many circles' worth of places, every satellite with where it is; what the finger means)
+        let all = ring.moons.map { "\($0.id.hasPrefix("spot:") ? "spot" : $0.id) \(Int($0.at.x)),\(Int($0.at.y))" }
+        print("RING \(names[o.session.id] ?? "?")@\(at(o.session)) | \(o.spots.count) places | " + all.joined(separator: ", ") + " | far \(Int(ring.r)) moved \(Int(hypot(ring.c.x - o.middle.x, ring.c.y - o.middle.y)))" + (menu.over.map { " OVER \($0)" } ?? "") + (menu.stays ? " stays" : ""))
+      } else {
+        print("MENU " + (menu.open.map { o in "\(names[o.session.id] ?? "?")@\(at(o.session)) | " + (o.spots.count > 1 ? placeIDs(o).count.description + " places | " : "") + (o.rows + menuApps(o)).map { r in r.name + (r.value.map { " (\($0))" } ?? "") }.joined(separator: ", ") + (menu.over.map { " OVER \($0)" } ?? "") + (menu.app.map { " APP \($0)" } ?? "") } ?? "closed"))
+      }
+    case "holdtime": print("HOLD \(heldFor) ms")
     case "over": menu.hover(v)
     case "take": if let id = v.isEmpty ? menu.over : v { chooses(id) }
     case "call": if v.hasPrefix("oracle:") { let who = v.dropFirst(7).lowercased(); if let s = machines.flatMap(\.sessions).first(where: { names[$0.id]?.lowercased() == who }) { callAll(s) } else { print("STAGE nobody called \(who)") } } else if v.hasPrefix("work:") { if let w = works.first(where: { $0.id == v }) { call(w) } else { print("STAGE no work \(v)") } } else if let m { call(m, c) } else { print("STAGE no computer \(v)") }
@@ -117,13 +132,19 @@ extension Desk {
     case "leave": opener?.leave()
     case "doze":
       guard let s = machines.flatMap(\.sessions).first(where: { names[$0.id]?.lowercased() == p.first?.lowercased() && (p.count < 2 || at($0).lowercased() == p[1].lowercased()) }) else { print("STAGE nobody called \(v)"); return true }
-      let from = Date.now
-      letSleep(s)
+      // (as a person does it: the press, and a yes where nothing stops with it. Else the question stands, and a second doze is the yes. doubts=WHO: only the press)
+      let from = Date.now, second = asksSleep.map { $0.s.id == s.id && !$0.why.isEmpty } ?? false
+      if !second { letSleep(s) }
+      for _ in 0..<40 where asksSleep?.isReady == false { try? await Task.sleep(for: .milliseconds(50)) }
+      if let why = (try? await reach.stirs([s.id]))?[s.id], !why.isEmpty, let a = asksSleep, a.why.isEmpty { a.why = why }
+      if let a = asksSleep, !second, !a.why.isEmpty { print("DOZE \(names[s.id] ?? "?") asks: \(Resting.question(a.why)) in 0.0 s"); return true }
+      if let a = asksSleep { sleeps(a) }
       try? await Task.sleep(for: .milliseconds(50))
       for _ in 0..<600 where Resting.shared.going.contains(s.id) { try? await Task.sleep(for: .milliseconds(50)) }
       let took = Date.now.timeIntervalSince(from)
       try? await Task.sleep(for: .milliseconds(150))
-      print("DOZE \(names[s.id] ?? "?") " + (Resting.shared.asks[s.id].map { "asks: \(Resting.question($0))" } ?? Resting.shared.trouble[s.id].map { "trouble: \($0)" } ?? "sleeps") + " in \(String(format: "%.1f", took)) s")
+      print("DOZE \(names[s.id] ?? "?") " + (asksSleep.map { "asks: \(Resting.question($0.why))" } ?? Resting.shared.trouble[s.id].map { "trouble: \($0)" } ?? "sleeps") + " in \(String(format: "%.1f", took)) s")
+    case "doubts": if let s = machines.flatMap(\.sessions).first(where: { names[$0.id]?.lowercased() == v.lowercased() }) { letSleep(s) } else { print("STAGE nobody called \(v)") }
     case "rouse":
       let q = v.split(separator: "/", maxSplits: 1).map(String.init)
       guard let s = machines.flatMap(\.asleep).first(where: { names[$0.id]?.lowercased() == q.first?.lowercased() }) else { print("STAGE nobody called \(v) sleeps"); return true }

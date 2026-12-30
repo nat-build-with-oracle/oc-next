@@ -1,8 +1,8 @@
 import OracleCore
 import SwiftUI
 
-/// Letting one sleep, and waking it, the same in every app (Sleeping.swift in the core). One press; only where something would stop that does not come back by itself
-/// there is one short question, and the same press answers it
+/// Letting one sleep, and waking it, the same in every app (Sleeping.swift in the core). A finger slips, so the first press only asks, every time, and the second one does it; where
+/// something would stop that does not come back by itself the question says so
 @MainActor @Observable public final class Resting {
   public static let shared = Resting()
   /// on their way to sleep, by the id of the session
@@ -18,9 +18,13 @@ import SwiftUI
   private init() {}
 
   /// true: it sleeps now. false: there is a question, or it did not work, or it is on its way already
-  public func sleep(_ id: String, _ reach: any Reaching) async -> Bool {
+  /// sure: the person has been asked; knows: what one sees from here that would stop
+  public func sleep(_ id: String, _ reach: any Reaching, sure: Bool = false, knows: [Stir] = []) async -> Bool {
     guard !going.contains(id) else { return false }
-    let anyway = asks[id] != nil
+    let asked = asks[id]
+    if !sure, asked == nil { trouble[id] = nil; ask(id, knows); return false }
+    // (a plain question said nothing of what stops: if there is something it is asked once more)
+    let anyway = asked?.isEmpty == false
     (asks[id], trouble[id]) = (nil, nil)
     going.insert(id)
     defer { going.remove(id) }
@@ -60,6 +64,7 @@ import SwiftUI
   public static var wake: String { L("ปลุก", "Wake") }
   public static var waking: String { L("กำลังปลุก…", "waking …") }
   public static func question(_ why: [Stir]) -> String {
+    if why.isEmpty { return L("ให้หลับเลยไหม", "Let it sleep?") }
     let all = why.map { w in switch w { case .works: L("กำลังทำงานอยู่", "It is at work"); case .asks: L("กำลังรอคุณตอบ", "It asks you something"); case .bot: L("บอทของมันจะออฟไลน์", "Its bot goes offline") } }
     return (all.count > 1 ? L(all.joined(separator: " และ"), all[0] + ", and " + all.dropFirst().map { $0.prefix(1).lowercased() + $0.dropFirst() }.joined(separator: ", and ")) : all.first ?? "") + L(" ให้หลับเลยไหม", ". Let it sleep anyway?")
   }
@@ -79,22 +84,21 @@ extension OracleCore.Body {
 }
 
 extension OracleCore.Body {
+  /// what one sees from here that would stop if it slept
+  public var stirs: [Stir] { status == "blocked" ? [.asks] : status == "working" ? [.works] : [] }
   /// a message to it can take files along: also to one that we let sleep, for it wakes first
   public var takesFiles: Bool { !pane.isEmpty || slept != nil }
 }
 
-/// What a menu has for it: sleep, or awake again. Of one at work it is known before, and the question stands in the menu itself
+/// What a menu has for it: sleep, or awake again. The question before it sleeps stands in the menu itself
 public struct RestItem: View {
   let b: OracleCore.Body, reach: any Reaching
   public init(_ b: OracleCore.Body, _ reach: any Reaching) { (self.b, self.reach) = (b, reach) }
   public var body: some View {
-    let why: [Stir] = b.status == "blocked" ? [.asks] : b.status == "working" ? [.works] : []
     if !reach.canRest(b.id) || b.isWaking { EmptyView() }
     else if b.pane.isEmpty { Button { Task { await Resting.shared.wake(b.id, reach) } } label: { Label(Resting.wake, systemImage: Resting.sun) } }
-    else if why.isEmpty { Button { sleep() } label: { Label(Resting.sleep, systemImage: Resting.moon) } }
-    else { Menu { Section(Resting.question(why)) { Button { Resting.shared.ask(b.id, why); sleep() } label: { Label(Resting.sleep, systemImage: Resting.moon) } } } label: { Label(Resting.sleep, systemImage: Resting.moon) } }
+    else { Menu { Section(Resting.question(b.stirs)) { Button { Resting.shared.ask(b.id, b.stirs); Task { _ = await Resting.shared.sleep(b.id, reach, sure: true) } } label: { Label(Resting.sleep, systemImage: Resting.moon) } } } label: { Label(Resting.sleep, systemImage: Resting.moon) } }
   }
-  private func sleep() { Task { _ = await Resting.shared.sleep(b.id, reach) } }
 }
 
 /// The line over the text field: the question before it sleeps, that it wakes, what it asks when it comes up, and for one that sleeps the way back. Nothing for everybody else

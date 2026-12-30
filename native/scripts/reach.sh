@@ -52,7 +52,7 @@ go family "open=$(s 1);wait=2;key=cmd+l;wait=.3;tree=$out/family1.tree;key=cmd+l
 go command "open=$(s 1);wait=2;key=cmd+j;key=cmd+j;type=/rrr;key=return;wait=.6;tree=$out/command1.tree;note=asked;field;key=return;wait=3;dump"
 go twin "open=$(s 7);wait=2.5"
 # one sleeps, in the details, and a word wakes it; one at work is asked about first
-go sleep "open=$(s 5);panel=details;wait=2;press=Let it sleep;wait=2.5;tree=$out/sleep1.tree;type=Is it there now?;key=return;wait=.8;tree=$out/sleep2.tree;until=answered;wait=1;dump"
+go sleep "open=$(s 5);panel=details;wait=2;press=Let it sleep;wait=.6;press=Let it sleep;wait=2.5;tree=$out/sleep1.tree;type=Is it there now?;key=return;wait=.8;tree=$out/sleep2.tree;until=answered;wait=1;dump"
 go works "open=$(s 8);panel=details;wait=2;press=Let it sleep;wait=1;tree=$out/works1.tree;press=Let it sleep;wait=2.5"
 go others "open=$(s 1);wait=2;press=Homekeeper wrote;wait=.6"
 go long "open=$(s 4);wait=2;draft=' && touch /tmp/no \$(id) \`id\`;send;wait=4;dump"

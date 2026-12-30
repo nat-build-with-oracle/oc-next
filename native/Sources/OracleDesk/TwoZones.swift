@@ -42,8 +42,7 @@ extension Desk {
   /// true: it is on its way to a side, and no longer to a line of the menu
   func takes(_ p: CGPoint) -> Bool {
     // (before the menu is all there nobody can want to go past it)
-    let lines = Array(menu.spots.at.values), all = menu.isUp && !lines.isEmpty ? lines.dropFirst().reduce(lines[0]) { $0.union($1) } : nil
-    let goes = taking.moves(p, width, on: menu.isOpen && menu.spots.under(p) != nil, menu: menu.isOpen ? all : nil, beside: besides)
+    let goes = taking.moves(p, width, on: menu.isOpen && menu.under(p) != nil, menu: menu.isOpen ? menu.bounds : nil, beside: besides)
     if goes, menu.isOpen { menu.close() }
     return goes
   }
@@ -88,23 +87,26 @@ struct Zones: View {
     let t = desk.taking
     ZStack {
       // (one that would lie over the face that is held, or its name, waits until that is on its way)
-      if let h = t.held { ForEach([Watch.Side.left, .right], id: \.self) { if t.goes || Self.zone(h.from, desk.width) != $0 { zone($0, t.over == $0 && !t.joins) } }; if let b = desk.besides, !b.at.contains(h.from.x) || t.goes { zone(b.side, t.joins, beside: true) } }
+      if let h = t.held { ForEach([Watch.Side.left, .right], id: \.self) { if t.goes || (Self.zone(h.from, desk.width) != $0 && isFree($0)) { zone($0, t.over == $0 && !t.joins) } }; if let b = desk.besides, !b.at.contains(h.from.x) || t.goes { zone(b.side, t.joins, beside: true) } }
       if t.goes, let s = t.held?.session { Moving(face: desk.face(s), mood: Mood(s), taking: t).transition(.scale(scale: 0.6).combined(with: .opacity)) }
     }.frame(maxWidth: .infinity, maxHeight: .infinity).allowsHitTesting(false).accessibilityHidden(true)
       .moves(.easeOut(duration: 0.18), "\(t.held == nil) \(t.goes)").moves(.easeOut(duration: 0.14), t.over).moves(.easeOut(duration: 0.14), t.joins)
       .sensoryFeedback(.selection, trigger: t.over) { _, new in new != nil }
   }
-  /// As long as somebody is only held, their menu is what counts: a narrow strip at the edge says that there is a way, and covers nothing. It grows once the face is on its way
+  /// no satellite and no name stands where its sign would be
+  private func isFree(_ side: Watch.Side) -> Bool { desk.menu.ring.map { side == .left ? $0.box.minX > 44 : $0.box.maxX < desk.width - 44 } ?? true }
+  /// As long as somebody is only held, their satellites are what counts: a small sign at the edge, as high as the finger, says that there is a way, and covers nothing. It grows once the
+  /// face is on its way
   private func zone(_ to: Watch.Side, _ on: Bool, beside: Bool = false) -> some View {
     let goes = desk.taking.goes, side = beside ? to.across : to, left = side == .left, shape = RoundedRectangle(cornerRadius: 28, style: .continuous), ink = on ? T.accentText : T.text
     return VStack(spacing: 9) {
       Image(systemName: beside ? "rectangle.split.2x1" : left ? "sidebar.left" : "sidebar.right").font(.system(size: goes ? 22 : 14, weight: .medium))
       if goes { Text(beside ? L("เปิดชิดกัน", "Open beside") : left ? L("เปิดซ้าย", "Open left") : L("เปิดขวา", "Open right")).font(.system(size: 14, weight: .semibold)).multilineTextAlignment(.center) }
-    }.foregroundStyle(ink).frame(width: goes ? Self.wide - 12 + (on ? 14 : 0) : 26).padding(.top, 72).frame(maxHeight: .infinity, alignment: .top)
+    }.foregroundStyle(ink).frame(width: goes ? Self.wide - 12 + (on ? 14 : 0) : 26).padding(.top, goes ? 72 : 0).frame(maxHeight: goes ? .infinity : 104, alignment: goes ? .top : .center)
       // (the words stand near its top: in the middle the face would lie over them)
       .background(T.accent.opacity(on ? 0.24 : 0), in: shape).background(T.bar.opacity(0.97), in: shape).overlay(shape.strokeBorder(on ? T.accent : T.ink(0.2), lineWidth: on ? 2 : 1)).shadow(color: .black.opacity(0.22), radius: 16, y: 5)
-      .padding(left ? .leading : .trailing, 8 + (beside ? Hand.bar + Hand.inset : 0)).padding(.top, Self.top).padding(.bottom, 10)
-      .frame(maxWidth: .infinity, alignment: left ? .leading : .trailing)
+      .padding(left ? .leading : .trailing, 8 + (beside ? Hand.bar + Hand.inset : 0)).padding(.top, goes ? Self.top : max(Self.top, (desk.taking.held?.from.y ?? 0) - 52)).padding(.bottom, 10)
+      .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: left ? .topLeading : .topTrailing)
       .transition(beside ? .opacity : .offset(x: left ? -Self.wide : Self.wide).combined(with: .opacity))
   }
   /// (under the window's own buttons)

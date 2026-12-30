@@ -172,7 +172,7 @@ struct Finder: View {
 /// an oracle in the list has its menu, as everywhere
 private struct HoldsFound: ViewModifier {
   let desk: Desk, f: Found
-  @ViewBuilder func body(content: Content) -> some View { if case .oracle(let b) = f.what { content.buttonStyle(.plain).holds(desk, b.first) } else { content.buttonStyle(.plain) } }
+  @ViewBuilder func body(content: Content) -> some View { if case .oracle(let b) = f.what { content.holdable().holds(desk, b.first).accessibilityLabel([f.name, b.first.about(desk.me).isEmpty || Mood(b.first) == .needs ? Mood(b.first).words : b.first.about(desk.me)].joined(separator: ", ")) } else { content.buttonStyle(.plain) } }
 }
 private struct FoundRow: View {
   let desk: Desk, f: Found, isAt: Bool, take: () -> Void
@@ -202,7 +202,7 @@ private struct FoundRow: View {
     if case .asleep(let s) = f.what { if s.isWaking { SpinArc(T.works, width: 2, part: 0.6).frame(width: 18, height: 18).padding(.trailing, 8) } else { WakeRound(desk: desk, s: s, size: side) } }
     else if let s = one {
       let r = Resting.shared, going = r.going.contains(s.id)
-      Button { desk.letSleep(s, shown: true) } label: { Image(systemName: Resting.moon).font(.system(size: side * 0.4, weight: .semibold)).foregroundStyle(r.asks[s.id] == nil ? T.text : T.onText).frame(width: side, height: side).background(r.asks[s.id] == nil ? T.ink(0.1) : T.text, in: .circle).overlay { if going { SpinArc(T.works, width: 2, part: 0.35, seconds: 1.4) } }.contentShape(Circle()) }.buttonStyle(.plain).hand().help(Resting.sleep).accessibilityLabel(L("ให้ \(f.name) หลับ", "Let \(f.name) sleep"))
+      Button { desk.letSleep(s) } label: { Image(systemName: Resting.moon).font(.system(size: side * 0.4, weight: .semibold)).foregroundStyle(T.text).frame(width: side, height: side).background(T.ink(0.1), in: .circle).overlay { if going { SpinArc(T.works, width: 2, part: 0.35, seconds: 1.4) } }.contentShape(Circle()) }.buttonStyle(.plain).hand().help(Resting.sleep).accessibilityLabel(L("ให้ \(f.name) หลับ", "Let \(f.name) sleep"))
     }
   }
   /// somebody in one place, on the chosen line: that one can sleep with a press here
@@ -217,8 +217,7 @@ private struct FoundRow: View {
     FaceView(desk.face(s), size: 32).frame(width: 40, height: 40).overlay { if mood == .works { SpinArc(mood.ink, width: 2, part: 0.35, seconds: 1.6) } else if mood == .needs { Circle().strokeBorder(mood.ink, lineWidth: 2) } }
     VStack(alignment: .leading, spacing: 1) {
       name
-      // (its question stands in the line itself, and the same moon answers it)
-      if let q = isAt ? Resting.shared.asks[s.id].map(Resting.question) ?? Resting.shared.trouble[s.id] : nil { Txt(q, .small.weight(.semibold), T.needsText).lineLimit(1).minimumScaleFactor(0.8) }
+      if let q = isAt ? Resting.shared.trouble[s.id] : nil { Txt(q, .small.weight(.semibold), T.needsText).lineLimit(1).minimumScaleFactor(0.8) }
       else { Txt(mood == .needs || about.isEmpty ? mood.words : about, .small, mood == .needs ? T.needsText : mood == .works ? T.worksText : T.text2).lineLimit(1) }
     }.layoutPriority(1)
     Spacer(minLength: 8)

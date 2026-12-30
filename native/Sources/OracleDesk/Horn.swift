@@ -169,7 +169,7 @@ struct HornCard: View {
       }.padding(.horizontal, 12).padding(.vertical, 11)
     }
     .background(T.float).clipShape(.rect(cornerRadius: 34, style: .continuous)).overlay(RoundedRectangle(cornerRadius: 34, style: .continuous).strokeBorder(T.ink(0.16), lineWidth: 1)).shadow(color: .black.opacity(isBar ? 0.18 : 0.45), radius: isBar ? 14 : 36, y: isBar ? 4 : 16)
-    .drawnAway(desk.hornEdge) { desk.horn = nil }
+    .drawnAway(desk.hornEdge, desk, wide: isBar ? Hand.bar : Hand.card.width, crosses: { desk.shift(nil) }) { desk.horn = nil }
     .background { if desk.seek == nil, desk.active == nil { Button("") { desk.horn = nil }.keyboardShortcut(.cancelAction).opacity(0).accessibilityHidden(true) } }
     .accessibilityElement(children: .contain).accessibilityLabel(L("โทรโข่งถึง \(desk.called(h))", "Megaphone to \(desk.called(h))"))
   }

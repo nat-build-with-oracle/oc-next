@@ -44,8 +44,14 @@ struct Overview<Top: View>: View {
               if case .pack(let id) = desk.page { PackPage(desk: desk, id: id, width: min(1100, width)).id(id) }
               if !all.isEmpty { foot(narrow) }
             }.overlayPreferenceValue(FaceSpots.self) { Flight(desk: desk, spots: $0) }.frame(minWidth: 0, maxWidth: desk.list == .tasks && desk.pad.isBoard || desk.list == .canvas ? 1680 : 1100, alignment: .leading).frame(minWidth: 0, maxWidth: .infinity).thinScrollers()
+              // (on a Mac it belongs to the page: what stands in a margin of AppKit's scroll view takes no click there, and that was every line at the foot of the window)
+              #if os(macOS)
+              .padding(.bottom, desk.covers(ground))
+              #endif
           }
+          #if os(iOS)
           .contentMargins(.bottom, desk.covers(ground), for: .scrollContent)
+          #endif
           .onChange(of: desk.reach.board.looked, initial: true) { desk.reread(); desk.looksAtSlates() }.onChange(of: desk.reach.board.souls) { desk.seesWhoStops() }
           // (from one list to another it stays as deep as it was. What is about something else begins at its top; on a phone every page does: there the place on the last one says nothing)
           .onChange(of: desk.page) { was, now in if desk.fresh == nil, !was.isList || !now.isList || narrow && Hand.hasTouch { to.scrollTo("top", anchor: .top) }; if now != .apps { AppFind.one.close() } }

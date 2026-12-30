@@ -72,7 +72,7 @@ extension Desk {
   /// over a face that stands at that corner
   var thumbLift: CGFloat { faces.contains { $0.side == .left && $0.high > 0.8 } ? Hand.bubble + 20 : 0 }
 }
-extension Desk { var showsIdea: Bool { opener == nil && slate.near == nil && !isCarrying && (list != .tasks || pad.isBoard && !pad.isOver) } }
+extension Desk { var showsIdea: Bool { opener == nil && slate.near == nil && !isCarrying && crossing == nil && (list != .tasks || pad.isBoard && !pad.isOver) } }
 
 /// For the left thumb: the same as the bar above. It says where one is; a press goes on to the next, and held it shows them all (ThumbGrid.swift)
 struct Turner: View {
@@ -81,7 +81,7 @@ struct Turner: View {
   @State private var spots = ThumbSpots()
   var body: some View {
     GeometryReader { g in
-      let ground = desk.ground(g.size.width), room = g.size.width - ground.taken, isHere = desk.opener == nil && !desk.isCarrying && !desk.pad.hasIdea && desk.slate.near == nil && !(desk.list == .tasks && desk.pad.isOver) && ground.hasFoot, side: CGFloat = g.size.width < 600 ? 12 : 20
+      let ground = desk.ground(g.size.width), room = g.size.width - ground.taken, isHere = desk.opener == nil && !desk.isCarrying && desk.crossing == nil && !desk.pad.hasIdea && desk.slate.near == nil && !(desk.list == .tasks && desk.pad.isOver) && ground.hasFoot, side: CGFloat = g.size.width < 600 ? 12 : 20
       // (over a face that stands at that corner)
       let lift = desk.thumbLift
       ZStack(alignment: .bottomLeading) {
@@ -117,14 +117,14 @@ struct Turner: View {
         if words { ZStack(alignment: .leading) { ForEach(Level.allCases, id: \.self) { Text($0.words).hidden() }; Text(name) }.font(.system(size: 15, weight: .semibold)).lineLimit(1).fixedSize() }
         Image(systemName: "chevron.right").font(.system(size: 11, weight: .bold)).foregroundStyle(T.text2).rotationEffect(.degrees(thumbed == nil ? 0 : -90))
       }.foregroundStyle(T.text).padding(.leading, 12).padding(.trailing, 16).frame(height: 48).background(T.bar, in: .capsule).overlay(Capsule().strokeBorder(T.ink(0.16), lineWidth: 1)).shadow(color: .black.opacity(0.28), radius: 12, y: 4).contentShape(Capsule())
-    }.holdable().hand().gesture(Press { state, _, there in
+    }.holdable().hand().held { state, _, there in
       switch state {
       case .began: thumbed = Thumbed(from: there)
       case .changed: move(there)
       case .ended: if let o = thumbed?.over { go(o) } else { thumbed?.stays = true }
       default: thumbed = nil
       }
-    })
+    }
     #if os(macOS)
     .overlay { RightClick { _, _ in thumbed = Thumbed(stays: true) } }
     #endif

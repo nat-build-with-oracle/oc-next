@@ -3,7 +3,7 @@ import OracleKit
 import SwiftUI
 
 // How the menu of an oracle looks and where it stands (OracleMenu.swift says what is in it). It lies over the page and changes nothing of it: whoever was pressed gets a rim from here, and
-// under a finger the page around it is dimmed. So the page is not laid out anew when it opens.
+// under a finger the page around it is dimmed. So the page is not laid out anew when it opens. Held, it is a ring of satellites first (Satellites.swift).
 
 extension Hand {
   #if os(macOS)
@@ -26,14 +26,18 @@ private struct MenuOver: View {
   var body: some View {
     let menu = desk.menu
     GeometryReader { g in
-      let s = Spread(o: o, thai: Self.isThai(desk, o), k: Role.factor(reader), wide: Hand.menu, line: Hand.deed * Role.factor(reader)), left = s.isLeft(g.size.width)
+      let s = Spread(o: o, thai: Self.isThai(desk, o), k: Role.factor(reader), wide: Hand.menu, line: Hand.deed * Role.factor(reader)), left = s.isLeft(g.size.width), ring = o.look == .ring ? desk.ring(o, in: g.size, Role.factor(reader)) : nil
       ZStack(alignment: .topLeading) {
         around(g.size)
-        Place(s: s, isApp: menu.app != nil) {
-          MenuCard(desk: desk, o: o, face: desk.face(o.session)).frame(width: min(Hand.menu, g.size.width - 24))
-            .scaleEffect(out || Motion.isLess ? 1 : 0.94, anchor: UnitPoint(x: left ? 1 : 0, y: 0.1)).opacity(out ? 1 : 0)
+        if let ring { Satellites(desk: desk, o: o, ring: ring.0, all: ring.1, room: g.size) } else if o.look == .list {
+          Place(s: s, isApp: menu.app != nil) {
+            MenuCard(desk: desk, o: o, face: desk.face(o.session)).frame(width: min(Hand.menu, g.size.width - 24))
+              .scaleEffect(out || Motion.isLess ? 1 : 0.94, anchor: UnitPoint(x: left ? 1 : 0, y: 0.1)).opacity(out ? 1 : 0)
+          }
         }
       }
+      // (no room for a ring in a window this small: the list, then)
+      .onChange(of: ring?.0, initial: true) { if o.look == .ring { menu.ring = ring?.0; if ring == nil, g.size.width > 0 { desk.listsMenu() } } }
     }
     .onAppear { withAnimation(.easeOut(duration: Motion.isLess ? 0.12 : OracleMenu.comes)) { out = true } }
     .background { MenuKeys(isOn: !menu.types) { desk.menuKey($0) } }
@@ -42,15 +46,17 @@ private struct MenuOver: View {
   private static func isThai(_ desk: Desk, _ o: OracleMenu.Open) -> Bool { MenuWho(desk, o.session).what.isThai }
   /// Beside it: a press there closes it. Under a finger the page is dimmed to a half, not blurred, so one sees whom to hold next; whoever is held stands out of that
   private func around(_ z: CGSize) -> some View {
-    let round: CGFloat = o.from == .face ? 20 : 14, shape = RoundedRectangle(cornerRadius: round, style: .continuous)
+    let round: CGFloat = o.from == .face ? 20 : 14, shape = RoundedRectangle(cornerRadius: round, style: .continuous), isRing = o.look == .ring
+    // (what goes past the bars of a device starts at the edge of its glass, and the box is counted from below them: so only the shade and the way out go there)
     return ZStack(alignment: .topLeading) {
-      if o.isFinger, z.width > 0 { Path { p in p.addRect(CGRect(x: -100, y: -200, width: z.width + 200, height: z.height + 400)); if o.from != .card { p.addPath(shape.path(in: o.box)) } }.fill(T.shade, style: FillStyle(eoFill: true)).opacity(out ? 1 : 0) }
-      if o.from != .card { shape.fill(T.ink(0.06)).strokeBorder(T.ink(o.isFinger ? 0.65 : 0.3), lineWidth: o.isFinger ? 1.5 : 1).frame(width: o.box.width, height: o.box.height).offset(x: o.box.minX, y: o.box.minY) }
+      if o.isFinger || isRing, z.width > 0 { Path { p in p.addRect(CGRect(x: -100, y: -200, width: z.width + 200, height: z.height + 400)); if o.from != .card, !isRing { p.addPath(shape.path(in: o.box)) } }.fill(T.shade, style: FillStyle(eoFill: true)).opacity(out ? (o.isFinger ? 1 : 0.7) : 0).allowsHitTesting(false) }
+      if o.from != .card, !isRing { shape.fill(T.ink(0.06)).strokeBorder(T.ink(o.isFinger ? 0.65 : 0.3), lineWidth: o.isFinger ? 1.5 : 1).frame(width: o.box.width, height: o.box.height).offset(x: o.box.minX, y: o.box.minY) }
       Button { desk.menu.close() } label: { Color.clear.contentShape(Rectangle()) }.buttonStyle(.plain).accessibilityLabel(L("ปิดเมนู", "Close the menu"))
         #if os(macOS)
         .overlay { RightClick { _, _ in desk.menu.close() } }
         #endif
-    }.ignoresSafeArea()
+        .ignoresSafeArea()
+    }
   }
 
   /// the measures of one that opens, known before it is drawn

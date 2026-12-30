@@ -367,6 +367,10 @@ enum Level: String, CaseIterable {
   var corner: Watch
   var other: Watch?
   /// how wide the window is
+  /// a card is drawn over to the other side of the window (Watch.swift)
+  var crossing: Crossing?
+  /// somebody shall sleep, and the person has not said yes yet
+  var asksSleep: SleepAsk?
   var width: CGFloat = 0 { didSet { if (oldValue == 0 || oldValue >= Self.twoFrom) != fitsTwo { widens() } } }
   /// the one that had to go because the window became too small for two, and whether it had a face before; and the two that were open when the app ended and were not seen yet
   @ObservationIgnored var parted: (Watch, Bool)?

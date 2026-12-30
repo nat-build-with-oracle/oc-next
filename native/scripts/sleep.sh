@@ -76,14 +76,14 @@ a second line" > /dev/null; sleep 0.5
 who > "$out/who1"; spaces > "$out/spaces1"
 
 # ── to sleep ──
-desk sleep1 "level=sessions;doze=Solis;naps;wait=.6;tree=$out/sleep1.tree;doze=River;doze=Beacon;doze=Orchard;doze=Mosaic;doze=Atlas;doze=Compass;naps"
+desk sleep1 "level=sessions;doubts=Solis;wait=.6;tree=$out/sleep0.tree;press=Cancel;wait=.4;naps;note=yes;doze=Solis;naps;wait=.6;tree=$out/sleep1.tree;doze=River;doze=Beacon;doze=Orchard;doze=Mosaic;doze=Atlas;doze=Compass;naps"
 who > "$out/who2"; spaces > "$out/spaces2"; nap solis > "$out/nap"; nap river > "$out/nap.river"; cp "$log" "$out/heard1"; h pane list > "$out/panes2"; ls "$HOME"/.claude/projects/*/ > "$out/talks"
 desk sleep2 "doze=Kettle;note=again;doze=Kettle;note=lantern;doze=Lantern;doze=Lantern;note=harbor;doze=Harbor;doze=Harbor;note=ember;doze=Ember;doze=Ember;naps"
 who > "$out/who3"; cp "$log" "$out/heard2"
 desk sleep3 "doze=Tide;naps"; nap tide > "$out/nap.tide"; screen tide > "$out/tide"
 awk '/^NOTE again/{on=1} on' "$out/sleep2" > "$out/again"; for w in lantern harbor ember; do awk -v w="$w" '/^NOTE/{on = $2 == w} on' "$out/sleep2" > "$out/two.$w"; done
 
-check "one press lets one sleep, without a question" sleep1 '^DOZE Solis sleeps' 'DOZE Solis (asks|trouble)'
+check "it is asked first, and a no changes nothing" sleep0.tree 'Let Solis.* sleep[?]' && check "a yes lets one sleep" sleep1 '^DOZE Solis sleeps' 'DOZE Solis (asks|trouble)'
 check "nothing is said of lost work, of files or of commits" sleep1.tree 'Solis sleeps' 'commit|lost|files that|unsaved'
 check "its Claude Code was ended as a person ends it" heard1 "SAID $(id solis | tail -c 5) /exit" && check "and is gone" heard1 "END $(id solis)"
 check "its pane is closed" who1 "$(id solis)" && check "and its workspace with it" spaces2 'river' ' solis '

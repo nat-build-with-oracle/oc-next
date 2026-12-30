@@ -99,7 +99,14 @@ It is read every two seconds while it works, every four while it rests, every ei
 The other places are read only while all of them are looked at: one at work every two seconds, the rest every twelve, each by itself, so that a computer that takes long holds up nobody
 (`Watch.swift`).
 
-**The menu of an oracle.** Right click, two fingers on a trackpad, or a hold on a device (or of the left button), on whomever and wherever: a face at work and each of the places under it, a pin, a tile, a
+**A card goes to the other side** when it is swiped across the window (on a Mac: taken by its head), past the middle or with a push; the place lights up there. Out over its own edge it is put away, as before.
+
+**The satellites of an oracle.** Hold somebody, with a finger or the left button (a third of a second), and round their face, where it is, come out what one can do with them and every place they are in, in the
+colour of what goes on there (`Satellites.swift`). The page stays. Draw towards one and let go, or let go at once and press one; the direction is enough, from half of the way on. Above: *Sleep*, *Screen*, *Chat*,
+*Task*, *Oracle One* (or *Pin*, where that app is not), *More*; below: the places and *Tell all*. At an edge they open towards the free side, in a corner the ring moves in a little (`MoonRing.swift`; no room at all: the list).
+Drawn past the ring the face goes along, to a side of the window. *More* is the list that follows here.
+
+**The menu of an oracle.** Right click or two fingers on a trackpad, on whomever and wherever: a face at work and each of the places under it, a pin, a tile, a
 face at a side, the head of its card, a line of the finder (there also `⌘↩`, or `→` while nothing is typed). It is a small card at that spot (`OracleMenu.swift`, `OracleMenuView.swift`, `Holding.swift`).
 
 - From the top: whose it is, what it does, where. In several places a chip for each, always in the same order, with what goes on there; a press goes there, and *Tell all 3* is the megaphone. From five on: four, and the way to the finder.
@@ -117,9 +124,9 @@ face at a side, the head of its card, a line of the finder (there also `⌘↩`,
 **An oracle at rest can sleep** (the moon): its Claude Code ends, its pane closes, and what was said stays on the disk of its computer. Awake again (the sun) it is the same conversation, with the flags it was
 started with, in the same herdr session, in a workspace of its old name at its old place, and called as before; nobody's focus moves. An idle Claude Code holds about 0.45 GB, and one that sleeps nothing.
 
-- **One press, and no question**: in the menu of an oracle (hold it, or a right click), with the moon in the head of its card (of somebody in several places it says which one: *attic*), in the finder on the chosen line, and with *Let the free ones sleep (14, about 6 GB)* for a computer, a team or a work: in their
+- **One press, and a yes**: a finger slips, so an alert asks first, every time, and says what would stop. The press is in the satellites or the menu of an oracle (hold it, or a right click), with the moon in the head of its card (of somebody in several places it says which one: *attic*), in the finder on the chosen line, and with *Let the free ones sleep (14, about 6 GB)* for a computer, a team or a work: in their
   menu (right click), on the card that comes up when they are held, and with the small moon in the line of a computer or a team: its number says how many are free, finished ones among them. There everybody stands by name, the free ones with a tick, and one press lets all of those sleep. *Undo* stands at the foot for ten seconds.
-- **One short question, answered by the same press, only where something stops that does not come back by itself**: it is at work or runs something in the background, it asks the person something, or it carries a bot. Whoever is
+- **The question says so where something stops that does not come back by itself**: it is at work or runs something in the background, it asks the person something, or it carries a bot. Whoever is
   asked by a menu sees the question at the foot of the page. Nothing is ever said of files: they stay where they are.
 - **Where they are**: never among those at work, and in no number. The last line of a computer, a team or a work says *3 asleep*, with small pale faces, and a press unfolds it. The finder has them behind everybody else, with a moon.
   A pin of one that sleeps stays, pale.

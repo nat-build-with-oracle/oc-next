@@ -64,8 +64,8 @@ go choose "watch=Homekeeper;wait=1.5;pick=2;wait=1.4;desk;wait=7;talk;tree=$out/
 go early "watch=Homekeeper;wait=1.5;reply=Only the tests;wait=.6;talk"
 size=1000x900 go moons "rclick=$solis;wait=.8;tree=$out/moons.tree;note=beside;click=900,850;wait=.4;talk;rclick=$solis;wait=.8;press=garden ada · move db;wait=1;talk"
 size=1000x900 go single "rclick=$home;wait=.8;talk;tree=$out/single.tree;press=Pin;wait=.3;desk"
-size=1000x900 go carry "rclick=$solis;wait=.6;tree=$out/carry.tree;key=esc;wait=.3;desk"
-wait; chip="$(sed -nE 's/^Button "garden ada . move db.* at ([0-9]+),([0-9]+) size .*/\1 \2/p' "$out/carry.tree" | awk '{ print $1 + 30 "," $2 + 14 }')"
+size=1000x900 go carry "hang=$solis,$solis;wait=.4;lines;letgo=$solis;key=esc;wait=.3;desk"
+wait; chip="$(grep -m1 '^RING' "$out/carry" | grep -oE 'spot [0-9]+,[0-9]+' | sed -n '2s/spot //p')"
 size=1000x900 go carry "held=$solis,$chip;wait=1;talk"
 go named "press=studio · Translating the oven;wait=.8;talk"
 # the card is a chat: it scrolls, up to its start, and back to the end
@@ -106,6 +106,9 @@ size=760x820 go half "watch=Solis;wait=.6;two;beside=Homekeeper;wait=.8;two;face
 # each has its own words, scroll and way of reading; the keys go to the one with the cursor
 size=1100x900 go each "watch=Solis/3;wait=.8;beside=Homekeeper;wait=.8;press=Screen;wait=.3;two;key=cmd+opt+left;wait=.4;two;type=Good morning;wait=.2;key=cmd+opt+right;wait=.4;type=Only today;wait=.2;two;wheel=930,600,3000;wait=.6;two;note=other;key=cmd+opt+left;wait=.3;key=cmd+shift+i;wait=.6;two;key=cmd+shift+i;wait=.5;key=return;wait=6;two;talk;tree=$out/each.tree;note=esc;key=cmd+opt+right;wait=.4;key=esc;wait=1;two;faces;key=esc;wait=1;two;faces"
 size=1100x900 go drawn "watch=Solis;wait=.6;beside=Tide;wait=.8;tuck=left;wait=1.2;two;faces;note=left;tuck=right;wait=1.2;two;faces"
+# a card taken by its head: out to its own edge, and across the window to the other side, alone and with a second one; a short way is no way
+size=1100x900 go across "watch=Solis;wait=1;pull=840,120,200,125;wait=1;two;note=back;pull=100,120,760,125;wait=1;two;note=short;pull=840,120,700,122;wait=1;two;note=held;grab=840,120,400,125;wait=.3;tree=$out/across.tree;letgo=400,125;wait=1;two;note=out;pull=240,120,80,122;wait=1;two;faces"
+size=1100x900 go swaps "together=;watch=Solis;wait=.8;beside=Tide;wait=1;two;note=swap;pull=100,120,800,125;wait=1;two"
 # the megaphone stands where the last one was
 size=1100x900 go horned "watch=Solis;wait=.6;beside=Tide;wait=.8;two;call=attic;wait=.8;two;note=read;watch=River;wait=.8;two"
 # from one start to the next: a home of its own, so that nobody else's is touched
@@ -236,7 +239,7 @@ check "pressed and drawn to the right, a face at work opens there" drag '^TWO ri
 check "let go in the middle nothing has happened" drag.full '^TWO left Homekeeper@.* . right Solis@' && check "held first it is the same, and its menu is gone" hang '^MENU closed$' && check "  and it opens" hang '^TWO right Solis@attic. last chat'
 check "one card fills the window" fills '^TWO left Homekeeper[^|]* PAGE none' && check "  small again, the other one is there still" fills '^TWO left Homekeeper.* right Solis.* PAGE 348..892 foot'
 check "side by side: the page has all the rest at the left" pair '^TWO left Homekeeper.* right Solis.* PAGE 0..544 foot' && check "  and back, one at each side" pair '^TWO left Homekeeper.* right Solis.* PAGE 348..892 foot' && check "let go right beside the one that is open, they stand together" drop '^TWO left Solis.* right Homekeeper.* PAGE 0..544 foot'
-check "held and let go elsewhere: nobody is open" hang.away '^TWO  PAGE 0..1100 foot' && check "  and no menu" hang.away '^MENU closed$'; check "held and let go where it stands, the menu stays" hang.menu '^MENU Solis@attic . 3 places' 'MENU closed|TWO [lr]'
+check "held and let go elsewhere: nobody is open" hang.away '^TWO  PAGE 0..1100 foot' && check "  and no menu" hang.away '^MENU closed$'; check "held and let go where it stands, the satellites stay" hang.menu '^RING Solis@attic . 3 places .* stays$' '(MENU|RING) closed|TWO [lr]'
 check "taken onto a side where somebody is: that one goes to its edge" onto '^TWO right Solis@attic. last chat PAGE 0..752' && check "  as a face in the middle of it" onto '^FACES Harbor right away 0.50 OPEN Solis$' && check "who is open already comes over to the other side" onto.comes '^TWO left Solis@attic. last chat PAGE 348..1100 .*NEXT left$'
 check "so does a tile" tiled '^TWO left Harbor@attic. last chat PAGE 348..760' && check "and one of the places by its own name, alone" tiled.named '^TWO right (Harbor|Mosaic)@' && check "  that one" tiled.named '^WATCH (Harbor|Mosaic)@' ' ALL '
 check "a face at a side is held first, and opens at the other one" sided '^TWO left Solis@attic. last chat PAGE 348..760'
@@ -253,6 +256,9 @@ check "each is read in its own way" each '^TWO left Homekeeper@garden ada[*]? la
 check "each has its own words" each '^TWO left Homekeeper@.* “Good morning” . right Solis@studio[*] chat “Only today”' && check "  and its own place in what was said" each '“Good morning” . right Solis@studio[*] chat “Only today” up' && check "the keys for its terminal are meant for the one with the cursor" each.other '^TWO left Homekeeper@garden ada[*] last chat “Good morning” . right Solis@studio chat “Only today” up'
 check "Esc makes the one with the cursor small" each.esc '^TWO left Homekeeper@garden ada[*] last screen .*PAGE 348..1100' && check "  and then the other" each.esc '^FACES Homekeeper left small 1.00 . Solis right small 1.00$'
 check "drawn to its own edge one of them is a face there, and the other stays" drawn '^TWO right Solis@attic.* PAGE 0..752 foot' && check "  in the middle of the edge" drawn '^FACES Tide left away 0.50 OPEN Solis$' && check "the other one goes to the right" drawn.left '^FACES Solis right away 0.50 . Tide left away 0.50$'
+for p in back short held out; do part across $p; done; part swaps swap
+check "a card taken across the window stands at the other side" across '^TWO left Solis@attic.* last chat PAGE 348..1100' && check "  and comes back the same way" across.back '^TWO right Solis@attic.* PAGE 0..752 foot' && check "  a short way and it stays" across.short '^TWO right Solis@attic' && check "  past the middle it is over there already" across.held '^TWO left Solis@attic'
+check "out over its own edge it is put away, as ever" across.out '^FACES Solis left away 0.50$' && check "of two each goes to the side of the other" swaps.swap '^TWO left Solis@.* right Tide@.*'
 check "the megaphone takes the place of the last one" horned '^TWO left MEGAPHONE attic[*] . right Solis@attic chat PAGE 348..752' && check "and gives it to whoever comes next" horned.read '^TWO left River@.* last chat . right Solis@attic chat'
 check "both are there again after a start" kept2 '^TWO left Tide@.* chat . right Solis@attic.* PAGE 348..752 foot' && check "and one that was closed is not" kept3 '^TWO  PAGE ' 'Tide'
 check "over the cross a face is gone" crossed.gone '^FACES $'

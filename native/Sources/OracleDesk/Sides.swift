@@ -230,7 +230,7 @@ struct Sides: View {
           guard pressed == w.id, let s = w.session else { return }
           (pressed, isTaken) = (nil, true)
           desk.holds(s, alone: false, at: at)
-          desk.openMenu(s, from: .face, box: CGRect(x: home.x - Self.full / 2, y: home.y - Self.full / 2, width: Self.full, height: Self.full), at: at)
+          desk.openMenu(s, from: .face, box: CGRect(x: home.x - Self.full / 2, y: home.y - Self.full / 2, width: Self.full, height: Self.full), at: at, look: .ring)
         }
       }
       switch state {
