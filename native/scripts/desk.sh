@@ -36,7 +36,7 @@ size=420x900 go room "tree=$out/room.tree;press=3 more at work;wait=.6;tree=$out
 # somebody is found by name: with the keys alone, by a part of it, by a computer, by a Thai name without its marks
 go seek "key=cmd+k;wait=.6;type=tid;wait=.4;tree=$out/seek.tree;key=return;wait=1.2;talk;key=cmd+k;wait=.6;type=zzz;wait=.4;tree=$out/seek2.tree;key=esc;wait=.5;tree=$out/seek3.tree;seek=keep;seek=garden;seek=solis attic;seek=tasks;seek="
 mkdir -p "$out/seekth.data/avatars"; echo "แม่น้ำ Oracle" > "$out/seekth.data/avatars/river-oracle.name"; OC_NEXT_DATA="$out/seekth.data" "$exe" --lang en --limit 60 --do "settled;wait=1.5;seek=แมนำ" > "$out/seekth" 2>&1 &
-go look "press=Solis, attic;wait=.8;talk;tree=$out/look.tree;note=again;press=Solis, attic;wait=.4;talk;stand=away;wait=.4;talk;tree=$out/away.tree"
+size=1100x900 go look "press=Solis, attic;wait=.8;talk;tree=$out/look.tree;note=again;press=Solis, attic;wait=.4;talk;stand=away;wait=.4;talk;tree=$out/away.tree"
 go every "watch=Solis/3;wait=.8;press=All 3 places;wait=1.5;every;tree=$out/every.tree;talk;reply=How is the sun today?;wait=5;tree=$out/every2.tree;press=Only move db;wait=.8;tree=$out/every3.tree;talk"
 go silent "watch=Solis/3;wait=.8;every;hush=garden;wait=16;every;tree=$out/silent.tree"
 # pictures and a file, picked and sent from the sidebar: to this computer, and one without a word to another; and one that cannot be read
@@ -190,9 +190,9 @@ check "Cmd-N opens the page, Esc leaves it" keys '^DESK 38 sessions on 4 compute
 check "who works is told on top, and first whoever waits" work.tree 'Button "Homekeeper, garden, waiting for you'
 check "and can be put away" work2.tree 'Button "At work' 'Button "Harbor, studio'
 grep -c 'Button "Mosaic' "$out/work.tree" | sed 's/^/times /' > "$out/once"; check "an oracle stands there once, however many of its places work" once '^times 1$' && check "and nobody who rests" work.tree 'Button "Petkeeper, studio, working' 'Button "(River|Pigment|Tide), '
-check "whoever begins to work comes in at the front" line '^LINE Tide works, ' && awk '/^NOTE river/{on=1} on' "$out/line" > "$out/line2"; check "and pushes the others on" line2 '^LINE River works, Tide '
-awk '/^NOTE ended/{on=1} on' "$out/line" | head -2 > "$out/line3"; check "who has stopped stands there a moment longer" line3 '^LINE River (done|free), Tide (done|free), '
-awk '/^NOTE again/{on=1} on' "$out/line" | head -2 > "$out/line4"; check "who goes on soon has the place it had" line4 '^LINE River (done|free), Tide works, '
+check "whoever begins to work comes in at the front, behind those who wait" line '^LINE Homekeeper [a-z]+, Tide works, ' && awk '/^NOTE river/{on=1} on' "$out/line" > "$out/line2"; check "and pushes the others on" line2 '^LINE Homekeeper [a-z]+, River works, Tide '
+awk '/^NOTE ended/{on=1} on' "$out/line" | head -2 > "$out/line3"; check "who has stopped stands there a moment longer" line3 '^LINE Homekeeper [a-z]+, River (done|free), Tide (done|free), '
+awk '/^NOTE again/{on=1} on' "$out/line" | head -2 > "$out/line4"; check "who goes on soon has the place it had" line4 '^LINE Homekeeper [a-z]+, River (done|free), Tide works, '
 awk '/^NOTE gone/{on=1} on' "$out/line" > "$out/line5"; check "and then they are gone" line5 '^LINE ' 'River|Tide'
 cat "$out"/fold[1-9].tree | grep -oE 'Button "At work[^"]*" at [0-9]+,[0-9]+ size [0-9]+x[0-9]+' | sed 's/.*" //' | sort -u | wc -l | sed 's/^ */heights /' > "$out/heights"; check "on every page the line of those at work stands at the same height" heights '^heights 1$'
 check "on the first page they are large" fold1.tree 'Button "Petkeeper, studio, working' && check "walking past the other ways to group the list they are one line" fold2.tree 'Button "At work, 7, 1 waiting for you"' 'Button "Petkeeper, studio, working' && check "  on Tasks, too" fold4.tree 'Button "At work, 7' 'Button "Petkeeper, studio, working' && check "  and round again they are large" fold7.tree 'Button "Petkeeper, studio, working'
