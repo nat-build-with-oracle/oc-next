@@ -285,7 +285,8 @@ private struct SideFace: View {
     if let word = w.word {
       Button { desk.open(w) } label: { VStack(alignment: .leading, spacing: 1) { Txt(word, .row, T.onText).lineLimit(1); Txt("\(name) · \(desk.at(s))", .small, T.onText.opacity(0.65)).lineLimit(1) }.padding(.horizontal, 18).padding(.vertical, 11).frame(maxWidth: 300).background(T.text, in: .rect(cornerRadius: 24, style: .continuous)) }
         .buttonStyle(.plain).hand().fixedSize().shadow(color: .black.opacity(0.3), radius: 16, y: 6).transition(.opacity).task(id: word) { try? await Task.sleep(for: .seconds(7)); if !Task.isCancelled { w.hush() } }
-        .alignmentGuide(left ? HorizontalAlignment.trailing : .leading) { d in left ? d[.leading] - 10 : d[.trailing] + 10 }
+        // (it takes no width of its own and hangs from the edge of the face, away from the edge of the window)
+        .frame(width: 0, alignment: left ? .leading : .trailing).offset(x: left ? 10 : -10)
     }
   }
 }

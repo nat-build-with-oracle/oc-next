@@ -31,6 +31,7 @@
 		3787B98BB965798B3122AD74 /* Signs.swift in Sources */ = {isa = PBXBuildFile; fileRef = ED3EE917EB142F49D2E8A528 /* Signs.swift */; };
 		39037306F0F33F096D08766D /* MenuApps.swift in Sources */ = {isa = PBXBuildFile; fileRef = 64122E0B70F69687375E31D2 /* MenuApps.swift */; };
 		3D1CE3706D6EAD309AF5BC15 /* Front.swift in Sources */ = {isa = PBXBuildFile; fileRef = 61A3415D5B4F28D27EBEB507 /* Front.swift */; };
+		3EB8E9B568A85B5F2732F8F0 /* Home.swift in Sources */ = {isa = PBXBuildFile; fileRef = DC842EE7CA74EEF451313B2A /* Home.swift */; };
 		3EE08738C9FA4B0C1E40E0CA /* BoardFile.swift in Sources */ = {isa = PBXBuildFile; fileRef = 844443B055FACD799FA27193 /* BoardFile.swift */; };
 		40C18330B5AE060F9C3228E0 /* Theme.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7D5FDE4A578D564DAE6DD429 /* Theme.swift */; };
 		40C3D602A426D132CA44BCBB /* One.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 274933C64560D5912669F09F /* One.xcassets */; };
@@ -68,6 +69,7 @@
 		83A4E0F29172F8F3AFCB0D2A /* Finder.swift in Sources */ = {isa = PBXBuildFile; fileRef = 522360D51126461A33A31309 /* Finder.swift */; };
 		879AA229436E26379441D304 /* Watch.swift in Sources */ = {isa = PBXBuildFile; fileRef = 95365D7EF2187DCA4DE3C8B2 /* Watch.swift */; };
 		8D14071A83E5C8423DB15E06 /* Tasks.swift in Sources */ = {isa = PBXBuildFile; fileRef = ABF18EE7DEA67255EC623864 /* Tasks.swift */; };
+		96B134906A54C17D5CE33777 /* Home.swift in Sources */ = {isa = PBXBuildFile; fileRef = DC842EE7CA74EEF451313B2A /* Home.swift */; };
 		99F2F1E0081E1901CD741A07 /* TasksPage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8B186B8B47B796AB22AA1987 /* TasksPage.swift */; };
 		9A2E8911637EA04CA589BB06 /* Horn.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5F431D1C2D29F633FAC8909A /* Horn.swift */; };
 		9B2EFF994C5FA3A1D99ED437 /* LiveRow.swift in Sources */ = {isa = PBXBuildFile; fileRef = 50B3ADD7083F7DD44BDA8C16 /* LiveRow.swift */; };
@@ -203,6 +205,7 @@
 		D4E63B7ADD5C0C9E4DA94E83 /* Theme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Theme.swift; sourceTree = "<group>"; };
 		D746550F1642094FC59C4382 /* FindBar.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FindBar.swift; sourceTree = "<group>"; };
 		DA4786BD9A45C42014887B86 /* Spots.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Spots.swift; sourceTree = "<group>"; };
+		DC842EE7CA74EEF451313B2A /* Home.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Home.swift; sourceTree = "<group>"; };
 		DD1F4012B6103A521BEED792 /* Board.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Board.swift; sourceTree = "<group>"; };
 		DD9B978BACB8AB41117C1BB5 /* StateFace.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StateFace.swift; sourceTree = "<group>"; };
 		E1EBA6C3FE05AB5F38A38A80 /* Everywhere.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Everywhere.swift; sourceTree = "<group>"; };
@@ -399,6 +402,7 @@
 				D4BE083F3036E713478BD92B /* Flight.swift */,
 				61A3415D5B4F28D27EBEB507 /* Front.swift */,
 				9FD3969A39B4A001873A02E0 /* Holding.swift */,
+				DC842EE7CA74EEF451313B2A /* Home.swift */,
 				5F431D1C2D29F633FAC8909A /* Horn.swift */,
 				A0D403A9D5D2D57474B64EAA /* Idea.swift */,
 				64122E0B70F69687375E31D2 /* MenuApps.swift */,
@@ -798,6 +802,7 @@
 				2A829DB8EC11C38826AB9DDB /* Flight.swift in Sources */,
 				C4F807902C50CEEE0FA829A1 /* Front.swift in Sources */,
 				62E9471638DE4070737B8472 /* Holding.swift in Sources */,
+				96B134906A54C17D5CE33777 /* Home.swift in Sources */,
 				61D5BF9EC756B150C28AA9E5 /* Horn.swift in Sources */,
 				2770EB7C01A4EE725BAB5A45 /* Idea.swift in Sources */,
 				6622676EC4FDEF60B45F7B1F /* MenuApps.swift in Sources */,
@@ -899,6 +904,7 @@
 				482CC5518C13F9819BD24215 /* Flight.swift in Sources */,
 				3D1CE3706D6EAD309AF5BC15 /* Front.swift in Sources */,
 				0EC9FEB6155E08F8D25885C3 /* Holding.swift in Sources */,
+				3EB8E9B568A85B5F2732F8F0 /* Home.swift in Sources */,
 				9A2E8911637EA04CA589BB06 /* Horn.swift in Sources */,
 				4B7D4A2C36E51CB74D63FD3F /* Idea.swift in Sources */,
 				39037306F0F33F096D08766D /* MenuApps.swift in Sources */,

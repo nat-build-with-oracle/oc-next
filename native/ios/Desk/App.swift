@@ -67,6 +67,7 @@ private struct Bar: View {
   var body: some View {
     let isCanvas = slim && desk.list == .canvas
     HStack(spacing: 4) {
+      HomeButton(desk: desk).padding(.leading, -6)
       if isCanvas { SlateFigures(desk: desk) } else if Boot.shared.isDemo, !Boot.shared.isStage { DemoMark() }
       Spacer(minLength: 0)
       if desk.pinsAside, !desk.pins.isEmpty, !isCanvas { PinSwitch(desk: desk) }
