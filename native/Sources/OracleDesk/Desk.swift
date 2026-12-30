@@ -452,6 +452,8 @@ enum Level: String, CaseIterable {
     guard let r = try? await reach.transcript(s.id, etag: nil) else { return }
     glances[s.id] = Watch.gist(await Watch.messages(r.messages), s)
   }
+  /// Two that are open stand side by side at this side, and the page has all the rest. nil: one at each side. It stays so for the next two, and after a new start
+  var joined = UserDefaults.standard.string(forKey: "joined").flatMap(Watch.Side.init) { didSet { if joined != oldValue { UserDefaults.standard.set(joined?.rawValue, forKey: "joined") } } }
   func isPinned(_ s: Session) -> Bool { files.state.pinned.contains(s.spot) }
   func pin(_ s: Session, _ on: Bool) { let k = s.spot; files.update { st in st.pinned.removeAll { $0 == k }; if on { st.pinned.append(k) } } }
   /// another app of this Mac may have changed them

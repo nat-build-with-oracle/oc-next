@@ -40,9 +40,13 @@ extension Desk {
   func looked(_ s: Session) -> Watch? { opened.first { $0.session?.id == s.id } }
   func looked(_ b: Busy) -> Watch? { opened.first { w in w.session.map { soul($0) == b.id || $0.id == b.first.id } ?? false } }
 
+  /// there is a page beside two of them
+  func hasPage(_ width: CGFloat) -> Bool { width - 2 * (Hand.bar + Hand.inset) >= Self.pageFrom }
+  /// how far this one stands from its side of the window: of two that stand together the inner one has the other between
+  func inner(_ edge: Watch.Side, _ ground: Ground) -> Watch.Side? { areTwo && !ground.isFull && joined == edge.across ? joined : nil }
   func ground(_ width: CGFloat) -> Ground {
     let bar = Hand.bar + Hand.inset
-    if areTwo { return width - 2 * bar >= Self.pageFrom ? Ground(left: bar, right: bar) : Ground(isFull: true) }
+    if areTwo { return !hasPage(width) ? Ground(isFull: true) : joined == .left ? Ground(left: 2 * bar) : joined == .right ? Ground(right: 2 * bar) : Ground(left: bar, right: bar) }
     guard let edge = horn != nil ? hornEdge : cards.first?.edge else { return Ground() }
     return width < Watch.roomy ? Ground(isOver: true) : edge == .left ? Ground(left: bar) : Ground(right: bar)
   }
