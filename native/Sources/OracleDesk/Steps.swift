@@ -65,7 +65,7 @@ extension Desk {
     case "together": joined = Watch.Side(rawValue: v)
     case "two":
       let g = ground(width), all: [(Watch.Side, String)] = cards.map { w in
-        (w.edge, "\(w.session.flatMap { names[$0.id] } ?? "?")@\(w.session.map(at) ?? "?")\(w.focus.hasCursor ? "*" : "")\(w === corner ? " last" : "")\(w.isCanvas ? " canvas" : w.isScreen ? " screen" : " chat")\(w.draft.isEmpty ? "" : " “\(w.draft)”")\(w.scroller.atBottom ? "" : " up")")
+        (w.edge, "\(w.session.flatMap { names[$0.id] } ?? "?")@\(w.session.map(at) ?? "?")\(w.focus.hasCursor ? "*" : "")\(w === corner ? " last" : "")\(w.isMission ? " mission" : w.isCanvas ? " canvas" : w.isScreen ? " screen" : " chat")\(w.draft.isEmpty ? "" : " “\(w.draft)”")\(w.scroller.atBottom ? "" : " up")")
       } + (horn.map { [(hornEdge, "MEGAPHONE \(called($0))\($0.focus.hasCursor ? "*" : "")")] } ?? [])
       print("TWO " + all.sorted { a, _ in a.0 == .left }.map { "\($0.0) \($0.1)" }.joined(separator: " | ") + " PAGE \(g.isFull ? "none" : "\(Int(g.left))..\(Int(width - g.right))")\(g.hasFoot ? " foot" : "") NEXT \(side)")
     case "pins": pinsAside = v == "aside"
@@ -192,7 +192,7 @@ extension Desk {
     case "taken": DemoShell.trouble = v.isEmpty ? nil : v
     case "undo": told?.undo?(); told = nil
     case "tasks", "jot", "idea", "turn", "sorts", "reader", "answer", "approve", "keep", "finish", "undone", "unmake", "visit", "filter", "shows", "give", "trusts", "stuck", "doubt", "work", "board", "whose", "card", "drop", "share", "privates", "still", "cards": await taskStep(name, v)
-    case "canvas", "breaks", "slow", "twin", "sent", "hears", "again", "looked", "easel", "item", "near", "takes", "none", "says", "puts", "downs", "drawn", "slates": await slateStep(name, v)
+    case "mission", "canvas", "breaks", "slow", "twin", "sent", "hears", "again", "looked", "easel", "item", "near", "takes", "none", "says", "puts", "downs", "drawn", "slates": await slateStep(name, v)
     case "title", "apart": if let w = works.first(where: { $0.owner == p.first }), name == "apart" || p.count > 1 { self.name(w, name == "apart" ? nil : p[1]) } else { print("STAGE no work \(v)") }
     case "works": for w in works { print("WORK \(w.owner.isEmpty ? "-" : w.owner) \(w.all.count) on \(w.hosts.joined(separator: ",")) as \(w.users.joined(separator: ",")): " + w.all.map { "\(names[$0.id] ?? "?")@\(at($0.session))" }.joined(separator: " ")) }
     case "desk":
@@ -225,6 +225,7 @@ extension Desk {
     case "hears": if var r = all.first(where: { $0.id == p[0] }) { if p.count > 1 { r.chat = p[1] }; print("HEARS \(hears(r)?.session.suffix(4) ?? "-")") } else { missing() }
     case "again": if let r = all.first(where: { $0.id == p[0] }) { does(r.of).again(r, p.last != "no") } else { missing() }
     case "looked": isSeen = v != "off"
+    case "mission": corner.isMission = v != "off"
     case "easel": corner.isCanvas = v != "off"
     case "near": if v.isEmpty { slate.near = nil } else if let hit { slate.near = SlatePad.Near(of: hit.0.of, target: SlateTarget(row: hit.0.id, thing: hit.1.id, from: CGRect(x: 100, y: 300, width: 150, height: 200))) } else { missing() }
     case "takes": if let hit { take(hit.1, of: hit.0) } else { missing() }

@@ -349,6 +349,8 @@ enum Level: String, CaseIterable {
   private var passed = 0
   /// somebody is looked for by name (Finder.swift)
   var seek: Seek?
+  /// what the person answered to the question of a mission, until its oracle has written the next one
+  var missionSaid: [String: String] = [:]
   /// a message to many that is still on its way, wave after wave (Horn.swift)
   var sounding: Horn?
   /// a worktree that is being made (Sprout.swift)

@@ -49,9 +49,12 @@ import SwiftUI
   /// a message, where it was said, and when
   struct Line: Identifiable { let message: Message, from: Session, at: Date; var id: String { message.id } }
   /// its terminal instead of what was said, until one goes back to the chat: of the place the words go to, also while all of them are looked at
-  var isScreen = false { didSet { if isScreen { isCanvas = false } } }
+  var isScreen = false { didSet { if isScreen { (isCanvas, isMission) = (false, false) } } }
+  /// what it is after, and how far it is (MissionView.swift)
+  var isMission = false { didSet { if isMission { (isScreen, isCanvas) = (false, false) } } }
+  func toChat() { (isScreen, isCanvas, isMission) = (false, false, false) }
   /// what lies on its canvas, in the place of what was said
-  var isCanvas = false { didSet { if isCanvas { isScreen = false } } }
+  var isCanvas = false { didSet { if isCanvas { (isScreen, isMission) = (false, false) } } }
   func turn(all: Bool) {
     guard all != isAll else { return }
     (isAll, shown) = (all, Self.some)
@@ -173,7 +176,7 @@ import SwiftUI
     // (the cursor goes there by itself only where that brings up no keyboard)
     focus.take()
   }
-  func close() { if let old = session { (Self.drafts[Self.seat(old)], Self.keptBags[Self.seat(old)]) = (draft, bags) }; (draft, problem, bags, isScreen, isCanvas) = ("", nil, [], false, false); focus.drop(); (session, talk, asks, isRead, trouble, news, word, mark) = (nil, [], nil, false, nil, 0, nil, ("", nil)); others = [:] }
+  func close() { if let old = session { (Self.drafts[Self.seat(old)], Self.keptBags[Self.seat(old)]) = (draft, bags) }; (draft, problem, bags) = ("", nil, []); toChat(); focus.drop(); (session, talk, asks, isRead, trouble, news, word, mark) = (nil, [], nil, false, nil, 0, nil, ("", nil)); others = [:] }
   /// what the board says of it by now. It stays as it was last seen when it is there no more
   func meets(_ all: [Session]) { if let s = session, let now = all.first(where: { $0.id == s.id }) ?? all.first(where: { Self.seat($0) == Self.seat(s) }), now != s { session = now } }
 
@@ -322,7 +325,7 @@ import SwiftUI
   /// It shall make a picture of itself. What stands in the field stays there
   func asksForFace(_ reach: any Reaching) {
     guard asks == nil, session != nil, !hasAskedForFace else { return }
-    (isScreen, isCanvas) = (false, false)
+    toChat()
     says(L("ช่วยตั้งรูปประจำตัวของคุณเองหน่อย ในแอปคุณยังเป็นแค่ตัวอักษรอยู่ ใช้ \(Self.facePart) ถ้ามีรูปเดิมอยู่แล้วใช้รูปนั้นได้เลย ถ้าไม่มีวาดใหม่ให้เป็นตัวคุณ: สี่เหลี่ยมจัตุรัส ตัวเดียวตรงกลาง ไม่มีตัวหนังสือ ดูรูปก่อนแล้วค่อยตั้ง ถ้าไม่มี skill นี้ วางรูปไว้ที่ ~/.config/oc-next/avatars/ ชื่อไฟล์คือชื่อโฟลเดอร์ repo ของคุณ (.png ไม่เกิน 5 MB) ถ้าวาดไม่ได้ บอกว่าติดอะไร",
       "Please set a picture of your own: in the app you are only letters so far. Use \(Self.facePart). If you have a picture already, take that one. If not, draw one that is you: square, one figure in the middle, no words in it. Look at it before you set it. Without that skill, put the picture into ~/.config/oc-next/avatars/, called like the folder of your repo (.png, under 5 MB). If you cannot draw, say what is in the way."), reach)
   }
@@ -685,7 +688,7 @@ private struct WatchCard: View {
   private var isFilled: Bool { desk.filled === w }
   var body: some View {
     // (while all its places are read together, the head says how all of them are, and where it goes on: one of them may be at work when the one that hears us is not)
-    let all = desk.spots(of: s), together = w.isAll && !w.isScreen && !w.isCanvas && all.count > 1, moods = together ? all.map { $0.id == s.id && w.isAtWork ? .works : Mood($0.session) } : [w.isAtWork ? .works : Mood(s)], name = desk.names[s.id] ?? s.soul, two = desk.areTwo
+    let all = desk.spots(of: s), together = w.isAll && !w.isScreen && !w.isCanvas && !w.isMission && all.count > 1, moods = together ? all.map { $0.id == s.id && w.isAtWork ? .works : Mood($0.session) } : [w.isAtWork ? .works : Mood(s)], name = desk.names[s.id] ?? s.soul, two = desk.areTwo
     let mood = moods.min { $0.rawValue < $1.rawValue } ?? .free, these = together ? all.filter { Mood($0.session) == mood } : []
     let said = these.isEmpty || these.count == all.count ? mood.words : mood.words + " · " + (these.count == 1 ? desk.at(these[0].session) : L("\(these.count) ใน \(all.count) ที่", "\(these.count) of \(all.count)"))
     return VStack(spacing: 0) {
@@ -724,7 +727,7 @@ private struct WatchCard: View {
         }.padding(.horizontal, 20).padding(.bottom, 10)
       }.contentShape(Rectangle()).holds(desk, s, from: .card)
       if all.count > 1 { places(all) }
-      if w.isScreen, !s.isAsleep { WatchScreen(desk: desk, w: w, s: s) } else if w.isCanvas, let of = canvas { WatchCanvas(desk: desk, of: of, width: isBar ? wide : nil, name: name) { w.isCanvas = false; if w.draft.isEmpty { w.draft = Watch.draws }; w.focus.take() } } else { WatchTalk(desk: desk, w: w, s: s).frame(maxWidth: column).frame(width: torn?.talk).opacity(torn?.hides == true ? 0 : 1).frame(minWidth: 0, maxWidth: .infinity) }
+      if w.isScreen, !s.isAsleep { WatchScreen(desk: desk, w: w, s: s) } else if w.isMission { MissionView(desk: desk, w: w, s: s, name: name).frame(maxWidth: column) } else if w.isCanvas, let of = canvas { WatchCanvas(desk: desk, of: of, width: isBar ? wide : nil, name: name) { w.isCanvas = false; if w.draft.isEmpty { w.draft = Watch.draws }; w.focus.take() } } else { WatchTalk(desk: desk, w: w, s: s).frame(maxWidth: column).frame(width: torn?.talk).opacity(torn?.hides == true ? 0 : 1).frame(minWidth: 0, maxWidth: .infinity) }
       Rectangle().fill(T.line).frame(height: 1)
       if s.isAsleep || Resting.shared.stands[s.id] != nil { WakeStrip(desk: desk, s: s) }
       WriteBack(desk: desk, w: w, s: s, name: name).frame(maxWidth: column)
@@ -746,7 +749,8 @@ private struct WatchCard: View {
       Txt(name, .title, T.text).lineLimit(1)
       Spacer(minLength: 0)
       HStack(spacing: 0) {
-        half("bubble.left.fill", L("แชท", "Chat"), isTight, !w.isScreen && !(w.isCanvas && canvas != nil)) { (w.isScreen, w.isCanvas) = (false, false) }
+        half("bubble.left.fill", L("แชท", "Chat"), isTight, !w.isScreen && !w.isMission && !(w.isCanvas && canvas != nil)) { w.toChat() }
+        half("flag.fill", L("ภารกิจ", "Mission"), isTight, w.isMission, asks: desk.mission(of: s).map { $0.ask != nil && desk.said(to: $0) == nil } ?? false) { w.isMission = true }
         if let canvas { half(Level.canvas.symbol, Level.canvas.words, isTight, w.isCanvas, asks: desk.files.slateHeads[canvas]?.asks == true) { w.isCanvas = true } }
         // (one that sleeps has none)
         if !s.isAsleep { half("terminal", L("หน้าจอ", "Screen"), isTight, w.isScreen) { w.isScreen = true } }
@@ -757,7 +761,7 @@ private struct WatchCard: View {
     Button(action: then) {
       Group { if isTight { Image(systemName: symbol).font(.system(size: 13, weight: .semibold)).foregroundStyle(on ? T.onText : T.text) } else { Txt(words, .small.weight(.semibold), on ? T.onText : T.text) } }
         .padding(.horizontal, isTight ? 10 : 12).frame(height: Hand.level).background(on ? T.text : .clear, in: .capsule).overlay(alignment: .topTrailing) { if asks, !on { Circle().fill(T.needs).frame(width: 7, height: 7).offset(x: -4, y: 4) } }.contentShape(Capsule())
-    }.buttonStyle(.plain).hand().help(symbol == Level.canvas.symbol ? words : words + " ⇧⌘I").accessibilityLabel(words).accessibilityAddTraits(on ? .isSelected : [])
+    }.buttonStyle(.plain).hand().help(symbol != "terminal" ? words : words + " ⇧⌘I").accessibilityLabel(words).accessibilityAddTraits(on ? .isSelected : [])
   }
   /// at: of several places it is about this one
   private func round(_ symbol: String, _ words: String, at: String? = nil, about: String? = nil, isGoing: Bool = false, _ then: @escaping () -> Void) -> some View {
@@ -785,7 +789,7 @@ private struct WatchCard: View {
   private func every(_ all: [Spot]) -> some View {
     let on = w.isAll && !w.isScreen, works = all.contains { Mood($0.session) == .works }, needs = all.contains { Mood($0.session) == .needs }
     // (a terminal is that of one place)
-    return Button { (w.isScreen, w.isCanvas) = (false, false); w.turn(all: true) } label: {
+    return Button { w.toChat(); w.turn(all: true) } label: {
       VStack(alignment: .leading, spacing: 3) {
         Txt(L("ทั้งหมด", "All"), .small.weight(.semibold), on ? T.onText : T.text).lineLimit(1)
         HStack(spacing: 5) { if needs || works { Circle().fill((needs ? Mood.needs : .works).ink).frame(width: 8, height: 8) }; Txt(L("\(all.count) ที่", "\(all.count)"), .small, on ? T.onText.opacity(0.7) : T.text2).lineLimit(1) }

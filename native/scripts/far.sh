@@ -43,6 +43,7 @@ ask /one/live '{"lasts":{}}' -N -m 1 | head -1 | jq -c .pins > "$out/pins"
 ask /one/done '{"titles":{"harbour-works":"The harbour","quay":"Quay"}}' > /dev/null; ask /one/done '{"titles":{"quay":""}}' > /dev/null
 ask /one/done '{"written":{"tide":5,"old":1}}' > /dev/null; ask /one/done '{"written":{"tide":3}}' > /dev/null
 ask /one/live '{"lasts":{}}' -N -m 2 | head -1 > "$out/told"; jq -cS .titles "$out/told" > "$out/titles"; jq -c '.written | .tide, .old' "$out/told" | xargs > "$out/written"
+jq -r '.missions | to_entries[] | "\(.key) \(.value.title) \(.value.milestones | length) \(.value.ask.choices | length)"' "$out/told" > "$out/missions"
 # notes: a device writes and answers them, the reader (here a line of jq in the Mac's own file) says what became of them, and only the Mac says which issues there are
 data="${TMPDIR:-/tmp/}"; data="${data%/}/oc-next-places-$(cat "$out/mac.pid")"
 book() { lockf -k "$1/state.lock" sh -c 'jq -c "$2" "$1" > "$1.new" && mv "$1.new" "$1"' - "$1/notes.json" "$2"; } # FOLDER FILTER
@@ -59,6 +60,10 @@ noted "[.notes.n1 | .text, .title, .issue, .question, .answer, .state, .changed 
 note 'x; id' '"text":"x","changed":5,"state":"waiting"' > /dev/null; odd='{"notes":[{"id":"n3","text":"x","by":"","at":5,"changed":5,"reads":true,"state":"nonsense"}]}'; say nonote "$(code ask /one/done "$odd")"
 ask /one/done '{"issues":{"issues":[],"at":9},"reader":"demo-co/solis-oracle"}' > /dev/null; noted '[(.notes | keys), .reader, (.issues.issues | length)]' > "$out/note5"
 # this app as a device: it writes one without a line and is ended. The next time the Mac is there, and what a clock that is far ahead has kept there gives way
+# (the Desk in the place of a device, when it was built beside Oracle One)
+desk="$(dirname "$exe")/OracleDesk"; [ ! -x "$desk" ] || OC_NEXT_DATA="$out/deskpad" "$desk" --lang en --size 1000x1100 --limit 30 --far "$url" --do "watch=Solis;wait=3;mission;wait=1;tree=$out/mission.tree" > "$out/mission.txt" 2>&1
+check "what an oracle is after goes to a device" missions '^[^ ]*solis-oracle Run the house on the sun 4 2$'
+[ ! -x "$desk" ] || check "  and stands on its card there" mission.tree 'Hold it against the clouds, at it'
 pad() { OC_NEXT_DATA="$out/pad" "$exe" --lang en --size 700x500 --limit 30 --far "$@" > "$out/pad.txt" 2>&1; }
 pad http://127.0.0.1:9 --note "Written on the ferry" --do "wait=1.5"; jq -c '.notes | length' "$out/pad/unsent.json" > "$out/pad1"
 book "$out/pad" '.notes.n1 = (.notes[] | .id = "n1" | .text = "A longer cable" | .state = "waiting" | .changed = 9000000000000000)'

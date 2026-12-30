@@ -164,7 +164,7 @@ extension Desk {
     case .app, .more: break
     }
   }
-  private func reads(_ s: Session) { read(s); if let w = looked(s) { (w.isScreen, w.isCanvas) = (false, false) } }
+  private func reads(_ s: Session) { read(s); looked(s)?.toChat() }
   /// the canvas of whoever this is, when something lies there
   func canvas(of s: Session) -> String? { folder(of: s).flatMap { files.slateHeads[$0] == nil ? nil : $0 } }
   private func slatesForMe(of: String) -> Int { files.slateHeads[of]?.asks == true ? max(1, rows(of: of).count(where: \.waits)) : 0 }

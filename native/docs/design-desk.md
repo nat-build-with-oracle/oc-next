@@ -355,3 +355,15 @@ of them moves, the screen is put together anew in every frame, however still the
 **A step that looked at a picture, or made one, shows it** when one opens it, and not before. On a phone's line and in Low Power Mode it asks first: nothing large comes by itself.
 
 **A message to many goes in waves** (`Horn.swift`). Eighty who begin to think in the same second are eighty requests on one or two accounts. More than five are told five at a time, 20 seconds apart, and the next five also wait for the ones before them, for up to two minutes, while ten or more of them are at work. Whoever has begun to ask something meanwhile is left out and says so. The card may be closed: a line on the page says how far it is, with *Stop* and *Send now*. A second message to many stands in line behind the first. Nobody outside knows where a provider's limit is: this keeps the bursts away, and promises nothing.
+
+**The mission of an oracle** (`Mission.swift`, `MissionView.swift`) is a tab of its card: what it is after, the milestones on the way, and under the one it is at the steps and a small line from left to right. A question of it stands on top; a press answers in its chat, as words. The oracle writes it itself, in its own account, on whichever computer: `~/.config/oc-next/missions/solis-oracle.json`, called like its repository.
+
+```json
+{"title": "Run the house on the sun", "milestones": [
+  {"title": "A reading every 5 minutes", "state": "done"},
+  {"title": "Forecast the sun", "state": "now", "flow": [{"title": "Read", "state": "done"}, {"title": "Reckon", "state": "now"}],
+   "steps": [{"title": "Hold it against the clouds", "state": "now", "say": "41 of 90 days are through"}]}],
+ "ask": {"words": "Clouds tomorrow. Wash on Friday?", "choices": ["Yes, Friday", "No, tomorrow"]}}
+```
+
+`state` is done, now, next or blocked. Up to 16 KB; what is too long is cut, and nothing in it is ever carried out. Whoever has none can be asked for one there, and the words say where and how. A ring that turns stands nowhere in it: a file does not know who is at work this moment.

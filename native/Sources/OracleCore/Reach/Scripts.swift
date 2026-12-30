@@ -25,6 +25,7 @@ enum Scripts {
   while (<STDIN>) { print; push @all, /"value":"([0-9a-f-]{36})"/g } print "\@\@FILES\n";
   for my $s (@all) { my $f = $k{$s} && "$ENV{HOME}/.claude/projects/$k{$s}/$s.jsonl"; ($f) = sort { (stat $b)[9] <=> (stat $a)[9] } glob("$ENV{HOME}/.claude/projects/*/$s.jsonl") unless $f && -e $f; $f = codex($s) unless $f; next unless $f; my @a = stat $f; my ($d) = $f =~ m{/projects/([^/ =]+)/}; print "$s $a[7] $a[9]", $d ? " $d" : "", "\n" }
   for my $p (glob("$ENV{HOME}/.config/oc-next/avatars/*.{png,jpg,jpeg,webp}")) { my ($n) = $p =~ m{/([A-Za-z0-9._-]+)$} or next; my @a = stat $p; print "\@\@OWN $a[7] $a[9] $n\n" if $a[7] && $a[7] < 5e6 }
+  for my $p (glob("$ENV{HOME}/.config/oc-next/missions/*.json")) { my ($n) = $p =~ m{/([A-Za-z0-9._-]+)$} or next; my @a = stat $p; print "\@\@OWN $a[7] $a[9] $n\n" if $a[7] && $a[7] <= 16000 }
   for my $p (glob("$ENV{HOME}/.config/oc-next/avatars/*.name")) { my ($n) = $p =~ m{/([A-Za-z0-9._-]+)$} or next; my @a = stat $p; next unless $a[7] && $a[7] < 1000 && open my $f, "<", $p; my $l = <$f>; $l =~ s/[\x00-\x1f\x7f]+/ /g; print "\@\@CALLED $a[9] $n $l\n" }'
   """#
   /// The same, told in which folders the transcripts were a moment ago: to look for each of them in every folder is most of what a look costs
@@ -168,6 +169,8 @@ enum Scripts {
   """# + "\n"
   /// a picture an oracle gave itself, out of its own account (`look` told of it)
   static func ownPicture(_ file: String) -> String { "base64 < \"$HOME/.config/oc-next/avatars/\(file.filter { $0.isASCII && ($0.isLetter || $0.isNumber || "._-".contains($0)) })\"\n" }
+  /// what an oracle wrote down of its mission (`look` told of it)
+  static func mission(_ file: String) -> String { "head -c 16001 \"$HOME/.config/oc-next/missions/\(file.filter { $0.isASCII && ($0.isLetter || $0.isNumber || "._-".contains($0)) })\"\n" }
   /// one of those pictures
   static func picture(_ file: String) -> String { "base64 < \"$HOME/.config/oracle-chat/avatars/\(file.filter { $0.isLetter || $0.isNumber || "._-".contains($0) })\"\n" }
   private static func herdr(_ b: Body) -> String { "herdr --session \(b.hsession)" }

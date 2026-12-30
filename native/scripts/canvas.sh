@@ -61,6 +61,9 @@ go esc "canvas=Pigment;wait=.8;press=None of them;wait=.4;type=Too;key=esc;wait=
 go near "canvas=Pigment;wait=.8;press=Look at B;wait=.8;tree=$out/near.tree;key=right;wait=.5;tree=$out/near2.tree;key=right;wait=.5;tree=$out/near3.tree;key=left;wait=.4;key=left;wait=.4;key=esc;wait=.8;tree=$out/away.tree;near=c8t4a;wait=.5;press=Open the page;click=20,500;wait=.8;tree=$out/beside.tree"
 size=760x820 go ring "canvas=Pigment;wait=.8;press=Look at B;wait=.9;click=557,642;wait=.4;type=Too close to the edge;wait=.2;tree=$out/ring.tree;key=return;wait=3;slates;tree=$out/said.tree;watch=Pigment;wait=3;tree=$out/ringchat.tree"
 size=1240x900 go side "watch=Pigment;wait=1;press=Canvas;wait=.8;tree=$out/side.tree;press=Take C;wait=2.5;slates;tree=$out/side2.tree;press=Screen;wait=1;tree=$out/side3.tree;watch=Solis/1;wait=1;tree=$out/side4.tree"
+# numbers of processes come again: a run that finds what an earlier one with its number left behind begins anew
+sh -c 'd="${TMPDIR:-/tmp/}"; d="${d%/}/oc-next-places-$$"; mkdir -p "$d"; echo old > "$d/stale"; echo "$d" > "$1"; exec "$2" --lang en --size 1000x900 --limit 60 --do "settled;canvas=Pigment;wait=.5;slates"' - "$out/anew.at" "$exe" > "$out/anew" 2>&1
+[ -e "$(cat "$out/anew.at")/stale" ] && echo there > "$out/anew.old" || echo gone > "$out/anew.old"
 go down "canvas=Pigment;wait=.8;downs=s7h3;wait=.4;tree=$out/down.tree;slates;press=Undo;wait=.4;note=back;slates"
 lang=th go thai "canvas=Pigment;wait=1;tree=$out/thai.tree;press=เอา B;wait=2.5;watch=Pigment;wait=3;tree=$out/thaichat.tree"
 size=520x900 go narrow "canvas=Pigment;wait=1;tree=$out/narrow.tree"
@@ -211,7 +214,7 @@ check "a press brings one near" near.tree 'Image "B · Leaves"' && check "with i
 check "the page behind a picture opens after a press" near '^VISIT https://pages.garden.example/colours$' && check "a press beside it leads back" beside.tree 'Which one[?]' 'The next one'
 check "a press on the picture says where" ring.tree 'sees the picture with your ring' && check "the word stands under it" ring 'k3f7' 'OWED' && check "and in the chat, with the picture" ringchat.tree '1: Too close to the edge' && check "as a picture" ringchat.tree 'Button "Look at image" at [0-9]+,[0-9]+ size 220x165'
 check "at the side: chat, canvas, screen" side.tree 'Button "Canvas"' && check "the same question, small" side.tree 'Button "Take C"' && check "answered there" side 'TOOK k3f7c' && check "and taken" side2.tree 'You took C' && check "the terminal is still there" side3.tree 'Its terminal' && check "who has none yet can ask for one there" side4.tree 'Button "Canvas"'
-check "taken down" down 'pigment-oracle k3f7' 'STAGE' && check "it is gone" down.tree 'Which one[?]' 'Cover for the report' && check "and can be had back" down.back 's7h3 Sun this week'
+check "a made-up run begins anew" anew.old gone && check "  with canvases of its own" anew "Poster for the open garden"; check "taken down" down 'pigment-oracle k3f7' 'STAGE' && check "it is gone" down.tree 'Which one[?]' 'Cover for the report' && check "and can be had back" down.back 's7h3 Sun this week'
 check "in Thai" thai.tree '3 แบบ รอคุณเลือก' 'drafts' && check "the oracle hears Thai" thaichat.tree 'เอา B “ใบไม้”' && check "in a narrow window" narrow.tree 'Button "Take C"' && check "a key goes there" keys.tree '3 drafts wait for you' && check "and the button for the thumb goes on" keys '^DESK '
 check "nobody there: the press is kept" hush 'TOOK k3f7b OWED 1' && check "it says so" hush.tree 'Pigment is not there now' && check "and told when it is back" hush.back 'TOOK k3f7b [|]' 'OWED'
 

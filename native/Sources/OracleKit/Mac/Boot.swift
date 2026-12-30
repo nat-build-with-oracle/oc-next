@@ -73,7 +73,10 @@ import SwiftUI
       if let words = given("--note") { f.note([Note(words)]) }
     } else if places {
       demo = nil
-      let folder = !isMadeUp ? nil : (given("--clerk") ?? given("--plugins")) != nil && data != nil ? data : FileManager.default.temporaryDirectory.appending(path: "oc-next-places-\(ProcessInfo.processInfo.processIdentifier)")
+      let made = FileManager.default.temporaryDirectory.appending(path: "oc-next-places-\(ProcessInfo.processInfo.processIdentifier)")
+      // (numbers of processes come again: what an earlier run with this one left behind is no beginning for a new one)
+      if isMadeUp { try? FileManager.default.removeItem(at: made) }
+      let folder = !isMadeUp ? nil : (given("--clerk") ?? given("--plugins")) != nil && data != nil ? data : made
       let f = folder.map { Files(app: app, folder: $0) } ?? Files(app: app)
       let r = isMadeUp ? Reach(shell: DemoShell(english: p.lang == .en, crowd: !chats), file: data?.appending(path: "places.json"), notes: f.folder, places: DemoShell.places, every: 1) : Reach(shell: RealShell(), file: f.folder.appending(path: "places.json"), panesOnly: !chats)
       reach = r
