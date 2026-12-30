@@ -8,7 +8,7 @@ struct AllLane: View {
   var body: some View {
     let ids = all.places.map(\.id)
     ChatScroll(nav.scroller, hasOlder: !all.older.isEmpty, loadOlder: { for id in all.older { nav.store.loadOlder(id) } }) {
-      if !all.older.isEmpty { ProgressView().padding(.vertical, 20).accessibilityLabel(L("กำลังเปิดข้อความเก่า", "Loading older messages")) }
+      if !all.older.isEmpty { OlderComes() }
       if all.rows.isEmpty { Txt(all.unread > 0 ? L("กำลังอ่านทั้ง \(ids.count) ที่", "Reading all \(ids.count) places") : L("ยังไม่ได้คุยกันเลยสักที่", "Nothing was said in any of them yet"), .preview, T.text2).padding(.vertical, 60) }
       ForEach(all.rows) { row($0) }
       if let c = all.onItsWay() {

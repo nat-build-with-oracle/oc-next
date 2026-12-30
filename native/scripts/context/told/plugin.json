@@ -1,0 +1,3 @@
+{ "api": 1, "name": "Told", "about": "Shows all that it is told", "icon": "ear", "colour": "teal",
+  "wants": { "oracle": "to show what it hears of one" }, "places": ["oracle"],
+  "tools": [{ "name": "ping", "about": "Changes nothing" }] }

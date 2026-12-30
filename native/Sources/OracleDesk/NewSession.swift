@@ -12,15 +12,18 @@ struct NewSession: View {
   var body: some View {
     VStack(spacing: 0) {
       Color.clear.frame(height: 52).dragsWindow()
-      ScrollView {
+      ScrollViewReader { to in ScrollView {
         VStack(alignment: .leading, spacing: 24) {
           Txt(L("เปิด session ใหม่", "New session"), .title, T.text).accessibilityAddTraits(.isHeader)
           part(L("เครื่องไหน", "On which computer")) { machines }
           if let m = o.at, m.crews.count > 1 { part(L("ทีมไหน", "In which team")) { crews(m) } }
-          part(L("oracle ตัวไหน", "Which oracle")) { oracle }
+          part(L("oracle ตัวไหน", "Which oracle")) { oracle }.id("who")
           part(L("งานแรก (ไม่ใส่ก็ได้)", "Its first task (you may leave it empty)")) { words }
         }.disabled(isFixed).opacity(isFixed ? 0.45 : 1).padding(.horizontal, narrow ? 20 : 40).padding(.top, 8).padding(.bottom, 24).frame(maxWidth: 900, alignment: .leading).frame(maxWidth: .infinity).thinScrollers()
       }.scrollBounceBehavior(.basedOnSize)
+        // (on a phone the keyboard takes the half of the page in which the names stand)
+        .onChange(of: focus) { if focus == .search, narrow, Hand.hasTouch { Task { try? await Task.sleep(for: .seconds(0.4)); withAnimation(Motion.isLess ? nil : .easeOut(duration: 0.2)) { to.scrollTo("who", anchor: .top) } } } }
+      }
       foot
     }.background(T.page)
       .onAppear { if Hand.hasKeys { focus = .search } }

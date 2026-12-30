@@ -1,0 +1,10 @@
+{ "api": 1,
+  "name": { "th": "เรือออก", "en": "Ships" },
+  "about": { "th": "งานไหนขึ้นแล้ว งานไหนล้ม", "en": "What went out, and what failed" },
+  "icon": "shippingbox",
+  "places": ["tile"],
+  "tools": [
+    { "name": "set", "about": "Say how a deploy went. The person sees it on their page",
+      "input": { "type": "object", "required": ["app", "state"], "properties": {
+        "app": { "type": "string" }, "state": { "type": "string", "enum": ["running", "ok", "failed"] }, "about": { "type": "string", "description": "one short line" } } } },
+    { "name": "list", "about": "All deploys that are known", "input": { "type": "object" } } ] }

@@ -45,7 +45,7 @@ import SwiftUI
   /// ⌘J and ⌘L where a message can go to several chats at once; the text field sets it. true: ⌘L
   @ObservationIgnored public var wide: ((_ family: Bool) -> Void)?
   /// search in the open chat; nil = closed
-  public var find: String? { didSet { if find != oldValue { hit = 0; showHit() } } }
+  public var find: String? { didSet { if find != oldValue { if oldValue == nil, let chat { store.widen(chat) }; hit = 0; showHit() } } }
   public private(set) var hit = 0
   /// the "@" name that Return would take
   public private(set) var mentionIndex = 0

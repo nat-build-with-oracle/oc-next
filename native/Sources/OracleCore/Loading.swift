@@ -253,11 +253,13 @@ extension OracleStore {
   }
   /// When the newest word of a conversation was written, ms. The file's own time also moves when nobody says anything. For an app without chats, which reads none itself:
   /// Oracle One of this Mac leaves what it knows in the shared folder (`rereadLasts`), and an iPad is told by its Mac
-  public func said(_ session: String) -> Double? { lasts[session]?.at }
-  public func rereadLasts() async { let files = files; lasts = await Task.detached(priority: .utility) { files.lasts() }.value }
+  public func said(_ session: String) -> Double? { _ = saidAnew; return lasts[session]?.at }
+  public func rereadLasts() async { let files = files, now = await Task.detached(priority: .utility) { files.lasts() }.value; hears(now); lasts = now }
+  /// (who shows when somebody spoke last is drawn anew only when that changes, and not at every step of those at work)
+  private func hears(_ now: [String: SavedLast]) { if now.contains(where: { lasts[$0.key]?.at != $0.value.at }) { saidAnew += 1 } }
   /// What the Mac knows of the chats (FarReach): their last lines, what they do, how far they were read
   func take(_ n: DoorNews) {
-    if let l = n.lasts { lasts.merge(l) { $1 } }
+    if let l = n.lasts { hears(l); lasts.merge(l) { $1 } }
     // chats that are gone would else be kept for ever
     if n.isAll == true, let there = n.bodies.map({ Set($0.map(\.id)) }) { lasts = lasts.filter { there.contains($0.key) } }
     if n.lasts != nil { keepLastsSoon() }
@@ -277,7 +279,7 @@ extension OracleStore {
   private func keepLastsSoon() {
     guard !keepsLasts else { return }
     keepsLasts = true
-    Task { try? await Task.sleep(for: .seconds(8)); keepsLasts = false; files.save(lasts) }
+    Task { try? await Task.sleep(for: .seconds(4)); keepsLasts = false; files.save(lasts) }
   }
   /// what a transcript says for the list: the last line, and what a running session does
   func learn(_ s: String, _ messages: [Message], _ modified: Double) {
@@ -297,8 +299,11 @@ extension OracleStore {
         now.at = messages.last { $0.at != nil }?.at.map { $0.timeIntervalSince1970 * 1000 }
         now.v = 3
       }
+      let was = lasts[s]
       lasts[s] = now
-      files.save(lasts)
+      // (those at work say something all the time, and all of them make a large file. New words of one that has ended are written down at once: an app that is
+      // ended now would call them unread at its next start, for a minute)
+      if let was, was.last.id != now.last.id, states[s]?.state != "work" { files.save(lasts) } else { keepLastsSoon() }
     }
     setNeedsRebuild()
   }

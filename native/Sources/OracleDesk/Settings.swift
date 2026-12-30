@@ -13,6 +13,13 @@ struct SettingsView: View {
         GridRow { Txt(L("ภาษา", "Language"), .body, T.text); Picker("", selection: $p.lang) { Text("ไทย").tag(Lang.th); Text("English").tag(Lang.en) }.pickerStyle(.segmented).labelsHidden().fixedSize() }
         GridRow { Txt(L("หน้าจอ", "Appearance"), .body, T.text); Picker("", selection: $p.look) { Text(L("ตามเครื่อง", "Automatic")).tag(Look.auto); Text(L("สว่าง", "Light")).tag(Look.light); Text(L("มืด", "Dark")).tag(Look.dark) }.pickerStyle(.segmented).labelsHidden().fixedSize() }
       }
+      if Signs.shared.canChange {
+        VStack(alignment: .leading, spacing: 8) {
+          Txt(L("ไอคอนใน Dock", "Icon in the Dock"), .body, T.text2)
+          SignPicker()
+          Txt(L("อยู่ใน Dock ตอนที่แอปเปิดอยู่", "It stands in the Dock while the app is open."), .small, T.text2)
+        }
+      }
       VStack(alignment: .leading, spacing: 8) {
         Txt(L("เครื่องที่ดูอยู่", "Computers it looks at"), .body, T.text2)
         VStack(spacing: 0) {
@@ -35,6 +42,7 @@ struct SettingsView: View {
       VStack(alignment: .leading, spacing: 8) {
         Txt("AI", .body, T.text2)
         Toggle(isOn: $allow.commands) { Txt(L("ให้ AI บน Mac นี้สั่งแอปนี้ได้", "Let an AI on this Mac work this app"), .body, T.text) }.toggleStyle(.switch).controlSize(.small)
+        Toggle(isOn: $allow.canvas) { Txt(L("ให้ oracle วางของบนกระดานของตัวเองได้", "Let the oracles lay things on their canvases"), .body, T.text) }.toggleStyle(.switch).controlSize(.small).disabled(!allow.commands)
         Toggle(isOn: $allow.opens) { Txt(L("ให้เปิด session ได้โดยไม่ต้องกด", "Let it open sessions without a press of the button"), .body, T.text) }.toggleStyle(.switch).controlSize(.small).disabled(!allow.commands)
         Txt(L("สั่งด้วยคำสั่ง desk ในเทอร์มินัล หรือเพิ่มเป็นเครื่องมือของ Claude Code", "With the command desk in a terminal, or as a tool of Claude Code"), .small, T.text2).fixedSize(horizontal: false, vertical: true)
       }

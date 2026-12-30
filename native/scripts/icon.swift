@@ -1,18 +1,26 @@
 // Draws the app icons: one mark (a chat bubble that holds the oracle's four-point star) on a tile for each, so the
-// apps are told apart in the Dock at a glance. swift scripts/icon.swift <maus|grok|open|one|desk> <out.png> [phone|dark|tinted];
+// apps are told apart in the Dock at a glance. swift scripts/icon.swift <maus|grok|open|one|desk|desk-…> <out.png> [phone|dark|tinted];
 // scripts/icons.sh turns the pictures into icons/<app>.icns, and into the icons of the iPhone and iPad apps: the whole
 // square (phone), only the mark for a dark home screen (dark), and in greys for one that is tinted (tinted).
 import AppKit
 import CoreGraphics
+import SwiftUI
 
-struct Look { var top: CGColor, bottom: CGColor, bubble: CGColor, star: CGColor, rim: CGColor }
+/// lit: the one tick of Oracle Desk that is lit
+struct Look { var top: CGColor, bottom: CGColor, bubble: CGColor, star: CGColor, rim: CGColor, lit: CGColor? = nil }
 func rgb(_ hex: UInt32, _ a: CGFloat = 1) -> CGColor { CGColor(red: CGFloat((hex >> 16) & 255) / 255, green: CGFloat((hex >> 8) & 255) / 255, blue: CGFloat(hex & 255) / 255, alpha: a) }
 let looks: [String: Look] = [
   "maus": Look(top: rgb(0xFFFFFF), bottom: rgb(0xE9E6DF), bubble: rgb(0x126FD4), star: rgb(0xFFFFFF), rim: rgb(0x000000, 0.08)),
   "grok": Look(top: rgb(0x2A2A2C), bottom: rgb(0x060607), bubble: rgb(0xFAFAFA), star: rgb(0x0A0A0A), rim: rgb(0xFFFFFF, 0.10)),
   "open": Look(top: rgb(0x6C9BFF), bottom: rgb(0x1F55C4), bubble: rgb(0xFFFFFF), star: rgb(0x2D6BE8), rim: rgb(0xFFFFFF, 0.18)),
   "one": Look(top: rgb(0x2FA37C), bottom: rgb(0x0B5B45), bubble: rgb(0xFFFFFF), star: rgb(0x0B6B50), rim: rgb(0xFFFFFF, 0.16)),
-  "desk": Look(top: rgb(0xF2BC55), bottom: rgb(0xB9701A), bubble: rgb(0xFFFFFF), star: rgb(0x9A5A10), rim: rgb(0xFFFFFF, 0.18)),
+  "desk": Look(top: rgb(0xFFD061), bottom: rgb(0xE48A17), bubble: rgb(0xFFFFFF), star: rgb(0x7E430A), rim: rgb(0xFFFFFF, 0.22), lit: rgb(0xF2A024)),
+  "desk-lab": Look(top: rgb(0x323A5C), bottom: rgb(0x0B0E1B), bubble: rgb(0xF7C45C), star: rgb(0x3A2205), rim: rgb(0xFFFFFF, 0.14), lit: rgb(0xFFFFFF)),
+  // the others one can choose for Oracle Desk (Signs.swift)
+  "desk-teal": Look(top: rgb(0x4CCBC2), bottom: rgb(0x07697A), bubble: rgb(0xFFFFFF), star: rgb(0x0B4F5C), rim: rgb(0xFFFFFF, 0.18), lit: rgb(0x35B9B2)),
+  "desk-violet": Look(top: rgb(0xB588E6), bottom: rgb(0x5B2B90), bubble: rgb(0xFFFFFF), star: rgb(0x4A2178), rim: rgb(0xFFFFFF, 0.18), lit: rgb(0xA874E0)),
+  "desk-paper": Look(top: rgb(0xFFFFFF), bottom: rgb(0xEAE6DC), bubble: rgb(0x26272E), star: rgb(0xF4EBD6), rim: rgb(0x000000, 0.08), lit: rgb(0xF7BE4F)),
+  "desk-grey": Look(top: rgb(0x3A3A3D), bottom: rgb(0x0E0E10), bubble: rgb(0xF0F0F0), star: rgb(0x1C1C1E), rim: rgb(0xFFFFFF, 0.14), lit: rgb(0x9A9A9F)),
 ]
 /// on a dark home screen iOS lays its own dark ground under the mark; a tinted one takes only how light it is
 let dark: [String: Look] = [
@@ -20,12 +28,17 @@ let dark: [String: Look] = [
   "grok": Look(top: rgb(0, 0), bottom: rgb(0, 0), bubble: rgb(0xF2F2F2), star: rgb(0x0A0A0A), rim: rgb(0, 0)),
   "open": Look(top: rgb(0, 0), bottom: rgb(0, 0), bubble: rgb(0x9DBDFF), star: rgb(0x123A8C), rim: rgb(0, 0)),
   "one": Look(top: rgb(0, 0), bottom: rgb(0, 0), bubble: rgb(0x4CC79E), star: rgb(0x073B2C), rim: rgb(0, 0)),
-  "desk": Look(top: rgb(0, 0), bottom: rgb(0, 0), bubble: rgb(0xE5B454), star: rgb(0x4A2A05), rim: rgb(0, 0)),
+  "desk": Look(top: rgb(0, 0), bottom: rgb(0, 0), bubble: rgb(0xF3BE57), star: rgb(0x4A2A05), rim: rgb(0, 0), lit: rgb(0xFFF3D6)),
+  "desk-lab": Look(top: rgb(0, 0), bottom: rgb(0, 0), bubble: rgb(0xF4F4F6), star: rgb(0x2B3354), rim: rgb(0, 0), lit: rgb(0xEFA32B)),
+  "desk-teal": Look(top: rgb(0, 0), bottom: rgb(0, 0), bubble: rgb(0x5FCBC6), star: rgb(0x06363C), rim: rgb(0, 0), lit: rgb(0xE2FBF8)),
+  "desk-violet": Look(top: rgb(0, 0), bottom: rgb(0, 0), bubble: rgb(0xBE97EC), star: rgb(0x33135A), rim: rgb(0, 0), lit: rgb(0xF6ECFF)),
+  "desk-paper": Look(top: rgb(0, 0), bottom: rgb(0, 0), bubble: rgb(0xF4EBD6), star: rgb(0x26272E), rim: rgb(0, 0), lit: rgb(0xD9922A)),
+  "desk-grey": Look(top: rgb(0, 0), bottom: rgb(0, 0), bubble: rgb(0xBDBDBD), star: rgb(0x1A1A1A), rim: rgb(0, 0), lit: rgb(0xF7F7F7)),
 ]
-let tinted = Look(top: rgb(0x2C2C2C), bottom: rgb(0x0E0E0E), bubble: rgb(0xE8E8E8), star: rgb(0x1A1A1A), rim: rgb(0, 0))
+let tinted = Look(top: rgb(0x2C2C2C), bottom: rgb(0x0E0E0E), bubble: rgb(0xE8E8E8), star: rgb(0x1A1A1A), rim: rgb(0, 0), lit: rgb(0x8A8A8A))
 let args = CommandLine.arguments
 let kind = args.count == 4 ? args[3] : "", phone = ["phone", "dark", "tinted"].contains(kind)
-guard args.count == 3 || phone, let look = kind == "tinted" ? tinted : (kind == "dark" ? dark : looks)[args[1]] else { print("usage: icon.swift maus|grok|open|one|desk out.png [phone|dark|tinted]"); exit(2) }
+guard args.count == 3 || phone, let look = kind == "tinted" ? tinted : (kind == "dark" ? dark : looks)[args[1]] else { print("usage: icon.swift maus|grok|open|one|desk|desk-lab|desk-teal|desk-violet|desk-paper|desk-grey out.png [phone|dark|tinted]"); exit(2) }
 
 let size = 1024
 let c = CGContext(data: nil, width: size, height: size, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
@@ -45,13 +58,30 @@ c.restoreGState()
 if !phone { c.addPath(CGPath(roundedRect: tile.insetBy(dx: 2, dy: 2), cornerWidth: 184, cornerHeight: 184, transform: nil)); c.setStrokeColor(look.rim); c.setLineWidth(4); c.strokePath() }
 
 // the bubble, with its tail at the lower left
+let isDesk = args[1].hasPrefix("desk")
 let body = CGRect(x: 262, y: 356, width: 500, height: 384)
 let bubble = CGMutablePath()
-bubble.addRoundedRect(in: body, cornerWidth: 132, cornerHeight: 132)
-bubble.move(to: CGPoint(x: 330, y: 372))
-bubble.addQuadCurve(to: CGPoint(x: 296, y: 262), control: CGPoint(x: 336, y: 300))
-bubble.addQuadCurve(to: CGPoint(x: 452, y: 362), control: CGPoint(x: 382, y: 282))
-bubble.closeSubpath()
+if isDesk {
+  // (its corners bend as those of the icon itself do)
+  let b = CGRect(x: 248, y: 366, width: 528, height: 392), tip = CGPoint(x: 292, y: 272), tail = CGMutablePath()
+  tail.move(to: CGPoint(x: b.minX + 70, y: b.minY + 90))
+  tail.addCurve(to: tip, control1: CGPoint(x: b.minX + 68, y: b.minY + 20), control2: CGPoint(x: tip.x + 34, y: tip.y + 44))
+  tail.addCurve(to: CGPoint(x: b.minX + 250, y: b.minY + 4), control1: CGPoint(x: tip.x + 104, y: tip.y + 6), control2: CGPoint(x: b.minX + 184, y: b.minY + 4))
+  tail.addLine(to: CGPoint(x: b.minX + 200, y: b.minY + 160))
+  tail.closeSubpath()
+  // where the tail leaves the edge there is no corner, and its tip is a little round: that holds at 60 points, a needle does not
+  func edge(_ p: CGPath, _ r: CGFloat) -> CGPath { p.copy(strokingWithWidth: 2 * r, lineCap: .round, lineJoin: .round, miterLimit: 1) }
+  var p = Path(roundedRect: b, cornerRadius: 152, style: .continuous).cgPath.union(tail)
+  p = p.union(edge(p, 34)); p = p.subtracting(edge(p, 34))
+  p = p.subtracting(edge(p, 9)); p = p.union(edge(p, 9))
+  bubble.addPath(p)
+} else {
+  bubble.addRoundedRect(in: body, cornerWidth: 132, cornerHeight: 132)
+  bubble.move(to: CGPoint(x: 330, y: 372))
+  bubble.addQuadCurve(to: CGPoint(x: 296, y: 262), control: CGPoint(x: 336, y: 300))
+  bubble.addQuadCurve(to: CGPoint(x: 452, y: 362), control: CGPoint(x: 382, y: 282))
+  bubble.closeSubpath()
+}
 c.saveGState()
 c.setShadow(offset: CGSize(width: 0, height: -8), blur: 22, color: rgb(0x000000, 0.18))
 c.addPath(bubble); c.setFillColor(look.bubble); c.fillPath()
@@ -68,10 +98,12 @@ for i in 0..<4 {
   star.addLine(to: dip)
 }
 star.closeSubpath()
-// (Oracle Desk counts: ticks stand where the others have the star)
-if args[1] == "desk" {
-  for (i, h) in [150.0, 216, 176, 120].enumerated() { c.addPath(CGPath(roundedRect: CGRect(x: mid.x - 141 + CGFloat(i) * 78, y: mid.y - 108, width: 48, height: h), cornerWidth: 18, cornerHeight: 18, transform: nil)) }
-  c.setFillColor(look.star); c.fillPath()
+// (Oracle Desk counts: ticks stand where the others have the star. One of them is lit: it waits for you)
+if isDesk {
+  for (i, h) in [148.0, 224, 182, 116].enumerated() {
+    c.addPath(CGPath(roundedRect: CGRect(x: mid.x - 152 + CGFloat(i) * 84, y: mid.y - 102, width: 52, height: h), cornerWidth: 26, cornerHeight: 26, transform: nil))
+    c.setFillColor(i == 1 ? look.lit ?? look.star : look.star); c.fillPath()
+  }
 } else { c.addPath(star); c.setFillColor(look.star); c.fillPath() }
 // one oracle, many places: the same star again, small, in every corner between its points
 if args[1] == "one" {

@@ -9,6 +9,7 @@ import UIKit
   @ObservationIgnored weak var view: UITextView?
   /// true while the cursor is in the field
   public internal(set) var isOn = false
+  public var hasCursor: Bool { isOn }
   /// "@pe" at the cursor: what comes after the @, else nil
   public internal(set) var mention: String?
   @ObservationIgnored private var wanted: Date?

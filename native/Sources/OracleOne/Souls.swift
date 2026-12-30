@@ -12,6 +12,8 @@ import SwiftUI
   static func face(_ c: Chat) -> Face { board.soul(of: c.id).map(face) ?? c.face }
   /// "attic" · "garden ada": the computer, and the account when it is somebody else's
   static func home(_ b: OracleCore.Body) -> String { b.pane.isEmpty || b.user == me ? b.host : "\(b.host) \(b.user)" }
+  /// how large its transcript is, as told last
+  static func size(_ b: OracleCore.Body) -> String { (board.sizes[b.id]?.size).flatMap { $0 > 0 ? ByteCountFormatter.string(fromByteCount: Int64($0), countStyle: .file) : nil } ?? "" }
   /// what is done in a worktree. nil: the oracle's own folder
   static func job(_ b: OracleCore.Body) -> String? { b.job(me) }
   /// the few words behind an oracle's name that tell this chat from its other ones: "attic", "garden · move db #7"

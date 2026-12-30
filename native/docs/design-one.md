@@ -123,7 +123,7 @@ the ones of the other apps.
 | writing | `herdr agent prompt`, after a look that the pane still holds that conversation |
 | questions | the menu is read off the pane's screen; the answer goes in as keys |
 | Stop | Esc in that pane |
-| asleep, wake, let sleep | through a purrbot on that computer, when one is set (`https://computer:4748`) |
+| asleep, wake, let sleep | its Claude Code ends and its pane closes; `claude --resume` in a pane like the one it had (`Sleeping.swift`, [Oracle Desk](design-desk.md#asleep)). In the details, in the menu of a chat, and over the text field; a message to one that sleeps wakes it. A purrbot (`https://computer:4748`) is not needed: when one is set, those it knows and nobody else are woken through it |
 
 Nothing is installed on the other computers. The list of places stands in `~/.config/oc-next/places.json` on this Mac only.
 
@@ -165,6 +165,20 @@ Picked, taken with the camera, pasted or dropped, on the Mac, an iPad or an iPho
 Claude Code reads a picture before it takes a Return, and one that comes too early is lost. So the script looks into the transcript until the picture is
 there, and presses Return again while it still stands in the field (`Scripts.prompt`). Nothing takes the copies away again.
 
+## Plugins
+
+An agent can write a small program that has a tile and a page in Oracle Desk, and tools for other agents ([plan-plugins.md](../../docs/plan-plugins.md)). For the person it is an *app*. Oracle One of
+the Mac runs them, because it stays in the menu bar. What the person sees of it ([design-lab.md](../../docs/design-lab.md), "The card"):
+
+- **A line over the chat**: a new one is there, or a new version, or one was switched off, and why. It says who *says* it made it, never who did. One line at a time, what was done before what is asked; each stays
+  until the person puts it away, and no other takes its place.
+- **The card** (`PluginCard.swift`, `PluginCardView.swift`): everything about one app, before the yes and after it. It grows out of what was pressed, also in Oracle Desk, and goes back there. Every
+  permission is off at first (of ours on, and the button says what it does without), and the picture shows at once what each changes. The button says what it does: *Activate, allow 1 of 2*. A new version has the old words of a tool beside the new ones.
+- **Settings, Apps** (`PluginSettings.swift`): on or off, the last mistake, a press brings the card, and whether agents may put one in at all.
+
+The yes is a press here and nothing else: neither the socket nor the door nor a command nor a step of a stage has a word for it. A run with steps can press the button, in a folder of its own with a seal of its own;
+in the folder of the real apps it does not begin (`RealFolder`, `PluginHome`), and what it copies it only prints: the clipboard is the person's.
+
 ## On an iPad and an iPhone
 
 An iPad has no ssh, and should not have the keys to every computer. The Mac is at every place already, so the iPad asks the Mac: Oracle One has a
@@ -189,11 +203,14 @@ loses it after ten seconds.
 | `POST /one/live` | one line that stays open. First everything the list needs, then only what has changed, looked at once a second; a sign of life every ten |
 | `GET /one/talk` | the end of a transcript; of one that is known already only what came after |
 | `GET /one/screen`, `/one/menu`, `/one/face` | a terminal's screen, the question on it, an oracle's picture |
-| `POST /one/say`, `/choose`, `/allow`, `/esc`, `/wake`, `/sleep` | what a tap or Return does. A choice names the question it is for: another one that stands there by then is not answered |
+| `POST /one/say`, `/choose`, `/allow`, `/esc`, `/wake`, `/sleep`, `/stirs` | what a tap or Return does. A choice names the question it is for: another one that stands there by then is not answered. `sleep` is refused with what would stop (409), until the device says `anyway`; `stirs` tells that of many |
 | `POST /one/file` | a picture or a file on its way into a message, up to 20 MB. The Mac gives it a name, and only that name can be sent with `say` |
 | `GET /one/shot` | a picture out of a transcript |
 | `GET /one/disk` | a picture from the disk of a chat's computer: only one whose path stands in that chat's own transcript, and only what begins like a PNG, JPEG, GIF or WebP |
-| `POST /one/done` | what was read, pinned or written on the device, and its notes |
+| `POST /one/done` | what was read, pinned or written on the device, its notes, and what one did on a canvas |
+| `POST /one/plugins` | what stands in the apps that are on the device's screen, a press on one of their buttons, and *Let it rest*. A number in `live` says when it is worth asking, to a device that shows them |
+| `GET /one/canvas`, `/one/canvas/picture` | what lies on a [canvas](design-desk.md#canvas), and one of our two copies of a picture that lies on one now. By itself the open line only says whose canvases there are, and which one asks |
+| `POST /one/canvas/put` | a picture that `file` took, onto a canvas |
 | `GET /one/folders`, `POST /one/open`, `/settle`, `/trust`, `/discard` | a new session, step by step ([Oracle Desk](design-desk.md)). Only in a folder that `folders` told and in a herdr session that runs there; the last three only for a terminal that was opened this way |
 | `POST /one/branch`, `GET /one/unsaved`, `POST /one/close` | a worktree of the oracle a chat belongs to: a new one, what is in one only, and the end of its session. The device names a chat and a word or two; of the word only letters, digits and dashes are left, and the Mac makes the path. An oracle's own chat is not closed |
 

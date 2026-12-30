@@ -103,7 +103,7 @@ import UserNotifications
     return (OracleStore(api: HTTPPurr(base: s.address, token: s.token), files: Files(app: app, folder: folder)), nil)
   }
   private static func far(_ app: String, _ base: URL, _ token: String?, _ folder: URL) -> (OracleStore, (any Reaching)?) {
-    let r = FarReach(base: base, token: token, folder: folder.appending(path: "faces"))
+    let r = FarReach(base: base, token: token, folder: folder.appending(path: "faces"), plugins: app == "desk")
     return (OracleStore(api: r, files: Files(app: app, folder: folder), contacts: [], readsRows: true), r)
   }
   /// not started, so it asks nothing
@@ -174,6 +174,8 @@ import UserNotifications
   }
   /// an app without chats shows whose it is in its own way (Oracle Desk)
   @ObservationIgnored public var ownChat: ((ChatID) -> Void)?
+  /// and what it has on its way by itself: words with their pictures, a session that is being opened
+  @ObservationIgnored public var ownWork: () -> Bool = { false }
   /// An address of this app: `oracle-one://chat/<id>?from=oracle-desk` opens that chat (Oracle Desk asks for it). Any app and any web page can open one, so it does
   /// nothing else, and a chat that is not there is not opened
   func open(_ u: URL) {
@@ -226,8 +228,9 @@ import UserNotifications
   }
   /// The app sleeps in a moment, and its line stays open without anybody at this end. A Mac would look around for it once a second, all night
   private func hangUp() { if places, left != nil, !isDemo { store.rest() } }
-  /// an oracle works, or something of the person's own is still on its way out: a file, and the message that waits for it
-  private var isBusy: Bool { !store.working.isEmpty || store.isSending }
+  /// An oracle works, or something of the person's own is still on its way out: a file, and the message that waits for it. An app without chats has nobody to
+  /// tell that an answer has ended: it only lets go what the person sent (`ownWork`), and what was sent a moment ago
+  private var isBusy: Bool { store.isSending || ownWork() || (hasChats ? !store.working.isEmpty : (left ?? .distantPast).timeIntervalSinceNow > -5) }
   /// also after somebody answered a request from its notification: the work goes on, and its end is told too
   func staysAwhile() {
     guard isOpen, finishing == .invalid else { return }

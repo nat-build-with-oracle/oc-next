@@ -9,10 +9,12 @@ import SwiftUI
 ///   open=ID  say=TEXT  draft=TEXT  send  wait=SECONDS  panel=details|needs|none  page=chat|tasks|new|menu|settings
 ///   sheet=group|job|rename|look|none  palette  search=TEXT  team=ID  find=TEXT  steps  fold=SECTION  quote  attach
 ///   offline  up=POINTS  bottom  escape  look=dark|light  lang=th|en  text=small|normal|large  size=WxH
-///   click=X,Y (from the window's top left)  dclick=X,Y  rclick=X,Y  wheel=X,Y,DY (up is +)  key=cmd+k  type=TEXT  press=LABEL (a control by its name)
+///   click=X,Y (from the window's top left)  dclick=X,Y  rclick=X,Y  oclick=X,Y (with Option)  wheel=X,Y,DY (up is +)  key=cmd+k  type=TEXT  press=LABEL (a control by its name)
 ///   url=ADDRESS (as macOS hands one to the app)
+///   carry=X1,Y1,X2,Y2 (held, taken along and let go there)  pull=X1,Y1,X2,Y2 (pressed and drawn at once)  grab=X1,Y1,X2,Y2 (the same, and it stays down), hang=… (the same after a hold), letgo=X,Y
 ///   mark=WORD (as a Japanese keyboard holds it before it is chosen)  field (what the text field shows)
 ///   hover=ID (the pointer over a Hover with that id: a chat, a message)
+///   follow=FILE (every line that somebody writes at the end of this file is a step, until `quit`: for a check that does something from outside in between)
 ///   tree=FILE (every control: role, name, place, size)  shot=FILE.png
 @MainActor enum Stage {
   /// a stage never outlives its script: a loop or a hang ends here, with its number
@@ -20,22 +22,39 @@ import SwiftUI
   static func run(_ boot: Boot, _ script: String) async {
     setvbuf(stdout, nil, _IOLBF, 0)
     watchdog(Double(boot.argument("limit") ?? "") ?? 40)
-    for _ in 0..<80 where window == nil { try? await Task.sleep(for: .seconds(0.1)) }
+    // ten of these may run while somebody works on this Mac: no sign in the Dock, and nothing is seen of the window before it stands where nobody looks
+    NSApp.setActivationPolicy(.accessory)
+    for _ in 0..<800 where window == nil { try? await Task.sleep(for: .seconds(0.01)) }
     guard let w = window else { print("STAGE no window"); exit(2) }
+    w.alphaValue = 0
     try? await Task.sleep(for: .seconds(0.2))
     let size = (boot.argument("size") ?? "").split(separator: "x").compactMap { Double($0) }
     place(w, size.count == 2 ? CGSize(width: size[0], height: size[1]) : CGSize(width: 1280, height: 820))
+    w.alphaValue = 1
     try? await Task.sleep(for: .seconds(0.25))
-    for part in script.split(separator: ";", omittingEmptySubsequences: true) {
+    var parts = script.split(separator: ";", omittingEmptySubsequences: true).map(String.init), heard = 0
+    while !parts.isEmpty {
+      let part = parts.removeFirst()
       let p = part.split(separator: "=", maxSplits: 1).map(String.init)
       let name = p[0].trimmingCharacters(in: .whitespaces), v = p.count > 1 ? p[1] : ""
       let xy = v.split(separator: ",").compactMap { Double($0) }
       switch name {
+      case "follow":
+        let lines = ((try? String(contentsOfFile: v, encoding: .utf8)) ?? "").split(separator: "\n").map(String.init), new = lines.dropFirst(heard)
+        heard = lines.count
+        if new.isEmpty { try? await Task.sleep(for: .seconds(0.1)) }
+        parts = new + ["follow=" + v] + parts
+      case "quit": exit(0)
       case "size": let s = v.split(separator: "x").compactMap { Double($0) }; if s.count == 2 { place(w, CGSize(width: s[0], height: s[1])) }
       case "click": if xy.count == 2 { mouse(w, xy[0], xy[1], .leftMouseDown, .leftMouseUp) }
       case "dclick": if xy.count == 2 { mouse(w, xy[0], xy[1], .leftMouseDown, .leftMouseUp, clicks: 2) }
+      // with Option down
+      case "oclick": if xy.count == 2 { post(w, .leftMouseDown, xy[0], xy[1], .option); post(w, .leftMouseUp, xy[0], xy[1], .option); try? await Task.sleep(for: .seconds(0.12)) }
       case "rclick": if xy.count == 2 { post(w, .rightMouseDown, xy[0], xy[1]); post(w, .rightMouseUp, xy[0], xy[1]); try? await Task.sleep(for: .seconds(0.12)) }
       case "carry": if xy.count == 4 { await carry(w, xy) }
+      case "pull", "grab": if xy.count == 4 { await carry(w, xy, holds: false, stays: name == "grab") }
+      case "hang": if xy.count == 4 { await carry(w, xy, stays: true) }
+      case "letgo": if xy.count == 2 { post(w, .leftMouseUp, xy[0], xy[1]); try? await Task.sleep(for: .seconds(0.12)) }
       case "wheel": if xy.count == 3 { await wheel(w, xy[0], xy[1], xy[2]) }
       case "key": key(w, v)
       case "type": (w.firstResponder as? NSTextView)?.insertText(v, replacementRange: NSRange(location: NSNotFound, length: 0))
@@ -74,14 +93,14 @@ import SwiftUI
     } }
   }
   /// by the app's own queue, like a hand's: whoever asks for the event that is on now finds this one
-  private static func post(_ w: NSWindow, _ t: NSEvent.EventType, _ x: Double, _ y: Double) {
-    if let e = NSEvent.mouseEvent(with: t, location: NSPoint(x: x, y: (w.contentView?.frame.height ?? 0) - y), modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: w.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1) { NSApp.postEvent(e, atStart: false) }
+  private static func post(_ w: NSWindow, _ t: NSEvent.EventType, _ x: Double, _ y: Double, _ flags: NSEvent.ModifierFlags = []) {
+    if let e = NSEvent.mouseEvent(with: t, location: NSPoint(x: x, y: (w.contentView?.frame.height ?? 0) - y), modifierFlags: flags, timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: w.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1) { NSApp.postEvent(e, atStart: false) }
   }
   /// held with the left button, taken along while it is down, and let go there: x1,y1,x2,y2
-  private static func carry(_ w: NSWindow, _ p: [Double]) async {
-    post(w, .leftMouseDown, p[0], p[1]); try? await Task.sleep(for: .seconds(0.7))
+  private static func carry(_ w: NSWindow, _ p: [Double], holds: Bool = true, stays: Bool = false) async {
+    post(w, .leftMouseDown, p[0], p[1]); try? await Task.sleep(for: .seconds(holds ? 0.7 : 0.05))
     for i in 1...15 { let k = Double(i) / 15; post(w, .leftMouseDragged, p[0] + (p[2] - p[0]) * k, p[1] + (p[3] - p[1]) * k); try? await Task.sleep(for: .milliseconds(16)) }
-    try? await Task.sleep(for: .seconds(0.5)); post(w, .leftMouseUp, p[2], p[3]); try? await Task.sleep(for: .seconds(0.12))
+    try? await Task.sleep(for: .seconds(0.5)); if stays { return }; post(w, .leftMouseUp, p[2], p[3]); try? await Task.sleep(for: .seconds(0.12))
   }
   /// like two fingers on the trackpad: many small steps
   private static func wheel(_ w: NSWindow, _ x: Double, _ y: Double, _ dy: Double) async {

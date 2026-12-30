@@ -8,9 +8,13 @@ import SwiftUI
   /// the sidebar, a face at a side of the page, or half of one behind the edge
   enum Stand: String { case open, small, away }
   enum Side: String { case left, right }
-  /// at which side of the window all of that is
+  /// at which side of the window its face has its place
   var side: Side
-  init(_ side: Side) { self.side = side }
+  /// At which side its card stands, and which of the two it is (Two.swift). stays: the person put it there, or opened another one beside it, and whoever comes next leaves it
+  var edge: Side
+  var slot = 0
+  @ObservationIgnored var stays = false
+  init(_ side: Side) { (self.side, edge) = (side, side) }
 
   // ── as a face (Sides.swift) ──
   /// how far down its side, 0 at the top and 1 at the foot
@@ -32,7 +36,7 @@ import SwiftUI
   /// it stands open, and has its own place in a window with room for it
   var isBeside: Bool { session != nil && stand == .open }
   private(set) var session: Session? { didSet { if oldValue?.id != session?.id { version += 1 } } }
-  var stand = Stand.open { didSet { if stand == .open { news = 0; word = nil } else { Self.count += 1; used = Self.count; if !isKept { came = Self.count }; (isKept, rest) = (true, stand) } } }
+  var stand = Stand.open { didSet { if stand == .open { news = 0; word = nil } else { Self.count += 1; used = Self.count; if !isKept { came = Self.count }; (isKept, rest, stays) = (true, stand, false) } } }
   private static var count = 0
   private(set) var talk: [Message] = [] { didSet { version += 1 } }
 
@@ -45,7 +49,9 @@ import SwiftUI
   /// a message, where it was said, and when
   struct Line: Identifiable { let message: Message, from: Session, at: Date; var id: String { message.id } }
   /// its terminal instead of what was said, until one goes back to the chat: of the place the words go to, also while all of them are looked at
-  var isScreen = false
+  var isScreen = false { didSet { if isScreen { isCanvas = false } } }
+  /// what lies on its canvas, in the place of what was said
+  var isCanvas = false { didSet { if isCanvas { isScreen = false } } }
   func turn(all: Bool) {
     guard all != isAll else { return }
     (isAll, shown) = (all, Self.some)
@@ -140,7 +146,8 @@ import SwiftUI
   /// what was read last, and of whom: it is asked for again only when it has changed
   @ObservationIgnored private var mark: (of: String, etag: String?) = ("", nil)
   /// a conversation begun anew in the same pane is still the one that is looked at
-  private static func seat(_ s: Session) -> String { "\(s.place) \(s.pane)" }
+  /// (those who sleep have no pane: each is one by itself)
+  private static func seat(_ s: Session) -> String { "\(s.place) \(s.pane.isEmpty ? s.session : s.pane)" }
 
   func look(_ s: Session, opens: Bool = true) {
     if session.map(Self.seat) != Self.seat(s) {
@@ -160,7 +167,7 @@ import SwiftUI
     // (the cursor goes there by itself only where that brings up no keyboard)
     focus.take()
   }
-  func close() { if let old = session { (Self.drafts[Self.seat(old)], Self.keptBags[Self.seat(old)]) = (draft, bags) }; (draft, problem, bags, isScreen) = ("", nil, [], false); focus.drop(); (session, talk, asks, isRead, trouble, news, word, mark) = (nil, [], nil, false, nil, 0, nil, ("", nil)); others = [:] }
+  func close() { if let old = session { (Self.drafts[Self.seat(old)], Self.keptBags[Self.seat(old)]) = (draft, bags) }; (draft, problem, bags, isScreen, isCanvas) = ("", nil, [], false, false); focus.drop(); (session, talk, asks, isRead, trouble, news, word, mark) = (nil, [], nil, false, nil, 0, nil, ("", nil)); others = [:] }
   /// what the board says of it by now. It stays as it was last seen when it is there no more
   func meets(_ all: [Session]) { if let s = session, let now = all.first(where: { $0.id == s.id }) ?? all.first(where: { Self.seat($0) == Self.seat(s) }), now != s { session = now } }
 
@@ -180,7 +187,7 @@ import SwiftUI
           if session?.id == s.id { (isRead, trouble, terminal) = (true, why, text.map(Self.trimmed)) }
         }
       }
-      let pause = stand != .open ? 8.0 : session.map(Mood.init) == .works ? 2 : 4
+      let pause = session?.isAsleep == true && !isSending ? 30.0 : stand != .open ? 8.0 : session.map(Mood.init) == .works ? 2 : 4
       try? await Task.sleep(for: .seconds(Thrift.shared.wait(pause)))
     }
   }
@@ -194,7 +201,7 @@ import SwiftUI
     talk = all
     // words that went out from here are in the transcript by now
     mine.removeAll { m in
-      guard m.seat == Self.seat(s), let there = all.first(where: { $0.author == .me && !m.known.contains($0.id) && Self.same($0.text, m.message.text) && $0.files.isEmpty == m.message.files.isEmpty }) else { return false }
+      guard m.seat == Self.seat(s) || m.session == s.session, let there = all.first(where: { $0.author == .me && !m.known.contains($0.id) && Self.same($0.text, m.message.text) && $0.files.isEmpty == m.message.files.isEmpty }) else { return false }
       if !m.message.files.isEmpty { sentFiles[there.id] = m.message.files }
       return true
     }
@@ -219,7 +226,7 @@ import SwiftUI
   /// what can be read of it, without what it only did
   var lines: [Message] {
     let seat = session.map(Self.seat)
-    return talk.filter(Self.isRead) + mine.filter { $0.seat == seat }.map(\.message)
+    return talk.filter(Self.isRead) + mine.filter { $0.seat == seat || $0.session == session?.session }.map(\.message)
   }
 
   // ── pictures and files for the next message ──
@@ -281,8 +288,11 @@ import SwiftUI
   var draft = ""
   private static var drafts: [String: String] = [:]
   /// words that went out and do not stand in the transcript yet. known: messages of the same words that stood there before
-  private struct Mine { let seat: String; var message: Message; let known: Set<String> }
+  /// session: one that was asleep has another pane when it has heard them
+  private struct Mine { let seat: String, session: String; var message: Message; let known: Set<String> }
   private var mine: [Mine] = [] { didSet { version += 1 } }
+  /// words, pictures or an answer are still on their way
+  var isSending: Bool { answering != nil || mine.contains { $0.message.delivery == .sending } }
   /// why the last words, or the last answer, did not get there
   private(set) var problem: String?
   /// the answer that is on its way, and what is ticked where a question takes several
@@ -312,7 +322,7 @@ import SwiftUI
     var m = Message(id: "mine-\(UUID().uuidString)", author: .me, text: text, at: .now)
     m.delivery = .sending
     m.files = with.map(\.file)
-    mine.append(Mine(seat: seat, message: m, known: Set(talk.filter { $0.author == .me && Self.same($0.text, text) }.map(\.id))))
+    mine.append(Mine(seat: seat, session: s.session, message: m, known: Set(talk.filter { $0.author == .me && Self.same($0.text, text) }.map(\.id))))
     scroller.jump()
     Task {
       do {
@@ -330,7 +340,7 @@ import SwiftUI
       } catch {
         mine.removeAll { $0.message.id == m.id }
         // nothing is lost: words and pictures stand in the field again
-        if session.map(Self.seat) == seat {
+        if session.map(Self.seat) == seat || session?.session == s.session {
           draft = draft.isEmpty || text.isEmpty ? text + draft : text + "\n" + draft
           bags = with + bags
           problem = Say.problem((error as? PurrError)?.message ?? error.localizedDescription)
@@ -415,47 +425,61 @@ extension Hand {
   #endif
 }
 
-/// the one that is looked at, as a card. (As a face it stands at a side: Sides.swift)
+/// Whoever is looked at, as a card, and a second one at the other side (Two.swift). As faces they stand at the sides: Sides.swift
 struct Corner: View {
   let desk: Desk
   var body: some View {
-    let w = desk.corner, isAll = w.isAll && w.stand == .open && w.session != nil
     GeometryReader { g in
-      let side = g.size.width < 600 ? 12 : Hand.corner, left = desk.front == .left, from: UnitPoint = left ? .bottomLeading : .bottomTrailing, edge: Edge = left ? .leading : .trailing
-      ZStack(alignment: left ? .bottomLeading : .bottomTrailing) {
+      let ground = desk.ground(g.size.width), isBar = !ground.isOver
+      ZStack {
         Color.clear.allowsHitTesting(false)
-        let isBar = desk.aside(g.size.width) > 0
-        // one message to many is written where one person is read otherwise
-        if let h = desk.horn { place(HornCard(desk: desk, h: h, isBar: isBar), isBar, g.size, side).id(ObjectIdentifier(h)).transition(.move(edge: isBar ? edge : .bottom).combined(with: .opacity)) } else if let s = w.session {
-          switch w.stand {
-          case .open where isBar: place(WatchCard(desk: desk, w: w, s: s, isBar: true, art: min(Hand.barArt, max(96, g.size.height * 0.23))), true, g.size, side).transition(.move(edge: edge).combined(with: .opacity))
-          case .open: place(WatchCard(desk: desk, w: w, s: s, isBar: false, art: min(Hand.art, max(96, g.size.height * 0.24))), false, g.size, side).transition(.scale(scale: 0.12, anchor: from).combined(with: .opacity))
-          case .small, .away: EmptyView()
+        // (the page is gone, and with it what one takes the window by)
+        if ground.isFull { Color.clear.frame(height: Self.head).dragsWindow().frame(maxHeight: .infinity, alignment: .top) }
+        ForEach(desk.cards, id: \.slot) { w in
+          if let s = w.session {
+            place(WatchCard(desk: desk, w: w, s: s, isBar: isBar, art: min(isBar ? Hand.barArt : Hand.art, max(132, g.size.height * (isBar ? 0.23 : 0.24))), wide: wide(ground, g.size)), w.edge, ground, g.size)
           }
         }
-      }.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: left ? .bottomLeading : .bottomTrailing)
+        // one message to many is written where one person is read otherwise
+        if let h = desk.horn { place(HornCard(desk: desk, h: h, isBar: isBar), desk.hornEdge, ground, g.size).id(ObjectIdentifier(h)) }
+        TwoKeys(desk: desk)
+      }
+      .moves(.spring(duration: 0.34, bounce: 0.12), "\(ground) \(desk.cards.map { "\($0.slot) \($0.edge)" }) \(desk.horn == nil) \(desk.hornEdge)")
+      .onChange(of: g.size.width, initial: true) { desk.width = g.size.width }
     }
-    .moves(.spring(duration: 0.34, bounce: 0.12), "\(w.stand == .open) \(w.session == nil) \(desk.front) \(desk.horn == nil)")
-    // (opened again it is read at once, not when the slow round of its face is over)
-    .task(id: "\(w.id) \(w.session?.pane ?? "") \(w.session?.place ?? "") \(w.stand == .open)") { if w.session != nil, w.stand == .open { await w.follow(desk.reach) { desk.isSeen } } }
-    .task(id: isAll ? places().map(\.id).joined(separator: " ") + (w.session?.id ?? "") : "") { if isAll { await w.followOthers(desk.reach, places: places) { desk.isSeen } } }
+    .background { ForEach(desk.opened) { Reads(desk: desk, w: $0) } }
   }
-  private func places() -> [Session] { desk.corner.session.map { desk.spots(of: $0).map(\.session) } ?? [] }
-  /// beside the page, as high as the window; or over it, where the window is too small for both
-  @ViewBuilder private func place(_ card: some View, _ isBar: Bool, _ all: CGSize, _ side: CGFloat) -> some View {
-    let left = desk.front == .left
-    if isBar { card.frame(width: Hand.bar).frame(maxHeight: .infinity).padding(.top, Self.top(left)).padding(.bottom, Hand.inset).padding(left ? .leading : .trailing, Hand.inset) } else {
-      card.frame(width: min(Hand.card.width, all.width - 2 * side), height: min(Hand.card.height, all.height - 2 * side - 40)).padding(side)
-    }
+  private func wide(_ ground: Ground, _ all: CGSize) -> CGFloat { ground.isFull ? (all.width - 3 * Hand.inset) / 2 : ground.isOver ? min(Hand.card.width, all.width - 2 * Self.side(all)) : Hand.bar }
+  private static func side(_ all: CGSize) -> CGFloat { all.width < 600 ? 12 : Hand.corner }
+  /// Beside the page, as high as the window; two without a page between them have half of it each. Or over the page, where the window is too small for both
+  private func place(_ card: some View, _ edge: Watch.Side, _ ground: Ground, _ all: CGSize) -> some View {
+    let left = edge == .left, isBar = !ground.isOver, side = Self.side(all)
+    return card.frame(width: wide(ground, all), height: isBar ? nil : min(Hand.card.height, all.height - 2 * side - 40)).frame(maxHeight: isBar ? .infinity : nil)
+      .padding(.top, isBar ? Self.top(left || desk.areTwo) : side).padding(.bottom, isBar ? Hand.inset : side).padding(.horizontal, isBar ? Hand.inset : side)
+      .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: left ? .bottomLeading : .bottomTrailing)
+      .transition(isBar ? .move(edge: left ? .leading : .trailing).combined(with: .opacity) : .scale(scale: 0.12, anchor: left ? .bottomLeading : .bottomTrailing).combined(with: .opacity))
   }
-  /// (on a Mac the window's own buttons are at the left)
-  private static func top(_ left: Bool) -> CGFloat {
+  /// (on a Mac the window's own buttons are at the left. The heads of two stand at one height)
+  private static func top(_ isLow: Bool) -> CGFloat {
     #if os(macOS)
-    left ? 46 : Hand.inset
+    isLow ? head : Hand.inset
     #else
     0
     #endif
   }
+  private static let head: CGFloat = 46
+}
+
+/// Reads one of them for as long as it is open
+private struct Reads: View {
+  let desk: Desk, w: Watch
+  var body: some View {
+    Color.clear.frame(width: 0, height: 0)
+      // (opened again it is read at once, not when the slow round of its face is over)
+      .task(id: "\(w.session?.pane ?? "") \(w.session?.place ?? "")") { await w.follow(desk.reach) { desk.isSeen } }
+      .task(id: w.isAll ? places().map(\.id).joined(separator: " ") + (w.session?.id ?? "") : "") { if w.isAll { await w.followOthers(desk.reach, places: places) { desk.isSeen } } }
+  }
+  private func places() -> [Session] { w.session.map { desk.spots(of: $0).map(\.session) } ?? [] }
 }
 
 extension View {
@@ -543,69 +567,86 @@ private struct Art: View {
 }
 
 private struct WatchCard: View {
-  let desk: Desk, w: Watch, s: Session, isBar: Bool, art: CGFloat
+  let desk: Desk, w: Watch, s: Session, isBar: Bool, art: CGFloat, wide: CGFloat
   @State private var dropping = false
   var body: some View {
-    let mood = Mood(s), all = desk.spots(of: s), name = desk.names[s.id] ?? s.soul
-    VStack(spacing: 0) {
+    // (while all its places are read together, the head says how all of them are, and where it goes on: one of them may be at work when the one that hears us is not)
+    let all = desk.spots(of: s), together = w.isAll && !w.isScreen && !w.isCanvas && all.count > 1, moods = together ? all.map { Mood($0.session) } : [Mood(s)], name = desk.names[s.id] ?? s.soul, two = desk.areTwo
+    let mood = moods.min { $0.rawValue < $1.rawValue } ?? .free, these = together ? all.filter { Mood($0.session) == mood } : []
+    let said = these.isEmpty || these.count == all.count ? mood.words : mood.words + " · " + (these.count == 1 ? desk.at(these[0].session) : L("\(these.count) ใน \(all.count) ที่", "\(these.count) of \(all.count)"))
+    return VStack(spacing: 0) {
       Art(face: desk.face(s), height: art).overlay(alignment: .top) {
         HStack(spacing: 8) {
-          HStack(spacing: 7) { if mood == .works { SpinArc(mood.ink, width: 2, part: 0.7).frame(width: 13, height: 13) } else { Circle().fill(mood == .free ? Color.white.opacity(0.5) : mood.ink).frame(width: 9, height: 9) }; Txt(mood.words, .small.weight(.semibold), .white) }
-            .padding(.horizontal, 12).frame(height: Hand.level + 4).background(.black.opacity(0.5), in: .capsule)
+          if s.isAsleep, !together { HStack(spacing: 7) { Image(systemName: Resting.moon).font(.system(size: 11, weight: .bold)).foregroundStyle(.white); Txt(s.isWaking ? Resting.waking : L("หลับ", "asleep") + (s.slept.map { " · " + Resting.since($0) } ?? ""), .small.weight(.semibold), .white) }.padding(.horizontal, 12).frame(height: Hand.level + 4).background(.black.opacity(0.5), in: .capsule) }
+          else { HStack(spacing: 7) { if mood == .works { SpinArc(mood.ink, width: 2, part: 0.7).frame(width: 13, height: 13) } else { Circle().fill(mood == .free ? Color.white.opacity(0.5) : mood.ink).frame(width: 9, height: 9) }; Txt(said, .small.weight(.semibold), .white).lineLimit(1) }
+            .padding(.horizontal, 12).frame(height: Hand.level + 4).background(.black.opacity(0.5), in: .capsule) }
           Spacer(minLength: 0)
-          let on = desk.isPinned(s)
-          round(on ? "pin.slash.fill" : "pin.fill", on ? L("เลิกปักหมุด", "Unpin") : L("ปักหมุดไว้ด้านบน", "Pin to the top")) { withAnimation(Motion.isLess ? nil : .easeOut(duration: 0.2)) { desk.pin(s, !on) } }
-          if isBar { let left = w.side == .left; round(left ? "sidebar.right" : "sidebar.left", left ? L("ย้ายไปด้านขวา", "Move it to the right") : L("ย้ายไปด้านซ้าย", "Move it to the left")) { w.side = left ? .right : .left; desk.side = w.side } }
-          round("minus", L("ย่อไว้ที่ขอบ", "Make it small")) { desk.fold(w) }
-          round("xmark", L("ปิด", "Close")) { desk.shut(w) }
+          if desk.canSleep(s) { let at = desk.place(of: s); round(Resting.moon, at.map { L("ให้ \($0) หลับ", "Let \($0) sleep") } ?? Resting.sleep, at: at, isGoing: Resting.shared.going.contains(s.id)) { desk.letSleep(s, shown: true) } }
+          // (its pin, and the way to the other side, are in its menu: a right click or a hold on this head)
+          round("minus", two ? L("ย่อ \(name) ไว้ที่ขอบ", "Make \(name) small") : L("ย่อไว้ที่ขอบ", "Make it small")) { desk.fold(w) }
+          round("xmark", two ? L("ปิด \(name)", "Close \(name)") : L("ปิด", "Close")) { desk.shut(w) }
         }.padding(14)
-      }.overlay(alignment: .bottomLeading) {
+      }.saturation(s.isAsleep ? 0.35 : 1).overlay(alignment: .top) { RestQuestion(desk: desk, s: s).padding(.horizontal, 12).padding(.top, 14 + Hand.level + 4 + 8).moves(.easeOut(duration: 0.16), Resting.shared.asks[s.id]) }.overlay(alignment: .bottomLeading) {
         VStack(alignment: .leading, spacing: 2) {
           // (a long name leaves room for two signs only)
           ViewThatFits(in: .horizontal) { headed(name, false); headed(name, true) }
           HStack(spacing: 6) {
+            if together { Txt(L("อยู่ \(all.count) ที่", "In \(all.count) places"), .body, T.text2).lineLimit(1) } else {
             if s.worktree != nil { Image(systemName: "arrow.triangle.branch").font(.system(size: 13, weight: .semibold)).foregroundStyle(T.worksText) }
             if let what = s.job(desk.me) ?? s.says(desk.me) { Txt(what, .row, s.worktree != nil ? T.worksText : T.text).lineLimit(1).padding(.trailing, 4) }
             Image(systemName: desk.symbol(of: s)).font(.system(size: 12)).foregroundStyle(T.text2); Txt(desk.at(s), .body, T.text2).lineLimit(1).fixedSize()
+            }
           }
         }.padding(.horizontal, 20).padding(.bottom, 10)
-      }
+      }.contentShape(Rectangle()).holds(desk, s, from: .card)
       if all.count > 1 { places(all) }
-      if w.isScreen { WatchScreen(desk: desk, w: w, s: s) } else { WatchTalk(desk: desk, w: w, s: s) }
+      if w.isScreen, !s.isAsleep { WatchScreen(desk: desk, w: w, s: s) } else if w.isCanvas, let of = canvas { WatchCanvas(desk: desk, of: of, width: isBar ? wide : nil) } else { WatchTalk(desk: desk, w: w, s: s) }
       Rectangle().fill(T.line).frame(height: 1)
+      if s.isAsleep || Resting.shared.stands[s.id] != nil { WakeStrip(desk: desk, s: s) }
       WriteBack(desk: desk, w: w, s: s, name: name)
     }
     .takesFiles(over: $dropping) { w.attach($0, desk.reach); w.focus.take() }
     .overlay { if dropping { RoundedRectangle(cornerRadius: 34, style: .continuous).fill(T.float.opacity(0.92)).overlay { VStack(spacing: 8) { Image(systemName: "photo.badge.plus").font(.system(size: 28, weight: .medium)); Txt(L("วางเพื่อส่งให้ \(name)", "Drop to send to \(name)"), .row, T.text) }.foregroundStyle(T.text) }.allowsHitTesting(false) } }
-    .background(T.float).clipShape(.rect(cornerRadius: 34, style: .continuous)).overlay(RoundedRectangle(cornerRadius: 34, style: .continuous).strokeBorder(T.ink(0.16), lineWidth: 1)).shadow(color: .black.opacity(isBar ? 0.18 : 0.45), radius: isBar ? 14 : 36, y: isBar ? 4 : 16)
-    .drawnAway(w.side) { desk.put(w, w.side, high: w.high, away: true) }
-    .background { if desk.held == nil { Button("") { desk.fold(w) }.keyboardShortcut(.cancelAction).opacity(0).accessibilityHidden(true); Button("") { w.isScreen.toggle() }.keyboardShortcut("i", modifiers: [.command, .shift]).opacity(0).accessibilityHidden(true) } }
+    .background(T.float).clipShape(.rect(cornerRadius: 34, style: .continuous)).overlay { let has = two && w.focus.hasCursor; RoundedRectangle(cornerRadius: 34, style: .continuous).strokeBorder(T.ink(has ? 0.55 : 0.16), lineWidth: has ? 1.5 : 1).allowsHitTesting(false) }
+    .background { RoundedRectangle(cornerRadius: 34, style: .continuous).fill(T.float).shadow(color: .black.opacity(isBar ? 0.18 : 0.45), radius: isBar ? 14 : 36, y: isBar ? 4 : 16) }
+    .drawnAway(w.edge) { desk.tuck(w) }
+    .background { if desk.slate.near == nil, desk.seek == nil, desk.active === w { Button("") { if !desk.menuKey(.escape) { desk.fold(w) } }.keyboardShortcut(.cancelAction).opacity(0).accessibilityHidden(true); Button("") { w.isScreen.toggle() }.keyboardShortcut("i", modifiers: [.command, .shift]).opacity(0).accessibilityHidden(true) } }
     .accessibilityElement(children: .contain).accessibilityLabel(L("กำลังดู \(name)", "Looking at \(name)"))
   }
-  /// its name, and the switch between what was said and its terminal
+  /// it has one, and something lies there
+  private var canvas: String? { desk.folder(of: s).flatMap { of in desk.files.slateHeads[of] == nil ? nil : of } }
+  /// its name, and the switch between what was said, its canvas and its terminal
   private func headed(_ name: String, _ isTight: Bool) -> some View {
     HStack(spacing: 12) {
       Txt(name, .title, T.text).lineLimit(1)
       Spacer(minLength: 0)
       HStack(spacing: 0) {
-        half("bubble.left.fill", L("แชท", "Chat"), isTight, !w.isScreen) { w.isScreen = false }
-        half("terminal", L("หน้าจอ", "Screen"), isTight, w.isScreen) { w.isScreen = true }
+        half("bubble.left.fill", L("แชท", "Chat"), isTight, !w.isScreen && !(w.isCanvas && canvas != nil)) { (w.isScreen, w.isCanvas) = (false, false) }
+        if let canvas { half(Level.canvas.symbol, Level.canvas.words, isTight, w.isCanvas, asks: desk.files.slateHeads[canvas]?.asks == true) { w.isCanvas = true } }
+        // (one that sleeps has none)
+        if !s.isAsleep { half("terminal", L("หน้าจอ", "Screen"), isTight, w.isScreen) { w.isScreen = true } }
       }.padding(3).background(T.float.opacity(0.6), in: .capsule).background(T.ink(0.1), in: .capsule).overlay(Capsule().strokeBorder(T.ink(0.14), lineWidth: 1)).fixedSize()
     }
   }
-  private func half(_ symbol: String, _ words: String, _ isTight: Bool, _ on: Bool, _ then: @escaping () -> Void) -> some View {
+  private func half(_ symbol: String, _ words: String, _ isTight: Bool, _ on: Bool, asks: Bool = false, _ then: @escaping () -> Void) -> some View {
     Button(action: then) {
       Group { if isTight { Image(systemName: symbol).font(.system(size: 13, weight: .semibold)).foregroundStyle(on ? T.onText : T.text) } else { Txt(words, .small.weight(.semibold), on ? T.onText : T.text) } }
-        .padding(.horizontal, isTight ? 10 : 12).frame(height: Hand.level).background(on ? T.text : .clear, in: .capsule).contentShape(Capsule())
-    }.buttonStyle(.plain).hand().help(words + " ⇧⌘I").accessibilityLabel(words).accessibilityAddTraits(on ? .isSelected : [])
+        .padding(.horizontal, isTight ? 10 : 12).frame(height: Hand.level).background(on ? T.text : .clear, in: .capsule).overlay(alignment: .topTrailing) { if asks, !on { Circle().fill(T.needs).frame(width: 7, height: 7).offset(x: -4, y: 4) } }.contentShape(Capsule())
+    }.buttonStyle(.plain).hand().help(symbol == Level.canvas.symbol ? words : words + " ⇧⌘I").accessibilityLabel(words).accessibilityAddTraits(on ? .isSelected : [])
   }
-  private func round(_ symbol: String, _ words: String, _ then: @escaping () -> Void) -> some View {
-    Button(action: then) { Image(systemName: symbol).font(.system(size: 13, weight: .bold)).foregroundStyle(.white).frame(width: Hand.level + 4, height: Hand.level + 4).background(.black.opacity(0.5), in: .circle).contentShape(Circle()) }.buttonStyle(.plain).hand().help(words).accessibilityLabel(words)
+  /// at: of several places it is about this one
+  private func round(_ symbol: String, _ words: String, at: String? = nil, about: String? = nil, isGoing: Bool = false, _ then: @escaping () -> Void) -> some View {
+    Button(action: then) {
+      HStack(spacing: 0) {
+        Image(systemName: symbol).font(.system(size: 13, weight: .bold)).frame(width: Hand.level + 4, height: Hand.level + 4).overlay { if isGoing { SpinArc(.white, width: 2, part: 0.35, seconds: 1.4) } }
+        if let at { Text(at.count > 12 ? at.prefix(11) + "…" : at).font(Role.small.weight(.semibold).font).fixedSize().padding(.trailing, 11) }
+      }.foregroundStyle(.white).background(.black.opacity(0.5), in: .capsule).contentShape(Capsule())
+    }.buttonStyle(.plain).hand().help(about ?? words).accessibilityLabel(words)
   }
   /// every computer and worktree it is on: one after another, to read what goes on at each
   @ViewBuilder private func places(_ all: [Spot]) -> some View {
     // as many as have room for their words are all to be seen at once; more go past
-    let n = CGFloat(all.count), one = ((isBar ? Hand.bar : Hand.card.width) - 28 - 6 * n) / (n + 1)
+    let n = CGFloat(all.count), one = (wide - 28 - 6 * n) / (n + 1)
     if one >= 84 { HStack(spacing: 6) { every(all); ForEach(all) { tile($0, isTight: one < 100) } }.padding(.horizontal, 14).padding(.vertical, 6) } else {
     // (the way to all of them stays where it is)
     HStack(spacing: 8) { every(all).frame(width: 78).padding(.leading, 14); ScrollViewReader { to in
@@ -619,7 +660,7 @@ private struct WatchCard: View {
   private func every(_ all: [Spot]) -> some View {
     let on = w.isAll && !w.isScreen, works = all.contains { Mood($0.session) == .works }, needs = all.contains { Mood($0.session) == .needs }
     // (a terminal is that of one place)
-    return Button { w.isScreen = false; w.turn(all: true) } label: {
+    return Button { (w.isScreen, w.isCanvas) = (false, false); w.turn(all: true) } label: {
       VStack(alignment: .leading, spacing: 3) {
         Txt(L("ทั้งหมด", "All"), .small.weight(.semibold), on ? T.onText : T.text).lineLimit(1)
         HStack(spacing: 5) { if needs || works { Circle().fill((needs ? Mood.needs : .works).ink).frame(width: 8, height: 8) }; Txt(L("\(all.count) ที่", "\(all.count)"), .small, on ? T.onText.opacity(0.7) : T.text2).lineLimit(1) }
@@ -634,6 +675,19 @@ private struct WatchCard: View {
         HStack(spacing: 5) { Circle().fill(Mood(p.session).ink).frame(width: 8, height: 8); if !isTight { Image(systemName: p.symbol).font(.system(size: 11)).foregroundStyle(on ? T.onText.opacity(0.7) : T.text2) }; Txt(p.at, .small, on ? T.onText.opacity(0.7) : T.text2).lineLimit(1) }
       }.padding(.horizontal, isTight ? 9 : 11).frame(minWidth: 84, maxWidth: .infinity, minHeight: 56, alignment: .leading).background(on ? T.text : T.ink(0.08), in: .rect(cornerRadius: 16, style: .continuous)).contentShape(Rectangle())
     }.buttonStyle(.plain).hand().accessibilityLabel("\(p.words), \(p.about)").accessibilityAddTraits(on ? .isSelected : [])
+  }
+}
+
+/// its canvas beside the page: the same rows, laid out for so little room
+private struct WatchCanvas: View {
+  let desk: Desk, of: String
+  /// nil: as wide as the card
+  var width: CGFloat?
+  @State private var wide: CGFloat = 0
+  var body: some View {
+    let w = (width ?? wide) - 16
+    ScrollView { if w > 60 { SlateView(desk.rows(of: of), width: w, look: T.slate, face: desk.painter(of).face, pad: 10, low: 20, corner: 22, does: desk.does(of)).padding(.horizontal, 8).padding(.top, 8).padding(.bottom, 12).thinScrollers() } }
+      .scrollIndicators(.hidden).frame(maxWidth: .infinity, maxHeight: .infinity).onGeometryChange(for: CGFloat.self) { $0.size.width } action: { if wide != $0 { wide = $0 } }.reads(of, desk)
   }
 }
 
@@ -659,7 +713,7 @@ private struct WatchTalk: View {
     // (somebody who is in one place only has nothing to be put together)
     let spots = w.isAll ? desk.spots(of: s) : [], mood = Mood(s), all = (w.isAll ? w.everywhere : w.lines.map { Watch.Line(message: $0, from: s, at: $0.said ?? $0.at ?? .distantPast) }).suffix(w.shown), older = w.hasOlder
     let days = Dictionary(zip(all.dropFirst(), all).map { ($0.id, !Calendar.current.isDate($0.at, inSameDayAs: $1.at)) }, uniquingKeysWith: { a, _ in a })
-    ChatScroll(w.scroller, hasOlder: older, short: .top, loadOlder: { w.older(desk.reach) }) {
+    ChatScroll(w.scroller, hasOlder: older, short: .top, fills: false, loadOlder: { w.older(desk.reach) }) {
       VStack(alignment: .leading, spacing: 14) {
         if !w.isRead { wait(L("กำลังอ่าน", "Reading")) }
         else if let t = w.terminal, all.isEmpty {
@@ -715,7 +769,10 @@ private struct WatchTalk: View {
         let files = w.files(of: m), shots = files.filter { $0.isImage && ($0.local != nil || $0.path.hasPrefix("shot:") || m.id.hasPrefix("mine-")) }, rest = files.filter { f in !shots.contains { $0.id == f.id } }
         if !shots.isEmpty { Shots(files: shots) }
         ForEach(rest) { f in HStack(spacing: 6) { Image(systemName: f.isImage ? "photo" : "paperclip").font(.system(size: 12, weight: .medium)); Txt(f.name, .small, T.text2).lineLimit(1).truncationMode(.middle) }.foregroundStyle(T.text2) }
-        if !m.text.isEmpty { Txt(m.text, .chat, T.text).fixedSize(horizontal: false, vertical: true).lineLimit(8).padding(.horizontal, 15).padding(.vertical, 9).background(Color(light: RGB.white.mixed(c, 0.20), dark: RGB("#1B1B1D").mixed(c, 0.30)), in: .rect(cornerRadius: 20, style: .continuous)).opacity(m.delivery == .sending ? 0.55 : 1) }
+        // (a word that came from a canvas: the mark in front is for the oracle, a person sees the picture that was meant)
+        let mark = SlateSays.read(m.text), meant = shots.isEmpty ? mark.flatMap { k in desk.files.slates.values.lazy.flatMap(\.things).first { $0.id == k.id && $0.isPicture } } : nil, text = mark?.words ?? m.text
+        if let t = meant, let sum = t.sum { let h: CGFloat = min(150, 190 / t.aspect); SlatePicture(sum, width: h * t.aspect, height: h, radius: 12, look: T.slate, find: desk.does("").picture) }
+        if !text.isEmpty { Txt(text, .chat, T.text).fixedSize(horizontal: false, vertical: true).lineLimit(8).padding(.horizontal, 15).padding(.vertical, 9).background(Color(light: RGB.white.mixed(c, 0.20), dark: RGB("#1B1B1D").mixed(c, 0.30)), in: .rect(cornerRadius: 20, style: .continuous)).opacity(m.delivery == .sending ? 0.55 : 1) }
         if m.delivery == .sending { Txt(L("กำลังส่ง", "Sending"), .small, T.text3) }
       }.frame(maxWidth: .infinity, alignment: .trailing).padding(.leading, 40)
     }
@@ -799,8 +856,8 @@ private struct WriteBack: View {
     let size = Role.chat.size, line = ComposerField.line(size), isEmpty = w.draft.allSatisfy(\.isWhitespace) && w.bags.isEmpty, tall: CGFloat = 44
     // (with all its places on the page one has to see which of them hears it)
     let to = w.isAll ? desk.spots(of: s).first { $0.id == s.id } : nil
-    let hint = w.asks == nil ? to.map { L("ถึง \($0.what) ที่ \($0.at)", "To \($0.what) at \($0.at)") } ?? L("ถึง \(name)", "Message \(name)") : w.asks?.options.contains { $0.text == true } == true ? L("ตอบด้วยคำของคุณเอง", "Answer in your own words") : L("แตะเลือกคำตอบด้านบน", "Choose an answer above")
-    var keys: ComposerKeys { var k = ComposerKeys { w.send(desk.reach) }; k.escape = { w.focus.drop(); desk.fold(w); return true }; Slash.into(&k, desk, [s.account], w.slash, $w.draft); return k }
+    let hint = w.asks == nil ? to.map { L("ถึง \($0.what) ที่ \($0.at)", "To \($0.what) at \($0.at)") } ?? (s.isAsleep ? L("พิมพ์เพื่อปลุก \(name)", "Write, and \(name) wakes") : L("ถึง \(name)", "Message \(name)")) : w.asks?.options.contains { $0.text == true } == true ? L("ตอบด้วยคำของคุณเอง", "Answer in your own words") : L("แตะเลือกคำตอบด้านบน", "Choose an answer above")
+    var keys: ComposerKeys { var k = ComposerKeys { w.send(desk.reach) }; k.escape = { desk.fold(w); return true }; Slash.into(&k, desk, [s.account], w.slash, $w.draft); return k }
     VStack(alignment: .leading, spacing: 8) {
       if let p = w.problem { HStack(alignment: .firstTextBaseline, spacing: 7) { Image(systemName: "exclamationmark.circle.fill").font(.system(size: 13)).foregroundStyle(T.danger); Txt(p, .small, T.danger).fixedSize(horizontal: false, vertical: true) }.padding(.horizontal, 6) }
       SlashList(desk: desk, accounts: [s.account], slash: w.slash, focus: w.focus, words: $w.draft)

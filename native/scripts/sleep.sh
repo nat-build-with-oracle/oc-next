@@ -1,0 +1,187 @@
+#!/bin/bash
+# Proves that an oracle can be let sleep and woken (Sources/OracleCore/Reach/Sleeping.swift, OracleDesk/Sleep.swift): the real Oracle Desk, the real scripts and the real herdr, in a
+# home and a herdr session made up for this, with a stand-in for Claude Code (scripts/sleep/claude.py). No oracle, no account and no pane of yours is touched, and nothing is seen.
+#   swift build -c release --scratch-path .build-release --product OracleDesk && EXE=.build-release/release/OracleDesk scripts/sleep.sh      ends with the number of failures
+# Two minutes. ONE=.../OracleOne asks the way of a device, too. KEEP=1 leaves its home there.
+set -uo pipefail
+cd "$(dirname "$0")/.."
+exe="$PWD/${EXE:-.build-one/debug/OracleDesk}"; one="${ONE:-}"; [ -z "$one" ] || one="$PWD/$one"; out="$(mktemp -d /tmp/oc-sleep.XXXXXX)" || exit 2; n=0; 
+command -v herdr > /dev/null || { echo "herdr is not there" >&2; exit 2; }; herdr="$(command -v herdr)"
+export HOME="$out/home" CFFIXED_USER_HOME="$out/home" SHELL=/bin/bash
+for v in $(/usr/bin/env | grep -oE '^(HERDR|CLAUDE|ANTHROPIC|XDG)[A-Z_]*'); do unset "$v"; done
+r="$HOME/Code/github.com/demo-co"; data="$out/data"; log="$HOME/heard"; mkdir -p "$HOME/.local/bin" "$r" "$data" "$HOME/.config/purrbot"
+ln -s "$herdr" "$HOME/.local/bin/herdr"; cp scripts/sleep/claude.py "$HOME/.local/bin/claude"; chmod +x "$HOME/.local/bin/claude"
+export PATH="$HOME/.local/bin:/usr/bin:/bin:/usr/sbin:/sbin"
+echo 'export PATH="$HOME/.local/bin:/usr/bin:/bin:/usr/sbin:/sbin" BASH_SILENCE_DEPRECATION_WARNING=1 PS1="$ "' > "$HOME/.bash_profile"
+echo '{"accounts":[],"purrbots":[],"asksHerdr":false}' > "$data/places.json"
+h() { herdr --session fern "$@" < /dev/null; }
+field() { python3 -I -c 'import json,sys
+d=json.load(sys.stdin)
+for k in sys.argv[1].split("."): d=d[int(k)] if k.isdigit() else d.get(k) if isinstance(d,dict) else None
+print("" if d is None else json.dumps(d) if isinstance(d,(dict,list)) else d)' "$1"; }
+quit() { herdr session stop fern > /dev/null 2>&1; [ -z "${purr:-}" ] || kill "$purr" 2> /dev/null; [ -z "${other:-}" ] || kill $other 2> /dev/null; [ -n "${KEEP:-}" ] && echo "kept: $out" || rm -r "$out" 2> /dev/null; }
+trap quit EXIT
+# a purrbot's stand-in: writes down what it is told
+python3 -I - "$out/purr" > /dev/null 2>&1 <<'P' &
+import http.server, sys
+class P(http.server.BaseHTTPRequestHandler):
+    def do_POST(self):
+        b = self.rfile.read(int(self.headers.get("Content-Length") or 0)).decode()
+        ends = open(__import__("os").path.expanduser("~/heard")).read().count("END")
+        open(sys.argv[1], "a").write(f"{self.path} {b} after {ends}\n"); self.send_response(200); self.end_headers()
+    def log_message(self, *a): pass
+s = http.server.HTTPServer(("127.0.0.1", 0), P); open(sys.argv[1] + ".port", "w").write(str(s.server_port)); s.serve_forever()
+P
+purr=$!; for _ in $(seq 50); do [ -s "$out/purr.port" ] && break; sleep 0.1; done; export PURRBOT_URL="http://127.0.0.1:$(cat "$out/purr.port")"
+(cd "$out" && nohup herdr --session fern server > "$out/herdr.log" 2>&1 &)
+for _ in $(seq 60); do h pane list > /dev/null 2>&1 && break; sleep 0.1; done
+
+# one in a workspace of its own: NAME [flags]. Its pane and its session go into files
+new() { local who="$1" dir="${DIR:-$r/$1-oracle}" w; shift; mkdir -p "$dir"; w="$(h workspace create --cwd "$dir" --label "$who" --no-focus)"; echo "$w" | field result.root_pane.pane_id > "$out/$who.pane"
+  h agent start "$who" --kind claude --pane "$(cat "$out/$who.pane")" --timeout 30000 -- "$@" | field result.agent.agent_session.value > "$out/$who.id"; [ -s "$out/$who.id" ] || echo "$who did not start" >&2; }
+id() { cat "$out/$1.id"; }; pane() { cat "$out/$1.pane"; }
+say() { h agent prompt "$(pane "$1")" "$2" > /dev/null; for _ in $(seq 30); do grep -q "SAID .* $2" "$log" && break; sleep 0.1; done; sleep 0.3; }
+# steps in the real app, on this home
+desk() { local f="$1"; OC_NEXT_DATA="$data" OC_NEXT_CONTACTS="$out/none" "$exe" --live --lang en --size 760x820 --limit "${limit:-90}" --do "settled;$2" > "$out/$f" 2>&1; }
+who() { h agent list | python3 -I -c 'import json,sys
+for a in json.load(sys.stdin)["result"]["agents"]: print(a["pane_id"], a.get("name"), (a.get("agent_session") or {}).get("value"), a["agent_status"], a["cwd"].split("/")[-1])'; }
+spaces() { h workspace list | python3 -I -c 'import json,sys
+for w in json.load(sys.stdin)["result"]["workspaces"]: print(w["number"], w["label"], w["pane_count"], "focused" if w["focused"] else "-")'; }
+nap() { python3 -I -c 'import json,sys
+n=json.load(open(sys.argv[1])).get(sys.argv[2]); print("none" if n is None else json.dumps(n, sort_keys=True))' "$data/sleeping.json" "$(id "$1")" 2> /dev/null || echo none; }
+screen() { local p; p="$(who | awk -v s="$(id "$1")" '$3 == s { print $1 }')"; h pane read "$p" --source visible | sed 's/ *$//'; }
+check() { if grep -Eq -- "$3" "$out/$2" 2> /dev/null && { [ -z "${4:-}" ] || ! grep -Eq -- "$4" "$out/$2"; }; then echo "ok    $1"; else echo "FAIL  $1"; n=$((n + 1)); fi; }
+
+new home --dangerously-skip-permissions; h workspace focus w1 > /dev/null
+# (as a person starts one: their shell takes what herdr would not, and gives it no name)
+mkdir -p "$r/solis-oracle"; w="$(h workspace create --cwd "$r/solis-oracle" --label solis --no-focus)"; echo "$w" | field result.root_pane.pane_id > "$out/solis.pane"; sleep 1
+cat > "$HOME/solis" <<'S'
+claude --dangerously-skip-permissions --model opus --settings '{"env":{"ANTHROPIC_AUTH_TOKEN":"sk-ant-secret"}}' --append-system-prompt 'Be brief,
+and "kind" $(id)' --dangerously-skip-permissions "First words"
+S
+h pane run "$(pane solis)" ". ~/solis" > /dev/null; for _ in $(seq 50); do h agent get "$(pane solis)" 2> /dev/null | field result.agent.agent_session.value > "$out/solis.id" 2> /dev/null; [ -s "$out/solis.id" ] && break; sleep 0.1; done
+h agent rename "$(pane solis)" solis > /dev/null
+new river --dangerously-skip-permissions; h pane split "$(pane river)" --direction right --no-focus | field result.pane.pane_id > "$out/shell.pane"
+new kettle; new lantern; new harbor; new tide; new compass; new beacon; new orchard; new mosaic; new atlas
+mkdir -p "$r/ember-oracle/.discord"; printf '#!/bin/bash\necho "LAUNCH $RESUME" >> ~/heard\nexec claude --channels=plugin:discord@demo --resume "$(cat ~/ember)"\n' > "$r/ember-oracle/.discord/launch.sh"; chmod +x "$r/ember-oracle/.discord/launch.sh"
+new ember --channels=plugin:discord@demo; id ember > "$HOME/ember"
+for w in solis river beacon orchard mosaic atlas ember; do say $w "Good evening $w"; done
+say kettle "LONG work"; say lantern "BACK one"; say harbor "ASK me"; say tide "STUBBORN now"
+echo "{\"$(id beacon)\": {
+    \"sleep\": \"longrun\",
+    \"quietMin\": 90
+  }}" > "$HOME/.config/purrbot/keep.json"
+h pane send-text "$(pane solis)" "And then a sentence that is so long that it does not fit into one line of this terminal, because it goes on and on until the next one
+a second line" > /dev/null; sleep 0.5
+who > "$out/who1"; spaces > "$out/spaces1"
+
+# ── to sleep ──
+desk sleep1 "level=sessions;doze=Solis;naps;wait=.6;tree=$out/sleep1.tree;doze=River;doze=Beacon;doze=Orchard;doze=Mosaic;doze=Atlas;doze=Compass;naps"
+who > "$out/who2"; spaces > "$out/spaces2"; nap solis > "$out/nap"; nap river > "$out/nap.river"; cp "$log" "$out/heard1"; h pane list > "$out/panes2"; ls "$HOME"/.claude/projects/*/ > "$out/talks"
+desk sleep2 "doze=Kettle;note=again;doze=Kettle;note=lantern;doze=Lantern;doze=Lantern;note=harbor;doze=Harbor;doze=Harbor;note=ember;doze=Ember;doze=Ember;naps"
+who > "$out/who3"; cp "$log" "$out/heard2"
+desk sleep3 "doze=Tide;naps"; nap tide > "$out/nap.tide"; screen tide > "$out/tide"
+awk '/^NOTE again/{on=1} on' "$out/sleep2" > "$out/again"; for w in lantern harbor ember; do awk -v w="$w" '/^NOTE/{on = $2 == w} on' "$out/sleep2" > "$out/two.$w"; done
+
+check "one press lets one sleep, without a question" sleep1 '^DOZE Solis sleeps' 'DOZE Solis (asks|trouble)'
+check "nothing is said of lost work, of files or of commits" sleep1.tree 'Solis sleeps' 'commit|lost|files that|unsaved'
+check "its Claude Code was ended as a person ends it" heard1 "SAID $(id solis | tail -c 5) /exit" && check "and is gone" heard1 "END $(id solis)"
+check "its pane is closed" who1 "$(id solis)" && check "and its workspace with it" spaces2 'river' ' solis '
+check "the conversation lies on the disk" talks "$(id solis).jsonl"
+check "it is written down beside the other notes of the apps: whose, where, and which conversation" nap "\"cwd\": \"[^\"]*/demo-co/solis-oracle\".*\"hsession\": \"fern\".*\"label\": \"solis\".*\"name\": \"solis\".*\"number\": 2.*\"session\": \"$(id solis)\""
+check "and how it was started, once each, without its first words" nap '"flags": \["--dangerously-skip-permissions", "--model", "opus", "--append-system-prompt", "Be brief, and \\"kind\\" \$\(id\)"\]' 'First words'
+check "never a key: what held one is named and left out" nap '"without": \["--settings"\]' 'sk-ant|TOKEN'
+check "what was typed and not sent is kept" nap '"draft": "And then a sentence .* because it goes on and on until the next one\\na second line"'
+check "of a workspace with another pane only its own one goes" spaces2 '^[0-9]+ river 1 ' && check "the other one stays" panes2 "\"pane_id\":\"$(cat "$out/shell.pane")\"" "\"pane_id\":\"$(pane river)\""
+check "a purrbot that keeps it awake hears of it when Claude Code has ended, before the pane goes" purr "sessions/$(id beacon)/keep \{\"sleep\":\"adhoc\"\} after 3"
+grep -v "$(id beacon)" "$out/purr" > "$out/purr.others"; [ -s "$out/purr.others" ] && { echo "FAIL  a purrbot hears only of those it keeps"; n=$((n + 1)); } || echo "ok    a purrbot hears only of those it keeps"
+check "one at work: one short question" sleep2 '^DOZE Kettle asks: It is at work\. Let it sleep anyway\?' && check "and it goes on working until the same press comes again" again '^DOZE Kettle sleeps' && check "then what it did is stopped first" heard2 "END $(id kettle)"
+check "something in the background is asked about, too" two.lantern '^DOZE Lantern asks: It is at work' && check "and ends with the second press" two.lantern '^DOZE Lantern sleeps' && check "answered on its way out" heard2 "END $(id lantern)"
+check "one that asks the person something" two.harbor '^DOZE Harbor asks: It asks you something' && check "sleeps with the second press" two.harbor '^DOZE Harbor sleeps'
+check "one with a bot" two.ember '^DOZE Ember asks: Its bot goes offline\. Let it sleep anyway\?' && check "sleeps with the second press" two.ember '^DOZE Ember sleeps'
+check "one that does not end stays as it was, and says so" sleep3 '^DOZE Tide trouble: Claude Code did not end' && check "nothing is written down of it" nap.tide '^none$' && check "and its field is empty" tide '^❯.Try'
+check "those who sleep stand with nobody at work" sleep1 '^NAPS .*Solis@.*\| awake [0-9]+' && check "but in the last line of their list" sleep1.tree 'Button "1 asleep"'
+
+# ── awake again ──
+desk wake1 "naps;rouse=Solis;naps;rouse=River;rouse=Atlas;rouse=Compass"
+who > "$out/who4"; spaces > "$out/spaces4"; screen solis > "$out/solis"; nap solis > "$out/nap2"; cp "$log" "$out/heard4"
+check "after a new start of the app they are still known" wake1 '^NAPS .*Solis@'
+check "a press wakes it" wake1 '^ROUSE Solis awake in [0-9.]+ s'
+check "it is the same conversation, with its own flags" heard4 "START \\[\"--dangerously-skip-permissions\", \"--model\", \"opus\", \"--append-system-prompt\", \"Be brief, and \\\\\"kind\\\\\" \\\$\\(id\\)\", \"--resume\", \"$(id solis)\"\\] in .*/solis-oracle"
+check "called as before, so that maw finds it, too" who4 " solis $(id solis) " && check "in a workspace of its old name, at its old place" spaces4 '^2 solis 1 '
+check "nobody's focus moves" spaces4 '^1 home 1 focused'
+check "what was typed stands in its prompt again, and was not sent" solis '^❯.And then a sentence' && check "with its second line" solis '^  a second line' && check "not sent" heard4 '.' 'SAID .* And then'
+check "the note of its sleep is gone" nap2 '^none$'
+check "one that had a neighbour goes back beside it" spaces4 '^[0-9]+ river 2 '
+check "one in which nothing was said begins anew" heard4 "START \\[\\] in .*/compass-oracle" && check "and is awake" wake1 '^ROUSE Compass awake'
+desk wake2 "rouse=Beacon/Good morning;wait=.3;naps;wait=5;naps"; cp "$log" "$out/heard5"
+check "a word to it wakes it" wake2 '^NAPS .*Beacon@[^,]* waking' && check "and goes in when its prompt is there" heard5 "SAID $(id beacon | tail -c 5) Good morning"
+check "the purrbot has its long run back" purr "sessions/$(id beacon)/keep \{\"sleep\":\"longrun\",\"hsession\":\"fern\",\"quietMin\":90\}"
+touch "$r/orchard-oracle/.long" "$r/mosaic-oracle/.trust"
+desk wake3 "rouse=Orchard;rouse=Mosaic;tree=$out/wake3.tree;trustit=yes;wait=.6;naps;rouse=Ember"; cp "$log" "$out/heard6"; who > "$out/who6"
+check "of a long talk it takes all of it, not a summary" heard6 '^WHOLE 1' && check "and is awake" wake3 '^ROUSE Orchard awake'
+check "whether files may be trusted only the person says" wake3 '^ROUSE Mosaic stands' && check "on its card" wake3.tree 'Claude Code asks whether it may trust' && check "after a yes it is awake" who6 "$(id mosaic)"
+check "a bot comes up with its own launch script" heard6 '^LAUNCH 1' && check "and is awake" wake3 '^ROUSE Ember awake'
+
+# ── somebody else ──
+spaces | wc -l > "$out/many1"
+python3 -I -c 'import pty,sys,os
+os.chdir(sys.argv[1]); pty.spawn([sys.argv[2], "--resume", sys.argv[3]])' "$r/kettle-oracle" "$HOME/.local/bin/claude" "$(id kettle)" > /dev/null 2>&1 < <(sleep 30) & other=$!; disown; sleep 1.5
+desk taken "rouse=Kettle;naps"; nap kettle > "$out/nap.kettle"; kill $other $(pgrep -f "claude --resume $(id kettle)") 2> /dev/null; other=
+f="$(ls "$HOME"/.claude/projects/*/"$(id lantern)".jsonl)"; mv "$f" "$out/away"; desk lost "rouse=Lantern;naps"; mv "$out/away" "$f"
+spaces | wc -l > "$out/many2"
+check "one that another process has taken up is left alone, and it says so" taken '^ROUSE Kettle trouble: Another process has taken up this conversation\. Nothing was changed' && check "it sleeps on" nap.kettle '"session"'
+check "one whose transcript is gone says that" lost '^ROUSE Lantern trouble: Its conversation is not on that computer any more'
+cmp -s "$out/many1" "$out/many2" && echo "ok    and nothing was opened for either" || { echo "FAIL  and nothing was opened for either"; n=$((n + 1)); }
+# by hand, and as `maw herdr wake` does it: a new conversation in its folder under its name. And a third one that is nobody's
+p="$(h workspace create --cwd "$r/kettle-oracle" --label kettle --no-focus | field result.root_pane.pane_id)"; sleep 1; h pane run "$p" "claude --resume $(id kettle)" > /dev/null
+p="$(h workspace create --cwd "$r/lantern-oracle" --label x --no-focus | field result.root_pane.pane_id)"; h agent start somebody --kind claude --pane "$p" > /dev/null
+sleep 1.5; desk hand "wait=1;naps"; nap lantern > "$out/nap.lantern"
+p="$(h workspace create --cwd "$r/lantern-oracle" --label lantern --no-focus | field result.root_pane.pane_id)"; h agent start lantern --kind claude --pane "$p" > /dev/null
+sleep 1; desk maw "wait=1;naps"; nap lantern > "$out/nap.lantern2"
+check "one that was woken by hand counts as awake at once" hand '^NAPS ' 'Kettle@' && check "another one in the same folder does not take its place" nap.lantern '"session"' && check "one that maw woke does, and its note goes" nap.lantern2 '^none$'
+
+# ── many at once, and back ──
+p="$(who | awk '$2 == "solis" { print $1 }')"; echo "$p" > "$out/solis.pane"; say solis "LONG again"; h agent prompt "$(who | awk '$2 == "river" { print $1 }')" "Hello" > /dev/null; sleep 0.5
+m="$(hostname -s | tr '[:upper:]' '[:lower:]')"
+desk many "many=$m;wait=.3;tree=$out/many.tree;ticks=Home;ticks=Solis;sleeps;wait=9;naps;undo;wait=8;naps"
+awk '/^NAPS/{n++} n==1' "$out/many" > "$out/many.one"; awk '/^NAPS/{n++} n==2' "$out/many" > "$out/many.two"
+check "a whole computer: those who are free have a tick, those at work, asking or with a bot none" many '^MANY .*\+River.*' '\+(Solis|Tide bot|Ember)' && check "and they say why" many '\-Solis works' && check "a bot stands there, too" many '\-Ember bot'
+check "one press, how many and how much" many.tree 'Button "Let [0-9]+ sleep"' && check "nobody is asked again: who was ticked at work sleeps, too" many.one 'NAPS .*Solis@' 'Home@' && check "for a moment all of them can be had back" many.two '\| awake 1[0-9]'
+
+# ── the commands, for an agent and for a hand in a terminal ──
+export OC_NEXT_DESK_SOCK="$out/d.sock"; : > "$out/steps"; desk cmd "follow=$out/steps" & app=$!; for _ in $(seq 100); do [ -S "$OC_NEXT_DESK_SOCK" ] && break; sleep 0.1; done; sleep 2
+tell() { (cd "$r/river-oracle" && "$exe" tell "$@" 2>&1); }
+step() { echo "$1" >> "$out/steps"; sleep "${2:-1}"; }
+tell list > "$out/list"; tell sleep solis > "$out/cmd1"; step "tree=$out/cmd1.tree"
+CLAUDE_CODE_SESSION_ID="$(id river)" tell sleep > "$out/cmd2"; sleep 4; step naps; tell list > "$out/list2"
+tell wake river "The gate is open" > "$out/cmd3"; tell wake river > "$out/cmd4"; tell wake nobody > "$out/cmd5"
+sleep 9.5   # (the question comes back when the words that came between are gone)
+step "press=Let it sleep" 5; step naps; step quit; wait $app; unset OC_NEXT_DESK_SOCK; cp "$log" "$out/heard7"
+check "an agent may let itself sleep, when its turn is over" cmd2 '"said":"good night: river@' && check "and does" list2 '"asleep":\[\{[^]]*"oracle":"River"'
+check "for somebody else the person is asked" cmd1 'the person is asked: solis@' && check "in the app" cmd1.tree 'wants Solis on .* to sleep' && check "and until then nothing happens" list2 '"oracle":"Solis","pinned":false,"state":"(working|free|finished)"'
+check "waking is free, with words, which say whose they are" cmd3 'awake: river@.* and it has your words' && check "they arrive" heard7 "SAID $(id river | tail -c 5) \[[a-z0-9]+: River, desk\] The gate is open"
+check "who is awake is not woken" cmd4 'river@.* is awake' && check "nor who is not there" cmd5 'nobody is called nobody'
+check "desk list says who sleeps" list '"asleep":[0-9]+'
+check "a press gives the yes" cmd 'NAPS .*Solis@'
+
+# ── herdr away ──
+desk last "doze=River;naps"; herdr session stop fern > /dev/null 2>&1; sleep 0.5; desk noteam "rouse=River;naps"
+check "without its herdr session it says so" noteam '^ROUSE River trouble: The herdr of its team does not run' && check "and sleeps on" noteam '^NAPS .*River@'
+
+# ── from a device, through the door of Oracle One (on made-up computers) ──
+if [ -n "$one" ]; then
+  port="${PORT:-$(python3 -I -c 'import socket; s = socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1])')}"; "$one" --lang en --size 1000x700 --limit 90 --door "$port" --do "until=listed;wait=1;list;wait=60" > "$out/mac" 2>&1 & app=$!
+  for _ in $(seq 80); do curl -s -o /dev/null "http://127.0.0.1:$port/one/hello" && break; sleep 0.1; done; sleep 2
+  OC_NEXT_DATA="$out/pad" "$exe" --lang en --size 760x820 --limit 80 --far "http://127.0.0.1:$port" --do "settled;wait=1.5;doze=River/studio;wait=1.5;naps;level=sessions;tree=$out/pad.tree;doze=Petkeeper;doze=Petkeeper;doze=Pigment;many=studio;wait=.5;ticks=Solis;rouse=River/Is it there now?;wait=1;naps;wait=6;naps;talk;rouse=Petkeeper;wait=1.5;naps" > "$out/pad.txt" 2>&1
+  kill $app 2> /dev/null; wait $app 2> /dev/null
+  check "a device lets one sleep through the Mac" pad.txt '^DOZE River sleeps' && check "and sees it in the line of its team" pad.tree 'Button "1 asleep"'
+  check "it is asked the same short question" pad.txt '^DOZE Petkeeper asks: It is at work' && check "also about a bot" pad.txt '^DOZE Pigment asks: Its bot goes offline'
+  check "it sees who of a computer is free" pad.txt '^MANY .*Solis'
+  check "a word from there wakes it" pad.txt '^NAPS .*River@studio/home waking' && check "goes in, and is answered" pad.txt 'I am at this computer, in home'
+  check "and so does a press" pad.txt '^ROUSE Petkeeper awake'
+fi
+grep -hE '^(DOZE|ROUSE) .* in ' "$out"/sleep1 "$out"/sleep2 "$out"/wake1 "$out"/wake3 | sed 's/asks: .* in/asks, in/' | sed 's/^/      /'
+[ $n = 0 ] || { KEEP=1; tail -4 "$out/sleep1" "$out/wake1" | sed 's/^/      /'; }
+echo "$n failed"
+exit "$n"

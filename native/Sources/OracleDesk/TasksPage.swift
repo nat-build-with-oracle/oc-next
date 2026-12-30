@@ -20,7 +20,7 @@ struct TasksPage: View {
   var body: some View {
     let side: CGFloat = narrow ? 16 : 40
     VStack(alignment: .leading, spacing: desk.pad.isBoard ? 14 : 26) {
-      VStack(alignment: .leading, spacing: 14) { TasksHead(desk: desk); if !desk.pad.isBoard { JotField(desk: desk) } }.padding(.horizontal, side)
+      VStack(alignment: .leading, spacing: 14) { TasksHead(desk: desk); if !desk.pad.isBoard { JotField(desk: desk).id("jot") } }.padding(.horizontal, side)
       if desk.pad.isBoard { BoardPage(desk: desk, side: side) } else {
         Group {
           JustWritten(desk: desk)
@@ -39,7 +39,7 @@ struct TaskFigures: View {
   var body: some View {
     let n = desk.openCount, all = n.issues + n.tasks
     HStack(alignment: .bottom, spacing: narrow ? 12 : 16) {
-      Text("\(all)").tracking(narrow ? -3 : -4).monospacedDigit().foregroundStyle(T.text).figures(narrow ? Role.totalNarrow : .total).contentTransition(.numericText()).moves(.easeOut(duration: 0.25), all)
+      Text("\(all)").tracking(narrow ? -3 : -4).foregroundStyle(T.text).figures(narrow ? Role.totalNarrow : .total).contentTransition(.numericText()).moves(.easeOut(duration: 0.25), all)
       VStack(alignment: .leading, spacing: 0) {
         Txt(L("\(n.issues) issue + \(n.tasks) สิ่งที่ต้องทำ", "\(n.issues == 1 ? "1 issue" : "\(n.issues) issues") + \(n.tasks == 1 ? "1 task" : "\(n.tasks) tasks")"), .beside, T.text).lineLimit(1).minimumScaleFactor(0.7)
         Txt(L("ใน \(n.repos) repo", n.repos == 1 ? "in 1 repo" : "in \(n.repos) repos"), .beside.weight(.regular), T.text2).lineLimit(1)
@@ -81,12 +81,13 @@ struct JotField: View {
   /// it lies over a page, was asked for, and takes the cursor at once (Idea.swift)
   var isAsked = false
   @FocusState private var on: Bool
+  @Environment(\.isNarrow) private var narrow
   var body: some View {
     @Bindable var pad = desk.pad
     let isEmpty = pad.draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     VStack(spacing: 0) {
       HStack(alignment: .bottom, spacing: 8) {
-        TextField(L("จดอะไรก็ได้ แล้วกด Return", "Write something down, then Return"), text: $pad.draft, axis: .vertical).textFieldStyle(.plain).font(Role.machine.weight(.regular).font).lineLimit(1...6).focused($on)
+        TextField(pad.gives != nil ? L("ให้ทำอะไร", "What shall it do?") : narrow ? L("จดอะไรก็ได้", "Write something down") : L("จดอะไรก็ได้ แล้วกด Return", "Write something down, then Return"), text: $pad.draft, axis: .vertical).textFieldStyle(.plain).font(Role.machine.weight(.regular).font).lineLimit(1...6).focused($on)
           .onSubmit(add)
           // (on an iPad a Return is a new line in such a field. One that was typed is meant as a Return; those in a text that was pasted stay)
           .onChange(of: pad.draft) { was, now in if now.count == was.count + 1, let at = Self.typedReturn(was, now) { pad.draft.remove(at: at); add() } }
@@ -95,13 +96,15 @@ struct JotField: View {
           Image(systemName: "plus").font(.system(size: 19, weight: .bold)).foregroundStyle(T.onText).frame(width: 46, height: 46).background(T.text, in: .circle).contentShape(Circle())
         }.buttonStyle(.plain).hand().help(L("เพิ่ม (↩)", "Add (↩)")).accessibilityLabel(L("เพิ่มโน้ต", "Add the note"))
       }.padding(.leading, 20).padding(.trailing, 8).padding(.vertical, 8).contentShape(Rectangle()).onTapGesture { on = true }
-      Rectangle().fill(T.line).frame(height: 1).padding(.horizontal, 20)
+      // (a task for somebody goes there as it is: nobody sorts it)
+      if pad.gives == nil { Rectangle().fill(T.line).frame(height: 1).padding(.horizontal, 20)
       HStack(spacing: 10) {
         Toggle(isOn: $pad.sorts) { Txt(L("ให้ AI จัดให้", "AI sorts it"), .body, T.text).fixedSize() }.toggleStyle(.switch).controlSize(.small).fixedSize().accessibilityLabel(L("ให้ AI จัดให้", "AI sorts it"))
         Txt(pad.sorts ? L("เป็น issue หรือสิ่งที่ต้องทำ", "into an issue or a task") : L("เป็นสิ่งที่ต้องทำทันที", "it is a task at once"), .small, T.text2).lineLimit(1)
         Spacer(minLength: 0)
-      }.padding(.horizontal, 20).frame(minHeight: Hand.press + 4)
+      }.padding(.horizontal, 20).frame(minHeight: Hand.press + 4) }
     }.background(T.card, in: .rect(cornerRadius: 18, style: .continuous)).overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(T.ink(on ? 0.28 : 0), lineWidth: 1.5))
+      .onChange(of: on) { if !isAsked { desk.pad.isJotting = on } }
       .task { if isAsked { try? await Task.sleep(for: .milliseconds(120)); on = true } }
       // (the page never takes the cursor by itself: one that blinks keeps a whole screen at work)
       .background { Button("") { on = true }.keyboardShortcut("n", modifiers: [.command, .shift]).buttonStyle(.plain).opacity(0).frame(width: 0, height: 0).accessibilityHidden(true) }

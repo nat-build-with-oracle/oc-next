@@ -26,6 +26,9 @@ struct Composer: View {
       if offline { notice("wifi.slash", L("ออฟไลน์อยู่ พิมพ์ไว้ได้ ข้อความไม่หาย", "Offline. Keep typing, nothing is lost."), T.needs) }
       // one reason at a time: without a connection every other trouble is only its echo
       if Here.board.body(chat.id)?.isTwin == true { notice("rectangle.on.rectangle", L("แชทเดียวกันนี้เปิดอยู่สองที่ พิมพ์ที่เดียวพอ อีกที่จะไม่รู้เรื่อง", "This same chat is open in two places. Write in one only: the other does not hear of it."), T.needs) }
+      if let b = Here.board.body(chat.id), RestNote<Pill>.shows(b), to.scope == nil {
+        RestNote(b, Here.reach, size: 12.5, text: T.text, soft: T.text2, alarm: T.needs, style: Pill(height: 28)).padding(.leading, 12).padding(.trailing, 6).padding(.vertical, 5).background { let s = RoundedRectangle(cornerRadius: 12, style: .continuous); s.fill(T.sheet); s.strokeBorder(T.ink(0.14), lineWidth: 0.5) }.padding(.leading, 12)
+      }
       if !offline, let p = c.problem { notice("exclamationmark.triangle", Say.problem(p), T.danger) { c.problem = nil } }
       if let cast = Casts.shared.last, !Casts.shared.isShut, to.scope == nil || to.scope == .all && !cast.failed.isEmpty { CastNote(nav: nav, cast: cast) }
       if to.scope != nil { SendBar(nav: nav, to: to) }
@@ -60,14 +63,14 @@ struct Composer: View {
       if let q = c.quote { ComposerQuote(q: q) { c.quote = nil } }
       if !c.files.isEmpty { ComposerFiles(c: c) }
       HStack(alignment: .bottom, spacing: 8) {
-        if Here.board.body(chat.id)?.pane.isEmpty == false { plus }
-        ComposerField(text: $c.draft, focus: nav.focus, placeholder: placeholder, size: Role.chat.size, color: T.text, hint: T.text2, maxHeight: ComposerField.line(Role.chat.size) * 8, keys: keys, onFiles: { if Here.board.body(chat.id)?.pane.isEmpty == false { nav.store.attach($0, to: c.id) } else { c.problem = PurrError.sleeps } })
+        if Here.board.body(chat.id)?.takesFiles == true { plus }
+        ComposerField(text: $c.draft, focus: nav.focus, placeholder: placeholder, size: Role.chat.size, color: T.text, hint: T.text2, maxHeight: ComposerField.line(Role.chat.size) * 8, keys: keys, onFiles: { if Here.board.body(chat.id)?.takesFiles == true { nav.store.attach($0, to: c.id) } else { c.problem = PurrError.sleeps } })
           .padding(.vertical, max(0, (28 - ComposerField.line(Role.chat.size)) / 2))
         if c.canSend, c.canStop { stop(filled: false) }
         if to.isWide { sendWide } else if !c.canSend, c.canStop { stop(filled: true) } else { send }
       }
     }
-    .padding(8).padding(.leading, Here.board.body(chat.id)?.pane.isEmpty == false ? 0 : 8)
+    .padding(8).padding(.leading, Here.board.body(chat.id)?.takesFiles == true ? 0 : 8)
     // the whole pill is the field, also its rim and the room beside the words. A button and not a tap: it hears the click
     // that brings the app to the front, too.
     .background { Button { nav.focus.take() } label: { shape.fill(T.sheet) }.buttonStyle(StillPress()).accessibilityHidden(true) }

@@ -22,7 +22,8 @@ and herdr sessions, you see every one of them, and always which one you are talk
 
 **Oracle Desk** is the fifth, for the Mac and the iPad: how many computers, how many sessions on each and what they do, all on one page, and a new session on
 any of them. A click on somebody shows what they said last, at every computer and worktree they are on, by the clock; a tab leaves one place alone, and one writes back there. The whole chat is in
-Oracle One, one click further. How it works: [native/docs/design-desk.md](native/docs/design-desk.md).
+Oracle One, one click further. Every oracle has a canvas there, too: it lays its pictures and drafts on it, you press the one you want, and it hears which. Hold somebody (or press the right button) for what one can do with them: let them sleep and wake them again, or take them to the left or the right edge, so that two stand open side by side. An oracle can also make
+you a small app, which runs once you have said yes: [docs/plan-plugins.md](docs/plan-plugins.md). How it works: [native/docs/design-desk.md](native/docs/design-desk.md).
 
 ![Oracle Desk on an iPad: 9 sessions on 4 computers, who works at this moment in rings that turn, those who stopped paler by the minute, and beside them what was said to one oracle at all its places](docs/pictures/desk.jpg)
 
@@ -130,4 +131,4 @@ The looks were learned from three apps we like: [OpenMausBot](https://github.com
 Oracle Maus follow OpenMausBot's daylight and midnight themes (Apache-2.0). This project has no connection to them, to xAI or
 to Oracle Corporation.
 
-MIT licence, for what is in this repository. Written by AI agents, with a human deciding.
+MIT licence, for what is ours in this repository; what comes from others: [native/THIRD-PARTY-NOTICES.txt](native/THIRD-PARTY-NOTICES.txt). Written by AI agents, with a human deciding.

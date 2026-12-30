@@ -50,6 +50,12 @@ with the code of `purrbot pair` (Oracle One: with the code in its settings on th
   can be answered from here when that terminal is a pane of herdr, which keeps many agents running side
   by side. An answer that runs in such a pane cannot be stopped from here.
 
-Inside: `Sources/OracleCore` (purrbot client, sessions, queue), `Sources/OracleKit` (parts without a look),
+- An agent can write a plugin: a tile and a page for Oracle Desk and tools for other agents, in WebAssembly that can only calculate. `desk plugin help` is all it has
+  to read, the ones in `plugins/` are examples with their source. The command `desk` lies in the app; once:
+  `mkdir -p ~/.local/bin && ln -s "/Applications/Oracle Desk.app/Contents/Resources/desk" ~/.local/bin/desk`. `desk plugin add` puts one in: Oracle One shows it to you and runs it once you say yes,
+  and its tile stands in Oracle Desk, on the Mac and on the iPad.
+
+Inside: `Sources/OracleCore` (purrbot client, sessions, queue), `Sources/OracleKit` (parts without a look), `Sources/OracleRun` (runs plugins, on the Mac alone,
+with [WasmKit](https://github.com/swiftwasm/WasmKit), MIT),
 `Sources/Oracle{Maus,Grok,Open,One,Desk}` (one look each on the Mac), `ios/{Maus,Grok,Open,One,Desk}` (the same for touch). How to build a look,
 take pictures and prove it: [docs/kit.md](docs/kit.md) for the Mac, [docs/ios.md](docs/ios.md) for iPhone and iPad.

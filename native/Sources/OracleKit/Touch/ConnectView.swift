@@ -57,8 +57,9 @@ struct ConnectView: View {
           if !Boot.shared.places { quiet(L("ใช้ purrbot บนเครื่อง Mac นี้", "Use the purrbot on this Mac")) { link.connect("http://127.0.0.1:4747") } }
           #endif
         }
+        // (before the steps: whoever has nothing yet can only do this, and on a small phone what stands last is not seen)
+        Button { Boot.shared.tryDemo() } label: { Label(L("ลองด้วยข้อมูลตัวอย่าง", "Try it with made-up data"), systemImage: "theatermasks").font(.body.weight(.semibold)).foregroundStyle(style.tint).frame(maxWidth: .infinity, minHeight: 52).background(style.card, in: .capsule) }.buttonStyle(.plain).mark(.demo)
         how
-        quiet(L("ลองเล่นด้วยแชทตัวอย่างก่อน", "Look around with made-up chats")) { Boot.shared.tryDemo() }.mark(.demo)
       }
       .frame(maxWidth: 440).padding(.horizontal, 24).padding(.vertical, 32).frame(maxWidth: .infinity)
     }

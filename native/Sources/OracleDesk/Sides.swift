@@ -9,27 +9,15 @@ extension Desk {
   /// one oracle has one face, in however many places it is
   func soul(_ s: Session) -> String { reach.board.soul(of: s.chat)?.id ?? s.soul }
   /// everybody with a place at a side; whoever is open keeps it
-  var placed: [Watch] { (kept + [corner]).filter { $0.session != nil && $0.isKept } }
+  var placed: [Watch] { watches.filter { $0.session != nil && $0.isKept } }
   /// every face there is
   var faces: [Watch] { placed.filter { $0.stand != .open } }
   /// so much of the page's end lies under a card or a face: the page scrolls that much further, and nothing stays out of reach
-  func covers(_ aside: CGFloat) -> CGFloat {
+  func covers(_ ground: Ground) -> CGFloat {
     // (the button at its foot is always there: Idea.swift)
-    max(aside == 0 && corner.isBeside ? Hand.card.height : 60, faces.contains { $0.stand == .small && $0.high > 0.8 } ? Hand.bubble + 56 : 0)
+    max(ground.isOver && corner.isBeside ? Hand.card.height : 60, faces.contains { $0.stand == .small && $0.high > 0.8 } ? Hand.bubble + 56 : 0)
   }
 
-  /// The one that was open goes back to its side, if it came from there, and whoever has a face comes forward with it
-  func bring(_ s: Session) {
-    let who = soul(s)
-    if let now = corner.session, soul(now) == who { return }
-    let its = kept.firstIndex { $0.session.map(soul) == who }.map { kept.remove(at: $0) }
-    if corner.session != nil, corner.isKept {
-      if corner.stand == .open { corner.stand = corner.rest }
-      kept.append(corner)
-      corner = its ?? Watch(side)
-      few()
-    } else if let its { corner.close(); corner = its }
-  }
   /// Three faces, and no more: whoever was looked at longest ago gives up the place. Pins do not count, somebody put them there
   static let most = 3
   func few() {
@@ -37,16 +25,27 @@ extension Desk {
     for w in all.dropLast(Self.most) { leave(w) }
   }
   /// a face is pressed
-  func open(_ w: Watch) {
+  func open(_ w: Watch, beside: Bool = Desk.isAside) {
     guard let s = w.session else { return }
     horn = nil
-    bring(s)
-    corner.stand = .open
+    hears(s)
+    let w = card(for: s, beside: beside)
+    w.stand = .open
+    evens()
+    w.focus.take()
   }
   /// the card becomes a face, where it stood before, or at the foot of its side
-  func fold(_ w: Watch) { w.stand = w.rest; few() }
+  func fold(_ w: Watch) { goes(w) { w.stand = w.rest } }
+  /// A finger drew the card to its edge. There its face waits, half behind it and in the middle, where one finds it again; of several the last one, and the others above it. Whoever has a
+  /// place of its own at that side goes back there, and a pin wherever it is
+  func tuck(_ w: Watch) {
+    let isOwn = w.isPin || (w.side == w.edge && w.high != 1 && w.high != Self.middle)
+    if !isOwn { (w.side, w.high) = (w.edge, Self.middle) }
+    goes(w) { w.stand = .away; if !isOwn { w.came = -w.used } }
+  }
+  static let middle: CGFloat = 0.5
   /// The card is closed. Somebody who is pinned and stands at the sides goes back there
-  func shut(_ w: Watch) { if w.isPin { w.stand = w.rest } else { leave(w) } }
+  func shut(_ w: Watch) { goes(w) { if w.isPin { w.stand = w.rest } else { leave(w) } } }
   /// a finger put it there
   func put(_ w: Watch, _ side: Watch.Side, high: CGFloat, away: Bool) { (w.side, w.high, w.stand) = (side, min(1, max(0, high)), away ? .away : .small) }
   /// it was let go over the cross. A pin goes with its face, and can be had back for a moment
@@ -71,19 +70,20 @@ extension Desk {
     let all = pinsAside ? pins.map(\.session) : []
     var told: Set<String> = []
     for s in all where told.insert(soul(s)).inserted {
-      if let w = (kept + [corner]).first(where: { $0.session.map(soul) == soul(s) }) { if w.isKept || w.stand != .open { w.isPin = true }; continue }
+      if let w = watches.first(where: { $0.session.map(soul) == soul(s) }) { if w.isKept || w.stand != .open { w.isPin = true }; continue }
       let w = Watch(.right)
       w.look(s, opens: false)
       (w.high, w.rest, w.isPin, w.isKept, w.stand) = (min(0.8, 0.02 + 0.1 * CGFloat(faces.count { $0.side == .right && $0.high < 0.8 })), .away, true, true, .away)
       kept.append(w)
     }
-    for w in kept + [corner] where w.isPin && !(w.session.map { told.contains(soul($0)) } ?? false) { if w.stand == .open { w.isPin = false } else { leave(w) } }
+    for w in watches where w.isPin && !(w.session.map { told.contains(soul($0)) } ?? false) { if w.stand == .open { w.isPin = false } else { leave(w) } }
   }
 
   // ── what the board says of them, and what is remembered ──
   func meets() {
-    let all = machines.flatMap(\.sessions)
-    for w in kept + [corner] { w.meets(all) }
+    // (somebody who sleeps is still there: the card has the way to wake it)
+    let all = machines.flatMap { $0.sessions + $0.asleep }
+    for w in watches { w.meets(all) }
     comeBack(all)
     if pinsAside { setPins() }
     for w in faces {
@@ -101,16 +101,17 @@ extension Desk {
   func remember() {
     guard remembers else { return }
     let now = Date.now.timeIntervalSince1970 * 1000
-    let all = (kept + [corner]).compactMap { w in w.session.flatMap { s in w.isKept ? Kept(spot: s.spot, side: w.side.rawValue, high: w.high, away: w.rest == .away, pin: w.isPin, last: now) : nil } }
+    let all = watches.compactMap { w in w.session.flatMap { s in w.isKept ? Kept(spot: s.spot, side: w.side.rawValue, high: w.high, away: w.rest == .away, pin: w.isPin, last: now) : nil } }
     // (a computer that has not answered yet may still have them)
     UserDefaults.standard.set(try? JSONEncoder().encode(all + waiting.filter { now - $0.last < 7 * 86_400_000 }), forKey: "faces")
+    UserDefaults.standard.set(try? JSONEncoder().encode(two), forKey: "two")
   }
   private func comeBack(_ all: [Session]) {
-    defer { few() }
+    defer { few(); comeTwo(all) }
     for k in waiting {
       guard let s = all.first(where: { $0.spot == k.spot }) else { continue }
       waiting.removeAll { $0.spot == k.spot }
-      guard k.pin ? pinsAside && isPinned(s) : true, !(kept + [corner]).contains(where: { $0.session.map(soul) == soul(s) }) else { continue }
+      guard k.pin ? pinsAside && isPinned(s) : true, !watches.contains(where: { $0.session.map(soul) == soul(s) }) else { continue }
       let w = Watch(Watch.Side(rawValue: k.side) ?? .right)
       w.look(s, opens: false)
       (w.high, w.rest, w.isPin, w.isKept) = (k.high, k.away ? .away : .small, k.pin, true)
@@ -124,6 +125,10 @@ extension Desk {
 struct Sides: View {
   let desk: Desk
   @State private var carried: Carried?
+  /// the mouse is down on one, and has not gone anywhere yet
+  @State private var pressed: UUID?
+  /// it was held first: until the mouse is up again it belongs to the menu, or goes to a side of the window
+  @State private var isTaken = false
   private struct Carried: Equatable { let id: UUID; var at: CGPoint, over = false }
   static let space = "sides"
   private static let full = Hand.bubble + 20
@@ -154,7 +159,7 @@ struct Sides: View {
   }
   var body: some View {
     GeometryReader { g in
-      let aside = desk.aside(g.size.width), room = CGRect(x: desk.front == .left ? aside : 0, y: 0, width: g.size.width - aside, height: g.size.height)
+      let ground = desk.ground(g.size.width), room = CGRect(x: ground.left, y: 0, width: g.size.width - ground.taken, height: g.size.height)
       let all = desk.faces, places = Self.places(desk.placed, room), cross = CGPoint(x: room.midX, y: room.maxY - 76)
       ZStack(alignment: .topLeading) {
         Color.clear.allowsHitTesting(false)
@@ -170,26 +175,31 @@ struct Sides: View {
           }
         }
       }
-      .coordinateSpace(.named(Self.space))
-      .moves(.spring(duration: 0.42, bounce: 0.3), "\(carried?.id.uuidString ?? "") \(carried?.over == true) \(aside) \(desk.front) " + all.map { "\($0.id)\($0.side)\($0.stand)\($0.high)" }.joined(separator: " "))
+      .coordinateSpace(.named(Self.space)).opacity(ground.isFull ? 0 : 1).allowsHitTesting(!ground.isFull).accessibilityHidden(ground.isFull)
+      .moves(.spring(duration: 0.42, bounce: 0.3), "\(carried?.id.uuidString ?? "") \(carried?.over == true) \(ground) " + all.map { "\($0.id)\($0.side)\($0.stand)\($0.high)" }.joined(separator: " "))
     }
     .onChange(of: desk.reach.board.looked, initial: true) { desk.meets() }.onChange(of: desk.reach.board.souls) { desk.meets() }
     .onChange(of: desk.pins.map(\.id)) { desk.setPins() }
-    .onChange(of: desk.placed.map { "\($0.id)\($0.side)\($0.rest)\($0.high)\($0.isPin)" }) { desk.few(); desk.remember() }
+    .onChange(of: desk.placed.map { "\($0.id)\($0.side)\($0.rest)\($0.high)\($0.isPin)" } + desk.two.map { $0.side + $0.spot }) { desk.few(); desk.remember() }
     // (the cross stands where the button for an idea is)
     .onChange(of: carried == nil) { desk.isCarrying = carried != nil }
   }
   private func goes(_ w: Watch, _ home: CGPoint, _ cross: CGPoint, _ d: CGSize) {
+    // (held still first, its menu came up: the finger is on its way to a line of that)
+    guard !desk.menu.isOpen, desk.taking.held == nil, desk.held == nil else { if carried != nil { carried = nil }; return }
     let at = CGPoint(x: home.x + d.width, y: home.y + d.height)
     carried = Carried(id: w.id, at: at, over: hypot(at.x - cross.x, at.y - cross.y) < 80)
   }
   /// more: how much further it would go by itself, flung
   private func ends(_ w: Watch, _ home: CGPoint, _ room: CGRect, _ d: CGSize, more: CGSize) {
+    guard carried?.id == w.id else { return }
     let over = carried?.over == true, at = CGPoint(x: home.x + d.width, y: home.y + d.height), to = CGPoint(x: at.x + more.width * 0.7, y: at.y + more.height * 0.4)
     carried = nil
     if over { return desk.drop(w) }
     let side: Watch.Side = to.x < room.midX ? .left : .right, rest = Self.rest(side, false, room), span = Self.span(room), out = side == .left ? -d.width : d.width
     let past = (side == .left ? rest - at.x : at.x - rest) > 12, pushed = side == w.side && out > 20 && out > abs(d.height)
+    // behind the edge it is a tab: drawn out a little way it brings its card. (Carried further it is put somewhere)
+    if w.stand == .away, side == w.side, -out > 20, -out < 220, -out > abs(d.height) { return desk.open(w) }
     desk.put(w, side, high: (to.y - span.lowerBound) / max(1, span.upperBound - span.lowerBound), away: past || pushed)
   }
   #if os(iOS)
@@ -199,8 +209,30 @@ struct Sides: View {
   }
   #else
   private func drag(_ w: Watch, _ home: CGPoint, _ room: CGRect, _ cross: CGPoint) -> Carry {
-    Carry { state, d in
+    Carry { state, d, at in
       let went = carried?.id == w.id || hypot(d.width, d.height) > 6
+      if went || state != .changed { pressed = nil }
+      // (held still first: its menu, and the way to a side of the window)
+      if state == .began { isTaken = false }
+      if isTaken {
+        switch state {
+        case .began, .changed: if !desk.takes(at) { desk.menu.drag(at) }
+        case .ended: if !desk.letsGo(), let id = desk.menu.lift() { desk.chooses(id) }
+        default: desk.taking.ends(); desk.menu.close()
+        }
+        if state != .began, state != .changed { isTaken = false }
+        return
+      }
+      if state == .began {
+        pressed = w.id
+        Task {
+          try? await Task.sleep(for: .seconds(0.32))
+          guard pressed == w.id, let s = w.session else { return }
+          (pressed, isTaken) = (nil, true)
+          desk.holds(s, alone: false, at: at)
+          desk.openMenu(s, from: .face, box: CGRect(x: home.x - Self.full / 2, y: home.y - Self.full / 2, width: Self.full, height: Self.full), at: at)
+        }
+      }
       switch state {
       case .began, .changed: if went { goes(w, home, cross, d) }
       case .ended: if went { ends(w, home, room, d, more: .zero) } else { desk.open(w) }
@@ -211,14 +243,14 @@ struct Sides: View {
   /// The mouse takes a face along, and a click is a way of no length. AppKit's own: SwiftUI's hears nothing while another app is in front, and beside another app is where this
   /// window often stands
   private struct Carry: NSGestureRecognizerRepresentable {
-    let then: (NSGestureRecognizer.State, _ far: CGSize) -> Void
+    let then: (NSGestureRecognizer.State, _ far: CGSize, _ at: CGPoint) -> Void
     final class Start { var at = CGPoint.zero }
     func makeCoordinator(converter: CoordinateSpaceConverter) -> Start { Start() }
     func makeNSGestureRecognizer(context: Context) -> NSPressGestureRecognizer { let r = NSPressGestureRecognizer(); r.minimumPressDuration = 0; r.allowableMovement = 10_000; return r }
     func handleNSGestureRecognizerAction(_ r: NSPressGestureRecognizer, context: Context) {
       let at = context.converter.location(in: .named(Sides.space))
       if r.state == .began { context.coordinator.at = at }
-      then(r.state, CGSize(width: at.x - context.coordinator.at.x, height: at.y - context.coordinator.at.y))
+      then(r.state, CGSize(width: at.x - context.coordinator.at.x, height: at.y - context.coordinator.at.y), at)
     }
   }
   #endif
@@ -230,10 +262,12 @@ private struct SideFace: View {
   var body: some View {
     let mood = Mood(s), name = desk.names[s.id] ?? s.soul, size = Hand.bubble, left = w.side == .left, away = w.stand == .away
     Button { desk.open(w) } label: {
-      FaceView(desk.face(s), size: size).padding(10).background(T.float, in: .circle)
+      FaceView(desk.face(s), size: size).opacity(s.isAsleep ? 0.5 : 1).padding(10)
+        // (the shadow is the disc's alone: over the whole it would be blurred anew in every frame, because the ring in it turns)
+        .background { Circle().fill(T.float).shadow(color: .black.opacity(isHeld ? 0.45 : 0.28), radius: isHeld ? 28 : 14, y: isHeld ? 14 : 5) }
         .overlay { if mood == .works { Comet(T.works, width: 3.5).padding(2) } else { Circle().strokeBorder(mood == .free ? T.ink(0.18) : mood.ink, lineWidth: mood == .needs ? 3.5 : 2.5).padding(2) } }.contentShape(Circle())
     // (an ordinary button keeps the mouse from the moment it is pressed, and nobody could be carried)
-    }.holdable().hand().shadow(color: .black.opacity(isHeld ? 0.45 : 0.28), radius: isHeld ? 28 : 14, y: isHeld ? 14 : 5).scaleEffect(isHeld ? 1.12 : 1)
+    }.holdable().hand().holds(desk, s, from: .face, atSide: true).scaleEffect(isHeld ? 1.12 : 1)
       .overlay(alignment: left ? .topTrailing : .topLeading) {
         if w.news > 0 { Text("\(w.news)").font(.system(size: 14, weight: .bold)).foregroundStyle(.white).padding(.horizontal, 7).frame(minWidth: 26, minHeight: 26).background(T.accent, in: .capsule).overlay(Capsule().strokeBorder(T.page, lineWidth: 2.5)).allowsHitTesting(false) }
       }

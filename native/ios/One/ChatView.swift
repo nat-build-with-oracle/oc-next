@@ -26,7 +26,7 @@ struct ChatView: View {
     }
     .onGeometryChange(for: CGSize.self) { $0.size } action: { size = $0 }
     .overlay { if dropping { DropHere() } }
-    .takesFiles(over: $dropping) { if Here.board.body(id)?.pane.isEmpty == false { nav.store.attach($0, to: id); nav.focus.take() } }
+    .takesFiles(over: $dropping) { if Here.board.body(id)?.takesFiles == true { nav.store.attach($0, to: id); nav.focus.take() } }
     .sheet(item: $picks) { m in SelectSheet(message: m) { picks = nil } }
     .navigationTitle(chat?.name ?? "").navigationBarTitleDisplayMode(.inline)
     .toolbar { if let chat { ChatTools(nav: nav, chat: chat, isNarrow: size.width < (nav.isSplit && !nav.listHidden ? 560 : 720), isTight: size.width < 450 && UIDevice.current.userInterfaceIdiom == .pad) }; OthersWait(nav: nav, id: id) }
@@ -69,7 +69,7 @@ struct ChatView: View {
     var isWhole: Bool { if case .failed = c.phase { return false }; return !c.hasOlder && !c.messages.prefix(2).contains { $0.id.hasPrefix("cut-") || $0.id.hasPrefix("gap-") } }
     return ChatScroll(nav.scroller, hasOlder: c.hasOlder, loadOlder: { nav.store.loadOlder(id) }) {
       if isWhole { Txt(L("จุดเริ่มต้นของแชท", "The start of this chat"), .small, T.text2).padding(.top, 20) }
-      else if c.hasOlder { ProgressView().padding(.vertical, 20).accessibilityLabel(L("กำลังเปิดข้อความเก่า", "Loading older messages")) }
+      else if c.hasOlder { OlderComes() }
       ForEach(rows) { r in
         OneMessage(nav: nav, row: r, chat: who, width: column, find: nav.find ?? "", isHit: r.id == now) { picks = $0 }.equatable().lane(column).message(r.id)
       }
@@ -122,4 +122,13 @@ private struct Newest: View {
 struct TerminalText: View {
   let b: OracleCore.Body, least: CGFloat, most: CGFloat
   var body: some View { TerminalWords(of: b.id, least: least, most: most, edge: 14, ink: T.text, danger: T.danger) { try await Here.reach.screen($0) } }
+}
+
+/// Older messages are on their way, at the top of a chat. It turns only while somebody can see it: out of sight, too, it would keep the whole screen at work
+struct OlderComes: View {
+  @State private var isSeen = false
+  var body: some View {
+    ZStack { if isSeen { ProgressView() } }.frame(maxWidth: .infinity, minHeight: 20).padding(.vertical, 20)
+      .onScrollVisibilityChange(threshold: 0.01) { isSeen = $0 }.accessibilityElement().accessibilityLabel(L("กำลังเปิดข้อความเก่า", "Loading older messages"))
+  }
 }

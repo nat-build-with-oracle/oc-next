@@ -1,0 +1,9 @@
+{ "api": 1,
+  "name": { "th": "รอนานสุด", "en": "Waits longest" },
+  "about": { "th": "ใครรอคุณนานที่สุด", "en": "Who has waited longest for you" },
+  "icon": "hourglass",
+  "colour": "pink",
+  "wants": { "agents": { "th": "ดูว่าใครรออยู่", "en": "to see who waits" } },
+  "places": ["tile"],
+  "tools": [ { "name": "longest", "about": "Who has waited longest for the person", "input": { "type": "object" } } ],
+  "sample": [ { "tool": "longest" } ] }

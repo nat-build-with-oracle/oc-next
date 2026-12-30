@@ -1,0 +1,7 @@
+{ "api": 1,
+  "name": { "th": "เตือนให้ดู", "en": "Remind me" },
+  "about": { "th": "ให้ oracle ตัวนี้มายืนหน้าสุดพร้อมกระดิ่ง ตามเวลาที่เลือก หรือเมื่อทำเสร็จ", "en": "Brings this oracle to the front with a bell, at a time you choose or when it has finished" },
+  "icon": "bell",
+  "colour": "red",
+  "wants": { "remind": { "th": "เตือนเมื่อถึงเวลาที่คุณกดเลือก", "en": "to remind you at the time you press" } },
+  "places": ["oracle"] }

@@ -1,0 +1,9 @@
+{ "api": 1,
+  "name": { "th": "ใครรอนานสุด", "en": "Who waits longest" },
+  "about": { "th": "oracle ที่รอคุณ เรียงจากรอนานสุด", "en": "The oracles that wait for you, longest first" },
+  "icon": "hourglass",
+  "wants": {
+    "agents": { "th": "ดูว่าใครรออยู่", "en": "to see who waits" },
+    "note": { "th": "จดไว้ให้เมื่อคุณกด", "en": "to write it down when you press" } },
+  "places": ["tile"],
+  "tools": [ { "name": "longest", "about": "Who has waited longest for the person", "input": { "type": "object" } } ] }

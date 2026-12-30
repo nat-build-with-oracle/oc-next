@@ -5,7 +5,9 @@ import Observation
 /// Conversation. Nothing here knows how anything looks.
 @MainActor @Observable public final class OracleStore {
   public private(set) var connection: Connection = .connecting
-  public internal(set) var chats: [ChatID: Chat] = [:]
+  public internal(set) var chats: [ChatID: Chat] = [:] { didSet { let n = chats.values.count(where: \.needsYou); if n != waits { waits = n } } }
+  /// How many wait for the person. A number of its own: the sign in the menu bar shows only this, and macOS draws it on every screen each time it is touched
+  public private(set) var waits = 0
   public internal(set) var teams: [Team] = []
   public internal(set) var jobs: [Job] = []
   public internal(set) var models: [ModelChoice] = []
@@ -88,6 +90,8 @@ import Observation
   /// "b:<team>/<bot>" -> the chat that shows it
   @ObservationIgnored var alias: [ChatID: ChatID] = [:]
   @ObservationIgnored var lasts: [String: SavedLast] = [:]
+  /// goes up when somebody said something later than was known (`said`)
+  var saidAnew = 0
   @ObservationIgnored var oldTopics: [WireTopic] = []
   @ObservationIgnored var doing: [String: Doing] = [:]
   @ObservationIgnored var since: [String: Date] = [:]
@@ -225,7 +229,9 @@ import Observation
         guard let self, self.connection.isOnline else { continue }
         n += 1
         for c in self.conversations.values where self.hasAnswer(c) { await self.loadStates(); c.expecting = nil }
-        for c in self.conversations.values where c.expecting != nil || (c.turn != nil && c.turn?.own == false) { await self.sync(c.id) }
+        // (a device is told when a chat grows. Only the one that somebody looks at is asked for beside that, and not on a phone's line)
+        let calm = self.hearsLasts, saves = Thrift.shared.saves
+        for c in self.conversations.values where c.expecting != nil || (c.turn != nil && c.turn?.own == false && (!calm || (!saves && (c.id == self.open || self.shown.contains(c.id))))) { await self.sync(c.id) }
         if n % 30 == 0 { await self.refresh() }
       }
     })

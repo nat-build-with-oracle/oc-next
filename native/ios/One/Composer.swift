@@ -29,6 +29,7 @@ struct Composer: View {
         if to.scope != nil { SendBar(nav: nav, to: to); Hair() }
         // one reason at a time: without a connection every other trouble is only its echo
         if let trouble { LineNote(symbol: trouble.symbol, words: trouble.words, color: T.needs, button: trouble.button, run: trouble.run); Hair() }
+        else if let b = Here.board.body(chat.id), RestNote<Pill>.shows(b), to.scope == nil, c.problem == nil { RestNote(b, Here.reach, size: 15, text: T.text, soft: T.text2, alarm: T.needs, style: Pill()).padding(.leading, 16).padding(.trailing, 8).padding(.vertical, 8); Hair() }
         else if let p = c.problem { LineNote(symbol: "exclamationmark.triangle", words: Say.problem(p), color: T.danger, button: nil) { c.problem = nil }; Hair() }
         else if Here.board.body(chat.id)?.isTwin == true { twin; Hair() }
         if !c.queue.isEmpty { QueueView(nav: nav, c: c, offline: trouble != nil); Hair() }
@@ -68,9 +69,9 @@ struct Composer: View {
   private func send() { if to.scope == nil { nav.send() } else { to.send(nav) }; Touch.sent() }
 
   private var row: some View {
-    let hasMany = (Here.board.body(chat.id)?.pane.isEmpty == false)
+    let hasMany = Here.board.body(chat.id)?.takesFiles == true
     return HStack(alignment: .bottom, spacing: 0) {
-      // (one that sleeps is woken with words alone)
+      // (one that a purrbot wakes hears words alone)
       if hasMany {
         AttachMenu(nav) { Image(systemName: "plus").font(.system(size: 19, weight: .medium)).foregroundStyle(T.text).touchable() }.tint(T.text)
         if to.scope != .all { Button { to.scope == nil ? to.set(first) : to.close() } label: {

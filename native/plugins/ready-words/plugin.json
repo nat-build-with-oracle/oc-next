@@ -1,0 +1,6 @@
+{ "api": 1,
+  "name": { "th": "คำพร้อมส่ง", "en": "Ready words" },
+  "about": { "th": "ประโยคสั้นๆ ของคุณ กดครั้งเดียวส่งถึง oracle ตัวที่เปิดเมนู", "en": "Your own short sentences. One press sends one to the oracle whose menu is open" },
+  "icon": "text.bubble",
+  "colour": "blue",
+  "places": ["oracle"] }

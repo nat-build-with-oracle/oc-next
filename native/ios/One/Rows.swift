@@ -89,6 +89,7 @@ struct StateMark: View {
     case "working": return ("circle.lefthalf.filled", T.working)
     case "done": return ("checkmark", T.done)
     case "asleep": return ("moon.zzz", T.text2)
+    case "waking": return ("sun.max", T.text2)
     default: return ("circle", T.success)
     }
   }
@@ -109,7 +110,7 @@ struct RowMenu: View {
       if row.unread { Button(L("ทำเป็นอ่านแล้ว", "Mark as read"), systemImage: "envelope.open") { nav.store.markRead(row.id) } }
       if windows { Button(L("เปิดในหน้าต่างใหม่", "Open in new window"), systemImage: "macwindow.badge.plus") { openWindow(id: "chat", value: row.id) } }
       Button(L("คัดลอกที่อยู่", "Copy its place"), systemImage: "doc.on.doc") { Clip.copy("\(row.body.place) \(row.body.pane)") }
-      Rest(nav: nav, row: row)
+      RestItem(row.body, Here.reach)
       if !row.body.pane.isEmpty {
         Section {
           Button(L("worktree ใหม่…", "New worktree…"), systemImage: "arrow.triangle.branch") { nav.sheet = .branch(row.soul.id, from: row.id) }
@@ -117,18 +118,6 @@ struct RowMenu: View {
         }
       }
     }.tint(T.text)
-  }
-  /// a purrbot there can wake it, or let it sleep
-  struct Rest: View {
-    let nav: Nav, row: ChatRow
-    var body: some View {
-      if Here.reach.canRest(row.body.id) {
-        let up = !row.body.pane.isEmpty
-        Button(up ? L("ให้หลับ", "Let it sleep") : L("ปลุก", "Wake it"), systemImage: up ? "moon.zzz" : "sunrise") {
-          Task { do { if up { try await Here.reach.sleep(row.body.id) } else { try await Here.reach.wake(row.body.id) } } catch { nav.store.conversation(row.id).problem = error.localizedDescription } }
-        }.disabled(row.works)
-      }
-    }
   }
 }
 extension View {

@@ -30,7 +30,7 @@ struct DetailsView: View {
   }
   private func facts(_ c: Chat, _ b: OracleCore.Body) -> [(String, String)] {
     [(L("ที่อยู่", "Place"), b.computer), ("herdr", [b.hsession, b.pane, b.name ?? ""].filter { !$0.isEmpty }.joined(separator: " · ")), ("Worktree", b.worktree ?? ""), (L("โฟลเดอร์", "Folder"), b.cwd),
-      (L("ข้อความล่าสุด", "Last message"), (c.at?.timeIntervalSince1970 ?? 0) > 0 ? Say.time(c.at) : ""), (L("บทสนทนา", "Transcript"), b.size > 0 ? ByteCountFormatter.string(fromByteCount: Int64(b.size), countStyle: .file) : ""), (L("เซสชัน", "Session"), b.session)].filter { !$0.1.isEmpty }
+      (L("ข้อความล่าสุด", "Last message"), (c.at?.timeIntervalSince1970 ?? 0) > 0 ? Say.time(c.at) : ""), (L("บทสนทนา", "Transcript"), Here.size(b)), (L("เซสชัน", "Session"), b.session)].filter { !$0.1.isEmpty }
   }
 }
 

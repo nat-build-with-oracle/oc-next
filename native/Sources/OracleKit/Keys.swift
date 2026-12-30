@@ -6,6 +6,8 @@ public struct ComposerKeys {
   public var send: () -> Void
   /// ↑ in an empty field
   public var up: () -> Bool = { false }
+  /// ← → in an empty field: -1, 1
+  public var side: (Int) -> Bool = { _ in false }
   public var escape: () -> Bool = { false }
   /// 1...9 in an empty field: a menu card takes them
   public var digit: (Int) -> Bool = { _ in false }

@@ -33,15 +33,20 @@ extension OracleStore {
   func visit(_ id: ChatID, again: Bool = false) {
     let id = place(id), c = conversation(id)
     let mark = files.state.marks[id]
-    if !again { c.window = 60; holdAnswers() }
+    if !again { c.window = 20; holdAnswers() }
     Task {
       await sync(id)
       // where the news starts: after the message the mark points at
-      c.newFrom = mark.flatMap { m in c.all.lastIndex { m.hasPrefix($0.id + "·") } }.flatMap { i in c.all[(i + 1)...].first { $0.author == .oracle }?.id }
+      let new = mark.flatMap { m in c.all.lastIndex { m.hasPrefix($0.id + "·") } }.flatMap { i in c.all[(i + 1)...].firstIndex { $0.author == .oracle } }
+      c.newFrom = new.map { c.all[$0].id }
+      if let new { widen(id, min(60, c.all.count - new + 2)) }
       // iOS may start the app without a window, for an answer from the lock screen: then nobody has seen the chat
       if isFront { markRead(id) }
     }
   }
+  /// A chat opens with its last twenty messages, because each of them is laid out at once. So many are there at least: where its news starts, for a search, and
+  /// where several chats are read as one
+  public func widen(_ id: ChatID, _ n: Int = 60) { let c = conversation(id); if c.window < n { c.window = n; c.show() } }
   public func loadOlder(_ id: ChatID) { let c = conversation(id); c.window += 60; c.show() }
 
   /// read the transcript when it changed, and make the screen from it

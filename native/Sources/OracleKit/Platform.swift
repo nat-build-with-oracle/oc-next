@@ -22,6 +22,8 @@ extension Image {
 @MainActor public enum Clip {
   public static func copy(_ s: String) {
     #if os(macOS)
+    // (what is on it is the person's: a run for a check only says what it would copy)
+    if Boot.shared?.isStage == true { print("COPIED \(s)"); return }
     NSPasteboard.general.clearContents()
     NSPasteboard.general.setString(s, forType: .string)
     #else
@@ -31,10 +33,14 @@ extension Image {
 }
 
 @MainActor public enum Motion {
+  #if os(macOS)
+  /// a check wants to see what moves, whatever this Mac is set to
+  private static let isAsked = ProcessInfo.processInfo.environment["OC_NEXT_MOTION"] != nil
+  #endif
   /// the person asked for less motion
   public static var isLess: Bool {
     #if os(macOS)
-    NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+    !isAsked && NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
     #else
     UIAccessibility.isReduceMotionEnabled
     #endif

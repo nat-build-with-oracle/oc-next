@@ -43,7 +43,7 @@ check "whoever has a task stands beside it, with what they do" all.tree 'Button 
 check "Return adds a note, and the cursor stays for the next one" keys '^  NEW waiting Feed the cat$' && check "both are there" keys '^  NEW waiting Water the plants$' && check "and wait to be read" keys.tree 'waits to be read'
 check "on every other page a button takes an idea" foot.tree 'Button "Write an idea down"' && check "but not where the field stands on top" all.tree 'TextField|TextArea' 'Button "Write an idea down"'
 check "it opens a field with the cursor in it, and Return writes it down" idea '^  NEW waiting Paint the fence$' && check "it says who reads it" idea.tree 'Solis will read it' && check "Escape puts it away" shut.tree 'Button "Write an idea down"' 'Solis will read it'
-check "the button for the left thumb goes on to the next page of the bar" turned.tree 'Button "Shows Session[.]'
+check "the button for the left thumb goes on to the next page of the bar" turned.tree 'Button "Shows Sessions[.]'
 check "nothing is no note" plus.empty 'new 3, '
 check "without the AI it is a task at once" plus.added '^  TASK Clean the lens FROM 1$' 'NEW .*Clean the lens' && check "with the button, too" plus.added 'sorts false'
 check "a press on an answer answers, and the note waits to be read again" answer '^  NEW waiting The solar chart .* ANSWER One year$' && check "it asks no more" answer 'for me 1,' && check "and the answer can be read" answer.tree 'How far back[?] → One year' 'Button "One month"'

@@ -56,6 +56,11 @@ public final class DemoShell: Shell, @unchecked Sendable {
     let r = "/home/kim/Code/github.com/demo-co"
     // account, herdr session, pane, title, status, folder, minutes ago, what was said (me / oracle, in turn)
     func add(_ n: Int, _ at: String, _ session: String, _ pane: String, _ title: String, _ status: String, _ cwd: String, _ ago: Double, _ said: [String], tool: (String, String)? = nil) {
+      var said = said
+      #if os(iOS)
+      // (what a terminal reported looks, in a chat somebody only looks at, as if the person had typed it)
+      if let i = said.firstIndex(where: { $0.hasPrefix("PANE ") }) { said.removeSubrange(i...(i + 1)) }
+      #endif
       agents.append(Agent(sid: Self.sid(n), at: at, session: session, pane: pane, name: nil, title: title, status: status, cwd: cwd))
       var lines: [String] = []
       for (i, s) in said.enumerated() {
@@ -146,7 +151,7 @@ public final class DemoShell: Shell, @unchecked Sendable {
     }
     if let m = script.firstMatch(of: /agent rename (\S+) (\S+) </), let i = agents.firstIndex(where: { $0.at == at && $0.pane == m.1 && $0.cwd.contains("/wt/") }) { agents[i].name = String(m.2); return Data() }
     guard let i = rooms.firstIndex(where: { $0.at == at && script.contains("--session \($0.session) ") && script.contains(" \($0.pane) ") }), !script.contains("agent prompt"), !script.contains("agent get \(rooms[i].pane) </dev/null | grep") else { return nil }
-    if script.contains("workspace close") { rooms.remove(at: i); return Data() }
+    if script.contains("pane close") { rooms.remove(at: i); return Data() }
     if script.contains("send-keys") { rooms[i].asks = false; move(rooms[i]); return Data() }
     return Data((rooms[i].asks ? "\(String(repeating: "─", count: 60))\n Trust this folder?\n \(rooms[i].cwd)\n\n ❯ No, exit\n   Yes, I trust this folder\n\n enter to confirm · esc to cancel\n" : "❯ \n").utf8)
   }
@@ -154,8 +159,58 @@ public final class DemoShell: Shell, @unchecked Sendable {
   private func move(_ r: Room) {
     agents.append(Agent(sid: Self.sid(200 + agents.count), at: r.at, session: r.session, pane: r.pane, name: r.name, title: r.name ?? "Claude Code", status: "idle", cwd: r.cwd))
   }
+  // ── to sleep and awake again (Sleeping.swift) ──
+  private var dozing: [Agent] = []
+  /// so many seconds one takes to wake; and somebody else has its conversation meanwhile, or it is gone
+  public nonisolated(unsafe) static var wakes = 1.5, trouble: String?
+  private static let field = "\(String(repeating: "─", count: 80))\n❯ \n\(String(repeating: "─", count: 80))\n  ⏵⏵ bypass permissions on\n"
+  /// Pigment carries a bot
+  private func argv(_ a: Agent) -> [String] { ["claude", "--dangerously-skip-permissions"] + (a.cwd.contains("pigment") ? ["--channels=plugin:discord@demo"] : []) + ["--resume", a.sid] }
+  private func rest(_ script: String, _ at: String) throws -> Data? {
+    func mine() throws -> Int {
+      guard let s = script.firstMatch(of: /'"([0-9a-f-]{36})"'/), let p = script.firstMatch(of: /agent get (\S+) </), let i = agents.firstIndex(where: { $0.sid == s.1 && $0.pane == p.1 && $0.at == at }) else { throw PurrError(status: 9, message: "it is not in that pane any more") }
+      return i
+    }
+    if script.contains("@@PROC") {
+      let a = agents[try mine()], w = String(a.pane.prefix { $0 != ":" })
+      let isAsking = boxes[a.sid] != nil || clocks[a.sid] != nil || trusts.contains(a.sid)
+      return Data(["@@AGENT " + Self.text(["result": ["agent": ["agent_status": isAsking ? "blocked" : a.status, "workspace_id": w]]]), "@@PROC " + Self.text(["result": ["process_info": ["foreground_processes": [["argv": argv(a), "argv0": "claude", "cwd": a.cwd, "pid": 4711] as [String: Any]]]]]),
+        "@@SPACE " + Self.text(["result": ["workspace": ["label": (a.cwd as NSString).lastPathComponent.replacingOccurrences(of: "-oracle", with: ""), "number": 2] as [String: Any]]]), "@@TALK", "@@SCREEN", Self.field].joined(separator: "\n").utf8)
+    }
+    if script.contains("@@SLEPT") { dozing.append(agents.remove(at: try mine())); return Data("@@SLEPT\n120\n\(dozing.last!.sid == Self.sid(5) ? T("แล้วเลนส์ล่ะ", "And the lens?") : "")\n".utf8) }
+    if script.contains("@@AWAKE"), let s = script.firstMatch(of: /S='([0-9a-f-]{36})'/) {
+      if agents.contains(where: { $0.sid == s.1 }) { return Data("@@AWAKE\n".utf8) }
+      if let t = Self.trouble { throw PurrError(status: 9, message: t) }
+      guard let i = dozing.firstIndex(where: { $0.sid == s.1 }) else { throw PurrError(status: 4, message: PurrError.lost) }
+      var a = dozing.remove(at: i)
+      (a.pane, a.status) = ("w\(300 + agents.count):p1", "idle")
+      agents.append(a)
+      let name = script.firstMatch(of: /N='([^']*)'/).map { String($0.1) } ?? "x"
+      return Data("@@PANE \(a.pane.split(separator: ":")[0]) \(a.pane) \(name)\n".utf8)
+    }
+    // (the screen of one that has just come up)
+    if !script.contains("agent get"), script.contains("pane read"), let p = script.firstMatch(of: /pane read (w3\d\d:p1) --source/), agents.contains(where: { $0.at == at && $0.pane == p.1 }) { return Data(Self.field.utf8) }
+    if script.contains("/keep\""), script.contains("\"longrun\"") { return Data() }
+    return nil
+  }
   /// a made-up computer that answered until now, and does not any more
   public nonisolated(unsafe) static var hushed: String?
+  /// a line that breaks while words are sent. before: they did not get there; after: they did, and nobody hears of it; picture: the picture did not arrive. slow: so many seconds it takes
+  public nonisolated(unsafe) static var breaks: String?, slow = 0.0
+  /// Petkeeper is another Pigment, of somebody else
+  public nonisolated(unsafe) static var hasTwin = false
+  /// so many oracles there are, and not as many as usual: for a measurement
+  public nonisolated(unsafe) static var count: Int?
+  private var these: [Agent] {
+    guard let n = Self.count else { return agents }
+    func soul(_ a: Agent) -> String { a.cwd.split(separator: "/").first { $0.hasSuffix("-oracle") }.map(String.init) ?? a.cwd }
+    var seen: [String] = []
+    for a in agents where !seen.contains(soul(a)) { seen.append(soul(a)) }
+    let kept = Set(seen.prefix(n)), at = [("", "home"), ("kim@attic.example", "library"), ("ada@garden.example", "studio")]
+    return agents.filter { kept.contains(soul($0)) } + (min(n, seen.count)..<n).map { i in Agent(sid: Self.sid(500 + i), at: at[i % 3].0, session: at[i % 3].1, pane: "w\(300 + i):p1", name: nil, title: T("งานที่ \(i)", "Work number \(i)"), status: ["idle", "done", "working"][i % 3], cwd: "/home/kim/Code/github.com/demo-co/north\(i)-oracle") }
+  }
+  /// what got into a chat, and whose
+  public nonisolated(unsafe) static var sent: [String] = []
   public static let places: Places = { var p = Places(); p.accounts = ["kim@attic.example", "ada@garden.example", "kim@barn.example"]; p.asksHerdr = false; return p }()
 
   private static func text(_ o: Any) -> String { (try? JSONSerialization.data(withJSONObject: o, options: [.sortedKeys, .withoutEscapingSlashes])).map { String(decoding: $0, as: UTF8.self) } ?? "" }
@@ -184,6 +239,16 @@ public final class DemoShell: Shell, @unchecked Sendable {
   }
 
   public func run(_ script: String, in account: Account, wait: Double, feed: Data?) async throws -> Data {
+    guard script.contains("agent prompt") else { return try await really(script, in: account, wait: wait, feed: feed) }
+    if Self.slow > 0 { try? await Task.sleep(for: .seconds(Self.slow)) }
+    if Self.breaks == "before" { throw PurrError(status: 504, message: "no answer") }
+    if Self.breaks == "picture" { throw PurrError(status: 9, message: PurrError.noPicture) }
+    let d = try await really(script, in: account, wait: wait, feed: feed)
+    if let b = script.firstMatch(of: /printf %s '([A-Za-z0-9+\/=]*)'/), let w = Data(base64Encoded: String(b.1)), let s = script.firstMatch(of: /'"([0-9a-f-]{36})"'/) { Self.sent.append("\(s.1.suffix(4)) \(String(decoding: w, as: UTF8.self).split(separator: "\n").first ?? "")") }
+    if Self.breaks == "after" { throw PurrError(status: 504, message: "no answer") }
+    return d
+  }
+  private func really(_ script: String, in account: Account, wait: Double, feed: Data?) async throws -> Data {
     if script == Scripts.machines { return Data("[]".utf8) }
     // two oracles of this account gave themselves a picture, one of them lives somewhere else
     if script == Scripts.ownPicture("river-oracle.png"), account.target.contains("attic"), let u = DemoPurr.paint(FileManager.default.temporaryDirectory.appending(path: "oc-next-own-\(ProcessInfo.processInfo.processIdentifier).png")) {
@@ -194,9 +259,11 @@ public final class DemoShell: Shell, @unchecked Sendable {
     try? await Task.sleep(for: .milliseconds(account.isHere ? 5 : 40))
     if let h = Self.hushed, account.target.contains(h) { throw PurrError(status: 503, message: "Connection timed out during banner exchange") }
     if account.target.contains("barn") { throw PurrError(status: 503, message: "ssh: connect to host barn port 22: Operation timed out") }
-    if script.contains("workspace create") || script.contains("worktree create") { try? await Task.sleep(for: .seconds(1)) }
+    if script.contains("@@SLEPT") { try? await Task.sleep(for: .seconds(0.8)) }
+    if script.contains("workspace create") || script.contains("worktree create") { try? await Task.sleep(for: .seconds(script.contains("@@AWAKE") ? Self.wakes : 1)) }
     return try lock.withLock {
-      if script == Scripts.look { return Data(look(account).utf8) }
+      if Scripts.isLook(script) { return Data(look(account).utf8) }
+      if let d = try rest(script, account.target) { return d }
       if let d = try start(script, account.target) { return d }
       // the last line of every other script names what it is about
       if let m = script.firstMatch(of: /' ([0-9a-f-]{36}) (\S+) \d+ \d\n$/) {
@@ -244,6 +311,8 @@ public final class DemoShell: Shell, @unchecked Sendable {
         }
         return Data()
       }
+      // words into its field, and no Return
+      if script.contains("send-text"), !script.contains("send-keys") { return Data() }
       if script.contains("send-keys"), !script.contains("agent prompt") {
         let keys = script.firstMatch(of: /send-keys \S+ (.*?) <\/dev\/null/)?.1.split(separator: " ").map(String.init) ?? [], all = choices(sid)
         for k in keys where ["Down", "Up"].contains(k) { cursors[sid] = min(all.count, max(1, (cursors[sid] ?? 1) + (k == "Down" ? 1 : -1))) }
@@ -263,7 +332,11 @@ public final class DemoShell: Shell, @unchecked Sendable {
         if !paths.isEmpty {
           talks[sid, default: []].append(pictured(lines.filter { !paths.contains($0) }.joined(separator: "\n").trimmingCharacters(in: .whitespacesAndNewlines), paths, in: agents[i].at))
           agents[i].status = "working"
+          #if os(iOS)
+          answer(sid, T("เห็น \(paths.count) รูปแล้วครับ ", "I see \(paths.count == 1 ? "1 picture" : "\(paths.count) pictures"). ") + Self.madeUp)
+          #else
           answer(sid, T("เห็น \(paths.count) รูปแล้วครับ ผมอยู่ที่ \(agents[i].at.isEmpty ? "เครื่องนี้" : agents[i].at)", "I see \(paths.count == 1 ? "1 picture" : "\(paths.count) pictures"). I am at \(agents[i].at.isEmpty ? "this computer" : agents[i].at)."))
+          #endif
           return Data()
         }
         talks[sid, default: []].append(Self.line("user", UUID().uuidString, said, .now))
@@ -286,14 +359,23 @@ public final class DemoShell: Shell, @unchecked Sendable {
         }
         agents[i].status = "working"
         // "kim@attic.example": attic
+        #if os(iOS)
+        let own = T("รับทราบครับ ", "Got it. ") + Self.madeUp
+        #else
         let at = agents[i].at.split(separator: "@").last?.split(separator: ".").first.map(String.init)
+        let own = T("รับทราบครับ ผมอยู่ที่ \(at ?? "เครื่องนี้") ใน \(agents[i].session)", "Got it. I am at \(agents[i].at.isEmpty ? "this computer" : agents[i].at), in \(agents[i].session).")
+        #endif
         answer(sid, said.contains("แดดแรง") || said.lowercased().contains("sunny")
           ? T("แดดแรงครับ ช่วง 11 โมงถึงบ่าย 2 แรงที่สุด น่าจะผลิตไฟได้ราว 31 kWh", "Sunny, most of all from 11 to 2. About 31 kWh, I think.")
-          : T("รับทราบครับ ผมอยู่ที่ \(at ?? "เครื่องนี้") ใน \(agents[i].session)", "Got it. I am at \(agents[i].at.isEmpty ? "this computer" : agents[i].at), in \(agents[i].session)."))
+          : own)
       }
       return Data()
     }
   }
+  #if os(iOS)
+  /// said by the made-up ones of a phone or an iPad themselves (on a Mac the checks ask who answered, and from where)
+  private static var madeUp: String { DemoData.T("นี่เป็นคำตอบตัวอย่าง เมื่อต่อกับ Mac ของคุณ เอเจนต์ของคุณจะเป็นคนตอบตรงนี้", "This answer is made up. With your Mac, your own agent answers here.") }
+  #endif
   private func answer(_ sid: String, _ words: String) {
     Task {
       try? await Task.sleep(for: .seconds(1.6))
@@ -306,8 +388,8 @@ public final class DemoShell: Shell, @unchecked Sendable {
   private func look(_ a: Account) -> String {
     let user = a.isHere ? "kim" : a.target.components(separatedBy: "@")[0], host = a.isHere ? "studio" : a.target.components(separatedBy: "@")[1].components(separatedBy: ".")[0]
     var out = ["@@WHO \(user) \(host)"]
-    for (s, all) in Dictionary(grouping: agents.filter { $0.at == a.target }, by: \.session).sorted(by: { $0.key < $1.key }) {
-      out += ["@@IN \(s)", Self.text(["result": ["agents": all.map { ["pane_id": $0.pane, "agent": "claude", "agent_status": $0.status, "cwd": $0.cwd, "terminal_title_stripped": $0.title, "agent_session": ["kind": "id", "value": $0.sid]] as [String: Any] }]])]
+    for (s, all) in Dictionary(grouping: these.filter { $0.at == a.target }, by: \.session).sorted(by: { $0.key < $1.key }) {
+      out += ["@@IN \(s)", Self.text(["result": ["agents": all.map { ["pane_id": $0.pane, "agent": "claude", "agent_status": $0.status, "cwd": Self.hasTwin ? $0.cwd.replacing("demo-co/petkeeper-oracle", with: "zeta-co/pigment-oracle") : $0.cwd, "terminal_title_stripped": $0.title, "agent_session": ["kind": "id", "value": $0.sid]] as [String: Any] }]])]
     }
     out += (Self.empty[a.target] ?? []).flatMap { ["@@IN \($0)", #"{"result":{"agents":[]}}"#] }
     out.append("@@FILES")

@@ -1,0 +1,1 @@
+{ "api": 1, "name": "Odd", "about": "A guest that is out to do harm, for the check", "icon": "ladybug", "wants": { "agents": "for the check" }, "places": ["page"], "tools": [] }

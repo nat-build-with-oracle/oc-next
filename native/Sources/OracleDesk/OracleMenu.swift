@@ -1,0 +1,173 @@
+import OracleCore
+import OracleKit
+import SwiftUI
+
+// The menu of one oracle: right click, or a finger that holds it, wherever it stands (Holding.swift). A small card at that spot says whose it is, where else it is, what one can do with
+// it, and which apps belong to it (MenuApps.swift). Here is what stands in it and what a press does; how it looks is in OracleMenuView.swift.
+
+/// one line of it. Every line is about the one place that the menu is about
+struct MenuRow: Identifiable, Equatable {
+  enum What: Equatable { case chat, beside, rest, wake, screen, canvas, task, pin(Bool), side, app(String), more, add }
+  let what: What, name: String, symbol: String
+  /// at the right; asks: in orange, somebody has to come
+  var value: String? = nil, asks = false
+  var id: String {
+    switch what { case .chat: "chat"; case .beside: "beside"; case .rest: "rest"; case .wake: "wake"; case .screen: "screen"; case .canvas: "canvas"; case .task: "task"; case .pin: "pin"; case .side: "side"; case .app(let id): "app:" + id; case .more: "more"; case .add: "add" }
+  }
+}
+
+@MainActor @Observable final class OracleMenu {
+  /// where the oracle stands that was pressed: a face among those at work or at a side, a tile or a row, the head of its card
+  enum From { case face, row, card }
+  struct Open: Identifiable, Equatable {
+    let id = UUID()
+    /// whose it is, and which of its places it is about
+    let session: Session, spots: [Spot], from: From
+    /// what was pressed, and where on it, in the window
+    let box: CGRect, at: CGPoint
+    /// a finger holds it, and not a mouse
+    let isFinger: Bool
+    /// it was held, and may be taken to a side of the window: the menu leaves room for that (TwoZones.swift)
+    let isHeld: Bool
+    /// ours, as they were when it opened: nothing moves in it while one reads
+    let rows: [MenuRow]
+    let since = Date.now
+    static func == (a: Open, b: Open) -> Bool { a.id == b.id }
+  }
+  private(set) var open: Open? { didSet { isOpen = open != nil } }
+  /// for whoever has to stand still meanwhile, and is not to be drawn anew for it
+  @ObservationIgnored private(set) var isOpen = false
+  /// the line, the place or the word under the pointer, the finger, or the keys
+  var over: String?
+  /// the finger is up again, or it was a click: it stays until something is chosen
+  private(set) var stays = false
+  private var hasMoved = false
+  private var from: CGPoint?
+  /// all of its apps, not only the first four; and the one that is open in the card
+  var isLong = false
+  private(set) var app: String?
+  /// something is being written in it: the keys are the field's
+  var types = false
+  /// where the lines stand in the window, for a finger that is down already
+  @ObservationIgnored let spots = ThumbSpots()
+
+  /// so long it takes to come up: nothing is pressed meanwhile
+  static let comes = 0.16
+  static let mostPlaces = 4, mostApps = 4
+
+  func begin(_ o: Open) { spots.at = [:]; (over, stays, hasMoved, from, isLong, app, types) = (nil, false, false, nil, false, nil, false); open = o }
+  func close() { guard open != nil else { return }; withAnimation(Motion.isLess ? .easeOut(duration: 0.12) : .easeIn(duration: 0.1)) { open = nil }; (over, app) = (nil, nil) }
+  /// (a finger trembles: it goes somewhere only when it has gone some way)
+  func drag(_ p: CGPoint) {
+    guard open != nil, !stays, app == nil else { return }
+    let f = from ?? p
+    from = f
+    if !hasMoved, hypot(p.x - f.x, p.y - f.y) < 16 { return }
+    hasMoved = true
+    hover(spots.under(p))
+  }
+  /// what it was let go over. nil: nowhere, and it stays
+  func lift() -> String? {
+    guard open != nil, !stays else { return nil }
+    stays = true
+    return hasMoved && isUp ? over : nil
+  }
+  var isUp: Bool { open.map { -$0.since.timeIntervalSinceNow > Self.comes } ?? false }
+  func hover(_ id: String?) { if over != id { over = id } }
+  /// an app in the same card; nil: back to the lines, and the one it came from is chosen
+  func show(_ id: String?) { let was = app; withAnimation(Motion.isLess ? .easeOut(duration: 0.12) : .easeOut(duration: 0.2)) { app = id }; types = false; over = id == nil ? was.map { "app:" + $0 } : nil }
+}
+
+extension Desk {
+  // ── it opens ──
+  func openMenu(_ s: Session, from: OracleMenu.From, box: CGRect, at p: CGPoint, isFinger: Bool? = nil) {
+    menu.begin(OracleMenu.Open(session: s, spots: spots(of: s), from: from, box: box, at: p, isFinger: isFinger ?? Hand.hasTouch, isHeld: taking.held != nil, rows: menuRows(s, from)))
+    asksLines(menu.open!)
+  }
+  /// (from the card at the side one is in its chat already, and what stood in its head is here)
+  private func menuRows(_ s: Session, _ from: OracleMenu.From) -> [MenuRow] {
+    let slate = canvas(of: s), pinned = isPinned(s)
+    var all: [MenuRow] = from == .card ? [] : [MenuRow(what: .chat, name: L("แชท", "Chat"), symbol: "bubble.left")]
+    // (somebody else is open, and there is room for two)
+    if from != .card, fitsTwo, !opened.isEmpty, looked(s) == nil { all.append(MenuRow(what: .beside, name: L("เปิดคู่กัน", "Open beside"), symbol: "rectangle.split.2x1")) }
+    // (near the finger: one after the other is let sleep from here. Of somebody in several places it says which one)
+    let places = spots(of: s), at = places.count > 1 ? places.first { $0.id == s.id }.map { called($0, among: places) } : nil
+    if s.isAsleep { all.insert(MenuRow(what: .wake, name: Resting.wake, symbol: Resting.sun), at: 0) } else if canSleep(s) { all.append(MenuRow(what: .rest, name: Resting.sleep, symbol: Resting.moon, value: at)) }
+    if !s.isAsleep { all.append(MenuRow(what: .screen, name: L("หน้าจอ", "Screen"), symbol: "terminal")) }
+    if let slate { let n = slatesForMe(of: slate); all.append(MenuRow(what: .canvas, name: Level.canvas.words, symbol: Level.canvas.symbol, value: n > 0 ? "\(n)" : nil, asks: n > 0)) }
+    all.append(MenuRow(what: .task, name: L("ให้งานมัน", "Give it a task"), symbol: Level.tasks.symbol))
+    all.append(MenuRow(what: .pin(!pinned), name: pinned ? L("เลิกปัก", "Unpin") : L("ปักหมุด", "Pin"), symbol: pinned ? "pin.slash" : "pin"))
+    if from == .card, hasSides { all.append(MenuRow(what: .side, name: L("ย้ายไปอีกฝั่ง", "To the other side"), symbol: looked(s)?.edge == .left ? "sidebar.right" : "sidebar.left")) }
+    return all
+  }
+  /// a place in few words: its worktree, else its computer. (Its own folder there twice: what it is about)
+  func called(_ p: Spot, among all: [Spot]) -> String { p.isJob || all.count(where: { !$0.isJob && $0.at == p.at }) > 1 ? p.what : p.at }
+  /// "Solis", or "Solis on attic" where it is in several places
+  func addressed(_ o: OracleMenu.Open) -> String {
+    let name = names[o.session.id] ?? o.session.soul
+    guard o.spots.count > 1, let p = o.spots.first(where: { $0.id == o.session.id }) else { return name }
+    return L("\(name) บน \(called(p, among: o.spots))", "\(name) on \(called(p, among: o.spots))")
+  }
+
+  // ── a press ──
+  /// by the id of a line, of a place ("spot:…"), or "tell"
+  func chooses(_ id: String) {
+    guard let o = menu.open, menu.isUp else { return }
+    if let p = o.spots.first(where: { "spot:" + $0.id == id }) { menu.close(); seek = nil; return reads(p.session) }
+    if id == "tell" { menu.close(); seek = nil; return callAll(o.session) }
+    if id == "places" { menu.close(); return seeks(names[o.session.id] ?? o.session.soul) }
+    guard let r = (o.rows + menuApps(o)).first(where: { $0.id == id }) else { return }
+    if case .app(let app) = r.what { return menu.show(app) }
+    if r.what == .more { withAnimation(Motion.isLess ? nil : .easeOut(duration: 0.2)) { menu.isLong = true }; menu.hover(nil); return }
+    menu.close()
+    seek = nil
+    switch r.what {
+    case .chat: reads(o.session)
+    case .beside: beside(o.session)
+    case .rest: letSleep(o.session)
+    case .wake: wake(o.session)
+    case .screen: reads(o.session); looked(o.session)?.isScreen = true
+    case .canvas: reads(o.session); looked(o.session)?.isCanvas = true
+    case .task: horn = nil; pad.gives = o.session; pad.hasIdea = true
+    case .pin(let on): withAnimation(Motion.isLess ? nil : .easeOut(duration: 0.2)) { pin(o.session, on) }
+    case .side: if let w = looked(o.session) { shift(w) }
+    case .add: asksForApp(o)
+    case .app, .more: break
+    }
+  }
+  private func reads(_ s: Session) { read(s); if let w = looked(s) { (w.isScreen, w.isCanvas) = (false, false) } }
+  /// the canvas of whoever this is, when something lies there
+  func canvas(of s: Session) -> String? { folder(of: s).flatMap { files.slateHeads[$0] == nil ? nil : $0 } }
+  private func slatesForMe(of: String) -> Int { files.slateHeads[of]?.asks == true ? max(1, rows(of: of).count(where: \.waits)) : 0 }
+  /// a card at a side of a window that has room for both sides
+  private var hasSides: Bool { corner.isBeside }
+
+  // ── keys ──
+  enum MenuKey: Equatable { case up, down, left, right, take, escape, letter(Character) }
+  /// true: it was one of the menu's
+  func menuKey(_ k: MenuKey) -> Bool {
+    guard let o = menu.open else { return false }
+    if menu.app != nil { if k == .escape || k == .left { menu.show(nil) }; return true }
+    let rows = o.rows + menuApps(o), ids = rows.map(\.id), places = o.spots.count > 1 ? placeIDs(o) : []
+    switch k {
+    case .escape: menu.close()
+    case .up, .down:
+      let at = menu.over.flatMap { ids.firstIndex(of: $0) }
+      menu.hover(ids[at.map { min(ids.count - 1, max(0, $0 + (k == .down ? 1 : -1))) } ?? (k == .down ? 0 : ids.count - 1)])
+    // (along the places; on an app the one at the right opens it)
+    case .left, .right:
+      if k == .right, let id = menu.over, id.hasPrefix("app:") { chooses(id); break }
+      guard !places.isEmpty else { break }
+      let at = menu.over.flatMap { places.firstIndex(of: $0) }
+      menu.hover(places[at.map { min(places.count - 1, max(0, $0 + (k == .right ? 1 : -1))) } ?? places.firstIndex(of: "spot:" + o.session.id) ?? 0])
+    // (nothing is chosen at first, and then it is what a click on the oracle would do, never whatever happens to stand on top)
+    case .take: chooses(menu.over ?? (ids.contains("chat") ? "chat" : ids[0]))
+    case .letter(let c):
+      let want = Letters(String(c)), at = menu.over.flatMap { ids.firstIndex(of: $0) } ?? -1
+      if let n = (1...rows.count).map({ (at + $0 + rows.count) % rows.count }).first(where: { Letters(rows[$0].name).fits(want)?.how == 0 }) { menu.hover(ids[n]) }
+    }
+    return true
+  }
+  /// the chips that stand there: up to four, and the way to the others
+  func placeIDs(_ o: OracleMenu.Open) -> [String] { o.spots.count > OracleMenu.mostPlaces ? o.spots.prefix(OracleMenu.mostPlaces).map { "spot:" + $0.id } + ["places"] : o.spots.map { "spot:" + $0.id } }
+}

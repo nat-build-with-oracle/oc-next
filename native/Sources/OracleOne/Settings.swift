@@ -30,6 +30,7 @@ struct SettingsView: View {
           case .tell: tell
           case .link: PlaceSettings()
           case .devices: DoorSettings()
+          case .plugins: PluginSettings()
           case .keys: SettingsKeys()
           }
         }.padding(20).frame(maxWidth: .infinity, alignment: .leading)
@@ -70,9 +71,9 @@ struct SettingsView: View {
 }
 
 enum SettingsPart: CaseIterable {
-  case general, tell, link, devices, keys
+  case general, tell, link, devices, plugins, keys
   @MainActor var title: String {
-    switch self { case .general: L("ทั่วไป", "General"); case .tell: L("การแจ้งเตือน", "Notifications"); case .link: L("เครื่อง", "Computers"); case .devices: "iPad"; case .keys: L("คีย์ลัด", "Shortcuts") }
+    switch self { case .general: L("ทั่วไป", "General"); case .tell: L("การแจ้งเตือน", "Notifications"); case .link: L("เครื่อง", "Computers"); case .devices: "iPad"; case .plugins: L("แอป", "Apps"); case .keys: L("คีย์ลัด", "Shortcuts") }
   }
-  var symbol: String { switch self { case .general: "textformat.size"; case .tell: "bell"; case .link: "network"; case .devices: "ipad"; case .keys: "keyboard" } }
+  var symbol: String { switch self { case .general: "textformat.size"; case .tell: "bell"; case .link: "network"; case .devices: "ipad"; case .plugins: "square.grid.2x2"; case .keys: "keyboard" } }
 }

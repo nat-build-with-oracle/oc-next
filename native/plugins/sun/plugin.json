@@ -1,0 +1,16 @@
+{ "api": 1,
+  "name": { "th": "แดดบนหลังคา", "en": "Sun on the roof" },
+  "about": { "th": "วันนี้แผงโซลาร์ทำไฟได้เท่าไร ชั่วโมงไหนดีสุด", "en": "What the solar panels have made today, hour by hour" },
+  "icon": "sun.max",
+  "colour": "gold",
+  "size": "wide",
+  "fresh": 7200,
+  "places": ["tile"],
+  "tools": [
+    { "name": "set", "about": "What the panels made today, each hour",
+      "input": { "type": "object", "required": ["hours"], "properties": {
+        "hours": { "type": "array", "items": { "type": "number" }, "description": "kWh of each hour so far" }, "first": { "type": "integer", "description": "the first hour, else 6" },
+        "expected": { "type": "array", "items": { "type": "number" }, "description": "the hours to come" }, "ago": { "type": "integer", "description": "days: 1 is yesterday" } } } } ],
+  "sample": [
+    { "tool": "set", "input": { "hours": [0.1, 0.5, 1.2, 1.9, 2.6, 3.1, 3.2, 2.7, 2.6, 1.9, 1.1, 0.5, 0.1], "ago": 1 } },
+    { "tool": "set", "input": { "hours": [0.2, 0.7, 1.5, 2.3, 3.0, 3.6, 3.9, 3.2], "expected": [3.4, 2.5, 1.5, 0.7, 0.2] } } ] }

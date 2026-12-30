@@ -14,8 +14,10 @@ enum T {
   static let chosen = Color(light: "#FFFFFF", dark: "#3A3A3A")
   /// the card in the corner
   static let float = Color(light: "#FFFFFF", dark: "#1B1B1D")
-  /// over the page while somebody is held, and the moons on it
+  /// over the page while something else comes before it, and the round places on it
   static let dim = Color(light: "#FFFFFF", dark: "#050508", lightAlpha: 0.4, darkAlpha: 0.42)
+  /// round whoever a finger holds: the page is still there, and steps back to a half
+  static let shade = Color(light: "#0B0B0C", dark: "#050508", lightAlpha: 0.32, darkAlpha: 0.5)
   static let moonTop = Color(light: "#FFFFFF", dark: "#3E3E42"), moonLow = Color(light: "#E9E8E4", dark: "#17171A")
   /// floats over the page
   static let bar = Color(light: "#FFFFFF", dark: "#2B2B2B")
@@ -45,6 +47,18 @@ enum T {
     m.codeFill = Color(light: "#EDECE8", dark: "#121214"); m.inlineFill = ink(0.08); m.grid = ink(0.14); m.headFill = ink(0.05)
     m.headings = [r.size + 2, r.size, r.size - 1]
     return m
+  }
+}
+
+extension T {
+  /// what plugins draw (PartsView)
+  @MainActor static var parts: PartsLook {
+    var l = PartsLook()
+    (l.text, l.second, l.line, l.box, l.onText) = (text, text2, line, well, onText)
+    (l.needs, l.works, l.done, l.free, l.danger, l.accent) = ((needs, needsText), (works, worksText), (done, done), (free, text2), (danger, danger), (accent, accentText))
+    (l.head, l.figure, l.title, l.row, l.body, l.small, l.mono) = (.crew, .count, .machine, .row, .body, .small, .mono)
+    (l.press, l.least, l.face) = (Hand.level + 4, Hand.tile, Lane.face - 2)
+    return l
   }
 }
 
@@ -117,9 +131,9 @@ struct Chevron: View {
 /// what differs between a mouse and a finger
 @MainActor enum Hand {
   #if os(macOS)
-  static let row: CGFloat = 40, tile: CGFloat = 52, crew: CGFloat = 50, machine: CGFloat = 84, level: CGFloat = 26, tiny: CGFloat = 22, pin: CGFloat = 36, face: CGFloat = 74, orbit: CGFloat = 104, rested: CGFloat = 60, host: CGFloat = 42, hasKeys = true
+  static let row: CGFloat = 40, tile: CGFloat = 52, crew: CGFloat = 50, machine: CGFloat = 84, level: CGFloat = 26, tiny: CGFloat = 22, pin: CGFloat = 36, face: CGFloat = 74, orbit: CGFloat = 104, host: CGFloat = 42, hasKeys = true
   #else
-  static let row: CGFloat = 48, tile: CGFloat = 60, crew: CGFloat = 60, machine: CGFloat = 94, level: CGFloat = 34, tiny: CGFloat = 26, pin: CGFloat = 44, face: CGFloat = 88, orbit: CGFloat = 122, rested: CGFloat = 72, host: CGFloat = 52
+  static let row: CGFloat = 48, tile: CGFloat = 60, crew: CGFloat = 60, machine: CGFloat = 94, level: CGFloat = 34, tiny: CGFloat = 26, pin: CGFloat = 44, face: CGFloat = 88, orbit: CGFloat = 122, host: CGFloat = 52
   /// the screen's own keyboard never comes up unasked
   static var hasKeys: Bool { ComposerFocus.hasKeys }
   #endif
@@ -128,25 +142,5 @@ extension View {
   @ViewBuilder func hand(_ on: Bool) -> some View { if on { hand() } else { self } }
 }
 /// too narrow for names, ticks and numbers side by side
-extension EnvironmentValues { @Entry var isNarrow = false; @Entry var isRoomy = false }
-
-/// one after another, and onto the next line when there is no room
-struct FlowRow: Layout {
-  var spacing: CGFloat = 8
-  /// between two lines, when that is another one
-  var line: CGFloat?
-  func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-    let w = proposal.width ?? .infinity, p = places(w, subviews)
-    return CGSize(width: w.isFinite ? w : p.map(\.maxX).max() ?? 0, height: p.map(\.maxY).max() ?? 0)
-  }
-  func placeSubviews(in b: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) { for (s, r) in zip(subviews, places(b.width, subviews)) { s.place(at: CGPoint(x: b.minX + r.minX, y: b.minY + r.minY), proposal: .unspecified) } }
-  private func places(_ w: CGFloat, _ subviews: Subviews) -> [CGRect] {
-    var at = CGPoint.zero, row: CGFloat = 0
-    return subviews.map { s in
-      let z = s.sizeThatFits(.unspecified)
-      if at.x > 0, at.x + z.width > w { at = CGPoint(x: 0, y: at.y + row + (line ?? spacing)); row = 0 }
-      defer { at.x += z.width + spacing; row = max(row, z.height) }
-      return CGRect(origin: at, size: z)
-    }
-  }
-}
+/// isSlim: a phone
+extension EnvironmentValues { @Entry var isNarrow = false; @Entry var isRoomy = false; @Entry var isSlim = false }

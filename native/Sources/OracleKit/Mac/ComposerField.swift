@@ -7,8 +7,10 @@ import UniformTypeIdentifiers
 /// put the cursor into a text field, or words into it, from anywhere (a shortcut, a menu, a picked name)
 @MainActor @Observable public final class ComposerFocus {
   @ObservationIgnored weak var view: NSTextView?
-  /// true while the cursor is in the field
+  /// true while the cursor is in the field, from the first letter on
   public internal(set) var isOn = false
+  /// the cursor is in the field, also before anything is typed
+  public internal(set) var hasCursor = false
   /// "@pe" at the cursor: what comes after the @, else nil
   public internal(set) var mention: String?
   public init() {}
@@ -100,7 +102,8 @@ private struct Field: NSViewRepresentable {
   func updateNSView(_ s: NSScrollView, context: Context) {
     guard let v = s.documentView as? PasteTextView else { return }
     context.coordinator.parent = self
-    if focus.view !== v { focus.view = v }
+    // (another chat stands in the same field: whoever wanted the cursor for it gets it now)
+    if focus.view !== v { focus.view = v; Task { @MainActor [focus] in if focus.view === v { focus.hasCursor = v.window?.firstResponder === v; focus.settle() } } }
     // SwiftUI's label stays on the area around it: a screen reader reads the text view itself
     if v.accessibilityLabel() != name { v.setAccessibilityLabel(name) }
     if v.string != text, !v.hasMarkedText() || text != context.coordinator.wrote { context.coordinator.replace(v, text) }
@@ -169,6 +172,8 @@ private struct Field: NSViewRepresentable {
       case #selector(NSResponder.insertTab(_:)): return listed && keys.pick(.take)
       case #selector(NSResponder.moveUp(_:)): return listed && keys.pick(.up) || (v.string.isEmpty && keys.up())
       case #selector(NSResponder.moveDown(_:)): return listed && keys.pick(.down)
+      case #selector(NSResponder.moveLeft(_:)): return v.string.isEmpty && keys.side(-1)
+      case #selector(NSResponder.moveRight(_:)): return v.string.isEmpty && keys.side(1)
       case #selector(NSResponder.cancelOperation(_:)): return keys.escape()
       default: return false
       }
@@ -195,6 +200,8 @@ private struct Field: NSViewRepresentable {
 
 private final class PasteTextView: NSTextView {
   weak var owner: Field.Coordinator?
+  override func becomeFirstResponder() -> Bool { let ok = super.becomeFirstResponder(); if ok { owner?.parent.focus.hasCursor = true }; return ok }
+  override func resignFirstResponder() -> Bool { let ok = super.resignFirstResponder(); if ok { owner?.parent.focus.hasCursor = false }; return ok }
   override func viewDidMoveToWindow() { super.viewDidMoveToWindow(); if window != nil { Task { @MainActor [weak self] in self?.owner?.parent.focus.settle() } } }
   /// a text view takes ⌘. for Esc; here it means "stop the answer" and belongs to the menu bar
   override func performKeyEquivalent(with e: NSEvent) -> Bool {

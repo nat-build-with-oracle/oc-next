@@ -20,7 +20,7 @@ struct Root: View {
           ChatList(nav: nav).frame(width: list).background(T.side)
           PaneDivider(width: $wish, range: 248...380, normal: 276, line: T.edge, thickness: 0.5)
         }
-        page(alone: list == 0).frame(maxWidth: .infinity, maxHeight: .infinity).background(T.page)
+        page(alone: list == 0).frame(maxWidth: .infinity, maxHeight: .infinity).background(T.page).overlay(alignment: .top) { PluginNews(nav: nav) }
         if nav.panel != nil, room {
           PaneDivider(width: $panelWidth, range: 300...520, normal: 340, fromRight: true, line: T.edge, thickness: 0.5)
           DetailsPanel(nav: nav).frame(width: panelWidth)

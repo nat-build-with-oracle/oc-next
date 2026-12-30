@@ -214,7 +214,7 @@ import OracleCore
     func has(_ all: String...) -> Bool { all.contains { why.localizedCaseInsensitiveContains($0) } }
     if has("refused by peer", "banner exchange", "no answer", "kex_exchange", "connection reset", "closed by remote") { return L("เครื่องเปิดอยู่ แต่ยุ่งจนไม่ทันตอบ กำลังลองใหม่ให้เอง", "It is on, but too busy to answer. It is asked again by itself.") }
     if has("permission denied", "host key", "too many authentication") { return L("เครื่องไม่ยอมให้เข้า ดูกุญแจ ssh ของมัน", "It does not let this Mac in: look at its ssh key.") }
-    if has("timed out", "no route", "host is down", "could not resolve", "connection refused", "network is unreachable") { return L("ต่อไม่ถึงเครื่อง อาจปิดอยู่หรือหลุดจาก tailnet", "It cannot be reached: it may be off, or off the tailnet.") }
+    if has("timed out", "no route", "host is down", "could not resolve", "connection refused", "network is unreachable") { return L("ต่อไม่ถึงเครื่อง อาจปิดอยู่ หรือ Tailscale บนเครื่องนั้นปิดอยู่", "It cannot be reached: it may be off, or its Tailscale is off.") }
     return why
   }
   public static func problem(_ s: String) -> String {
@@ -229,6 +229,13 @@ import OracleCore
     case PurrError.asks: return L("มันกำลังถามคุณอยู่ ตอบคำถามก่อน แล้วค่อยส่ง", "It is asking you something. Answer that first, then send this.")
     case PurrError.sleeps: return L("มันหลับอยู่ ปลุกก่อน แล้วค่อยส่งรูปหรือไฟล์", "It sleeps. Wake it first, then send a picture or a file.")
     case "it sleeps": return L("มันหลับอยู่", "It sleeps.")
+    case PurrError.trust: return L("มันถามก่อนว่าเชื่อถือโฟลเดอร์นี้ไหม กดปลุกเพื่อตอบ", "It asks first whether it may trust its folder. Press Wake to answer.")
+    case "somebody else has taken it up": return L("มีโปรเซสอื่นเปิดบทสนทนานี้ไปแล้ว ไม่ได้เปลี่ยนอะไร", "Another process has taken up this conversation. Nothing was changed.")
+    case "its conversation is not there any more": return L("ไฟล์บทสนทนานี้ไม่อยู่บนเครื่องนั้นแล้ว", "Its conversation is not on that computer any more.")
+    case "its herdr session does not run": return L("herdr ของทีมนี้ไม่ได้เปิดอยู่บนเครื่องนั้น เปิดก่อนแล้วค่อยปลุก", "The herdr of its team does not run on that computer. Start it there, then wake it.")
+    case "it did not end": return L("Claude Code ยังไม่ยอมปิด มันยังตื่นอยู่เหมือนเดิม", "Claude Code did not end. It is awake as before.")
+    case "only Claude Code can sleep": return L("ให้หลับได้เฉพาะ Claude Code", "Only Claude Code can sleep.")
+    case "it did not wake": return L("มีอะไรรอคำตอบอยู่บนจอของมัน ตอบที่เทอร์มินัลก่อน", "Something on its screen waits for an answer. Answer it in its terminal first.")
     case "needs a purrbot there": return L("ปลุกหรือให้หลับได้เมื่อมี purrbot บนเครื่องนั้น", "Only a purrbot on that computer can wake it, or let it sleep.")
     case "too long to read while it sleeps": return L("แชทนี้ยาวเกินไปที่จะอ่านตอนหลับ", "This chat is too long to read while it sleeps.")
     case "no transcript": return L("ยังไม่มีบทสนทนาในแชทนี้", "There is no transcript of this chat yet.")
@@ -236,6 +243,7 @@ import OracleCore
     case PurrError.unpaired: return L("purrbot ไม่รู้จักเครื่องนี้ สั่ง purrbot pair บนคอมที่มันทำงานอยู่ แล้วจับคู่ใหม่", "purrbot does not know this device. Run purrbot pair on its computer and pair again.")
     case PurrError.unreadable.message: return L("อ่านไฟล์นั้นไม่ได้ ลองเลือกใหม่", "That file could not be read. Try choosing it again.")
     case PurrError.tooMany.message: return L("ข้อความหนึ่งแนบได้ไม่เกิน 10 ไฟล์ ที่เหลือส่งในข้อความถัดไป", "One message takes up to 10 files. Send the rest with the next one.")
+    case PurrError.tooLarge.message where Boot.shared?.reach != nil: return L("ไฟล์นั้นใหญ่เกินไป ส่งได้ไม่เกิน 20 MB", "That file is too large. One may have up to 20 MB.")
     case PurrError.tooLarge.message: return L("ไฟล์นั้นใหญ่เกินไป purrbot รับได้ไม่เกิน 20 MB", "That file is too large. purrbot takes up to 20 MB.")
     case PurrError.late.message, "it does not ask any more": return L("ตอบไปแล้ว หรือรอนานเกินไป คำตอบนี้ไม่มีผลอะไร", "It was answered already, or it waited too long. This answer changed nothing.")
     case PurrError.another.message: return L("จอถามเรื่องอื่นแล้ว คำตอบนี้ยังไม่ได้ส่ง อ่านคำถามใหม่ก่อน", "It asks something else by now. Your answer was not sent. Read the new question first.")

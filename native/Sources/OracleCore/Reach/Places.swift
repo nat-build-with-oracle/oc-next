@@ -46,10 +46,12 @@ public struct Body: Codable, Identifiable, Equatable, Sendable {
   /// the transcript: bytes, and ms since epoch
   public var size: Double = 0
   public var changed: Double = 0
+  /// it sleeps since then, ms: we let it sleep and know how it is woken (Sleeping.swift)
+  public var slept: Double?
   /// the same conversation is open in another pane as well: two writers of one transcript
   public var isTwin = false
   public var chat: ChatID { "s:" + id }
-  /// "kim@attic/river"
+  /// "ada@garden/library"
   public var place: String { "\(user)@\(host)/\(hsession)" }
   public var computer: String { "\(user)@\(host)" }
   public var soul: String { Soul.key(cwd) }
@@ -118,3 +120,7 @@ public struct AccountState: Codable, Identifiable, Equatable, Sendable {
   public enum Kind: String, Codable, Sendable { case laptop, mini, studio, imac, macpro, pc, server }
   public var id: String { account.id }
 }
+
+/// what of it somebody can see: all but the size and the time of the transcript
+extension Body { var seen: Body { var b = self; (b.size, b.changed) = (0, 0); return b } }
+extension Soul { var seen: Soul { var s = self; s.bodies = s.bodies.map(\.seen); return s } }

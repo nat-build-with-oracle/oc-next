@@ -30,6 +30,18 @@ extension View {
   public static func open(_ url: URL) { NSWorkspace.shared.open(url) }
 }
 
+/// a picture of a view, without a window
+@MainActor public enum Still {
+  public static func png(_ v: some View, dark: Bool, scale: CGFloat = 2) -> Data? {
+    let r = ImageRenderer(content: v.environment(\.colorScheme, dark ? .dark : .light))
+    r.scale = scale
+    var image: CGImage?
+    NSAppearance(named: dark ? .darkAqua : .aqua)?.performAsCurrentDrawingAppearance { image = r.cgImage }
+    // (a height of half a point leaves a line at the edge that is only half there)
+    return image.flatMap { i in i.cropping(to: CGRect(x: 0, y: 0, width: i.width, height: i.height).insetBy(dx: 1, dy: 1)) }.flatMap { NSBitmapImageRep(cgImage: $0).representation(using: .png, properties: [:]) }
+  }
+}
+
 private struct ThinScrollers: NSViewRepresentable {
   /// set before the first layout and kept: a mouse's wide scroller would take 15 points from the content and push it aside
   final class Keeper: NSView {
