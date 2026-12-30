@@ -93,6 +93,9 @@ extension Desk {
       h.send(self)
       for _ in 0..<200 where h.isGoing { try? await Task.sleep(for: .milliseconds(100)) }
       print("HORN \(called(h)) \(h.isAsked ? "asks once more" : "") to \(h.picked.count) of \(sessions(of: h).count): " + sessions(of: h).map { s in "\(names[s.id] ?? "?") \(h.ways[s.id].map { "\($0)" } ?? "-")" }.joined(separator: ", "))
+    // shouts=WORDS (the same, and does not wait for it); waves (how far it is)
+    case "shouts": if let h = horn { h.draft = v; h.send(self) } else { print("STAGE nobody is called") }
+    case "waves": print("WAVES " + ((sounding ?? horn).map { h in "\(h.ways.values.count { $0 == .there }) there, \(h.ways.values.count { $0 == .waits }) wait, \(h.isPatient ? "patient" : "")" } ?? "none"))
     // so many oracles there are from the next look on
     case "crowd": DemoShell.count = Int(v)
     case "hush": DemoShell.hushed = v.isEmpty ? nil : v; AccountState.grace = 0.1
