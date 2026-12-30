@@ -55,7 +55,7 @@ public final class DemoShell: Shell, @unchecked Sendable {
     DemoData.english = english
     let r = "/home/kim/Code/github.com/demo-co"
     // account, herdr session, pane, title, status, folder, minutes ago, what was said (me / oracle, in turn)
-    func add(_ n: Int, _ at: String, _ session: String, _ pane: String, _ title: String, _ status: String, _ cwd: String, _ ago: Double, _ said: [String], tool: (String, String)? = nil) {
+    func add(_ n: Int, _ at: String, _ session: String, _ pane: String, _ title: String, _ status: String, _ cwd: String, _ ago: Double, _ said: [String], tool: (String, String)? = nil, did: [(String, String, String)] = []) {
       var said = said
       #if os(iOS)
       // (what a terminal reported looks, in a chat somebody only looks at, as if the person had typed it)
@@ -66,6 +66,7 @@ public final class DemoShell: Shell, @unchecked Sendable {
       for (i, s) in said.enumerated() {
         let t = Date.now.addingTimeInterval(-60 * (ago + Double(said.count - i - 1) * 3))
         if i % 2 == 1, i == said.count - 1, let tool { lines += Self.step("\(n)-\(i)", tool.0, tool.1, t.addingTimeInterval(-50), done: status != "working") }
+        if i == said.count - 1 { for (k, d) in did.enumerated() { lines += Self.step("\(n)-\(i)-\(k)", d.0, d.1, t.addingTimeInterval(Double(k - did.count) * 9), done: true, got: d.2) } }
         if !s.isEmpty { lines.append(Self.line(i % 2 == 0 ? "user" : "assistant", "\(n)-\(i)", s, t)) }
       }
       talks[Self.sid(n)] = lines
@@ -81,7 +82,11 @@ public final class DemoShell: Shell, @unchecked Sendable {
       T("เทสต์ผ่านครบ 48 ข้อ", "All 48 tests pass."),
     ])
     add(2, "kim@attic.example", "river", "w2:p1", T("คาดการณ์แดดพรุ่งนี้", "Sun forecast for tomorrow"), "working", "\(r)/solis-oracle", 1, [T("ทำพยากรณ์แดดของพรุ่งนี้หน่อย", "Make the sun forecast for tomorrow"), ""], tool: ("Bash", "bun run forecast --tomorrow"))
-    add(3, "ada@garden.example", "home", "w1:p1", T("ย้ายฐานข้อมูล", "Moving the database"), "done", "\(r)/solis-oracle/wt/move-db", 190, [T("ย้ายฐานข้อมูลไปเครื่องใหม่", "Move the database to the new computer"), T("ย้ายเสร็จแล้ว ตรวจจำนวนแถวตรงกันทั้งสองฝั่ง", "It is moved. The number of rows is the same on both sides.")])
+    add(3, "ada@garden.example", "home", "w1:p1", T("ย้ายฐานข้อมูล", "Moving the database"), "done", "\(r)/solis-oracle/wt/move-db", 190, [T("ย้ายฐานข้อมูลไปเครื่องใหม่", "Move the database to the new computer"), T("ย้ายเสร็จแล้ว ตรวจจำนวนแถวตรงกันทั้งสองฝั่ง", "It is moved. The number of rows is the same on both sides.")], did: [
+      ("Read", "\(r)/solis-oracle/db/schema.sql", "create table rows (at text primary key, made real, used real);"), ("Bash", "pg_dump solis > solis.sql && wc -l solis.sql", "17520 solis.sql"),
+      ("Bash", "scp solis.sql garden: && ssh garden 'psql solis < solis.sql'", "COPY 17520"), ("Edit", "\(r)/solis-oracle/config.toml", "The file has been updated."),
+      ("Bash", "for h in attic garden; do ssh $h \"psql solis -c 'select count(*) from rows'\"; done", (1...14).map { "attic \($0 * 1251)  garden \($0 * 1251)" }.joined(separator: "\n")),
+    ])
     add(4, "kim@attic.example", "river", "w1:p1", T("ระดับน้ำสถานีเหนือ", "Water level, north station"), "idle", "\(r)/river-oracle", 12, [T("น้ำขึ้นไหม", "Is the water rising?"), T("ขึ้น 4 ซม. ในหนึ่งชั่วโมง ยังต่ำกว่าระดับเตือน 60 ซม.", "Up 4 cm in one hour. Still 60 cm below the warning line.")])
     add(5, "", "home", "w3:p1", T("กล้องริมน้ำ", "The river camera"), "idle", "\(r)/river-oracle", 55, [T("กล้องใช้ได้หรือยัง", "Does the camera work?"), T("ใช้ได้แล้ว ส่งภาพทุก 5 นาที", "Yes, it sends a picture every 5 minutes.")])
     add(6, "ada@garden.example", "studio", "w4:p1", T("ส่งงานขึ้น GitHub", "Pushing the work"), "blocked", "\(r)/homekeeper-oracle", 2, [T("ส่งงานที่เสร็จแล้วขึ้นไปเลย", "Push what is finished"), T("พร้อมแล้ว ขอถามก่อนส่ง", "It is ready. One question before I push.")])

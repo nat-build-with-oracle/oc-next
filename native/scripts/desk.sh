@@ -110,6 +110,8 @@ size=1100x900 go drawn "watch=Solis;wait=.6;beside=Tide;wait=.8;tuck=left;wait=1
 size=1100x900 go across "watch=Solis;wait=1;pull=840,120,200,125;wait=1;two;note=back;pull=100,120,760,125;wait=1;two;note=short;pull=840,120,700,122;wait=1;two;note=held;grab=840,120,400,125;wait=.3;tree=$out/across.tree;letgo=400,125;wait=1;two;note=out;pull=240,120,80,122;wait=1;two;faces"
 # whoever one talks to a lot stands behind the pins by itself: three times in a day, not two, not two days ago, not who is pinned already; and is taken out of there by its menu
 size=1000x900 go often "pin=Harbor;pins=bar;talks=Solis/4;talks=Tide/3;talks=River/2;talks=Beacon/5/2;talks=Harbor/6;wait=.5;oftens;tree=$out/often.tree;note=out;hold=Tide;take=unoften;wait=.4;oftens;note=pinned;pin=Solis;wait=.4;oftens"; size=1000x900 go oftmany "talks=Tide/3;many=attic;wait=.8;tree=$out/oftmany.tree"
+# what was done on the way to an answer: folded in one line, then each step, then what it was asked and what came back
+size=1000x900 go steps "watch=Solis/2;wait=1;tree=$out/steps0.tree;press=5 steps;wait=.4;tree=$out/steps1.tree;press=Ran for h in;wait=.4;tree=$out/steps2.tree"
 # the way home, in the corner: from the foot of another page, and out of a card that fills the window; those at work are unfolded again
 go goes "press=At work;wait=.4;tree=$out/goes0.tree;level=tasks;wait=.4;press=Home;wait=.6;lit;tree=$out/goes.tree"; size=1100x900 go gohome "watch=Solis;wait=.8;press=Full screen;wait=.8;two;note=home;key=cmd+shift+h;wait=1;two"
 size=1100x900 go swaps "together=;watch=Solis;wait=.8;beside=Tide;wait=1;two;note=swap;pull=100,120,800,125;wait=1;two"
@@ -262,6 +264,7 @@ check "Esc makes the one with the cursor small" each.esc '^TWO left Homekeeper@g
 check "drawn to its own edge one of them is a face there, and the other stays" drawn '^TWO right Solis@attic.* PAGE 0..752 foot' && check "  in the middle of the edge" drawn '^FACES Tide left away 0.50 OPEN Solis$' && check "the other one goes to the right" drawn.left '^FACES Solis right away 0.50 . Tide left away 0.50$'
 for p in out pinned; do part often $p; done
 check "whoever one talks to a lot stands behind the pins" often '^OFTEN Solis, Tide$' && check "  and says why" often.tree 'Button "Solis, attic, working, you talk a lot"' && check "  its menu takes it out" often.out '^OFTEN Solis$' && check "  pinned by hand it stands there once" often.pinned '^OFTEN $' && check "who shall sleep: it has no tick, and says why" oftmany.tree 'you talk a lot'
+check "an answer says in one line how many steps it took" steps0.tree 'Button "5 steps"' 'Ran pg_dump' && check "  unfolded they stand there" steps1.tree 'Button "Ran pg_dump' 'StaticText "Result"' && check "  and each says what came back" steps2.tree 'garden 1251'
 part gohome home
 check "Home leads to the first page" goes '^LIT .* first$' && check "  with those at work unfolded, though they were folded" goes.tree 'Button "Petkeeper, studio, working' && check "  (they were)" goes0.tree 'Button "At work, 7' 'Button "Petkeeper, studio, working' && check "  and brings the page back from under a full screen" gohome.home '^TWO right Solis.* PAGE 0..752'
 for p in back short held out; do part across $p; done; part swaps swap
