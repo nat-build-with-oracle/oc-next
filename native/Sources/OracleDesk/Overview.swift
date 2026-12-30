@@ -102,6 +102,8 @@ private struct Summary: View {
         }.padding(.bottom, narrow ? 2 : 8)
         }
         Spacer(minLength: 8)
+        // (it stands with the pins; where there are none, here)
+        if desk.pinsAside || desk.pins.isEmpty { HomeButton(desk: desk, size: narrow ? 36 : 44).padding(.trailing, narrow ? -2 : 2).padding(.bottom, narrow ? 2 : 8) }
         if let app {
           // (without a number of its own its icon and name stand at the left already)
           if !narrow, desk.shelf.view(app, .page).map({ $0.parts?.head != nil }) ?? (desk.pack(app) != nil) { AppSign(desk: desk, id: app).padding(.bottom, 8) }

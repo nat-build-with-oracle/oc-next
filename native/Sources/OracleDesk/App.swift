@@ -64,8 +64,6 @@ struct Root: View {
       if let o = desk.opener { NewSession(desk: desk, o: o).transition(.opacity) }
       Sides(desk: desk).opacity(desk.opener == nil ? 1 : 0).allowsHitTesting(desk.opener == nil)
       Corner(desk: desk).opacity(desk.opener == nil ? 1 : 0).allowsHitTesting(desk.opener == nil)
-      // (beside the window's own buttons, over whatever the page shows)
-      HomeButton(desk: desk).position(x: 106, y: 26)
       Idea(desk: desk)
       Turner(desk: desk)
       SlateOver(desk: desk)
