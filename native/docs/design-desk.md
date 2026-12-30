@@ -368,6 +368,14 @@ of them moves, the screen is put together anew in every frame, however still the
 
 A milestone and a step may have `detail` (what was done, how it was checked, what came out), `proof` (`{"title", "link"}` with https, or `{"title", "code"}`: lines of a program, a check, a log), and `afk`: true when its oracle can go on while the person is away, false when it needs them. A step may have `steps` of its own, one level deep. Every one of them opens with a press; whatever is said to be done and has nothing to hold it against says so, and one can ask for it there.
 
+`began`, `ended` and `due` (and `at` of a proof) are times with their zone, `2026-12-30T22:41:00+07:00`. One without a zone, or later than the file itself, is left out. Beside them the app keeps its own: when a file said for the first time that something had begun or was through. Both stand there, and when they lie more than ten minutes apart it says so. By time, all of it is one line, the newest first; an opened step shows what was said in the chat at that time.
+
+A new title with mostly new milestones is a new mission. The one before it is kept as a page (the last twelve), by the Mac's app, in `mission-pages.json`.
+
 `state` is done, now, next or blocked. Up to 32 KB; what is too long is cut, and nothing in it is ever carried out. Whoever has none can be asked for one there, and the words say where and how. A ring that turns stands nowhere in it: a file does not know who is at work this moment.
 
 **Pins by hand.** A face that is held and brought to the top becomes a pin where the mark stands; a pin brought along the line gets another place; without pins a dashed line comes up for them. Let go anywhere else nothing has happened, and a new pin can be taken back. The order goes to the Mac and to every device. Those behind who works stand in the order of their rank, also one that is there only because it stopped a moment ago.
+
+**What a finger does on a card.** On its head, in every tab, it takes the card: one finger to the edge or across, two fingers open it. Under the head it goes from tab to tab, and behind the last one it takes the card, too. On a canvas one finger moves the canvas until its edge, and two zoom it. The empty field, held, brings three round buttons: the last picture of the screen, the state of the mission, a picture on the canvas (and Paste, when there is something to paste).
+
+**Closed by mistake.** A line says who was closed, for twelve seconds, with a way back to the same side. Who was put away last has a bright ring at the edge until somebody is opened.

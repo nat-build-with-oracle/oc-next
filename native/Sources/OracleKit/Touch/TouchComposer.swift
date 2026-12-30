@@ -22,6 +22,8 @@ import UIKit
   /// iOS brought up its own keyboard although one is connected
   fileprivate static var showsOwn = false
   /// a chat was opened, a card was answered: the cursor goes back into the field, unless that would bring the on-screen keyboard up
+  /// The field is held while nothing stands in it: where the finger is, in the window, from its beginning to its end. nil: the field has only what iPadOS gives it
+  @ObservationIgnored public var held: ((UIGestureRecognizer.State, CGPoint) -> Void)?
   public func take() { if Self.hasKeys { took = .now; want() } }
   /// the person wants to type now (a reply, a suggestion to change)
   public func call() { took = nil; want() }
@@ -38,6 +40,7 @@ import UIKit
   func pressReturn() { (view as? PasteTextView)?.owner?.parent.keys.send() }
   /// the on-screen keyboard goes away
   public func drop() { wanted = nil; view?.resignFirstResponder() }
+  public func pastes() { call(); Task { @MainActor in self.view?.paste(nil) } }
   func settle() {
     guard let since = wanted, let v = view, v.window != nil else { return }
     wanted = nil
@@ -95,6 +98,7 @@ private struct Field: UIViewRepresentable {
     v.delegate = context.coordinator
     v.owner = context.coordinator
     v.watchKeyboards()
+    v.listensForHold()
     v.text = text
     context.coordinator.wrote = text
     context.coordinator.view = v
@@ -151,6 +155,7 @@ private struct Field: UIViewRepresentable {
     }
     func textViewDidChange(_ v: UITextView) { if !isReplacing { wrote = v.text; parent.text = v.text; mention(v) } }
     func textViewDidChangeSelection(_ v: UITextView) { mention(v) }
+    func textView(_ v: UITextView, editMenuForTextIn range: NSRange, suggestedActions: [UIMenuElement]) -> UIMenu? { (v as? PasteTextView)?.isHeld == true ? UIMenu(children: []) : nil }
     func textViewDidBeginEditing(_ v: UITextView) { parent.focus.isOn = true }
     func textViewDidEndEditing(_ v: UITextView) { parent.focus.isOn = false }
     private func mention(_ v: UITextView) {
@@ -187,8 +192,25 @@ private struct Field: UIViewRepresentable {
   }
 }
 
-private final class PasteTextView: UITextView {
+private final class PasteTextView: UITextView, UIGestureRecognizerDelegate {
   weak var owner: Field.Coordinator?
+  private var hold: UILongPressGestureRecognizer?
+  /// (what iPadOS brings for the same hold, a loupe or a line with AutoFill, stays away that once)
+  private(set) var isHeld = false
+  func listensForHold() {
+    let g = UILongPressGestureRecognizer(target: self, action: #selector(holds(_:)))
+    g.minimumPressDuration = 0.32; g.delegate = self; hold = g
+    addGestureRecognizer(g)
+  }
+  override func gestureRecognizerShouldBegin(_ g: UIGestureRecognizer) -> Bool {
+    if g === hold { return text.isEmpty && markedTextRange == nil && owner?.parent.focus.held != nil }
+    return super.gestureRecognizerShouldBegin(g)
+  }
+  @objc private func holds(_ g: UILongPressGestureRecognizer) {
+    if g.state == .began { isHeld = true; for o in gestureRecognizers ?? [] where o !== g && o.isEnabled { o.isEnabled = false; o.isEnabled = true } }
+    owner?.parent.focus.held?(g.state, g.location(in: window))
+    if g.state == .ended || g.state == .cancelled || g.state == .failed { Task { @MainActor [weak self] in try? await Task.sleep(for: .seconds(0.6)); self?.isHeld = false } }
+  }
   override func didMoveToWindow() { super.didMoveToWindow(); if window != nil { Task { @MainActor [weak self] in self?.owner?.parent.focus.settle() } } }
   func watchKeyboards() {
     NotificationCenter.default.addObserver(self, selector: #selector(keyboardComes(_:)), name: UIResponder.keyboardWillShowNotification, object: nil)

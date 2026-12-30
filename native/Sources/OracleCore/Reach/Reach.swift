@@ -32,6 +32,8 @@ public struct Places: Codable, Equatable, Sendable {
   public internal(set) var faces: [String: Face] = [:]
   /// by an oracle's id: what it is after, and how far it is
   public internal(set) var missions: [String: Mission] = [:]
+  /// those that were through before it, the oldest first
+  public internal(set) var oldMissions: [String: [Mission]] = [:]
   /// on a device: another number when what plugins show may be another one (DoorNews.plugins). nil: that Mac's app knows none
   public internal(set) var plugins: Int?
   /// when everybody had been asked the last time
@@ -256,7 +258,9 @@ public final class Reach: Reaching, @unchecked Sendable {
       return Reading.Own(file: u.lastPathComponent, size: size, at: at.timeIntervalSince1970)
     }
     let (theirs, kept) = lock.withLock { (theirs, missions) }
-    var now: [String: Mission] = [:], known: [String: Mission?] = [:]
+    var now: [String: Mission] = [:], known: [String: Mission?] = [:], marks = lock.withLock { stampMarks }, pages = lock.withLock { missionPages }, changed = false, turned = false
+    let pageFile = file?.deletingLastPathComponent().appending(path: "mission-pages.json")
+    let stampFile = file?.deletingLastPathComponent().appending(path: "mission-stamps.json")
     for (soul, places) in homes {
       let name = (soul as NSString).lastPathComponent.lowercased()
       let all = mine.filter { $0.name == name }.map { (p: $0, a: Account?.none) } + places.filter { !$0.isHere }.flatMap { a in (theirs[a] ?? []).filter { $0.name == name && $0.isMission }.map { (p: $0, a: Account?.some(a)) } }
@@ -268,12 +272,31 @@ public final class Reach: Reaching, @unchecked Sendable {
           guard let d, !d.isEmpty else { continue }
           known[key] = .some(Mission.read(d, at: p.at * 1000))
         } else { known[key] = kept[key]! }
-        if let m = known[key] ?? nil { now[soul] = m; break }
+        if let m = known[key] ?? nil {
+          if marks == nil { marks = stampFile.flatMap { try? JSONDecoder().decode([String: [String: Mission.Mark]].self, from: Data(contentsOf: $0)) } ?? [:] }
+          var log = marks?[soul] ?? [:]
+          let was = log
+          let stamped = m.seen(&log)
+          now[soul] = stamped
+          if pages == nil { pages = pageFile.flatMap { try? JSONDecoder().decode([String: Mission.Pages].self, from: Data(contentsOf: $0)) } ?? [:] }
+          var p = pages?[soul] ?? Mission.Pages(now: stamped)
+          p.turn(to: stamped)
+          if pages?[soul] != p { pages?[soul] = p; turned = true }
+          if log != was { marks?[soul] = log; changed = true }
+          break
+        }
       }
     }
-    lock.withLock { missions = known }
-    await MainActor.run { [now] in if board.missions != now { board.missions = now } }
+    if changed, let f = stampFile, let d = try? JSONEncoder().encode(marks) { try? d.write(to: f, options: .atomic) }
+    lock.withLock { (missions, stampMarks, missionPages) = (known, marks, pages) }
+    if turned, let f = pageFile, let d = try? JSONEncoder().encode(pages) { try? d.write(to: f, options: .atomic) }
+    let old = (pages ?? [:]).filter { now[$0.key] != nil }.compactMapValues { $0.old.isEmpty ? nil : $0.old }
+    await MainActor.run { [now] in if board.missions != now { board.missions = now }; if board.oldMissions != old { board.oldMissions = old } }
   }
+  /// the missions of each oracle, this one and those before it; nil: not read yet
+  private var missionPages: [String: Mission.Pages]?
+  /// when this app saw which step begin and end, by oracle (Mission.seen); nil: not read yet
+  private var stampMarks: [String: [String: Mission.Mark]]?
   /// by account, file, size and time; nil in it: there was nothing in that one to show
   private var missions: [String: Mission?] = [:]
   /// the pictures each account told of, and copies that turned out to be none

@@ -317,6 +317,7 @@ import Observation
     n.faces = reach.board.faces.mapValues { Face(emoji: $0.emoji, color: $0.color) }
     n.pictures = reach.board.faces.compactMapValues { $0.image?.lastPathComponent }
     n.missions = reach.board.missions
+    n.oldMissions = reach.board.oldMissions
     n.rest = rest.sorted()
     n.asks = asks.sorted { $0.id < $1.id }
     n.lasts = store.lasts.filter { ids.contains($0.key) }
@@ -359,6 +360,7 @@ import Observation
     n.faces = whole(now.faces, old.faces)
     n.pictures = whole(now.pictures, old.pictures)
     n.missions = whole(now.missions, old.missions)
+    n.oldMissions = whole(now.oldMissions, old.oldMissions)
     n.rest = whole(now.rest, old.rest)
     n.asks = whole(now.asks, old.asks)
     n.lasts = more(now.lasts, old.lasts)

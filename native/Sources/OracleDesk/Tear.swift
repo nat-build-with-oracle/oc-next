@@ -64,6 +64,12 @@ extension Desk {
         if !Hand.hasTouch { t.w.focus.call() }
       }
     }
+    // (The end of an animation is not always told: another card may have come into its place, or the app was away. It must not stay in between, with words as wide as the screen in a small card)
+    Task { @MainActor [weak self] in
+      try? await Task.sleep(for: .seconds(1.2))
+      guard let self, ours() else { return }
+      still { t.p = to; t.hides = false; self.filling = to == 1 ? t.w : nil; self.tear = nil }
+    }
     if Motion.isLess { t.p = to; rests() } else { withAnimation(.interpolatingSpring(duration: 0.24, bounce: 0.14, initialVelocity: speed), completionCriteria: .logicallyComplete) { t.p = to } completion: { rests() } }
   }
 }
@@ -90,21 +96,23 @@ struct TearShade: View {
 
 extension View {
   /// isAlone: no other card is open, so one of the hands may stand on the page beside it. isOff: what is shown in the card has two fingers of its own
-  func tornOpen(_ desk: Desk, _ w: Watch, isAlone: Bool, isOff: Bool) -> some View { modifier(TornOpen(desk: desk, w: w, isAlone: isAlone, isOff: isOff)) }
+  /// head: only so far down is it taken by two fingers; below it they mean what is shown there, a canvas that has a zoom of its own
+  func tornOpen(_ desk: Desk, _ w: Watch, isAlone: Bool, head: CGFloat? = nil, isOff: Bool) -> some View { modifier(TornOpen(desk: desk, w: w, isAlone: isAlone, head: head, isOff: isOff)) }
 }
 
 private struct TornOpen: ViewModifier {
-  let desk: Desk, w: Watch, isAlone: Bool, isOff: Bool
+  let desk: Desk, w: Watch, isAlone: Bool, head: CGFloat?, isOff: Bool
   @State private var was: CGFloat?
   #if os(macOS)
   @State private var last: (at: Date, far: CGFloat, push: CGFloat)?
   #endif
   func body(content: Content) -> some View {
     #if os(iOS)
-    content.background { TwoFingers(isAlone: isAlone, isOff: isOff, begins: { was = desk.tears(w); return was != nil }, moves: { if let was { desk.tears(by: $0, since: was) } }, ends: { if was != nil { was = nil; desk.letsGo($0, grew: $1) } }) }
+    content.background { TwoFingers(isAlone: isAlone, head: head, isOff: isOff, begins: { was = desk.tears(w); return was != nil }, moves: { if let was { desk.tears(by: $0, since: was) } }, ends: { was = nil; if desk.tear?.w === w { desk.letsGo($0, grew: $1) } }) }
     #else
     // (a trackpad says how much larger, not how far: twice as large is about the whole way)
     content.simultaneousGesture(MagnifyGesture(minimumScaleDelta: 0.02).onChanged { g in
+      if was == nil, let head, g.startLocation.y > head { return }
       if was == nil { was = desk.tears(w); last = nil }
       guard let was, let t = desk.tear else { return }
       let far = (g.magnification - 1) * t.span * (g.magnification < 1 ? 1.6 : 1), now = Date.now
@@ -118,22 +126,28 @@ private struct TornOpen: ViewModifier {
 #if os(iOS)
 /// It listens at the window, as the one finger does that draws a card away (Watch.swift): rows, texts and buttons under the fingers would keep them else
 private struct TwoFingers: UIViewRepresentable {
-  let isAlone: Bool, isOff: Bool, begins: () -> Bool, moves: (CGFloat) -> Void, ends: (_ push: CGFloat, _ grew: CGFloat) -> Void
+  let isAlone: Bool, head: CGFloat?, isOff: Bool, begins: () -> Bool, moves: (CGFloat) -> Void, ends: (_ push: CGFloat, _ grew: CGFloat) -> Void
   func makeUIView(context: Context) -> Under { Under() }
-  func updateUIView(_ v: Under, context: Context) { (v.isAlone, v.isOff, v.begins, v.moves, v.ends) = (isAlone, isOff, begins, moves, ends) }
+  func updateUIView(_ v: Under, context: Context) { (v.isAlone, v.head, v.isOff, v.begins, v.moves, v.ends) = (isAlone, head, isOff, begins, moves, ends) }
   final class Under: UIView, UIGestureRecognizerDelegate {
-    var isAlone = true, isOff = false, begins: () -> Bool = { false }, moves: (CGFloat) -> Void = { _ in }, ends: (_ push: CGFloat, _ grew: CGFloat) -> Void = { _, _ in }
+    var isAlone = true, head: CGFloat?, isOff = false, begins: () -> Bool = { false }, moves: (CGFloat) -> Void = { _ in }, ends: (_ push: CGFloat, _ grew: CGFloat) -> Void = { _, _ in }
     private lazy var pinch: UIPinchGestureRecognizer = { let p = UIPinchGestureRecognizer(target: self, action: #selector(goes)); p.delegate = self; return p }()
     private let tick = UIImpactFeedbackGenerator(style: .medium)
     /// how far apart they were when it began, and the last few places, for how fast they are when they let go
     private var zero: CGFloat = 0, trail: [(at: CFTimeInterval, far: CGFloat)] = [], isOurs = false
-    override func willMove(toWindow new: UIWindow?) { super.willMove(toWindow: new); pinch.view?.removeGestureRecognizer(pinch); new?.addGestureRecognizer(pinch) }
+    override func willMove(toWindow new: UIWindow?) {
+      super.willMove(toWindow: new)
+      // (its card is taken out from under the fingers: nobody else would let go of it)
+      if new == nil, isOurs { isOurs = false; let e = ends; Task { @MainActor in e(0, 1) } }
+      pinch.view?.removeGestureRecognizer(pinch); new?.addGestureRecognizer(pinch)
+    }
     func gestureRecognizer(_ g: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool { true }
     override func gestureRecognizerShouldBegin(_ g: UIGestureRecognizer) -> Bool {
       guard g === pinch else { return super.gestureRecognizerShouldBegin(g) }
       // (something lies over the card, a menu or a picture: the fingers mean that)
       guard !isOff, pinch.numberOfTouches == 2, let w = window, w.rootViewController?.presentedViewController == nil else { return false }
-      let here = (0..<2).filter { bounds.contains(pinch.location(ofTouch: $0, in: self)) }.count
+      let at = (0..<2).map { pinch.location(ofTouch: $0, in: self) }.filter(bounds.contains), here = at.count
+      if let head, at.contains(where: { $0.y > head }) { return false }
       return here == 2 || here == 1 && isAlone
     }
     private var apart: CGFloat? {
