@@ -126,7 +126,7 @@ import SwiftUI
     return o.trouble == nil
   }
   private static func isRead(_ m: Message) -> Bool {
-    m.author == .note ? isCut(m) : !m.text.isEmpty || !m.files.isEmpty || m.failure != nil || m.steps.contains { $0.kind == .say && $0.text?.isEmpty == false }
+    m.author == .note ? isCut(m) : !m.text.isEmpty || !m.files.isEmpty || m.failure != nil || m.steps.contains { $0.kind == .tool || $0.kind == .say && $0.text?.isEmpty == false }
   }
 
   /// the question on its screen while it waits for the person
@@ -137,6 +137,8 @@ import SwiftUI
   var isAtWork: Bool { asks == nil && instead?.localizedCaseInsensitiveContains("esc to interrupt") == true }
   /// the first look at it is over
   private(set) var isRead = false
+  /// steps that are unfolded, and what is unfolded in them (Steplines.swift)
+  var unfolded: Set<String> = []
   private(set) var trouble: String?
   /// what its terminal shows, where there is no transcript that could be read
   private(set) var terminal: String?
@@ -215,8 +217,8 @@ import SwiftUI
   static func messages(_ wire: [WireMessage]) async -> [Message] {
     await Task.detached {
       var all = Transcript.messages(wire)
-      // only words are read here: of what was done on the way the last turn is enough, and hours of the rest need not lie about
-      for i in all.indices.dropLast() { if all[i].text.isEmpty { all[i].steps.removeAll { $0.kind != .say } } else { all[i].steps = [] } }
+      // what was done on the way is kept of the last answers alone (Steplines.swift): hours of the rest need not lie about
+      for i in all.indices.dropLast(30) { if all[i].text.isEmpty { all[i].steps.removeAll { $0.kind != .say } } else { all[i].steps = [] } }
       return all
     }.value
   }
@@ -859,7 +861,12 @@ private struct WatchTalk: View {
   private func note(_ symbol: String, _ words: String, _ ink: Color) -> some View { HStack(spacing: 9) { Image(systemName: symbol).font(.system(size: 15)).foregroundStyle(ink); Txt(words, .body.weight(.semibold), ink) } }
   @ViewBuilder private func row(_ m: Message, _ s: Session, _ p: Spot?) -> some View {
     if m.author == .oracle {
-      if let f = m.failure { Txt(f.detail, .body, T.danger).fixedSize(horizontal: false, vertical: true) } else { MarkdownView(Watch.words(m), style: T.markdown).frame(maxWidth: .infinity, alignment: .leading) }
+      if let f = m.failure { Txt(f.detail, .body, T.danger).fixedSize(horizontal: false, vertical: true) } else {
+        VStack(alignment: .leading, spacing: 10) {
+          if m.steps.contains(where: { $0.kind == .tool }) { StepsFold(w: w, m: m, live: Mood(s) == .works && m.text.isEmpty && m.id == w.talk.last?.id) }
+          if !Watch.words(m).isEmpty { MarkdownView(Watch.words(m), style: T.markdown).frame(maxWidth: .infinity, alignment: .leading) }
+        }
+      }
     } else if m.author == .note {
       Button { w.scroller.waitsAbove(true); w.older(desk.reach, at: p?.session) } label: { Txt((p.map { "\($0.what) · \($0.at): " } ?? "") + "\(Say.note(m)) · \(L("โหลดเพิ่ม", "Load more"))", .small, T.text2).lineLimit(1).frame(maxWidth: .infinity, minHeight: 30).contentShape(Rectangle()) }.buttonStyle(.plain).hand()
     } else {
