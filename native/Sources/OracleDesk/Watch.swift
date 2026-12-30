@@ -444,12 +444,12 @@ struct Corner: View {
         if let h = desk.horn { place(HornCard(desk: desk, h: h, isBar: isBar), desk.hornEdge, ground, g.size).id(ObjectIdentifier(h)) }
         TwoKeys(desk: desk)
       }
-      .moves(.spring(duration: 0.34, bounce: 0.12), "\(ground) \(desk.cards.map { "\($0.slot) \($0.edge)" }) \(desk.horn == nil) \(desk.hornEdge)")
+      .moves(.spring(duration: 0.34, bounce: 0.12), "\(ground) \(desk.filled == nil) \(desk.cards.map { "\($0.slot) \($0.edge)" }) \(desk.horn == nil) \(desk.hornEdge)")
       .onChange(of: g.size.width, initial: true) { desk.width = g.size.width }
     }
     .background { ForEach(desk.opened) { Reads(desk: desk, w: $0) } }
   }
-  private func wide(_ ground: Ground, _ all: CGSize) -> CGFloat { ground.isFull ? (all.width - 3 * Hand.inset) / 2 : ground.isOver ? min(Hand.card.width, all.width - 2 * Self.side(all)) : Hand.bar }
+  private func wide(_ ground: Ground, _ all: CGSize) -> CGFloat { ground.isFull ? desk.filled != nil ? all.width - 2 * Hand.inset : (all.width - 3 * Hand.inset) / 2 : ground.isOver ? min(Hand.card.width, all.width - 2 * Self.side(all)) : Hand.bar }
   private static func side(_ all: CGSize) -> CGFloat { all.width < 600 ? 12 : Hand.corner }
   /// Beside the page, as high as the window; two without a page between them have half of it each. Or over the page, where the window is too small for both
   private func place(_ card: some View, _ edge: Watch.Side, _ ground: Ground, _ all: CGSize) -> some View {
@@ -570,6 +570,9 @@ private struct Art: View {
 private struct WatchCard: View {
   let desk: Desk, w: Watch, s: Session, isBar: Bool, art: CGFloat, wide: CGFloat
   @State private var dropping = false
+  /// as wide as one reads well
+  private var column: CGFloat? { isFilled ? 860 : nil }
+  private var isFilled: Bool { desk.filled === w }
   var body: some View {
     // (while all its places are read together, the head says how all of them are, and where it goes on: one of them may be at work when the one that hears us is not)
     let all = desk.spots(of: s), together = w.isAll && !w.isScreen && !w.isCanvas && all.count > 1, moods = together ? all.map { Mood($0.session) } : [Mood(s)], name = desk.names[s.id] ?? s.soul, two = desk.areTwo
@@ -582,12 +585,13 @@ private struct WatchCard: View {
           else { HStack(spacing: 7) { if mood == .works { SpinArc(mood.ink, width: 2, part: 0.7).frame(width: 13, height: 13) } else { Circle().fill(mood == .free ? Color.white.opacity(0.5) : mood.ink).frame(width: 9, height: 9) }; Txt(said, .small.weight(.semibold), .white).lineLimit(1) }
             .padding(.horizontal, 12).frame(height: Hand.level + 4).background(.black.opacity(0.5), in: .capsule) }
           Spacer(minLength: 0)
-          if desk.canSleep(s) { let at = desk.place(of: s); round(Resting.moon, at.map { L("ให้ \($0) หลับ", "Let \($0) sleep") } ?? Resting.sleep, at: at, isGoing: Resting.shared.going.contains(s.id)) { desk.letSleep(s, shown: true) } }
+          if desk.canSleep(s) { let at = desk.place(of: s); round(Resting.moon, at.map { L("ให้ \($0) หลับ", "Let \($0) sleep") } ?? Resting.sleep, at: two ? nil : at, isGoing: Resting.shared.going.contains(s.id)) { desk.letSleep(s, shown: true) } }
           // (its pin, and the way to the other side, are in its menu: a right click or a hold on this head)
           // (the left one goes to the right one, or back; which of them it is does not change)
           if two, desk.joined == nil ? w.edge == .left : w.edge != desk.joined, desk.hasPage(desk.width) {
             round(desk.joined == nil ? "rectangle.righthalf.inset.filled.arrow.right" : "arrow.left.and.right", desk.joined == nil ? L("ให้ยืนชิดกันทางขวา", "Put both at the right") : L("แยกไว้คนละข้าง", "One at each side")) { desk.joined = desk.joined == nil ? .right : nil }
           }
+          round(isFilled ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right", isFilled ? L("ย่อกลับ", "Leave full screen") : two ? L("กาง \(name) เต็มจอ", "\(name) in full screen") : L("เต็มจอ", "Full screen")) { desk.fills(w) }
           round("minus", two ? L("ย่อ \(name) ไว้ที่ขอบ", "Make \(name) small") : L("ย่อไว้ที่ขอบ", "Make it small")) { desk.fold(w) }
           round("xmark", two ? L("ปิด \(name)", "Close \(name)") : L("ปิด", "Close")) { desk.shut(w) }
         }.padding(14)
@@ -605,17 +609,17 @@ private struct WatchCard: View {
         }.padding(.horizontal, 20).padding(.bottom, 10)
       }.contentShape(Rectangle()).holds(desk, s, from: .card)
       if all.count > 1 { places(all) }
-      if w.isScreen, !s.isAsleep { WatchScreen(desk: desk, w: w, s: s) } else if w.isCanvas, let of = canvas { WatchCanvas(desk: desk, of: of, width: isBar ? wide : nil) } else { WatchTalk(desk: desk, w: w, s: s) }
+      if w.isScreen, !s.isAsleep { WatchScreen(desk: desk, w: w, s: s) } else if w.isCanvas, let of = canvas { WatchCanvas(desk: desk, of: of, width: isBar ? wide : nil) } else { WatchTalk(desk: desk, w: w, s: s).frame(maxWidth: column) }
       Rectangle().fill(T.line).frame(height: 1)
       if s.isAsleep || Resting.shared.stands[s.id] != nil { WakeStrip(desk: desk, s: s) }
-      WriteBack(desk: desk, w: w, s: s, name: name)
+      WriteBack(desk: desk, w: w, s: s, name: name).frame(maxWidth: column)
     }
     .takesFiles(over: $dropping) { w.attach($0, desk.reach); w.focus.take() }
     .overlay { if dropping { RoundedRectangle(cornerRadius: 34, style: .continuous).fill(T.float.opacity(0.92)).overlay { VStack(spacing: 8) { Image(systemName: "photo.badge.plus").font(.system(size: 28, weight: .medium)); Txt(L("วางเพื่อส่งให้ \(name)", "Drop to send to \(name)"), .row, T.text) }.foregroundStyle(T.text) }.allowsHitTesting(false) } }
     .background(T.float).clipShape(.rect(cornerRadius: 34, style: .continuous)).overlay { let has = two && w.focus.hasCursor; RoundedRectangle(cornerRadius: 34, style: .continuous).strokeBorder(T.ink(has ? 0.55 : 0.16), lineWidth: has ? 1.5 : 1).allowsHitTesting(false) }
     .background { RoundedRectangle(cornerRadius: 34, style: .continuous).fill(T.float).shadow(color: .black.opacity(isBar ? 0.18 : 0.45), radius: isBar ? 14 : 36, y: isBar ? 4 : 16) }
-    .drawnAway(w.edge) { if desk.inner(w.edge, desk.ground(desk.width)) != nil { desk.joined = nil } else { desk.tuck(w) } }
-    .background { if desk.slate.near == nil, desk.seek == nil, desk.active === w { Button("") { if !desk.menuKey(.escape) { desk.fold(w) } }.keyboardShortcut(.cancelAction).opacity(0).accessibilityHidden(true); Button("") { w.isScreen.toggle() }.keyboardShortcut("i", modifiers: [.command, .shift]).opacity(0).accessibilityHidden(true) } }
+    .drawnAway(w.edge) { if isFilled { desk.fills(w) } else if desk.inner(w.edge, desk.ground(desk.width)) != nil { desk.joined = nil } else { desk.tuck(w) } }
+    .background { if desk.slate.near == nil, desk.seek == nil, desk.active === w { Button("") { if !desk.menuKey(.escape) { if isFilled { desk.fills(w) } else { desk.fold(w) } } }.keyboardShortcut(.cancelAction).opacity(0).accessibilityHidden(true); Button("") { w.isScreen.toggle() }.keyboardShortcut("i", modifiers: [.command, .shift]).opacity(0).accessibilityHidden(true) } }
     .accessibilityElement(children: .contain).accessibilityLabel(L("กำลังดู \(name)", "Looking at \(name)"))
   }
   /// it has one, and something lies there
