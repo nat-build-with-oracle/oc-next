@@ -65,8 +65,6 @@ private struct Sinks: ButtonStyle { func makeBody(configuration c: Configuration
 private struct AppLine<Icon: View, Button: View>: View {
   let title: String, beside: String?, words: String, least: CGFloat
   var isStrong = true
-  /// on a device: the Mac where one says yes to it. There is no button for that here
-  var there: String?
   @ViewBuilder let icon: () -> Icon
   @ViewBuilder let button: () -> Button
   @Environment(\.isNarrow) private var narrow
@@ -76,14 +74,22 @@ private struct AppLine<Icon: View, Button: View>: View {
       VStack(alignment: .leading, spacing: 1) {
         HStack(alignment: .firstTextBaseline, spacing: 9) { Txt(title, isStrong ? .crew : .row, T.text).lineLimit(beside == nil && isStrong ? 2 : 1).layoutPriority(1); if let beside { Txt(beside, .small.weight(.semibold), T.needsText).lineLimit(1) } }
         Txt(words, isStrong ? .body : .small, T.text2).lineLimit(narrow ? 3 : 2).fixedSize(horizontal: false, vertical: true)
-        if narrow { mac.padding(.top, 5) }
       }.accessibilityElement(children: .combine)
       Spacer(minLength: 4)
-      if !narrow { mac }
       button()
     }.padding(.horizontal, 16).padding(.vertical, 12).frame(minHeight: least).frame(maxHeight: .infinity).background(T.well, in: .rect(cornerRadius: 20, style: .continuous))
   }
-  @ViewBuilder private var mac: some View { if let there { HStack(spacing: 7) { Image(systemName: "laptopcomputer").font(.system(size: 14)); Txt(L("เปิดที่ \(there)", "on \(there)"), .small, T.text2).lineLimit(1) }.foregroundStyle(T.text2).fixedSize() } }
+}
+
+/// On a device the yes is said on the Mac. A press says so and where: a line that waits for somebody is never dead under the finger
+private struct LookThere: View {
+  let desk: Desk, p: Pack
+  var body: some View { Button(L("ดู", "Look")) { desk.shelf.elsewhere = p.id }.buttonStyle(Pill(height: Hand.act)).accessibilityLabel(L("ดู\(p.name)", "Look at \(p.name)")) }
+}
+private extension View {
+  @ViewBuilder func leadsThere(_ desk: Desk, _ p: Pack, if isIt: Bool = true) -> some View {
+    if Hand.hasCard || !isIt { self } else { contentShape(.rect).onTapGesture { desk.shelf.elsewhere = p.id } }
+  }
 }
 
 private struct Waiting: View {
@@ -91,14 +97,16 @@ private struct Waiting: View {
   @State private var spot = PressedAt()
   var body: some View {
     let s = p.plugin!, by = desk.soul(s.maker)?.name, new = s.state == .waits ? nil : s.next
-    AppLine(title: p.name, beside: new.map { L("รุ่น \($0) รอคุณ", "version \($0) waits for you") } ?? L("รอคุณเปิดใช้", "waits for you"),
-      words: new == nil ? p.about + (by.map { L(" · \($0) ทำ", "\(p.about.last.map { ".!?".contains($0) } ?? true ? "" : ".") \($0) made it") } ?? "") : [by.map { L("จาก \($0)", "From \($0)") }, s.state != .on ? L("ตอนนี้ไม่ได้ใช้อยู่", "it is switched off") : s.version.map { L("รุ่น \($0) ยังทำงานอยู่", "version \($0) goes on until then") }].compactMap { $0 }.joined(separator: " · "), least: 88, there: Hand.hasCard ? nil : desk.home) {
+    AppLine(title: p.name, beside: new.map { L("รุ่น \($0) รอคุณ", "version \($0) waits for you") } ?? (Hand.hasCard ? L("รอคุณเปิดใช้", "waits for you") : L("เปิดใช้ที่ \(desk.home)", "say yes on \(desk.home)")),
+      words: new == nil ? p.about + (by.map { L(" · \($0) ทำ", "\(p.about.last.map { ".!?".contains($0) } ?? true ? "" : ".") \($0) made it") } ?? "") : [by.map { L("จาก \($0)", "From \($0)") }, s.state != .on ? L("ตอนนี้ไม่ได้ใช้อยู่", "it is switched off") : s.version.map { L("รุ่น \($0) ยังทำงานอยู่", "version \($0) goes on until then") }].compactMap { $0 }.joined(separator: " · "), least: 88) {
       PackIcon(p.symbol, p.colour, size: 60, state: new == nil ? .waits : .newer, corner: desk.corner(p), ground: T.well).marks(spot)
     } button: {
       #if os(macOS)
       Button(new.map { L("ดูรุ่น \($0)", "Look at version \($0)") } ?? L("เปิดใช้", "Activate")) { desk.shelf.open(p.id, at: spot.onScreen) }.buttonStyle(Pill(kind: .primary, height: Hand.act)).accessibilityLabel(new.map { L("ดู\(p.name)รุ่น \($0)", "Look at version \($0) of \(p.name)") } ?? L("เปิดใช้\(p.name)", "Activate \(p.name)"))
+      #else
+      LookThere(desk: desk, p: p)
       #endif
-    }.contextMenu { PackMenu(desk: desk, id: p.id, at: spot.onScreen) }
+    }.leadsThere(desk, p).contextMenu { PackMenu(desk: desk, id: p.id, at: spot.onScreen) }
   }
 }
 private struct Heavy: View {
@@ -157,7 +165,7 @@ private struct Shelved: View {
   /// it stood here once
   private var wasHere: Bool { desk.places.placed[p.id] != nil }
   var body: some View {
-    AppLine(title: p.name, beside: nil, words: p.plugin?.stopped.map { L("หยุดเอง: \(Say.stopped($0))", "Stopped: \(Say.stopped($0))") } ?? p.about, least: 76, isStrong: false, there: Hand.hasCard || isFree ? nil : desk.home) {
+    AppLine(title: p.name, beside: nil, words: p.plugin?.stopped.map { L("หยุดเอง: \(Say.stopped($0))", "Stopped: \(Say.stopped($0))") } ?? p.about, least: 76, isStrong: false) {
       PackIcon(p.symbol, p.colour, size: 44, state: .shelf, corner: desk.corner(p), ground: T.well).marks(spot).matchedGeometryEffect(id: p.id, in: space, properties: .position)
     } button: {
       if isFree {
@@ -165,9 +173,11 @@ private struct Shelved: View {
       } else {
         #if os(macOS)
         Button(L("เปิดใช้", "Activate")) { desk.shelf.open(p.id, at: spot.onScreen) }.buttonStyle(Pill(height: Hand.act)).accessibilityLabel(L("เปิดใช้\(p.name)", "Activate \(p.name)"))
+        #else
+        LookThere(desk: desk, p: p)
         #endif
       }
-    }.contextMenu { PackMenu(desk: desk, id: p.id, at: spot.onScreen) }
+    }.leadsThere(desk, p, if: !isFree).contextMenu { PackMenu(desk: desk, id: p.id, at: spot.onScreen) }
   }
 }
 
@@ -185,7 +195,7 @@ struct ElsewhereCard: View {
           Txt(p.name, .title, T.text).multilineTextAlignment(.center).padding(.top, 14)
           Txt(p.about, .body, T.text2).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true).padding(.top, 2)
           Txt([L("ปลั๊กอิน · ", "Plugin · ") + p.id, by.map { L("จาก \($0)", "from \($0)") }, s?.version.map { L("รุ่น \($0)", "version \($0)") }].compactMap { $0 }.joined(separator: " · "), .small, T.text2).multilineTextAlignment(.center).padding(.top, 10)
-          HStack(spacing: 9) { Image(systemName: "laptopcomputer").font(.system(size: 17)).foregroundStyle(T.text2); Txt(isOn && s?.next == nil ? L("ทุกอย่างของมันอยู่ใน Oracle One ที่ \(desk.home)", "All about it is in Oracle One on \(desk.home)") : L("เปิดใช้ที่ \(desk.home)", "Say yes on \(desk.home)"), .row, T.text).fixedSize(horizontal: false, vertical: true) }.padding(.top, 20)
+          HStack(spacing: 9) { Image(systemName: "laptopcomputer").font(.system(size: 17)).foregroundStyle(T.text2); Txt(isOn && s?.next == nil ? L("ทุกอย่างของมันอยู่ใน Oracle One ที่ \(desk.home)", "All about it is in Oracle One on \(desk.home)") : L("เปิดใช้ได้ที่ \(desk.home) เท่านั้น เพราะมันทำงานที่เครื่องนั้น เปิด Oracle Desk ที่นั่น หน้า แอป แล้วกด เปิดใช้", "Only \(desk.home) can say yes, because it runs there. Open Oracle Desk on it, go to Apps and press Activate"), .row, T.text).fixedSize(horizontal: false, vertical: true) }.padding(.top, 20)
           Button(L("ปิด", "Close")) { desk.shelf.elsewhere = nil }.buttonStyle(Pill(height: 44)).keyboardShortcut(.cancelAction).padding(.top, 14)
         }.padding(24).frame(maxWidth: 400).background(T.float, in: .rect(cornerRadius: 28, style: .continuous)).overlay(RoundedRectangle(cornerRadius: 28, style: .continuous).strokeBorder(T.ink(0.12), lineWidth: 1)).padding(20).transition(.scale(scale: 0.94).combined(with: .opacity))
           .accessibilityElement(children: .contain).accessibilityAddTraits(.isModal)

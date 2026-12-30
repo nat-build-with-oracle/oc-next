@@ -120,7 +120,7 @@ extension Desk {
     if let slate { let n = slatesForMe(of: slate); all.append(MenuRow(what: .canvas, name: Level.canvas.words, symbol: Level.canvas.symbol, value: n > 0 ? "\(n)" : nil, asks: n > 0)) }
     all.append(MenuRow(what: .task, name: L("ให้งานมัน", "Give it a task"), symbol: Level.tasks.symbol))
     all.append(MenuRow(what: .pin(!pinned), name: pinned ? L("เลิกปัก", "Unpin") : L("ปักหมุด", "Pin"), symbol: pinned ? "pin.slash" : "pin"))
-    if from != .card, !pinned, isOften(s) { all.append(MenuRow(what: .unoften, name: L("เอาออกจากแถวบน", "Take out of the bar"), symbol: "rectangle.portrait.and.arrow.right")) }
+    if from != .card, !pinned, isOften(s) { all.append(MenuRow(what: .unoften, name: L("เอาออกจากที่คุยบ่อย", "Not one I talk to a lot"), symbol: "rectangle.portrait.and.arrow.right")) }
     if from == .card, hasSides { all.append(MenuRow(what: .side, name: L("ย้ายไปอีกฝั่ง", "To the other side"), symbol: looked(s)?.edge == .left ? "sidebar.right" : "sidebar.left")) }
     return all
   }

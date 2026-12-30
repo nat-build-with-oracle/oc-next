@@ -338,6 +338,11 @@ enum Level: String, CaseIterable {
     let rest = once(all.sorted { $0.1 == $1.1 ? $0.0.id < $1.0.id : $0.1 > $1.1 }.map(\.0)).filter { !at.contains($0.id) }.map { ($0, written($0)) }
     return rest.filter { $1 > since }.sorted { $0.1 == $1.1 ? $0.0.id < $1.0.id : $0.1 > $1.1 }.map(\.0) + rest.filter { $1 <= since }.map(\.0)
   }
+  /// who stands behind those at work: whom one talks to a lot, and who stopped last. Nobody twice
+  func behind(_ line: [Busy]) -> [Busy] {
+    let at = Set(line.map(\.id)), often = oftens.map { Busy(id: soul($0.session), all: [$0]) }.filter { !at.contains($0.id) && !$0.first.isAsleep }
+    return often + late(besides: line + often)
+  }
   /// Whoever stopped last, within a day, the last one first, each at the place where that was: they stand behind those at work (Front.swift)
   func late(besides line: [Busy]) -> [Busy] {
     let at = Set(line.map(\.id)), since = (Date.now.timeIntervalSince1970 - 86400) * 1000
@@ -372,7 +377,7 @@ enum Level: String, CaseIterable {
     // (one that sleeps keeps its pin, unless somebody is awake at that place)
     return machines.flatMap { m in let up = Set(m.sessions.map(\.spot)); return (m.sessions + m.asleep.filter { !up.contains($0.spot) }).compactMap { s in order[s.spot] == nil ? nil : Placed(session: s, machine: m) } }.sorted { (order[$0.session.spot]!, $0.session.pane) < (order[$1.session.spot]!, $1.session.pane) }
   }
-  /// Whoever the person talks to a lot, behind the pins, each oracle once and in the order in which they came: at most three, those one wrote to most. Not who is pinned by hand
+  /// Whoever the person talks to a lot, behind those at work, each oracle once and in the order in which they came: at most three, those one wrote to most. Not who is pinned by hand
   var oftens: [Placed] {
     let now = Date.now.timeIntervalSince1970 * 1000, all = files.talks.compactMap { k, t in Talks.since(t, now: now).map { (k, $0, Talks.count(t, now: now)) } }
     guard !all.isEmpty else { return [] }
