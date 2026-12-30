@@ -48,7 +48,14 @@ public struct Places: Codable, Equatable, Sendable {
     if silence != now { silence = now }
   }
   public func body(_ chat: ChatID?) -> Body? { chat.flatMap { c in souls.lazy.flatMap(\.bodies).first { $0.chat == c } } }
-  public func soul(of chat: ChatID?) -> Soul? { chat.flatMap { c in souls.first { $0.bodies.contains { $0.chat == c } } } }
+  public func soul(of chat: ChatID?) -> Soul? {
+    guard let chat else { return nil }
+    let all = souls
+    // (asked for everybody on a page, and that many times with every bit of news. The same list compares by its storage alone)
+    if whose.of != all { whose = (all, Dictionary(all.enumerated().flatMap { i, s in s.bodies.map { ($0.chat, i) } }, uniquingKeysWith: { a, _ in a })) }
+    return whose.at[chat].map { all[$0] }
+  }
+  @ObservationIgnored private var whose: (of: [Soul], at: [ChatID: Int]) = ([], [:])
   /// Which chat hears what the person does on a canvas: the one that put the row, or else the place of that oracle that said something last. nil: nobody is there
   public func hears(_ r: SlateRow, said: (Body) -> Double) -> Body? {
     // (a computer that is silent takes no words)

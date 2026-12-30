@@ -4,6 +4,7 @@
 #   for p in OracleOne OracleDesk; do swift build -c release --scratch-path .build-release --product $p; done; scripts/battery.sh [DEVICE]
 # With a simulator's name also the iPad's Oracle Desk (scripts/ios.sh build desk): what it takes, and what the system draws for it. PORT and the one above it are used,
 # and CHAT=1 opens a chat at work in the place of one at rest (then One may take more).
+# (The iPad opens on its first page: it remembers the last one, and on the page of apps no ring turns.)
 # It counts processor time, instructions, wake-ups and energy, never the clock: the Mac may be busy with other things. Then macOS puts an app on a slow core, and the
 # same work takes twice or three times the processor time: so % and mW are only held against an app that also carries out more instructions than it may (.steps).
 # Ends with the number of budgets that were passed.
@@ -78,7 +79,7 @@ sed -i '' '/^door\.wakes/d' "$out/took"; printf 'door.wakes %s\ndoor.asks %s\ndo
 kill $p
 
 if [ $# -gt 0 ]; then
-  ENERGY="$energy" scripts/ios.sh idle desk "$1" --lang en --server "http://127.0.0.1:$port/?pair=stage" | tee "$out/pad.log"
+  ENERGY="$energy" scripts/ios.sh idle desk "$1" --lang en --server "http://127.0.0.1:$port/?pair=stage" --do "settled;level=teams;wait=900" | tee "$out/pad.log"
   awk '/^energy / { print ($2 == "app" ? "pad.app" : "pad.draws"), $5 }' "$out/pad.log" >> "$out/took"
   grep -q '^pad.draws' "$out/took" || echo "pad.draws 999999" >> "$out/took"
 fi

@@ -34,6 +34,7 @@ struct Overview<Top: View>: View {
               VStack(alignment: .leading, spacing: 0) {
                 Summary(desk: desk, machines: all, width: width).padding(.top, pins.isEmpty ? 0 : 12)
                 if desk.list != nil, desk.list != .canvas { Working(desk: desk, width: min(1100, width)) }
+                if desk.page.isList { SmartLine(desk: desk) }
               }.frame(maxWidth: 1100).frame(maxWidth: .infinity)
               // (what the person has put there, on the first page alone. All of them live in Apps)
               if desk.isFirst { PluginTiles(desk: desk, width: width) }
@@ -408,6 +409,7 @@ private struct Tile: View {
           }
           Spacer(minLength: 0)
           if let at { Txt(at, .small, T.text2).lineLimit(1).fixedSize() }
+          else if [.done, .free].contains(mood), case let h = desk.heard(s), h > 0 { Txt(Resting.since(h), .small, T.text3).monospacedDigit().lineLimit(1).fixedSize() }
         }.padding(.horizontal, 12).frame(maxWidth: .infinity, minHeight: Hand.tile, alignment: .leading).background(fresh ? T.picked : T.tile, in: .rect(cornerRadius: 13, style: .continuous))
           .overlay(RoundedRectangle(cornerRadius: 13, style: .continuous).fill(T.ink(over ? 0.05 : 0)).strokeBorder(T.ink(looked ? 0.3 : 0), lineWidth: 1.5)).contentShape(.rect(cornerRadius: 13, style: .continuous))
       }.holdable().hand().holds(desk, s).help("\(s.place) · \(s.pane)\n\(s.title)\n\(s.cwd)").accessibilityLabel([name, mood.words, about, at ?? ""].filter { !$0.isEmpty }.joined(separator: ", "))

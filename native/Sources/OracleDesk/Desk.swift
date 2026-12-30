@@ -120,6 +120,8 @@ enum Level: String, CaseIterable {
   var places: PackPlaces { didSet { if remembers, places != oldValue { UserDefaults.standard.set(try? JSONEncoder().encode(places), forKey: "packs") } } }
   /// computers and teams that somebody opened or closed by hand, other than the level has them
   private(set) var turned: Set<String> { didSet { if remembers { UserDefaults.standard.set(turned.sorted(), forKey: "turned") } } }
+  /// when the line about who may sleep was put away (Smart.swift), seconds
+  var hushed: Double = 0 { didSet { if remembers { UserDefaults.standard.set(hushed, forKey: "smartSleepHushed") } } }
   /// a new session on its way; nil: everything there is
   private(set) var opener: Opener?
   /// one that was just opened, or that somebody wants to be seen: marked for a moment
@@ -186,6 +188,7 @@ enum Level: String, CaseIterable {
     pinsAside = remembers && UserDefaults.standard.bool(forKey: "pinsAside")
     waiting = remembers ? Self.savedFaces() : []
     (workTurned, wasPutAway) = remembers ? (UserDefaults.standard.dictionary(forKey: "workOn") as? [String: Bool] ?? [:], UserDefaults.standard.object(forKey: "work") as? Bool == false) : ([:], false)
+    hushed = remembers ? UserDefaults.standard.double(forKey: "smartSleepHushed") : 0
     turned = remembers ? Set(UserDefaults.standard.stringArray(forKey: "turned") ?? []) : []
     DemoTasks.seed(files)
     DemoSlates.seed(files)
@@ -197,10 +200,26 @@ enum Level: String, CaseIterable {
   /// the account one sits at: only other names are told
   var me: String { reach.board.accounts.first { $0.account.isHere }?.user ?? "" }
   /// what an oracle is called, by the id of its session
-  var names: [String: String] { Dictionary(reach.board.souls.flatMap { s in s.bodies.map { ($0.id, s.name) } }, uniquingKeysWith: { a, _ in a }) }
+  var names: [String: String] {
+    let all = reach.board.souls
+    if called.of != all { called = (all, Dictionary(all.flatMap { s in s.bodies.map { ($0.id, s.name) } }, uniquingKeysWith: { a, _ in a })) }
+    return called.names
+  }
+  @ObservationIgnored private var called: (of: [Soul], names: [String: String]) = ([], [:])
 
   /// the one with most sessions on top; those that do not answer last
+  /// Put together once for everything that asks: the pins, those at work, whom one talks to a lot and who stopped last all go through it, with every bit of news
   var machines: [Machine] {
+    let b = reach.board, now = Heard(souls: b.souls, accounts: b.accounts, mute: b.accounts.map { $0.quiet != nil }, rousing: Resting.shared.rousing)
+    if let g = grouped, g.of == now { return g.all }
+    let all = groups()
+    grouped = (now, all)
+    return all
+  }
+  /// all that the list of computers is made of. (mute: silence comes with the clock, and changes nothing else)
+  private struct Heard: Equatable { let souls: [Soul], accounts: [AccountState], mute: [Bool], rousing: Set<String> }
+  @ObservationIgnored private var grouped: (of: Heard, all: [Machine])?
+  private func groups() -> [Machine] {
     let b = reach.board, every = b.souls.flatMap(\.bodies), asleep = every.filter(\.isAsleep).map { s in var s = s; if Resting.shared.rousing.contains(s.id) { s.status = "waking" }; return s }, awake = every.filter { !$0.pane.isEmpty && !$0.isWaking }, here = b.accounts.first { $0.account.isHere }?.host ?? "", names = names
     // another account of this very computer, that has not said yet what it is called
     func host(_ a: AccountState) -> String { ["localhost", "127"].contains(a.host) ? here : a.host }

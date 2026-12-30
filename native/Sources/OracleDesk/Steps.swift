@@ -166,6 +166,10 @@ extension Desk {
       print("ROUSE \(name) " + (Resting.shared.trouble[s.id].map { "trouble: \($0)" } ?? (Resting.shared.stands[s.id] != nil ? "stands" : "awake")) + " in \(String(format: "%.1f", Date.now.timeIntervalSince(began))) s")
     case "trustit": if let id = Resting.shared.stands.keys.first { await Resting.shared.trust(id, v != "no", reach) }
     case "naps": print("NAPS " + machines.flatMap(\.asleep).map { "\(names[$0.id] ?? "?")@\(at($0))/\($0.hsession)\($0.isWaking ? " waking" : "")" }.joined(separator: ", ") + " | awake \(machines.flatMap(\.sessions).count)" + (told.map { " TOLD \($0.who) \($0.what)" } ?? ""))
+    case "smart":
+      askSmart()
+      for _ in 0..<100 where many?.isRead == false { try? await Task.sleep(for: .milliseconds(50)) }
+      if let many { let a = Advisor(self); print("SMART " + Advice.allCases.map { k in "\(k): " + many.all.filter { a.advice($0, many.stirs[$0.id] ?? []) == k }.map { (many.picked.contains($0.id) ? "+" : "-") + (names[$0.id] ?? "?") }.joined(separator: " ") }.joined(separator: " | ")) }
     case "many":
       guard let m else { print("STAGE no computer \(v)"); return true }
       ask(many: c?.sessions ?? m.sessions, c?.session ?? m.id)
