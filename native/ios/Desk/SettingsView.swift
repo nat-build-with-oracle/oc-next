@@ -26,6 +26,9 @@ struct SettingsView: View {
         Section {
           ReaderPicker(desk: desk, words: L("ใครอ่านโน้ตที่จดไว้", "Who reads what you write down"))
         } header: { Text(L("โน้ต", "Notes")) } footer: { Text(L("คนอ่านแยกว่าอันไหนเป็น issue อันไหนเป็นสิ่งที่ต้องทำ ใน repo ที่คนอื่นเห็นได้จะถามคุณก่อน", "It makes each an issue or a task. Where others can see it, it asks you first.")) }
+        if Signs.shared.canChange {
+          Section { SignPicker().padding(.vertical, 6) } header: { Text(L("ไอคอนแอป", "App icon")) } footer: { Text(L("บนหน้าจอโฮมแบบมืดหรือย้อมสี iOS จะปรับสีให้เอง", "On a dark or tinted home screen iOS changes its colours by itself.")) }
+        }
         Section {
           Picker(L("ภาษา", "Language"), selection: $p.lang) { Text("ไทย").tag(Lang.th); Text("English").tag(Lang.en) }
           Picker(L("หน้าจอ", "Appearance"), selection: $p.look) { Text(L("ตามเครื่อง", "Automatic")).tag(Look.auto); Text(L("สว่าง", "Light")).tag(Look.light); Text(L("มืด", "Dark")).tag(Look.dark) }
@@ -40,5 +43,5 @@ struct SettingsView: View {
     return switch boot.store.connection { case .online: L("ต่ออยู่", "connected"); case .connecting: L("กำลังต่อ", "connecting"); case .offline: L("ต่อไม่ติด กำลังลองใหม่", "not connected, trying again") }
   }
   private func ink(_ a: AccountState) -> Color { switch a.answer { case .ok: T.done; case .asking: T.free; case .failed: T.danger } }
-  private func words(_ a: AccountState) -> String { switch a.answer { case .ok: a.bodies == 1 ? "1 session" : L("\(a.bodies) session", "\(a.bodies) sessions"); case .asking: L("กำลังถาม", "asking"); case .failed(let why): why } }
+  private func words(_ a: AccountState) -> String { switch a.answer { case .ok: a.bodies == 1 ? "1 session" : L("\(a.bodies) session", "\(a.bodies) sessions"); case .asking: L("กำลังถาม", "asking"); case .failed(let why): Say.silence(why) } }
 }

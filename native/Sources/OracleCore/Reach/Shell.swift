@@ -30,7 +30,7 @@ public final class RealShell: Shell {
   private let gates = OSAllocatedUnfairLock(initialState: [Account: Gate]())
   public func run(_ script: String, in account: Account, wait: Double, feed: Data?) async throws -> Data {
     guard account.isSafe else { throw PurrError(status: 400, message: "bad address") }
-    if account.isHere || script == Scripts.look { return try await go(script, in: account, wait: wait, feed: feed) }
+    if account.isHere || Scripts.isLook(script) { return try await go(script, in: account, wait: wait, feed: feed) }
     let gate = gates.withLock { all in all[account] ?? { let g = Gate(); all[account] = g; return g }() }
     await gate.enter()
     do {
@@ -57,7 +57,7 @@ public final class RealShell: Shell {
     return try await withCheckedThrowingContinuation { c in
       DispatchQueue.global(qos: .userInitiated).async {
         do { try p.run() } catch { return c.resume(throwing: PurrError.noConnection) }
-        let late = DispatchWorkItem { if p.isRunning { p.terminate() } }
+        let late = DispatchWorkItem { [weak p] in if p?.isRunning == true { p?.terminate() } }
         DispatchQueue.global().asyncAfter(deadline: .now() + wait, execute: late)
         signal(SIGPIPE, SIG_IGN)
         // (bash takes a script from a pipe letter by letter, never more than the command it runs: what follows is there for that)

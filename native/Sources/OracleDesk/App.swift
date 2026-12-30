@@ -1,9 +1,11 @@
 import OracleCore
 import OracleKit
+import OracleRun
 import SwiftUI
 
 /// with `tell` (the command `desk`) it is the other end of itself, and shows no window
-@main enum Start { @MainActor static func main() { let a = CommandLine.arguments; if a.count > 1, ["tell", "mcp"].contains(a[1]) { exit(Tell.run(Array(a.dropFirst(a[1] == "tell" ? 2 : 1)))) }; OracleDeskApp.main() } }
+/// (and with `plugin-runner` it is the process in which a plugin calculates, before anything else of it begins)
+@main enum Start { @MainActor static func main() { PluginRunner.takeOver(); let a = CommandLine.arguments; if a.count > 1, ["tell", "mcp", "plugin"].contains(a[1]) { exit(Tell.run(Array(a.dropFirst(a[1] == "tell" ? 2 : 1)))) }; OracleDeskApp.main() } }
 
 /// How many computers, how many sessions on each, what they do, and a new one on whichever computer. Nothing is said to an oracle here: that is
 /// what the other apps are for
@@ -13,13 +15,24 @@ struct OracleDeskApp: App {
   init() {
     Self.thinScrollers()
     let boot = Boot.begin("desk", places: true, chats: false)
-    let reach = boot.reach!, desk = Desk(reach, remembers: !boot.isStage || CommandLine.arguments.contains("--remembers"))   // (a check wants to see what is remembered)
+    let reach = boot.reach!, desk = Desk(boot.far ?? reach, remembers: !boot.isStage || CommandLine.arguments.contains("--remembers"))   // (a check wants to see what is remembered)
     (self.reach, self.desk) = (reach, desk)
     // (a run for a picture or a check has one only when it is told where)
     let asked = ProcessInfo.processInfo.environment["OC_NEXT_DESK_SOCK"] != nil
-    control = !asked && (boot.isStage || boot.store.isDemo) ? nil : Control(Control.path) { await desk.answer($0) }
-    boot.ownStep = { await desk.step($0, $1) }
+    control = !asked && (boot.isStage || boot.store.isDemo) ? nil : Control.desk(Control.path) { await desk.answer($0) }
+    boot.ownStep = { n, v in if n == "thumb" { ThumbSpots.show(v); return true }; if n == "speed" { Self.time(desk, v); return true }; return await desk.step(n, v) }
     boot.ownChat = { desk.shows($0) }
+  }
+  /// speed=apps: goes there, or speed=menu/Solis: brings out that menu, and prints how long it took until all of it was laid out and drawn: by the clock, and of this processor's time (a busy Mac changes only the first)
+  private static func time(_ desk: Desk, _ v: String) {
+    let who = v.hasPrefix("menu/") ? desk.machines.flatMap(\.sessions).first { desk.names[$0.id]?.lowercased() == v.dropFirst(5).lowercased() } : nil
+    guard let p = Page(v), let w = NSApp.windows.filter({ $0.isVisible && $0.styleMask.contains(.titled) }).max(by: { $0.frame.width < $1.frame.width })?.contentView else { return }
+    func used() -> Double { var t = timespec(); clock_gettime(CLOCK_THREAD_CPUTIME_ID, &t); return Double(t.tv_sec) * 1000 + Double(t.tv_nsec) / 1e6 }
+    let from = ContinuousClock.now, was = used()
+    if let who { desk.openMenu(who, from: .row, box: CGRect(x: 280, y: 370, width: 200, height: 52), at: CGPoint(x: 380, y: 396)) } else { desk.show(p) }
+    w.layoutSubtreeIfNeeded(); w.displayIfNeeded()
+    let d = (ContinuousClock.now - from).components
+    print("SPEED \(v) \(d.attoseconds / 1_000_000_000_000_000 + d.seconds * 1000) ms, worked \(Int(used() - was)) ms")
   }
   /// scrollers that lie over the content, also with a mouse; said once for this run of the app, nothing is saved
   private static func thinScrollers() {
@@ -28,14 +41,14 @@ struct OracleDeskApp: App {
     UserDefaults.standard.setVolatileDomain(d, forName: UserDefaults.argumentDomain)
   }
   var body: some Scene {
-    Window("Oracle Desk", id: "main") {
-      Root(desk: desk, reach: reach).frame(minWidth: 420, minHeight: 480).trafficLights(x: 20, y: 26)
+    Window(Lab.isOn ? "Oracle Desk Lab" : "Oracle Desk", id: "main") {
+      Root(desk: desk, reach: reach).takesPacks(desk).frame(minWidth: 420, minHeight: 480).trafficLights(x: 20, y: 26)
     }
     .windowStyle(.hiddenTitleBar).defaultSize(width: 760, height: 820)
     .commands {
-      CommandGroup(replacing: .newItem) { Button(L("เปิด session…", "New session…")) { if desk.opener == nil { desk.start() } }.keyboardShortcut("n") }
+      CommandGroup(replacing: .newItem) { Button(L("เปิด session…", "New session…")) { if desk.opener == nil { desk.start() } }.keyboardShortcut("n"); Button(L("หา oracle…", "Find an Oracle…")) { if desk.seek == nil { desk.seeks() } else { desk.seek = nil } }.keyboardShortcut("k") }
       CommandGroup(replacing: .toolbar) {
-        ForEach(Array(Level.allCases.enumerated()), id: \.element) { i, l in Button(l.words) { desk.show(l) }.keyboardShortcut(KeyEquivalent(Character("\(i + 1)"))) }
+        PageKeys(desk: desk)
       }
     }
     Settings { SettingsView(desk: desk) }
@@ -51,16 +64,25 @@ struct Root: View {
       if let o = desk.opener { NewSession(desk: desk, o: o).transition(.opacity) }
       Sides(desk: desk).opacity(desk.opener == nil ? 1 : 0).allowsHitTesting(desk.opener == nil)
       Corner(desk: desk).opacity(desk.opener == nil ? 1 : 0).allowsHitTesting(desk.opener == nil)
-      Turner(desk: desk)
       Idea(desk: desk)
+      Turner(desk: desk)
+      SlateOver(desk: desk)
+      if let s = desk.seek { Finder(desk: desk, seek: s).transition(.opacity) }
+      if let m = desk.many { ManySheet(desk: desk, m: m).transition(.opacity) }
       if let h = desk.held { Moons(desk: desk, held: h).transition(.opacity) }
+      MenuLayer(desk: desk)
+      Zones(desk: desk)
+      // (Oracle One shows its card over this window)
+      if desk.shelf.card != nil { Veil() }
       ToldBar(desk: desk)
     }
-    .coordinateSpace(.named(Desk.space)).moves(.easeOut(duration: 0.14), desk.held == nil)
+    .coordinateSpace(.named(Desk.space)).moves(.easeOut(duration: 0.14), desk.held == nil).moves(.easeOut(duration: 0.12), desk.seek == nil).moves(.easeOut(duration: 0.12), desk.many == nil).moves(.easeOut(duration: 0.24), desk.shelf.card == nil)
     .moves(.easeOut(duration: 0.16), desk.opener == nil)
     .background(T.page).background { Seen { reach.every = $0 ? 4 : 60; desk.isSeen = $0 } }
     .ignoresSafeArea()
+    .task { if !Boot.shared.isStage { Signs.shared.show() } }
     .task { await desk.watch() }
+    .task { await desk.followShelf() }
     // (what Oracle One of this Mac noted meanwhile: when somebody said something last)
     .task { while !Task.isCancelled { if desk.isSeen { await Boot.shared.store.rereadLasts() }; try? await Task.sleep(for: .seconds(8)) } }
   }

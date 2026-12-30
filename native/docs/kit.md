@@ -96,6 +96,10 @@ is nearest to what you want.
 - `PaneDivider(width:range:normal:fromRight:line:)` with `@AppStorage` widths. `.takesFiles(over:) { nav.store.attach($0, to: id) }`.
 - `L("ไทย", "English")` for every word on screen, `Say.*` for states, steps, asks, failures, times, placeholders, starters. Use `Say`
   so the three apps speak alike.
+- `PartsTile(id:, name:, icon:, size:, state:, look:, …)`, `PartsRound(…)`, `PartsPage(parts, width:, look:, …)`: what an app shows (`Parts`, read once out of its answer) as a tile, round, and on a
+  page of its own, in the colours of the app it stands in (`PartsLook`, for example `T.parts` of Oracle Desk). A press comes back as a `PartsDeed`. `PackIcon(symbol, colour, size:, state:, corner:)`
+  is its icon. How it looks: [design-lab.md](../../docs/design-lab.md), how it works: [plan-plugins.md](../../docs/plan-plugins.md). In a made-up run `--plugins DIR` has the ones of that folder there,
+  as if oracles had made them, and `--ours DIR` as what comes with the app.
 - `RGB(hex)`: `.readable(on:) .holdingWhite() .mixed() .text`, `Color(light: "#…", dark: "#…")`.
 - `.hand()` on everything one can click, `.dragsWindow()` on the empty part of a header, `.thinScrollers()` inside a list's ScrollView,
   `.moves(animation, value)` = animation that respects Reduce Motion.
@@ -156,6 +160,6 @@ One answer from the real engine: start the test purrbot with `REAL=1 PORT=4995 b
 | `OC_NEXT_ENGINE` | the engine an oracle's own chat asks for, `pool` when not set |
 
 `scripts/reach.sh` does the same for Oracle One, on made-up computers ([design-one.md](design-one.md)), and `scripts/desk.sh` for Oracle Desk
-([design-desk.md](design-desk.md)). A look may have steps of its own for `--do`: `Boot.shared.ownStep`.
+([design-desk.md](design-desk.md)). `scripts/plugins.sh` proves plugins, on the optimised build, and with a simulator's name their tiles on an iPad, and `scripts/apps.sh` the bar, Apps and the page of one. A look may have steps of its own for `--do`: `Boot.shared.ownStep`.
 
 `scripts/app.sh maus|grok|open|one|desk|all` builds `dist/Oracle <Look>.app`, signed.

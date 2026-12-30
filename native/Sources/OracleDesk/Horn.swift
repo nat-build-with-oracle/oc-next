@@ -141,13 +141,18 @@ struct HornCard: View {
           if let c = h.crew.flatMap({ id in m?.crews.first { $0.id == id } }) { Txt(L("ทีม \(c.session)", "team \(c.session)"), .small, T.text2) }
         }
         Spacer(minLength: 0)
-        if isBar { let left = desk.side == .left; round(left ? "sidebar.right" : "sidebar.left", left ? L("ย้ายไปด้านขวา", "Move it to the right") : L("ย้ายไปด้านซ้าย", "Move it to the left")) { desk.side = left ? .right : .left } }
+        if isBar { let left = desk.hornEdge == .left; round(left ? "sidebar.right" : "sidebar.left", left ? L("ย้ายไปด้านขวา", "Move it to the right") : L("ย้ายไปด้านซ้าย", "Move it to the left")) { desk.shift(nil) } }
         round("xmark", L("ปิด", "Close")) { desk.horn = nil }
       }.padding(.leading, 18).padding(.trailing, 14).padding(.top, 16).padding(.bottom, 12)
       HStack(spacing: 7) {
         some(L("ทุกคน", "All"), all.filter { Mood($0) != .needs }, isAll: true); some(L("ทำงานอยู่", "At work"), all.filter { Mood($0) == .works }); some(L("ว่าง", "At rest"), all.filter { [.done, .free].contains(Mood($0)) })
         Spacer(minLength: 0)
       }.padding(.horizontal, 16).padding(.bottom, 10)
+      let free = desk.free(all).count
+      if h.soul == nil, free > 0 {
+        Button { desk.ask(many: all, desk.called(h)) } label: { HStack(spacing: 9) { Image(systemName: Resting.moon).font(.system(size: 13, weight: .semibold)); Txt(Desk.words(free), .small.weight(.semibold), T.text).lineLimit(1); Spacer(minLength: 0) }.foregroundStyle(T.text).padding(.horizontal, 14).frame(height: Hand.level + 10).background(T.ink(0.06), in: .capsule).contentShape(Capsule()) }
+          .buttonStyle(.plain).hand().padding(.horizontal, 16).padding(.bottom, 10)
+      }
       Rectangle().fill(T.line).frame(height: 1)
       ScrollView { VStack(spacing: 0) { ForEach(all) { row($0) } }.padding(.vertical, 6).thinScrollers() }.frame(maxHeight: .infinity)
       Rectangle().fill(T.line).frame(height: 1)
@@ -164,8 +169,8 @@ struct HornCard: View {
       }.padding(.horizontal, 12).padding(.vertical, 11)
     }
     .background(T.float).clipShape(.rect(cornerRadius: 34, style: .continuous)).overlay(RoundedRectangle(cornerRadius: 34, style: .continuous).strokeBorder(T.ink(0.16), lineWidth: 1)).shadow(color: .black.opacity(isBar ? 0.18 : 0.45), radius: isBar ? 14 : 36, y: isBar ? 4 : 16)
-    .drawnAway(desk.side) { desk.horn = nil }
-    .background { Button("") { desk.horn = nil }.keyboardShortcut(.cancelAction).opacity(0).accessibilityHidden(true) }
+    .drawnAway(desk.hornEdge) { desk.horn = nil }
+    .background { if desk.seek == nil, desk.active == nil { Button("") { desk.horn = nil }.keyboardShortcut(.cancelAction).opacity(0).accessibilityHidden(true) } }
     .accessibilityElement(children: .contain).accessibilityLabel(L("โทรโข่งถึง \(desk.called(h))", "Megaphone to \(desk.called(h))"))
   }
   private func accounts(_ to: [Session]) -> [Account] { var seen: Set<Account> = []; return to.map(\.account).filter { seen.insert($0).inserted } }

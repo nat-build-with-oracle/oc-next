@@ -42,7 +42,7 @@ struct ChatView: View {
     .onChange(of: nav.chat) { end.saw(true) }
     // a chat opened before its last line was known is read once the line is there
     .onChange(of: nav.current?.last?.id) { if let id = nav.chat, nav.store.open == id, nav.store.isFront { nav.store.markRead(id) } }
-    .takesFiles(over: $dropping) { if let id = nav.chat, Here.board.body(id)?.pane.isEmpty == false { nav.store.attach($0, to: id); nav.focus.take() } }
+    .takesFiles(over: $dropping) { if let id = nav.chat, Here.board.body(id)?.takesFiles == true { nav.store.attach($0, to: id); nav.focus.take() } }
     // somebody one looked at stands in the list of lately, too
     .onChange(of: nav.chat, initial: true) { if let b = Here.board.body(nav.chat), let s = Here.board.soul(of: nav.chat), Talked.time(b, nav.current, in: s) == 0 { Talked.touch(b) } }
   }

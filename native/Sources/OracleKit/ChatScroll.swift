@@ -151,8 +151,10 @@ public struct ChatScroll<Content: View>: View {
   let hasOlder: Bool, loadOlder: () -> Void
   /// where a chat stands that is shorter than its room
   let short: UnitPoint
+  /// older messages cost nothing here: they come by themselves until the room is full, because what has no way up cannot be scrolled to
+  let fills: Bool
   let content: Content
-  public init(_ scroller: ChatScroller, hasOlder: Bool, short: UnitPoint = .bottom, loadOlder: @escaping () -> Void, @ViewBuilder content: () -> Content) { self.scroller = scroller; self.hasOlder = hasOlder; self.short = short; self.loadOlder = loadOlder; self.content = content() }
+  public init(_ scroller: ChatScroller, hasOlder: Bool, short: UnitPoint = .bottom, fills: Bool = true, loadOlder: @escaping () -> Void, @ViewBuilder content: () -> Content) { self.scroller = scroller; self.hasOlder = hasOlder; self.short = short; self.fills = fills; self.loadOlder = loadOlder; self.content = content() }
   /// view: how much of the messages can be seen, without the bars over them (a text field that grows, a keyboard)
   private struct Seen: Equatable { var offset: CGFloat, height: CGFloat, view: CGFloat, foot: CGFloat, width: CGFloat }
   public var body: some View {
@@ -168,7 +170,7 @@ public struct ChatScroll<Content: View>: View {
       .onScrollGeometryChange(for: Seen.self) { g in
         let tall = Self.tall(g)
         return Seen(offset: g.contentOffset.y + Self.top(g.contentInsets), height: g.contentSize.height, view: tall - Self.bars(g.contentInsets), foot: g.contentSize.height + g.contentInsets.bottom - (g.contentOffset.y + tall), width: g.containerSize.width)
-      } action: { old, new in if new.width != old.width, scroller.turned(new.foot, new.height, new.view) { return }; scroller.saw(offset: new.offset, foot: new.foot, moved: new.height == old.height && new.view == old.view, up: new.offset < old.offset, height: new.height, view: new.view, hasOlder: hasOlder, loadOlder: loadOlder) }
+      } action: { old, new in if new.width != old.width, scroller.turned(new.foot, new.height, new.view) { return }; if fills, hasOlder, new.height > 0, new.view > 0, new.height <= new.view { loadOlder() }; scroller.saw(offset: new.offset, foot: new.foot, moved: new.height == old.height && new.view == old.view, up: new.offset < old.offset, height: new.height, view: new.view, hasOlder: hasOlder, loadOlder: loadOlder) }
       #if os(iOS)
       .onScrollPhaseChange { _, now in scroller.isHeld = now == .tracking || now == .interacting || now == .decelerating }
       .scrollDismissesKeyboard(.interactively)

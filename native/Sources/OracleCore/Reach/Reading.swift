@@ -37,9 +37,9 @@ enum Reading {
     let n = String(String.UnicodeScalarView(s.unicodeScalars.filter { ![.control, .format, .privateUse, .surrogate, .lineSeparator, .paragraphSeparator].contains($0.properties.generalCategory) })).trimmingCharacters(in: .whitespacesAndNewlines)
     return n.contains(where: { $0.isLetter || $0.isNumber }) ? String(n.prefix(40)) : nil
   }
-  static func look(_ d: Data, _ account: Account) -> (user: String, host: String, bodies: [Body], sessions: [String], pictures: [Own])? {
+  static func look(_ d: Data, _ account: Account) -> (user: String, host: String, bodies: [Body], sessions: [String], pictures: [Own], folders: [String: String])? {
     var user = "", host = "", at = "", isFiles = false, sessions: [String] = [], pictures: [Own] = []
-    var out: [Body] = [], files: [String: (Double, Double)] = [:]
+    var out: [Body] = [], files: [String: (Double, Double)] = [:], folders: [String: String] = [:]
     for line in String(decoding: d, as: UTF8.self).split(separator: "\n") {
       if line.hasPrefix("@@WHO ") { let w = line.split(separator: " "); if w.count > 2 { (user, host) = (String(w[1]), account.called ?? String(w[2]).lowercased()) }; continue }
       if line.hasPrefix("@@IN ") { at = String(line.dropFirst(5)); if Scripts.isWord(at) { sessions.append(at) }; continue }
@@ -56,7 +56,7 @@ enum Reading {
       }
       if isFiles {
         let w = line.split(separator: " ")
-        if w.count == 3, let size = Double(w[1]), let time = Double(w[2]) { files[String(w[0])] = (size, time * 1000) }
+        if w.count > 2, let size = Double(w[1]), let time = Double(w[2]) { files[String(w[0])] = (size, time * 1000); if w.count > 3 { folders[String(w[0])] = String(w[3]) } }
       } else if let rows = try? JSONDecoder().decode(Agents.self, from: Data(line.utf8)).result?.agents, Scripts.isWord(at) {
         for a in rows {
           // an agent without a Claude Code conversation (a shell, another tool) has nothing to read here
@@ -67,7 +67,7 @@ enum Reading {
     }
     guard !user.isEmpty else { return nil }
     for i in out.indices { if let f = files[out[i].session] { (out[i].size, out[i].changed) = f } }
-    return (user, host, out, sessions, pictures)
+    return (user, host, out, sessions, pictures, folders)
   }
   static func kind(_ d: Data) -> AccountState.Kind? {
     let s = String(decoding: d, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
@@ -97,8 +97,9 @@ enum Reading {
 
   /// The end of a transcript. cut: there is more before it. old: the person's last words, from further up, when this part has none.
   /// nil: the same as at `had`
-  static func transcript(_ d: Data, had: String?) throws -> (messages: [WireMessage], etag: String?, cut: Bool, old: WireMessage?)? {
-    var tag: String?, cut = false, isOld = false
+  /// more: only what came after `had`
+  static func transcript(_ d: Data, had: String?) throws -> (messages: [WireMessage], etag: String?, cut: Bool, old: WireMessage?, more: Bool)? {
+    var tag: String?, cut = false, isOld = false, more = false
     var out: [WireMessage] = [], old: WireMessage?
     for line in d.split(separator: 10) {
       if line.starts(with: Data("@@".utf8)) {
@@ -106,14 +107,15 @@ enum Reading {
         if s == "@@NONE" { throw PurrError(status: 404, message: "no transcript") }
         if s.hasPrefix("@@AT ") { tag = String(s.dropFirst(5)); if tag == had { return nil } }
         if s == "@@OLD" { isOld = true }
+        if s == "@@MORE" { more = true }
         if s == "@@CUT" { (cut, isOld) = (true, false) }
         continue
       }
       guard let m = message(Data(line)) else { continue }
-      if isOld { old = m } else { out.append(m) }
+      if isOld { old = m.lean } else { out.append(m.lean) }
     }
     guard tag != nil else { throw PurrError.noConnection }
-    return (out, tag, cut, old)
+    return (out, tag, cut, old, more)
   }
   /// the person's own words, and not another agent's or Claude Code's
   static func isPerson(_ m: WireMessage) -> Bool {
@@ -125,10 +127,23 @@ enum Reading {
   static func looks(_ d: Data) -> [Look] { d.split(separator: 10).compactMap { try? JSONDecoder().decode(Look.self, from: Data($0)) } }
   nonisolated(unsafe) private static let time: ISO8601DateFormatter = { let f = ISO8601DateFormatter(); f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]; return f }()
 
+  /// "2026-12-29T13:31:17.350Z", as both agents write it, in ms. nil: written in another way. (The formatter takes longer than all the rest of a line)
+  static func ms(_ s: String) -> Double? {
+    var s = s
+    return s.withUTF8 { b -> Double? in
+      guard b.count == 24, b[4] == 45, b[7] == 45, b[10] == 84, b[13] == 58, b[16] == 58, b[19] == 46, b[23] == 90 else { return nil }
+      func n(_ i: Int, _ k: Int) -> Int? { var v = 0; for j in i..<(i + k) { guard (48...57).contains(b[j]) else { return nil }; v = v * 10 + Int(b[j] - 48) }; return v }
+      guard let y = n(0, 4), let m = n(5, 2), let d = n(8, 2), let h = n(11, 2), let min = n(14, 2), let sec = n(17, 2), let f = n(20, 3), (1...12).contains(m), (1...31).contains(d), h < 24, min < 60, sec < 61 else { return nil }
+      // days since 1970: a year begins in March here, so that the odd day is its last one
+      let a = m > 2 ? y : y - 1, era = a / 400, of = a - era * 400, day = (153 * (m + (m > 2 ? -3 : 9)) + 2) / 5 + d - 1
+      let days = era * 146_097 + of * 365 + of / 4 - of / 100 + day - 719_468
+      return Double(((days * 24 + h) * 60 + min) * 60 + sec) * 1000 + Double(f)
+    }
+  }
   /// one line of Claude Code's JSONL
   static func message(_ line: Data) -> WireMessage? {
     guard let o = try? JSONSerialization.jsonObject(with: line) as? [String: Any], o["isSidechain"] as? Bool != true, o["isMeta"] as? Bool != true else { return nil }
-    let at = (o["timestamp"] as? String).flatMap { time.date(from: $0) }.map { $0.timeIntervalSince1970 * 1000 }, id = o["uuid"] as? String
+    let at = (o["timestamp"] as? String).flatMap { s in ms(s) ?? time.date(from: s).map { $0.timeIntervalSince1970 * 1000 } }, id = o["uuid"] as? String
     if let kind = o["type"] as? String, kind == "response_item" || kind == "event_msg", let p = o["payload"] as? [String: Any] { return codex(p, at) }
     // words typed while it worked: they never become a message of their own
     if let a = o["attachment"] as? [String: Any] {
@@ -322,4 +337,37 @@ enum Reading {
     guard let i = all.lastIndex(where: { $0.role == "assistant" }), let q = all[i].blocks.last(where: { $0.type == "tool_use" }), q.name == "AskUserQuestion" else { return false }
     return !all[i...].contains { $0.blocks.contains { $0.type == "tool_result" && $0.toolUseId == q.id } }
   }
+}
+
+extension JSON {
+  /// no word of it longer than a step shows
+  fileprivate var lean: JSON {
+    switch self {
+    case .string(let s): .string(s.cut(4000))
+    case .array(let a): .array(a.map(\.lean))
+    case .object(let o): .object(o.mapValues(\.lean))
+    default: self
+    }
+  }
+  fileprivate var weight: Int {
+    switch self {
+    case .string(let s): s.utf8.count + 16
+    case .array(let a): a.reduce(16) { $0 + $1.weight }
+    case .object(let o): o.reduce(16) { $0 + $1.key.utf8.count + $1.value.weight }
+    default: 16
+    }
+  }
+}
+extension WireMessage {
+  /// a step shows the first 4000 letters of what it was given and of what came of it (TurnFold): the rest is neither kept nor sent to a device
+  var lean: WireMessage {
+    var m = self
+    for i in m.blocks.indices where m.blocks[i].type != "text" {
+      m.blocks[i].text = m.blocks[i].text?.cut(4000)
+      if let v = m.blocks[i].input { m.blocks[i].input = v.lean }
+    }
+    return m
+  }
+  /// how much of the memory it takes, about
+  var weight: Int { blocks.reduce(200) { $0 + 200 + ($1.text?.utf8.count ?? 0) + ($1.input?.weight ?? 0) } }
 }

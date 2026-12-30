@@ -152,6 +152,14 @@ extension Stage {
         let img = await store.shown(f).flatMap { Pictures.image($0, max: 4096) }
         print("PICTURE \(f.name) \(img.map { "\(Int($0.size.width * 2)) x \(Int($0.size.height * 2))" } ?? "cannot be shown") from=\(f.local == nil ? "the transcript" : "here")")
       }
+    // this app as a device: lies=FOLDER reads that canvas with its small pictures, deed=JSON does something there (SlateDeed)
+    case "lies":
+      guard let far = store.api as? FarReach else { print("NO DOOR"); break }
+      await far.canvas(v)
+      let all = store.files.slates.values.filter { $0.of == v }.sorted { $0.id < $1.id }
+      for r in all { for t in r.things { if let s = t.sum, SlatePictures.url(s, large: false, in: SlatePictures.folder(store.files)) == nil { _ = await far.slatePicture(s, large: false) } } }
+      print("LIES " + store.files.slateHeads.sorted { $0.key < $1.key }.map { "\($0.key)\($0.value.asks == true ? "?" : "")\($0.value.isNew == true ? "*" : "")" }.joined(separator: " ") + " | " + all.map { "\($0.id) \($0.things.count)\($0.mine?.took.map { " took \($0)" } ?? "")" }.joined(separator: ", "))
+    case "deed": if let d = try? JSONDecoder().decode(SlateDeed.self, from: Data(v.utf8)) { print("DEED \(store.files.slate(d))") } else { print("NO DEED") }
     case "file": if let c = nav.chat { store.attach([URL(fileURLWithPath: v)], to: c) }
     case "group": let m = v.split(separator: ",").map(String.init); if let t = store.chat(m.first ?? "")?.team { nav.go((try? await store.newGroup(team: t, members: m, name: "stage room")) ?? "") }
     case "job": if let c = nav.chat { try? await store.newJob(for: c, title: v, detail: "", run: true) }

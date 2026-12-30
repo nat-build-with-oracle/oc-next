@@ -18,13 +18,19 @@ let package = Package(
     .executable(name: "OracleOne", targets: ["OracleOne"]),
     .executable(name: "OracleDesk", targets: ["OracleDesk"]),
   ],
+  // the engine for plugins. This version exactly: OracleRun needs a part of it that is not promised to stay (its limit for memory)
+  dependencies: [.package(url: "https://github.com/swiftwasm/WasmKit.git", exact: "0.5.1")],
   targets: [
     .target(name: "OracleCore", swiftSettings: settings),
     .target(name: "OracleKit", dependencies: ["OracleCore"], swiftSettings: settings),
+    // runs plugins, on the Mac alone. The iPad only draws what comes out
+    .target(name: "OracleRun", dependencies: ["OracleCore", .product(name: "WasmKit", package: "WasmKit")], swiftSettings: settings),
+    // a guest.swift of a plugin, compiled and shown from a process of its own. On the Mac alone, too
+    .target(name: "OracleGuest", dependencies: ["OracleCore", "OracleKit"], swiftSettings: settings),
     .executableTarget(name: "OracleMaus", dependencies: ["OracleCore", "OracleKit"], swiftSettings: settings),
     .executableTarget(name: "OracleGrok", dependencies: ["OracleCore", "OracleKit"], swiftSettings: settings),
     .executableTarget(name: "OracleOpen", dependencies: ["OracleCore", "OracleKit"], swiftSettings: settings),
-    .executableTarget(name: "OracleOne", dependencies: ["OracleCore", "OracleKit"], swiftSettings: settings),
-    .executableTarget(name: "OracleDesk", dependencies: ["OracleCore", "OracleKit"], swiftSettings: settings),
+    .executableTarget(name: "OracleOne", dependencies: ["OracleCore", "OracleKit", "OracleRun"], swiftSettings: settings),
+    .executableTarget(name: "OracleDesk", dependencies: ["OracleCore", "OracleKit", "OracleRun", "OracleGuest"], swiftSettings: settings),
   ]
 )

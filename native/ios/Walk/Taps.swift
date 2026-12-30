@@ -5,6 +5,7 @@ import XCTest
 ///   carry=x,y,NAME                         held, and with the finger still down taken x points to the right and y down, and let go there; carry=@x,y,NAME: to that place
 ///   type=WORDS                             into the field that has the cursor
 ///   swipe=up|down|left|right[,NAME]        over the middle of the app, or over one thing
+///   pinch=SCALE,NAME                       two fingers over one thing: 2 goes apart, 0.5 together
 ///   drag=x1,y1,x2,y2                       with a finger; slow, so that a list or a sheet follows
 ///   back                                   a swipe from the left edge
 ///   key=return|up|down|tab|delete|cmd+k|cmd+shift+n …   a real keyboard; Escape cannot be sent (a UI test has no way to on iOS)
@@ -99,6 +100,11 @@ final class Taps: XCTestCase {
       case "drag":
         let q = v.split(separator: ",").compactMap { Double($0) }
         if q.count == 4 { at(q[0], q[1]).press(forDuration: 0.05, thenDragTo: at(q[2], q[3]), withVelocity: .slow, thenHoldForDuration: 0.1); say("drag \(v)") }
+      case "pinch":
+        let q = v.split(separator: ",", maxSplits: 1).map(String.init)
+        guard q.count == 2, let k = Double(q[0]), let e = find(q[1]) else { say("NOT FOUND \(v)"); continue }
+        e.pinch(withScale: k, velocity: k > 1 ? 1.5 : -1.5)
+        say("pinch \(v)")
       case "window":
         // "700x800": on an iPad with windows (iPadOS 26) this one is pulled to about this size by its lower right corner
         let q = v.split(separator: "x").compactMap { Double($0) }, was = app.windows.firstMatch.frame

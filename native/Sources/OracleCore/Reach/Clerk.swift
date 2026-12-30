@@ -115,7 +115,7 @@ import Foundation
   // ── the open issues ──
   /// where the oracles of this app live; those that did something last come first
   private var repos: [String] {
-    let all = reach.board.souls.filter { Self.isRepo($0.id) }.map { ($0.id, $0.bodies.map(\.changed).max() ?? 0) }
+    let all = reach.board.souls.filter { Self.isRepo($0.id) }.map { s in (s.id, s.bodies.map { reach.board.sizes[$0.id]?.changed ?? $0.changed }.max() ?? 0) }
     return all.sorted { ($1.1, $0.0) < ($0.1, $1.0) }.prefix(40).map(\.0)
   }
   private func askGitHub() {

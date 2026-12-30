@@ -48,7 +48,7 @@ extension Desk {
       let holder = isDone ? nil : holder(j), i = j.issue, asks = j.notes.contains { ($0.state == .asking || $0.state == .proposed) && $0.wish == nil }, by = i?.column ?? .todo
       let column: Column = isDone ? .done : asks ? .waiting : by == .todo && holder != nil ? .doing : by
       let whose = j.repo ?? holder.flatMap { reach.board.soul(of: $0.chat)?.id } ?? j.note?.by ?? "", owner = whose.lowercased()
-      if b.of[owner] == nil { let s = souls[owner] ?? soul(called: whose); b.of[owner] = BoardOwner(id: owner, name: owner.isEmpty ? L("คุณ", "You") : s.name, face: s.face(reach.board)) }
+      if b.of[owner] == nil { let s = souls[owner] ?? soul(called: whose); b.of[owner] = BoardOwner(id: owner, name: owner.isEmpty ? L("คุณ", "You") : s.name, face: face(of: whose)) }
       b.of[owner]!.counts[column, default: 0] += 1
       let who = holder.map { names[$0.id] ?? $0.soul } ?? (by == .todo ? nil : i?.taker) ?? i?.who?.joined(separator: ", ")
       b.cards.append(BoardCard(job: j, column: column, owner: owner, at: i?.closed ?? max(i?.changed ?? j.at, i == nil ? j.note?.changed ?? 0 : 0), who: who, isFree: !isDone && holder == nil && (j.isIssue || j.note?.isNew == false)))

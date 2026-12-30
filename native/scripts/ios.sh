@@ -168,7 +168,10 @@ case "$what" in
     # what the system draws for it counts, too: a ring that turns for ever costs the app nothing, and keeps the whole screen at work
     bb="$(ps -axo pid,command | grep -E '[b]ackboardd' | grep "$(xcrun simctl getenv "$id" SIMULATOR_ROOT)" | awk '{ print $1; exit }')"
     draws() { ps -o time= -p "$bb" | LC_ALL=C awk -F: '{ s = 0; for (i = 1; i <= NF; i++) s = s * 60 + $i; print s }'; }
-    sleep 8; from="$(secs || true)"; one="$(draws || true)"; sleep 8; to="$(secs || true)"; two="$(draws || true)"
+    sleep 8; from="$(secs || true)"; one="$(draws || true)"
+    # (scripts/battery.sh counts more than the time: ENERGY is its tool)
+    if [ -n "${ENERGY:-}" ]; then sleep 12; "$ENERGY" 20 "$pid" "$bb" | paste -d ' ' <(printf 'energy app\nenergy system\n') -; xcrun simctl terminate "$id" "$(bundle "$look")" > /dev/null 2>&1 || true; exit; fi
+    sleep 8; to="$(secs || true)"; two="$(draws || true)"
     xcrun simctl terminate "$id" "$(bundle "$look")" > /dev/null 2>&1 || true
     [ -n "$from" ] && [ -n "$to" ] || { words "$look" >&2; echo "it has ended" >&2; exit 1; }
     LC_ALL=C awk -v a="$from" -v b="$to" -v c="$one" -v d="$two" 'BEGIN { printf "%.1f %% of a core, and the system draws %.1f %% for it\n", (b - a) / 8 * 100, (d - c) / 8 * 100 }' ;;

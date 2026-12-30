@@ -1,0 +1,14 @@
+{ "api": 1,
+  "name": { "th": "โควตาที่เหลือ", "en": "What is left" },
+  "about": { "th": "โควตาของสัปดาห์และของ 5 ชั่วโมง", "en": "What is left of your quota" },
+  "icon": "gauge.with.dots.needle.50percent",
+  "colour": "slate",
+  "fresh": 86400,
+  "places": ["tile"],
+  "tools": [
+    { "name": "set", "about": "rate_limits of the status line, as it is",
+      "input": { "type": "object", "properties": {
+        "five_hour": { "type": "object", "properties": { "used_percentage": { "type": "number" }, "resets_at": { "type": "number", "description": "seconds since 1970" }, "resets_in": { "type": "number", "description": "or minutes from now" } } },
+        "seven_day": { "type": "object", "properties": { "used_percentage": { "type": "number" }, "resets_at": { "type": "number" }, "resets_in": { "type": "number" } } } } } },
+    { "name": "left", "about": "What is left, in percent, and when it is new", "input": { "type": "object" } } ],
+  "sample": [ { "tool": "set", "input": { "seven_day": { "used_percentage": 36, "resets_in": 5025 }, "five_hour": { "used_percentage": 78, "resets_in": 74 } } } ] }

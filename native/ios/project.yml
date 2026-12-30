@@ -3,7 +3,7 @@
 name: OracleChat
 options:
   deploymentTarget: { iOS: "26.0" }
-  developmentLanguage: th
+  developmentLanguage: en
   xcodeVersion: "27.0"
   groupSortPosition: top
 packages:
@@ -57,8 +57,30 @@ targets:
   OracleDesk:
     templates: [App]
     templateAttributes: { look: Desk, id: desk }
+    settings:
+      base:
+        # (a phone that lies has no room for this page; an iPad turns as it likes)
+        INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone: UIInterfaceOrientationPortrait
+        # what one can choose in the settings (Signs.swift), beside the app's own
+        ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES: AppIconLab AppIconTeal AppIconViolet AppIconPaper AppIconGrey
     sources:
-      - { path: ../Sources/OracleDesk, name: From the Mac, includes: [Board.swift, BoardFile.swift, BoardPage.swift, Desk.swift, Front.swift, Horn.swift, Idea.swift, Moons.swift, NewSession.swift, Opener.swift, Overview.swift, Sides.swift, Steps.swift, Tasks.swift, TasksPage.swift, Theme.swift, Watch.swift] }
+      - &deskFiles { path: ../Sources/OracleDesk, name: From the Mac, includes: [Apps.swift, Bar.swift, Board.swift, BoardFile.swift, BoardPage.swift, Desk.swift, Finder.swift, Flight.swift, Front.swift, Holding.swift, Horn.swift, Idea.swift, MenuApps.swift, NewSession.swift, Opener.swift, Moons.swift, OracleMenu.swift, OracleMenuView.swift, Overview.swift, PackPage.swift, Packs.swift, Plugins.swift, Shelf.swift, Sides.swift, Signs.swift, SlateDemo.swift, SlateItem.swift, SlatePad.swift, SlatePage.swift, Sleep.swift, Steps.swift, Tasks.swift, TasksPage.swift, Theme.swift, ThumbGrid.swift, Two.swift, TwoZones.swift, Watch.swift] }
+      - &labIcon { path: Icons/DeskLab.xcassets }
+      - &signs { path: Icons/DeskSigns.xcassets }
+  # the same beside it, to try what is new, with an id, an address, a name and a sign of its own (Lab.swift)
+  OracleDeskLab:
+    templates: [App]
+    templateAttributes: { look: Desk, id: desk }
+    sources: [*deskFiles, *labIcon, *signs]
+    settings:
+      base:
+        PRODUCT_NAME: OracleDeskLab
+        PRODUCT_BUNDLE_IDENTIFIER: com.buildwithoracle.ocnext.desk.lab
+        OC_SCHEME: oracle-desk-lab
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIconLab
+        ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES: AppIcon AppIconTeal AppIconViolet AppIconPaper AppIconGrey
+        INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone: UIInterfaceOrientationPortrait
+        INFOPLIST_KEY_CFBundleDisplayName: Desk Lab
   # taps through an app like a person would; not a unit test
   Walk:
     type: bundle.ui-testing
@@ -76,6 +98,7 @@ schemes:
   OracleOpen: { build: { targets: { OracleOpen: all } }, run: { config: Debug } }
   OracleOne: { build: { targets: { OracleOne: all } }, run: { config: Debug } }
   OracleDesk: { build: { targets: { OracleDesk: all } }, run: { config: Debug } }
+  OracleDeskLab: { build: { targets: { OracleDeskLab: all } }, run: { config: Debug } }
   Walk:
     build: { targets: { OracleMaus: all, Walk: [test] } }
     test: { targets: [Walk] }

@@ -51,6 +51,19 @@ enum T {
   }
 }
 
+extension T {
+  /// What apps draw, on their card: as they will stand in Oracle Desk, so in its colours (OracleDesk/Theme.swift)
+  @MainActor static var parts: PartsLook {
+    var l = PartsLook()
+    (l.text, l.second, l.line, l.box, l.onText) = (text, text2, ink(0.1), Color(light: "#F4F3F0", dark: "#0E0E0E"), onPrimary)
+    (l.needs, l.works, l.done, l.free, l.danger, l.accent) = ((Color(light: "#D9480F", dark: "#FF7A2F"), Color(light: "#B23A08", dark: "#FF8A47")), (Color(light: "#E0A12C", dark: "#E5B454"), Color(light: "#8F5A00", dark: "#E5B454")),
+      (Color(light: "#2C9AA6", dark: "#5CC3CE"), Color(light: "#2C9AA6", dark: "#5CC3CE")), (Color(light: "#CFCECA", dark: "#4A4A4A"), text2), (danger, danger), (accent, accentText))
+    (l.head, l.figure, l.title, l.row, l.body, l.small, l.mono) = (.cardTitle.weight(.semibold), Role(24, .semibold, line: 30, thai: 30), .section, .name, .body, .small, Role(12, line: 17, thai: 19, mono: true))
+    (l.press, l.least, l.face) = (28, 46, 28)
+    return l
+  }
+}
+
 /// type of section 4
 extension Role {
   static let title = Role(20, .semibold, line: 26, thai: 30)

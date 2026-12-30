@@ -2,7 +2,7 @@ import OracleCore
 import OracleKit
 import SwiftUI
 
-/// the one button with words: a capsule. 36 high in the chat, 28 in panels, 24 in rows.
+/// the one button with words: a capsule. 44 high at the foot of a card, 36 in the chat, 28 in panels, 24 in rows.
 struct Pill: ButtonStyle {
   enum Kind { case tint(Tint), primary, quiet, danger, floating }
   var kind = Kind.quiet
@@ -20,8 +20,8 @@ struct Pill: ButtonStyle {
       case .danger: (T.ink(0.07), T.danger)
       case .floating: (T.sheet, T.text)
       }
-      label.font(.system(size: height >= 36 ? 14 : height >= 28 ? 13 : 12, weight: .medium)).lineLimit(1).fixedSize()
-        .foregroundStyle(ink).padding(.horizontal, height >= 36 ? 16 : height >= 28 ? 12 : 9).frame(height: height)
+      label.font(.system(size: height >= 44 ? 15 : height >= 36 ? 14 : height >= 28 ? 13 : 12, weight: .medium)).lineLimit(1).fixedSize()
+        .foregroundStyle(ink).padding(.horizontal, height >= 44 ? 22 : height >= 36 ? 16 : height >= 28 ? 12 : 9).frame(height: height)
         .background(ground, in: .capsule).overlay(Capsule().fill(T.ink(over && on ? 0.06 : 0)))
         .overlay { if case .floating = kind { Capsule().strokeBorder(T.ink(0.1), lineWidth: 0.5) } }
         .scaleEffect(pressed ? 0.98 : 1).opacity(on ? 1 : 0.45).contentShape(Capsule()).hand()

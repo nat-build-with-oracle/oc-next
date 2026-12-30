@@ -7,14 +7,21 @@ Oracle One, and a button there leads back.
 ## The page
 
 - **One number**: all sessions, on so many computers. Under it how many work, have finished, are free, and wait for you.
-- **At work**: every oracle that works at this moment, large and once, in a ring that turns, with what it does and where. One that is in several places has them as
+- **At work**: every oracle that works at this moment or waits for you, and nobody else, large and once, in a ring that turns, with what it does and where. One that is in several places has them as
   small moons on its ring, in the colours of what goes on there, and those at work have a line each under its name: a click reads there. Everybody is as wide as everybody else.
-  Whoever waits for you stands first, in orange. A click on the title puts all of it away.
-- **Behind them, in the same line**: whoever worked within a day, with how long ago. In front stand those **you wrote to from one of the apps** in that time, the last one first; after them the others, the last to
-  stop first. So whoever you talk with is not pushed away by what runs by itself. A message, an answer to a question and the first words of a new session count, from any device. What is typed in a terminal does not,
-  nor what goes to many at once (`written.json` beside the pins, by place). Their colour goes with the time: nearly all of it is there when one has just
-  stopped, half of that after half an hour, and from an hour on it is grey; in full colour while one looks at them. The line goes on to the right until all of them have gone by. The time is that of the last word, not of the file, which also changes when nobody says anything: on the Mac Oracle One leaves it in the shared folder, on an iPad the Mac tells it.
-- **Pins** stand over the page and stay while it scrolls: the pin is on the card. They are the pins of Oracle One, the same on the Mac
+  **The newest stands in front**: whoever begins to work, or to wait for you (in orange), comes in at the left and pushes the others on. One who stops stays for 20 seconds, because most of them go on at once, and
+  one who goes on within two minutes has the place it had. Nothing moves while the pointer or a finger is on them. Six places at most, however wide the window is, fewer where it is narrow; the others are a round *+3*, and a click on it finds them
+  all. When nobody is at work, nothing stands there.
+- **On the first page they are large, on every other one a single line** with their number, who waits, and small faces: there one is about something else. The first page is the list as you have chosen to group it (the bar, ⌘1 to
+  ⌘4). The button at the lower left only walks past the other ways, and there they are one line, so that one sees the list. The line stands at the same height on every page, so nothing jumps. A click on it unfolds or folds it, and
+  each page remembers that by itself.
+- **Somebody is found by name** (⌘K, the magnifier beside *New session*, on every page): a field, and under it those at work, then whoever said something within a day, the last first, then everybody else. A few
+  letters are enough: of the name, of the repository, a worktree, the computer or the account; capitals, spaces, signs and the marks of tone in Thai do not matter, and two words may mean two things (*solis attic*).
+  What fits the beginning of a name stands on top. ↑ ↓ and Return, or a click: that opens it as a click on its face does. The pages and apps are found, too, at the end of the list.
+- **Who rests** stands nowhere on top any more. For the finder, and for *+ New app*, the last ones are those **you wrote to from one of the apps** within a day, the last one first; after them the others, the last to
+  stop first. A message, an answer to a question and the first words of a new session count, from any device. What is typed in a terminal does not, nor what goes to many at once (`written.json` beside the pins, by
+  place). The time is that of the last word, not of the file, which also changes when nobody says anything: on the Mac Oracle One leaves it in the shared folder, on an iPad the Mac tells it.
+- **Pins** stand over the page and stay while it scrolls: *Pin* is in the menu of an oracle. They are the pins of Oracle One, the same on the Mac
   and on every device. A pin belongs to a place (an oracle in a herdr session), so it outlives a `/clear`.
 - **A computer** is a row: its sign (a laptop, a Mac mini, a PC: the app asks the computer what it is), one tick for each session in the colour of what it
   does, and their number. All accounts of a computer stand together.
@@ -25,7 +32,7 @@ Oracle One, and a button there leads back.
   page. herdr's `default` is no team: every computer has one.
 - **A session** is a box: the oracle's face, its name, and what it is about. A ring turns around the face of one that works. Only one that waits says so in words.
 - At first every computer shows its teams, and a folded team shows a few faces of those who are in it. A click opens or closes a computer or a team, and the
-  switch beside the numbers does it for all: *computers*, *teams*, *sessions* (⌘1 to ⌘3). The app remembers both.
+  first sign of the bar does it for all: it says how the list is grouped, and a click on it offers *computers*, *teams*, *sessions* and *works* (⌘1 to ⌘4). The app remembers both.
 - **By work** (⌘4, or `desk level works`): one row for each owner of repositories, across all computers, with the computers and the accounts it runs on. Under it stands whoever is at work there or waits for the person, each with the computer; *Show 16 more*,
   or a click on the row, unfolds it: everybody on it, apart by computer and team ("attic library"), each of which folds with a click. A worktree goes with its repository, and a guest in another work's team with its own work. What has no repository stands last. The `…` at its end gives a work a name of
   one's own, joins it to another (the same name is the same row) and takes them apart again. The names are kept in `works.json` beside the pins, the same on the Mac and on every device. Only sessions that are open now, in accounts the
@@ -35,6 +42,11 @@ Oracle One, and a button there leads back.
   that time. It is asked again by itself, less and less often, up to every thirty seconds. Each app has at most five things at once on its way to a computer, because sshd lets ten
   share a connection and refuses the rest.
 - The foot says which version this is.
+
+**Apps** have a page of their own behind the nine dots (`Apps.swift`): the living tiles of all that are on (`Plugins.swift`), their icons, and the shelf; an icon leads to the page of an app (`PackPage.swift`). Nothing of them comes to the first page or into the bar by itself: a tile stands between
+those at work and the computers, and one app in the bar, when the person puts it there. How all of it looks: [design-lab.md](../../docs/design-lab.md). On every tile and page
+stands *Plugin* and its id, drawn by us. A note that a button of one wrote stands at the foot of the page, word for word, with Undo. Oracle One runs them and has the yes ([design-one.md](design-one.md)).
+At the first visit one sentence says what an app is. The page asks it every two seconds whether there is something new, and only while somebody can see the page. On an iPad and an iPhone the same stands there, by way of the Mac, and a sheet says where the yes is.
 
 ## The one that is looked at
 
@@ -56,12 +68,13 @@ a click on somebody else changes it. It stands at the right; a button at its hea
 - The steps and everything else of a chat are in Oracle One: the arrow beside the field leads there.
 - An oracle that runs in several places comes up with **all of them at once**: what was said at each, in the order in which it was said, every message with its time and its place, and at the end what
   goes on at each of them now. What goes on is seen first, and one picks one afterwards: a tile for each computer and worktree, or the name over a message, leaves that one alone. A place that was pressed
-  by its own name (the lines under an oracle at work, the moons) comes alone at once.
+  by its own name (the lines under an oracle at work, a place in its menu) comes alone at once.
   - The time of an answer is that of its last words, not of the moment its turn began.
   - A place that was read only from some point on says so at that point, and one that cannot be read at the moment says that. What two transcripts share (a worktree may begin as a copy) stands there once.
   - The field says which place hears what one writes: always one.
-- The pin at its head keeps them at the top of the page. `−` makes it a round face at the side (see below), and so do a second click on the same person and a finger that draws the sidebar to the edge, from wherever on it (a row, a
-  button and a text, too, and nothing of them is pressed then); that one leaves half a face there. `×` ends it.
+- `−` makes it a round face at the side (see below), and so do a second click on the same person and a finger that draws the sidebar to the edge, from wherever on it (a row, a
+  button and a text, too, and nothing of them is pressed then); that one leaves half a face in the
+  middle of that edge, to have it back. `×` ends it.
 - It belongs to a terminal, not to a conversation: after a `/clear` it goes on with the new one.
 
 ### Faces at the sides
@@ -73,6 +86,7 @@ There may be as many as one likes, left and right (`Sides.swift`). Each is an or
 - A click brings its card, at that side. Whoever is opened next leaves it where it was: it goes back to its place, and nobody else moves up meanwhile.
 - A finger or the mouse carries it **anywhere**: let go it sticks to the nearer side, at that height. Pushed against the edge half of it goes behind, where it covers nothing. While it is carried a cross stands at the foot
   of the page: let go there it is gone.
+- Whoever was drawn away last waits **in the middle of the edge**, the ones before above it, and whoever has a place of its own goes back there. A click, or a short pull towards the page, brings the card back.
 - Two that would lie over each other make room. Where a side is full they close up.
 - The **pins** can stand there, too, instead of in the bar over the page: the pin in the bar takes all of them to the sides, and the same one at the top of the page takes them back. `×` on such a card only puts it back; over the cross
   the pin goes as well, and can be had back for nine seconds.
@@ -83,10 +97,37 @@ It is read every two seconds while it works, every four while it rests, every ei
 The other places are read only while all of them are looked at: one at work every two seconds, the rest every twelve, each by itself, so that a computer that takes long holds up nobody
 (`Watch.swift`).
 
-**Hold somebody who is in several places** (a finger or the mouse button, or a right click): the page blurs, the face comes to the middle, and its places come out around it like moons, one round button
-for each computer and worktree, always in the same order, with a ring in the colour of what goes on there. Go to one with the finger still down and let go, or let go first
-and click one. Over a place one reads what it said last. Above the face stand *Pin*, *Look here*, *Tell all 4* (the megaphone, to this oracle in every place it is) and *Open chat* (`Moons.swift`). Somebody who is in one place has no moons:
-there is nothing to choose, and the card comes at once. With VoiceOver the places are actions of the session itself.
+**The menu of an oracle.** Right click, two fingers on a trackpad, or a hold on a device (or of the left button), on whomever and wherever: a face at work and each of the places under it, a pin, a tile, a
+face at a side, the head of its card, a line of the finder (there also `⌘↩`, or `→` while nothing is typed). It is a small card at that spot (`OracleMenu.swift`, `OracleMenuView.swift`, `Holding.swift`).
+
+- From the top: whose it is, what it does, where. In several places a chip for each, always in the same order, with what goes on there; a press goes there, and *Tell all 3* is the megaphone. From five on: four, and the way to the finder.
+- Then ours: *Let it sleep* or *Wake* (at the right which place, where there are several), *Chat*, *Screen*, *Canvas* (only when something lies there, with how many questions), *Give it a task* (the field of Idea with its face in it: a worktree and a session, as when a card of the board is given), *Pin*; from the head of the
+  card *To the other side* in the place of *Chat*. Every line is about one place: the one that was pressed, else the one at work that began last.
+- Under a thin line its apps ([plan-plugins.md](../../docs/plan-plugins.md), *In the menu of an oracle*), up to four, then *More*, and *Add an app…*. An arrow means: it opens in this card.
+- **Where it stands:** at a face beside it, at the height of its top. At a tile or a line so high that its first line lies beside the finger (38 away, 6 from a pointer), and it goes behind its lower edge before it moves up. Nothing on the page moves or is laid out anew: whoever
+  was pressed gets a rim from the menu's own layer (`MenuLayer`), and under a finger the page is dimmed to a half.
+- **A finger** that is still down slides to a line or a chip and lifts there; so do both buttons of a mouse. Lifted where it came down the menu stays. In the first 0.16 s nothing can be pressed.
+- **Keys:** ↑ ↓ and Return, ← → along the places, → into an app and ← or Esc out of it, the first letter in the language of the app. Return with nothing chosen is *Chat*. With VoiceOver the places and *Menu* are actions of the session itself.
+- **Reminders:** whoever the person wants to be reminded of has a grey bell at its ring; when it is time it stands first at work, also when it rests, with a blue one and *you asked for it*, and the title counts it, until one looks at it.
+
+## Asleep
+
+**An oracle at rest can sleep** (the moon): its Claude Code ends, its pane closes, and what was said stays on the disk of its computer. Awake again (the sun) it is the same conversation, with the flags it was
+started with, in the same herdr session, in a workspace of its old name at its old place, and called as before; nobody's focus moves. An idle Claude Code holds about 0.45 GB, and one that sleeps nothing.
+
+- **One press, and no question**: in the menu of an oracle (hold it, or a right click), with the moon in the head of its card (of somebody in several places it says which one: *attic*), in the finder on the chosen line, and with *Let the free ones sleep (14, about 6 GB)* for a computer, a team or a work: in their
+  menu (right click), on the card that comes up when they are held, and with the small moon in the line of a computer or a team: its number says how many are free, finished ones among them. There everybody stands by name, the free ones with a tick, and one press lets all of those sleep. *Undo* stands at the foot for ten seconds.
+- **One short question, answered by the same press, only where something stops that does not come back by itself**: it is at work or runs something in the background, it asks the person something, or it carries a bot. Whoever is
+  asked by a menu sees the question at the foot of the page. Nothing is ever said of files: they stay where they are.
+- **Where they are**: never among those at work, and in no number. The last line of a computer, a team or a work says *3 asleep*, with small pale faces, and a press unfolds it. The finder has them behind everybody else, with a moon.
+  A pin of one that sleeps stays, pale.
+- **A press on the sun wakes one, and so does a word**: on its card one reads what was said, as always, and what one writes waits until its prompt is there (*waking …*) and goes in. What had been typed into its field before stands there again.
+- When another process has taken up that conversation, or its transcript is gone, the card says so and nothing is changed. Whether files may be trusted, and whatever else Claude Code asks when it comes up, only the person answers.
+- **Woken elsewhere** (`maw herdr wake`, `maw herdr resume`, a hand in a terminal) it counts as awake here with the next look. And one that is woken here has the names that maw goes by.
+- `desk sleep` lets an agent sleep itself, when its turn is over; for somebody else the person is asked. `desk wake WHO ["WORDS"]` is free. `desk list` says who sleeps.
+
+What is kept of one stands in `sleeping.json` beside the notes: account, session, folder, herdr session, workspace, name, flags, and what was typed. A flag that may hold a key is left out, and only its name is kept. How it is done:
+`OracleCore/Reach/Sleeping.swift`; the parts of this page: `OracleDesk/Sleep.swift`, `OracleKit/Resting.swift`. `scripts/sleep.sh` proves it on a herdr of its own, with a stand-in for Claude Code.
 
 ## Tasks
 
@@ -107,18 +148,62 @@ The reader is told that something waits, never what is in it. `scripts/tasks.sh`
 the label `waiting` or `approval`; an open pull request that closes it; the label `doing`, somebody assigned, or an oracle it was given to and that is there; else to do. So no card is dragged from
 column to column. Dragged onto an oracle in the row above it is given to that one. *Share* writes one still HTML file (`BoardFile.swift`), without private repositories and notes unless one says so.
 
+## Canvas
+
+One more place of ours in the bar (*กระดาน*, ⌘6). It is a surface of its own for every oracle, on which it lays what it made and wants to be seen, and one for the person. In the code it is `Slate`,
+because `Canvas` is SwiftUI's.
+
+- **A row** is what belongs together: one to six pictures, a few words or a small list, with a title and a line. The newest stands on top and is large, older ones get small below it. A row may
+  **ask**: two to four drafts, *This one* under each, and *None of them…* with a word why. One question at a time on a canvas; it stands first, in an orange line.
+- **Nobody says a place or a size.** `SlateLayout.lay` is a pure function of the rows and the width: all pictures of a line equally high, rows beside each other while they fit, a row that is too wide gets lower,
+  a line that is nearly full is made full, and a row of many wide pictures stands in two lines before they get too small. So nothing can overlap, and an oracle cannot make a mess.
+- **What the person does is told in the oracle's own chat**, as every message is: `[canvas k3f7b] I take B, “Leaves”`. The chat that put the row hears it, or the place of that oracle that spoke last. Nobody
+  there: it is written down, and told as soon as the oracle is back. What was taken stays, the others step back; a press on one of those changes one's mind. A draft keeps its letter when another one is taken down.
+- **Told once, and never lost** (`SlateTelling.swift`): a word is marked while it is sent, and goes only when it got there. If the app ends meanwhile, or the line breaks and nobody knows, the oracle's chat is read first: do the words
+  stand there? Only when they do not, and the oracle is not at work, are they sent again. What stays unknown is said under the row, with *Tell it again* and *It heard*.
+- **Near**: a press brings a picture over the page, also from the item on the usual page, as large as the window lets it be; a long page is as wide as one can read, and is scrolled; a small sign is not blown up. ← → go on, Esc and
+  a press beside it lead back. The cursor is in the field at once. A press on the picture says *there*, and the word goes into the chat together with the picture and the ring; *Take B* takes along what stands in the field, and what
+  one did not send is there again when one comes back. At an older version the word is about that one, and nobody can take it. An address stands there in full.
+- **Where**: the page; a tile among those in *Apps*, with the newest row (`SlateItem`: wide, small or round), the first of them while it asks, and on the first page when the person puts it there; *Chat | Canvas | Screen* in the sidebar of whoever has one. The number in the bar is how many questions
+  wait; a blue dot says that something is new, until it was on the screen for a second while somebody could see the window. The place in the bar leads to who asks, then to what is new. No sound, and nothing at the foot of the page.
+- **One's own** (*Yours*): *+ Picture*, or a picture dropped there. No command writes on it or reads it. The same on an oracle's canvas puts a photo there, and that one gets it in its chat.
+- Thirty things on a canvas, for thirty days, and twenty rows an hour: then what was put first falls off. Never what waits for the person,
+  what they carried to the top, or a row whose word is still to be told.
+
+**A canvas is a folder**: `~/.config/oc-next/canvas/pigment-oracle/k3f7/` with `sun.png …` and, if one likes, `row.json`; a line under a thing is `k3f7a.txt` beside it. The same file name again is another version, and the
+last three stay behind it; the folder gone is the row taken down. Any shell can do it, and `desk canvas` writes this very folder: there is one way in and one code that reads it (`SlateFolder.swift`), with the look at
+the computers that is taken anyway. Nothing behind a link, above the folder or out of a pipe is read. When a row is through, the command's own folder goes with it; what a shell has laid there stays, and is passed over. The folder has
+only the last part of the repository's name: two oracles with one name, of two owners, share a canvas, but each hears what it asked itself.
+
+**A picture** is PNG or JPEG by its first bytes, at most 20 MB and 64 million points (the command makes a PNG of HEIC, TIFF, GIF, WebP and the first page of a PDF, in the oracle's process). The app draws two copies of it anew,
+960 and 2048 points long (of a long page the large one is 1280 wide), and shows only those: nothing else that stood in the file goes on. An address is never loaded; it stands in plain words, and a press opens the browser.
+
+What lies there is in `canvases.json` beside the notes. What the oracle said and what the person did are kept apart, and of each the later word counts. A canvas at rest costs nothing: no clock, the dots of its ground are one small
+picture that the system repeats, and a picture is read once, at the size it is drawn. Of the small ones that nobody shows any more some 96 MB stay in memory, on a device 48; a large one goes when it is closed. The look at the folders takes under a millisecond for an oracle with fifteen rows. `scripts/canvas.sh` proves all of it, with the way to a device.
+
+**On an iPad and an iPhone** it is the same page and the same item, through the door. The line that is open anyway says whose canvases there are, which one asks and whether something is new, some 100 bytes
+when that changes. The rows come when somebody looks, a small picture when it is on the screen, the large one when it is near; each comes once and stays on the device. What one does there is told as a
+deed (`SlateDeed`: *takes this one*), not as a state, and the Mac makes the words for the oracle out of it: so nothing that was done here meanwhile is undone, and no clock has a say. Without a line the
+deeds wait on the device's disk, in their order; a Mac's app from before canvases is told of none. Oracle One tells the oracle by itself, also when Oracle Desk is not open.
+
+- **Near** is another one under a finger (`TouchNear.swift`): the pictures stand in a row, the next ones look in at the edges, and a swipe goes on by one. Two fingers together, a pull down or a press
+  beside it lead back; two fingers apart hold it closer while they are down. Held at one place it sets the ring.
+- **On a phone** whose canvas it is stands in the bar, *Take B* is at the thumb over the whole width, the field comes when one wants to say something, and the picture stays over the keyboard. A
+  phone that lies has all of it at the right.
+- **The camera** at the right foot puts a photo, a picture or a file onto the canvas one looks at.
+
 ## Two buttons at the foot
 
 **+ Idea** (⇧⌘N) is in the middle of the foot on every page but *Tasks*, where the field stands on top anyway. A small field comes up over the page, takes the cursor, and stays for the next
 idea; it says who will read it, and *See all* goes to *Tasks*. Not at the right: every row has a + of its own there, for a new session.
 
-**The page one is on, and ›**, at the lower left for the thumb: a press goes on to the next level of the bar above, held it shows all of them (`Turner`, `Idea.swift`). Both make way while a face is carried, and in a
+**The page one is on, and ›**, at the lower left for the thumb: a press goes on to the next one, Computers, Teams, Sessions, Projects, Tasks, and round; held it shows all of them, Canvas and the apps, too (`Turner`, `Idea.swift`). Both make way while a face is carried, and in a
 small window while somebody is looked at.
 
 ## The megaphone
 
 **Hold a computer, a team or a work** (or a right click): one message to everybody on it, for a work on whichever computer they are, in the place of the sidebar (`Horn.swift`). The same for one
-oracle that is in several places: hold its face and choose *Tell all 4*; the list has its places then, and it counts as a talk with it. All are ticked but those who ask something, because a question
+oracle that is in several places: right click or hold its face and choose *Tell all 4*; the list has its places then, and it counts as a talk with it. All are ticked but those who ask something, because a question
 takes no words. *All*, *At work* and *At rest* tick at once, a second click on the same one ticks nobody, and a click on a name changes that one. The button says to how many it goes, and
 beside each name stands what became of it there: on its way, there, or why not.
 
@@ -152,6 +237,7 @@ your `PATH`), or the same as tools, `claude mcp add desk -- desk mcp`.
 | `desk list` | every computer, team and session, as JSON |
 | `desk pin homekeeper@studio`, `desk unpin …` | also `homekeeper`, `homekeeper@studio/home`, or the id of a session. A name that means several is refused, with all of them |
 | `desk show WHO` | its team opens and it is marked |
+| `desk sleep [WHO]`, `desk wake WHO ["WORDS"]` | [asleep, and awake again](#asleep): itself when its turn is over, somebody else only when the person says yes; waking is free |
 | `desk level computers`, `teams`, `sessions` | how far everything is unfolded |
 | `desk new --on studio --oracle solis --first "…"` | the page for a new session, filled in |
 
@@ -174,6 +260,19 @@ people who may work in the repository count.
 | `desk board share OUT.html --private --without WORD` | the still page, of the repositories everybody can see. With `--private` the others and the notes are in it too, and the answer says how many |
 
 `scripts/board.sh` proves it, with a stand-in for `gh`.
+
+### What it can do with its canvas
+
+| | |
+|---|---|
+| `desk canvas put sun.png leaves.png nine.png --title "Poster" --ask "Which one?"` | one row, the files side by side; `--name`, `--say`, `--link` |
+| `desk canvas put --json FILE` | also a few words and lists |
+| `desk canvas swap k3f7b new.png --say "Moved in from the edge"` | another version in the same place |
+| `desk canvas say m2x9a "I hang it here"` | a line under a thing, also under a picture of the person |
+| `desk canvas top k3f7`, `desk canvas off k3f7` | to the front; taken down. `off` also takes single things, or `--all` |
+| `desk canvas list` | what lies there, what the person took, said, and where they pointed |
+
+Whose canvas it is follows from the session that calls (`CLAUDE_CODE_SESSION_ID`), so an oracle may work in another one's folder, and else from the folder; it reaches no other one, and never the person's own. `put` says which chat will hear the answer. With a switch in the settings nothing new gets there.
 
 ### What it can do with notes
 
@@ -200,9 +299,12 @@ The app listens on a socket in `~/.config/oc-next` that only this account can op
 
 ## On an iPad
 
+It installs on an iPhone, too: narrower than 600 the bar has a line of its own.
+
 It asks the Oracle One of a Mac, through the same door and with the same code as Oracle One on the iPad ([design-one.md](design-one.md)). What may be asked for
 stays narrow: a folder that the Mac has told, a herdr session that runs there, and only terminals that were opened this way are answered or closed.
 
+`scripts/apps.sh` proves the bar, Apps, the page of an app and the button for the thumb, with a stand-in for Oracle One that has apps in every state; `scripts/apps.sh pictures FOLDER` takes pictures of them.
 `scripts/desk.sh` proves the app on made-up computers, and with a simulator's name the iPad app through a Mac's door.
 
 ## What it costs to look at it

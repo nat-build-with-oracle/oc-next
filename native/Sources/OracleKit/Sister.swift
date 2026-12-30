@@ -4,7 +4,7 @@ import SwiftUI
 /// The other app beside this one: Oracle One from Oracle Desk, and Oracle Desk from Oracle One. Each can be asked for a chat since it has an address of its own
 /// (`oracle-one://chat/…`); an older one, or none, and the button for it is not there
 @MainActor @Observable public final class Sister {
-  public static let one = Sister("one", from: "desk"), desk = Sister("desk", from: "one")
+  public static let one = Sister("one", from: Lab.desk), desk = Sister("desk", from: "one")
   /// its sign on a button
   public static let deskSymbol = "chart.bar.fill"
   private let scheme: String, id: String, from: String

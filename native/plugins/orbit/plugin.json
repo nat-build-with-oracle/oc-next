@@ -1,0 +1,8 @@
+{ "api": 1,
+  "name": { "th": "วงโคจร", "en": "Orbit" },
+  "about": { "th": "เครื่องเป็นดวงอาทิตย์ oracle เป็นดาวรอบๆ ตัวที่รอคุณอยู่ใกล้สุด", "en": "Your computers as suns and the oracles round them. Whoever waits for you is nearest" },
+  "icon": "atom",
+  "wants": { "agents": { "th": "วาด oracle แต่ละตัวรอบเครื่องของมัน", "en": "to draw each oracle round its computer" } },
+  "places": ["page", "tile"],
+  "guest": ["page"],
+  "tools": [] }

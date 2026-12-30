@@ -15,20 +15,24 @@ enum Scripts {
   static let look = path + #"""
   command -v herdr >/dev/null || { echo "herdr is not installed there" >&2; exit 3; }
   printf '@@WHO %s %s\n' "$(id -un)" "$(hostname -s)"
-  all=
   for s in $(herdr session list </dev/null | awk '$2=="running"{print $1}'); do
     printf '@@IN %s\n' "$s"
-    j=$(herdr --session "$s" agent list </dev/null)
-    printf '%s\n' "$j"
-    all="$all $(printf '%s' "$j" | grep -oE '"value":"[0-9a-f-]{36}"' | cut -d'"' -f4 | tr '\n' ' ')"
-  done
-  echo '@@FILES'
-  perl -e '
+    herdr --session "$s" agent list </dev/null; echo
+  done | perl -e '
   """# + codex + #"""
-  for my $s (@ARGV) { my ($f) = sort { (stat $b)[9] <=> (stat $a)[9] } glob("$ENV{HOME}/.claude/projects/*/$s.jsonl"); $f = codex($s) unless $f; next unless $f; my @a = stat $f; print "$s $a[7] $a[9]\n" }
+  # what herdr says goes on as it is, and names the transcripts. All in one program: to start one for each small thing took longer than the rest
+  my (%k, @all) = map { split /=/ } split / /, $ENV{KNOWN} // "";
+  while (<STDIN>) { print; push @all, /"value":"([0-9a-f-]{36})"/g } print "\@\@FILES\n";
+  for my $s (@all) { my $f = $k{$s} && "$ENV{HOME}/.claude/projects/$k{$s}/$s.jsonl"; ($f) = sort { (stat $b)[9] <=> (stat $a)[9] } glob("$ENV{HOME}/.claude/projects/*/$s.jsonl") unless $f && -e $f; $f = codex($s) unless $f; next unless $f; my @a = stat $f; my ($d) = $f =~ m{/projects/([^/ =]+)/}; print "$s $a[7] $a[9]", $d ? " $d" : "", "\n" }
   for my $p (glob("$ENV{HOME}/.config/oc-next/avatars/*.{png,jpg,jpeg,webp}")) { my ($n) = $p =~ m{/([A-Za-z0-9._-]+)$} or next; my @a = stat $p; print "\@\@OWN $a[7] $a[9] $n\n" if $a[7] && $a[7] < 5e6 }
-  for my $p (glob("$ENV{HOME}/.config/oc-next/avatars/*.name")) { my ($n) = $p =~ m{/([A-Za-z0-9._-]+)$} or next; my @a = stat $p; next unless $a[7] && $a[7] < 1000 && open my $f, "<", $p; my $l = <$f>; $l =~ s/[\x00-\x1f\x7f]+/ /g; print "\@\@CALLED $a[9] $n $l\n" }' $all
+  for my $p (glob("$ENV{HOME}/.config/oc-next/avatars/*.name")) { my ($n) = $p =~ m{/([A-Za-z0-9._-]+)$} or next; my @a = stat $p; next unless $a[7] && $a[7] < 1000 && open my $f, "<", $p; my $l = <$f>; $l =~ s/[\x00-\x1f\x7f]+/ /g; print "\@\@CALLED $a[9] $n $l\n" }'
   """#
+  /// The same, told in which folders the transcripts were a moment ago: to look for each of them in every folder is most of what a look costs
+  static func look(_ known: [String: String]) -> String {
+    let k = known.filter { isSession($0.key) && $0.value.range(of: "^[A-Za-z0-9._-]+$", options: .regularExpression) != nil }.map { "\($0.key)=\($0.value)" }.sorted().joined(separator: " ")
+    return k.isEmpty ? look : "export KNOWN='\(k)'\n" + look
+  }
+  static func isLook(_ s: String) -> Bool { s.hasSuffix(look) }
   /// what kind of computer it is: "MacBook Pro", or the number that a PC's maker gave its case
   static let kind = #"""
   case "$(uname -s)" in
@@ -41,9 +45,10 @@ enum Scripts {
 
   /// The end of a transcript: what people and the oracle said, and of a picture only where in the file it stands. A transcript may have gigabytes, so it is
   /// never read from its beginning. `had`: size and time of the last look; the same again gives one line. `back`: when the person said
-  /// nothing in that part (an oracle at work for hours), their last words are looked for further up, in the 100 MB before it
-  static func transcript(_ session: String, had: String?, bytes: Int = 4_000_000, back: Bool = false) -> String {
-    let had = had.flatMap { $0.range(of: "^[0-9]+-[0-9]+$", options: .regularExpression) != nil ? $0 : nil } ?? "-"
+  /// nothing in that part (an oracle at work for hours), their last words are looked for further up, in the 100 MB before it. `more`: what stood there
+  /// at `had` is known here, and only what came after it is wanted
+  static func transcript(_ session: String, had: String?, bytes: Int = 4_000_000, back: Bool = false, more: Bool = false) -> String {
+    let had = had.flatMap { $0.range(of: "^[0-9]+-[0-9]+(-[0-9]+)?$", options: .regularExpression) != nil ? $0 : nil } ?? "-"
     return #"""
     exec perl -e '
     """# + "\n" + codex + #"""
@@ -52,9 +57,13 @@ enum Scripts {
       # (much of what Codex writes down is not for reading: more of its file for as many words)
       my $cx = 0; unless ($f) { $f = codex($s); $cx = 1 if $f; $max *= 4 }
       unless ($f) { print "\@\@NONE\n"; exit }
-      my @a = stat $f; my $tag = "$a[7]-$a[9]";
+      my @a = stat $f; my $tag = "$a[7]-$a[9]-$a[1]";
       print "\@\@AT $tag\n"; exit if $tag eq $had;
       open my $h, "<", $f or die "cannot read\n";
+      # the same file, only longer (and not by more than is read of one at all: a night may lie between two looks), and what is known of it ends with a whole line
+      my ($known, $file, $end) = ($had =~ /^(\d+)-\d+-(\d+)$/, "");
+      if ($back == 2 && $known && $file == $a[1] && $known < $a[7] && $a[7] - $known <= $max) { seek $h, $known - 1, 0; read $h, $end, 1 }
+      my $more = $end eq "\n"; $back = 0 if $back == 2;
       sub lean {
         my ($l, $from) = @_;
         if ($cx) { $l =~ s/data:image\/[a-z+]+;base64,[A-Za-z0-9+\/=]+//g; return $l }
@@ -68,8 +77,8 @@ enum Scripts {
           && $_[0] =~ /"(?:content|text)":"(?:<pasted_content[^>]*>(?:\\n|\s)*)?+(?!\[[a-z][^"\]]{0,60}:|\[Request interr|PANE |<(?!command-))/
       }
       # from the beginning of the line that this falls into: one message with many pictures may be larger than all that is read
-      my $from = $a[7] > $max ? $a[7] - $max : 0;
-      while ($from) {
+      my $from = $more ? $known : $a[7] > $max ? $a[7] - $max : 0;
+      while ($from && !$more) {
         my $n = $from > 1048576 ? 1048576 : $from;
         seek $h, $from - $n, 0; read $h, my $part, $n;
         my $i = rindex $part, "\n";
@@ -79,13 +88,15 @@ enum Scripts {
       seek $h, $from, 0;
       my ($found, @l);
       while (<$h>) {
+        # (what is being written just now belongs to the next look)
+        last if tell($h) > $a[7];
         if ($cx) { next if !/"type":"(message|(custom_tool|function)_call(_output)?|local_shell_call|turn_aborted)"/ or /"role":"(developer|system)"/ or length > 2e6 }
         else { next unless /"type":"(user|assistant)"/ or /"type":"queued_command"/ }
         next if /"isSidechain":true/;
         $found ||= said($_);
         push @l, lean($_, tell($h) - length $_);
       }
-      if ($from) {
+      if ($more) { print "\@\@MORE\n" } elsif ($from) {
         my ($to, $old, $oldat) = ($from);
         for (1 .. ($back && !$found ? 12 : 0)) {
           last if $old || !$to;
@@ -99,7 +110,7 @@ enum Scripts {
       }
       print @l;
     '
-    """# + " \(session) \(had) \(bytes) \(back ? 1 : 0)\n"
+    """# + " \(session) \(had) \(bytes) \(back ? 1 : more ? 2 : 0)\n"
   }
   /// one of those pictures: so many letters of base64 from there on. Nothing else in the file can be had with it
   static func shot(_ session: String, _ at: Int, _ length: Int) -> String {

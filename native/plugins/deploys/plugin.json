@@ -1,0 +1,18 @@
+{ "api": 1,
+  "name": { "th": "ปล่อยงาน", "en": "On its way" },
+  "about": { "th": "งานที่ปล่อยถึงไหนแล้ว", "en": "Where each deploy is" },
+  "icon": "shippingbox",
+  "colour": "olive",
+  "size": "wide",
+  "places": ["tile", "page"],
+  "tools": [
+    { "name": "set", "about": "Say how a deploy goes, at each step. The person sees it",
+      "input": { "type": "object", "required": ["app", "state"], "properties": {
+        "app": { "type": "string", "description": "like shop 4.2" }, "state": { "type": "string", "enum": ["running", "ok", "failed"] },
+        "step": { "type": "string", "description": "where it is" }, "steps": { "type": "array", "items": { "type": "string" }, "description": "its whole way, once" },
+        "about": { "type": "string", "description": "one short line" }, "ago": { "type": "integer", "description": "minutes" } } } },
+    { "name": "list", "about": "All deploys that are known", "input": { "type": "object" } } ],
+  "sample": [
+    { "tool": "set", "input": { "app": "web 12", "state": "ok", "ago": 300 } },
+    { "tool": "set", "input": { "app": "api 3.9", "state": "ok", "ago": 180 } },
+    { "tool": "set", "input": { "app": "shop 4.2", "state": "running", "steps": ["Build", "Tests", "Upload", "Live"], "step": "Tests", "ago": 4 } } ] }

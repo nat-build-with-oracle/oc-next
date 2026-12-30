@@ -40,8 +40,14 @@ struct Job: Identifiable, Equatable {
   static let most = 8
   var draft = ""
   /// the small field over a page is open, and so many were written in it since (Idea.swift)
-  var hasIdea = false { didSet { if hasIdea != oldValue { jotted = 0 } } }
+  var hasIdea = false { didSet { if hasIdea != oldValue { jotted = 0 }; if !hasIdea, gives != nil { gives = nil } } }
+  /// what is written there is a task for this one (its menu: OracleMenu.swift)
+  var gives: Session?
   var jotted = 0
+  /// the field on the page itself has the cursor
+  var isJotting = false
+  /// the last task that went out from there, by the id of its line
+  var gave: String?
   /// an AI reads what is written now; off: it is a task at once
   var sorts: Bool { didSet { if remembers { UserDefaults.standard.set(sorts, forKey: "sorts") } } }
   var only = Only.all
@@ -108,19 +114,46 @@ extension Desk {
     guard !t.isEmpty else { return false }
     let n = Note(t, reads: pad.sorts)
     files.note([n])
+    playReader(n.id)
     // (a text that is far too long is not taken: it stays in the field)
     return files.notes[n.id] != nil
   }
-  func jotDraft() { if jot(pad.draft) { pad.draft = ""; pad.jotted += 1 } }
+  /// With made-up data nobody reads the notes, and one would wait for ever: here the reader makes a task of it, and opens what one said yes to
+  private func playReader(_ id: String) {
+    #if os(iOS)
+    guard Boot.shared.isDemo, !Boot.shared.isStage else { return }
+    Task {
+      try? await Task.sleep(for: .seconds(2))
+      files.note(id) { if $0.state == .waiting { $0.state = .reading } }
+      try? await Task.sleep(for: .seconds(2))
+      files.note(id) { if $0.state == .reading { ($0.state, $0.question, $0.choices) = (.open, nil, nil) } else if $0.wish == .approve { ($0.state, $0.wish, $0.issue) = (.open, nil, ($0.repo ?? "") + "#4") } }
+    }
+    #endif
+  }
+  func jotDraft() {
+    if let s = pad.gives { return giveDraft(to: s) }
+    if jot(pad.draft) { pad.draft = ""; pad.jotted += 1 }
+  }
+  /// a task that is written for somebody goes there at once, as one of the list does: a worktree beside its folder on that computer, and a session in it
+  private func giveDraft(to s: Session) {
+    let t = pad.draft.trimmingCharacters(in: .whitespacesAndNewlines)
+    guard !t.isEmpty else { return }
+    let n = Note(t, reads: false), home = reach.board.soul(of: s.chat).flatMap { homes($0).first { $0.computer == s.computer } } ?? s
+    files.note([n])
+    guard files.notes[n.id] != nil else { return }
+    (pad.draft, pad.gave) = ("", n.id)
+    pad.jotted += 1
+    give(Job(id: n.id, issue: nil, notes: [n], name: nil), to: home)
+  }
   /// the reader may have gone on meanwhile: only a question that still stands is answered
   func answer(_ n: Note, _ words: String) {
     let w = words.trimmingCharacters(in: .whitespacesAndNewlines)
     guard !w.isEmpty else { return }
-    files.note(n.id) { if $0.state == .asking, $0.question == n.question { ($0.answer, $0.state) = (w, .waiting) } }
+    files.note(n.id) { if $0.state == .asking, $0.question == n.question { ($0.answer, $0.state) = (w, .waiting) } }; playReader(n.id)
     pad.answers[n.id] = nil
   }
   /// the yes is for what one has read, and for nothing that came in its place
-  func approve(_ n: Note) { files.note(n.id) { if $0.state == .proposed, ($0.repo, $0.title, $0.body) == (n.repo, n.title, n.body) { $0.wish = .approve } } }
+  func approve(_ n: Note) { files.note(n.id) { if $0.state == .proposed, ($0.repo, $0.title, $0.body) == (n.repo, n.title, n.body) { $0.wish = .approve } }; playReader(n.id) }
   func keep(_ n: Note) { files.note(n.id) { if $0.isNew { ($0.state, $0.wish, $0.question, $0.choices) = (.open, nil, nil, nil) } } }
   func unmake(_ n: Note) { files.note(n.id) { if $0.state == .open, $0.issue != nil { $0.wish = .undo } } }
   func leave(_ n: Note, as s: Note.State) {
@@ -133,6 +166,10 @@ extension Desk {
     guard let u = j.url else { return }
     // (a picture or a check opens no browser)
     if Boot.shared.isStage { print("VISIT \(u)"); return }
+    #if os(iOS)
+    // (made-up issues have no page: GitHub would say 404)
+    if Boot.shared.isDemo { told = Told(face: Face(emoji: "🎭", color: "#4E6470"), who: L("ตัวอย่าง:", "Made up:"), what: L("issue นี้ไม่มีหน้าใน GitHub", "this issue has no page on GitHub"), undo: nil); return }
+    #endif
     #if os(macOS)
     Mac.open(u)
     #else
@@ -144,8 +181,10 @@ extension Desk {
   /// oracles that have a repository and are there now
   var oracles: [Soul] { reach.board.souls.filter { s in s.id.contains("/") && s.bodies.contains { !$0.pane.isEmpty } } }
   /// (one that nobody has seen since the start is called after its folder)
-  func soul(called id: String) -> Soul { reach.board.souls.first { $0.id == id } ?? Soul(id: id, name: Soul.plainName(id), bodies: []) }
-  func face(of id: String) -> Face { soul(called: id).face(reach.board) }
+  func soul(called id: String) -> Soul { if let p = Note.plugin(id) { return Soul(id: id, name: L("ปลั๊กอิน \(p)", "Plugin \(p)"), bodies: []) }; return reach.board.souls.first { $0.id == id } ?? Soul(id: id, name: Soul.plainName(id), bodies: []) }
+  /// a plugin has no face of its own, and looks like no oracle
+  static func face(ofPlugin id: String) -> Face { Face(emoji: "🧩", color: "#4E6470") }
+  func face(of id: String) -> Face { if let p = Note.plugin(id) { return Self.face(ofPlugin: p) }; return soul(called: id).face(reach.board) }
   /// where a worktree of it can be made: one chat on each computer, its own folder before a worktree
   func homes(_ s: Soul) -> [Session] { var seen: Set<String> = []; return s.bodies.filter { !$0.pane.isEmpty }.sorted { ($0.worktree == nil ? 0 : 1) < ($1.worktree == nil ? 0 : 1) }.filter { seen.insert($0.computer).inserted } }
   func give(_ j: Job, to b: Session) {

@@ -106,6 +106,18 @@ struct LocalState: Codable { var said: [String: [String]]?; var queue: [ChatID: 
   @ObservationIgnored private var issuedAt: Date?
   /// changed here, not told by the other side. nil reader: not changed; "": nobody
   @ObservationIgnored var onNote: (([Note], _ reader: String?) -> Void)?
+  /// what lies on the canvases, by SlateRow.key (Slate/Slate.swift). On a device: of those that somebody looked at
+  public private(set) var slates: [String: SlateRow] = [:] { didSet { head() } }
+  /// whose canvases there are, each in a few words
+  public private(set) var slateHeads: [String: SlateHead] = [:]
+  @ObservationIgnored private var slatedAt: Date?
+  /// on a device: the heads as the Mac tells them, and how each canvas stood when its rows were read
+  @ObservationIgnored private var toldHeads: [String: SlateHead]?
+  @ObservationIgnored private var readMarks: [String: String] = [:]
+  /// on a device: counts the lines to the Mac. What did not come over the last one is asked for again
+  public private(set) var slateLine = 0
+  /// something the person did there, on this device
+  @ObservationIgnored var onDeed: ((SlateDeed) -> Void)?
 
   public init(app: String, folder: URL? = nil, old: URL? = nil) {
     let env = ProcessInfo.processInfo.environment
@@ -179,6 +191,120 @@ struct LocalState: Codable { var said: [String: [String]]?; var queue: [ChatID: 
       if !told { onNote?(new.filter { b.notes[$0.id] == $0 }, said) }
     }
   }
+  // ── canvases ──
+  private func rereadSlates() {
+    let now = stamp("canvases.json")
+    guard now != slatedAt else { return }
+    slatedAt = now
+    if let b: SlateBook = read("canvases.json"), b.rows != slates { slates = b.rows }
+  }
+  /// New rows and changed ones. Of what the oracle said and of what the person did the later one counts, each by itself
+  public func slate(_ new: [SlateRow]) { alone { rereadSlates(); keepSlates(Slate.tidy(Slate.merge(slates, new))) } }
+  private func keepSlates(_ next: [String: SlateRow]) {
+    guard next != slates else { return }
+    slates = next
+    var b = SlateBook()
+    b.rows = next
+    write(b, "canvases.json")
+    slatedAt = stamp("canvases.json")
+  }
+  /// the person takes one, says something, takes a row down, has seen it. false: it is not there
+  @discardableResult public func slate(_ d: SlateDeed) -> Bool {
+    // (on a device a row that was taken down is not here any more, and may be wished back)
+    guard let was = slates[d.row]?.mine ?? (slates[d.row] == nil ? nil : SlateMine()) else { onDeed?(d); return false }
+    guard slate(d.row, { m in if let r = slates[d.row] { m = d.done(to: r) } }) else { return false }
+    if (slates[d.row]?.mine ?? SlateMine()) != was { onDeed?(d) }
+    return true
+  }
+  /// the person's part of a row is changed. false: it is not there
+  @discardableResult public func slate(_ key: String, _ change: (inout SlateMine) -> Void) -> Bool {
+    var isThere = true
+    alone {
+      rereadSlates()
+      guard var r = slates[key] else { isThere = false; return }
+      var m = r.mine ?? SlateMine()
+      let was = m
+      change(&m)
+      guard m != was else { return }
+      m.touched = max(Note.now, was.touched + 1)
+      r.mine = m
+      keepSlates(Slate.tidy(Slate.merge(slates, [r])))
+    }
+    return isThere
+  }
+  private func head() {
+    var all = Slate.heads(slates.values)
+    // (rows that are read count, for what was done here is in them; of the others the Mac's word)
+    if let toldHeads { all = toldHeads.reduce(into: [:]) { out, h in out[h.key] = isRead(h.key) ? all[h.key] : h.value } }
+    if all != slateHeads { slateHeads = all }
+  }
+  /// on a device: the rows of this canvas are here, as they lie on the Mac now
+  func isRead(_ of: String) -> Bool { toldHeads?[of]?.mark.map { readMarks[of] == $0 } ?? false }
+  /// On a device: what the Mac says of the canvases. One that is not among them is gone. isNew: the line began with it
+  func tell(_ heads: [String: SlateHead], isNew: Bool) {
+    toldHeads = heads
+    alone { rereadSlates(); keepSlates(slates.filter { heads[$0.value.of] != nil }) }
+    head()
+    if isNew { slateLine += 1 }
+  }
+  /// On a device: a canvas as the Mac has it, whatever stood here. again: what was done here and the Mac does not know yet
+  func take(_ rows: [SlateRow], of: String, mark: String, again: [SlateDeed]) {
+    readMarks[of] = mark
+    alone {
+      rereadSlates()
+      var next = slates.filter { $0.value.of != of }
+      for r in rows where r.of == of { next[r.key] = r }
+      for d in again { if var r = next[d.row] { r.mine = d.done(to: r); next[d.row] = r } }
+      keepSlates(next)
+    }
+    head()
+  }
+  #if os(macOS)
+  @ObservationIgnored private var vain: [String: String] = [:]
+  @ObservationIgnored private var isLooking = false
+  /// what the oracles of this Mac put into their folders since the last look. Beside the screen's own work
+  @MainActor public func lookForSlates() async {
+    guard !isLooking else { return }
+    isLooking = true
+    defer { isLooking = false }
+    let root = SlateFolder.root(self), pictures = SlatePictures.folder(self), known = slates, was = vain
+    guard !known.isEmpty || FileManager.default.fileExists(atPath: root.path) else { return }
+    let (new, vain) = await Task.detached(priority: .utility) { var v = was; return (SlateFolder.look(root, known: known, pictures: pictures, vain: &v), v) }.value
+    self.vain = vain
+    if !new.isEmpty { slate(new) }
+  }
+  /// one row that a command has laid down at `at`: it is read at once, and what is wrong with it is told
+  @MainActor public func takeSlate(_ at: URL, id: String, of: String, chat: String?) async throws -> SlateRow {
+    rereadSlates()
+    let known = slates, pictures = SlatePictures.folder(self), home = SlateFolder.root(self).appending(path: of), key = SlateRow.key(of, id)
+    let r = try await Task.detached(priority: .userInitiated) { try SlateFolder.read(at, id: id, of: of, was: known[key], among: Array(known.values), lines: SlateFolder.lines(home) { $0.hasPrefix(id) }, pictures: pictures, strict: true, chat: chat) }.value
+    // (two may have come at the same moment)
+    if let why = Slate.no(r, among: Array(slates.values)) { throw SlateNo(why) }
+    // (it is a row from now on, and no look at the folders finds it half there)
+    let to = home.appending(path: id)
+    if at.lastPathComponent != id, (try? FileManager.default.moveItem(at: at, to: to)) == nil { throw SlateNo("the disk did not take it") }
+    slate([r])
+    return slates[key] ?? r
+  }
+  #endif
+  /// Pictures of the person's own, onto their canvas or an oracle's: that one gets them in its chat
+  @MainActor public func putSlate(_ files: [URL], on of: String, thai: Bool) async throws -> SlateRow {
+    let pictures = SlatePictures.folder(self), id = Slate.fresh()
+    var r = SlateRow(id: id, of: of)
+    r.things = try await Task.detached(priority: .userInitiated) {
+      try files.prefix(Slate.things).enumerated().map { i, u in
+        var t = SlateThing(id: id + SlateRow.letter(i))
+        let v = try SlatePictures.take(try SlateGiven.picture(u), in: pictures)
+        (t.sum, t.w, t.h) = (v.sum, v.w, v.h)
+        return t
+      }
+    }.value
+    r.isMine = true
+    if !of.isEmpty { var m = SlateMine(); (m.owed, m.touched) = (r.things.map { SlateOwed(words: SlateSays.puts($0, thai: thai), sum: $0.sum) }, Note.now); r.mine = m }
+    slate([r])
+    return r
+  }
+  public func sweepSlates() { let all = Array(slates.values), f = SlatePictures.folder(self); Task.detached(priority: .background) { SlatePictures.sweep(all, in: f) } }
   public func issue(_ i: IssueBook) { issue { $0 = i } }
   /// what is there now is changed: Oracle One and Oracle Desk of this Mac both write it
   public func issue(_ change: (inout IssueBook) -> Void) {
@@ -243,6 +369,7 @@ struct LocalState: Codable { var said: [String: [String]]?; var queue: [ChatID: 
     rereadTitles()
     rereadWritten()
     rereadNotes()
+    rereadSlates()
     let now = stamp
     guard now != seen || seen == nil else { return false }
     seen = now

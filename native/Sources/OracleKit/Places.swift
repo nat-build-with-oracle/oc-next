@@ -11,6 +11,7 @@ import SwiftUI
     case "working": L("กำลังทำ", "working")
     case "done": L("เสร็จแล้ว", "finished")
     case "asleep": L("หลับ", "asleep")
+    case "waking": Resting.waking
     default: L("ว่าง", "free")
     }
   }
@@ -39,6 +40,16 @@ extension OracleCore.Body {
   /// is only a made-up one, by what the pane is called. nil: the oracle's own folder. me: the account one sits at
   @MainActor public func job(_ me: String) -> String? {
     guard let folder = worktree else { return nil }
+    // (a list asks for it again and again, for each two of its rows)
+    let k = "\(cwd)\n\(name ?? "")\n\(title)\n\(me)\n\(Prefs.shared.lang)"
+    if let had = Self.jobs[k] { return had }
+    if Self.jobs.count > 500 { Self.jobs = [:] }
+    let n = job(me, folder)
+    Self.jobs[k] = n
+    return n
+  }
+  @MainActor private static var jobs: [String: String] = [:]
+  @MainActor private func job(_ me: String, _ folder: String) -> String {
     let known = Set((soul as NSString).lastPathComponent.lowercased().split(separator: "-").map(String.init) + ["oracle", me])
     func words(_ s: String) -> String {
       s.replacing(/-\d{1,2}[a-z]{3}-[a-z]{3}\d{4}$/, with: "").split(separator: "-").map(String.init).filter { !known.contains($0.lowercased()) }
@@ -54,5 +65,5 @@ extension OracleCore.Body {
 
 extension Boot {
   /// the way back that an address names: only to an app of our own
-  static func back(_ u: URL) -> URL? { URLComponents(url: u, resolvingAgainstBaseURL: false)?.queryItems?.first { $0.name == "from" }?.value == "oracle-desk" ? URL(string: "oracle-desk://") : nil }
+  static func back(_ u: URL) -> URL? { URLComponents(url: u, resolvingAgainstBaseURL: false)?.queryItems?.first { $0.name == "from" }?.value.flatMap { ["oracle-desk", "oracle-desk-lab"].contains($0) ? URL(string: $0 + "://") : nil } }
 }

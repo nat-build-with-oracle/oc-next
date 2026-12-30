@@ -182,8 +182,11 @@ public enum Transcript {
     return t.trimmingCharacters(in: .whitespacesAndNewlines)
   }
   public static func oneLine(_ s: String, _ max: Int = 160) -> String {
-    let t = s.replacingOccurrences(of: #"\s+"#, with: " ", options: .regularExpression).trimmingCharacters(in: .whitespaces)
-    return t.count > max ? String(t.prefix(max - 1)) + "…" : t
+    // (a talk of hours has thousands of steps, and most of them are one plain line: nothing to look for there)
+    var last = UInt8(32), plain = true
+    for b in s.utf8 { if b >= 0x80 || b < 32 || (b == 32 && last == 32) { plain = false; break }; last = b }
+    let t = (plain ? s : s.replacingOccurrences(of: #"\s+"#, with: " ", options: .regularExpression)).trimmingCharacters(in: .whitespaces)
+    return t.utf8.count > max && t.count > max ? String(t.prefix(max - 1)) + "…" : t
   }
 
   /// one short line for a tool call: the command, the file, the search words
@@ -240,6 +243,7 @@ public enum Transcript {
   /// reading they are written out: ⟨U+202E⟩. A command has no use for the odd spaces either: a shell takes them for a letter.
   /// (In other words they are common: Thai text has them where a line may break.)
   public static func bare(_ s: String, command: Bool = false) -> String {
+    if s.utf8.allSatisfy({ (0x20..<0x7F).contains($0) || $0 == 0x9 || $0 == 0xA }) { return s }
     let all = Array(s.unicodeScalars)
     func hidden(_ i: Int) -> Bool {
       switch all[i].value {

@@ -143,6 +143,7 @@ struct StateMark: View {
     case "working": return ("circle.lefthalf.filled", T.working)
     case "done": return ("checkmark", T.done)
     case "asleep": return ("moon.zzz", T.text3)
+    case "waking": return ("sun.max", T.working)
     default: return ("circle", T.success)
     }
   }

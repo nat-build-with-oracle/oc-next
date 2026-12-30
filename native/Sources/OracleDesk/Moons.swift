@@ -18,7 +18,7 @@ struct Held: Equatable {
 
 /// a round place in the ring: another place of the oracle, or something to do
 private struct Moon: Identifiable {
-  enum What { case spot(Spot), look, open, tell(Int), pin(Bool) }
+  enum What { case spot(Spot), menu, open, tell(Int), rest, pin(Bool) }
   let id: String, what: What, at: CGPoint, size: CGFloat
   /// where its name stands, and how long that may be (nothing: only the line over the ring tells it)
   var side = Edge.bottom, wide: CGFloat = 0
@@ -26,9 +26,9 @@ private struct Moon: Identifiable {
 
 extension Hand {
   #if os(macOS)
-  static let ring: CGFloat = 196, moon: CGFloat = 56, planet: CGFloat = 116, small: CGFloat = 13, line: CGFloat = 21
+  static let ring: CGFloat = 196, moon: CGFloat = 56, planet: CGFloat = 116
   #else
-  static let ring: CGFloat = 250, moon: CGFloat = 66, planet: CGFloat = 148, small: CGFloat = 15, line: CGFloat = 27
+  static let ring: CGFloat = 250, moon: CGFloat = 66, planet: CGFloat = 148
   #endif
 }
 
@@ -50,9 +50,11 @@ struct Moons: View {
             .scaleEffect(out ? 1 : 0.3).position(x: out ? m.at.x : held.at.x, y: out ? m.at.y : held.at.y).opacity(out ? 1 : 0)
             .animation(Motion.isLess ? nil : .spring(duration: 0.36, bounce: 0.3).delay(Double(i) * 0.012), value: out).zIndex(on ? 1 : 0)
         }
-        if let m = all.first(where: { $0.id == held.over }), case .spot(let p) = m.what { glance(p, c, r, g.size).allowsHitTesting(false) }
+        if let m = all.first(where: { $0.id == held.over }), case .spot(let p) = m.what { glance(p, c, r, g.size).allowsHitTesting(false) } else if let q = Resting.shared.asks[s.id].map(Resting.question) ?? Resting.shared.trouble[s.id] { asks(q, c, r, g.size).allowsHitTesting(false) }
       }
-      .onAppear { withAnimation(Motion.isLess ? nil : .spring(duration: 0.36, bounce: 0.18)) { out = true } }
+      .onAppear { Resting.shared.leave(held.session.id); withAnimation(Motion.isLess ? nil : .spring(duration: 0.36, bounce: 0.18)) { out = true } }
+      // (it sleeps: nobody is held any more)
+      .onChange(of: desk.reach.board.souls) { if !desk.machines.contains(where: { $0.sessions.contains { $0.id == held.session.id } }) { desk.letGo() } }
       .onChange(of: held.finger) { if let f = held.finger { desk.hover(near(f, all)?.id) } }
       .onChange(of: held.stays) { if held.stays, held.hasMoved { if let m = all.first(where: { $0.id == held.over }) { choose(m) } } }
       .background { Button("") { desk.letGo() }.keyboardShortcut(.cancelAction).opacity(0).accessibilityHidden(true) }
@@ -78,10 +80,11 @@ struct Moons: View {
       }
     }
     let small: CGFloat = Hand.moon - 6
-    // (the first of them, at the left, is the one that is there longest; all four keep their places)
+    // (the first of them, at the left, is the one that is there longest; all five keep their places)
     if Sister.one.canOpen { all.append(Moon(id: "open", what: .open, at: at(-30), size: small)) }
-    if n > 1 { all.append(Moon(id: "tell", what: .tell(n), at: at(-70), size: small)) }
-    all.append(Moon(id: "look", what: .look, at: at(-110), size: small))
+    if n > 1 { all.append(Moon(id: "tell", what: .tell(n), at: at(-60), size: small)) }
+    all.append(Moon(id: "menu", what: .menu, at: at(-90), size: small))
+    if desk.canSleep(held.session) { all.append(Moon(id: "rest", what: .rest, at: at(-120), size: small)) }
     all.append(Moon(id: "pin", what: .pin(!desk.isPinned(held.session)), at: at(-150), size: small))
     return all
   }
@@ -89,12 +92,15 @@ struct Moons: View {
   private func near(_ f: CGPoint, _ all: [Moon]) -> Moon? { all.filter { far($0, f) < $0.size / 2 + 24 }.min { far($0, f) < far($1, f) } }
   private func choose(_ m: Moon) {
     let s = held.session
+    // (its question stands here, and the same button answers it)
+    if case .rest = m.what { if held.stays { if !Resting.shared.going.contains(s.id) { desk.letSleep(s, shown: true) } } else { desk.lift(); desk.letSleep(s, shown: true) }; return }
     desk.letGo()
     switch m.what {
     case .spot(let p): desk.read(p.session)
-    case .look: desk.read(s)
+    case .menu: desk.openMenu(s, from: .row, box: CGRect(origin: held.at, size: .zero).insetBy(dx: -40, dy: -40), at: held.at); _ = desk.menu.lift()
     case .open: Sister.one.open(s.chat)
     case .tell: desk.callAll(s)
+    case .rest: break
     case .pin(let on): withAnimation(Motion.isLess ? nil : .easeOut(duration: 0.2)) { desk.pin(s, on) }
     }
   }
@@ -102,7 +108,7 @@ struct Moons: View {
     let size = min(Hand.planet, r * 0.72), mood = Mood(s)
     return FaceView(desk.face(s), size: size).background { Circle().fill(T.page).padding(-12) }.overlay { if mood == .works { Comet(T.works, width: 4.5).padding(-12) } else { Circle().strokeBorder(mood == .needs ? T.needs : T.ink(0.25), lineWidth: 3).padding(-12) } }
       .shadow(color: mood.ink.opacity(0.35), radius: 46)
-      .overlay(alignment: .bottom) { VStack(spacing: 0) { Txt(desk.names[s.id] ?? s.soul, .crew, T.text).lineLimit(1); if r > 150 { Txt(L("\(n) ที่", "\(n) places"), .small, T.text2) } }.fixedSize().offset(y: r > 150 ? 70 : 44) }
+      .overlay(alignment: .bottom) { VStack(spacing: 0) { Txt(desk.names[s.id] ?? s.soul, .crew, T.text).lineLimit(1); if r > 150 { Txt(L("\(n) ที่", n == 1 ? desk.at(s) : "\(n) places"), .small, T.text2) } }.fixedSize().offset(y: r > 150 ? 70 : 44) }
   }
   @ViewBuilder private func one(_ m: Moon, _ on: Bool) -> some View {
     switch m.what {
@@ -115,9 +121,10 @@ struct Moons: View {
         .scaleEffect(on ? 1.28 : 1).shadow(color: on ? mood.ink.opacity(0.7) : .black.opacity(0.35), radius: on ? 20 : 9, y: on ? 0 : 4).animation(.easeOut(duration: 0.12), value: on)
         .overlay { if m.wide > 0 { name(p, m, on) } }
         .contentShape(Circle()).accessibilityElement(children: .ignore).accessibilityLabel("\(p.words), \(p.about)")
-    case .look: skill("eye", L("ดูที่นี่", "Look here"), m, on)
+    case .menu: skill("ellipsis", L("เมนู", "Menu"), m, on)
     case .open: skill("arrow.up.right", L("เปิดแชท", "Open chat"), m, on)
     case .tell(let n): skill("megaphone.fill", L("บอกทั้ง \(n) ที่", "Tell all \(n)"), m, on)
+    case .rest: let asks = Resting.shared.asks[held.session.id] != nil; if Resting.shared.going.contains(held.session.id) { skill(Resting.moon, L("กำลังหลับ…", "falling asleep …"), m, on).overlay { SpinArc(T.works, width: 3, part: 0.35, seconds: 1.4).padding(-6) } } else { skill(Resting.moon, Resting.sleep, m, on || asks) }
     case .pin(let to): skill(to ? "pin.fill" : "pin.slash.fill", to ? L("ปักหมุด", "Pin") : L("เลิกปัก", "Unpin"), m, on)
     }
   }
@@ -132,6 +139,10 @@ struct Moons: View {
       .scaleEffect(on ? 1.16 : 1).shadow(color: .black.opacity(0.35), radius: 10, y: 4).animation(.easeOut(duration: 0.12), value: on)
       .overlay(alignment: .top) { Txt(words, .small.weight(.semibold), T.text).lineLimit(1).fixedSize().offset(y: on ? -30 : -24) }.contentShape(Circle()).accessibilityElement(children: .ignore).accessibilityLabel(words)
   }
+  private func asks(_ words: String, _ c: CGPoint, _ r: CGFloat, _ z: CGSize) -> some View {
+    let w: CGFloat = min(340, z.width - 32), above = c.y - r - 84
+    return Txt(words, .row, T.onText).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true).padding(.horizontal, 18).padding(.vertical, 12).frame(maxWidth: w).background(T.text, in: .rect(cornerRadius: 22, style: .continuous)).shadow(color: .black.opacity(0.4), radius: 20, y: 8).position(x: min(max(c.x, w / 2 + 16), z.width - w / 2 - 16), y: above > 36 ? above : c.y + r + 118)
+  }
   /// What the place under the finger said last, before one goes there. It stands over the ring, where no hand covers it, and does not move with the finger;
   /// under the ring only when there is no room above
   private func glance(_ p: Spot, _ c: CGPoint, _ r: CGFloat, _ z: CGSize) -> some View {
@@ -143,94 +154,3 @@ struct Moons: View {
       .task(id: p.id) { await desk.glance(p.session) }
   }
 }
-
-// ── how one holds ──
-
-extension View {
-  /// face: from the top of this view to the middle of the face in it; nil: its own middle
-  func holds(_ desk: Desk, _ s: Session, face: CGFloat? = nil) -> some View { modifier(Holds(desk: desk, s: s, face: face)) }
-  /// a computer or a team that is held: one message to everybody in it
-  func calls(_ desk: Desk, _ m: Machine, _ c: Crew? = nil) -> some View { modifier(Calls(isEmpty: (c?.sessions ?? m.sessions).isEmpty) { desk.call(m, c) }) }
-  func calls(_ desk: Desk, _ w: Work) -> some View { modifier(Calls(isEmpty: w.all.isEmpty) { desk.call(w) }) }
-  /// the look of a button that can be held, too
-  func holdable() -> some View { buttonStyle(Tapped()) }
-}
-
-/// An ordinary button has the finger from the moment it comes down, and a hold never begins on it. This one asks for it only when it goes up again
-private struct Tapped: PrimitiveButtonStyle {
-  func makeBody(configuration c: Configuration) -> some View { c.label.contentShape(Rectangle()).onTapGesture { c.trigger() }.accessibilityAction { c.trigger() } }
-}
-
-private struct Holds: ViewModifier {
-  let desk: Desk, s: Session, face: CGFloat?
-  @State private var size = CGSize.zero
-  private func begins(_ here: CGPoint, _ there: CGPoint) { desk.hold(s, at: CGPoint(x: there.x - here.x + size.width / 2, y: there.y - here.y + (face ?? size.height / 2))) }
-  func body(content: Content) -> some View {
-    let spots = desk.spots(of: s)
-    content.onGeometryChange(for: CGSize.self) { $0.size } action: { size = $0 }
-      .gesture(Press { state, here, there in
-        switch state {
-        case .began: begins(here, there)
-        case .changed: desk.drag(there)
-        case .ended: desk.lift()
-        default: desk.letGo()
-        }
-      })
-      #if os(macOS)
-      .overlay { RightClick { here, there in begins(here, there); desk.lift() } }
-      #endif
-      // (without a finger: the same things by name)
-      .accessibilityActions {
-        ForEach(spots.count > 1 ? spots : []) { p in Button(p.words) { desk.look(p.session) } }
-        if spots.count > 1 { Button(L("ส่งข้อความถึงทุกที่ของมัน", "Message all its places")) { desk.callAll(s) } }
-        Button(desk.isPinned(s) ? L("เลิกปักหมุด", "Unpin") : L("ปักหมุดไว้ด้านบน", "Pin to the top")) { desk.pin(s, !desk.isPinned(s)) }
-        if Sister.one.canOpen { Button(L("เปิดแชทใน Oracle One", "Open its chat in Oracle One")) { Sister.one.open(s.chat) } }
-      }
-  }
-}
-
-private struct Calls: ViewModifier {
-  let isEmpty: Bool, call: () -> Void
-  func body(content: Content) -> some View {
-    if isEmpty { content } else {
-      content.gesture(Press { state, _, _ in if state == .began { call() } })
-        #if os(macOS)
-        .overlay { RightClick { _, _ in call() } }
-        #endif
-        .accessibilityAction(named: L("ส่งถึงทุกคนที่นี่", "Message everybody here")) { call() }
-    }
-  }
-}
-
-#if os(iOS)
-/// a long press that goes on as a drag. UIKit's own: a list that scrolls keeps its finger, and gives it up once the press has begun
-private struct Press: UIGestureRecognizerRepresentable {
-  let then: (UIGestureRecognizer.State, _ here: CGPoint, _ there: CGPoint) -> Void
-  func makeUIGestureRecognizer(context: Context) -> UILongPressGestureRecognizer { let r = UILongPressGestureRecognizer(); r.minimumPressDuration = 0.32; r.allowableMovement = 12; return r }
-  func handleUIGestureRecognizerAction(_ r: UILongPressGestureRecognizer, context: Context) { then(r.state, context.converter.localLocation, context.converter.location(in: .named(Desk.space))) }
-}
-#else
-/// the same with the left button of a mouse
-private struct Press: NSGestureRecognizerRepresentable {
-  let then: (NSGestureRecognizer.State, _ here: CGPoint, _ there: CGPoint) -> Void
-  func makeNSGestureRecognizer(context: Context) -> NSPressGestureRecognizer { let r = NSPressGestureRecognizer(); r.minimumPressDuration = 0.32; r.allowableMovement = 8; return r }
-  func handleNSGestureRecognizerAction(_ r: NSPressGestureRecognizer, context: Context) { then(r.state, context.converter.localLocation, context.converter.location(in: .named(Desk.space))) }
-}
-/// the right button only: every other click goes through to what lies below
-private struct RightClick: NSViewRepresentable {
-  let then: (_ here: CGPoint, _ there: CGPoint) -> Void
-  final class Catcher: NSView {
-    var then: (CGPoint, CGPoint) -> Void = { _, _ in }
-    override var isFlipped: Bool { true }
-    override func hitTest(_ p: NSPoint) -> NSView? {
-      guard let e = NSApp.currentEvent, e.type == .rightMouseDown || (e.type == .leftMouseDown && e.modifierFlags.contains(.control)) else { return nil }
-      return super.hitTest(p)
-    }
-    override func rightMouseDown(with e: NSEvent) { tell(e) }
-    override func mouseDown(with e: NSEvent) { tell(e) }
-    private func tell(_ e: NSEvent) { if let w = window, let c = w.contentView { let p = e.locationInWindow; then(convert(p, from: nil), CGPoint(x: p.x, y: c.bounds.height - p.y)) } }
-  }
-  func makeNSView(context: Context) -> Catcher { let v = Catcher(); v.then = then; return v }
-  func updateNSView(_ v: Catcher, context: Context) { v.then = then }
-}
-#endif

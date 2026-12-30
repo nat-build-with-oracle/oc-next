@@ -12,6 +12,8 @@ public final class FarReach: Reaching, @unchecked Sendable {
   private var rest: Set<String> = []
   private var asks: [WireApproval] = []
   private var works: [String: DoorWork] = [:]
+  /// when the terminals that ask something were looked at last
+  private var lookedAgain = Date.distantPast
   private var faces: [String: Face] = [:], pictures: [String: String] = [:]
   /// what was read of the chats that were open, so that only what is new has to come; the last one asked for is the last. size: about, in bytes
   private struct Talk { var id: String; var bytes: Int; var etag: String?; var messages: [WireMessage]; var size = 0 }
@@ -22,15 +24,19 @@ public final class FarReach: Reaching, @unchecked Sendable {
   private var owed = DoorDone()
   /// Notes that were written or changed here, by id, and whether the reader was: the Mac does not have them yet. They are kept on the disk, because somebody may write
   /// something down without a line and end the app. The words themselves stand in notes.json
-  private struct Unsent: Codable, Equatable { var notes: Set<String> = []; var reader = false }
+  private struct Unsent: Codable, Equatable { var notes: Set<String> = []; var reader = false; var deeds: [SlateDeed]? }
   private var unsent = Unsent() { didSet { if unsent != oldValue, let unsentFile { try? JSONEncoder().encode(unsent).write(to: unsentFile, options: .atomic) } } }
   private var unsentFile: URL?
   /// the Mac at the other end of the line knows what a note is. An older one would say yes to it and forget it
   private var takesNotes = false, isSending = false
+  /// the same for what was done on a canvas
+  private var takesDeeds = false, isTelling = false
   private var wants: [String: Int] = [:]
+  /// this app shows plugins, and the Mac tells it when something of them is another one
+  private let showsPlugins: Bool
   @MainActor private weak var store: OracleStore?
 
-  public init(base: URL, token: String?, folder: URL) { line = HTTPPurr(base: base, token: token, seals: true); self.folder = folder }
+  public init(base: URL, token: String?, folder: URL, plugins: Bool = false) { line = HTTPPurr(base: base, token: token, seals: true); self.folder = folder; showsPlugins = plugins }
   /// whose lists it fills
   @MainActor public func fills(_ s: OracleStore) {
     store = s
@@ -52,6 +58,11 @@ public final class FarReach: Reaching, @unchecked Sendable {
       lock.withLock { self.unsent.notes.formUnion(new.map(\.id)); if reader != nil { self.unsent.reader = true } }
       Task { await self.sendNotes() }
     }
+    s.files.onDeed = { [weak self] d in
+      guard let self else { return }
+      lock.withLock { self.unsent.deeds = (self.unsent.deeds ?? []) + [d] }
+      Task { await self.sendDeeds() }
+    }
   }
   /// One after the other, so that an older version never arrives behind a newer one. What does not arrive goes out with the next line
   @MainActor private func sendNotes() async {
@@ -72,6 +83,20 @@ public final class FarReach: Reaching, @unchecked Sendable {
       lock.withLock { unsent.notes.subtract(sent); if isSame { unsent.reader = false } }
     }
   }
+  /// In the order in which they were done, and none before the Mac has the ones before it
+  @MainActor private func sendDeeds() async {
+    guard lock.withLock({ let may = takesDeeds && !isTelling; if may { isTelling = true }; return may }) else { return }
+    defer { lock.withLock { isTelling = false } }
+    while true {
+      let some = lock.withLock { takesDeeds ? Array((unsent.deeds ?? []).prefix(50)) : [] }
+      guard !some.isEmpty else { return }
+      do { try await line.post("/one/done", DoorDone(deeds: some)) } catch {
+        // (what the Mac does not understand it will not understand later, either)
+        guard (error as? PurrError)?.status == 400 else { return }
+      }
+      lock.withLock { let rest = (unsent.deeds ?? []).filter { d in !some.contains { $0.id == d.id } }; unsent.deeds = rest.isEmpty ? nil : rest }
+    }
+  }
   /// What the Mac says of the notes counts, whatever the clock here says; only what it does not have yet waits for its turn, unless it is the older one
   @MainActor private func hear(_ n: DoorNews) {
     guard let files = store?.files else { return }
@@ -90,7 +115,8 @@ public final class FarReach: Reaching, @unchecked Sendable {
     if !new.isEmpty { files.note(new, told: true); lock.withLock { unsent.notes.subtract(new.map(\.id)) } }
     if let r = n.reader, !mine.reader { files.reads(r, told: true) }
     if let i = n.issues { files.issue(i) }
-    if n.isAll == true { Task { await sendNotes() } }
+    if n.isAll == true { lock.withLock { takesDeeds = n.canvases != nil }; Task { await sendNotes(); await sendDeeds() } }
+    if let c = n.canvases { files.tell(c, isNew: n.isAll == true) }
   }
   private func tell(_ d: DoorDone) { guard !d.isEmpty else { return }; lock.withLock { owed.add(d) }; Task { await pay() } }
   /// all that is owed goes out together; what does not arrive is owed again
@@ -130,13 +156,13 @@ public final class FarReach: Reaching, @unchecked Sendable {
     AsyncThrowingStream { c in
       let run = Task {
         // whoever answers after this line has ended has to prove who it is first
-        defer { line.doubt(); lock.withLock { takesNotes = false } }
+        defer { line.doubt(); lock.withLock { (takesNotes, takesDeeds) = (false, false) } }
         do {
           // first what was done here meanwhile: else the Mac's older word would undo it
           await pay()
           while !Task.isCancelled {
             let pace = Thrift.shared.pace
-            let known = await MainActor.run { DoorKnown(lasts: store?.lasts.filter { $0.value.v == 3 }.mapValues(\.modified) ?? [:], every: pace) }
+            let known = await MainActor.run { DoorKnown(lasts: store?.lasts.filter { $0.value.v == 3 }.mapValues(\.modified) ?? [:], every: pace, plugins: showsPlugins ? true : nil) }
             // the Mac says every ten seconds that it is there
             let all: AsyncThrowingStream<DoorNews, Error> = line.lines("/one/live", known, silence: 35)
             var isOver = true
@@ -153,10 +179,18 @@ public final class FarReach: Reaching, @unchecked Sendable {
       c.onTermination = { _ in run.cancel() }
     }
   }
+  /// While something waits for the person its terminal is looked at again now and then: another question may stand there by now, and herdr says "blocked" of both
+  private func asksOn() -> Bool {
+    guard herd.all.values.contains(where: { $0.status == "blocked" }), lookedAgain.timeIntervalSinceNow < -Thrift.shared.wait(8) else { return false }
+    lookedAgain = .now
+    return true
+  }
   private func take(_ n: DoorNews) async -> [WireEvent] {
-    guard n != DoorNews() else { return [] }
+    // (a sign of life: nothing is new but the time)
+    guard n != DoorNews() else { await MainActor.run { board.hearsSilence() }; return lock.withLock { asksOn() } ? [WireEvent(type: "agents.changed")] : [] }
     let (old, now, asked, worked) = lock.withLock { () -> (Herd, Herd, Bool, Bool) in
-      let old = herd
+      // (what somebody does is in `doing`: only who works, and since when, is asked for again)
+      let old = herd, wasAtWork = works.mapValues(\.since)
       if n.isAll == true { herd = Herd(); works = [:] }
       for b in n.bodies ?? [] { herd.all[b.id] = b }
       for id in n.gone ?? [] { herd.all[id] = nil }
@@ -167,14 +201,16 @@ public final class FarReach: Reaching, @unchecked Sendable {
       if let v = n.works { works = v }
       if let v = n.faces { faces = v }
       if let v = n.pictures { pictures = v }
-      return (old, herd, n.asks != nil, n.works != nil)
+      return (old, herd, n.asks != nil, n.works != nil && works.mapValues(\.since) != wasAtWork || asksOn())
     }
     let souls = now.souls
     await MainActor.run {
       store?.take(n)
       hear(n)
-      if board.souls != souls { board.souls = souls }
+      board.take(souls)
       if let a = n.accounts, board.accounts != a { board.accounts = a }
+      if let p = n.apps, board.plugins != p { board.plugins = p }
+      board.hearsSilence()
     }
     if n.faces != nil || n.pictures != nil { await show(); Task { await fetchPictures() } }
     if n.isAll == true { return [WireEvent(type: "hello")] }
@@ -205,6 +241,27 @@ public final class FarReach: Reaching, @unchecked Sendable {
     await show()
   }
 
+  // ── canvases ──
+  @MainActor private var reading: Set<String> = []
+  /// Somebody looks at this canvas: its rows are asked for, unless they are here as they lie there now
+  @MainActor public func canvas(_ of: String) async {
+    guard let files = store?.files, lock.withLock({ takesDeeds }), files.slateHeads[of] != nil, !files.isRead(of), reading.insert(of).inserted else { return }
+    defer { reading.remove(of) }
+    guard let got: DoorSlate = try? await line.get("/one/canvas?of=\(line.esc(of))", wait: 20) else { return }
+    files.take(got.rows, of: of, mark: got.mark, again: lock.withLock { unsent.deeds ?? [] })
+  }
+  /// a picture that is on the screen now and was not fetched yet
+  @MainActor public func slatePicture(_ sum: String, large: Bool) async -> Bool {
+    guard let files = store?.files, lock.withLock({ takesDeeds }), let d = try? await line.fetch("/one/canvas/picture?sum=\(line.esc(sum))" + (large ? "&large=1" : ""), wait: 60) else { return false }
+    let folder = SlatePictures.folder(files)
+    return await Task.detached { SlatePictures.keep(d, sum, large: large, in: folder) }.value
+  }
+  /// a photo from here onto a canvas: the Mac makes the copies, and its oracle hears of it there
+  public func putPicture(_ file: URL, on of: String, thai: Bool) async throws {
+    let f = try await upload(file, name: file.lastPathComponent, mediaType: "image/jpeg")
+    try await known { _ = try await line.post("/one/canvas/put", DoorPicture(of: of, file: f.path, thai: thai), wait: 40) }
+  }
+
   // ── what the store asks ──
   private func body(_ s: String) -> Body? { lock.withLock { herd.all[s] } }
   public func sessions() async throws -> [WireSession] { lock.withLock { herd }.sessions }
@@ -214,6 +271,8 @@ public final class FarReach: Reaching, @unchecked Sendable {
   public func writer(_ s: String) async throws -> WireWriter? { lock.withLock { herd }.writer(s) }
   public func session(of b: Body) -> [Body] { lock.withLock { herd }.session(of: b) }
   public func canRest(_ s: String) -> Bool { lock.withLock { rest.contains(s) } }
+  /// (an older Mac says 404 to it: there are none then)
+  public func plugins(_ q: PluginAsk) async -> Data? { try? await line.post("/one/plugins", q) }
 
   public func transcript(_ s: String, etag: String?) async throws -> (messages: [WireMessage], etag: String?)? {
     let (bytes, had) = lock.withLock { (wants[s] ?? Reach.usual, talks.first { $0.id == s }) }, kept = had?.bytes == bytes ? had : nil
@@ -252,7 +311,7 @@ public final class FarReach: Reaching, @unchecked Sendable {
   public func type(_ text: String, into s: String) async throws { try await type(text, files: [], into: s) }
   /// the Mac has the files by now, and carries them to the computer of this chat
   public func type(_ text: String, files: [String], into s: String) async throws {
-    do { try await line.post("/one/say", DoorWords(id: s, text: text, files: files.isEmpty ? nil : files), wait: files.isEmpty ? 40 : 180) } catch let e as PurrError where [502, 503, 504].contains(e.status) {
+    do { try await line.post("/one/say", DoorWords(id: s, text: text, files: files.isEmpty ? nil : files), wait: body(s)?.slept != nil ? 280 : files.isEmpty ? 40 : 180) } catch let e as PurrError where [502, 503, 504].contains(e.status) {
       // the Mac's app went away while it was typed there: it may have arrived. Nobody knows, so it is not sent again by itself
       throw PurrError.noConnection
     }
@@ -294,8 +353,15 @@ public final class FarReach: Reaching, @unchecked Sendable {
   public func trust(_ r: NewPane) async throws { try await line.post("/one/trust", r) }
   public func discard(_ r: NewPane) async throws { try await line.post("/one/discard", r) }
   public func interrupt(_ s: String) async throws { try await line.post("/one/esc", DoorWords(id: s), wait: 20) }
-  public func wake(_ s: String) async throws { try await line.post("/one/wake", DoorWords(id: s), wait: 60) }
-  public func sleep(_ s: String) async throws { try await line.post("/one/sleep", DoorWords(id: s), wait: 60) }
+  public func wake(_ s: String) async throws { try await line.post("/one/wake", DoorWords(id: s), wait: 240) }
+  public func sleep(_ s: String) async throws { try await sleep(s, anyway: false) }
+  public func sleep(_ s: String, anyway: Bool) async throws { try await line.post("/one/sleep", DoorWords(id: s, anyway: anyway ? true : nil), wait: 75) }
+  /// (an older Mac says only that it was done)
+  public func rouse(_ s: String) async throws -> Woken {
+    let d = try await line.post("/one/wake", DoorWords(id: s), wait: 240)
+    return try JSONDecoder().decode(Woken.self, from: d)
+  }
+  public func stirs(_ all: [String]) async throws -> [String: [Stir]] { try await known { try JSONDecoder().decode([String: [Stir]].self, from: await line.post("/one/stirs", DoorIDs(ids: all), wait: 40)) } }
   public func stop(turn: String, session: String?) async throws { try await line.post("/one/stop", DoorStop(turn: turn, id: session)) }
   public func turn(_ r: TurnRequest) -> AsyncThrowingStream<WireTurnEvent, Error> {
     let all: AsyncThrowingStream<WireTurnEvent, Error> = line.lines("/one/turn", r)

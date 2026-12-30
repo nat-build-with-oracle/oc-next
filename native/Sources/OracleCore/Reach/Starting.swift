@@ -63,6 +63,7 @@ extension Reach {
     guard Scripts.isWord(session), await board.accounts.contains(where: { $0.account == a && $0.sessions?.contains(session) == true }) else { throw PurrError(status: 404, message: PurrError.noPlace) }
     if !hasTold(f.path, of: a) { _ = try await folders(of: a) }
     guard hasTold(f.path, of: a) else { throw PurrError(status: 404, message: "there is no such folder") }
+    hush(f.path, of: a)
     let d = try await shell.run(Scripts.open(session, f.path, Self.name(f)), in: a, wait: 100)
     guard let r = Reading.pane(d, a, session) else { throw PurrError(status: 502, message: "no answer") }
     remember(r)
@@ -75,6 +76,7 @@ extension Reach {
       await look(r.account)
       let s = String(decoding: try await shell.run(Scripts.glance(r), in: r.account, wait: 10), as: UTF8.self)
       if let b = body(in: r.pane, r.session, of: r.account) {
+        greets(b)
         if r.made != nil, b.name == nil { _ = try? await shell.run(Scripts.call(r), in: r.account, wait: 10) }
         return Reading.isSignedOut(s) ? .signedOut(b) : .ready(b)
       }
@@ -137,19 +139,21 @@ extension Scripts {
   /// what stands on its screen
   static func glance(_ r: NewPane) -> String { path + "\(herdr(r)) pane read \(r.pane) --source visible </dev/null\n" }
   /// "Yes, I trust this folder" is looked for with the cursor, and taken only when the cursor stands on it: "No, exit" is the first one
-  static func trust(_ r: NewPane) -> String {
+  static func trust(_ r: NewPane) -> String { take(r, "I trust this folder") }
+  /// the choice with these words
+  static func take(_ r: NewPane, _ words: String) -> String {
     path + #"""
     i=0
     while [ $i -lt 8 ]; do
       i=$((i + 1)); s=$(\#(herdr(r)) pane read \#(r.pane) --source visible </dev/null)
-      printf '%s' "$s" | grep -qF 'I trust this folder' || { echo 'it does not ask any more' >&2; exit 9; }
-      printf '%s' "$s" | grep -F 'I trust this folder' | grep -qF '❯' && { \#(herdr(r)) pane send-keys \#(r.pane) Enter </dev/null; exit; }
+      printf '%s' "$s" | grep -qF '\#(words)' || { echo 'it does not ask any more' >&2; exit 9; }
+      printf '%s' "$s" | grep -F '\#(words)' | grep -qF '❯' && { \#(herdr(r)) pane send-keys \#(r.pane) Enter </dev/null; exit; }
       \#(herdr(r)) pane send-keys \#(r.pane) Down </dev/null; sleep 0.3
     done
     echo 'the question did not take the answer' >&2; exit 7
     """# + "\n"
   }
-  /// Closes the workspace that was made for it, but never one in which there is a conversation. A worktree that was made for it goes, too: git keeps
+  /// Closes the pane that was made for it, and with it its workspace, unless others are in there; but never one in which there is a conversation. A worktree that was made for it goes, too: git keeps
   /// one in which anything was written, and a branch that has something of its own
   static func discard(_ r: NewPane) -> String {
     path + "\(herdr(r)) agent get \(r.pane) </dev/null 2>/dev/null | grep -q '\"agent_session\":{' && { echo 'somebody talks there already' >&2; exit 9; }\n" + (r.made.map { made in #"""
@@ -159,7 +163,7 @@ extension Scripts {
       \#(herdr(r)) worktree remove --workspace \#(r.workspace) </dev/null && { git -C "$M" branch -d '\#(made)' >/dev/null 2>&1; exit 0; };;
     esac
 
-    """# } ?? "") + "\(herdr(r)) workspace close \(r.workspace) </dev/null\n"
+    """# } ?? "") + "\(herdr(r)) pane close \(r.pane) </dev/null\n"
   }
 }
 

@@ -1,0 +1,7 @@
+{ "api": 1,
+  "name": { "th": "ทีละเรื่อง", "en": "One thing" },
+  "about": { "th": "โน้ตหนึ่งอันจากของคุณ กับเวลา 25 นาที", "en": "One of your notes, and 25 minutes for it" },
+  "icon": "target",
+  "colour": "red",
+  "wants": { "tasks": { "th": "หยิบโน้ตที่ยังเปิดอยู่มาทีละอัน", "en": "to take one of your open notes" } },
+  "places": ["tile"] }

@@ -72,10 +72,6 @@ struct ChatHeader: View {
           if Sister.desk.canOpen, !b.pane.isEmpty { Button { Sister.desk.open(chat.id) } label: { Label(L("ดูใน Oracle Desk", "Show in Oracle Desk"), systemImage: Sister.deskSymbol) } }
           RowMenu(nav: nav, body_: b)
           if Casts.shared.last != nil { Button { nav.about = Casts.page; nav.page = .places } label: { Label(L("คำตอบของข้อความที่ส่งหลายแชท", "Answers to the message for several"), systemImage: "bubble.left.and.bubble.right") } }
-          if Here.reach.canRest(b.id) {
-            let up = !b.pane.isEmpty
-            Button { Task { do { if up { try await Here.reach.sleep(b.id) } else { try await Here.reach.wake(b.id) } } catch { nav.conversation?.problem = error.localizedDescription } } } label: { Label(up ? L("ให้หลับ", "Let it sleep") : L("ปลุก", "Wake it"), systemImage: up ? "moon.zzz" : "sunrise") }.disabled(b.status == "working")
-          }
           Divider()
           Button { openSettings() } label: { Label(L("ตั้งค่า…", "Settings…"), systemImage: "gearshape") }
         }

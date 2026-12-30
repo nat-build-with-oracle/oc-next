@@ -19,66 +19,109 @@ struct Overview<Top: View>: View {
   @ViewBuilder let top: () -> Top
   @State private var over = false
   var body: some View {
-    let all = desk.rows(under: over), busy = desk.busy, recent = desk.recent(besides: busy), pins = desk.pinsAside ? [] : desk.pins
+    let all = desk.rows(under: over), pins = desk.pinsAside ? [] : desk.pins, isList = desk.page.isList
     GeometryReader { g in
       // whoever is looked at stands beside the page, not on it
-      let aside = desk.aside(g.size.width), width = g.size.width - aside, narrow = width < 600
+      let ground = desk.ground(g.size.width), width = g.size.width - ground.taken, narrow = width < 600, slim = width < 480 || g.size.height < 420
       VStack(spacing: 0) {
         top()
-        if !pins.isEmpty { PinBar(desk: desk, pins: pins) }
+        if !pins.isEmpty, !(slim && Hand.hasTouch && desk.list == .canvas) { PinBar(desk: desk, pins: pins) }
         ScrollViewReader { to in
           ScrollView {
             VStack(alignment: .leading, spacing: 0) {
-              Summary(desk: desk, machines: all).padding(.top, pins.isEmpty ? 0 : 12)
-              if !busy.isEmpty || !recent.isEmpty { Working(desk: desk, all: busy, before: recent) }
-              VStack(spacing: 0) { if desk.level == .works { ForEach(desk.works) { WorkRow(desk: desk, w: $0) } } else if desk.level != .tasks { ForEach(all) { MachineRow(desk: desk, m: $0) } } }.padding(.horizontal, narrow ? 8 : 24).onHover { over = $0 }
-              if desk.level == .tasks { TasksPage(desk: desk) }
+              Color.clear.frame(height: 0).id("top")
+              // (both as wide as on every other page, also over a canvas or a board that takes the whole window: nothing of them moves when one goes there)
+              VStack(alignment: .leading, spacing: 0) {
+                Summary(desk: desk, machines: all, width: width).padding(.top, pins.isEmpty ? 0 : 12)
+                if desk.list != nil, desk.list != .canvas { Working(desk: desk, width: min(1100, width)) }
+              }.frame(maxWidth: 1100).frame(maxWidth: .infinity)
+              // (what the person has put there, on the first page alone. All of them live in Apps)
+              if desk.isFirst { PluginTiles(desk: desk, width: width) }
+              VStack(spacing: 0) { if desk.list == .works { ForEach(desk.works) { WorkRow(desk: desk, w: $0) } } else if isList { ForEach(all) { MachineRow(desk: desk, m: $0) } } }.padding(.horizontal, narrow ? 8 : 24).onHover { over = $0 }
+              if desk.list == .tasks { TasksPage(desk: desk) }
+              if desk.list == .canvas { SlatePage(desk: desk, wide: min(1680, width)) }
+              if desk.page == .apps { AppsPage(desk: desk, width: min(1100, width)) }
+              if case .pack(let id) = desk.page { PackPage(desk: desk, id: id, width: min(1100, width)).id(id) }
               if !all.isEmpty { foot(narrow) }
-            }.frame(maxWidth: desk.level == .tasks && desk.pad.isBoard ? 1680 : 1100).frame(maxWidth: .infinity).thinScrollers()
+            }.overlayPreferenceValue(FaceSpots.self) { Flight(desk: desk, spots: $0) }.frame(minWidth: 0, maxWidth: desk.list == .tasks && desk.pad.isBoard || desk.list == .canvas ? 1680 : 1100, alignment: .leading).frame(minWidth: 0, maxWidth: .infinity).thinScrollers()
           }
-          .contentMargins(.bottom, desk.covers(aside), for: .scrollContent)
-          .onChange(of: desk.reach.board.looked) { desk.reread() }.onChange(of: desk.reach.board.souls) { desk.seesWhoStops() }
+          .contentMargins(.bottom, desk.covers(ground), for: .scrollContent)
+          .onChange(of: desk.reach.board.looked, initial: true) { desk.reread(); desk.looksAtSlates() }.onChange(of: desk.reach.board.souls) { desk.seesWhoStops() }
+          // (from one list to another it stays as deep as it was. What is about something else begins at its top; on a phone every page does: there the place on the last one says nothing)
+          .onChange(of: desk.page) { was, now in if desk.fresh == nil, !was.isList || !now.isList || narrow && Hand.hasTouch { to.scrollTo("top", anchor: .top) }; if now != .apps { AppFind.one.close() } }
+          // (the page does not move for a keyboard, and on a phone that one lies over the field)
+          .onChange(of: desk.pad.isJotting) { if desk.pad.isJotting, narrow, Hand.hasTouch { withAnimation(Motion.isLess ? nil : .easeOut(duration: 0.25)) { to.scrollTo("jot", anchor: UnitPoint(x: 0.5, y: 0.03)) } } }
+          .onChange(of: desk.packs.filter(\.isPlaced).map(\.id), initial: true) { desk.settle() }
+          // (one that was taken out or switched off meanwhile has no page any more)
+          .onChange(of: desk.shelf.all) { desk.settle(); if case .pack(let id) = desk.page, !desk.shelf.all.isEmpty, desk.pack(id)?.page == nil { desk.show(.apps) } }
+          // (what was activated or put back stands among the tiles on top. The button for it is far below)
+          // (a moment later: its tile has only just come)
+          .onChange(of: desk.shelf.lit) { if desk.page == .apps, let id = desk.shelf.lit { Task { try? await Task.sleep(for: .milliseconds(80)); withAnimation(Motion.isLess ? nil : .easeOut(duration: 0.35)) { to.scrollTo("tile " + id, anchor: .center) } } } }
           .onChange(of: desk.fresh) { if let f = desk.fresh { withAnimation(Motion.isLess ? nil : .easeOut(duration: 0.3)) { to.scrollTo(f, anchor: .center) } } }
         }
-      }.overlay { if desk.level == .tasks, desk.pad.isOver { BoardOver(desk: desk) } }.padding(desk.front == .left ? .leading : .trailing, aside).moves(.spring(duration: 0.34, bounce: 0.06), "\(aside) \(desk.front)")
-        .environment(\.isNarrow, narrow).environment(\.isRoomy, width >= 900)
+      }.overlay { if desk.list == .tasks, desk.pad.isOver { BoardOver(desk: desk) } }.padding(.leading, ground.left).padding(.trailing, ground.right).opacity(ground.isFull ? 0 : 1).allowsHitTesting(!ground.isFull).accessibilityHidden(ground.isFull).moves(.spring(duration: 0.34, bounce: 0.06), "\(ground)")
+        .environment(\.isNarrow, narrow).environment(\.isSlim, slim).environment(\.isRoomy, width >= 900)
     }
   }
   private func foot(_ narrow: Bool) -> some View {
-    HStack { if desk.level != .tasks { Txt(L("หนึ่งขีด = หนึ่ง session", "One tick = one session"), .small, T.text2) }; Spacer(minLength: 12); if let v = Bundle.main.object(forInfoDictionaryKey: "CalVer") as? String, !v.isEmpty { Txt(v, .small, T.text2).textSelection(.enabled) }; if !narrow { Spacer(minLength: 12) }; if !narrow, desk.level != .tasks { Txt(L("กดเครื่องหรือทีมเพื่อกาง กดค้างเพื่อส่งถึงทุกคน", "Click a computer or a team to open it, hold it to message everybody"), .small, T.text2) } }
+    let isList = desk.page.isList
+    return HStack { if isList { Txt(L("หนึ่งขีด = หนึ่ง session", "One tick = one session"), .small, T.text2) }; Spacer(minLength: 12); if let v = Bundle.main.object(forInfoDictionaryKey: "CalVer") as? String, !v.isEmpty { Txt(v, .small, T.text2).textSelection(.enabled) }; if !narrow { Spacer(minLength: 12) }; if !narrow, isList { Txt(L("กดเครื่องหรือทีมเพื่อกาง กดค้างเพื่อส่งถึงทุกคน", Hand.hasTouch ? "Tap a computer or a team to open it, hold it to message everybody" : "Click a computer or a team to open it, hold it to message everybody"), .small, T.text2) } }
       .padding(.horizontal, narrow ? 24 : 40).padding(.top, 22).padding(.bottom, 26)
   }
 }
 
-/// the one number, what they all do, and the way to one more
+/// the one number, what they all do, and the way to one more; and the bar. The same on every page: only the number is the page's own
 private struct Summary: View {
-  let desk: Desk, machines: [Machine]
+  let desk: Desk, machines: [Machine], width: CGFloat
   @Environment(\.isNarrow) private var narrow
+  @Environment(\.isSlim) private var slim
+  @Environment(\.dynamicTypeSize) private var reader
   var body: some View {
+    // (on a phone whose canvas it is stands in the bar over the page, and the button for the thumb goes to the other pages)
+    if slim, Hand.hasTouch, desk.list == .canvas { SlateFaces(desk: desk).padding(.horizontal, 16).padding(.top, 4).padding(.bottom, 14) } else { whole }
+  }
+  @ViewBuilder private var whole: some View {
     let all = machines.flatMap(\.sessions), known = machines.contains { !$0.isAsking && !$0.isLost }, lost = machines.count { $0.isLost || $0.isQuiet }, role = narrow ? Role.totalNarrow : .total
-    VStack(alignment: .leading, spacing: 26) {
+    let plan = BarPlan(desk.bar, moods: MoodLine.widths(all, lost, reader), width: width), inside = min(1100, width) - 2 * BarPlan.side(narrow), app: String? = if case .pack(let id) = desk.page { id } else { nil }, isApps = desk.page == .apps, isCanvas = desk.list == .canvas
+    VStack(alignment: .leading, spacing: narrow ? 16 : 26) {
+      if narrow, let app { AppSign(desk: desk, id: app).padding(.bottom, -8) }
       HStack(alignment: .bottom, spacing: narrow ? 12 : 16) {
-        if desk.level == .tasks { TaskFigures(desk: desk) } else {
-        Text(known ? "\(all.count)" : "…").tracking(narrow ? -3 : -4).monospacedDigit().foregroundStyle(T.text).figures(role).contentTransition(.numericText()).moves(.easeOut(duration: 0.25), all.count)
+        if desk.list == .tasks { TaskFigures(desk: desk) } else if isCanvas { SlateFigures(desk: desk) } else if desk.list == nil { PageFigures(desk: desk, room: inside - (narrow || app == nil ? 0 : AppSign.width(desk.pack(app!), app!) + 16)) } else {
+        Text(known ? "\(all.count)" : "…").tracking(narrow ? -3 : -4).foregroundStyle(T.text).figures(role).contentTransition(.numericText()).moves(.easeOut(duration: 0.25), all.count)
         VStack(alignment: .leading, spacing: 0) {
           Txt(all.count == 1 ? "session" : L("session", "sessions"), .beside, T.text)
           Txt(machines.isEmpty ? L("กำลังถาม", "asking") : L("บน \(machines.count) เครื่อง", machines.count == 1 ? "on 1 computer" : "on \(machines.count) computers"), .beside.weight(.regular), T.text2).lineLimit(1).minimumScaleFactor(0.7)
         }.padding(.bottom, narrow ? 2 : 8)
         }
         Spacer(minLength: 8)
-        Button { desk.start() } label: { HStack(spacing: 7) { Image(systemName: "plus").font(.system(size: 13, weight: .bold)); if !narrow { Text(L("เปิด session", "New session")) } } }.buttonStyle(Pill(kind: .primary, height: 44)).help("⌘N").accessibilityLabel(L("เปิด session", "New session")).disabled(!known).padding(.bottom, narrow ? 2 : 8)
+        if let app {
+          // (without a number of its own its icon and name stand at the left already)
+          if !narrow, desk.shelf.view(app, .page).map({ $0.parts?.head != nil }) ?? (desk.pack(app) != nil) { AppSign(desk: desk, id: app).padding(.bottom, 8) }
+        } else if isApps {
+          HStack(spacing: 8) { if narrow { FindButton() }; NewApp(desk: desk) }.padding(.bottom, narrow ? 2 : 8)
+        } else if isCanvas { SlateAdd(desk: desk).padding(.bottom, narrow ? 2 : 8) }
+        else { HStack(spacing: 8) { if known { SeekButton(desk: desk) }; Button { desk.start() } label: { HStack(spacing: 7) { Image(systemName: "plus").font(.system(size: 13, weight: .bold)); if !narrow { Text(L("เปิด session", "New session")) } } }.buttonStyle(Pill(kind: .primary, height: 44)).help("⌘N").accessibilityLabel(L("เปิด session", "New session")).disabled(!known) }.padding(.bottom, narrow ? 2 : 8) }
       }.accessibilityElement(children: .contain)
-      HStack(alignment: .center, spacing: 12) { FlowRow(spacing: narrow ? 18 : 26, line: 6) {
-        ForEach([Mood.works, .done, .free, .needs], id: \.self) { m in
-          let n = all.count(m), presses = m == .needs && n > 0
-          HStack(spacing: 8) {
-            RoundedRectangle(cornerRadius: 3).fill(m.ink).frame(width: 8, height: 16)
-            HStack(spacing: 5) { Txt("\(n)", .body.weight(.semibold), presses ? T.needsText : T.text); Txt(m.words, .body.weight(presses ? .semibold : .regular), presses ? T.needsText : T.text2) }
-          }.fixedSize().accessibilityElement(children: .combine)
-        }
-        if lost > 0 { Txt(L("\(lost) เครื่องไม่ตอบ", lost == 1 ? "1 computer does not answer" : "\(lost) computers do not answer"), .body, T.danger).fixedSize() }
-      }; if !all.isEmpty { Levels(desk: desk) } }
-    }.padding(.horizontal, narrow ? 24 : 40).padding(.bottom, 26)
+      if narrow {
+        if isCanvas { SlateFaces(desk: desk) } else if !isApps { MoodLine(all: all, lost: lost, isShort: app != nil) }
+        if isApps, AppFind.one.isOpen { FindField(desk: desk) } else if !all.isEmpty { PackSwitch(desk: desk, plan: plan) }
+      } else {
+        // (in Apps the field stands where the moods are, on the page of canvases the faces, and as high: so the bar never goes up or down)
+        let moods = MoodLine(all: all, lost: lost).opacity(isApps || isCanvas ? 0 : 1).accessibilityHidden(isApps || isCanvas).frame(width: plan.isBelow ? nil : max(0, plan.beside), alignment: .leading).frame(maxWidth: plan.isBelow ? .infinity : nil, alignment: .leading)
+          .overlay(alignment: .leading) { if isApps { FindField(desk: desk).frame(maxWidth: 440) } else if isCanvas { SlateFaces(desk: desk).padding(.trailing, plan.isBelow ? 0 : 8) } }
+        if plan.isBelow { moods; if !all.isEmpty { PackSwitch(desk: desk, plan: plan) } }
+        else { HStack(alignment: .center, spacing: 0) { moods; Spacer(minLength: 0); if !all.isEmpty { PackSwitch(desk: desk, plan: plan) } } }
+      }
+    }.padding(.horizontal, BarPlan.side(narrow)).padding(.bottom, narrow ? 18 : 26)
+  }
+}
+/// on a phone the field to find one by its name comes in the place of the bar, when it is asked for
+private struct FindButton: View {
+  var body: some View {
+    if !AppFind.one.isOpen {
+      Button { AppFind.one.isOpen = true; AppFind.one.wantsKeys = true } label: { Image(systemName: "magnifyingglass").font(.system(size: 16, weight: .semibold)).foregroundStyle(T.text).frame(width: 44, height: 44).background(T.ink(0.08), in: .circle).contentShape(Circle()) }
+        .buttonStyle(.plain).hand().accessibilityLabel(L("หาแอป", "Find an app"))
+    }
   }
 }
 
@@ -95,34 +138,13 @@ struct Ticks: View {
   }
 }
 
-/// how far all of it is unfolded: the computers alone, their teams, or everybody
-private struct Levels: View {
-  let desk: Desk
-  @Environment(\.isRoomy) private var roomy
-  var body: some View {
-    // with their words where there is room for them
-    row(roomy).fixedSize()
-  }
-  private func row(_ words: Bool) -> some View {
-    HStack(spacing: 2) {
-      ForEach(Level.allCases, id: \.self) { l in
-        let on = desk.level == l, asks = l == .tasks ? desk.notesForMe : 0
-        Button { withAnimation(Motion.isLess ? nil : .easeOut(duration: 0.2)) { desk.show(l) } } label: {
-          HStack(spacing: 6) { Image(systemName: l.symbol).font(.system(size: 12.5, weight: .medium)); if words { Text(l.words).font(.system(size: Role.small.size, weight: .medium)).lineLimit(1).fixedSize() }; if asks > 0 { Text("\(asks)").font(.system(size: Role.small.size, weight: .bold)).monospacedDigit().foregroundStyle(T.needsText) } }
-            .foregroundStyle(on ? T.text : T.text2).padding(.horizontal, words ? 11 : 10).frame(height: Hand.level).background { if on { Capsule().fill(T.chosen).shadow(color: .black.opacity(0.14), radius: 1, y: 1) } }.contentShape(Rectangle().inset(by: -5))
-        }.buttonStyle(.plain).hand().help(l == .tasks ? L("สิ่งที่ต้องทำ และ issue ที่เปิดอยู่", "What there is to do, and the open issues") : l == .works ? L("แยกตามงาน ข้ามทุกเครื่อง", "By what one works on, across all computers") : L("กางถึงระดับ\(l.words)", "Unfold as far as \(l.words.lowercased())")).accessibilityLabel(asks > 0 ? L("\(l.words) รอคุณ \(asks)", "\(l.words), \(asks) waiting for you") : l.words).accessibilityAddTraits(on ? .isSelected : [])
-      }
-    }.padding(2).background(T.ink(0.07), in: .capsule)
-  }
-}
-
 /// who is in a folded team: a few faces, and how many more
 struct Faces: View {
   let desk: Desk, sessions: [Session]
-  var ground = T.well
+  var ground = T.well, most = Self.most
   static let most = 6
   var body: some View {
-    let first = sessions.prefix(Self.most), more = sessions.count - first.count
+    let first = sessions.prefix(most), more = sessions.count - first.count
     HStack(spacing: 6) {
       HStack(spacing: -7) { ForEach(first) { s in FaceView(desk.face(s), size: Hand.tiny).padding(1.5).background(ground, in: .circle) } }
       if more > 0 { Txt("+\(more)", .small, T.text2).monospacedDigit().fixedSize() }
@@ -135,29 +157,31 @@ private struct MachineRow: View {
   let desk: Desk, m: Machine
   @Environment(\.isNarrow) private var narrow
   var body: some View {
-    let open = desk.isOpen(m) && !m.busy.isEmpty
+    // (the last line tells who sleeps in teams that are folded or have nobody else)
+    let some = !m.busy.isEmpty || !m.asleep.isEmpty, open = desk.isOpen(m) && some, asleep = m.crews.filter { $0.sessions.isEmpty || !desk.isOpen($0) }.flatMap(\.asleep)
     VStack(spacing: 0) {
       Hover("machine:" + m.id) { over in
         HStack(spacing: 0) {
-          Button { if !m.busy.isEmpty { desk.turn(m) } } label: { (narrow ? AnyView(tight(open)) : AnyView(wide(open))).padding(.leading, Lane.side).frame(maxHeight: .infinity).contentShape(Rectangle()) }
-            .holdable().hand(!m.busy.isEmpty).calls(desk, m).accessibilityLabel("\(m.id), \(about), \(m.sessions.count) session").accessibilityValue(open ? L("กางอยู่", "unfolded") : "")
-          Plus(words: L("เปิด session บน \(m.id)", "New session on \(m.id)"), quiet: false) { desk.start(m, m.only) }.disabled(m.isLost || m.crews.isEmpty).padding(.leading, narrow ? 14 : 24).padding(.trailing, Lane.side)
+          Button { if some { desk.turn(m) } } label: { (narrow ? AnyView(tight(open)) : AnyView(wide(open))).padding(.leading, Lane.side).frame(maxHeight: .infinity).contentShape(Rectangle()) }
+            .holdable().hand(some).calls(desk, m).accessibilityLabel("\(m.id), \(about), \(m.sessions.count) session").accessibilityValue(open ? L("กางอยู่", "unfolded") : "")
+          FreeMoon(desk: desk, all: m.sessions, title: m.id)
+          Plus(words: L("เปิด session บน \(m.id)", "New session on \(m.id)"), quiet: false) { desk.start(m, m.only) }.disabled(m.isLost || m.crews.isEmpty).padding(.leading, narrow ? 2 : 6).padding(.trailing, Lane.side)
         }.frame(height: narrow ? Hand.machine + 8 : Hand.machine).background(RoundedRectangle(cornerRadius: 14).fill(T.ink(over && !open ? 0.03 : 0)).padding(.vertical, 6))
       }
       if open {
-        VStack(spacing: 0) { if let c = m.only { People(desk: desk, c: c).padding(.top, 4) } else { ForEach(m.busy) { CrewRow(desk: desk, m: m, c: $0) } } }.padding(.vertical, 6).background(T.well, in: .rect(cornerRadius: 16, style: .continuous)).padding(.bottom, 14)
+        VStack(spacing: 0) { if let c = m.only { People(desk: desk, c: c).padding(.top, 4) } else { ForEach(m.busy) { CrewRow(desk: desk, m: m, c: $0) } }; AsleepLine(desk: desk, key: m.id, all: asleep).padding(.horizontal, narrow ? 10 : Lane.side).padding(.vertical, 4) }.padding(.vertical, 6).background(T.well, in: .rect(cornerRadius: 16, style: .continuous)).padding(.bottom, 14)
       }
     }.overlay(alignment: .top) { Rectangle().fill(T.line).frame(height: 1) }
   }
   private func wide(_ open: Bool) -> some View {
     HStack(spacing: 0) {
-      HStack(spacing: 0) { Chevron(open: open).opacity(m.busy.isEmpty ? 0 : 1); sign; VStack(alignment: .leading, spacing: 0) { Txt(m.id, .machine, T.text).lineLimit(1); aside }.padding(.leading, 12); Spacer(minLength: 8) }.frame(width: Lane.names)
+      HStack(spacing: 0) { Chevron(open: open).opacity(m.busy.isEmpty && m.asleep.isEmpty ? 0 : 1); sign; VStack(alignment: .leading, spacing: 0) { Txt(m.id, .machine, T.text).lineLimit(1); aside }.padding(.leading, 12); Spacer(minLength: 8) }.frame(width: Lane.names)
       if m.isLost { why } else { Ticks(sessions: m.sessions, height: 26).overlay(alignment: .trailing) { if !open, let c = m.only { FacesBeside(desk: desk, c: c) } }.opacity(dim); count.frame(width: Lane.count, alignment: .trailing).opacity(dim) }
     }
   }
   private func tight(_ open: Bool) -> some View {
     HStack(spacing: 0) {
-      Chevron(open: open).opacity(m.busy.isEmpty ? 0 : 1)
+      Chevron(open: open).opacity(m.busy.isEmpty && m.asleep.isEmpty ? 0 : 1)
       sign.padding(.trailing, 12)
       VStack(alignment: .leading, spacing: 6) { HStack(alignment: .firstTextBaseline, spacing: 8) { Txt(m.id, .machine, T.text).lineLimit(1); aside }; if m.isLost { why } else { Ticks(sessions: m.sessions, height: 18).opacity(dim) } }
       if !m.isLost { count.fixedSize().padding(.leading, 14) }
@@ -207,7 +231,8 @@ private struct CrewRow: View {
               Txt("\(c.sessions.count)", .crewCount, T.text).monospacedDigit().frame(width: narrow ? 34 : Lane.count, alignment: .trailing)
             }.padding(.leading, Lane.side).frame(maxHeight: .infinity).contentShape(Rectangle())
           }.holdable().hand().calls(desk, m, c).accessibilityLabel("\(called.name) \(called.user ?? ""), \(c.sessions.count) session").accessibilityValue(open ? L("กางอยู่", "unfolded") : "")
-          Plus(words: L("เปิด session ใน \(called.name) บน \(m.id)", "New session in \(called.name) on \(m.id)"), quiet: true) { desk.start(m, c) }.padding(.leading, narrow ? 14 : 24).padding(.trailing, Lane.side)
+          FreeMoon(desk: desk, all: c.sessions, title: L("\(c.session) บน \(m.id)", "\(c.session) on \(m.id)"))
+          Plus(words: L("เปิด session ใน \(called.name) บน \(m.id)", "New session in \(called.name) on \(m.id)"), quiet: true) { desk.start(m, c) }.padding(.leading, narrow ? 2 : 6).padding(.trailing, Lane.side)
         }.frame(height: Hand.crew).background(T.ink(over ? 0.03 : 0))
       }
       if open { People(desk: desk, c: c) }
@@ -276,6 +301,7 @@ private struct WorkRow: View {
             }
           }
           if !active.isEmpty, rest > 0 { turner(L("เฉพาะที่ทำงานอยู่", "Only those at work")) }
+          AsleepLine(desk: desk, key: w.id, all: w.asleep, at: true)
         }.padding(.horizontal, narrow ? 10 : Lane.side).padding(.vertical, 12).background(T.well, in: .rect(cornerRadius: 16, style: .continuous)).padding(.bottom, 14)
       }
     }.overlay(alignment: .top) { Rectangle().fill(T.line).frame(height: 1) }
@@ -314,6 +340,7 @@ private struct People: View {
       }
       // (somebody may stand under two rows then: only one of them can be scrolled to)
       Tiles(least: Lane.tile + (isAll ? 60 : 0), gap: 8) { ForEach(people) { s in Tile(desk: desk, s: s, name: names[s.id] ?? s.soul, at: isAll ? desk.at(s) : nil).id(isOwn ? s.id : c.id + " " + s.id) } }
+      AsleepLine(desk: desk, key: c.id, all: isAll ? team.flatMap(\.asleep) : (one ?? c).asleep, at: isAll)
     }.padding(.horizontal, narrow ? 10 : Lane.side).padding(.top, team.isEmpty ? 0 : 6).padding(.bottom, 10)
   }
 }

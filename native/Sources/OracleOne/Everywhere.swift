@@ -72,6 +72,7 @@ struct EveryRow: Identifiable, Equatable {
   /// Reads all of them for as long as somebody looks, each by itself: a computer that takes long holds up nobody. One at work every two seconds and the others now and
   /// then; where nothing is new that costs a line
   static func follow(_ ids: [ChatID], _ nav: Nav) async {
+    ids.forEach { nav.store.widen($0) }
     await withTaskGroup(of: Void.self) { g in
       for id in ids {
         g.addTask { @MainActor in

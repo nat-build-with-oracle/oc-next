@@ -27,6 +27,8 @@ public enum TextSize: Int, CaseIterable, Sendable { case small, normal, large }
     tellAnswers = d.object(forKey: "tellAnswers") as? Bool ?? true
     sound = d.object(forKey: "sound") as? Bool ?? false
   }
+  /// for a program that draws one picture and ends: nothing of it is kept
+  public func speak(_ l: Lang) { saves = false; lang = l }
   private func save(_ key: String, _ value: Any) { if saves { UserDefaults.standard.set(value, forKey: key) } }
   func apply() {
     #if os(macOS)

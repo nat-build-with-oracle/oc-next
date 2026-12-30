@@ -10,9 +10,9 @@ import SwiftUI
   var body: some Scene {
     WindowGroup { Doorway(.desk) { _ in Root() } }
       .commands {
-        CommandGroup(replacing: .newItem) { Button(L("เปิด session…", "New session…")) { Root.shown?.start() }.keyboardShortcut("n") }
+        CommandGroup(replacing: .newItem) { Button(L("เปิด session…", "New session…")) { Root.shown?.start() }.keyboardShortcut("n"); Button(L("หา oracle…", "Find an Oracle…")) { if let d = Root.shown { if d.seek == nil { d.seeks() } else { d.seek = nil } } }.keyboardShortcut("k") }
         CommandGroup(replacing: .toolbar) {
-          ForEach(Array(Level.allCases.enumerated()), id: \.element) { i, l in Button(l.words) { Root.shown?.show(l) }.keyboardShortcut(KeyEquivalent(Character("\(i + 1)"))) }
+          if let d = Root.shown { PageKeys(desk: d) }
         }
       }
   }
@@ -23,32 +23,55 @@ struct Root: View {
   /// the one the menu bar and a stage act on
   static weak var shown: Desk?
   @State private var desk = Desk(Boot.shared.reach!, remembers: !Boot.shared.isStage && !Boot.shared.isDemo)
-  @State private var settings = false
   @Environment(\.scenePhase) private var phase
+  @Environment(\.horizontalSizeClass) private var room
   var body: some View {
     let trouble = LineTrouble.now(Boot.shared.store)
     ZStack {
-      Overview(desk: desk) { VStack(spacing: 0) { bar; if let trouble { Line(t: trouble) } } }.opacity(desk.opener == nil ? 1 : 0).allowsHitTesting(desk.opener == nil).accessibilityHidden(desk.opener != nil)
+      Overview(desk: desk) { VStack(spacing: 0) { Bar(desk: desk); if let trouble { Line(t: trouble) } } }.opacity(desk.opener == nil ? 1 : 0).allowsHitTesting(desk.opener == nil).accessibilityHidden(desk.opener != nil)
         // (a keyboard makes the sidebar shorter, not the page)
         .ignoresSafeArea(.keyboard)
       if let o = desk.opener { NewSession(desk: desk, o: o).transition(.opacity) }
       Sides(desk: desk).opacity(desk.opener == nil ? 1 : 0).allowsHitTesting(desk.opener == nil).ignoresSafeArea(.keyboard)
       Corner(desk: desk).opacity(desk.opener == nil ? 1 : 0).allowsHitTesting(desk.opener == nil)
-      Turner(desk: desk)
       Idea(desk: desk)
+      SlateCamera(desk: desk)
+      Turner(desk: desk)
+      SlateOver(desk: desk)
+      if let s = desk.seek { Finder(desk: desk, seek: s).transition(.opacity) }
+      if let m = desk.many { ManySheet(desk: desk, m: m).transition(.opacity) }
       if let h = desk.held { Moons(desk: desk, held: h).transition(.opacity) }
+      MenuLayer(desk: desk)
+      Zones(desk: desk).ignoresSafeArea(.keyboard)
+      ElsewhereCard(desk: desk)
       ToldBar(desk: desk)
     }
-    .coordinateSpace(.named(Desk.space)).moves(.easeOut(duration: 0.14), desk.held == nil)
-    .onChange(of: phase, initial: true) { desk.isSeen = phase != .background }
+    .environment(\.slateFetcher, desk.slate.fetcher)
+    // (the page measures itself; what lies over it, a new session and the field for an idea, did not know that a phone is narrow)
+    .environment(\.isNarrow, room == .compact).coordinateSpace(.named(Desk.space)).moves(.easeOut(duration: 0.14), desk.held == nil).moves(.easeOut(duration: 0.12), desk.seek == nil).moves(.easeOut(duration: 0.12), desk.many == nil)
+    .onChange(of: phase, initial: true) { desk.isSeen = phase != .background; if desk.isSeen { Task { await desk.shelf.look() } } }
+    // (the Mac says with its news that something of the plugins is another one; then, and once a minute, they are asked for)
+    .onChange(of: desk.reach.board.plugins) { if desk.isSeen { Task { await desk.shelf.look() } } }.task { await desk.followShelf() }
     .moves(.easeOut(duration: 0.16), desk.opener == nil)
     .background(T.page.ignoresSafeArea())
-    .sheet(isPresented: $settings) { SettingsView(desk: desk) }
-    .onAppear { Self.shown = desk; Boot.shared.ownChat = { Self.shown?.shows($0) }; Boot.shared.ownStep = { [desk] n, v in if n == "settings" { settings = true; return true }; return await desk.step(n, v) } }
+    .sheet(isPresented: Bindable(desk).showsSettings) { SettingsView(desk: desk) }
+    .onAppear { Self.shown = desk; Boot.shared.ownChat = { Self.shown?.shows($0) }; Boot.shared.ownWork = { Self.shown?.isSending == true }; Boot.shared.ownStep = { [desk] n, v in if n == "settings" { desk.showsSettings = true; return true }; if n == "thumb" { ThumbSpots.show(v); return true }; return await desk.step(n, v) } }
   }
-  private var bar: some View {
-    HStack(spacing: 4) { Spacer(minLength: 0); if desk.pinsAside, !desk.pins.isEmpty { PinSwitch(desk: desk) }; Button { settings = true } label: { Image(systemName: "gearshape").font(.system(size: 17, weight: .medium)).foregroundStyle(T.text2).touchable() }.buttonStyle(.plain).mark(.settings).accessibilityLabel(L("ตั้งค่า", "Settings")) }
-      .padding(.horizontal, 18).frame(height: 52)
+}
+
+/// what stands over the page at the right; and on a phone whose canvas one looks at, because there is no room for a line of its own
+private struct Bar: View {
+  let desk: Desk
+  @Environment(\.isSlim) private var slim
+  @Environment(\.horizontalSizeClass) private var size
+  var body: some View {
+    let isCanvas = slim && desk.list == .canvas
+    HStack(spacing: 4) {
+      if isCanvas { SlateFigures(desk: desk) } else if Boot.shared.isDemo, !Boot.shared.isStage { DemoMark() }
+      Spacer(minLength: 0)
+      if desk.pinsAside, !desk.pins.isEmpty, !isCanvas { PinSwitch(desk: desk) }
+      Button { desk.showsSettings = true } label: { Image(systemName: "gearshape").font(.system(size: 17, weight: .medium)).foregroundStyle(T.text2).touchable() }.buttonStyle(.plain).mark(.settings).accessibilityLabel(L("ตั้งค่า", "Settings"))
+    }.padding(.leading, slim ? 16 : 18).padding(.trailing, slim ? 8 : 18).frame(height: isCanvas ? 60 : size == .compact ? 40 : 52)
   }
 }
 

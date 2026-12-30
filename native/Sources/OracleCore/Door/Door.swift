@@ -5,7 +5,7 @@ import Observation
 
 /// The way in for an iPad or an iPhone. It has no ssh, so it asks the Oracle One of a Mac, which is at every place already.
 ///
-/// Only what the app itself does can be asked for: the list, the end of a transcript, a terminal's screen, words for a chat, a choice in a menu.
+/// Only what the app itself does can be asked for: the list, the end of a transcript, a terminal's screen, words for a chat, a choice in a menu, what a plugin shows and a press there, what lies on a canvas.
 /// No command and no file. It listens on this computer alone (127.0.0.1); Tailscale puts https before it, for the person's own network; and
 /// every request has to carry a seal made with the key, which a device gets by scanning a code on this Mac (DoorSeal).
 @MainActor @Observable public final class Door {
@@ -19,6 +19,10 @@ import Observation
   public nonisolated let port: UInt16, outside: UInt16
   /// how the person has the app here
   @ObservationIgnored public var hello: () -> DoorHello = { DoorHello(app: "one", machine: "") }
+
+  /// what plugins show, for a device: Oracle One gives both. The number is another one when there may be something else to see
+  @ObservationIgnored public var plugins: (@MainActor @Sendable (PluginAsk) async -> Data)?
+  @ObservationIgnored public var pluginNumber: () -> Int? = { nil }
 
   @ObservationIgnored private let store: OracleStore
   @ObservationIgnored private let reach: Reach
@@ -98,7 +102,7 @@ import Observation
       switch "\(a.method) \(a.path)" {
       case "GET /one/hello": return .json(await hello())
       case "POST /one/live": return .lines(await live(try said()))
-      case "GET /one/talk": return .json(try await talk(id, had: a.query["had"], after: a.query["after"], bytes: min(200_000_000, max(100_000, a.query["bytes"].flatMap { Int($0) } ?? Reach.usual))))
+      case "GET /one/talk": await isRead(id); return .json(try await talk(id, had: a.query["had"], after: a.query["after"], bytes: min(200_000_000, max(100_000, a.query["bytes"].flatMap { Int($0) } ?? Reach.usual))))
       case "GET /one/screen": return .json(Text(text: try await reach.screen(id)))
       case "GET /one/menu": return .json(WireAskAnswer(ask: try await reach.menu(id)))
       case "GET /one/face": guard let d = await picture(id) else { throw PurrError(status: 404, message: "no picture") }; return .data(200, d, "image/png")
@@ -112,6 +116,9 @@ import Observation
         // an answer may take many seconds to get here, and the terminal asks for something else by then
         guard c.menu.asks(try await reach.menu(c.id)) else { throw PurrError(status: 409, message: "it does not ask any more") }
         if let s = c.several, !c.cancel { try await reach.choose(c.id, several: s, text: c.text) } else { try await reach.choose(c.id, option: c.option, text: c.text, cancel: c.cancel) }
+      case "GET /one/canvas": return .json(await canvas(a.query["of"] ?? ""))
+      case "GET /one/canvas/picture": return .data(200, try await shot(a.query["sum"] ?? "", large: a.query["large"] != nil), "application/octet-stream")
+      case "POST /one/canvas/put": return .json(try await put(try said()))
       case "GET /one/skills": return .json(try await reach.skills(of: Account(a.query["account"] ?? "")))
       case "GET /one/folders": return .json(try await reach.folders(of: Account(a.query["account"] ?? "")))
       case "POST /one/open": let o: DoorOpen = try said(); return .json(try await reach.open(Folder(path: o.folder, used: 0), in: o.session, of: Account(o.account)))
@@ -123,12 +130,19 @@ import Observation
       case "POST /one/close": let w: DoorWords = try said(); try await reach.close(w.id)
       case "POST /one/allow": let v: DoorVerdict = try said(); try await reach.approve(v.id, allow: v.allow, always: v.always, reason: v.reason)
       case "POST /one/esc": let w: DoorWords = try said(); try await reach.interrupt(w.id)
-      case "POST /one/wake": let w: DoorWords = try said(); try await reach.wake(w.id)
-      case "POST /one/sleep": let w: DoorWords = try said(); try await reach.sleep(w.id)
+      case "POST /one/wake": let w: DoorWords = try said(); return .json(try await reach.rouse(w.id))
+      case "POST /one/sleep": let w: DoorWords = try said(); try await reach.sleep(w.id, anyway: w.anyway == true)
+      case "POST /one/stirs": let i: DoorIDs = try said(); return .json(try await reach.stirs(Array(i.ids.prefix(200))))
       case "POST /one/stop": let s: DoorStop = try said(); try await reach.stop(turn: s.turn, session: s.id)
       case "POST /one/turn": return .lines(try turn(try said()))
       case "POST /one/peek": let i: DoorIDs = try said(); await store.peek(i.ids.map { "s:" + $0 })
       case "POST /one/done": await take(try said())
+      case "POST /one/plugins":
+        guard var q = try? PluginAsk.read(a.body) else { throw PurrError(status: 400, message: "not understood") }
+        guard PluginAsk.atDoor.contains(q.do), let plugins = await plugins else { throw PurrError(status: 404, message: "not here") }
+        // (whose folder somebody asks from is a word of this Mac)
+        q.from = nil
+        return .data(200, await plugins(q), "application/json")
       default: throw PurrError(status: 404, message: "not here")
       }
       return .json(Fine())
@@ -141,24 +155,7 @@ import Observation
     guard let r = try await reach.read(id, etag: had, bytes: bytes) else { return DoorTalk(same: true) }
     var all = r.messages, from: String?
     if let after, let i = all.lastIndex(where: { $0.uuid == after }) { all.removeFirst(i + 1); from = after }
-    return DoorTalk(etag: r.etag, from: from, messages: all.map(Self.lean))
-  }
-  /// a step shows the first 4000 letters of what it was given and of what came of it (TurnFold): the rest stays here
-  private nonisolated static func lean(_ m: WireMessage) -> WireMessage {
-    func cut(_ v: JSON) -> JSON {
-      switch v {
-      case .string(let s): return s.utf8.count > 4000 ? .string(String(s.prefix(4000))) : v
-      case .array(let a): return .array(a.map(cut))
-      case .object(let o): return .object(o.mapValues(cut))
-      default: return v
-      }
-    }
-    var m = m
-    for i in m.blocks.indices where m.blocks[i].type != "text" {
-      if let t = m.blocks[i].text, t.utf8.count > 4000 { m.blocks[i].text = String(t.prefix(4000)) }
-      if let v = m.blocks[i].input { m.blocks[i].input = cut(v) }
-    }
-    return m
+    return DoorTalk(etag: r.etag, from: from, messages: all.map(\.lean))
   }
   private nonisolated func turn(_ r: TurnRequest) throws -> AsyncStream<Data> {
     let all = reach.turn(r)
@@ -178,6 +175,48 @@ import Observation
     guard let u = reach.board.faces[soul]?.image else { return nil }
     return await Task.detached { try? Data(contentsOf: u) }.value
   }
+  // ── canvases ──
+  /// The heads with their marks, made anew when a row is another one. A device needs nothing of how a row came here
+  @ObservationIgnored private var slated: (from: [String: SlateRow], heads: [String: SlateHead]) = ([:], [:])
+  private func heads() -> [String: SlateHead] {
+    let now = store.files.slates
+    if slated.from != now { slated = (now, Dictionary(uniqueKeysWithValues: store.files.slateHeads.map { of, h in var h = h; h.mark = Self.mark(rows(of)); return (of, h) })) }
+    return slated.heads
+  }
+  private func rows(_ of: String) -> [SlateRow] { Slate.rows(store.files.slates.values, of: of).map { var r = $0; (r.sign, r.from) = (nil, nil); for i in r.things.indices { r.things[i].file = nil }; return r } }
+  private static func mark(_ r: [SlateRow]) -> String { let e = JSONEncoder(); e.outputFormatting = .sortedKeys; return String(DoorSeal.sum((try? e.encode(r)) ?? Data()).prefix(16)) }
+  private func canvas(_ of: String) -> DoorSlate { let r = rows(of); return DoorSlate(mark: Self.mark(r), rows: r) }
+  /// one of our two copies of a picture, and only of one that lies on a canvas now
+  private func shot(_ sum: String, large: Bool) async throws -> Data {
+    let folder = SlatePictures.folder(store.files)
+    guard store.files.slates.values.contains(where: { $0.isShown && $0.things.contains { $0.versions.contains { $0.sum == sum } } }), let u = SlatePictures.url(sum, large: large, in: folder),
+      let d = await Task.detached(operation: { try? Data(contentsOf: u) }).value else { throw PurrError(status: 404, message: "no picture") }
+    return d
+  }
+  private func put(_ p: DoorPicture) async throws -> SlateRow {
+    guard p.of.isEmpty || store.files.slateHeads[p.of] != nil || reach.board.souls.contains(where: { Slate.folder(of: $0.id) == p.of }), let u = reach.sent(p.file) else { throw PurrError(status: 404, message: "no such canvas") }
+    do { let r = try await store.files.putSlate([u], on: p.of, thai: p.thai); tellSlates(); return r } catch let e as SlateNo { throw PurrError(status: 422, message: e.why) }
+  }
+  /// Deeds that are done already: a line that broke may bring them twice
+  @ObservationIgnored private var done: [String] = []
+  private func follow(_ deeds: [SlateDeed]) {
+    for d in deeds.prefix(100) where !done.contains(d.id) { done = done.suffix(300) + [d.id]; store.files.slate(d) }
+    tellSlates()
+  }
+  /// What was done from a device goes into the oracle's chat from here, because Oracle Desk may not be open. Tried again until it got there; with nothing to tell nothing runs
+  @ObservationIgnored private var telling: Task<Void, Never>?
+  private func tellSlates() {
+    guard telling == nil else { return }
+    telling = Task { [store, reach] in
+      while !Task.isCancelled, store.files.owesSlates {
+        _ = await store.files.tellSlates(through: reach) { r in reach.board.hears(r) { store.said($0.id) ?? store.said($0.session) ?? $0.changed } } heard: { store.files.wrote(to: $0) }
+        guard store.files.owesSlates else { break }
+        try? await Task.sleep(for: .seconds(30))
+        store.files.reload()
+      }
+      telling = nil
+    }
+  }
   /// read, pinned or written there: the same is true here
   private func take(_ d: DoorDone) {
     let marks = (d.marks ?? [:]).filter { $0.key.hasPrefix("s:") }
@@ -190,6 +229,7 @@ import Observation
     if let w = d.written { store.files.wrote(w) }
     if let n = d.notes { store.files.note(n.compactMap(allowed), told: true) }
     if let r = d.reader, r.count <= 200 { store.files.reads(r, told: true) }
+    if let d = d.deeds { follow(d) }
     store.setNeedsRebuild()
     // the device has read an answer that may be news here: without it the chat would look unread
     store.peek(Array(marks.keys))
@@ -229,8 +269,9 @@ import Observation
     private let door: Door
     @MainActor private var known: DoorKnown?, last = DoorNews(), isFirst = true
     /// a device on a phone's line wants its news in bundles
-    private let every: Double
-    @MainActor init(_ d: Door, _ k: DoorKnown) { every = min(30, max(1, k.every ?? 1)); (door, known) = (d, k); d.came(1) }
+    private let every: Double, showsApps: Bool
+    private var quiet: Double { every > 1 ? 20 : 10 }
+    @MainActor init(_ d: Door, _ k: DoorKnown) { every = min(30, max(1, k.every ?? 1)); showsApps = k.plugins == true; (door, known) = (d, k); d.came(1) }
     deinit { Task { @MainActor [door] in door.came(-1) } }
     @MainActor func next() async -> Data? {
       var waited = 0.0
@@ -241,14 +282,18 @@ import Observation
         var line = DoorNews()
         // until this Mac has looked around itself there is nothing to tell
         if door.store.isListed {
-          let now = door.snapshot()
+          var now = door.snapshot()
+          // (nobody else is told of them, or looks for what is new in them)
+          if showsApps { now.apps = door.pluginNumber() }
           line = Door.changes(now, since: last)
-          if known != nil { line.notes = now.notes }
+          // what nobody would see goes with the next line that says something, or with the next sign of life: each line wakes the radio of a phone
+          if known == nil, waited < quiet, door.plain(now, every > 1) == door.plain(last, every > 1) { continue }
+          if known != nil { (line.notes, line.canvases) = (now.notes, now.canvases) }
           if let k = known { line.lasts = now.lasts?.filter { k.lasts[$0.key] != $0.value.modified || $0.value.v != 3 }; line.isAll = true; known = nil }
           last = now
         }
-        // (a sign of life every ten seconds)
-        if line != DoorNews() || waited >= 10 { return try? JSONEncoder().encode(line) }
+        // (a sign of life; a device gives the line up after 35 seconds without one)
+        if line != DoorNews() || waited >= quiet { return try? JSONEncoder().encode(line) }
       }
     }
   }
@@ -281,6 +326,19 @@ import Observation
     n.notes = store.files.notes
     n.reader = store.files.reader ?? ""
     n.issues = store.files.issues
+    n.canvases = heads()
+    return n
+  }
+  /// Chats a device reads: that one of these grew it has to know at once
+  @ObservationIgnored private var reads: [String: Date] = [:]
+  private func isRead(_ id: String) { reads[id] = .now }
+  /// What of it somebody sees. That a transcript grew is no news by itself, unless the chat is read there; and a device that saves can wait for the words of those
+  /// that are still at work: none of these is unread
+  private func plain(_ n: DoorNews, _ saves: Bool) -> DoorNews {
+    var n = n
+    n.bodies = n.bodies?.map { b in var b = b; if (reads[b.id]?.timeIntervalSinceNow ?? -.infinity) < -600 { (b.size, b.changed) = (0, 0) }; return b }
+    n.lasts = n.lasts?.filter { !saves || n.works?[$0.key] == nil }.mapValues { l in var l = l; (l.modified, l.ids, l.at) = (0, nil, nil); return l }
+    if saves { n.works = n.works?.mapValues { DoorWork(doing: nil, since: $0.since) } }
     return n
   }
   private static func changes(_ now: DoorNews, since old: DoorNews) -> DoorNews {
@@ -309,7 +367,9 @@ import Observation
     n.written = more(now.written, old.written)
     n.notes = more(now.notes, old.notes)
     n.reader = whole(now.reader, old.reader)
+    n.apps = whole(now.apps, old.apps)
     n.issues = whole(now.issues, old.issues)
+    n.canvases = whole(now.canvases, old.canvases)
     return n
   }
 }

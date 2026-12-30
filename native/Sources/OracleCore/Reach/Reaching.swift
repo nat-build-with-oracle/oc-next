@@ -9,8 +9,14 @@ public protocol Reaching: PurrAPI {
   func screen(_ s: String) async throws -> String
   /// Esc in its pane: what a person at that terminal would press
   func interrupt(_ s: String) async throws
-  /// a purrbot there can put this body to sleep, or wake it
+  /// this one can be put to sleep, or woken
   func canRest(_ s: String) -> Bool
+  // to sleep and awake again (Sleeping.swift)
+  /// anyway: the person knows what stops with it. Without that an error says what would (Stir.read)
+  func sleep(_ s: String, anyway: Bool) async throws
+  func rouse(_ s: String) async throws -> Woken
+  /// what would stop with each of these
+  func stirs(_ all: [String]) async throws -> [String: [Stir]]
   /// read more of this transcript from now on: false when that is all there is, or as much as one can hold
   @discardableResult func readsMore(_ s: String) -> Bool
   /// everybody in the herdr session of this body, on every computer that has a session of this name
@@ -29,6 +35,8 @@ public protocol Reaching: PurrAPI {
   func close(_ s: String) async throws
   /// somebody waits for the answers of these: read them as soon as they grow. true: that is done elsewhere, the store has nothing to do
   func peeks(_ sessions: [String]) -> Bool
+  /// What plugins show there (PluginAsk.atDoor): the Oracle One of a Mac answers a device beside it. nil: nobody there knows them. An app on the Mac itself asks through a socket
+  func plugins(_ q: PluginAsk) async -> Data?
 }
 
 // one purrbot has these; many places together do not (yet)
@@ -50,6 +58,7 @@ extension Reaching {
   public func looks(_ folders: [String]) async throws -> [String: WireLook] { [:] }
   public func icon(_ address: String) async throws -> Data { throw none }
   public func peeks(_ sessions: [String]) -> Bool { false }
+  public func plugins(_ q: PluginAsk) async -> Data? { nil }
 }
 
 /// all bodies at one moment, and what the store wants to know of them
@@ -68,7 +77,8 @@ struct Herd: Sendable {
     panes.map { WireSessionState(session: $0.id, state: $0.state, title: $0.title, bot: names[$0.soul] ?? OracleStore.title(($0.soul as NSString).lastPathComponent), cwd: $0.cwd, pane: $0.pane, hsession: $0.place, since: since[$0.id]) }
   }
   var agents: [WireAgent] { panes.map { WireAgent(sessionId: $0.id, pane: $0.pane, hsession: $0.place, status: $0.status, title: $0.title, cwd: $0.cwd) } }
-  func writer(_ s: String) -> WireWriter? { all[s].flatMap { $0.pane.isEmpty ? nil : WireWriter(by: "herdr", pane: $0.pane, hsession: $0.place) } }
+  /// (words for one that we let sleep go the same way: they wake it)
+  func writer(_ s: String) -> WireWriter? { all[s].flatMap { $0.pane.isEmpty && $0.slept == nil ? nil : WireWriter(by: "herdr", pane: $0.pane, hsession: $0.place) } }
   func session(of b: Body) -> [Body] {
     let kin = kin.filter { $0.session == b.hsession }
     return panes.filter { x in x.hsession == b.hsession || kin.contains { $0.target == x.account.target && $0.far == x.hsession && x.cwd.contains($0.folder) } }

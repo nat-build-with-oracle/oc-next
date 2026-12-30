@@ -4,10 +4,13 @@ import OracleCore
 import OracleKit
 
 /// what a check or a picture asks for with `--do`, the same on the Mac and on an iPad:
-///   pin=ORACLE  unpin=ORACLE  spots=ORACLE (prints where it is)  watch=ORACLE[/N]  stand=open|small|away  side=left|right  faces (prints those at the sides)  pins=aside|bar  reply=WORDS  screen[=off]  rested (prints who rests)  settled (waits for every computer)  pick=N (an answer to its question)  call=COMPUTER[/TEAM]|work:OWNER|oracle:NAME (the megaphone)  shout=WORDS (through it)  slash=/WO (prints the skills)  hush=COMPUTER (a made-up one falls silent)  hold=ORACLE  over=N (the Nth moon)  take  talk (prints the card)  level=computers|teams|sessions|works|tasks  every (all places of whoever is looked at)  unfold=NAME (a computer, or COMPUTER/TEAM)  new[=COMPUTER[/TEAM]]  computer=NAME  crew=NAME  oracle=NAME  first=WORDS  go
+///   pin=ORACLE  unpin=ORACLE  spots=ORACLE (prints where it is)  watch=ORACLE[/N]  beside=ORACLE[/N] (opens it beside)  two (prints who is open, and where)  stand=open|small|away  side=left|right  faces (prints those at the sides)  pins=aside|bar  reply=WORDS  screen[=off]  rested (prints who rests)  settled (waits for every computer)  pick=N (an answer to its question)  call=COMPUTER[/TEAM]|work:OWNER|oracle:NAME (the megaphone)  shout=WORDS (through it)  slash=/WO (prints the skills)  hush=COMPUTER (a made-up one falls silent)  crowd=N (so many oracles)  hold=ORACLE[/N][/finger|/card] (its menu)  lines (prints it)  over=ID  take[=ID]  talk (prints the card)  level=computers|teams|sessions|works|tasks|canvas  every (all places of whoever is looked at)  unfold=NAME (a computer, or COMPUTER/TEAM)  new[=COMPUTER[/TEAM]]  computer=NAME  crew=NAME  oracle=NAME  first=WORDS  go
+///   doze=WHO (lets it sleep, a second time after its question), rouse=WHO[/WORDS] (wakes it; with words: by writing to it), naps (prints who sleeps), many=COMPUTER[/TEAM] (the sheet), ticks=WHO, sleeps (its button), dozes=WHO (a press on the line of who sleeps: a key), wakes=SECONDS, taken=WHY (a made-up one that cannot be woken), undo
 ///   tasks (prints what there is to do)  jot=WORDS (writes a note; `note` only prints)  turn (the next level, as the button for the left thumb)  idea=on|off|WORDS (the small field over a page, and words in it)  sorts=on|off (does an AI read it)  reader=ORACLE|  answer=WORDS (to the first question)  approve  keep  (the first proposal)  finish=WORDS, undone=WORDS, unmake=WORDS, visit=WORDS (the line or note with these words)
 ///   filter=all|tasks|issues  shows=WORDS (its own words)  give=WORDS/ORACLE (waits until it has it, or something asks)  trusts=yes|no  stuck=WORDS/trust|asks|half (a made-up terminal that asks: no made-up computer does)  doubt=WORDS (GitHub is silent)  work=on|off (the line of those at work)
 ///   board=on|off  whose=ORACLE|  card=WORDS| (its details)  drop=WORDS/ORACLE (a card let go over an oracle)  share[=off]  privates=on|off  still=PATH (the page as a file)  cards (prints the board)
+///   canvas=ORACLE| (its page; without a name: one's own)  easel (whoever is looked at: canvas in the sidebar)  item=small|wide|round (on the usual page)  near=THING| (over the page)  takes=THING  none=WORDS  says=THING/WORDS[/X,Y]  puts=PATH (a picture of the person's)  downs=ROW  drawn=NAME:PATH (a made-up picture as a file)  looked=off|on (nobody sees the window)  slates (prints all canvases)
+///   breaks=before|after|picture| (the line of made-up computers, while words are sent)  slow=SECONDS (so long that takes)  twin (a second oracle of the same name)  sent (prints what got into their chats)  hears=ROW[/SESSION] (which chat the choice goes into)  again=ROW[/no] (what nobody knows of is told once more)
 ///   yes, no (to the question about the folder)  leave  desk (prints what there is)
 extension Desk {
   func step(_ name: String, _ v: String) async -> Bool {
@@ -15,9 +18,9 @@ extension Desk {
     switch name {
     case "pin", "unpin": if let s = machines.flatMap(\.sessions).first(where: { names[$0.id]?.lowercased() == v.lowercased() }) { pin(s, name == "pin") } else { print("STAGE nobody called \(v)") }
     case "spots": if let s = machines.flatMap(\.sessions).first(where: { names[$0.id]?.lowercased() == v.lowercased() }) { print("SPOTS " + spots(of: s).map { "\($0.words) (\($0.about))" }.joined(separator: " | ")) } else { print("STAGE nobody called \(v)") }
-    case "watch":
+    case "watch", "beside":
       let who = p.first ?? "", n = p.count > 1 ? Int(p[1]) ?? 1 : 1
-      if let s = machines.flatMap(\.sessions).first(where: { names[$0.id]?.lowercased() == who.lowercased() }) { let all = spots(of: s); read(p.count > 1 && all.indices.contains(n - 1) ? all[n - 1].session : s) } else { print("STAGE nobody called \(who)") }
+      if let s = machines.flatMap(\.sessions).first(where: { names[$0.id]?.lowercased() == who.lowercased() }) { let all = spots(of: s); let to = p.count > 1 && all.indices.contains(n - 1) ? all[n - 1].session : s; if name == "watch" { read(to, beside: false) } else { beside(to) } } else { print("STAGE nobody called \(who)") }
       for _ in 0..<80 where !corner.isRead { try? await Task.sleep(for: .milliseconds(100)) }
     case "reply": corner.draft = v; corner.send(reach)
     // its terminal in the place of the messages, and back: screen, screen=off
@@ -25,18 +28,35 @@ extension Desk {
     // the ones that rest, in the order in which they stand behind those at work
     // until every computer has answered, or has not: what stands on the page moves until then, and on a busy Mac that takes longer
     case "settled": for _ in 0..<150 where reach.board.accounts.isEmpty || reach.board.accounts.contains(where: { $0.answer == .asking }) { try? await Task.sleep(for: .milliseconds(100)) }; try? await Task.sleep(for: .milliseconds(500))
+    // the line of those at work, as it stands, and what each does; and the finder with these words in it (seek=), with the first eight it finds
+    case "line": print("LINE " + line(still: false).map { "\(names[$0.first.id] ?? "?") \(Mood($0.first))" }.joined(separator: ", "))
+    case "seek": seeks(v); print("FOUND " + found(v).prefix(8).map(\.name).joined(separator: ", ") + " | \(found(v).count)")
     case "rested": print("RESTED " + recent(besides: busy).map { names[$0.first.id] ?? "?" }.joined(separator: ", "))
     // a picture or a file into the field of whoever is looked at: bag=PATH
     case "bag": corner.attach([URL(fileURLWithPath: v)], reach)
     case "pick": if let n = Int(v) { corner.answer(n, nil, reach) }
-    case "side": if let w = Watch.Side(rawValue: v) { corner.side = w; side = w } else { print("STAGE no side \(v)") }
-    case "stand": if let w = Watch.Stand(rawValue: v) { corner.stand = w } else { print("STAGE no stand \(v)") }
+    case "side": if let to = Watch.Side(rawValue: v) { if hornEdge != to { shift(corner.isBeside ? corner : nil) } } else { print("STAGE no side \(v)") }
+    // as if a finger had drawn the card to its edge
+    case "tuck": if let w = v.isEmpty ? corner : opened.first(where: { $0.edge.rawValue == v }) { tuck(w) } else { print("STAGE nobody at \(v)") }
+    case "stand": if let to = Watch.Stand(rawValue: v) { let w = corner; goes(w) { w.stand = to } } else { print("STAGE no stand \(v)") }
     // every face at a side: whose, where, and whether it is there on account of a pin. pins=aside|bar
-    case "faces": print("FACES " + faces.map { w in "\(w.session.flatMap { names[$0.id] } ?? "?") \(w.side) \(w.stand) \(String(format: "%.2f", w.high))\(w.isPin ? " pin" : "")" }.sorted().joined(separator: " | ") + (corner.isBeside ? " OPEN \(corner.session.flatMap { names[$0.id] } ?? "?")" : ""))
+    case "faces": print("FACES " + faces.map { w in "\(w.session.flatMap { names[$0.id] } ?? "?") \(w.side) \(w.stand) \(String(format: "%.2f", w.high))\(w.isPin ? " pin" : "")" }.sorted().joined(separator: " | ") + (opened.isEmpty ? "" : " OPEN " + opened.reversed().map { $0.session.flatMap { names[$0.id] } ?? "?" }.joined(separator: ", ")))
+    // from the left to the right: who, what stands in the field, how it is read, and who has the cursor (*) and was opened last (last); the room of the page, and where the next one opens
+    case "two":
+      let g = ground(width), all: [(Watch.Side, String)] = cards.map { w in
+        (w.edge, "\(w.session.flatMap { names[$0.id] } ?? "?")@\(w.session.map(at) ?? "?")\(w.focus.hasCursor ? "*" : "")\(w === corner ? " last" : "")\(w.isCanvas ? " canvas" : w.isScreen ? " screen" : " chat")\(w.draft.isEmpty ? "" : " “\(w.draft)”")\(w.scroller.atBottom ? "" : " up")")
+      } + (horn.map { [(hornEdge, "MEGAPHONE \(called($0))\($0.focus.hasCursor ? "*" : "")")] } ?? [])
+      print("TWO " + all.sorted { a, _ in a.0 == .left }.map { "\($0.0) \($0.1)" }.joined(separator: " | ") + " PAGE \(g.isFull ? "none" : "\(Int(g.left))..\(Int(width - g.right))")\(g.hasFoot ? " foot" : "") NEXT \(side)")
     case "pins": pinsAside = v == "aside"
-    case "hold": if let s = machines.flatMap(\.sessions).first(where: { names[$0.id]?.lowercased() == v.lowercased() }) { hold(s, at: CGPoint(x: 380, y: 400)); lift() } else { print("STAGE nobody called \(v)") }
-    case "over": if let h = held { let all = spots(of: h.session), n = Int(v) ?? 1; if all.indices.contains(n - 1) { hover("spot:" + all[n - 1].id) } }
-    case "take": if let h = held, let id = h.over, let p = spots(of: h.session).first(where: { "spot:" + $0.id == id }) { letGo(); read(p.session) }
+    // the menu of somebody, out of the middle of the page, as if a mouse had pressed there; hold=NAME/N its Nth place, hold=NAME/N/finger under a finger, /card out of its card
+    case "hold":
+      let who = p.first ?? "", all = machines.flatMap(\.sessions).first(where: { names[$0.id]?.lowercased() == who.lowercased() }).map { s in ((p.count > 1 ? Int(p[1]) : nil).flatMap { n in let all = spots(of: s); return all.indices.contains(n - 1) ? all[n - 1].session : nil }) ?? s }
+      if let s = all { openMenu(s, from: p.last == "card" ? .card : .row, box: CGRect(x: 280, y: 370, width: 200, height: 52), at: CGPoint(x: 380, y: 396), isFinger: p.last == "finger"); if p.last != "finger" { _ = menu.lift() }; try? await Task.sleep(for: .milliseconds(200)) } else { print("STAGE nobody called \(who)") }
+    // what stands in it (lines), a line under the pointer (over=ID), and that one pressed (take, or take=ID)
+    case "ring": if let s = machines.flatMap(\.sessions).first(where: { names[$0.id]?.lowercased() == v.lowercased() }) { hold(s, at: CGPoint(x: 380, y: 400)); lift() } else { print("STAGE nobody called \(v)") }
+    case "lines": print("MENU " + (menu.open.map { o in "\(names[o.session.id] ?? "?")@\(at(o.session)) | " + (o.spots.count > 1 ? placeIDs(o).count.description + " places | " : "") + (o.rows + menuApps(o)).map { r in r.name + (r.value.map { " (\($0))" } ?? "") }.joined(separator: ", ") + (menu.over.map { " OVER \($0)" } ?? "") + (menu.app.map { " APP \($0)" } ?? "") } ?? "closed"))
+    case "over": menu.hover(v)
+    case "take": if let id = v.isEmpty ? menu.over : v { chooses(id) }
     case "call": if v.hasPrefix("oracle:") { let who = v.dropFirst(7).lowercased(); if let s = machines.flatMap(\.sessions).first(where: { names[$0.id]?.lowercased() == who }) { callAll(s) } else { print("STAGE nobody called \(who)") } } else if v.hasPrefix("work:") { if let w = works.first(where: { $0.id == v }) { call(w) } else { print("STAGE no work \(v)") } } else if let m { call(m, c) } else { print("STAGE no computer \(v)") }
     case "shout", "slash":
       guard let h = horn else { print("STAGE nobody is called"); return true }
@@ -45,6 +65,8 @@ extension Desk {
       h.send(self)
       for _ in 0..<200 where h.isGoing { try? await Task.sleep(for: .milliseconds(100)) }
       print("HORN \(called(h)) \(h.isAsked ? "asks once more" : "") to \(h.picked.count) of \(sessions(of: h).count): " + sessions(of: h).map { s in "\(names[s.id] ?? "?") \(h.ways[s.id].map { "\($0)" } ?? "-")" }.joined(separator: ", "))
+    // so many oracles there are from the next look on
+    case "crowd": DemoShell.count = Int(v)
     case "hush": DemoShell.hushed = v.isEmpty ? nil : v; AccountState.grace = 0.1
     // all places of whoever is looked at: how long it took to read them, and to put them together
     case "every":
@@ -55,8 +77,26 @@ extension Desk {
       print("EVERY \(all.count) messages of \(Set(all.map(\.from.id)).count) of \(places.count) places, \(zip(all, all.dropFirst()).allSatisfy { $0.at <= $1.at } ? "by the clock" : "MIXED"), read in \(String(format: "%.1f", read)) s, joined in \(String(format: "%.1f", took)) ms, unread \(w.unread(places)), silent \(places.count { w.trouble(at: $0) != nil })")
     case "talk":
       let w = corner, last = w.talk.last { !$0.text.isEmpty }
-      print("WATCH " + (w.session.map { "\(names[$0.id] ?? "?")@\(at($0)) \(w.stand) \(w.talk.count) messages, last: \(Transcript.oneLine(last?.text ?? "-", 70))" } ?? "nobody") + (w.isAll ? " ALL" : "") + " SIDE \(w.side) SCROLL \(w.scroller.numbers) shown \(min(w.shown, w.lines.count)) of \(w.lines.count)\(w.hasOlder ? " and more" : "")" + (w.problem.map { " PROBLEM \($0)" } ?? "") + (w.asks.map { " ASKS \($0.options.map(\.label).joined(separator: " / "))" } ?? "") + (held.map { " HELD \(names[$0.session.id] ?? "?")" } ?? ""))
-    case "level": if let l = Level(rawValue: v) { show(l) } else { print("STAGE no level \(v)") }
+      print("WATCH " + (w.session.map { "\(names[$0.id] ?? "?")@\(at($0)) \(w.stand) \(w.talk.count) messages, last: \(Transcript.oneLine(last?.text ?? "-", 70))" } ?? "nobody") + (w.isAll ? " ALL" : "") + " SIDE \(w.side) SCROLL \(w.scroller.numbers) shown \(min(w.shown, w.lines.count)) of \(w.lines.count)\(w.hasOlder ? " and more" : "")" + (w.problem.map { " PROBLEM \($0)" } ?? "") + (w.asks.map { " ASKS \($0.options.map(\.label).joined(separator: " / "))" } ?? "") + (menu.isOpen ? " MENU" : ""))
+    case "level": if let p = Page(v), p == .apps || pack(v)?.page != nil { show(p) } else { print("STAGE no level \(v)") }
+    // what there is (packs), one back from the shelf or put on it (place=ID, away=ID), its tile on the first page or off it (first.on=ID, first.off=ID), one app in the bar or out of it
+    // (bar.on=ID, bar.off=ID), which sign of the bar is lit (lit), who signs them (signs), and how large its tile is (tile=ID/wide)
+    case "packs":
+      let all = packs, bar = bar
+      print("PACKS \(all.map { "\($0.id)\($0.isPlaced ? "" : " away")\($0.badge > 0 ? " \($0.badge)" : "")\($0.waits ? " waits" : "")" }.joined(separator: ", ")) | bar \(([bar.list].compactMap(\.self) + bar.others).map(\.id).joined(separator: " ")) + \(bar.asks)\(bar.ways.count == 4 ? "" : " | ways " + bar.ways.map(\.id).joined(separator: " "))\(places.first?.isEmpty ?? true ? "" : " | first " + places.first!.joined(separator: " ")) | page \(page.id)")
+    case "lit": print("LIT \(bar.lit(page) ?? "dots")\(isFirst ? " first" : "")")
+    // who signs each icon: a face, a file, or nobody we know. Ours are not signed
+    case "signs": print("SIGNS " + packs.map { p in "\(p.id) " + (corner(p).map { c in switch c { case .face: "face"; case .symbol(let s): s } } ?? "-") }.joined(separator: ", "))
+    case "place": place(v, true)
+    case "away": place(v, false)
+    case "first.on", "first.off": putFirst(v, name == "first.on")
+    case "bar.on", "bar.off": keepInBar(v, name == "bar.on")
+    // the card about one, out of the middle of this window; and a file, let go over it
+    case "pack.card": shelf.open(v, at: nil)
+    #if os(macOS)
+    case "pack.drop": await PackTake.take(URL(fileURLWithPath: v), self)
+    #endif
+    case "tile": let p = v.split(separator: "/").map(String.init); if p.count == 2, let s = PackSize(rawValue: p[1]) { size(p[0], s) } else { print("STAGE no size \(v)") }
     case "unfold": if let m { if !isOpen(m) { turn(m) }; if let c, !isOpen(c) { turn(c.id) } } else { print("STAGE no computer \(v)") }
     case "new": start(m, c)
     case "computer": opener?.pick(machine: v)
@@ -75,7 +115,39 @@ extension Desk {
       if name == "yes" { opener?.trust(r) } else { opener?.drop(r) }
       for _ in 0..<600 where opener?.isBusy == true { try? await Task.sleep(for: .milliseconds(100)) }
     case "leave": opener?.leave()
+    case "doze":
+      guard let s = machines.flatMap(\.sessions).first(where: { names[$0.id]?.lowercased() == p.first?.lowercased() && (p.count < 2 || at($0).lowercased() == p[1].lowercased()) }) else { print("STAGE nobody called \(v)"); return true }
+      let from = Date.now
+      letSleep(s)
+      try? await Task.sleep(for: .milliseconds(50))
+      for _ in 0..<600 where Resting.shared.going.contains(s.id) { try? await Task.sleep(for: .milliseconds(50)) }
+      let took = Date.now.timeIntervalSince(from)
+      try? await Task.sleep(for: .milliseconds(150))
+      print("DOZE \(names[s.id] ?? "?") " + (Resting.shared.asks[s.id].map { "asks: \(Resting.question($0))" } ?? Resting.shared.trouble[s.id].map { "trouble: \($0)" } ?? "sleeps") + " in \(String(format: "%.1f", took)) s")
+    case "rouse":
+      let q = v.split(separator: "/", maxSplits: 1).map(String.init)
+      guard let s = machines.flatMap(\.asleep).first(where: { names[$0.id]?.lowercased() == q.first?.lowercased() }) else { print("STAGE nobody called \(v) sleeps"); return true }
+      if q.count > 1 { read(s); corner.draft = q[1]; corner.send(reach); return true }
+      let began = Date.now, name = names[s.id] ?? "?"
+      wake(s)
+      try? await Task.sleep(for: .milliseconds(100))
+      for _ in 0..<1200 where Resting.shared.rousing.contains(s.id) { try? await Task.sleep(for: .milliseconds(50)) }
+      print("ROUSE \(name) " + (Resting.shared.trouble[s.id].map { "trouble: \($0)" } ?? (Resting.shared.stands[s.id] != nil ? "stands" : "awake")) + " in \(String(format: "%.1f", Date.now.timeIntervalSince(began))) s")
+    case "trustit": if let id = Resting.shared.stands.keys.first { await Resting.shared.trust(id, v != "no", reach) }
+    case "naps": print("NAPS " + machines.flatMap(\.asleep).map { "\(names[$0.id] ?? "?")@\(at($0))/\($0.hsession)\($0.isWaking ? " waking" : "")" }.joined(separator: ", ") + " | awake \(machines.flatMap(\.sessions).count)" + (told.map { " TOLD \($0.who) \($0.what)" } ?? ""))
+    case "many":
+      guard let m else { print("STAGE no computer \(v)"); return true }
+      ask(many: c?.sessions ?? m.sessions, c?.session ?? m.id)
+      for _ in 0..<100 where many?.isRead == false { try? await Task.sleep(for: .milliseconds(50)) }
+      print("MANY " + (many.map { m in m.all.map { "\(m.picked.contains($0.id) ? "+" : "-")\(names[$0.id] ?? "?")\((m.stirs[$0.id] ?? []).map { " " + $0.rawValue }.joined())" }.joined(separator: ", ") } ?? "none"))
+    case "ticks": if let many, let s = many.all.first(where: { names[$0.id]?.lowercased() == v.lowercased() }) { many.picked.formSymmetricDifference([s.id]) } else { print("STAGE nobody called \(v)") }
+    case "sleeps": if let many { go(many) }
+    case "dozes": if !turned.contains("asleep:" + v) { turn("asleep:" + v) }
+    case "wakes": DemoShell.wakes = Double(v) ?? 1.5
+    case "taken": DemoShell.trouble = v.isEmpty ? nil : v
+    case "undo": told?.undo?(); told = nil
     case "tasks", "jot", "idea", "turn", "sorts", "reader", "answer", "approve", "keep", "finish", "undone", "unmake", "visit", "filter", "shows", "give", "trusts", "stuck", "doubt", "work", "board", "whose", "card", "drop", "share", "privates", "still", "cards": await taskStep(name, v)
+    case "canvas", "breaks", "slow", "twin", "sent", "hears", "again", "looked", "easel", "item", "near", "takes", "none", "says", "puts", "downs", "drawn", "slates": await slateStep(name, v)
     case "title", "apart": if let w = works.first(where: { $0.owner == p.first }), name == "apart" || p.count > 1 { self.name(w, name == "apart" ? nil : p[1]) } else { print("STAGE no work \(v)") }
     case "works": for w in works { print("WORK \(w.owner.isEmpty ? "-" : w.owner) \(w.all.count) on \(w.hosts.joined(separator: ",")) as \(w.users.joined(separator: ",")): " + w.all.map { "\(names[$0.id] ?? "?")@\(at($0.session))" }.joined(separator: " ")) }
     case "desk":
@@ -85,9 +157,49 @@ extension Desk {
         print("  \(m.id)\(m.isHere ? " (here)" : "") \(m.isLost ? "lost: \(m.troubles.first?.why ?? "")" : m.isAsking ? "asking" : m.isQuiet ? "\(m.sessions.count) silent" : "\(m.sessions.count)")\(isOpen(m) ? " open" : "")")
         for c in m.crews { print("    \(c.session) \(c.user) \(c.sessions.count)\(isOpen(c) ? " open" : ""): " + c.sessions.map { "\(names[$0.id] ?? "?")/\(Mood($0))" }.joined(separator: " ")) }
       }
-    default: return false
+    default:
+      #if os(macOS)
+      return await guestStep(name, v)
+      #else
+      return false
+      #endif
     }
     return true
+  }
+  private func slateStep(_ name: String, _ v: String) async {
+    let p = v.split(separator: "/", omittingEmptySubsequences: false).map(String.init), all = files.slates.values.filter(\.isShown).sorted { $0.key < $1.key }
+    let hit = all.lazy.flatMap { r in r.things.map { (r, $0) } }.first { $0.1.id == p[0] }
+    func missing() { print("STAGE nothing lies there called \(v)") }
+    switch name {
+    case "canvas": if v.isEmpty { openCanvas("") } else if let of = painters.first(where: { painter($0).name.lowercased() == v.lowercased() }) { openCanvas(of) } else { missing() }
+    case "item": size(Level.canvas.rawValue, PackSize(rawValue: v) ?? .wide)
+    case "breaks": DemoShell.breaks = v.isEmpty ? nil : v
+    case "slow": DemoShell.slow = Double(v) ?? 0
+    case "twin": DemoShell.hasTwin = true
+    case "sent": print("SENT \(DemoShell.sent.count)"); for s in DemoShell.sent { print("  SENT \(s)") }
+    case "hears": if var r = all.first(where: { $0.id == p[0] }) { if p.count > 1 { r.chat = p[1] }; print("HEARS \(hears(r)?.session.suffix(4) ?? "-")") } else { missing() }
+    case "again": if let r = all.first(where: { $0.id == p[0] }) { does(r.of).again(r, p.last != "no") } else { missing() }
+    case "looked": isSeen = v != "off"
+    case "easel": corner.isCanvas = v != "off"
+    case "near": if v.isEmpty { slate.near = nil } else if let hit { slate.near = SlatePad.Near(of: hit.0.of, target: SlateTarget(row: hit.0.id, thing: hit.1.id, from: CGRect(x: 100, y: 300, width: 150, height: 200))) } else { missing() }
+    case "takes": if let hit { take(hit.1, of: hit.0) } else { missing() }
+    case "none": if let r = rows(of: easel).first(where: \.waits) { refuse(r, v) } else { missing() }
+    case "says": if let hit, p.count > 1 { say(hit.0, SlateSay(thing: hit.1, words: p[1], at: p.count > 2 ? p[2].split(separator: ",").compactMap { Double($0) } : nil)) } else { missing() }
+    case "downs": if let r = all.first(where: { $0.id == v }) { takeDown(r) } else { missing() }
+    case "puts": put([URL(fileURLWithPath: v)], on: easel)
+    #if os(macOS)
+    case "drawn": let q = v.split(separator: ":", maxSplits: 1).map(String.init); if q.count == 2, let d = DemoPictures.png(q[0], thai: Prefs.shared.lang == .th) { try? d.write(to: URL(fileURLWithPath: q[1])) } else { missing() }
+    #endif
+    default:
+      print("SLATES \(painters.map { painter($0).name }.joined(separator: ", ")) FOR ME \(slatesForMe) EASEL \(easel.isEmpty ? "-" : easel)")
+      for r in all {
+        var said = "  \(r.of.isEmpty ? "-" : r.of) \(r.id) \(r.title ?? r.ask ?? "-")"
+        if r.waits { said += " WAITS" }; if r.isNew { said += " NEW" }; if r.isMine == true { said += " MINE" }
+        if let t = r.mine?.took { said += " TOOK \(t)" }; if let n = r.mine?.none { said += " NONE \(n)" }; if let o = r.mine?.owed { said += " OWED \(o.count)" + (o.contains { $0.stuck == true } ? " STUCK" : "") }
+        for t in r.things { said += " | \(t.id) " + (t.isPicture ? "\(Int(t.w ?? 0))x\(Int(t.h ?? 0))" : t.list == nil ? "words" : "list"); if let w = t.was { said += " v\(w.count + 1)" }; if let l = t.say { said += " “\(l)”" } }
+        print(said)
+      }
+    }
   }
   private func taskStep(_ name: String, _ v: String) async {
     let p = v.split(separator: "/").map(String.init), key = (p.first ?? "").lowercased()
@@ -96,7 +208,7 @@ extension Desk {
     func missing() { print("STAGE nothing with \(v)") }
     switch name {
     case "jot": if !jot(v) { print("STAGE not taken") }
-    case "turn": show(level.next)
+    case "turn": walk()
     case "idea": pad.hasIdea = v != "off"; if pad.hasIdea, !v.isEmpty, v != "on" { pad.draft = v; jotDraft() }
     case "work": showsWork = v != "off"
     case "sorts": pad.sorts = v != "off"

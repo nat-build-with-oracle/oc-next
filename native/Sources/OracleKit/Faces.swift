@@ -5,13 +5,22 @@ import UniformTypeIdentifiers
 
 /// pictures at the size they are drawn, kept in memory. A face is small, so it is read at once and never flickers in.
 @MainActor public enum Pictures {
-  private static let cache = NSCache<NSString, PlatformImage>()
+  /// (so much of it stays when nobody shows it: whoever does holds it)
+  private static let cache = { let c = NSCache<NSString, PlatformImage>(); c.totalCostLimit = room; return c }()
+  #if os(macOS)
+  private static let room = 96 << 20
+  #else
+  private static let room = 48 << 20
+  #endif
   private static func key(_ url: URL, _ side: CGFloat) -> NSString { "\(name(url))@\(Int(side))" as NSString }
   /// The same picture made beside the screen's own work: `image` finds it ready then, and nothing jerks
-  public static func prepare(_ url: URL, max side: CGFloat) async {
-    guard cache.object(forKey: key(url, side)) == nil, let cg = await Task.detached(priority: .userInitiated, operation: { draw(url, side) }).value else { return }
-    keep(cg, key(url, side))
+  /// keeps: false for a large one that whoever shows it holds, and nobody else
+  @discardableResult public static func prepare(_ url: URL, max side: CGFloat, keeps: Bool = true) async -> PlatformImage? {
+    if let hit = cache.object(forKey: key(url, side)) { return hit }
+    return await Task.detached(priority: .userInitiated, operation: { draw(url, side) }).value.map { keep($0, key(url, side), keeps) }
   }
+  /// only when it is there already: nothing is read for it
+  public static func ready(_ url: URL, max side: CGFloat) -> PlatformImage? { cache.object(forKey: key(url, side)) }
   public static func image(_ url: URL, max side: CGFloat = 256) -> PlatformImage? {
     let key = key(url, side)
     if let hit = cache.object(forKey: key) { return hit }
@@ -25,13 +34,13 @@ import UniformTypeIdentifiers
     let options: [CFString: Any] = [kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceThumbnailMaxPixelSize: side * 2, kCGImageSourceCreateThumbnailWithTransform: true, kCGImageSourceShouldCacheImmediately: true]
     return source.flatMap { CGImageSourceCreateThumbnailAtIndex($0, 0, options as CFDictionary) }
   }
-  @discardableResult private static func keep(_ cg: CGImage, _ key: NSString) -> PlatformImage {
+  @discardableResult private static func keep(_ cg: CGImage, _ key: NSString, _ keeps: Bool = true) -> PlatformImage {
     #if os(macOS)
     let img = NSImage(cgImage: cg, size: NSSize(width: CGFloat(cg.width) / 2, height: CGFloat(cg.height) / 2))
     #else
     let img = UIImage(cgImage: cg, scale: 2, orientation: .up)
     #endif
-    cache.setObject(img, forKey: key)
+    if keeps { cache.setObject(img, forKey: key, cost: cg.bytesPerRow * cg.height) }
     return img
   }
   /// a picture out of a transcript is its own bytes as an address, megabytes long: its length and both ends name it

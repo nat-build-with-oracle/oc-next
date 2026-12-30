@@ -12,7 +12,7 @@ struct SheetView: View {
       case .close(let id): if let s = Here.board.soul(of: id), let b = Here.board.body(id) { CloseSheet(ChatRow(s, b, nav), nav) }
       default: EmptyView()
       }
-    }.id(sheet).frame(width: 460).padding(20).sheetFloats().padding(20)
+    }.id(sheet).frame(maxWidth: 460).padding(20).sheetFloats().padding(20)
   }
 }
 

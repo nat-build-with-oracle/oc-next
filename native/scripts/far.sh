@@ -19,7 +19,8 @@ code() { "$@" -o /dev/null -w '%{http_code}'; }
 check() { if grep -Eq -- "$3" "$out/$2" 2>/dev/null && { [ -z "${4:-}" ] || ! grep -Eq -- "$4" "$out/$2"; }; then echo "ok    $1"; else echo "FAIL  $1"; n=$((n + 1)); fi; }
 
 devices=("$@")
-mac 440 "wait=$([ ${#devices[@]} -gt 0 ] && echo 420 || echo 90);list" mac.txt
+# (it is ended at the end of this script: on a busy Mac all of it takes two minutes)
+mac 440 "wait=420;list" mac.txt
 word="$(curl -s "$url/one/door?n=1" | jq -r .word)"
 # ── the door ──
 yes='{"id":"'$(s 4)'","text":"yes"}'; no='{"id":"'$(s 5)'","text":"no"}'; old='{"id":"'$(s 6)'","menu":{"question":["Another one"],"options":[{"n":1,"label":"Yes"},{"n":2,"label":"No"}]},"option":1,"cancel":false}'
@@ -107,6 +108,10 @@ job="$(jq -r .ready._0.id "$out/branched")"; ask "/one/unsaved?id=$(s 3)" > "$ou
 say strange "$(code ask /one/discard "$(jq -c '.pane = "w1:p1" | .workspace = "w1"' "$out/pane")")"
 ask /one/trust "$(cat "$out/pane")" > /dev/null; ask /one/settle "$(cat "$out/pane")" > "$out/ready"
 ask /one/say "{\"id\":\"$(jq -r .ready._0.id "$out/ready")\",\"text\":\"Good evening\"}" > /dev/null
+# one at rest sleeps, and a word wakes it; one at work only when the person knows
+rest="{\"id\":\"$(s 8)\"}"; say stirs "$(code ask /one/sleep "$rest")"; ask /one/sleep "$rest" > "$out/stirs"; ask /one/stirs "{\"ids\":[\"$(s 1)\",\"$(s 8)\",\"nobody\"]}" > "$out/many"
+rest="{\"id\":\"$(s 8)\",\"anyway\":true}"; say sleeps "$(code ask /one/sleep "$rest")"; sleep 1.2; ask /one/live '{"lasts":{}}' -N -m 2 | head -1 | jq -c --arg s "$(s 8)" '.bodies[] | select(.id == $s) | [.status, .pane, .slept > 0]' > "$out/asleep"
+ask "/one/talk?id=$(s 8)" > "$out/read"; ask /one/say "{\"id\":\"$(s 8)\",\"text\":\"Good morning\"}" > /dev/null; sleep 2.5; ask "/one/talk?id=$(s 8)" > "$out/woke"
 # more callers than it has places for, who say nothing
 if [ ${#devices[@]} = 0 ]; then for _ in $(seq 70); do (sleep 16 | nc 127.0.0.1 "$port" > /dev/null 2>&1) & done; sleep 1; echo "full $(code ask /one/hello "" -m 2)" > "$out/places"; sleep 11; echo "then $(code ask /one/hello "" -m 4)" >> "$out/places"; else echo "then 200" > "$out/places"; fi
 jq -r 'if .isAll then "all \(.bodies|length) bodies, \(.lasts|length) last lines, \([.accounts[]|.host]|join(" "))" else "then \(keys|join(" "))" end' "$out/live" > "$out/lines" 2>/dev/null
@@ -167,6 +172,8 @@ check "a terminal that was not opened here is left alone" codes '^strange 404'
 check "a worktree is made for a chat that is there, and no other" codes '^branches 404' && check "its name keeps only what a branch can be called" branch '"made": ?"etc-rm-x-solis-[0-9]{1,2}[a-z]{3}-[a-z]{3}[0-9]{4}"' && check "and Claude Code is there" branched '"ready"'
 check "what is not saved in one is told" unsaved '"files": ?2' && check "it is closed" codes '^job 200' && check "and only once" codes '^again 404' && check "an oracle's own chat is not" codes '^own 403'
 check "after a yes the session is there" ready '"ready".*night-watch-oracle'
+check "one at work does not sleep before the person knows" codes '^stirs 409' && check "and it says why" stirs 'it stirs: works' && check "of many at once, too" many "\"$(s 8)\":\[\"works\"\]" nobody
+check "then it does" codes '^sleeps 200' && check "stands in the list asleep" asleep '^\["asleep","",true\]$' && check "is read as before" read 'Check the collar' && check "and wakes at a word" woke 'Good morning.*I am at this computer'
 check "words arrive as they were typed" answer 'Is it cold\? \$\(id\)'
 check "and are answered" answer 'I am at kim@attic\.example, in river'
 

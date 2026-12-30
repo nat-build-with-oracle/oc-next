@@ -185,6 +185,7 @@ struct RowMenu: View {
     Button { nav.store.toggle(pin: key) } label: { Label(pinned ? L("เลิกปักหมุด", "Unpin") : L("ปักหมุดไว้บนสุด", "Pin to the top"), systemImage: pinned ? "pin.slash" : "pin") }
     Button { openWindow(id: "chat", value: body_.chat) } label: { Label(L("เปิดในหน้าต่างใหม่", "Open in new window"), systemImage: "macwindow.badge.plus") }
     Button { Mac.copy("\(body_.place) \(body_.pane)") } label: { Label(L("คัดลอกที่อยู่", "Copy its place"), systemImage: "doc.on.doc") }
+    RestItem(body_, Here.reach)
     if !body_.pane.isEmpty {
       Divider()
       if let s = Here.board.soul(of: body_.chat) { Button { nav.sheet = .branch(s.id, from: body_.chat) } label: { Label(L("worktree ใหม่…", "New worktree…"), systemImage: "arrow.triangle.branch") } }

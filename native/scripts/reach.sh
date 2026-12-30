@@ -51,6 +51,9 @@ go wide "open=$(s 1);wait=2;key=cmd+j;key=cmd+j;key=cmd+j;wait=.3;tree=$out/wide
 go family "open=$(s 1);wait=2;key=cmd+l;wait=.3;tree=$out/family1.tree;key=cmd+l;wait=.3;tree=$out/family2.tree;key=esc;wait=.2;type=Only you;key=return;until=answered;wait=1;dump;open=$(s 4);wait=1;dump"
 go command "open=$(s 1);wait=2;key=cmd+j;key=cmd+j;type=/rrr;key=return;wait=.6;tree=$out/command1.tree;note=asked;field;key=return;wait=3;dump"
 go twin "open=$(s 7);wait=2.5"
+# one sleeps, in the details, and a word wakes it; one at work is asked about first
+go sleep "open=$(s 5);panel=details;wait=2;press=Let it sleep;wait=2.5;tree=$out/sleep1.tree;type=Is it there now?;key=return;wait=.8;tree=$out/sleep2.tree;until=answered;wait=1;dump"
+go works "open=$(s 8);panel=details;wait=2;press=Let it sleep;wait=1;tree=$out/works1.tree;press=Let it sleep;wait=2.5"
 go others "open=$(s 1);wait=2;press=Homekeeper wrote;wait=.6"
 go long "open=$(s 4);wait=2;draft=' && touch /tmp/no \$(id) \`id\`;send;wait=4;dump"
 # Codex keeps its conversations elsewhere and writes them down in another way: a made-up one in a home of its own, read by the script that every computer gets
@@ -119,7 +122,7 @@ check "all places of an oracle stand over them in the tree" every1.tree 'Button 
 grep -c 'StaticText "Where are you?"' "$out/every2.tree" | sed 's/^/times /' > "$out/once"; check "what went to all of them stands there once" once '^times 1$' && check "with the answer of the first" every2.tree 'I am at this computer' && check "of the second" every2.tree 'I am at kim@attic' && check "and of the third" every2.tree 'I am at ada@garden'
 awk '/And now[?]/{on=1} on' "$out/every3.tree" > "$out/every4"; check "one that was taken out is not asked" every4 'I am at ada@garden' 'I am at kim@attic'
 check "a place's name leads to its chat" every 'NAV chat=s:00000000-0000-4000-8000-000000000001 page=chat'
-check "an oracle is called what it calls itself, without what would hide or turn other words" called.tree 'Button "แม่น้ำ, ' 'Button "River, ' && check "the newer of two names counts, and only its first line" older.tree 'Button "Big River, ' 'แม่น้ำ|more'
+check "an oracle is called what it calls itself, word for word, without what would hide or turn other words" called.tree 'Button "แม่น้ำ Oracle, ' 'Button "River, ' && check "the newer of two names counts, and only its first line" older.tree 'Button "Big River Oracle, ' 'แม่น้ำ|more'
 check "only for whoever lives in that account" called.tree 'Button "Solis, ' 'Nobody'
 /bin/ls "$out/theirs.data/faces" > "$out/faces1" 2>/dev/null; /bin/ls "$out/mine.data/faces" > "$out/faces2" 2>/dev/null
 check "an oracle can give itself a picture where it lives" faces1 '^own-river-oracle-4711-' 'petkeeper|passwd' && check "a newer one of the person comes before it" faces2 '^own-river-oracle-' 'oracle-4711'
@@ -146,6 +149,8 @@ check "after Esc a message goes to the open chat alone" family 'me sent .*Only y
 check "a command for several is asked for once more" command1.tree 'This command runs in 2 chats'
 check "and then arrives bare" command 'me sent .* /rrr$' 'from studio home'
 check "the terminal stands in the place of the messages" screen.tree 'kim@attic'
+check "an oracle sleeps with one press, and its chat stays" sleep1.tree 'It sleeps' && check "with the way to wake it" sleep1.tree 'Button "Wake"' && check "a word to it wakes it" sleep2.tree 'waking' && check "and is answered there" sleep 'I am at this computer, in home'
+check "one at work is asked about in the same place" works1.tree 'It is at work\. Let it sleep anyway' && check "and sleeps with the second press" works.tree 'It sleeps'
 check "one conversation in two panes is marked" twin.tree 'open in two places'
 check "what another oracle wrote is not the person's: one line, that opens" others.tree "I need yesterday's numbers for the morning report\."
 check "quotes and dollar signs arrive as they were typed" long "me sent .*' && touch /tmp/no \\\$\(id\) \`id\`"

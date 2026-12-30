@@ -3,12 +3,13 @@ import OracleCore
 import OracleKit
 
 // How an AI on this Mac works this app: `desk pin homekeeper@studio` in a terminal, or the same as tools (MCP). The app listens on a socket in its own
-// folder, which only this account can open; nothing of it is reachable from another computer. It arranges what one sees. It opens no session until
-// the person presses the button (unless they allowed it in the settings), never says that a folder may be trusted, and closes nothing. What it does
-// with notes is in NoteWords.swift, and with the cards of the board in CardWords.swift.
+// folder (OracleKit/Mac/Control.swift). It arranges what one sees. It opens no session until
+// the person presses the button (unless they allowed it in the settings), never says that a folder may be trusted, and lets nobody sleep without the person's yes but whoever asks for it
+// themselves. To wake somebody is free. (Sleep.swift) What it does
+// with notes is in NoteWords.swift, with the cards of the board in CardWords.swift, and with its canvas in SlateWords.swift.
 
 /// what is asked for. from: the folder of the one who asks, and by that its name
-struct Wish: Codable, Sendable { var `do`: String; var who: String?; var level: String?; var on: String?; var team: String?; var oracle: String?; var first: String?; var from: String?; var note: NoteWords?; var card: CardWords? }
+struct Wish: Codable, Sendable { var `do`: String; var who: String?; var level: String?; var on: String?; var team: String?; var oracle: String?; var first: String?; var from: String?; var note: NoteWords?; var card: CardWords?; var canvas: SlateWords?; var chat: String?; var beside: Bool? }
 
 /// the answer, as JSON
 enum Reply: Sendable {
@@ -27,52 +28,18 @@ enum Reply: Sendable {
   }
 }
 
-/// a socket for this account alone: one line in, one line out
-final class Control: @unchecked Sendable {
-  @MainActor static var path: String { ProcessInfo.processInfo.environment["OC_NEXT_DESK_SOCK"] ?? Boot.shared.store.files.folder.appending(path: "desk.sock").path }
-  private let fd: Int32, answer: @Sendable (Wish) async -> Reply
+extension Control {
+  @MainActor static var path: String { ProcessInfo.processInfo.environment["OC_NEXT_DESK_SOCK"] ?? Boot.shared.store.files.folder.appending(path: Lab.desk + ".sock").path }
   /// nil: another copy of the app has it
-  init?(_ path: String, answer: @escaping @Sendable (Wish) async -> Reply) {
-    if let other = Self.line(to: path) { close(other); return nil }
-    unlink(path)
-    let s = socket(AF_UNIX, SOCK_STREAM, 0)
-    // from its first moment for this account only
-    let was = umask(0o177)
-    defer { umask(was) }
-    guard s >= 0, Self.with(path, { bind(s, $0, $1) }) == 0, listen(s, 8) == 0 else { if s >= 0 { close(s) }; return nil }
-    (fd, self.answer) = (s, answer)
-    Thread.detachNewThread { [self] in while true { let c = accept(fd, nil, nil); if c < 0 { if errno == EINTR { continue }; return }; Thread.detachNewThread { self.serve(c) } } }
-  }
-  private func serve(_ c: Int32) {
-    guard let d = Self.read(c), let w = try? JSONDecoder().decode(Wish.self, from: d) else { Self.write(c, Reply.no("not understood", []).data); close(c); return }
-    Task { let r = await answer(w); Self.write(c, r.data); close(c) }
-  }
-  // ── both ends ──
-  private static func with(_ path: String, _ go: (UnsafePointer<sockaddr>, socklen_t) -> Int32) -> Int32 {
-    var a = sockaddr_un()
-    a.sun_family = sa_family_t(AF_UNIX)
-    guard path.utf8.count < MemoryLayout.size(ofValue: a.sun_path) else { errno = ENAMETOOLONG; return -1 }
-    withUnsafeMutableBytes(of: &a.sun_path) { $0.copyBytes(from: path.utf8) }
-    return withUnsafePointer(to: &a) { $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { go($0, socklen_t(MemoryLayout<sockaddr_un>.size)) } }
-  }
-  static func line(to path: String) -> Int32? { let s = socket(AF_UNIX, SOCK_STREAM, 0); guard s >= 0 else { return nil }; if with(path, { connect(s, $0, $1) }) == 0 { return s }; close(s); return nil }
-  /// up to the end of the line, and no more than somebody could mean
-  static func read(_ c: Int32, most: Int = 4_000_000) -> Data? {
-    var d = Data(), part = [UInt8](repeating: 0, count: 65536), wait = timeval(tv_sec: 60, tv_usec: 0)
-    setsockopt(c, SOL_SOCKET, SO_RCVTIMEO, &wait, socklen_t(MemoryLayout<timeval>.size))
-    while d.count < most { let n = Darwin.read(c, &part, part.count); if n <= 0 { break }; d.append(contentsOf: part[0..<n]); if part[n - 1] == 10 { break } }
-    return d.isEmpty ? nil : d
-  }
-  static func write(_ c: Int32, _ d: Data) {
-    signal(SIGPIPE, SIG_IGN)
-    (d + Data([10])).withUnsafeBytes { b in var at = 0; while at < b.count { let n = Darwin.write(c, b.baseAddress! + at, b.count - at); if n <= 0 { return }; at += n } }
+  static func desk(_ path: String, answer: @escaping @Sendable (Wish) async -> Reply) -> Control? {
+    Control(path) { d in guard let w = try? JSONDecoder().decode(Wish.self, from: d) else { return Reply.no("not understood", []).data }; return await answer(w).data }
   }
 }
 
 extension Desk {
   /// whom a word means: "homekeeper", "homekeeper@studio", "homekeeper@studio/home", or the id of a session
-  func find(_ word: String) -> [Placed] {
-    let all = machines.flatMap { m in m.sessions.map { Placed(session: $0, machine: m) } }, names = names
+  func find(_ word: String, asleep: Bool = false) -> [Placed] {
+    let all = machines.flatMap { m in (asleep ? m.asleep : m.sessions).map { Placed(session: $0, machine: m) } }, names = names
     if let one = all.first(where: { $0.id == word }) { return [one] }
     func plain(_ s: String) -> String { let t = s.lowercased().split { !$0.isLetter && !$0.isNumber }.joined(separator: "-"); return t.hasSuffix("-oracle") ? String(t.dropLast(7)) : t }
     let p = word.split(separator: "@", maxSplits: 1).map(String.init), place = p.count > 1 ? p[1].split(separator: "/", maxSplits: 1).map { $0.lowercased() } : [], who = plain(p.first ?? "")
@@ -87,11 +54,12 @@ extension Desk {
   func answer(_ w: Wish) async -> Reply {
     guard Allow.shared.commands else { return .no("the person does not let an AI work this app (Settings)", []) }
     // the window may just have been opened (the notes need no computer to answer)
-    let ofNotes = w.do.hasPrefix("note_") || w.do.hasPrefix("card_") || w.do == "board_share"
+    let ofNotes = w.do.hasPrefix("note_") || w.do.hasPrefix("card_") || w.do.hasPrefix("canvas_") || w.do == "board_share"
     for _ in 0..<60 where !ofNotes && machines.allSatisfy(\.isAsking) { try? await Task.sleep(for: .milliseconds(200)) }
     // (a worktree of herdr says only "solis-oracle": it is the one soul of that name)
     let key = w.from.map(Soul.key), by = key.flatMap { k in let all = reach.board.souls, like = all.filter { $0.id.hasSuffix("/" + k) }; return all.first { $0.id == k } ?? (like.count == 1 ? like[0] : nil) }
     func tell(_ what: String, _ undo: (() -> Void)? = nil) { told = Told(face: by?.face(reach.board) ?? Face(emoji: "AI", color: "#4E6470", image: nil), who: by?.name ?? (ofNotes ? key.map { ($0 as NSString).lastPathComponent } : nil) ?? "AI", what: what, undo: undo) }
+    if let c = w.canvas { return await slated(w.do, c, key: key, soul: by, chat: w.chat) }
     if let c = w.card { return await carded(w.do, c, by: by?.name ?? key.map { soul(called: $0).name }, id: by?.id ?? key ?? "AI") { tell($0) } }
     if ofNotes { return noted(String(w.do.dropFirst(5)), w.note ?? NoteWords(), by: by?.id ?? key ?? "AI", tell: tell) }
     /// one, and not several
@@ -113,18 +81,33 @@ extension Desk {
       let (p, no) = one()
       guard let p else { return no }
       guard opener == nil else { return .no("the person is opening a session right now", []) }
+      if w.beside == true {
+        // (never in the place of a card in whose field the person has begun to write)
+        if looked(p.session) == nil, let last = opened.last, areTwo || !fitsTwo, !last.draft.isEmpty { return .no("the person is writing to \(last.session.flatMap { names[$0.id] } ?? "somebody") there right now", []) }
+        let who = opened.first { $0.focus.isOn && !$0.draft.isEmpty }
+        beside(p.session)
+        who?.focus.take()
+        tell(L("เปิด \(names[p.id] ?? "") ที่ \(p.machine.id) คู่กัน", "opened \(names[p.id] ?? "") on \(p.machine.id) beside"))
+        NSApp.requestUserAttention(.informationalRequest)
+        return .fine("open: \(address(p))" + (areTwo ? ", beside \(opened.first { $0.session?.id != p.id }?.session.flatMap { names[$0.id] } ?? "another one")" : ""))
+      }
       point(at: p.session)
       tell(L("ให้ดู \(names[p.id] ?? "") ที่ \(p.machine.id)", "shows you \(names[p.id] ?? "") on \(p.machine.id)"))
       NSApp.requestUserAttention(.informationalRequest)
       return .fine("showing \(address(p))")
     case "level":
-      guard let l = w.level.flatMap(Level.init) else { return .no("which level?", Level.allCases.map(\.rawValue)) }
-      let was = (level, turned)
-      show(l)
-      tell(L("กางถึงระดับ\(l.words)", "unfolded as far as \(l.words.lowercased())")) { [weak self] in self?.show(was.0, turned: was.1) }
-      return .fine("showing \(l.rawValue)")
+      // (where nothing lies on a canvas there is none to look at)
+      let there = packs.filter { $0.page != nil && (hasCanvas || $0.id != Level.canvas.rawValue) }.map(\.id) + ["apps"]
+      guard let p = w.level.flatMap(Page.init), there.contains(p.id) else { return .no("which level?", there) }
+      let was = (level, turned, page), l: Level? = if case .level(let l) = p { l } else { nil }, name = pack(p.id)?.name ?? L("แอปทั้งหมด", "all apps")
+      // (the first page stays as the person has chosen it)
+      if let l { show(l, walks: true) } else { show(p) }
+      tell(l.flatMap { $0.isList ? L("กางถึงระดับ\($0.words)", "unfolded as far as \($0.words.lowercased())") : nil } ?? L("เปิดหน้า\(name)", "opened \(name)")) { [weak self] in self?.show(was.0, turned: was.1, walks: true); if self?.page != was.2 { self?.show(was.2) } }
+      return .fine("showing \(p.id)")
     case "new": return await ready(w, tell: { tell($0) })
-    default: return .no("I know list, pin, unpin, show, level, new, note, card and board", [])
+    case "sleep": return doze(w, by: by) { told = $0 }
+    case "wake": return await rouse(w, by: by) { tell($0) }
+    default: return .no("I know list, pin, unpin, show, level, new, sleep, wake, note, card, board and canvas", [])
     }
   }
   /// The page for a new session, filled in. The button is the person's
@@ -153,16 +136,50 @@ extension Desk {
     if opener == nil, let id = fresh, let s = machines.flatMap(\.sessions).first(where: { $0.id == id }) { return .fine("open: \(address(Placed(session: s, machine: m))) \(id)") }
     return .no("it is not open: the person has to look at the page", [])
   }
+  /// Whoever asks for itself sleeps when its turn is over. For anybody else the person is asked: the yes is a press in the app
+  private func doze(_ w: Wish, by: Soul?, ask: (Told) -> Void) -> Reply {
+    let all = machines.flatMap { m in m.sessions.map { Placed(session: $0, machine: m) } }, me = w.chat.flatMap { c in all.first { $0.session.session == c } }
+    let word = w.who ?? "", hits = word.isEmpty || word == "me" ? me.map { [$0] } ?? [] : find(word)
+    guard let p = hits.count == 1 ? hits[0] : hits.first(where: { $0.id == me?.id }) else { return hits.isEmpty ? .no(word.isEmpty || word == "me" ? "whom? You are nobody this app sees at work" : "nobody awake is called \(word)", []) : .no("\(word) is more than one: say which", hits.map { "\(address($0)) \($0.id)" }) }
+    guard canSleep(p.session) else { return .no("\(address(p)) cannot sleep: only Claude Code can", []) }
+    if p.id == me?.id {
+      Task { [weak self] in
+        for _ in 0..<600 {
+          try? await Task.sleep(for: .milliseconds(500))
+          guard let self, let s = self.machines.flatMap(\.sessions).first(where: { $0.id == p.id }) else { return }
+          if Mood(s) != .works { Resting.shared.ask(s.id, [.works]); self.letSleep(s); return }
+        }
+      }
+      return .fine("good night: \(address(p)) sleeps when this turn is over. Whoever writes to you wakes you, in the same conversation")
+    }
+    ask(Told(face: by?.face(reach.board) ?? Face(emoji: "AI", color: "#4E6470", image: nil), who: by?.name ?? "AI", what: L("อยากให้ \(names[p.id] ?? "") ที่ \(p.machine.id) หลับ", "wants \(names[p.id] ?? "") on \(p.machine.id) to sleep"), undo: nil, yes: (Resting.sleep, { [weak self] in self?.letSleep(p.session) }), seconds: 60, waits: true))
+    NSApp.requestUserAttention(.informationalRequest)
+    return .fine("the person is asked: \(address(p)) sleeps when they press, or not")
+  }
+  private func rouse(_ w: Wish, by: Soul?, tell: (String) -> Void) async -> Reply {
+    guard let word = w.who, !word.isEmpty else { return .no("whom? for example homekeeper@studio", []) }
+    let hits = find(word, asleep: true)
+    guard hits.count == 1 else { let up = find(word); return hits.isEmpty ? up.isEmpty ? .no("nobody is called \(word)", []) : .no("\(address(up[0])) is awake", []) : .no("\(word) is more than one: say which", hits.map { "\(address($0)) \($0.id)" }) }
+    let p = hits[0], words = (w.first ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+    tell(L("ปลุก \(names[p.id] ?? "") ที่ \(p.machine.id)", "wakes \(names[p.id] ?? "") on \(p.machine.id)"))
+    do {
+      // (whose words they are stands before them, as when agents write to each other)
+      if words.isEmpty { if !(await Resting.shared.wake(p.id, reach)) { if Resting.shared.stands[p.id] != nil { read(p.session) }; return .no(Resting.shared.trouble[p.id] ?? "it comes up, and asks the person something first", []) } }
+      else { try await reach.type("[\(p.machine.id): \(by?.name ?? "an agent"), desk] " + words, into: p.id) }
+    } catch { return .no(Say.problem(error.localizedDescription), []) }
+    return .fine("awake: \(address(p))" + (words.isEmpty ? "" : ", and it has your words"))
+  }
   /// every computer, team and session, for a program
   private func everything() -> Data {
     struct S: Encodable { var oracle, state, about, at, id: String; var pinned: Bool }
-    struct T: Encodable { var name, account: String; var sessions: [S] }
+    struct T: Encodable { var name, account: String; var sessions: [S]; var asleep: [S]? }
     struct C: Encodable { var name: String; var kind: String?; var here, answers: Bool; var why: String?; var teams: [T] }
-    struct A: Encodable { var sessions: Int; var working, waiting: Int; var computers: [C] }
+    struct A: Encodable { var sessions: Int; var working, waiting, asleep: Int; var computers: [C] }
     let all = machines, names = names, words = ["waiting", "working", "finished", "free"]
-    let out = A(sessions: all.flatMap(\.sessions).count, working: all.flatMap(\.sessions).count(.works), waiting: all.flatMap(\.sessions).count(.needs), computers: all.map { m in
+    let out = A(sessions: all.flatMap(\.sessions).count, working: all.flatMap(\.sessions).count(.works), waiting: all.flatMap(\.sessions).count(.needs), asleep: all.flatMap(\.asleep).count, computers: all.map { m in
       C(name: m.id, kind: m.accounts.lazy.compactMap(\.kind).first?.rawValue, here: m.isHere, answers: !m.isLost, why: m.isLost ? m.troubles.first?.why : nil, teams: m.crews.map { c in
-        T(name: c.session, account: c.user, sessions: c.sessions.map { S(oracle: names[$0.id] ?? $0.soul, state: words[Mood($0).rawValue], about: $0.about(me), at: address(Placed(session: $0, machine: m)), id: $0.id, pinned: isPinned($0)) })
+        T(name: c.session, account: c.user, sessions: c.sessions.map { S(oracle: names[$0.id] ?? $0.soul, state: words[Mood($0).rawValue], about: $0.about(me), at: address(Placed(session: $0, machine: m)), id: $0.id, pinned: isPinned($0)) },
+          asleep: c.asleep.isEmpty ? nil : c.asleep.map { S(oracle: names[$0.id] ?? $0.soul, state: "asleep", about: $0.about(me), at: address(Placed(session: $0, machine: m)), id: $0.id, pinned: isPinned($0)) })
       })
     })
     let e = JSONEncoder()
@@ -177,7 +194,9 @@ extension Desk {
   private let d = UserDefaults.standard
   /// arrange the page
   var commands: Bool { didSet { d.set(commands, forKey: "aiCommands") } }
+  /// lay something on its canvas
+  var canvas: Bool { didSet { d.set(canvas, forKey: "aiCanvas") } }
   /// open a session without a press of the button
   var opens: Bool { didSet { d.set(opens, forKey: "aiOpens") } }
-  private init() { (commands, opens) = (UserDefaults.standard.object(forKey: "aiCommands") as? Bool ?? true, UserDefaults.standard.bool(forKey: "aiOpens")) }
+  private init() { (commands, canvas, opens) = (UserDefaults.standard.object(forKey: "aiCommands") as? Bool ?? true, UserDefaults.standard.object(forKey: "aiCanvas") as? Bool ?? true, UserDefaults.standard.bool(forKey: "aiOpens")) }
 }

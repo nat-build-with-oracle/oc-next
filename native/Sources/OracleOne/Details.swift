@@ -17,7 +17,6 @@ struct DetailsPanel: View {
 
 private struct DetailsBody: View {
   let b: OracleCore.Body, soul: Soul, chat: Chat, nav: Nav
-  @State private var busy = false
   var body: some View {
     VStack(alignment: .leading, spacing: 16) {
       VStack(spacing: 4) {
@@ -34,11 +33,12 @@ private struct DetailsBody: View {
       }
       facts
       if Here.reach.canRest(b.id) {
-        let up = !b.pane.isEmpty
-        Button(up ? L("ให้หลับ", "Let it sleep") : L("ปลุก", "Wake it")) {
-          busy = true
-          Task { do { if up { try await Here.reach.sleep(b.id) } else { try await Here.reach.wake(b.id) } } catch { nav.conversation?.problem = error.localizedDescription }; busy = false }
-        }.buttonStyle(Pill(height: 32)).disabled(busy || b.status == "working").frame(maxWidth: .infinity)
+        // (one press. Where something stops with it that does not come back by itself the question stands here, and the same button answers it)
+        let r = Resting.shared, why = r.asks[b.id], wakes = b.isWaking || r.rousing.contains(b.id), isBusy = r.going.contains(b.id) || wakes
+        VStack(spacing: 8) {
+          if let why { Txt(Resting.question(why), .body, T.needs).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true) } else if let t = r.trouble[b.id] { Txt(t, .small, T.danger).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true) }
+          Button { Task { if b.pane.isEmpty { await r.wake(b.id, Here.reach) } else { _ = await r.sleep(b.id, Here.reach) } } } label: { Label(wakes ? Resting.waking : b.pane.isEmpty ? Resting.wake : Resting.sleep, systemImage: b.pane.isEmpty || wakes ? Resting.sun : Resting.moon) }.buttonStyle(Pill(height: 32)).disabled(isBusy)
+        }.frame(maxWidth: .infinity)
       }
       if soul.bodies.count > 1 { others }
     }
@@ -47,7 +47,7 @@ private struct DetailsBody: View {
     let all: [(String, String)] = [
       (L("ที่อยู่", "Place"), b.computer), ("herdr", [b.hsession, b.pane, b.name ?? ""].filter { !$0.isEmpty }.joined(separator: " · ")), (L("worktree", "Worktree"), b.worktree ?? ""),
       (L("โฟลเดอร์", "Folder"), b.cwd), (L("ข้อความล่าสุด", "Last message"), (chat.at?.timeIntervalSince1970 ?? 0) > 0 ? Say.time(chat.at) : ""),
-      (L("บทสนทนา", "Transcript"), b.size > 0 ? ByteCountFormatter.string(fromByteCount: Int64(b.size), countStyle: .file) : ""), (L("เซสชัน", "Session"), b.session),
+      (L("บทสนทนา", "Transcript"), Here.size(b)), (L("เซสชัน", "Session"), b.session),
     ].filter { !$0.1.isEmpty }
     return DetailsRows(all) { _, f in
       HStack(spacing: 10) { Txt(f.0, .body, T.text2).fixedSize(); Spacer(minLength: 0); Txt(f.1, .body, T.text).lineLimit(1).truncationMode(.middle).textSelection(.enabled).help(f.1) }.padding(.horizontal, 12).padding(.vertical, 6).frame(minHeight: 36)

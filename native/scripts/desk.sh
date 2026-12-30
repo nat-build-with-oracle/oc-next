@@ -6,9 +6,10 @@
 set -uo pipefail
 cd "$(dirname "$0")/.."
 exe="${EXE:-.build-one/debug/OracleDesk}"; out="$(mktemp -d)"; n=0
-go() { "$exe" --lang en --size "${size:-760x900}" --limit "${limit:-60}" --do "settled;$2" > "$out/$1" 2>&1 & }
+# (two at a time: each is a whole app, and somebody works on this Mac. MOST=60 is much quicker where nobody does)
+go() { while [ "$(pgrep -P $$ -f -- "--do settled" | wc -l)" -ge "${MOST:-2}" ]; do sleep 0.2; done; "$exe" --lang en --size "${size:-760x900}" --limit "${limit:-60}" --do "settled;$2" > "$out/$1" 2>&1 & }
 go all "desk;tree=$out/first.tree;press=library;wait=.3;tree=$out/team.tree;level=sessions;wait=.3;tree=$out/all.tree"
-go fold "press=Computers;wait=.3;desk;press=garden, 2 teams;wait=.3;tree=$out/fold.tree;press=Session;wait=.3;tree=$out/fold2.tree"
+go fold "level=computers;wait=.3;desk;press=garden, 2 teams;wait=.3;tree=$out/fold.tree;level=sessions;wait=.3;tree=$out/fold2.tree"
 # one team on two computers: its people here, everywhere, over there; and a team that is on one computer only
 go team "level=computers;unfold=studio/home;wait=.5;tree=$out/team1.tree;press=home on all;wait=.5;tree=$out/team2.tree;press=home on garden;wait=.5;tree=$out/team3.tree"
 go teams "level=computers;unfold=attic/library;wait=.5;tree=$out/team4.tree;level=sessions;wait=.5;tree=$out/team5.tree"
@@ -17,13 +18,24 @@ go find "new=attic/library;wait=.6;oracle=night;desk;tree=$out/find.tree"
 go trust "new=attic/library;wait=.6;oracle=night;first=Say hello;go;desk;tree=$out/trust.tree;yes$(printf ';wait=.5;desk%.0s' 1 2 3 4 5 6 7 8)"
 go no "new=attic/library;wait=.6;oracle=night;go;no;desk;leave;wait=1.2;note=after;desk"
 go esc "new=attic/library;wait=.6;oracle=night;go;key=esc;wait=1;note=left;desk;new=attic/library;wait=.6;oracle=night;go;desk"
+# everything is an app: our own pages and those of plugins in one list. In the bar stand the list, Tasks, Canvas and the nine dots
+go packs "packs;level=apps;wait=.4;packs;tree=$out/packs.tree;press=Projects;wait=.4;packs;away=works;packs;away=teams;away=sessions;away=tasks;away=computers;packs;place=works;level=works;packs"
 go known "new=garden/spare;wait=.6;oracle=homekeeper;first=What is left from last night?;go;desk;wait=.5;desk;wait=.9;desk"
 go same "new=attic;wait=.8;oracle=solis;computer=studio;wait=.8;desk;tree=$out/same.tree"
 go pins "pin=Homekeeper;pin=Solis;wait=.3;desk;tree=$out/pins.tree;unpin=Homekeeper;wait=.2;note=less;desk"
 # where Solis stands in the line of those at work: there the mouse goes
 size=1000x900 go work "tree=$out/work.tree;press=At work;wait=.3;tree=$out/work2.tree"; wait $!
+home="$(sed -n 's/.*Button "Homekeeper, garden, waiting[^"]*" at \([0-9]*\),\([0-9]*\) size \([0-9]*\)x.*/\1 \2 \3/p' "$out/work.tree" | head -1 | awk '{ print int($1 + $3 / 2) "," $2 + 37 }')"
 solis="$(sed -n 's/.*Button "Solis, attic, working[^"]*" at \([0-9]*\),\([0-9]*\) size \([0-9]*\)x.*/\1 \2 \3/p' "$out/work.tree" | head -1 | awk '{ print int($1 + $3 / 2) "," $2 + 37 }')"
 # somebody is looked at, and somebody is held: with the mouse, and then where their places come out round the middle of the window
+# the line of those at work: the newest in front; who stops stays a moment, and has its place again when it soon goes on; and those for whom there is no room
+limit=120 go line "line;watch=Tide;wait=.6;reply=How is the tide?;wait=1.2;note=tide;line;watch=River;wait=.6;reply=And the river?;wait=1.2;note=river;line;wait=7;note=ended;line;watch=Tide;wait=.5;reply=Once more;wait=1.2;note=again;line;wait=32;note=gone;line"
+# those at work are large on the first page, the list as it is grouped by choice, and one line on the others, always at the same height; and a page keeps what the person turned
+go folds "tree=$out/fold1.tree;turn;wait=.4;tree=$out/fold2.tree;turn;wait=.4;tree=$out/fold3.tree;turn;wait=.4;tree=$out/fold4.tree;press=At work;wait=.4;tree=$out/fold5.tree;turn;wait=.4;tree=$out/fold6.tree;turn;wait=.4;tree=$out/fold7.tree;level=tasks;wait=.4;tree=$out/fold8.tree;level=works;wait=.4;press=At work;wait=.4;level=computers;wait=.4;tree=$out/fold9.tree"
+size=420x900 go room "tree=$out/room.tree;press=3 more at work;wait=.6;tree=$out/room2.tree"
+# somebody is found by name: with the keys alone, by a part of it, by a computer, by a Thai name without its marks
+go seek "key=cmd+k;wait=.6;type=tid;wait=.4;tree=$out/seek.tree;key=return;wait=1.2;talk;key=cmd+k;wait=.6;type=zzz;wait=.4;tree=$out/seek2.tree;key=esc;wait=.5;tree=$out/seek3.tree;seek=keep;seek=garden;seek=solis attic;seek=tasks;seek="
+mkdir -p "$out/seekth.data/avatars"; echo "แม่น้ำ Oracle" > "$out/seekth.data/avatars/river-oracle.name"; OC_NEXT_DATA="$out/seekth.data" "$exe" --lang en --limit 60 --do "settled;wait=1.5;seek=แมนำ" > "$out/seekth" 2>&1 &
 go look "press=Solis, attic;wait=.8;talk;tree=$out/look.tree;note=again;press=Solis, attic;wait=.4;talk;stand=away;wait=.4;talk;tree=$out/away.tree"
 go every "watch=Solis/3;wait=.8;press=All 3 places;wait=1.5;every;tree=$out/every.tree;talk;reply=How is the sun today?;wait=5;tree=$out/every2.tree;press=Only move db;wait=.8;tree=$out/every3.tree;talk"
 go silent "watch=Solis/3;wait=.8;every;hush=garden;wait=16;every;tree=$out/silent.tree"
@@ -37,6 +49,8 @@ go address "url=oracle-desk://chat/s%3A00000000-0000-4000-8000-000000000004?from
 # round faces at the sides: several of them, carried with the mouse, one onto the cross; and the pins there
 size=1000x900 go faces "watch=Solis;wait=.6;stand=small;wait=1;note=one;faces;carry=942,842,200,300;wait=1;note=left;faces;carry=58,300,8,300;wait=1;watch=Tide;wait=.6;stand=small;wait=1;note=two;faces;tree=$out/faces.tree;watch=Harbor;wait=.6;note=third;faces;stand=small;wait=1;note=three;faces;click=20,300;wait=1;note=open;faces;press=Close;wait=.8;note=shut;faces"
 size=1000x900 go three "watch=Tide;wait=.5;stand=small;wait=.6;watch=Harbor;wait=.5;stand=small;wait=.6;watch=River;wait=.5;stand=small;wait=.6;watch=Pigment;wait=.5;stand=small;wait=.8;faces"
+# drawn to the edge: the last one waits in the middle of it, a short pull brings it back, and whoever has a place of its own goes back there
+size=1000x900 go tucked "watch=Tide;wait=.6;tuck;wait=1;note=one;faces;watch=Harbor;wait=.6;tuck;wait=1;note=two;faces;tree=$out/tucked.tree;carry=990,471,900,476;wait=1;note=out;faces;tuck;wait=1;note=again;faces;click=990,381;wait=1;note=before;faces;stand=small;wait=1;carry=942,381,60,300;wait=1;click=60,300;wait=1;tuck;wait=1;note=own;faces"
 size=1000x900 go crossed "watch=Tide;wait=.6;stand=small;wait=1;faces;carry=942,842,500,824;wait=1.2;note=gone;faces"
 size=1000x900 go pinned "pin=Homekeeper;pin=Solis;wait=.3;press=Pins to the sides;wait=.8;faces;tree=$out/pinned.tree;carry=996,100,500,824;wait=1.2;note=off;faces;desk;press=Undo;wait=.8;note=back;faces;press=Pins back;wait=.8;note=bar;faces;tree=$out/pinned2.tree"
 # its terminal in the place of the messages, and back to them: with the switch, with the keys, and from a question
@@ -48,16 +62,20 @@ go wrote "watch=Tide;wait=.6;reply=How is the tide?;wait=6;call=attic/studio;wai
 go write "watch=Solis/3;wait=1;reply=How much did we make today?;wait=8;talk"
 go choose "watch=Homekeeper;wait=1.5;pick=2;wait=1.4;desk;wait=7;talk;tree=$out/choose.tree"
 go early "watch=Homekeeper;wait=1.5;reply=Only the tests;wait=.6;talk"
-size=1000x900 go moons "rclick=$solis;wait=.8;tree=$out/moons.tree;over=1;wait=.8;note=beside;click=900,850;wait=.4;talk;rclick=$solis;wait=.8;click=500,662;wait=1;talk"
-go single "rclick=93,340;wait=.8;talk;tree=$out/single.tree;press=Pin to the top;wait=.3;desk"
-size=1000x900 go carry "carry=$solis,500,662;wait=1;talk"
+size=1000x900 go moons "rclick=$solis;wait=.8;tree=$out/moons.tree;note=beside;click=900,850;wait=.4;talk;rclick=$solis;wait=.8;press=garden ada · move db;wait=1;talk"
+size=1000x900 go single "rclick=$home;wait=.8;talk;tree=$out/single.tree;press=Pin;wait=.3;desk"
+size=1000x900 go carry "hang=$solis,$solis;wait=.4;tree=$out/carry.tree;letgo=$solis;key=esc;wait=.3;desk"
+wait; chip="$(sed -nE 's/^Button "garden ada . move db.* at ([0-9]+),([0-9]+) size .*/\1 \2/p' "$out/carry.tree" | awk '{ print $1 + 28 "," $2 + 28 }')"
+size=1000x900 go carry "carry=$solis,$chip;wait=1;talk"
 go named "press=studio · Translating the oven;wait=.8;talk"
 # the card is a chat: it scrolls, up to its start, and back to the end
 go scroll "watch=Solis/3;wait=.8;talk;wheel=580,700,4000;wait=.8;note=up;talk;tree=$out/scroll.tree"
 # a computer is held: one message to everybody on it, or in one of its teams; and what Claude Code can be told to do there, after a "/"
-attic="$(sed -n 's/.*Button "attic, [^"]*session" at \([0-9]*\),\([0-9]*\) size .*/\1 \2/p' "$out/work.tree" | head -1 | awk '{ print $1 + 276 "," $2 + 42 }')"
-size=1000x900 go horn "rclick=$attic;wait=.8;tree=$out/horn.tree;type=/re;wait=.5;tree=$out/horn2.tree;key=down;wait=.2;key=return;wait=.3;key=return;wait=.4;tree=$out/horn3.tree;key=return;wait=3;tree=$out/horn4.tree"
-# one oracle in all its places: out of the ring round its face
+# (on a device by holding it; on a Mac it is the first line of its menu, and a menu of the system cannot be opened unseen)
+size=1000x900 go horn "call=attic;wait=.8;tree=$out/horn.tree;type=/re;wait=.5;tree=$out/horn2.tree;key=down;wait=.2;key=return;wait=.3;key=return;wait=.4;tree=$out/horn3.tree;key=return;wait=3;tree=$out/horn4.tree"
+# those who are free, in the line of a computer and in the head of a card (all of sleeping: sleep.sh)
+go moon "level=computers;wait=.3;tree=$out/moon1.tree;press=Let the free ones sleep (;wait=.6;tree=$out/moon2.tree"; go moonat "watch=Solis;wait=.8;tree=$out/moon3.tree"
+# one oracle in all its places: out of the menu at its face
 size=1000x900 go tellall "rclick=$solis;wait=.8;tree=$out/tell1.tree;press=Tell all 3;wait=.6;tree=$out/tell2.tree;shout=Where are you all?;tree=$out/tell3.tree;wait=2$(printf ';wait=1;rested%.0s' 1 2 3 4 5 6 7 8);watch=Solis/3;wait=1;tree=$out/tell4.tree"
 go shout "call=studio/home;wait=.4;shout=Please push what is finished;press=Close;wait=.3;tree=$out/shout.tree"
 go some "call=attic;wait=.4;press=At work, 4;wait=.2;shout=How far are you?"
@@ -65,6 +83,30 @@ go some "call=attic;wait=.4;press=At work, 4;wait=.2;shout=How far are you?"
 go works "level=works;wait=.4;works;tree=$out/works.tree;press=harbour-works, ;wait=.4;tree=$out/works2.tree;press=Show 24 more;wait=.4;tree=$out/works3.tree;press=Only those at work;wait=.4;tree=$out/works4.tree"
 go workhorn "level=works;call=work:harbour-works;wait=.4;tree=$out/workhorn.tree;shout=The harbour is closed today"
 go joined "level=works;title=harbour-works/The harbour;wait=.3;works;title=The harbour/demo-co;wait=.3;note=one;works;tree=$out/joined.tree;apart=demo-co;wait=.3;note=apart;works"
+# two of them at the same time (TwoZones.swift, Two.swift). Where the faces stand: with nobody open, and with one at the right; and in the usual window
+size=1100x900 go two0 "tree=$out/two0.tree;watch=Harbor;wait=.8;tree=$out/two1.tree"; a=$!; size=760x820 go two2 "tree=$out/two2.tree;watch=Solis;wait=.8;tree=$out/two3.tree;press=Close;stand=small;watch=Petkeeper;wait=.5;stand=small;wait=1;tree=$out/two4.tree"; wait $a $!
+at() { sed -nE "s/^Button \"$2.* at (-?[0-9]+),(-?[0-9]+) size ([0-9]+)x([0-9]+)$/\1 \2 \3/p" "$out/$1.tree" | head -1 | awk '{ print int($1 + $3 / 2) "," $2 + 37 }'; }
+row() { sed -nE "s/^Button \"$2.* at (-?[0-9]+),(-?[0-9]+) size ([0-9]+)x([0-9]+)$/\1 \2 \3 \4/p" "$out/$1.tree" | head -1 | awk '{ print int($1 + $3 / 2) "," int($2 + $4 / 2) }'; }
+# taken by the mouse at once, held first, let go somewhere else, and over a side where somebody is; one who is open comes over
+size=1100x900 go drag "pull=$(at two0 'Solis, attic'),1070,300;wait=1;two;note=second;pull=$(at two1 'Homekeeper, garden'),30,500;wait=1;two;note=full;pull=$(at two0 'Petkeeper, studio'),600,700;wait=.6;two"
+size=1100x900 go hang "hang=$(at two0 'Solis, attic'),1070,300;wait=.3;tree=$out/hang.tree;lines;letgo=1070,300;wait=1;two;note=away;press=Close;wait=.8;carry=$(at two0 'Solis, attic'),860,700;wait=.6;two;lines;note=menu;hang=$(at two0 'Petkeeper, studio'),$(at two0 'Petkeeper, studio');wait=.3;lines;letgo=$(at two0 'Petkeeper, studio');wait=.3;lines;two"
+size=1100x900 go onto "watch=Harbor;wait=.8;pull=$(at two1 'Solis, attic'),1070,300;wait=1.2;two;faces;note=comes;pull=$(at two1 'Solis, attic'),30,300;wait=1;two;faces"
+size=760x820 go tile "unfold=attic/library;wait=.6;tree=$out/tile.tree"; wait $!
+size=760x820 go tiled "unfold=attic/library;wait=.6;pull=$(row tile 'Harbor, working'),20,300;wait=1;two;note=named;press=Close;wait=.8;pull=$(row tile 'attic . Translating'),740,300;wait=1.2;two;talk"
+size=760x820 go sided "watch=Solis;wait=.6;stand=small;wait=1;faces;carry=702,762,30,400;wait=1.2;two;faces"
+# whoever is moved to the other side stays there, and the next one opens at the free one; then the last one gives way. Option-click, Command-Return, and what a second press does
+size=1100x900 go stays "watch=Solis;wait=.6;hold=Solis/1/card;take=side;wait=.8;two;note=next;watch=Tide;wait=.8;two;note=third;watch=River;wait=.8;two;faces;note=same;watch=Solis;wait=.6;two;note=closed;press=Close River;wait=.8;two;note=after;watch=Tide;wait=.8;two;press=Close Solis;wait=.6;press=Close Tide;wait=.8;note=none;two;watch=River;wait=.8;two"
+size=1100x900 go beside "watch=Harbor;wait=.8;oclick=$(at two1 'Homekeeper, garden');wait=1;two;note=keys;press=Close Homekeeper;wait=.8;key=cmd+k;wait=.6;type=tide;wait=.4;key=cmd+return;wait=1;two;note=again;hold=River;lines;key=esc;press=Make Tide small;wait=.8;hold=River;lines;take=beside;wait=.8;two;faces"
+# half of the window for each where there is no room for a page: nothing of the page then. Too small for two: one of them goes, and comes back with the room
+size=760x820 go half "watch=Solis;wait=.6;two;beside=Homekeeper;wait=.8;two;faces;tree=$out/half.tree;note=wide;size=1060x820;wait=1;two;note=slim;size=690x820;wait=1;two;faces;note=back;size=760x820;wait=1;two;press=Close Solis;wait=.8;note=one;two;tree=$out/half2.tree"
+# each has its own words, scroll and way of reading; the keys go to the one with the cursor
+size=1100x900 go each "watch=Solis/3;wait=.8;beside=Homekeeper;wait=.8;press=Screen;wait=.3;two;key=cmd+opt+left;wait=.4;two;type=Good morning;wait=.2;key=cmd+opt+right;wait=.4;type=Only today;wait=.2;two;wheel=930,600,3000;wait=.6;two;note=other;key=cmd+opt+left;wait=.3;key=cmd+shift+i;wait=.6;two;key=cmd+shift+i;wait=.5;key=return;wait=6;two;talk;tree=$out/each.tree;note=esc;key=cmd+opt+right;wait=.4;key=esc;wait=1;two;faces;key=esc;wait=1;two;faces"
+size=1100x900 go drawn "watch=Solis;wait=.6;beside=Tide;wait=.8;tuck=left;wait=1.2;two;faces;note=left;tuck=right;wait=1.2;two;faces"
+# the megaphone stands where the last one was
+size=1100x900 go horned "watch=Solis;wait=.6;beside=Tide;wait=.8;two;call=attic;wait=.8;two;note=read;watch=River;wait=.8;two"
+# from one start to the next: a home of its own, so that nobody else's is touched
+keeps() { mkdir -p "$out/keeps"; CFFIXED_USER_HOME="$out/keeps" "$exe" --lang en --size 1100x900 --limit 60 --remembers --do "settled;wait=1;$2" > "$out/$1" 2>&1; }
+{ keeps kept1 "watch=Solis;wait=.6;beside=Tide;wait=1;two;wait=1"; keeps kept2 "two;press=Close Tide;wait=1"; keeps kept3 "two;watch=River;wait=.8;two"; } &
 # a computer that was there falls silent
 go hush "hush=attic;wait=6;desk;tree=$out/hush.tree"
 # an AI works the app, over a socket of its own
@@ -119,6 +161,8 @@ check() { if grep -Eq -- "$3" "$out/$2" && { [ -z "${4:-}" ] || ! grep -Eq -- "$
 check "it counts computers and sessions" all '^DESK 38 sessions on 4 computers, needs 1 works 7 done 16 free 14'
 check "at first every computer shows its teams, folded" first.tree 'Button "river , 7 session"' 'Button "Beacon, finished'
 check "a click opens one of them" team.tree 'Button "Beacon, finished' 'Button "Pigment, free'
+check "the list, Tasks and Canvas stand in the bar" packs 'PACKS computers, teams, sessions, works, tasks 2, canvas 1 . bar teams tasks canvas [+] [0-9] . page teams' && check "the nine dots bring all apps" packs 'page apps$' && check "with their number on top" packs.tree 'apps on your desk' && check "  and without the list of computers" packs.tree 'Button "Tasks' 'garden, '
+check "a press on an icon opens its page" packs 'page works$' && check "a way to group the list that is put away makes room for one that is left" packs 'works away.* bar [a-z]* tasks canvas [+] [0-9] . ways computers teams sessions . page ' && check "one of them always stays" packs 'computers, teams away, sessions away, works away, tasks away 2, canvas 1 . bar computers canvas [+] [0-9] . ways computers .'
 check "and one level further everybody is there" all.tree 'Button "Homekeeper, waiting for you'
 check "with what it is about" all.tree 'Button "Harbor, working, Translating the oven'
 check "a computer that does not answer says why" all 'barn lost: ssh: connect to host barn port 22'
@@ -141,7 +185,18 @@ check "another computer keeps the oracle that was chosen" same.tree 'demo-co/sol
 check "Cmd-N opens the page, Esc leaves it" keys '^DESK 38 sessions on 4 computers, needs 1 works 7 done 16 free 14$'
 check "who works is told on top, and first whoever waits" work.tree 'Button "Homekeeper, garden, waiting for you'
 check "and can be put away" work2.tree 'Button "At work' 'Button "Harbor, studio'
-grep -c 'Button "Mosaic' "$out/work.tree" | sed 's/^/times /' > "$out/once"; check "an oracle stands there once, however many of its places work" once '^times 1$' && check "whoever worked a while ago stands behind them in the same line" work.tree 'Button "River, attic, free, Water level, north station, 1[0-9] min"'
+grep -c 'Button "Mosaic' "$out/work.tree" | sed 's/^/times /' > "$out/once"; check "an oracle stands there once, however many of its places work" once '^times 1$' && check "and nobody who rests" work.tree 'Button "Petkeeper, studio, working' 'Button "(River|Pigment|Tide), '
+check "whoever begins to work comes in at the front" line '^LINE Tide works, ' && awk '/^NOTE river/{on=1} on' "$out/line" > "$out/line2"; check "and pushes the others on" line2 '^LINE River works, Tide '
+awk '/^NOTE ended/{on=1} on' "$out/line" | head -2 > "$out/line3"; check "who has stopped stands there a moment longer" line3 '^LINE River (done|free), Tide (done|free), '
+awk '/^NOTE again/{on=1} on' "$out/line" | head -2 > "$out/line4"; check "who goes on soon has the place it had" line4 '^LINE River (done|free), Tide works, '
+awk '/^NOTE gone/{on=1} on' "$out/line" > "$out/line5"; check "and then they are gone" line5 '^LINE ' 'River|Tide'
+cat "$out"/fold[1-9].tree | grep -oE 'Button "At work[^"]*" at [0-9]+,[0-9]+ size [0-9]+x[0-9]+' | sed 's/.*" //' | sort -u | wc -l | sed 's/^ */heights /' > "$out/heights"; check "on every page the line of those at work stands at the same height" heights '^heights 1$'
+check "on the first page they are large" fold1.tree 'Button "Petkeeper, studio, working' && check "walking past the other ways to group the list they are one line" fold2.tree 'Button "At work, 7, 1 waiting for you"' 'Button "Petkeeper, studio, working' && check "  on Tasks, too" fold4.tree 'Button "At work, 7' 'Button "Petkeeper, studio, working' && check "  and round again they are large" fold7.tree 'Button "Petkeeper, studio, working'
+check "unfolded by hand they stay so on that page" fold5.tree 'Button "Petkeeper, studio, working' && check "  on no other one" fold6.tree 'Button "At work, 7' 'Button "Petkeeper, studio, working' && check "  also when one comes back to it" fold8.tree 'Button "Petkeeper, studio, working' && check "put away on the first page, they stay so however the list is grouped" fold9.tree 'Button "At work, 7, 1 waiting for you"' 'Button "Petkeeper, studio, working'
+check "for whom there is no room a number stands there" room.tree 'Button "3 more at work"' 'Button "Harbor, ' && check "it shows them all" room2.tree 'Button "Mosaic, '
+check "⌘K finds by a few letters" seek.tree 'Button "Tide, Sorting the birthday photos' 'Button "River, .*size [0-9]+x54' && check "Return opens it, with all its places" seek '^WATCH Tide@studio open .* ALL '
+check "nobody of that name" seek2.tree 'Nobody is called that' && check "Esc puts it away" seek3.tree 'Button "Find an oracle"' 'TextField "zzz"'
+check "by a part of a name" seek '^FOUND Petkeeper, Homekeeper [|] 2|^FOUND Homekeeper, Petkeeper [|] 2' && check "by a computer" seek '^FOUND (Solis|Homekeeper), .*Ember.* [|] 5' && check "by two words" seek '^FOUND Solis [|] 1' && check "a page, too" seek '^FOUND Tasks [|] 1' && check "a Thai name, without its marks" seekth '^FOUND แม่น้ำ'
 check "and says how many" work.tree 'Button "Mosaic, studio, attic, working, 3 at work'
 check "a click on one of its worktrees beside it reads there" named '^WATCH (Harbor|Mosaic)@studio open'
 check "a pin stands over the page" pins.tree 'Button "Solis, .*(working|free)' && check "in the order in which they came" pins 'PINS Homekeeper@garden Solis@'
@@ -167,6 +222,33 @@ check "made small, somebody is a round face at the side" faces.one '^FACES Solis
 check "pushed over the edge half of it is left, and there may be more of them" faces.two '^FACES Solis left away 0[.]3[0-9] [|] Tide right small 1.00$' && check "each a button" faces.tree 'Button "Solis, put away at the edge' && check "the other one, too" faces.tree 'Button "Tide, made small'
 check "whoever comes next leaves them where they are" faces.third '^FACES Solis left away 0[.]3[0-9] [|] Tide right small 1.00 OPEN Harbor$' && check "and becomes the third" faces.three '^FACES Harbor right small 1.00 [|] Solis left away .* [|] Tide right small 1.00$'
 check "a click opens it" faces.open 'OPEN Solis$' 'FACES .*Solis .*OPEN' && check "closed, it is gone, and the others stay" faces.shut '^FACES Harbor right small 1.00 [|] Tide right small 1.00$'
+for p in one two out again before own; do part tucked $p; done
+check "drawn away, its face waits in the middle of the edge" tucked.one '^FACES Tide right away 0.50$' && check "and so does the next one" tucked.two '^FACES Harbor right away 0.50 [|] Tide right away 0.50$' 'STAGE'
+check "a short pull brings back the last one" tucked.out '^FACES Tide right away 0.50 OPEN Harbor$' && check "which goes there again" tucked.again '^FACES Harbor right away 0.50 [|] Tide right away 0.50$'
+check "the one before stands above it" tucked.before 'OPEN Tide$' && check "and who has a place of its own goes back there" tucked.own '^FACES Harbor right away 0.50 [|] Tide left away 0[.][23]'
+for p in second full; do part drag $p; done; for p in away menu; do part hang $p; done; part onto comes; part tiled named; for p in next third same closed after none; do part stays $p; done; for p in keys again; do part beside $p; done
+for p in wide slim back one; do part half $p; done; for p in other esc; do part each $p; done; part drawn left; part horned read
+check "pressed and drawn to the right, a face at work opens there" drag '^TWO right Solis@attic. last chat PAGE 0..752 foot NEXT right$' && check "another one, taken to the left, stands beside it" drag.second '^TWO left Homekeeper@.* last chat . right Solis@attic chat PAGE 348..752 foot'
+check "let go in the middle nothing has happened" drag.full '^TWO left Homekeeper@.* . right Solis@' && check "held first it is the same, and its menu is gone" hang '^MENU closed$' && check "  and it opens" hang '^TWO right Solis@attic. last chat'
+check "held and let go elsewhere: nobody is open" hang.away '^TWO  PAGE 0..1100 foot' && check "  and no menu" hang.away '^MENU closed$'; check "held and let go where it stands, the menu stays" hang.menu '^MENU Petkeeper@studio' 'MENU closed|TWO [lr]'
+check "taken onto a side where somebody is: that one goes to its edge" onto '^TWO right Solis@attic. last chat PAGE 0..752' && check "  as a face in the middle of it" onto '^FACES Harbor right away 0.50 OPEN Solis$' && check "who is open already comes over to the other side" onto.comes '^TWO left Solis@attic. last chat PAGE 348..1100 .*NEXT left$'
+check "so does a tile" tiled '^TWO left Harbor@attic. last chat PAGE 348..760' && check "and one of the places by its own name, alone" tiled.named '^TWO right (Harbor|Mosaic)@' && check "  that one" tiled.named '^WATCH (Harbor|Mosaic)@' ' ALL '
+check "a face at a side is held first, and opens at the other one" sided '^TWO left Solis@attic. last chat PAGE 348..760'
+check "whoever was moved to the other side stands there" stays '^TWO left Solis@attic.* last chat PAGE 348..1100 .*NEXT left$' && check "and stays, the next one opens at the free side" stays.next '^TWO left Solis@attic chat . right Tide@.* last chat PAGE 348..752 foot'
+check "a third one takes the place of the last" stays.third '^TWO left Solis@attic chat . right River@.* last chat' 'Tide'; check "one who is open is not opened twice: the cursor goes there" stays.same '^TWO left Solis@attic[*] chat . right River@attic last chat'
+check "one of them is closed, the other stays" stays.closed '^TWO left Solis@attic[*] last chat PAGE 348..1100 foot NEXT left$' && check "and the next one stands beside it again" stays.after '^TWO left Solis@attic chat . right Tide@.* last chat PAGE 348..752' && check "after the last one it opens where that one stood" stays.none '^TWO right River@' 'TWO left'
+check "Option and a click: beside" beside '^TWO left Homekeeper@.* last chat . right Harbor@.* chat PAGE 348..752' && check "Command and Return in the finder, too" beside.keys '^TWO left Tide@.* last chat . right Harbor@'
+check "with room for one more its menu has a line for that" beside.again '^MENU River@attic . 2 places . Chat, Open beside, ' && check "  which does it" beside.again '^TWO left River@.* last chat . right Harbor@' && check "  and whoever was made small is a face there" beside.again '^FACES Tide left small 1.00 OPEN River, Harbor$'
+check "without room for a page both have half of the window" half '^TWO left Homekeeper@.* last chat . right Solis@attic chat PAGE none NEXT right$'
+sed -nE 's/^Group "Looking at (Solis|Homekeeper)" at (-?[0-9]+),[0-9]+ size ([0-9]+)x[0-9]+$/\2 \3/p' "$out/half.tree" | sort -n | tr '\n' ' ' > "$out/halves"; check "  the same for each, with a small gap" halves '^8 368 384 368 $'
+check "  and nothing stands at the foot of a page that is not there" half.tree 'Looking at Solis' 'Button "(Write an idea down|Shows Teams)' && check "with one gone the page is back" half2.tree 'Button "Write an idea down"' && check "  beside the other" half.one '^TWO left Homekeeper@.* last chat PAGE 348..760 foot'
+check "in a wider window the page stands between them" half.wide '^TWO left .* PAGE 348..712 foot'; check "too small for two, the first one waits as a face" half.slim '^TWO left Homekeeper@.* last chat PAGE 0..690 NEXT' && check "  at its side" half.slim '^FACES Solis right small 1.00 OPEN Homekeeper$' && check "  and with the room it is back" half.back '^TWO left Homekeeper@.* last chat . right Solis@attic chat PAGE none'
+check "each is read in its own way" each '^TWO left Homekeeper@garden ada[*]? last screen . right Solis@.* chat ' && check "the keys take the cursor to the other one" each '^TWO left Homekeeper@garden ada[*] last screen . right Solis@studio chat'
+check "each has its own words" each '^TWO left Homekeeper@.* “Good morning” . right Solis@studio[*] chat “Only today”' && check "  and its own place in what was said" each '“Good morning” . right Solis@studio[*] chat “Only today” up' && check "the keys for its terminal are meant for the one with the cursor" each.other '^TWO left Homekeeper@garden ada[*] last chat “Good morning” . right Solis@studio chat “Only today” up'
+check "Esc makes the one with the cursor small" each.esc '^TWO left Homekeeper@garden ada[*] last screen .*PAGE 348..1100' && check "  and then the other" each.esc '^FACES Homekeeper left small 1.00 . Solis right small 1.00$'
+check "drawn to its own edge one of them is a face there, and the other stays" drawn '^TWO right Solis@attic.* PAGE 0..752 foot' && check "  in the middle of the edge" drawn '^FACES Tide left away 0.50 OPEN Solis$' && check "the other one goes to the right" drawn.left '^FACES Solis right away 0.50 . Tide left away 0.50$'
+check "the megaphone takes the place of the last one" horned '^TWO left MEGAPHONE attic[*] . right Solis@attic chat PAGE 348..752' && check "and gives it to whoever comes next" horned.read '^TWO left River@.* last chat . right Solis@attic chat'
+check "both are there again after a start" kept2 '^TWO left Tide@.* chat . right Solis@attic.* PAGE 348..752 foot' && check "and one that was closed is not" kept3 '^TWO  PAGE ' 'Tide'
 check "over the cross a face is gone" crossed.gone '^FACES $'
 check "the pins can stand at the sides" pinned '^FACES Homekeeper right away 0.02 pin [|] Solis right away 0.12 pin$' 'STAGE' && check "and not in the bar" pinned.tree 'Button "Pins back into the bar"' 'Button "Solis, attic, (working|finished|free)"'
 check "a pin goes with its face" pinned.off '^FACES Solis right away 0.12 pin$' && check "and is no pin any more" pinned.off 'PINS Solis@' 'PINS Homekeeper' && check "and it can be had back, where it was" pinned.back '^FACES Homekeeper right away 0.02 pin [|] Solis'
@@ -186,12 +268,14 @@ check "words written there arrive, and the answer comes" write 'last: Got it\. I
 check "a click on an answer answers its question" choose 'last: .*done as you chose' ' ASKS ' && check "and it is the one that was clicked" choose.tree 'done as you chose[.] [(]Everything[)]' && check "and it works on" choose 'needs 0 works 8'
 check "while it asks, words do not go astray" early 'PROBLEM It is asking you something\. .* ASKS Only today'
 check "a question is there to be read" asks "^WATCH Homekeeper@garden ada open .*ASKS Only today's changes / Everything"
-check "a right click brings out all their places" moons.tree 'Button "attic . Sun forecast for tomorrow, working' && check "and what one can do" moons.tree 'Button "Pin"' 'Button "Pin to'
-awk '/^NOTE beside/{on=1} on' "$out/moons" > "$out/moons2"; check "a click beside them closes it" moons2 '^WATCH nobody' ' HELD '
-check "somebody who is in one place has none: the card comes at once" single '^WATCH Homekeeper@garden ada open' ' HELD '; check "and is pinned there" single 'PINS Homekeeper@garden'
+check "a right click brings their menu, with all their places" moons.tree 'Button "attic . Sun forecast for tomorrow, working' && check "and what one can do" moons.tree 'Button "Pin"' 'Button "Pin to'
+awk '/^NOTE beside/{on=1} on' "$out/moons" > "$out/moons2"; check "a click beside them closes it" moons2 '^WATCH nobody' ' MENU'
+check "somebody who is in one place has the same menu, without places" single '^WATCH nobody.* MENU' && check "  and only what one can do" single.tree 'Button "Screen"' 'places"'; check "and is pinned there" single 'PINS Homekeeper@garden'
 check "a click on one of them goes there" moons2 '^WATCH Solis@garden ada open'
 check "so does the held button, let go over it" carry '^WATCH Solis@garden ada open'
 check "a computer that is held takes one message for everybody on it" horn.tree 'Group "Megaphone to attic"'; check "and says to how many it goes" horn.tree 'Button "Send to 20"'
+check "the line of a computer says how many of it are free" moon1.tree 'Button "Let the free ones sleep \(16, about 7 GB\), attic"'; check "a press shows them ticked, and nothing sleeps yet" moon2.tree 'Button "Let [0-9]+ sleep"' 'asleep"'
+check "of an oracle in several places the moon of its card says which one" moon3.tree 'Button "Let attic sleep"'
 check "what it can be told to do stands there after a slash" horn2.tree 'Button "/release-notes, ' 'Button "/weather'
 check "a command is asked about once more" horn3.tree 'runs at once in 20 terminals' 'have it'
 check "and then all of them have it" horn4.tree '20 of 20 have it · /review'
@@ -242,7 +326,9 @@ if [ $# -gt 0 ]; then
   # with a finger: held, carried to one of the places and let go; a tap, the chat in the other app, and the button that leads back. (No language is named: the
   # words that are looked for stand in both)
   scripts/ios.sh run one "$1" --server "http://127.0.0.1:$port/?pair=stage" > /dev/null 2>&1; sleep 3
-  scripts/ios.sh tap desk "$1" "wait=3;carry=@512,955,Solis, attic;wait=1;has=It is moved;tap=Message Solis;wait=.6;type=Thank you;tap=Send;wait=4;has=Got it;tap=Homekeeper, garden;wait=3;has=Only today;tap=2, Everything;wait=6;has=as you chose;has=Waits for your answer;tap=Oracle One;app=one;wait=1;tap=Oracle Desk;app=desk;wait=2;tap=Teams;wait=1;hold=attic, 2 teams;wait=3;has=Megaphone to;drag=700,200,960,205;wait=1;has=Megaphone to" --server "http://127.0.0.1:$port/?pair=stage" > "$out/hand" 2>&1
+  scripts/ios.sh tap desk "$1" "wait=3;hold=Solis, attic;wait=1;tap=garden ada · move db;wait=1;has=It is moved;tap=Message Solis;wait=.6;type=Thank you;tap=Send;wait=4;has=Got it;tap=Homekeeper, garden;wait=3;has=Only today;tap=2, Everything;wait=6;has=as you chose;has=Waits for your answer;tap=Oracle One;app=one;wait=1;tap=Oracle Desk;app=desk;wait=2;tap=Teams;wait=1;hold=attic, 2 teams;wait=3;has=Megaphone to;drag=700,200,960,205;wait=1;has=Megaphone to" --server "http://127.0.0.1:$port/?pair=stage" > "$out/hand" 2>&1
+  # (the test has ended it, and Oracle One opens it without an address: it has to know this Mac by itself, as after a pairing)
+  SIMCTL_CHILD_OC_NEXT_PAIR="http://127.0.0.1:$port/?pair=stage" scripts/ios.sh run desk "$1" > /dev/null 2>&1; sleep 3
   # the other way: a chat's menu leads here, with that oracle, and so does the button over the list
   scripts/ios.sh tap one "$1" "wait=3;tap=River;wait=1.5;tap=More;wait=.8;tap=Show in Oracle Desk;wait=2.5;app=desk;wait=1;has=Looking at River;tap=Open its chat in Oracle One;wait=2;app=one;wait=1;tap=Oracle Desk;wait=2;app=desk" --lang en --server "http://127.0.0.1:$port/?pair=stage" > "$out/over" 2>&1; kill $mac 2> /dev/null
   check "a chat in Oracle One leads here, with its oracle" over '^HAS Looking at River: yes'
@@ -250,7 +336,7 @@ if [ $# -gt 0 ]; then
   check "the iPad has every session, through the Mac" pad '^DESK 9 sessions on 4 computers'
   check "and opens one there" pad '^DESK 10 sessions .* FRESH'
   check "and pins one" pad 'PINS Homekeeper@garden'
-  check "held with a finger, and let go over one of the places, that one is read" hand '^HAS It is moved: yes'
+  check "held with a finger the menu comes, and a tap on one of the places reads that one" hand '^HAS It is moved: yes'
   check "one writes back there with a finger, and gets an answer" hand '^HAS Got it: yes'
   check "a tap shows what somebody asks" hand '^HAS Only today: yes'
   check "another tap answers it" hand '^HAS as you chose: yes'; check "and the card knows that it waits no more" hand '^HAS Waits for your answer: no'

@@ -1,0 +1,16 @@
+{ "api": 1,
+  "name": { "th": "บิล", "en": "Bills" },
+  "about": { "th": "อะไรต้องจ่าย และเมื่อไร", "en": "What is to pay, and when" },
+  "icon": "banknote", "colour": "teal",
+  "places": ["page", "tile"],
+  "sample": [
+    { "tool": "add", "input": { "bill": "Water", "for": "garden", "baht": 1400, "days": 20, "icon": "drop" } },
+    { "tool": "add", "input": { "bill": "Domain names", "for": "3 of them", "baht": 900, "days": 14, "icon": "globe" } },
+    { "tool": "add", "input": { "bill": "Server", "for": "attic", "baht": 1250, "days": 9, "icon": "server.rack" } },
+    { "tool": "add", "input": { "bill": "Internet", "for": "studio", "baht": 790, "days": 6, "icon": "wifi" } },
+    { "tool": "add", "input": { "bill": "Electricity", "for": "home", "baht": 2140, "days": 2, "icon": "bolt" } } ],
+  "tools": [
+    { "name": "add", "about": "A bill came: from whom, how much, until when",
+      "input": { "type": "object", "required": ["bill", "baht", "days"], "properties": {
+        "bill": { "type": "string" }, "for": { "type": "string" }, "icon": { "type": "string" }, "baht": { "type": "number" }, "days": { "type": "integer", "description": "until it is due" } } } },
+    { "name": "paid", "about": "This bill is paid", "input": { "type": "object", "required": ["bill"], "properties": { "bill": { "type": "string" } } } } ] }
