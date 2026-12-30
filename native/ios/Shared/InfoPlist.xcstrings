@@ -4,15 +4,52 @@
     "NSCameraUsageDescription" : {
       "extractionState" : "manual",
       "localizations" : {
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "To scan the pairing code on your computer, and to take a photo for a chat." } },
-        "th" : { "stringUnit" : { "state" : "translated", "value" : "ใช้สแกน QR จากคอมเพื่อจับคู่ และถ่ายรูปส่งในแชท" } }
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "To scan the pairing code on your computer, and to take a photo for a chat."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ใช้สแกน QR จากคอมเพื่อจับคู่ และถ่ายรูปส่งในแชท"
+          }
+        }
       }
     },
     "NSLocalNetworkUsageDescription" : {
       "extractionState" : "manual",
       "localizations" : {
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "To reach your computer when both are in the same network." } },
-        "th" : { "stringUnit" : { "state" : "translated", "value" : "ใช้ต่อกับคอมของคุณ เมื่ออยู่ในเครือข่ายเดียวกัน" } }
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "To reach your computer when both are in the same network."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ใช้ต่อกับคอมของคุณ เมื่ออยู่ในเครือข่ายเดียวกัน"
+          }
+        }
+      }
+    },
+    "NSMicrophoneUsageDescription" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Record your voice and send it to a chat, when you press the microphone."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "อัดเสียงของคุณแล้วส่งเข้าแชท เมื่อคุณกดปุ่มไมค์"
+          }
+        }
       }
     }
   },

@@ -43,6 +43,7 @@
 		482CC5518C13F9819BD24215 /* Flight.swift in Sources */ = {isa = PBXBuildFile; fileRef = D4BE083F3036E713478BD92B /* Flight.swift */; };
 		49B922D96CBE927DB11633E6 /* SlateDemo.swift in Sources */ = {isa = PBXBuildFile; fileRef = 841283E86C85FE6F0E6A2FC6 /* SlateDemo.swift */; };
 		4B7D4A2C36E51CB74D63FD3F /* Idea.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0D403A9D5D2D57474B64EAA /* Idea.swift */; };
+		4CE83A860F88084E64F5984F /* Sprout.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1DF89E87718A98280BD7112C /* Sprout.swift */; };
 		518C0D9720C72717B67B832C /* Steps.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1EA5E41ABEE5E04B48D1EC5C /* Steps.swift */; };
 		586AA842F34976501A3A7400 /* Heat.swift in Sources */ = {isa = PBXBuildFile; fileRef = 37D0634D73E3EA0B494A1B8F /* Heat.swift */; };
 		588CFA30B75B41774DDB47DC /* ThumbGrid.swift in Sources */ = {isa = PBXBuildFile; fileRef = 27B1263D97317729545753AD /* ThumbGrid.swift */; };
@@ -79,6 +80,7 @@
 		9B2EFF994C5FA3A1D99ED437 /* LiveRow.swift in Sources */ = {isa = PBXBuildFile; fileRef = 50B3ADD7083F7DD44BDA8C16 /* LiveRow.swift */; };
 		9E019F62938784D340D9DBBB /* Two.swift in Sources */ = {isa = PBXBuildFile; fileRef = F9F37FBB79C763055B2D10BB /* Two.swift */; };
 		9F2F4FA8A3EB0FAC82F44345 /* SlateItem.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9D20E6A475F1C0F6B2752BF8 /* SlateItem.swift */; };
+		A057F0ACD0FF27A58C95C06B /* Sprout.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1DF89E87718A98280BD7112C /* Sprout.swift */; };
 		A37A65B016C319BAA50B9E6D /* Plugins.swift in Sources */ = {isa = PBXBuildFile; fileRef = 577D725130B910031D454A7B /* Plugins.swift */; };
 		A3AD47D86E69EA4F58DBCDAE /* AskCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = CD8647FAF5E63E0CA4A99F52 /* AskCard.swift */; };
 		A3E8A1E6AC6FF3F5B938A91B /* Sides.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6F94FE631FA6447AE10EB37D /* Sides.swift */; };
@@ -161,6 +163,7 @@
 		132739BB274797CCB5062986 /* SendTo.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SendTo.swift; sourceTree = "<group>"; };
 		189CF51482D7D4FDDDFC96F9 /* Both.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Both.swift; sourceTree = "<group>"; };
 		1AE631769F6CE7AC533C389E /* BoardPage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BoardPage.swift; sourceTree = "<group>"; };
+		1DF89E87718A98280BD7112C /* Sprout.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sprout.swift; sourceTree = "<group>"; };
 		1EA5E41ABEE5E04B48D1EC5C /* Steps.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Steps.swift; sourceTree = "<group>"; };
 		1F26644003393A016ADA92F6 /* Apps.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Apps.swift; sourceTree = "<group>"; };
 		26978D9BA11B1A0B45F86153 /* Branching.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Branching.swift; sourceTree = "<group>"; };
@@ -442,6 +445,7 @@
 				A10997D30518D74F88F723D0 /* SlatePage.swift */,
 				78A155996254EBA2E7879011 /* Sleep.swift */,
 				9B8050DFB70F698C1CA68DE6 /* Smart.swift */,
+				1DF89E87718A98280BD7112C /* Sprout.swift */,
 				4EEA61137BFC432F760AC61A /* Steplines.swift */,
 				1EA5E41ABEE5E04B48D1EC5C /* Steps.swift */,
 				ABF18EE7DEA67255EC623864 /* Tasks.swift */,
@@ -847,6 +851,7 @@
 				BC4C5CB41FCEA7187246AE8E /* SlatePage.swift in Sources */,
 				E7E664A478BDD0AB94F44149 /* Sleep.swift in Sources */,
 				C21A76CA397AC7869933C50F /* Smart.swift in Sources */,
+				A057F0ACD0FF27A58C95C06B /* Sprout.swift in Sources */,
 				2AD714AB971C14DDDD1D362F /* Steplines.swift in Sources */,
 				699B63CB0952B40452EF5DC6 /* Steps.swift in Sources */,
 				8D14071A83E5C8423DB15E06 /* Tasks.swift in Sources */,
@@ -954,6 +959,7 @@
 				C30501CF675C400848B32852 /* SlatePage.swift in Sources */,
 				61FD4D17CCFFD67B8108E7D1 /* Sleep.swift in Sources */,
 				E7941D21E510E773899045AB /* Smart.swift in Sources */,
+				4CE83A860F88084E64F5984F /* Sprout.swift in Sources */,
 				58AE7B389A25FB80298A1B65 /* Steplines.swift in Sources */,
 				518C0D9720C72717B67B832C /* Steps.swift in Sources */,
 				BE9C1CFAF97B86E07CA42D84 /* Tasks.swift in Sources */,

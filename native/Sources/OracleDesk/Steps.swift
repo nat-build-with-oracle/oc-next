@@ -40,6 +40,13 @@ extension Desk {
     // tear=POINTS (so far apart are the hands now), snap=POINTS A SECOND (they let go)
     case "tear": if let w = active, let was = tear?.p ?? tears(w) { tears(by: CGFloat(Double(v) ?? 0), since: tear?.from ?? was); print("TEAR \(String(format: "%.2f", tear?.p ?? -1)) of \(Int(tear?.base ?? 0))..\(Int(tear?.full ?? 0)) PAGE \(ground(width).isFull ? "none" : "there")") }
     case "snap": letsGo(CGFloat(Double(v) ?? 0)); for _ in 0..<60 where tear != nil { try? await Task.sleep(for: .milliseconds(50)) }; print("SNAPPED \(filled == nil ? "back" : "open")\(tear == nil ? "" : ", still in the hands")")
+    #if os(macOS)
+    // board=ZOOM,RIGHT,DOWN (the endless canvas, as two fingers would leave it)
+    case "board": let q = v.split(separator: ",").compactMap { Double($0) }; if q.count == 3 { BoardStage.moves(q[0], q[1], q[2]) }; try? await Task.sleep(for: .milliseconds(450)); print("BOARD \(BoardStage.words)")
+    #endif
+    // sprout=WORDS (in the card of a new worktree, and Start); sprouted (prints how far it is)
+    case "sprout": if let sprout { sprout.words = v; print("SPROUT \(sprout.folder ?? "a name of its own")"); sprout.make() } else { print("STAGE no worktree is asked for") }
+    case "sprouted": for _ in 0..<100 where sprout?.isBusy == true { try? await Task.sleep(for: .milliseconds(50)) }; print("SPROUTED \(sprout.map { "\($0.step)" } ?? "gone, open: \(corner.session.map { names[$0.id] ?? $0.soul } ?? "none") \(corner.session?.worktree ?? "")")")
     case "both": both.draft = v; tellBoth()
     case "pass": passesOn(v); print("PASS to " + found(seek!).prefix(8).map(\.name).joined(separator: ", "))
     case "takes1": if let k = seek, let f = found(k).first { take(f); print("PASSED to \(f.name): \(lands(f)?.draft ?? "nobody")") }

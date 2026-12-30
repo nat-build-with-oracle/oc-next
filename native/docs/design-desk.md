@@ -345,3 +345,11 @@ of them moves, the screen is put together anew in every frame, however still the
 **Who may well sleep.** Under those at work a line says how many have been quiet for over three hours, and what that frees (`Smart.swift`). A press opens the list of all computers in three parts: *may well sleep* (ticked), *have a look first* (quiet for a while, pinned, or nobody knows since when) and *leave awake* (at work, waiting, with a bot, talked to a lot, or quiet for under half an hour), each with the hour of its last words. The app only proposes: who sleeps is what the person ticked. The × puts the line away for half a day. A tile of somebody at rest says how long it has been quiet.
 
 **Whom one talks to most** has a rank (`Heat.swift`): 1st, 2nd and 3rd of the last day stand on the face, in the line of those at work and on a pin, the hotter the more, and under whoever rests how many messages it were. It counts what was written in one of the apps, to all places of an oracle together. The colour is its own, so that nobody takes it for a state or for something unread.
+
+**The canvas has no end** (`SlateBoard.swift`): what lies on it is pushed about in every direction and brought near or far with two fingers, under the fingers. Let go near the width of the window and it snaps there; the pill with the percent goes back to it, and so does a double tap. The system's own scroll view does the moving. Where everything lies is still the app's choice (SlateLayout).
+
+**Nobody who works is hidden.** Where one row of those at work is full there is another; who rests has what is left of the last row.
+
+**A worktree from the satellites** (`Sprout.swift`): one field asks what it is about, the name comes out of the first words, and the new chat opens with them. The chat one held goes on.
+
+**A step that looked at a picture, or made one, shows it** when one opens it, and not before. On a phone's line and in Low Power Mode it asks first: nothing large comes by itself.

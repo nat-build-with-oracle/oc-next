@@ -79,8 +79,8 @@ private struct PinChip: View {
   }
 }
 
-/// Who works at this moment or waits for the person, large. Who waits stands first, and then the newest: it comes in at the left and pushes the others on. Six at most, however wide the window is; the others are behind "+3",
-/// where one finds everybody by name. Behind a thin line stand up to three whom one talks to a lot (Talks.swift), and up to three who stopped last: where there is room for six, two of them always have a place. Nobody within a day: nothing stands here
+/// Who works at this moment or waits for the person, large. Who waits stands first, and then the newest: it comes in at the left and pushes the others on. Nobody who works is ever hidden: where
+/// one row is full, there is another. (From five rows on the rest are behind "+3", where one finds everybody by name.) Behind a thin line stand up to three whom one talks to a lot (Talks.swift), and up to three who stopped last, in the room that is left. Nobody within a day: nothing stands here
 struct Working: View {
   let desk: Desk, width: CGFloat
   @State private var over = false
@@ -91,14 +91,16 @@ struct Working: View {
     let still = over || desk.menu.isOpen, all = desk.reminded(desk.line(still: still), still: still), ids = Set(all.map(\.id)), late = (still ? stood : nil).map { $0.filter { !ids.contains($0.id) } } ?? desk.behind(all)
     if !all.isEmpty || !late.isEmpty { line(all, late).onChange(of: over) { stood = over ? late : nil } }
   }
+  private enum Cell: Identifiable { case work(Busy), more(Int), rest(Busy); var id: String { switch self { case .work(let b), .rest(let b): b.id; case .more: "more" } } }
   private func line(_ all: [Busy], _ late: [Busy]) -> some View {
     let moods = desk.busy.flatMap(\.all).map { Mood($0.session) }, needs = moods.count { $0 == .needs }, works = moods.count - needs, open = desk.showsWork, due = desk.due.count
     let side: CGFloat = narrow ? 24 : 40, gap: CGFloat = narrow ? 6 : 10, inside = width - 2 * side, full: CGFloat = narrow ? 104 : Hand.orbit
     // (a little closer where that lets one more stand there)
     let room = min(9, max(2, Int((inside + gap) / (full * (narrow ? 1 : 0.92) + gap)))), one = min(full, (inside - gap * CGFloat(room - 1)) / CGFloat(room))
-    // (a face and its name need all of their width: the thin line stands in the gap)
-    let kept = all.count < min(room, 6) ? 0 : room > 5 ? min(2, late.count) : room > 4 ? min(1, late.count) : 0, own = min(6, room - kept), shown = all.count > own ? Array(all.prefix(own - 1)) : all, more = all.count - shown.count
-    let after = Array(late.prefix(max(0, room - shown.count - (more > 0 ? 1 : 0))))
+    let most = room * 5, shown = all.count > most ? Array(all.prefix(most - 1)) : all, more = all.count - shown.count, taken = shown.count + (more > 0 ? 1 : 0)
+    // (who rests has what is left of the last row, and a row of its own only where nobody works)
+    let after = Array(late.prefix(taken == 0 ? room : (room - taken % room) % room))
+    let cells: [Cell] = shown.map { .work($0) } + (more > 0 ? [.more(more)] : []) + after.map { .rest($0) }, rows = stride(from: 0, to: cells.count, by: room).map { Array(cells[$0..<min(cells.count, $0 + room)]) }
     return VStack(alignment: .leading, spacing: 14) {
       Button { withAnimation(Motion.isLess ? nil : .easeOut(duration: 0.2)) { desk.showsWork.toggle() } } label: {
         HStack(spacing: 8) {
@@ -115,12 +117,19 @@ struct Working: View {
         }.frame(height: Hand.tiny + 3).contentShape(Rectangle())
       }.buttonStyle(.plain).hand().accessibilityValue(open ? L("กางอยู่", "unfolded") : "").padding(.horizontal, side).zIndex(1)
       if open {
-        HStack(alignment: .top, spacing: gap) {
-          ForEach(shown) { Orbit(desk: desk, b: $0, one: one).transition(.asymmetric(insertion: .move(edge: .leading).combined(with: .opacity), removal: .opacity)) }
-          if more > 0 { More(desk: desk, n: more).frame(width: one).transition(.opacity) }
-          ForEach(after) { b in
-            Orbit(desk: desk, b: b, one: one, stopped: desk.said(b.first)).transition(.opacity)
-              .overlay(alignment: .topLeading) { if b.id == after.first?.id, !shown.isEmpty { Rectangle().fill(T.ink(0.16)).frame(width: 1, height: Hand.face).offset(x: -gap / 2 - 0.5, y: 6) } }
+        VStack(alignment: .leading, spacing: 20) {
+          ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
+            HStack(alignment: .top, spacing: gap) {
+              ForEach(row) { c in
+                switch c {
+                case .work(let b): Orbit(desk: desk, b: b, one: one).transition(.asymmetric(insertion: .move(edge: .leading).combined(with: .opacity), removal: .opacity))
+                case .more(let n): More(desk: desk, n: n).frame(width: one).transition(.opacity)
+                // (a face and its name need all of their width: the thin line stands in the gap)
+                case .rest(let b): Orbit(desk: desk, b: b, one: one, stopped: desk.said(b.first)).transition(.opacity)
+                  .overlay(alignment: .topLeading) { if b.id == after.first?.id, !shown.isEmpty { Rectangle().fill(T.ink(0.16)).frame(width: 1, height: Hand.face).offset(x: -gap / 2 - 0.5, y: 6) } }
+                }
+              }
+            }
           }
           // (moons stand higher than their face)
         }.modifier(Pushed(by: shown.map(\.id) + ["\(more > 0)"] + after.map(\.id))).padding(.horizontal, side).padding(.vertical, 24).frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle()).onHover { over = $0 }

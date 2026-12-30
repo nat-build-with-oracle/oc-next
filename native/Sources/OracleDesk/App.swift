@@ -72,6 +72,7 @@ struct Root: View {
       MenuLayer(desk: desk)
       Zones(desk: desk)
       SleepAlert(desk: desk)
+      SproutCard(desk: desk)
       // (Oracle One shows its card over this window)
       if desk.shelf.card != nil { Veil() }
       ToldBar(desk: desk)
