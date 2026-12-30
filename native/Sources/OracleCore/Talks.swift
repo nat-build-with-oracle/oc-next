@@ -8,7 +8,7 @@ public enum Talks {
     var all = all
     for (k, t) in new { all[k, default: []].append(t) }
     let since = (new.values.max() ?? 0) - 3 * day
-    return all.compactMapValues { let some = $0.filter { $0 > since }.sorted().suffix(30); return some.isEmpty ? nil : Array(some) }
+    return all.compactMapValues { let some = $0.filter { $0 > since }.sorted().suffix(300); return some.isEmpty ? nil : Array(some) }
   }
   /// since when it is one of them, ms; nil: it is none
   public static func since(_ times: [Double], now: Double) -> Double? {

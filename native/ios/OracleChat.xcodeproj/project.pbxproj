@@ -9,6 +9,7 @@
 /* Begin PBXBuildFile section */
 		00F03C7F8C687F214E4761BC /* Theme.swift in Sources */ = {isa = PBXBuildFile; fileRef = D4E63B7ADD5C0C9E4DA94E83 /* Theme.swift */; };
 		039D047F16802C1C1A618959 /* PackPage.swift in Sources */ = {isa = PBXBuildFile; fileRef = BEDB809FEB72FFCA28CB11B6 /* PackPage.swift */; };
+		04E554FE0DD8A5248B29184C /* Heat.swift in Sources */ = {isa = PBXBuildFile; fileRef = 37D0634D73E3EA0B494A1B8F /* Heat.swift */; };
 		08D85699B0CB8053D65C8EC4 /* NewSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7D3CAA8E3B700150D280DC03 /* NewSession.swift */; };
 		0EC9FEB6155E08F8D25885C3 /* Holding.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9FD3969A39B4A001873A02E0 /* Holding.swift */; };
 		0F4D995AD47D50EE089115A2 /* WorkFold.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA297C99008079A84EF54F30 /* WorkFold.swift */; };
@@ -43,6 +44,7 @@
 		49B922D96CBE927DB11633E6 /* SlateDemo.swift in Sources */ = {isa = PBXBuildFile; fileRef = 841283E86C85FE6F0E6A2FC6 /* SlateDemo.swift */; };
 		4B7D4A2C36E51CB74D63FD3F /* Idea.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0D403A9D5D2D57474B64EAA /* Idea.swift */; };
 		518C0D9720C72717B67B832C /* Steps.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1EA5E41ABEE5E04B48D1EC5C /* Steps.swift */; };
+		586AA842F34976501A3A7400 /* Heat.swift in Sources */ = {isa = PBXBuildFile; fileRef = 37D0634D73E3EA0B494A1B8F /* Heat.swift */; };
 		588CFA30B75B41774DDB47DC /* ThumbGrid.swift in Sources */ = {isa = PBXBuildFile; fileRef = 27B1263D97317729545753AD /* ThumbGrid.swift */; };
 		58AE7B389A25FB80298A1B65 /* Steplines.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4EEA61137BFC432F760AC61A /* Steplines.swift */; };
 		5CD19E74A965479F13E5DE98 /* Satellites.swift in Sources */ = {isa = PBXBuildFile; fileRef = C5EC0AA9DCFE9BB6BB753F11 /* Satellites.swift */; };
@@ -167,6 +169,7 @@
 		2A1A8E3AAFA129EB3E463D9E /* Opener.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Opener.swift; sourceTree = "<group>"; };
 		2CDD155205D4DCC22417FFC0 /* Tear.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Tear.swift; sourceTree = "<group>"; };
 		324FDAB3F832F3CCA515FCC7 /* Controls.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Controls.swift; sourceTree = "<group>"; };
+		37D0634D73E3EA0B494A1B8F /* Heat.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Heat.swift; sourceTree = "<group>"; };
 		385BFD4D9C4BEBE7C7E8616D /* Walk.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = Walk.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		403F8D724BBD51F0C79D2CC1 /* Packs.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Packs.swift; sourceTree = "<group>"; };
 		457128BA1956FD15F0966CEF /* OracleGrok.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = OracleGrok.app; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -414,6 +417,7 @@
 				522360D51126461A33A31309 /* Finder.swift */,
 				D4BE083F3036E713478BD92B /* Flight.swift */,
 				61A3415D5B4F28D27EBEB507 /* Front.swift */,
+				37D0634D73E3EA0B494A1B8F /* Heat.swift */,
 				9FD3969A39B4A001873A02E0 /* Holding.swift */,
 				DC842EE7CA74EEF451313B2A /* Home.swift */,
 				5F431D1C2D29F633FAC8909A /* Horn.swift */,
@@ -818,6 +822,7 @@
 				83A4E0F29172F8F3AFCB0D2A /* Finder.swift in Sources */,
 				2A829DB8EC11C38826AB9DDB /* Flight.swift in Sources */,
 				C4F807902C50CEEE0FA829A1 /* Front.swift in Sources */,
+				586AA842F34976501A3A7400 /* Heat.swift in Sources */,
 				62E9471638DE4070737B8472 /* Holding.swift in Sources */,
 				96B134906A54C17D5CE33777 /* Home.swift in Sources */,
 				61D5BF9EC756B150C28AA9E5 /* Horn.swift in Sources */,
@@ -924,6 +929,7 @@
 				0F607E396EF48ABCBC50646B /* Finder.swift in Sources */,
 				482CC5518C13F9819BD24215 /* Flight.swift in Sources */,
 				3D1CE3706D6EAD309AF5BC15 /* Front.swift in Sources */,
+				04E554FE0DD8A5248B29184C /* Heat.swift in Sources */,
 				0EC9FEB6155E08F8D25885C3 /* Holding.swift in Sources */,
 				3EB8E9B568A85B5F2732F8F0 /* Home.swift in Sources */,
 				9A2E8911637EA04CA589BB06 /* Horn.swift in Sources */,

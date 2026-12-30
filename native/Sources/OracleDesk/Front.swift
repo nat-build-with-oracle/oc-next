@@ -19,15 +19,16 @@ private struct PinChip: View {
   let desk: Desk, p: Placed
   @State private var over = false
   var body: some View {
-    let s = p.session, mood = Mood(s), name = desk.names[s.id] ?? s.soul
+    let s = p.session, mood = Mood(s), name = desk.names[s.id] ?? s.soul, heat = desk.heat(s)
     Button { desk.look(s) } label: {
       HStack(spacing: 8) {
         FaceView(desk.face(s), size: Hand.tiny + 4).overlay { if mood == .works { SpinArc(mood.ink, width: 2, part: 0.35, seconds: 1.6).padding(-3) } }
           .overlay(alignment: .bottomTrailing) { if mood != .works { Circle().fill(mood.ink).frame(width: 8, height: 8).padding(2).background(T.card, in: .circle).offset(x: 3, y: 3) } }
         Txt(name, .small.weight(.medium), T.text).lineLimit(1)
         Txt(p.machine.id, .small, T.text2).lineLimit(1)
+        if let heat { HeatBadge(heat: heat, ground: T.card).padding(.horizontal, -2) }
       }.padding(.leading, 7).padding(.trailing, 13).frame(height: Hand.pin).background(T.card, in: .capsule).overlay(Capsule().fill(T.ink(over ? 0.06 : 0))).contentShape(Capsule())
-    }.holdable().hand().onHover { over = $0 }.holds(desk, s).accessibilityLabel("\(name), \(p.machine.id), \(mood.words)")
+    }.holdable().hand().onHover { over = $0 }.holds(desk, s).accessibilityLabel("\(name), \(p.machine.id), \(mood.words)" + (heat.map { ", " + $0.spoken } ?? ""))
   }
 }
 
@@ -118,7 +119,7 @@ struct Working: View {
           ForEach(shown) { Orbit(desk: desk, b: $0, one: one).transition(.asymmetric(insertion: .move(edge: .leading).combined(with: .opacity), removal: .opacity)) }
           if more > 0 { More(desk: desk, n: more).frame(width: one).transition(.opacity) }
           ForEach(after) { b in
-            Orbit(desk: desk, b: b, one: one, stopped: desk.said(b.first), isOften: desk.isOften(b.first)).transition(.opacity)
+            Orbit(desk: desk, b: b, one: one, stopped: desk.said(b.first)).transition(.opacity)
               .overlay(alignment: .topLeading) { if b.id == after.first?.id, !shown.isEmpty { Rectangle().fill(T.ink(0.16)).frame(width: 1, height: Hand.face).offset(x: -gap / 2 - 0.5, y: 6) } }
           }
           // (moons stand higher than their face)
@@ -162,13 +163,13 @@ extension Hand {
 private struct Orbit: View {
   let desk: Desk, b: Busy, one: CGFloat
   /// it rests: when it stopped, ms
-  var stopped: Double? = nil, isOften = false
+  var stopped: Double? = nil
   /// so many lines have room under a name
   private static let most = 3
   var body: some View {
     let spots = desk.spots(of: b.first), at = Set(b.all.map(\.id)), named = b.all.count > 1 ? spots.filter { at.contains($0.id) } : [], rest = named.count - Self.most
     VStack(spacing: 0) {
-      OrbitFace(desk: desk, b: b, spots: spots, stopped: stopped, isOften: isOften).fliesFrom(b.id, desk)
+      OrbitFace(desk: desk, b: b, spots: spots, stopped: stopped).fliesFrom(b.id, desk)
       if !named.isEmpty {
         VStack(alignment: .leading, spacing: 0) {
           ForEach(named.prefix(rest == 1 ? Self.most + 1 : Self.most)) { p in
@@ -200,10 +201,10 @@ private struct NamedMoon: View {
 
 /// the face of one at work, its name and where it is
 private struct OrbitFace: View {
-  let desk: Desk, b: Busy, spots: [Spot], stopped: Double?, isOften: Bool
+  let desk: Desk, b: Busy, spots: [Spot], stopped: Double?
   @State private var over = false
   var body: some View {
-    let s = b.first, mood = Mood(s), name = desk.names[s.id] ?? s.soul, many = b.all.count, size = Hand.face, bell = desk.bell(of: b), isDue = bell?.remind.isDue == true
+    let s = b.first, mood = Mood(s), name = desk.names[s.id] ?? s.soul, many = b.all.count, size = Hand.face, bell = desk.bell(of: b), isDue = bell?.remind.isDue == true, heat = desk.heats[b.id] ?? desk.heat(s)
     let about = many == 1 ? s.about(desk.me) : L("ทำ \(many) ที่", "\(many) at work")
     Button { desk.look(b) } label: {
       VStack(spacing: 0) {
@@ -211,17 +212,17 @@ private struct OrbitFace: View {
           if mood == .works { Comet(T.works) } else { Circle().strokeBorder(mood.ink, lineWidth: 3) }
           FaceView(desk.face(s), size: size - 16)
           if spots.count > 1 { Dots(spots: spots, r: size / 2 - 1.5) }
-        }.frame(width: size, height: size).overlay(alignment: .topTrailing) { if mood == .needs { Image(systemName: "exclamationmark.circle.fill").font(.system(size: 19)).symbolRenderingMode(.palette).foregroundStyle(.white, T.needs).background(T.page, in: .circle) } else if let bell { Bell(isDue: bell.remind.isDue).offset(x: 3, y: -3) } }
+        }.frame(width: size, height: size).overlay(alignment: .topTrailing) { if mood == .needs { Image(systemName: "exclamationmark.circle.fill").font(.system(size: 19)).symbolRenderingMode(.palette).foregroundStyle(.white, T.needs).background(T.page, in: .circle) } else if let bell { Bell(isDue: bell.remind.isDue).offset(x: 3, y: -3) } }.overlay(alignment: .topLeading) { if let heat { HeatBadge(heat: heat, ground: T.page).offset(x: -5, y: -2) } }
           .scaleEffect(over ? 1.04 : 1).animation(.easeOut(duration: 0.14), value: over)
         Txt(name, .row.weight(.semibold), T.text).lineLimit(1).truncationMode(.middle).padding(.top, 8)
         // (several places tell all of that themselves, under it)
         if many == 1 {
-          if let stopped, !isDue { Txt(isOften ? L("คุยบ่อย", "you talk a lot") : Self.ago(stopped), .small, isOften ? T.accentText : T.text2).lineLimit(1).fixedSize() } else {
+          if let stopped, !isDue { Txt(heat?.words ?? Self.ago(stopped), .small, heat == nil ? T.text2 : Heat.text).lineLimit(1).fixedSize() } else {
           Txt(isDue && [.done, .free].contains(mood) ? L("เสร็จแล้ว", "has finished") : mood != .works || about.isEmpty ? mood.words : about, .small, mood == .needs ? T.needsText : mood == .works ? T.worksText : isDue ? T.done : T.text2).lineLimit(1) }
           if isDue { Txt(L("ที่ขอให้เตือน", "you asked for it"), .small, T.accentText).lineLimit(1).padding(.top, 1) } else { HStack(spacing: 4) { Image(systemName: b.all[0].machine.symbol).font(.system(size: 10.5)).foregroundStyle(T.text3); Txt(b.hosts, .small, T.text2).lineLimit(1) }.padding(.top, 1) }
         }
       }.frame(maxWidth: .infinity).contentShape(Rectangle())
-    }.holdable().hand().onHover { over = $0 }.holds(desk, s, from: .face).help("\(s.place) · \(s.pane)\n\(s.title)").accessibilityLabel([name, b.hosts, mood.words, about, isDue ? L("ที่ขอให้เตือน", "you asked for it") : bell == nil ? "" : L("ตั้งเตือนไว้", "a reminder is set"), isOften ? L("คุยกันบ่อย", "you talk a lot") : ""].filter { !$0.isEmpty }.joined(separator: ", "))
+    }.holdable().hand().onHover { over = $0 }.holds(desk, s, from: .face).help("\(s.place) · \(s.pane)\n\(s.title)").accessibilityLabel([name, b.hosts, mood.words, about, isDue ? L("ที่ขอให้เตือน", "you asked for it") : bell == nil ? "" : L("ตั้งเตือนไว้", "a reminder is set"), heat?.spoken ?? ""].filter { !$0.isEmpty }.joined(separator: ", "))
   }
 }
 

@@ -397,15 +397,19 @@ enum Level: String, CaseIterable {
     // (one that sleeps keeps its pin, unless somebody is awake at that place)
     return machines.flatMap { m in let up = Set(m.sessions.map(\.spot)); return (m.sessions + m.asleep.filter { !up.contains($0.spot) }).compactMap { s in order[s.spot] == nil ? nil : Placed(session: s, machine: m) } }.sorted { (order[$0.session.spot]!, $0.session.pane) < (order[$1.session.spot]!, $1.session.pane) }
   }
-  /// Whoever the person talks to a lot, behind those at work, each oracle once and in the order in which they came: at most three, those one wrote to most. Not who is pinned by hand
+  /// Whoever the person talks to a lot, behind those at work, each oracle once, whom one wrote to most in front: at most three. Not who is pinned by hand
   var oftens: [Placed] {
-    let now = Date.now.timeIntervalSince1970 * 1000, all = files.talks.compactMap { k, t in Talks.since(t, now: now).map { (k, $0, Talks.count(t, now: now)) } }
+    let now = Date.now.timeIntervalSince1970 * 1000, all = files.talks.compactMap { k, t in Talks.since(t, now: now).map { (k, $0, Talks.count(t, now: now)) } }, heats = heats
     guard !all.isEmpty else { return [] }
-    var told = Set(pins.map { soul($0.session) }), some: [(Placed, Double)] = []
+    var told = Set(pins.map { soul($0.session) }), some: [Placed] = []
     let of = Dictionary(machines.flatMap { m in m.sessions.map { ($0.spot, Placed(session: $0, machine: m)) } }) { a, _ in a }
-    for (k, since, _) in all.sorted(by: { ($0.2, $1.0) > ($1.2, $0.0) }) where some.count < Talks.most { if let p = of[k], told.insert(soul(p.session)).inserted { some.append((p, since)) } }
-    return some.sorted { $0.1 < $1.1 }.map(\.0)
+    for (k, _, _) in all.sorted(by: { ($0.2, $1.0) > ($1.2, $0.0) }) where some.count < Talks.most { if let p = of[k], told.insert(soul(p.session)).inserted { some.append(p) } }
+    // (by the rank that stands on them: it counts all places of an oracle)
+    func rank(_ p: Placed) -> Int { heats[soul(p.session)]?.rank ?? .max }
+    return some.enumerated().sorted { (rank($0.element), $0.offset) < (rank($1.element), $1.offset) }.map(\.element)
   }
+  /// whom one talks to how much (Heat.swift)
+  @ObservationIgnored var heatKept: HeatKept?
   func isOften(_ s: Session) -> Bool { let k = soul(s); return oftens.contains { soul($0.session) == k } }
   // ── one oracle in many places, and the one that is looked at ──
   /// whoever was opened last, and the one that is open beside it (Two.swift)
