@@ -14,7 +14,7 @@ import SwiftUI
 
 extension Desk {
   /// Side by side, with nothing between them
-  var hasBoth: Bool { horn == nil && filled == nil && opened.count == 2 && (joined != nil || !hasPage(width)) }
+  var hasBoth: Bool { horn == nil && filled == nil && tear == nil && opened.count == 2 && (joined != nil || !hasPage(width)) }
   /// from left to right. Whoever asks something takes no words now
   var bothHear: [Watch] { opened.filter { $0.asks == nil && $0.session.map { Mood($0) != .needs } == true }.sorted { $0.edge == .left && $1.edge == .right } }
   func called(_ w: Watch) -> String { w.session.map { names[$0.id] ?? $0.soul } ?? "" }

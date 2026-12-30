@@ -465,9 +465,10 @@ struct Corner: View {
         if ground.isFull { Color.clear.frame(height: Self.head).dragsWindow().frame(maxHeight: .infinity, alignment: .top) }
         // (a card on its way to the other side: there it will stand)
         if let c = desk.crossing { place(Landing(to: c.to, isOver: c.isOver), c.to, ground, g.size).allowsHitTesting(false).accessibilityHidden(true) }
+        TearShade(desk: desk)
         ForEach(desk.cards, id: \.slot) { w in
           if let s = w.session {
-            place(WatchCard(desk: desk, w: w, s: s, isBar: isBar, art: min(isBar ? Hand.barArt : Hand.art, max(132, g.size.height * (isBar ? 0.23 : 0.24))), wide: wide(ground, g.size)), w.edge, ground, g.size)
+            place(WatchCard(desk: desk, w: w, s: s, isBar: isBar, art: min(isBar ? Hand.barArt : Hand.art, max(132, g.size.height * (isBar ? 0.23 : 0.24))), wide: wide(ground, g.size)), w.edge, ground, g.size, w).zIndex(desk.tear?.w === w ? 1 : 0)
           }
         }
         // one message to many is written where one person is read otherwise
@@ -484,14 +485,13 @@ struct Corner: View {
     }
     .background { ForEach(desk.opened) { Reads(desk: desk, w: $0) } }
   }
-  private func wide(_ ground: Ground, _ all: CGSize) -> CGFloat { ground.isFull ? desk.filled != nil ? all.width - 2 * Hand.inset : (all.width - 3 * Hand.inset) / 2 : ground.isOver ? min(Hand.card.width, all.width - 2 * Self.side(all)) : Hand.bar }
+  private func wide(_ ground: Ground, _ all: CGSize) -> CGFloat { desk.wide(ground, all.width, alone: desk.laidFull != nil) }
   private static func side(_ all: CGSize) -> CGFloat { all.width < 600 ? 12 : Hand.corner }
   /// Beside the page, as high as the window; two without a page between them have half of it each. Or over the page, where the window is too small for both
-  private func place(_ card: some View, _ edge: Watch.Side, _ ground: Ground, _ all: CGSize) -> some View {
-    let inner = desk.inner(edge, ground), left = (inner ?? edge) == .left, isBar = !ground.isOver, side = Self.side(all)
-    return card.frame(width: wide(ground, all), height: isBar ? nil : min(Hand.card.height, all.height - 2 * side - 40)).frame(maxHeight: isBar ? .infinity : nil)
-      .padding(.top, isBar ? Self.top(left || desk.areTwo && ground.left > 0 || ground.isFull) : side).padding(.bottom, isBar ? Hand.inset + (desk.hasBoth ? BothBox.tall + Hand.inset : 0) : side).padding(.horizontal, isBar ? Hand.inset : side)
-      .padding(left ? .leading : .trailing, inner == nil ? 0 : Hand.bar + Hand.inset)
+  private func place(_ card: some View, _ edge: Watch.Side, _ ground: Ground, _ all: CGSize, _ w: Watch? = nil) -> some View {
+    let inner = desk.inner(edge, ground), left = (inner ?? edge) == .left, isBar = !ground.isOver, side = Self.side(all), full = Self.top(true)
+    let here = Stand(wide: wide(ground, all), tall: isBar ? nil : min(Hand.card.height, all.height - 2 * side - 40), top: isBar ? Self.top(left || desk.areTwo && ground.left > 0 || ground.isFull) : side, foot: isBar ? Hand.inset + (desk.hasBoth ? BothBox.tall + Hand.inset : 0) : side, side: isBar ? Hand.inset : side, inner: inner == nil ? 0 : Hand.bar + Hand.inset)
+    return card.modifier(Stands(desk: desk, w: w, left: left, here: here, full: Stand(wide: all.width - 2 * Hand.inset, tall: all.height - full - Hand.inset, top: full, foot: Hand.inset, side: Hand.inset, inner: 0)))
       .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: left ? .bottomLeading : .bottomTrailing)
       .transition(isBar ? .move(edge: left ? .leading : .trailing).combined(with: .opacity) : .scale(scale: 0.12, anchor: left ? .bottomLeading : .bottomTrailing).combined(with: .opacity))
   }
@@ -679,7 +679,9 @@ private struct WatchCard: View {
   let desk: Desk, w: Watch, s: Session, isBar: Bool, art: CGFloat, wide: CGFloat
   @State private var dropping = false
   /// as wide as one reads well
-  private var column: CGFloat? { isFilled ? 860 : nil }
+  private var column: CGFloat? { isFilled ? Hand.talk : nil }
+  /// it is in two hands: its words keep their width until it snaps
+  private var torn: Tear? { desk.tear.flatMap { $0.w === w ? $0 : nil } }
   private var isFilled: Bool { desk.filled === w }
   var body: some View {
     // (while all its places are read together, the head says how all of them are, and where it goes on: one of them may be at work when the one that hears us is not)
@@ -722,7 +724,7 @@ private struct WatchCard: View {
         }.padding(.horizontal, 20).padding(.bottom, 10)
       }.contentShape(Rectangle()).holds(desk, s, from: .card)
       if all.count > 1 { places(all) }
-      if w.isScreen, !s.isAsleep { WatchScreen(desk: desk, w: w, s: s) } else if w.isCanvas, let of = canvas { WatchCanvas(desk: desk, of: of, width: isBar ? wide : nil, name: name) { w.isCanvas = false; if w.draft.isEmpty { w.draft = Watch.draws }; w.focus.take() } } else { WatchTalk(desk: desk, w: w, s: s).frame(maxWidth: column) }
+      if w.isScreen, !s.isAsleep { WatchScreen(desk: desk, w: w, s: s) } else if w.isCanvas, let of = canvas { WatchCanvas(desk: desk, of: of, width: isBar ? wide : nil, name: name) { w.isCanvas = false; if w.draft.isEmpty { w.draft = Watch.draws }; w.focus.take() } } else { WatchTalk(desk: desk, w: w, s: s).frame(maxWidth: column).frame(width: torn?.talk).opacity(torn?.hides == true ? 0 : 1).frame(minWidth: 0, maxWidth: .infinity) }
       Rectangle().fill(T.line).frame(height: 1)
       if s.isAsleep || Resting.shared.stands[s.id] != nil { WakeStrip(desk: desk, s: s) }
       WriteBack(desk: desk, w: w, s: s, name: name).frame(maxWidth: column)
@@ -732,7 +734,7 @@ private struct WatchCard: View {
     .background(T.float).clipShape(.rect(cornerRadius: 34, style: .continuous)).overlay { let has = two && w.focus.hasCursor; RoundedRectangle(cornerRadius: 34, style: .continuous).strokeBorder(T.ink(has ? 0.55 : 0.16), lineWidth: has ? 1.5 : 1).allowsHitTesting(false) }
     .background { RoundedRectangle(cornerRadius: 34, style: .continuous).fill(T.float).shadow(color: .black.opacity(isBar ? 0.18 : 0.45), radius: isBar ? 14 : 36, y: isBar ? 4 : 16) }
     .drawnAway(w.edge, now: { w.edge }, desk, wide: isFilled ? nil : wide, crosses: { desk.joined = nil; desk.shift(w) }) { if isFilled { desk.fills(w) } else if desk.inner(w.edge, desk.ground(desk.width)) != nil { desk.joined = nil } else { desk.tuck(w) } }
-    .tornOpen(isFull: isFilled, isAlone: !two, isOff: w.isCanvas || desk.menu.open != nil || desk.slate.near != nil || desk.seek != nil, edge: w.edge) { desk.fills(w) }
+    .tornOpen(desk, w, isAlone: !two || isFilled, isOff: w.isCanvas || desk.menu.open != nil || desk.slate.near != nil || desk.seek != nil)
     .background { if desk.slate.near == nil, desk.seek == nil, desk.active === w { Button("") { if !desk.menuKey(.escape) { if isFilled { desk.fills(w) } else { desk.fold(w) } } }.keyboardShortcut(.cancelAction).opacity(0).accessibilityHidden(true); Button("") { w.isScreen.toggle() }.keyboardShortcut("i", modifiers: [.command, .shift]).opacity(0).accessibilityHidden(true) } }
     .accessibilityElement(children: .contain).accessibilityLabel(L("กำลังดู \(name)", "Looking at \(name)"))
   }
@@ -769,7 +771,7 @@ private struct WatchCard: View {
   /// every computer and worktree it is on: one after another, to read what goes on at each
   @ViewBuilder private func places(_ all: [Spot]) -> some View {
     // as many as have room for their words are all to be seen at once; more go past
-    let n = CGFloat(all.count), one = (wide - 28 - 6 * n) / (n + 1)
+    let n = CGFloat(all.count), one = ((torn.map { $0.talk == $0.base ? $0.base : $0.full } ?? wide) - 28 - 6 * n) / (n + 1)
     if one >= 84 { HStack(spacing: 6) { every(all); ForEach(all) { tile($0, isTight: one < 100) } }.padding(.horizontal, 14).padding(.vertical, 6) } else {
     // (the way to all of them stays where it is)
     HStack(spacing: 8) { every(all).frame(width: 78).padding(.leading, 14); ScrollViewReader { to in
