@@ -36,7 +36,7 @@ size=420x900 go room "tree=$out/room.tree;press=3 more at work;wait=.6;tree=$out
 # somebody is found by name: with the keys alone, by a part of it, by a computer, by a Thai name without its marks
 go seek "key=cmd+k;wait=.6;type=tid;wait=.4;tree=$out/seek.tree;key=return;wait=1.2;talk;key=cmd+k;wait=.6;type=zzz;wait=.4;tree=$out/seek2.tree;key=esc;wait=.5;tree=$out/seek3.tree;seek=keep;seek=garden;seek=solis attic;seek=tasks;seek="
 mkdir -p "$out/seekth.data/avatars"; echo "แม่น้ำ Oracle" > "$out/seekth.data/avatars/river-oracle.name"; OC_NEXT_DATA="$out/seekth.data" "$exe" --lang en --limit 60 --do "settled;wait=1.5;seek=แมนำ" > "$out/seekth" 2>&1 &
-go look "press=Solis, attic;wait=.8;talk;tree=$out/look.tree;note=again;press=Solis, attic;wait=.4;talk;stand=away;wait=.4;talk;tree=$out/away.tree"
+size=1100x900 go look "press=Solis, attic;wait=.8;talk;tree=$out/look.tree;note=again;press=Solis, attic;wait=.4;talk;stand=away;wait=.4;talk;tree=$out/away.tree"
 go every "watch=Solis/3;wait=.8;press=All 3 places;wait=1.5;every;tree=$out/every.tree;talk;reply=How is the sun today?;wait=5;tree=$out/every2.tree;press=Only move db;wait=.8;tree=$out/every3.tree;talk"
 go silent "watch=Solis/3;wait=.8;every;hush=garden;wait=16;every;tree=$out/silent.tree"
 # pictures and a file, picked and sent from the sidebar: to this computer, and one without a word to another; and one that cannot be read
