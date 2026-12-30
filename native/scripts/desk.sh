@@ -10,6 +10,7 @@ exe="${EXE:-.build-one/debug/OracleDesk}"; out="$(mktemp -d)"; n=0
 go() { while [ "$(pgrep -P $$ -f -- "--do settled" | wc -l)" -ge "${MOST:-2}" ]; do sleep 0.2; done; "$exe" --lang en --size "${size:-760x900}" --limit "${limit:-60}" --do "settled;$2" > "$out/$1" 2>&1 & }
 go all "desk;tree=$out/first.tree;press=library;wait=.3;tree=$out/team.tree;level=sessions;wait=.3;tree=$out/all.tree"
 size=834x1150 go tear "watch=Solis;wait=.8;tear=50;snap=900;tear=-40;snap=0;tear=-50;snap=-900;tear=150;snap=0;tear=-150;snap=0;tear=50;snap=0;beside=Petkeeper;wait=.5;tear=300;snap=0;two;tear=-300;snap=0;two"
+size=834x1150 go smart "talks=Tide/3;wait=.4;tree=$out/smart1.tree;smart;tree=$out/smart2.tree;press=Close;wait=.3;press=Not now;wait=.4;tree=$out/smart3.tree"
 size=834x1150 go both "watch=Solis/2;wait=.5;beside=Petkeeper;wait=.8;tree=$out/both.tree;both=Good night;wait=1;sent"
 size=834x1150 go face "watch=Solis/2;wait=.8;press=Ask for a picture;wait=1.5;sent;tree=$out/face.tree;pass=Good night;wait=.3;takes1=1;sent"
 go fold "level=computers;wait=.3;desk;press=garden, 2 teams;wait=.3;tree=$out/fold.tree;level=sessions;wait=.3;tree=$out/fold2.tree"
@@ -98,8 +99,8 @@ size=1240x820 go pair "together=;watch=Solis;wait=.8;beside=Homekeeper;wait=1;pr
 size=1240x820 go fills "together=;watch=Solis;wait=.8;beside=Homekeeper;wait=1;press=Homekeeper in full screen;wait=.8;two;press=Leave full screen;wait=.8;two"
 size=1240x820 go drop "together=;watch=Homekeeper;wait=1;pull=$(at two0 'Solis, attic'),795,300;wait=1.2;two;together="
 size=1100x900 go onto "watch=Harbor;wait=.8;pull=$(at two1 'Solis, attic'),1070,300;wait=1.2;two;faces;note=comes;pull=$(at two1 'Solis, attic'),30,300;wait=1;two;faces"
-size=760x820 go tile "unfold=attic/library;wait=.6;tree=$out/tile.tree"; wait $!
-size=760x820 go tiled "unfold=attic/library;wait=.6;pull=$(row tile 'Harbor, working'),20,300;wait=1;two;note=named;press=Close;wait=.8;pull=$(row tile 'attic . Translating'),740,300;wait=1.2;two;talk"
+size=760x960 go tile "unfold=attic/library;wait=.6;tree=$out/tile.tree"; wait $!
+size=760x960 go tiled "unfold=attic/library;wait=.6;pull=$(row tile 'Harbor, working'),20,300;wait=1;two;note=named;press=Close;wait=.8;pull=$(row tile 'attic . Translating'),740,300;wait=1.2;two;talk"
 size=760x820 go sided "watch=Solis;wait=.6;stand=small;wait=1;faces;held=702,762,30,400;wait=1.2;two;faces"
 # whoever is moved to the other side stays there, and the next one opens at the free one; then the last one gives way. Option-click, Command-Return, and what a second press does
 size=1100x900 go stays "watch=Solis;wait=.6;hold=Solis/1/card;take=side;wait=.8;two;note=next;watch=Tide;wait=.8;two;note=third;watch=River;wait=.8;two;faces;note=same;watch=Solis;wait=.6;two;note=closed;press=Close River;wait=.8;two;note=after;watch=Tide;wait=.8;two;press=Close Solis;wait=.6;press=Close Tide;wait=.8;note=none;two;watch=River;wait=.8;two"
@@ -273,6 +274,7 @@ check "Home leads to the first page" goes '^LIT .* first$' && check "  with thos
 for p in back short held out; do part across $p; done; part swaps swap
 check "a card taken across the window stands at the other side" across '^TWO left Solis@attic.* last chat PAGE 348..1100' && check "  and comes back the same way" across.back '^TWO right Solis@attic.* PAGE 0..752 foot' && check "  a short way and it stays" across.short '^TWO right Solis@attic' && check "  past the middle it is over there already" across.held '^TWO left Solis@attic'
 check "a card is torn open, over the page" tear '^TEAR 0.1.* PAGE there'; [ "$(/usr/bin/grep '^SNAPPED' "$out/tear" | tr '\n' ' ')" = "SNAPPED open SNAPPED open SNAPPED back SNAPPED open SNAPPED back SNAPPED back SNAPPED open SNAPPED back " ] && echo "ok    a short quick pull is enough, and a long one; a short slow one goes back" || { echo "FAIL  torn: $(/usr/bin/grep '^SNAPPED' "$out/tear" | tr '\n' ' ')"; n=$((n + 1)); }
+check "the app says how many may well sleep" smart1.tree 'Button "[0-9]+ may well sleep. See who"' && check "  they have a tick; whoever works, waits or talks a lot has none" smart '^SMART now: \+[^|-]*\| look: .* \| awake: .*-Homekeeper' '\+(Homekeeper|Petkeeper|Tide|Mosaic)' && check "  with the hour of their last words" smart2.tree '[0-9][0-9]:[0-9][0-9] · [0-9]+ (h|min|d)' && check "  put away it stays away" smart3.tree 'Button "attic' 'may well sleep'
 check "one field under two, and what is written there goes to each" both 'SENT .*→ Petkeeper \+ Solis\] Good night' && check "  it says who hears it" both.tree 'To both: Petkeeper and Solis'
 check "who has only letters can be asked for a picture" face 'SENT .*/oracle-avatar' && check "  once" face.tree 'Asked for a picture' && check "words that are passed on stand in the field there, not sent" face '^PASSED to Homekeeper: Good night' 'SENT .*Good night'
 check "out over its own edge it is put away, as ever" across.out '^FACES Solis left away 0.50$' && check "of two each goes to the side of the other" swaps.swap '^TWO left Solis@.* right Tide@.*'
