@@ -98,13 +98,13 @@ private struct Summary: View {
         if desk.list == .tasks { TaskFigures(desk: desk) } else if isCanvas { SlateFigures(desk: desk) } else if desk.list == nil { PageFigures(desk: desk, room: inside - (narrow || app == nil ? 0 : AppSign.width(desk.pack(app!), app!) + 16)) } else {
         Text(known ? "\(all.count)" : "…").tracking(narrow ? -3 : -4).foregroundStyle(T.text).figures(role).contentTransition(.numericText()).moves(.easeOut(duration: 0.25), all.count)
         VStack(alignment: .leading, spacing: 0) {
-          Txt(all.count == 1 ? "session" : L("session", "sessions"), .beside, T.text)
+          Txt(all.count == 1 ? "session" : L("session", "sessions"), .beside, T.text).lineLimit(1).minimumScaleFactor(0.7)
           Txt(machines.isEmpty ? L("กำลังถาม", "asking") : L("บน \(machines.count) เครื่อง", machines.count == 1 ? "on 1 computer" : "on \(machines.count) computers"), .beside.weight(.regular), T.text2).lineLimit(1).minimumScaleFactor(0.7)
         }.padding(.bottom, narrow ? 2 : 8)
         }
         Spacer(minLength: 8)
-        // (it stands with the pins; where there are none, here)
-        if desk.pinsAside || desk.pins.isEmpty { HomeButton(desk: desk, size: narrow ? 36 : 44).padding(.trailing, narrow ? -2 : 2).padding(.bottom, narrow ? 2 : 8) }
+          // (it stands with the pins; where there are none, here. On a phone that is at home already there is no room for it)
+        if desk.pinsAside || desk.pins.isEmpty, !(width < 440 && desk.isFirst) { HomeButton(desk: desk, size: narrow ? 36 : 44).padding(.trailing, narrow ? -2 : 2).padding(.bottom, narrow ? 2 : 8) }
         if let app {
           // (without a number of its own its icon and name stand at the left already)
           if !narrow, desk.shelf.view(app, .page).map({ $0.parts?.head != nil }) ?? (desk.pack(app) != nil) { AppSign(desk: desk, id: app).padding(.bottom, 8) }
