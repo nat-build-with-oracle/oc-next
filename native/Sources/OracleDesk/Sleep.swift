@@ -62,7 +62,7 @@ extension Desk {
   // ── many at once ──
   func free(_ all: [Session]) -> [Session] { all.filter { [.done, .free].contains(Mood($0)) && canSleep($0) } }
   static func words(_ free: Int) -> String { L("ให้ตัวที่ว่างหลับ (\(free) ตัว \(Resting.room(free)))", "Let the free ones sleep (\(free), \(Resting.room(free)))") }
-  func ask(many all: [Session], _ title: String) { horn = nil; many = Many(title, all, free: Set(free(all).map(\.id))); if let m = many { Task { await m.look(reach) } } }
+  func ask(many all: [Session], _ title: String) { horn = nil; many = Many(title, all, free: Set(free(all).filter { !isOften($0) }.map(\.id))); if let m = many { Task { await m.look(reach) } } }
   func go(_ m: Many) {
     let who = m.all.filter { m.picked.contains($0.id) }, names = Dictionary(who.map { ($0.id, called($0)) }) { a, _ in a }
     many = nil
@@ -319,6 +319,8 @@ struct ManySheet: View {
         FaceView(desk.face(s), size: Lane.face - 4)
         VStack(alignment: .leading, spacing: 0) { Txt(name, .row, T.text).lineLimit(1); if !about.isEmpty { Txt(about, .small, T.text2).lineLimit(1) } }
         Spacer(minLength: 6)
+        // (how long nobody heard of it: who may well sleep; and whom one talks to a lot has no tick)
+        if says.isEmpty { if desk.isOften(s) { Txt(L("คุยกันบ่อย", "you talk a lot"), .small, T.accentText).lineLimit(1).fixedSize() } else if [.done, .free].contains(mood), case let at = desk.said(s), at > 0, Date.now.timeIntervalSince1970 * 1000 - at > Talks.day { Txt(L("เงียบมา ", "quiet for ") + Resting.since(at), .small, T.text2).lineLimit(1).fixedSize() } }
         // (without a reason: in which team)
         if says.isEmpty, Set(m.all.map(\.hsession)).count > 1 { Txt(s.hsession, .small, T.text3).lineLimit(1) }
         if !says.isEmpty { Txt(says, .small, mood == .needs ? T.needsText : mood == .works || why.contains(.works) ? T.worksText : T.text2).lineLimit(1).fixedSize() }

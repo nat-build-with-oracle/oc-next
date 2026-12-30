@@ -92,6 +92,9 @@ struct LocalState: Codable { var said: [String: [String]]?; var queue: [ChatID: 
   /// several at once
   public private(set) var written: [String: Double] = [:]
   @ObservationIgnored private var writtenAt: Date?
+  /// every time of the last three days at which the person wrote to somebody, ms, by place, the oldest first: who is talked to a lot (Talks.swift)
+  public private(set) var talks: [String: [Double]] = [:]
+  @ObservationIgnored private var talksAt: Date?
   @ObservationIgnored var onWrote: (([String: Double]) -> Void)?
   /// Oracle Desk: what the person calls the work of an owner of repositories; owners with one name are one work. "": its own name again. In a file of its own,
   /// because an older app that writes state.json would drop what it does not know
@@ -320,9 +323,14 @@ struct LocalState: Codable { var said: [String: [String]]?; var queue: [ChatID: 
   }
   private func rereadWritten() {
     let now = stamp("written.json")
+    readTalks()
     guard now != writtenAt else { return }
     writtenAt = now
     if let w: [String: Double] = read("written.json"), w != written { written = w }
+  }
+  private func readTalks() {
+    let t = stamp("talks.json")
+    if t != talksAt { talksAt = t; if let all: [String: [Double]] = read("talks.json"), all != talks { talks = all } }
   }
   /// what is there now is read, changed and written back, with the other apps kept out meanwhile
   private func alone(_ change: () -> Void) {
@@ -354,9 +362,16 @@ struct LocalState: Codable { var said: [String: [String]]?; var queue: [ChatID: 
       written = Self.latest(written.merging(new) { $1 })
       write(written, "written.json")
       writtenAt = stamp("written.json")
+      talks = Talks.adding(new, to: talks)
+      write(talks, "talks.json")
+      talksAt = stamp("talks.json")
       if !told { onWrote?(new) }
     }
   }
+  /// for a check: written so many times, an hour apart, the last time so many days ago
+  public func pretends(_ spot: String, _ n: Int, daysAgo: Double) { let at = Date.now.timeIntervalSince1970 * 1000 - daysAgo * Talks.day - 1000; talks[spot] = (0..<n).reversed().map { at - Double($0) * 3_600_000 } }
+  /// as if nothing had been said: it is no longer one that is talked to a lot
+  public func forgetsTalks(_ spot: String) { alone { rereadWritten(); talks[spot] = nil; write(talks, "talks.json"); talksAt = stamp("talks.json") } }
   /// what lies months back is of no use
   private static func latest(_ all: [String: Double]) -> [String: Double] {
     guard all.count > 300 else { return all }

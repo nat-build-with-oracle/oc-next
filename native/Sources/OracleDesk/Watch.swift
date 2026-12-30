@@ -278,6 +278,8 @@ import SwiftUI
     guard session != nil else { return }
     // (an answer takes words alone)
     guard asks == nil else { problem = Say.problem(PurrError.asks); return }
+    // (the beginning that the empty canvas puts there says nothing yet)
+    guard draft.trimmingCharacters(in: .whitespaces) != Self.draws.trimmingCharacters(in: .whitespaces) || !bags.isEmpty else { problem = L("พิมพ์ต่อว่าอยากให้วาดอะไร", "Say what it shall draw"); return }
     guard bags.count < 10 else { problem = Say.problem(PurrError.tooMany.message); return }
     problem = nil
     bags.append(Bag(name, local, reach, fetch))
@@ -410,6 +412,7 @@ import SwiftUI
     s.split(separator: "\n", omittingEmptySubsequences: false).map { String($0.reversed().drop { " \u{a0}".contains($0) }.reversed()) }.filter { !($0.count > 8 && Set($0).isSubset(of: "─━═ ")) }
       .joined(separator: "\n").replacingOccurrences(of: #"\n{3,}"#, with: "\n\n", options: .regularExpression).trimmingCharacters(in: .newlines)
   }
+  static var draws: String { L("ช่วยวาดลงกระดาน (desk canvas) ให้ดูหน่อย: ", "Please draw this on your canvas: ") }
   /// what it does at this moment: the last thing it began
   static func doing(_ all: [Message]) -> String {
     guard let last = all.last, last.author == .oracle, let step = last.steps.last(where: { $0.kind == .tool }) else { return L("กำลังทำ", "At work") }
@@ -654,6 +657,8 @@ private struct WatchCard: View {
           if two, desk.joined == nil ? w.edge == .left : w.edge != desk.joined, desk.hasPage(desk.width) {
             round(desk.joined == nil ? "rectangle.righthalf.inset.filled.arrow.right" : "arrow.left.and.right", desk.joined == nil ? L("ให้ยืนชิดกันทางขวา", "Put both at the right") : L("แยกไว้คนละข้าง", "One at each side")) { desk.joined = desk.joined == nil ? .right : nil }
           }
+          // (here as well as beside the field: up here one looks for it, down there the thumb is)
+          round(isFilled ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right", isFilled ? L("ย่อกลับ", "Leave full screen") : two ? L("กาง \(name) เต็มจอ", "\(name) in full screen") : L("เต็มจอ", "Full screen")) { desk.fills(w) }
           round("minus", two ? L("ย่อ \(name) ไว้ที่ขอบ", "Make \(name) small") : L("ย่อไว้ที่ขอบ", "Make it small")) { desk.fold(w) }
           round("xmark", two ? L("ปิด \(name)", "Close \(name)") : L("ปิด", "Close")) { desk.shut(w) }
         }.padding(14)
@@ -674,7 +679,7 @@ private struct WatchCard: View {
         }.padding(.horizontal, 20).padding(.bottom, 10)
       }.contentShape(Rectangle()).holds(desk, s, from: .card)
       if all.count > 1 { places(all) }
-      if w.isScreen, !s.isAsleep { WatchScreen(desk: desk, w: w, s: s) } else if w.isCanvas, let of = canvas { WatchCanvas(desk: desk, of: of, width: isBar ? wide : nil, name: name) { w.isCanvas = false; if w.draft.isEmpty { w.draft = L("ช่วยวาดลงกระดาน (desk canvas) ให้ดูหน่อย: ", "Please draw this on your canvas: ") }; w.focus.take() } } else { WatchTalk(desk: desk, w: w, s: s).frame(maxWidth: column) }
+      if w.isScreen, !s.isAsleep { WatchScreen(desk: desk, w: w, s: s) } else if w.isCanvas, let of = canvas { WatchCanvas(desk: desk, of: of, width: isBar ? wide : nil, name: name) { w.isCanvas = false; if w.draft.isEmpty { w.draft = Watch.draws }; w.focus.take() } } else { WatchTalk(desk: desk, w: w, s: s).frame(maxWidth: column) }
       Rectangle().fill(T.line).frame(height: 1)
       if s.isAsleep || Resting.shared.stands[s.id] != nil { WakeStrip(desk: desk, s: s) }
       WriteBack(desk: desk, w: w, s: s, name: name).frame(maxWidth: column)
