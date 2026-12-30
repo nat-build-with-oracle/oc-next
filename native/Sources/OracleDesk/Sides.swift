@@ -186,7 +186,7 @@ struct Sides: View {
   }
   private func goes(_ w: Watch, _ home: CGPoint, _ cross: CGPoint, _ d: CGSize) {
     // (held still first, its menu came up: the finger is on its way to a line of that)
-    guard !desk.menu.isOpen, desk.taking.held == nil, desk.held == nil else { if carried != nil { carried = nil }; return }
+    guard !desk.menu.isOpen, desk.taking.held == nil else { if carried != nil { carried = nil }; return }
     let at = CGPoint(x: home.x + d.width, y: home.y + d.height)
     carried = Carried(id: w.id, at: at, over: hypot(at.x - cross.x, at.y - cross.y) < 80)
   }

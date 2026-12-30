@@ -94,12 +94,13 @@ struct Zones: View {
       .moves(.easeOut(duration: 0.18), "\(t.held == nil) \(t.goes)").moves(.easeOut(duration: 0.14), t.over).moves(.easeOut(duration: 0.14), t.joins)
       .sensoryFeedback(.selection, trigger: t.over) { _, new in new != nil }
   }
+  /// As long as somebody is only held, their menu is what counts: a narrow strip at the edge says that there is a way, and covers nothing. It grows once the face is on its way
   private func zone(_ to: Watch.Side, _ on: Bool, beside: Bool = false) -> some View {
-    let side = beside ? to.across : to, left = side == .left, shape = RoundedRectangle(cornerRadius: 28, style: .continuous), ink = on ? T.accentText : T.text
+    let goes = desk.taking.goes, side = beside ? to.across : to, left = side == .left, shape = RoundedRectangle(cornerRadius: 28, style: .continuous), ink = on ? T.accentText : T.text
     return VStack(spacing: 9) {
-      Image(systemName: beside ? "rectangle.split.2x1" : left ? "sidebar.left" : "sidebar.right").font(.system(size: 22, weight: .medium))
-      Text(beside ? L("เปิดชิดกัน", "Open beside") : left ? L("เปิดซ้าย", "Open left") : L("เปิดขวา", "Open right")).font(.system(size: 14, weight: .semibold)).multilineTextAlignment(.center)
-    }.foregroundStyle(ink).frame(width: Self.wide - 12 + (on ? 14 : 0)).padding(.top, 72).frame(maxHeight: .infinity, alignment: .top)
+      Image(systemName: beside ? "rectangle.split.2x1" : left ? "sidebar.left" : "sidebar.right").font(.system(size: goes ? 22 : 14, weight: .medium))
+      if goes { Text(beside ? L("เปิดชิดกัน", "Open beside") : left ? L("เปิดซ้าย", "Open left") : L("เปิดขวา", "Open right")).font(.system(size: 14, weight: .semibold)).multilineTextAlignment(.center) }
+    }.foregroundStyle(ink).frame(width: goes ? Self.wide - 12 + (on ? 14 : 0) : 26).padding(.top, 72).frame(maxHeight: .infinity, alignment: .top)
       // (the words stand near its top: in the middle the face would lie over them)
       .background(T.accent.opacity(on ? 0.24 : 0), in: shape).background(T.bar.opacity(0.97), in: shape).overlay(shape.strokeBorder(on ? T.accent : T.ink(0.2), lineWidth: on ? 2 : 1)).shadow(color: .black.opacity(0.22), radius: 16, y: 5)
       .padding(left ? .leading : .trailing, 8 + (beside ? Hand.bar + Hand.inset : 0)).padding(.top, Self.top).padding(.bottom, 10)

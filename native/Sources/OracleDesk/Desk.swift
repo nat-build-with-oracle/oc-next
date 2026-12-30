@@ -433,25 +433,6 @@ enum Level: String, CaseIterable {
       }
     }
   }
-  /// whoever is held, with all its places round it
-  private(set) var held: Held?
-  private(set) var glances: [String: String] = [:]
-  /// Its places come out round the face, and what one can do with it. (Of one that is in one place only the menu comes)
-  func hold(_ s: Session, at p: CGPoint) { held = Held(session: s, at: p, finger: nil) }
-  func drag(_ p: CGPoint) {
-    guard let h = held, !h.stays else { return }
-    // a finger trembles: it goes somewhere only when it has gone some way
-    let from = h.finger ?? p
-    if !h.hasMoved, h.finger != nil, hypot(p.x - from.x, p.y - from.y) < 16 { return }
-    if h.finger == nil { held?.finger = p } else { held?.hasMoved = true; held?.finger = p }
-  }
-  func lift() { held?.stays = true }
-  func letGo() { held = nil }
-  func hover(_ id: String?) { if held?.over != id { held?.over = id } }
-  func glance(_ s: Session) async {
-    guard let r = try? await reach.transcript(s.id, etag: nil) else { return }
-    glances[s.id] = Watch.gist(await Watch.messages(r.messages), s)
-  }
   /// this card fills the window, and nothing else is seen until it is small again. Whoever is open beside it comes back then
   var filling: Watch?
   /// Two that are open stand side by side at this side, and the page has all the rest. nil: one at each side. It stays so for the next two, and after a new start

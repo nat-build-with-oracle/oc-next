@@ -64,9 +64,9 @@ go choose "watch=Homekeeper;wait=1.5;pick=2;wait=1.4;desk;wait=7;talk;tree=$out/
 go early "watch=Homekeeper;wait=1.5;reply=Only the tests;wait=.6;talk"
 size=1000x900 go moons "rclick=$solis;wait=.8;tree=$out/moons.tree;note=beside;click=900,850;wait=.4;talk;rclick=$solis;wait=.8;press=garden ada · move db;wait=1;talk"
 size=1000x900 go single "rclick=$home;wait=.8;talk;tree=$out/single.tree;press=Pin;wait=.3;desk"
-size=1000x900 go carry "hang=$solis,$solis;wait=.4;tree=$out/carry.tree;letgo=$solis;key=esc;wait=.3;desk"
-wait; chip="$(sed -nE 's/^Button "garden ada . move db.* at ([0-9]+),([0-9]+) size .*/\1 \2/p' "$out/carry.tree" | awk '{ print $1 + 28 "," $2 + 28 }')"
-size=1000x900 go carry "carry=$solis,$chip;wait=1;talk"
+size=1000x900 go carry "rclick=$solis;wait=.6;tree=$out/carry.tree;key=esc;wait=.3;desk"
+wait; chip="$(sed -nE 's/^Button "garden ada . move db.* at ([0-9]+),([0-9]+) size .*/\1 \2/p' "$out/carry.tree" | awk '{ print $1 + 30 "," $2 + 14 }')"
+size=1000x900 go carry "held=$solis,$chip;wait=1;talk"
 go named "press=studio · Translating the oven;wait=.8;talk"
 # the card is a chat: it scrolls, up to its start, and back to the end
 go scroll "watch=Solis/3;wait=.8;talk;wheel=580,700,4000;wait=.8;note=up;talk;tree=$out/scroll.tree"
@@ -89,7 +89,7 @@ at() { sed -nE "s/^Button \"$2.* at (-?[0-9]+),(-?[0-9]+) size ([0-9]+)x([0-9]+)
 row() { sed -nE "s/^Button \"$2.* at (-?[0-9]+),(-?[0-9]+) size ([0-9]+)x([0-9]+)$/\1 \2 \3 \4/p" "$out/$1.tree" | head -1 | awk '{ print int($1 + $3 / 2) "," int($2 + $4 / 2) }'; }
 # taken by the mouse at once, held first, let go somewhere else, and over a side where somebody is; one who is open comes over
 size=1100x900 go drag "pull=$(at two0 'Solis, attic'),1070,300;wait=1;two;note=second;pull=$(at two1 'Homekeeper, garden'),30,500;wait=1;two;note=full;pull=$(at two0 'Petkeeper, studio'),600,700;wait=.6;two"
-size=1100x900 go hang "hang=$(at two0 'Solis, attic'),1070,300;wait=.3;tree=$out/hang.tree;lines;letgo=1070,300;wait=1;two;note=away;press=Close;wait=.8;carry=$(at two0 'Solis, attic'),860,700;wait=.6;two;lines;note=menu;hang=$(at two0 'Petkeeper, studio'),$(at two0 'Petkeeper, studio');wait=.3;lines;letgo=$(at two0 'Petkeeper, studio');wait=.3;lines;two"
+size=1100x900 go hang "hang=$(at two0 'Solis, attic'),1070,300;wait=.3;tree=$out/hang.tree;lines;letgo=1070,300;wait=1;two;note=away;press=Close;wait=.8;held=$(at two0 'Solis, attic'),860,700;wait=.6;two;lines;note=menu;hang=$(at two0 'Solis, attic'),$(at two0 'Solis, attic');wait=.3;lines;letgo=$(at two0 'Solis, attic');wait=.3;lines;two"
 # two side by side at the right: by the button of the left one and back, and by letting go right beside the one that is open
 size=1240x820 go pair "together=;watch=Solis;wait=.8;beside=Homekeeper;wait=1;press=Put both at the right;wait=.8;two;press=One at each side;wait=.8;two;together="
 size=1240x820 go fills "together=;watch=Solis;wait=.8;beside=Homekeeper;wait=1;press=Homekeeper in full screen;wait=.8;two;press=Leave full screen;wait=.8;two"
@@ -97,7 +97,7 @@ size=1240x820 go drop "together=;watch=Homekeeper;wait=1;pull=$(at two0 'Solis, 
 size=1100x900 go onto "watch=Harbor;wait=.8;pull=$(at two1 'Solis, attic'),1070,300;wait=1.2;two;faces;note=comes;pull=$(at two1 'Solis, attic'),30,300;wait=1;two;faces"
 size=760x820 go tile "unfold=attic/library;wait=.6;tree=$out/tile.tree"; wait $!
 size=760x820 go tiled "unfold=attic/library;wait=.6;pull=$(row tile 'Harbor, working'),20,300;wait=1;two;note=named;press=Close;wait=.8;pull=$(row tile 'attic . Translating'),740,300;wait=1.2;two;talk"
-size=760x820 go sided "watch=Solis;wait=.6;stand=small;wait=1;faces;carry=702,762,30,400;wait=1.2;two;faces"
+size=760x820 go sided "watch=Solis;wait=.6;stand=small;wait=1;faces;held=702,762,30,400;wait=1.2;two;faces"
 # whoever is moved to the other side stays there, and the next one opens at the free one; then the last one gives way. Option-click, Command-Return, and what a second press does
 size=1100x900 go stays "watch=Solis;wait=.6;hold=Solis/1/card;take=side;wait=.8;two;note=next;watch=Tide;wait=.8;two;note=third;watch=River;wait=.8;two;faces;note=same;watch=Solis;wait=.6;two;note=closed;press=Close River;wait=.8;two;note=after;watch=Tide;wait=.8;two;press=Close Solis;wait=.6;press=Close Tide;wait=.8;note=none;two;watch=River;wait=.8;two"
 size=1100x900 go beside "watch=Harbor;wait=.8;oclick=$(at two1 'Homekeeper, garden');wait=1;two;note=keys;press=Close Homekeeper;wait=.8;key=cmd+k;wait=.6;type=tide;wait=.4;key=cmd+return;wait=1;two;note=again;hold=River;lines;key=esc;press=Make Tide small;wait=.8;hold=River;lines;take=beside;wait=.8;two;faces"
@@ -236,7 +236,7 @@ check "pressed and drawn to the right, a face at work opens there" drag '^TWO ri
 check "let go in the middle nothing has happened" drag.full '^TWO left Homekeeper@.* . right Solis@' && check "held first it is the same, and its menu is gone" hang '^MENU closed$' && check "  and it opens" hang '^TWO right Solis@attic. last chat'
 check "one card fills the window" fills '^TWO left Homekeeper[^|]* PAGE none' && check "  small again, the other one is there still" fills '^TWO left Homekeeper.* right Solis.* PAGE 348..892 foot'
 check "side by side: the page has all the rest at the left" pair '^TWO left Homekeeper.* right Solis.* PAGE 0..544 foot' && check "  and back, one at each side" pair '^TWO left Homekeeper.* right Solis.* PAGE 348..892 foot' && check "let go right beside the one that is open, they stand together" drop '^TWO left Solis.* right Homekeeper.* PAGE 0..544 foot'
-check "held and let go elsewhere: nobody is open" hang.away '^TWO  PAGE 0..1100 foot' && check "  and no menu" hang.away '^MENU closed$'; check "held and let go where it stands, the menu stays" hang.menu '^MENU Petkeeper@studio' 'MENU closed|TWO [lr]'
+check "held and let go elsewhere: nobody is open" hang.away '^TWO  PAGE 0..1100 foot' && check "  and no menu" hang.away '^MENU closed$'; check "held and let go where it stands, the menu stays" hang.menu '^MENU Solis@attic . 3 places' 'MENU closed|TWO [lr]'
 check "taken onto a side where somebody is: that one goes to its edge" onto '^TWO right Solis@attic. last chat PAGE 0..752' && check "  as a face in the middle of it" onto '^FACES Harbor right away 0.50 OPEN Solis$' && check "who is open already comes over to the other side" onto.comes '^TWO left Solis@attic. last chat PAGE 348..1100 .*NEXT left$'
 check "so does a tile" tiled '^TWO left Harbor@attic. last chat PAGE 348..760' && check "and one of the places by its own name, alone" tiled.named '^TWO right (Harbor|Mosaic)@' && check "  that one" tiled.named '^WATCH (Harbor|Mosaic)@' ' ALL '
 check "a face at a side is held first, and opens at the other one" sided '^TWO left Solis@attic. last chat PAGE 348..760'
