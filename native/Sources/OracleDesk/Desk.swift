@@ -452,6 +452,8 @@ enum Level: String, CaseIterable {
     guard let r = try? await reach.transcript(s.id, etag: nil) else { return }
     glances[s.id] = Watch.gist(await Watch.messages(r.messages), s)
   }
+  /// this card fills the window, and nothing else is seen until it is small again. Whoever is open beside it comes back then
+  var filling: Watch?
   /// Two that are open stand side by side at this side, and the page has all the rest. nil: one at each side. It stays so for the next two, and after a new start
   var joined = UserDefaults.standard.string(forKey: "joined").flatMap(Watch.Side.init) { didSet { if joined != oldValue { UserDefaults.standard.set(joined?.rawValue, forKey: "joined") } } }
   func isPinned(_ s: Session) -> Bool { files.state.pinned.contains(s.spot) }

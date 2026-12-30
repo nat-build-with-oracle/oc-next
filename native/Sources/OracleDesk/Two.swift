@@ -32,7 +32,10 @@ extension Desk {
   /// those that are open, the last one last
   var opened: [Watch] { [other, corner].compactMap { $0 }.filter(\.isBeside) }
   /// those that are seen: the megaphone stands in the place of the last one
-  var cards: [Watch] { horn == nil ? opened : [other].compactMap { $0 }.filter(\.isBeside) }
+  var cards: [Watch] { horn == nil ? filled.map { [$0] } ?? opened : [other].compactMap { $0 }.filter(\.isBeside) }
+  /// (closed or made small it fills nothing any more)
+  var filled: Watch? { horn == nil ? opened.first { $0 === filling } : nil }
+  func fills(_ w: Watch) { filling = filled === w ? nil : w; w.focus.call() }
   var areTwo: Bool { cards.count + (horn == nil ? 0 : 1) == 2 }
   var hornEdge: Watch.Side { corner.isBeside ? corner.edge : side }
   /// Esc and the keys for its terminal are meant for this one: the one that has the cursor, else the last one
@@ -46,6 +49,7 @@ extension Desk {
   func inner(_ edge: Watch.Side, _ ground: Ground) -> Watch.Side? { areTwo && !ground.isFull && joined == edge.across ? joined : nil }
   func ground(_ width: CGFloat) -> Ground {
     let bar = Hand.bar + Hand.inset
+    if filled != nil { return Ground(isFull: true) }
     if areTwo { return !hasPage(width) ? Ground(isFull: true) : joined == .left ? Ground(left: 2 * bar) : joined == .right ? Ground(right: 2 * bar) : Ground(left: bar, right: bar) }
     guard let edge = horn != nil ? hornEdge : cards.first?.edge else { return Ground() }
     return width < Watch.roomy ? Ground(isOver: true) : edge == .left ? Ground(left: bar) : Ground(right: bar)
