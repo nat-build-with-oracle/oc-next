@@ -3,6 +3,8 @@
 Native apps for Mac, iPhone, iPad and iPhone Duo, for talking to a team of AI agents ("oracles") that run on your own computer.
 You write to an oracle the way you write to a person, see what it is doing, and allow or deny what it wants to run.
 
+**Oracle Desk has a page of its own, with a set-up step by step:** https://desk.buildwithoracle.com ([ภาษาไทย](https://desk.buildwithoracle.com/th/)).
+
 There are three apps with the same abilities and three different looks. They are thin clients: a
 [purrbot](https://github.com/nat-build-with-oracle/purrbot) on your computer runs the agents (Claude Code), and the apps show
 them and pass on what you say.
