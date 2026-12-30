@@ -58,6 +58,10 @@ public struct SlateBoard: View {
 }
 
 #if os(iOS)
+/// The board has no end, so that its own numbers never say that there is nothing more at a side. This does: do things lie out of sight at the left, or at the right?
+public final class BoardView: UIScrollView { public internal(set) var hides: (_ left: Bool) -> Bool = { _ in false } }
+#endif
+#if os(iOS)
 import UIKit
 private struct BoardScroll: UIViewControllerRepresentable {
   let width: CGFloat, home: Int, sight: SlateSight
@@ -74,12 +78,17 @@ private struct BoardScroll: UIViewControllerRepresentable {
   final class Table: UIViewController, UIScrollViewDelegate {
     weak var sight: SlateSight?
     var home = 0, tells: (CGFloat, Bool) -> Void = { _, _ in }
-    private let scroll = UIScrollView(), host = UIHostingController(rootView: AnyView(EmptyView()))
+    private let scroll = BoardView(), host = UIHostingController(rootView: AnyView(EmptyView()))
     private var width: CGFloat = 0, high: CGFloat = 0, seen = CGSize.zero, isMet = false
     private var g: CGFloat { BoardSize.ground }
     override func viewDidLoad() {
       super.viewDidLoad()
       view.backgroundColor = .clear; host.view.backgroundColor = .clear; host.safeAreaRegions = []
+      scroll.hides = { [weak self] left in
+        guard let self, isMet else { return false }
+        let z = scroll.zoomScale, x = scroll.contentOffset.x
+        return left ? g * z < x - 6 : (g + width) * z > x + seen.width + 6
+      }
       scroll.delegate = self; scroll.minimumZoomScale = BoardSize.far; scroll.maximumZoomScale = BoardSize.near
       scroll.showsVerticalScrollIndicator = false; scroll.showsHorizontalScrollIndicator = false; scroll.contentInsetAdjustmentBehavior = .never; scroll.decelerationRate = .normal
       scroll.frame = view.bounds; scroll.autoresizingMask = [.flexibleWidth, .flexibleHeight]

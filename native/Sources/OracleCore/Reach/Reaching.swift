@@ -15,6 +15,10 @@ public protocol Reaching: PurrAPI {
   /// anyway: the person knows what stops with it. Without that an error says what would (Stir.read)
   func sleep(_ s: String, anyway: Bool) async throws
   func rouse(_ s: String) async throws -> Woken
+  /// which token this one runs on, by its name, and what is left of each (Tokens.swift)
+  func tokens(_ s: String) async throws -> TokenBook
+  /// the same conversation, started again: on this token, or on the one it has
+  func restart(_ s: String, token: String?, words: String?) async throws -> Woken
   /// what would stop with each of these
   func stirs(_ all: [String]) async throws -> [String: [Stir]]
   /// read more of this transcript from now on: false when that is all there is, or as much as one can hold

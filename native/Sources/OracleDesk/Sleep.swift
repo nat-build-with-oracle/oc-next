@@ -335,7 +335,7 @@ struct ManySheet: View {
         VStack(alignment: .leading, spacing: 0) { Txt(name, .row, T.text).lineLimit(1); if !about.isEmpty { Txt(about, .small, T.text2).lineLimit(1) } }
         Spacer(minLength: 6)
         // since when nobody heard of it: that is what one decides by
-        if says.isEmpty, desk.isOften(s), let h = desk.heat(s) { HStack(spacing: 6) { HeatBadge(heat: h, ground: T.bar); Txt(h.words, .small, Heat.text).lineLimit(1) }.fixedSize() }
+        if says.isEmpty, desk.isOften(s), let h = desk.heat(s) { HStack(spacing: 6) { HeatBadge(heat: h, ground: T.bar); Txt(L("คุยบ่อย", "talked to a lot"), .small, Heat.text).lineLimit(1) }.fixedSize() }
         else if says.isEmpty { HStack(spacing: 5) { if desk.isPinned(s) { Image(systemName: "pin.fill").font(.system(size: 9)).foregroundStyle(T.text2) }; let at = desk.heard(s); Txt(at > 0 ? Desk.quiet(at) : L("ไม่รู้ว่าเมื่อไร", "nobody knows since when"), .small, T.text2).monospacedDigit() }.lineLimit(1).fixedSize() }
         if !says.isEmpty { Txt(says, .small, mood == .needs ? T.needsText : mood == .works || why.contains(.works) ? T.worksText : T.text2).lineLimit(1).fixedSize() }
       }.padding(.horizontal, 18).frame(maxHeight: .infinity).opacity(can ? 1 : 0.5).contentShape(Rectangle())

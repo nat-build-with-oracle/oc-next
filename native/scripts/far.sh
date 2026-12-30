@@ -66,6 +66,8 @@ ask /one/done '{"issues":{"issues":[],"at":9},"reader":"demo-co/solis-oracle"}' 
 # (the Desk in the place of a device, when it was built beside Oracle One)
 desk="$(dirname "$exe")/OracleDesk"; [ ! -x "$desk" ] || OC_NEXT_DATA="$out/deskpad" "$desk" --lang en --size 1000x1100 --limit 30 --far "$url" --do "watch=Solis;wait=3;mission;wait=1;tree=$out/mission.tree" > "$out/mission.txt" 2>&1
 check "pins put in another order on a device stand so on the Mac" order '^\["p3","p1","p2"\]$'
+ask /one/tokens "{\"id\":\"$(s 4)\"}" | jq -c '[.current, (.all | length), (.all[] | select(.name == "blue") | .week)]' > "$out/tokens"
+check "which token somebody has, and what is left of the others, goes to a device" tokens '^\["red",4,1\]$'
 check "what an oracle is after goes to a device" missions '^[^ ]*solis-oracle Run the house on the sun 4 2$'
 [ ! -x "$desk" ] || check "  and stands on its card there" mission.tree 'Hold it against the clouds, at it'
 pad() { OC_NEXT_DATA="$out/pad" "$exe" --lang en --size 700x500 --limit 30 --far "$@" > "$out/pad.txt" 2>&1; }

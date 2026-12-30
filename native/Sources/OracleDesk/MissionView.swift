@@ -19,8 +19,8 @@ extension Desk {
     let file = "~/.config/oc-next/missions/\((soul(s) as NSString).lastPathComponent).json"
     w.toChat()
     w.says(isNew ? L("ช่วยเขียนภารกิจของคุณเป็นไฟล์ \(file) ผมจะเห็นในแท็บ ภารกิจ ของแอป รูปแบบ JSON: ", "Please write your mission down in the file \(file). I see it in the tab Mission of the app. JSON: ") + Self.missionForm
-      + L(" ทุก milestone กับ step ใส่ detail (ทำอะไรไป ตรวจอย่างไร ผลเป็นอย่างไร) กับ proof (commit, PR, โค้ดที่แก้ หรือผลตรวจ) เพื่อให้ผมตรวจได้จริง ห้ามเดา อันไหนยังไม่ได้ตรวจให้บอกตรงๆ, afk เป็น true ถ้าทำเองได้ตอนผมไม่อยู่ false ถ้าต้องมีผม, step มี steps ย่อยได้หนึ่งชั้น, ใส่เวลาจริง began กับ ended ในทุกข้อ (due ถ้ามีกำหนดเสร็จ) และ at ใน proof รูปแบบ 2026-12-30T22:41:00+07:00 เอาจาก git หรือ log อย่าเดา ไม่รู้ให้เว้นไว้, state มี done, now, next, blocked ใส่ flow กับ steps เฉพาะหมุดที่กำลังทำ ใส่ ask เฉพาะตอนมีเรื่องให้ผมตัดสินใจ เขียนสั้นๆ ห้ามใส่ความลับ และแก้ไฟล์นี้ทุกครั้งที่ผ่านขั้นหนึ่ง", " Every milestone and step gets a detail (what was done, how it was checked, what came out) and proof (a commit, a PR, the code or the result of a check), so that I can hold it against something. Never guess: say what was not checked. afk is true for what you can do while I am away, false for what needs me. A step may have steps of its own, one level deep. Give each one began and ended (due when there is a time to be ready), and each proof its at, as 2026-12-30T22:41:00+07:00: out of git or a log, never a guess, and leave out what you do not know. state is done, now, next or blocked. flow and steps only for the milestone you are at, ask only when I have to decide something. Short words, no secrets, and change the file whenever a step is through.")
-      : L("ช่วยอัปเดตไฟล์ภารกิจ \(file) ให้ตรงกับตอนนี้", "Please bring your mission file \(file) up to date."), reach)
+      + L(" ทุก milestone กับ step ใส่ detail (ทำอะไรไป ตรวจอย่างไร ผลเป็นอย่างไร) กับ proof (commit, PR, โค้ดที่แก้ หรือผลตรวจ) เพื่อให้ผมตรวจได้จริง ห้ามเดา อันไหนยังไม่ได้ตรวจให้บอกตรงๆ, afk เป็น true ถ้าทำเองได้ตอนผมไม่อยู่ false ถ้าต้องมีผม, step มี steps ย่อยได้หนึ่งชั้น, ใส่เวลาจริง asked (ผมสั่งเมื่อไร) began กับ ended ในทุกข้อ (due ถ้ามีกำหนดเสร็จ) และ at ใน proof รูปแบบ 2026-12-30T22:41:00+07:00 เอาจาก git หรือ log อย่าเดา ไม่รู้ให้เว้นไว้, state มี done, now, next, blocked ใส่ flow กับ steps เฉพาะหมุดที่กำลังทำ ใส่ ask เฉพาะตอนมีเรื่องให้ผมตัดสินใจ เขียนสั้นๆ ห้ามใส่ความลับ และแก้ไฟล์นี้ทุกครั้งที่ผ่านขั้นหนึ่ง", " Every milestone and step gets a detail (what was done, how it was checked, what came out) and proof (a commit, a PR, the code or the result of a check), so that I can hold it against something. Never guess: say what was not checked. afk is true for what you can do while I am away, false for what needs me. A step may have steps of its own, one level deep. Give each one asked (when I asked for it), began and ended (due when there is a time to be ready), and each proof its at, as 2026-12-30T22:41:00+07:00: out of git or a log, never a guess, and leave out what you do not know. state is done, now, next or blocked. flow and steps only for the milestone you are at, ask only when I have to decide something. Short words, no secrets, and change the file whenever a step is through.")
+      : L("ช่วยอัปเดตไฟล์ภารกิจ \(file) ให้ตรงกับตอนนี้ และใส่เวลาจริงทุกข้อ (asked, began, ended แบบ 2026-12-30T22:41:00+07:00) เอาจากแชท git หรือ log อย่าเดา", "Please bring your mission file \(file) up to date, with real times on every one (asked, began, ended as 2026-12-30T22:41:00+07:00): out of the chat, git or a log, never a guess."), reach)
   }
   /// the beginning of a message: what comes next is for the person to say
   static func nextMission(_ file: String) -> String {
@@ -134,6 +134,10 @@ struct MissionView: View {
     if isAt { turned.remove(i) } else { turned.insert(i) }
     for n in 2...3 where path.count >= n { opened.insert(path.prefix(n).map(String.init).joined(separator: ".")) }
   }
+  /// Every one of them says when. One that has no time says that, too: it is the first thing to ask about
+  @ViewBuilder private func clock(_ told: Mission.Stamps?, _ seen: Mission.Stamps?, _ state: Mission.State) -> some View {
+    if let c = Moment.line(told, seen, state) { Txt(c, .small, T.text2).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true) } else { Txt(L("ไม่มีเวลา", "no time"), .small, state == .next ? T.text3 : T.needsText) }
+  }
   /// both clocks, and what was said in the chat meanwhile: a step can be held against what really happened at that time
   @ViewBuilder private func times(_ told: Mission.Stamps?, _ seen: Mission.Stamps?, _ state: Mission.State) -> some View {
     if let t = Moment.span(seen, state) { HStack(alignment: .firstTextBaseline, spacing: 6) { Image(systemName: "eye").font(.system(size: 11, weight: .semibold)).foregroundStyle(T.done); Txt(L("แอปเห็นเอง ", "The app’s own clock: ") + t, .small, T.text) } }
@@ -172,7 +176,7 @@ struct MissionView: View {
     return HStack(alignment: .top, spacing: 12) {
       VStack(spacing: 4) { MissionMark(state: x.state, size: 24); if !isLast { Rectangle().fill(x.state == .done ? T.done.opacity(0.55) : T.ink(0.16)).frame(width: 2).frame(maxHeight: .infinity) } }
       VStack(alignment: .leading, spacing: 9) {
-        let title = HStack(alignment: .top, spacing: 8) { Txt(x.title, isAt ? .row.weight(.semibold) : .row, x.state == .next ? T.text2 : T.text).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true); Spacer(minLength: 0); marks(x.afk, x.proof, x.state).padding(.top, 3); Chevron(open: open).padding(.top, 5) }.contentShape(Rectangle()), says = "\(x.title), \(MissionMark.words(x.state))"
+        let title = HStack(alignment: .top, spacing: 8) { VStack(alignment: .leading, spacing: 0) { Txt(x.title, isAt ? .row.weight(.semibold) : .row, x.state == .next ? T.text2 : T.text).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true); clock(x.told, x.seen, x.state) }; Spacer(minLength: 0); marks(x.afk, x.proof, x.state).padding(.top, 3); Chevron(open: open).padding(.top, 5) }.contentShape(Rectangle()), says = "\(x.title), \(MissionMark.words(x.state))"
         Button { withAnimation(Motion.isLess ? nil : .easeOut(duration: 0.18)) { turned.formSymmetricDifference([i]) } } label: { title }.buttonStyle(.plain).hand().accessibilityLabel(says).accessibilityValue(open ? L("กางอยู่", "unfolded") : "")
         if open {
           if let t = x.say { Txt(t, .body, T.text2).fixedSize(horizontal: false, vertical: true) }
@@ -194,7 +198,7 @@ struct MissionView: View {
           VStack(alignment: .leading, spacing: 0) {
             Txt(t.title, isSmall ? .small : .body, t.state == .done ? T.text2 : T.text).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
             if let y = t.say { Txt(y, .small, T.text2).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true) }
-            if let c = Moment.span(t.seen, t.state) ?? Moment.span(t.told, t.state) { Txt(c, .small, T.text2) }
+            clock(t.told, t.seen, t.state)
             if let d = Moment.due(t.told, t.state) { Txt(d.words, .small, d.isLate ? T.needsText : T.text2) }
             if !few.isEmpty, !open { Txt(L("งานย่อย \(few.count { $0.state == .done })/\(few.count)", "\(few.count { $0.state == .done }) of \(few.count) smaller steps"), .small, T.text2) }
           }
@@ -318,6 +322,15 @@ struct Moment: Identifiable {
     case (nil, let e?): return L("เสร็จ ", "through at ") + at(e)
     default: return nil
     }
+  }
+  /// In a few words, for a row: what the app saw comes first, then what was told
+  @MainActor static func line(_ told: Mission.Stamps?, _ seen: Mission.Stamps?, _ state: Mission.State) -> String? {
+    func at(_ ms: Double) -> String { let d = Date(timeIntervalSince1970: ms / 1000); return Calendar.current.isDateInToday(d) ? Say.hour(d) : Say.day(d) }
+    let began = told?.began ?? seen?.began, ended = state == .done ? seen?.ended ?? told?.ended : nil
+    if began != nil { return span(Mission.Stamps(began: began, ended: ended), state) }
+    if let a = told?.asked { return L("สั่ง ", "asked ") + at(a) + (ended.map { L(" → เสร็จ ", " → through ") + at($0) } ?? "") }
+    if let e = ended { return L("เสร็จ ", "through at ") + at(e) }
+    return seen?.added.map { L("เพิ่ม ", "added ") + at($0) }
   }
   /// when it shall be through, as long as it is not
   @MainActor static func due(_ told: Mission.Stamps?, _ state: Mission.State) -> (words: String, isLate: Bool)? {

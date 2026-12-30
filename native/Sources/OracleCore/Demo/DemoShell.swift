@@ -253,10 +253,17 @@ public final class DemoShell: Shell, @unchecked Sendable {
     if Self.breaks == "after" { throw PurrError(status: 504, message: "no answer") }
     return d
   }
+  nonisolated(unsafe) static var tokens: [String: String] = [:]
   private static let missionAt = Date.now.timeIntervalSince1970 - 180
   /// what Solis is after
   var mission: Data {
-    func i(_ t: String, _ s: String, _ say: String? = nil) -> [String: Any] { ["title": t, "state": s].merging(say.map { ["say": $0] } ?? [:]) { a, _ in a } }
+    var hours = 9.0
+    func ago(_ h: Double) -> String { Date(timeIntervalSinceNow: -h * 3600).formatted(.iso8601) }
+    func i(_ t: String, _ s: String, _ say: String? = nil) -> [String: Any] {
+      hours *= 0.8
+      let when: [String: String] = s == "done" ? ["began": ago(hours), "ended": ago(hours * 0.85)] : s == "now" ? ["began": ago(hours * 0.5)] : ["asked": ago(hours)]
+      return (["title": t, "state": s] as [String: Any]).merging(say.map { ["say": $0] } ?? [:]) { a, _ in a }.merging(when) { a, _ in a }
+    }
     let now: [String: Any] = i(T("พยากรณ์แดดล่วงหน้า", "Forecast the sun"), "now").merging(["flow": [i(T("อ่าน", "Read"), "done"), i(T("คำนวณ", "Reckon"), "now"), i(T("ตรวจ", "Check"), "next"), i(T("ส่ง", "Send"), "next")],
       "steps": [i(T("อ่านแดดย้อนหลัง 90 วัน", "Read 90 days of sun"), "done").merging(["detail": T("อ่านครบ 90 วันจากสถานีบนหลังคา ขาดไป 2 วันตอนไฟดับ ไม่ได้เดาเติม", "All 90 days are read from the station on the roof. Two are missing, the power was out: nothing was made up for them."), "proof": [["title": "commit 4f1c2a9", "link": "https://github.com/demo-co/solis-oracle/commit/4f1c2a9"], ["title": T("ผลตรวจ", "What the check said"), "code": "$ bun run check-days\n88 days ok, 2 missing\n0 made up"]]]) { a, _ in a }, i(T("เทียบกับเมฆของสถานี", "Hold it against the clouds"), "now", T("ผ่านแล้ว 41 จาก 90 วัน", "41 of 90 days are through")).merging(["afk": true, "steps": [i(T("ดึงเมฆจากสถานี", "Fetch the clouds"), "done"), i(T("จับคู่ทีละวัน", "Pair them day by day"), "now")]]) { a, _ in a }, i(T("ส่งตัวเลขให้ Homekeeper", "Give the numbers to Homekeeper"), "next").merging(["afk": false]) { a, _ in a }]]) { a, _ in a }
     let j: [String: Any] = ["title": T("บ้านใช้ไฟจากแดดให้มากที่สุด", "Run the house on the sun"), "milestones": [i(T("เก็บข้อมูลทุก 5 นาที", "A reading every 5 minutes"), "done"), i(T("รายงานรายสัปดาห์", "A report every week"), "done"), now, i(T("เปิดเครื่องซักผ้าตอนแดดแรง", "Wash when the sun is out"), "next")],
@@ -271,6 +278,18 @@ public final class DemoShell: Shell, @unchecked Sendable {
       return Data(((try? Data(contentsOf: u)) ?? Data()).base64EncodedString().utf8)
     }
     if script == Scripts.mission("solis-oracle.json"), account.target.contains("attic") { return mission }
+    // (which token somebody has: "red" is used up, whoever was given another one has that)
+    if script.contains(Scripts.hasTokens) {
+      let now = Int(Date.now.timeIntervalSince1970), id = agents.first { a in script.contains(Data(a.cwd.utf8).base64EncodedString()) }?.cwd ?? ""
+      let mine = Self.tokens[id] ?? "red", others = agents.filter { $0.cwd != id && script.contains($0.sid) && (Self.tokens[$0.cwd] ?? "red") == mine }.prefix(3)
+      return Data((["@@TOKENS"] + ["blue", "green", "red", "sand"].map { "@@NAME \($0)" } + ["@@NOW \(mine)"] + others.map { "@@SAME \($0.sid)" }
+        + ["@@SHARE red 100 \(now + 39600) 0 - \(now - 60)", "@@SHARE blue 1 \(now + 520000) 0 - \(now - 120)", "@@SHARE green 87 \(now + 86000) 4 - \(now - 240)"]).joined(separator: "\n").utf8)
+    }
+    if script.contains("maw token use"), let m = script.firstMatch(of: /maw token use '([A-Za-z0-9._-]+)'/), let a = agents.first(where: { a in script.contains(Data(a.cwd.utf8).base64EncodedString()) }) {
+      let was = Self.tokens[a.cwd] ?? "red"
+      Self.tokens[a.cwd] = String(m.1)
+      return Data("@@WAS \(was)\n".utf8)
+    }
     if script == Scripts.kind { return Data((account.isHere ? "MacBook Air" : account.target.contains("attic") ? "Mac mini" : "chassis 3").utf8) }
     try? await Task.sleep(for: .milliseconds(account.isHere ? 5 : 40))
     if let h = Self.hushed, account.target.contains(h) { throw PurrError(status: 503, message: "Connection timed out during banner exchange") }

@@ -78,6 +78,8 @@ private struct StepLine: View {
 private struct StepShots: View {
   let w: Watch, id: String, files: [Attachment]
   @State private var isSeen = false
+  /// named in the command, and not there: it was never made, or is gone again. No empty box for it
+  @State private var missing: Set<String> = []
   @State private var room: CGFloat = 230
   /// (as it was when the step was opened: a picture that is there does not go because the power changed)
   @State private var saves = Thrift.shared.saves
@@ -86,7 +88,7 @@ private struct StepShots: View {
     Group {
       if asked {
         LazyVGrid(columns: [GridItem(.adaptive(minimum: max(40, wide), maximum: max(40, wide)), spacing: 8, alignment: .topLeading)], alignment: .leading, spacing: 8) {
-          ForEach(files) { f in if isSeen { Picture(f, width: wide, height: high, radius: 12, crop: !one) } else { RoundedRectangle(cornerRadius: 12, style: .continuous).fill(T.ink(0.06)).frame(width: wide, height: high) } }
+          ForEach(files.filter { !missing.contains($0.id) }) { f in if isSeen { Picture(f, width: wide, height: high, radius: 12, crop: !one) { missing.insert(f.id) } } else { RoundedRectangle(cornerRadius: 12, style: .continuous).fill(T.ink(0.06)).frame(width: wide, height: high) } }
         }
       } else {
         Button { w.unfolded.formUnion([id + " shots"]) } label: {

@@ -28,7 +28,9 @@ public struct Picture: View {
   /// a copy of a picture that lies on the computer
   @State private var copy: URL?
   @State private var isGone = false
-  public init(_ file: Attachment, width: CGFloat, height: CGFloat, radius: CGFloat = 12, crop: Bool = true) { self.file = file; self.width = width; self.height = height; self.radius = radius; self.crop = crop }
+  /// it cannot be fetched: whoever shows it may leave it out
+  private let gone: (() -> Void)?
+  public init(_ file: Attachment, width: CGFloat, height: CGFloat, radius: CGFloat = 12, crop: Bool = true, gone: (() -> Void)? = nil) { self.file = file; self.width = width; self.height = height; self.radius = radius; self.crop = crop; self.gone = gone }
   public var body: some View {
     if let url = copy ?? file.local, let img = Pictures.image(url, max: max(width, height)) {
       let s = img.size, k = min(1, min(width / max(1, s.width), height / max(1, s.height)))
@@ -50,6 +52,7 @@ public struct Picture: View {
         if file.path.isEmpty, file.local == nil { return }
         await fetch()
         isGone = copy == nil
+        if isGone { gone?() }
         // the line may have been gone just then: tried again for as long as somebody looks at it
         while copy == nil, file.path.hasPrefix("shot:"), (try? await Task.sleep(for: .seconds(6))) != nil { await fetch() }
       }
