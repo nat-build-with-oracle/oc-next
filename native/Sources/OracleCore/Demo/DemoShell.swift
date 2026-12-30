@@ -102,6 +102,8 @@ public final class DemoShell: Shell, @unchecked Sendable {
       files["kim@attic.example/home/kim/posters/private.png"] = d
       let shot: [[String: Any]] = [["type": "image", "source": ["type": "base64", "media_type": "image/png", "data": "", "shot": "\(from)-\(s.count)"]]]
       talks[Self.sid(7)]?.insert(contentsOf: Self.step("7-r", "Read", "/home/kim/posters/sketch.png", t, done: true, got: shot) + Self.step("7-w", "Bash", "render --draft 2 --out /home/kim/posters/two.png", t, done: true) + Self.step("7-x", "Bash", "render --draft 9 --out /home/kim/posters/gone.png", t, done: true), at: 1)
+      // (for a check: one at work looks at a picture at this moment. "goes": and has begun something else)
+      if let looks = ProcessInfo.processInfo.environment["OC_NEXT_LOOKS"] { talks[Self.sid(2)]?.append(contentsOf: Self.step("2-r", "Read", "/home/kim/posters/sketch.png", .now, done: true, got: shot) + (looks == "goes" ? Self.step("2-n", "Bash", "bun run forecast --again", .now, done: false) : [])) }
     }
     // the same conversation, open a second time
     agents.append(Agent(sid: Self.sid(7), at: "kim@attic.example", session: "studio", pane: "w5:p2", name: nil, title: T("แบบโปสเตอร์", "Poster drafts"), status: "idle", cwd: "\(r)/pigment-oracle"))

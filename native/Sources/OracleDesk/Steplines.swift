@@ -93,6 +93,32 @@ private struct StepGlance: View {
   }
 }
 
+/// What it looks at now, under the line that says so. Its box is there from the beginning, so the chat moves once when it comes and once when it goes. The picture is held by this view alone and by
+/// no store: gone from the screen it is gone from memory. (The file it was fetched into stays, so that the step can be opened later without fetching it again)
+struct LiveShot: View {
+  let step: Step, chat: ChatID
+  static let high: CGFloat = Hand.hasTouch ? 168 : 132
+  @State private var picture: PlatformImage?
+  @State private var isGone = false
+  var body: some View {
+    ZStack(alignment: .topLeading) {
+      if let p = picture {
+        let k = min(1, 300 / max(1, p.size.width), Self.high / max(1, p.size.height))
+        Image(platform: p).resizable().interpolation(.high).frame(width: p.size.width * k, height: p.size.height * k).clipShape(.rect(cornerRadius: 12, style: .continuous)).transition(.opacity)
+          .accessibilityLabel(L("รูปที่กำลังดู", "The picture it looks at"))
+      } else if !isGone { RoundedRectangle(cornerRadius: 12, style: .continuous).fill(T.ink(0.06)).frame(width: Self.high * 1.3, height: Self.high) }
+    }.frame(height: Self.high, alignment: .topLeading)
+      .task(id: step.state) {
+        guard picture == nil, let f = Boot.shared.store.pictures(of: step, in: chat).first else { return }
+        let url: URL? = if let l = f.local { l } else { await Boot.shared.store.shown(f) }
+        guard !Task.isCancelled else { return }
+        let p = if let url { await Pictures.prepare(url, max: 300, keeps: false) } else { PlatformImage?.none }
+        guard !Task.isCancelled else { return }
+        withAnimation(Motion.isLess ? nil : .easeOut(duration: 0.15)) { picture = p; isGone = p == nil }
+      }
+  }
+}
+
 /// The pictures of a step. They come only when one has opened it and they are on the screen, no larger than they stand there. On a phone's line and in Low Power Mode one press more
 /// brings them: nothing large comes by itself then
 private struct StepShots: View {

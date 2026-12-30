@@ -447,6 +447,11 @@ import SwiftUI
     guard let last = all.last, last.author == .oracle, let step = last.steps.last(where: { $0.kind == .tool }) else { return L("กำลังทำ", "At work") }
     return [Say.tool(step.tool).now, step.detail ?? ""].filter { !$0.isEmpty }.joined(separator: " ")
   }
+  /// the picture that it looks at at this moment: the last thing it began, and nothing else has begun since
+  static func looksAt(_ all: [Message]) -> Step? {
+    guard let last = all.last, last.author == .oracle, let step = last.steps.last(where: { $0.kind == .tool }), step.tool == "Read", step.state == .running || step.state == .ok else { return nil }
+    return step.pictures.isEmpty && !Transcript.mediaType(step.detail ?? "").hasPrefix("image/") ? nil : step
+  }
   /// all of it in a line or two: what it does, else what it said last, else what it was asked
   static func gist(_ all: [Message], _ s: Session) -> String {
     if Mood(s) == .works, let m = all.last, words(m).isEmpty, !m.steps.isEmpty { return Transcript.oneLine(doing(all), 150) }
@@ -981,7 +986,11 @@ private struct WatchTalk: View {
             Button(L("ดูหน้าจอของมัน", "See its screen")) { w.isScreen = true }.buttonStyle(Pill(height: 36))
           }
         }
-        else if mood == .works || w.isAtWork, w.isRead { wait((spots.first { $0.id == s.id }.map { "\($0.what) · \($0.at): " } ?? "") + Watch.doing(w.talk)) }
+        else if mood == .works || w.isAtWork, w.isRead {
+          let looks = Thrift.shared.saves ? nil : Watch.looksAt(w.talk)
+          wait((spots.first { $0.id == s.id }.map { "\($0.what) · \($0.at): " } ?? "") + Watch.doing(w.talk))
+          ZStack { if let looks { LiveShot(step: looks, chat: s.chat).id(looks.id).transition(.opacity) } }.frame(maxWidth: .infinity, alignment: .leading).moves(.easeOut(duration: 0.18), looks?.id)
+        }
       }.scrollTargetLayout().padding(.horizontal, 20).padding(.vertical, 14).frame(maxWidth: .infinity, alignment: .leading)
     }.id(w.isAll ? "all " + s.soul : s.id).frame(maxHeight: .infinity)
   }
