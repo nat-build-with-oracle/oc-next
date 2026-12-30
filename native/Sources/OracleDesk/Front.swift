@@ -10,7 +10,9 @@ struct PinBar: View {
     HStack(spacing: 10) {
       HomeButton(desk: desk, size: Hand.pin).padding(.trailing, 4)
       PinSwitch(desk: desk).padding(.horizontal, -12)
-      ScrollView(.horizontal) { HStack(spacing: 8) { ForEach(pins) { PinChip(desk: desk, p: $0) } }.thinScrollers() }.scrollIndicators(.hidden).scrollBounceBehavior(.basedOnSize, axes: .horizontal)
+      ScrollView(.horizontal) { HStack(spacing: 8) { ForEach(pins) { p in PinChip(desk: desk, p: p).onGeometryChange(for: CGRect.self) { $0.frame(in: .named(Desk.space)) } action: { desk.taking.frames[p.session.spot] = $0 } } }.thinScrollers() }.scrollIndicators(.hidden).scrollBounceBehavior(.basedOnSize, axes: .horizontal)
+        .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(Desk.space)) } action: { desk.taking.bar = $0 }.onDisappear { desk.taking.bar = nil }
+        .onChange(of: pins.map(\.session.spot), initial: true) { _, now in desk.taking.order = now }
     }.padding(.leading, narrow ? 24 : 40).padding(.trailing, narrow ? 12 : 24).padding(.bottom, 12).overlay(alignment: .bottom) { Rectangle().fill(T.line).frame(height: 1) }
   }
 }
