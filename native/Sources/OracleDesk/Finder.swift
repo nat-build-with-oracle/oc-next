@@ -8,7 +8,9 @@ import SwiftUI
 @MainActor @Observable final class Seek {
   var words: String { didSet { if words != oldValue { at = 0 } } }
   var at = 0
-  init(_ words: String = "") { self.words = words }
+  /// words that go along to whoever is chosen. They stand in the field there: nothing is sent before the person sends it
+  let carries: String?
+  init(_ words: String = "", carries: String? = nil) { (self.words, self.carries) = (words, carries) }
 }
 
 /// One line of what was found: an oracle with all its places, or a page or an app. hit: where in its name the typed letters stand
@@ -51,6 +53,11 @@ struct Letters {
 extension Desk {
   func seeks(_ words: String = "") { guard opener == nil else { return }; menu.close(); pad.hasIdea = false; seek = Seek(words) }
 
+  /// what was said here is to go to somebody else: to whom?
+  func passesOn(_ words: String) { guard opener == nil else { return }; menu.close(); pad.hasIdea = false; seek = Seek(carries: words) }
+  /// (words do not go to an app)
+  func found(_ s: Seek) -> [Found] { let all = found(s.words); return s.carries == nil ? all : all.filter { if case .app = $0.what { false } else { true } } }
+
   /// Everybody once: those at work as they stand in their line, then who said something within a day, the last first, then the others by name
   private func everybody() -> [(Busy, Int)] {
     let at = ordered, late = recent(besides: at), known = Set((at + late).map(\.id)), names = names
@@ -90,13 +97,20 @@ extension Desk {
   }
   /// the same as a click on the face: all its places at once. Whoever stands there already stays
   func take(_ f: Found, beside: Bool = Desk.isAside) {
+    let carries = seek?.carries
     seek = nil
+    defer { if let carries, let w = lands(f) { w.draft = w.draft.isEmpty ? carries : w.draft + "\n\n" + carries; w.isScreen = false; w.isCanvas = false; w.focus.take() } }
     switch f.what {
     case .asleep(let s): read(s, beside: beside)
     case .oracle(let b): if horn == nil, let w = looked(b) { w.focus.call() } else { readAll(b.first, beside: beside) }
     case .app(let p): if let page = p.page { show(page) } else { shelf.open(p.id, at: nil) }
     }
   }
+}
+
+extension Desk {
+  /// the card of the one that was chosen
+  func lands(_ f: Found) -> Watch? { switch f.what { case .oracle(let b): looked(b); case .asleep(let s): looked(s); case .app: nil } }
 }
 
 /// over the page, near its top: a field, and under it everybody who fits
@@ -108,7 +122,7 @@ struct Finder: View {
   @State private var at = PressedAt()
   var body: some View {
     GeometryReader { g in
-      let narrow = g.size.width < 600, all = desk.found(seek.words), top: CGFloat = narrow ? 10 : min(96, g.size.height * 0.11)
+      let narrow = g.size.width < 600, all = desk.found(seek), top: CGFloat = narrow ? 10 : min(96, g.size.height * 0.11)
       ZStack(alignment: .top) {
         Veil { desk.seek = nil }
         VStack(spacing: 0) {
@@ -124,14 +138,14 @@ struct Finder: View {
     // (also when the field has lost the keys)
     .background { Button("") { if !desk.menuKey(.escape) { desk.seek = nil } }.keyboardShortcut(.cancelAction).opacity(0).accessibilityHidden(true) }
     // (beside whoever is open)
-    .background { Button("") { let all = desk.found(seek.words); if all.indices.contains(seek.at) { desk.take(all[seek.at], beside: true) } }.keyboardShortcut(.return, modifiers: .command).opacity(0).accessibilityHidden(true) }
+    .background { Button("") { let all = desk.found(seek); if all.indices.contains(seek.at) { desk.take(all[seek.at], beside: true) } }.keyboardShortcut(.return, modifiers: .command).opacity(0).accessibilityHidden(true) }
     .task { on = true }
   }
   private static let high: CGFloat = 58, row: CGFloat = Hand.row + 14, title: CGFloat = 30
   private func field(_ all: [Found]) -> some View {
     HStack(spacing: 11) {
-      Image(systemName: "magnifyingglass").font(.system(size: 17, weight: .medium)).foregroundStyle(T.text2)
-      TextField(L("พิมพ์ชื่อ oracle", "Type the name of an oracle"), text: $seek.words, prompt: Text(L("พิมพ์ชื่อ oracle", "Type the name of an oracle")).foregroundStyle(T.text2)).textFieldStyle(.plain).font(.system(size: 19)).foregroundStyle(T.text).focused($on).autocorrectionDisabled().submitLabel(.go)
+      Image(systemName: seek.carries == nil ? "magnifyingglass" : "arrowshape.turn.up.right").font(.system(size: 17, weight: .medium)).foregroundStyle(T.text2)
+      TextField(L("พิมพ์ชื่อ oracle", "Type the name of an oracle"), text: $seek.words, prompt: Text(seek.carries == nil ? L("พิมพ์ชื่อ oracle", "Type the name of an oracle") : L("ส่งต่อให้ใคร", "Forward to whom?")).foregroundStyle(T.text2)).textFieldStyle(.plain).font(.system(size: 19)).foregroundStyle(T.text).focused($on).autocorrectionDisabled().submitLabel(.go)
         .onSubmit { if all.indices.contains(seek.at) { desk.take(all[seek.at]) } else { on = true } }
         .onKeyPress(keys: [.upArrow, .downArrow, .escape], phases: [.down, .repeat]) { k in
           if k.key == .escape { if !desk.menuKey(.escape) { desk.seek = nil } } else if !all.isEmpty { seek.at = min(all.count - 1, max(0, seek.at + (k.key == .downArrow ? 1 : -1))) }

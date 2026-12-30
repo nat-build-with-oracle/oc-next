@@ -37,6 +37,9 @@ extension Desk {
     case "settled": for _ in 0..<150 where reach.board.accounts.isEmpty || reach.board.accounts.contains(where: { $0.answer == .asking }) { try? await Task.sleep(for: .milliseconds(100)) }; try? await Task.sleep(for: .milliseconds(500))
     // the line of those at work, as it stands, and what each does; and the finder with these words in it (seek=), with the first eight it finds
     case "line": print("LINE " + line(still: false).map { "\(names[$0.first.id] ?? "?") \(Mood($0.first))" }.joined(separator: ", "))
+    case "both": both.draft = v; tellBoth()
+    case "pass": passesOn(v); print("PASS to " + found(seek!).prefix(8).map(\.name).joined(separator: ", "))
+    case "takes1": if let k = seek, let f = found(k).first { take(f); print("PASSED to \(f.name): \(lands(f)?.draft ?? "nobody")") }
     case "seek": seeks(v); print("FOUND " + found(v).prefix(8).map(\.name).joined(separator: ", ") + " | \(found(v).count)")
     case "rested": print("RESTED " + recent(besides: busy).map { names[$0.first.id] ?? "?" }.joined(separator: ", "))
     // a picture or a file into the field of whoever is looked at: bag=PATH
