@@ -1,0 +1,6 @@
+# npx wrangler deploy   (in this folder; it makes the DNS record and the certificate, too)
+name = "oracle-desk-site"
+main = "worker.js"
+compatibility_date = "2026-12-01"
+workers_dev = false
+routes = [{ pattern = "desk.buildwithoracle.com", custom_domain = true }]
