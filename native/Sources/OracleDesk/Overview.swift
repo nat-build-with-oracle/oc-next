@@ -22,7 +22,7 @@ struct Overview<Top: View>: View {
     let all = desk.rows(under: over), pins = desk.pinsAside ? [] : desk.pins, isList = desk.page.isList
     GeometryReader { g in
       // whoever is looked at stands beside the page, not on it
-      let ground = desk.ground(g.size.width), width = g.size.width - ground.taken, narrow = width < 600, slim = width < 480 || g.size.height < 420
+      let ground = desk.under(g.size.width), isGone = desk.ground(g.size.width).isFull, width = g.size.width - ground.taken, narrow = width < 600, slim = width < 480 || g.size.height < 420
       VStack(spacing: 0) {
         top()
         if !pins.isEmpty, !(slim && Hand.hasTouch && desk.list == .canvas) { PinBar(desk: desk, pins: pins) }
@@ -67,7 +67,7 @@ struct Overview<Top: View>: View {
           .onChange(of: desk.shelf.lit) { if desk.page == .apps, let id = desk.shelf.lit { Task { try? await Task.sleep(for: .milliseconds(80)); withAnimation(Motion.isLess ? nil : .easeOut(duration: 0.35)) { to.scrollTo("tile " + id, anchor: .center) } } } }
           .onChange(of: desk.fresh) { if let f = desk.fresh { withAnimation(Motion.isLess ? nil : .easeOut(duration: 0.3)) { to.scrollTo(f, anchor: .center) } } }
         }
-      }.overlay { if desk.list == .tasks, desk.pad.isOver { BoardOver(desk: desk) } }.padding(.leading, ground.left).padding(.trailing, ground.right).opacity(ground.isFull ? 0 : 1).allowsHitTesting(!ground.isFull).accessibilityHidden(ground.isFull).moves(.spring(duration: 0.34, bounce: 0.06), "\(ground)")
+      }.overlay { if desk.list == .tasks, desk.pad.isOver { BoardOver(desk: desk) } }.padding(.leading, ground.left).padding(.trailing, ground.right).opacity(isGone ? 0 : 1).allowsHitTesting(!isGone).accessibilityHidden(isGone).moves(.spring(duration: 0.34, bounce: 0.06), "\(ground) \(isGone)")
         .environment(\.isNarrow, narrow).environment(\.isSlim, slim).environment(\.isRoomy, width >= 900)
     }
   }

@@ -37,6 +37,9 @@ extension Desk {
     case "settled": for _ in 0..<150 where reach.board.accounts.isEmpty || reach.board.accounts.contains(where: { $0.answer == .asking }) { try? await Task.sleep(for: .milliseconds(100)) }; try? await Task.sleep(for: .milliseconds(500))
     // the line of those at work, as it stands, and what each does; and the finder with these words in it (seek=), with the first eight it finds
     case "line": print("LINE " + line(still: false).map { "\(names[$0.first.id] ?? "?") \(Mood($0.first))" }.joined(separator: ", "))
+    // tear=POINTS (so far apart are the hands now), snap=POINTS A SECOND (they let go)
+    case "tear": if let w = active, let was = tear?.p ?? tears(w) { tears(by: CGFloat(Double(v) ?? 0), since: tear?.from ?? was); print("TEAR \(String(format: "%.2f", tear?.p ?? -1)) of \(Int(tear?.base ?? 0))..\(Int(tear?.full ?? 0)) PAGE \(ground(width).isFull ? "none" : "there")") }
+    case "snap": letsGo(CGFloat(Double(v) ?? 0)); for _ in 0..<60 where tear != nil { try? await Task.sleep(for: .milliseconds(50)) }; print("SNAPPED \(filled == nil ? "back" : "open")\(tear == nil ? "" : ", still in the hands")")
     case "both": both.draft = v; tellBoth()
     case "pass": passesOn(v); print("PASS to " + found(seek!).prefix(8).map(\.name).joined(separator: ", "))
     case "takes1": if let k = seek, let f = found(k).first { take(f); print("PASSED to \(f.name): \(lands(f)?.draft ?? "nobody")") }

@@ -340,4 +340,4 @@ of them moves, the screen is put together anew in every frame, however still the
 
 **One field for both.** Two who stand side by side have a field under them that goes to each (`Both.swift`). The words say so, as ⌘J of herdr does; whoever waits for an answer is left out, and a command wants a second press. Their own fields stay.
 
-**A card is torn open.** Two fingers, or two hands, take a card and go apart: it fills the screen. Together again, and it is as it was (`Tear.swift`). With one card open one of the hands may stand on the page beside it. On a Mac the trackpad does it.
+**A card is torn open.** Two fingers, or two hands, take a card and go apart: its edge goes along with them, point by point, over the page, which steps back. Let go, and it snaps open to the whole screen, or back; a short quick pull is enough. Together again, and it is as it was (`Tear.swift`). With one card open one of the hands may stand on the page beside it. On a Mac the trackpad does it. So that it keeps up with the hands, only the shell grows with each frame: the words are set anew once, when it snaps.

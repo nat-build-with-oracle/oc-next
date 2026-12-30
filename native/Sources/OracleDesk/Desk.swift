@@ -465,6 +465,8 @@ enum Level: String, CaseIterable {
   }
   /// this card fills the window, and nothing else is seen until it is small again. Whoever is open beside it comes back then
   var filling: Watch?
+  /// the card that is in two hands at this moment (Tear.swift)
+  var tear: Tear?
   /// Two that are open stand side by side at this side, and the page has all the rest. nil: one at each side. It stays so for the next two, and after a new start
   var joined = UserDefaults.standard.string(forKey: "joined").flatMap(Watch.Side.init) { didSet { if joined != oldValue { UserDefaults.standard.set(joined?.rawValue, forKey: "joined") } } }
   func isPinned(_ s: Session) -> Bool { files.state.pinned.contains(s.spot) }

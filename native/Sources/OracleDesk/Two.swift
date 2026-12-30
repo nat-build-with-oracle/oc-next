@@ -17,8 +17,10 @@ struct Ground: Equatable {
   var isOver = false
   /// two of them, and no room for a page between them: nothing of it is seen until one of them goes
   var isFull = false
+  /// a card is in two hands (Tear.swift) and lies over what is left of the page
+  var isTorn = false
   /// the button for the thumb, + Idea and the camera have room
-  var hasFoot: Bool { !isOver && !isFull }
+  var hasFoot: Bool { !isOver && !isFull && !isTorn }
   var taken: CGFloat { left + right }
 }
 
@@ -32,7 +34,7 @@ extension Desk {
   /// those that are open, the last one last
   var opened: [Watch] { [other, corner].compactMap { $0 }.filter(\.isBeside) }
   /// those that are seen: the megaphone stands in the place of the last one
-  var cards: [Watch] { horn == nil ? filled.map { [$0] } ?? opened : [other].compactMap { $0 }.filter(\.isBeside) }
+  var cards: [Watch] { horn == nil ? laidFull.map { [$0] } ?? opened : [other].compactMap { $0 }.filter(\.isBeside) }
   /// (closed or made small it fills nothing any more)
   var filled: Watch? { horn == nil ? opened.first { $0 === filling } : nil }
   /// (on glass the keys would come up and take half of what was just won: only who writes already keeps them)
@@ -49,10 +51,17 @@ extension Desk {
   /// how far this one stands from its side of the window: of two that stand together the inner one has the other between
   func inner(_ edge: Watch.Side, _ ground: Ground) -> Watch.Side? { areTwo && !ground.isFull && joined == edge.across ? joined : nil }
   func ground(_ width: CGFloat) -> Ground {
-    let bar = Hand.bar + Hand.inset
-    if filled != nil { return Ground(isFull: true) }
-    if areTwo { return !hasPage(width) ? Ground(isFull: true) : joined == .left ? Ground(left: 2 * bar) : joined == .right ? Ground(right: 2 * bar) : Ground(left: bar, right: bar) }
-    guard let edge = horn != nil ? hornEdge : cards.first?.edge else { return Ground() }
+    if laidFull != nil { return Ground(isFull: true) }
+    var g = laid(width)
+    g.isTorn = tear != nil
+    return g
+  }
+  /// As it is when nothing fills the screen. The page keeps this place under a card that does: nobody sees it, and it is there at once when that card is torn away
+  func under(_ width: CGFloat) -> Ground { laidFull == nil ? ground(width) : laid(width) }
+  private func laid(_ width: CGFloat) -> Ground {
+    let bar = Hand.bar + Hand.inset, open = horn == nil ? opened : [other].compactMap { $0 }.filter(\.isBeside)
+    if open.count + (horn == nil ? 0 : 1) == 2 { return !hasPage(width) ? Ground(isFull: true) : joined == .left ? Ground(left: 2 * bar) : joined == .right ? Ground(right: 2 * bar) : Ground(left: bar, right: bar) }
+    guard let edge = horn != nil ? hornEdge : open.first?.edge else { return Ground() }
     return width < Watch.roomy ? Ground(isOver: true) : edge == .left ? Ground(left: bar) : Ground(right: bar)
   }
 
