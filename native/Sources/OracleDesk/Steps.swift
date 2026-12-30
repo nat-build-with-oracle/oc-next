@@ -54,7 +54,6 @@ extension Desk {
       let who = p.first ?? "", all = machines.flatMap(\.sessions).first(where: { names[$0.id]?.lowercased() == who.lowercased() }).map { s in ((p.count > 1 ? Int(p[1]) : nil).flatMap { n in let all = spots(of: s); return all.indices.contains(n - 1) ? all[n - 1].session : nil }) ?? s }
       if let s = all { openMenu(s, from: p.last == "card" ? .card : .row, box: CGRect(x: 280, y: 370, width: 200, height: 52), at: CGPoint(x: 380, y: 396), isFinger: p.last == "finger"); if p.last != "finger" { _ = menu.lift() }; try? await Task.sleep(for: .milliseconds(200)) } else { print("STAGE nobody called \(who)") }
     // what stands in it (lines), a line under the pointer (over=ID), and that one pressed (take, or take=ID)
-    case "ring": if let s = machines.flatMap(\.sessions).first(where: { names[$0.id]?.lowercased() == v.lowercased() }) { hold(s, at: CGPoint(x: 380, y: 400)); lift() } else { print("STAGE nobody called \(v)") }
     case "lines": print("MENU " + (menu.open.map { o in "\(names[o.session.id] ?? "?")@\(at(o.session)) | " + (o.spots.count > 1 ? placeIDs(o).count.description + " places | " : "") + (o.rows + menuApps(o)).map { r in r.name + (r.value.map { " (\($0))" } ?? "") }.joined(separator: ", ") + (menu.over.map { " OVER \($0)" } ?? "") + (menu.app.map { " APP \($0)" } ?? "") } ?? "closed"))
     case "over": menu.hover(v)
     case "take": if let id = v.isEmpty ? menu.over : v { chooses(id) }

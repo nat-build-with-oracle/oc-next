@@ -98,7 +98,10 @@ import SwiftUI
   }
   /// held with the left button, taken along while it is down, and let go there: x1,y1,x2,y2
   private static func carry(_ w: NSWindow, _ p: [Double], holds: Bool = true, stays: Bool = false) async {
-    post(w, .leftMouseDown, p[0], p[1]); try? await Task.sleep(for: .seconds(holds ? 0.7 : 0.05))
+    post(w, .leftMouseDown, p[0], p[1])
+    // (A hand is never quite still, and a trackpad goes on telling how hard it is pressed: so it is here. The tap of a button gives up after three quarters of a second only, and until then
+    // whatever else listens on it waits: a hold on a Mac takes that long, and one of a face at a side a third of a second more)
+    if holds { for _ in 1...13 { try? await Task.sleep(for: .milliseconds(100)); post(w, .leftMouseDragged, p[0], p[1]) } } else { try? await Task.sleep(for: .seconds(0.05)) }
     for i in 1...15 { let k = Double(i) / 15; post(w, .leftMouseDragged, p[0] + (p[2] - p[0]) * k, p[1] + (p[3] - p[1]) * k); try? await Task.sleep(for: .milliseconds(16)) }
     try? await Task.sleep(for: .seconds(0.5)); if stays { return }; post(w, .leftMouseUp, p[2], p[3]); try? await Task.sleep(for: .seconds(0.12))
   }

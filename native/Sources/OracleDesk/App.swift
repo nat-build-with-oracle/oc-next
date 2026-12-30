@@ -69,14 +69,13 @@ struct Root: View {
       SlateOver(desk: desk)
       if let s = desk.seek { Finder(desk: desk, seek: s).transition(.opacity) }
       if let m = desk.many { ManySheet(desk: desk, m: m).transition(.opacity) }
-      if let h = desk.held { Moons(desk: desk, held: h).transition(.opacity) }
       MenuLayer(desk: desk)
       Zones(desk: desk)
       // (Oracle One shows its card over this window)
       if desk.shelf.card != nil { Veil() }
       ToldBar(desk: desk)
     }
-    .coordinateSpace(.named(Desk.space)).moves(.easeOut(duration: 0.14), desk.held == nil).moves(.easeOut(duration: 0.12), desk.seek == nil).moves(.easeOut(duration: 0.12), desk.many == nil).moves(.easeOut(duration: 0.24), desk.shelf.card == nil)
+    .coordinateSpace(.named(Desk.space)).moves(.easeOut(duration: 0.12), desk.seek == nil).moves(.easeOut(duration: 0.12), desk.many == nil).moves(.easeOut(duration: 0.24), desk.shelf.card == nil)
     .moves(.easeOut(duration: 0.16), desk.opener == nil)
     .background(T.page).background { Seen { reach.every = $0 ? 4 : 60; desk.isSeen = $0 } }
     .ignoresSafeArea()

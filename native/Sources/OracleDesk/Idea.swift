@@ -81,7 +81,7 @@ struct Turner: View {
   @State private var spots = ThumbSpots()
   var body: some View {
     GeometryReader { g in
-      let ground = desk.ground(g.size.width), room = g.size.width - ground.taken, isHere = desk.opener == nil && desk.held == nil && !desk.isCarrying && !desk.pad.hasIdea && desk.slate.near == nil && !(desk.list == .tasks && desk.pad.isOver) && ground.hasFoot, side: CGFloat = g.size.width < 600 ? 12 : 20
+      let ground = desk.ground(g.size.width), room = g.size.width - ground.taken, isHere = desk.opener == nil && !desk.isCarrying && !desk.pad.hasIdea && desk.slate.near == nil && !(desk.list == .tasks && desk.pad.isOver) && ground.hasFoot, side: CGFloat = g.size.width < 600 ? 12 : 20
       // (over a face that stands at that corner)
       let lift = desk.thumbLift
       ZStack(alignment: .bottomLeading) {

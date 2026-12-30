@@ -25,22 +25,24 @@ private struct Holds: ViewModifier {
   @State private var size = CGSize.zero
   /// here: on it, there: in the window. So its box is known without asking for it at every turn of the wheel
   private func begins(_ here: CGPoint, _ there: CGPoint) { desk.openMenu(s, from: from, box: CGRect(origin: CGPoint(x: there.x - here.x, y: there.y - here.y), size: size), at: there) }
+  /// A face at a side is carried by the mouse that is down on it, and that one does its hold, too (Sides.swift). Two that listen for a press on one face wait for each other, and neither begins
+  private var listens: Bool {
+    #if os(macOS)
+    !atSide
+    #else
+    true
+    #endif
+  }
   func body(content: Content) -> some View {
     content.onGeometryChange(for: CGSize.self) { $0.size } action: { size = $0 }
-      .gesture(Press { state, here, there in
-        #if os(macOS)
-        // (there the mouse that carries it does this, too: Sides.swift)
-        if atSide { return }
-        #endif
-        // (in several places: they come out round the face, each with the state it is in. The menu is one of them)
+      .gesture(Press(isOn: listens) { state, here, there in
+        // (always its menu, at how many places it may be: they stand in it, each with the state it is in)
         switch state {
-        // (the head of a card goes to a side by itself, drawn or by its menu. Taken to the edge, the ring is gone, and the face goes along)
-        case .began:
-          if from != .card { desk.holds(s, alone: alone, at: there) }
-          if from != .card, !alone, desk.spots(of: s).count > 1 { desk.hold(s, at: CGPoint(x: there.x - here.x + size.width / 2, y: there.y - here.y + size.height / 2)) } else { begins(here, there) }
-        case .changed: if desk.takes(there) { desk.letGo() } else if desk.held != nil { desk.drag(there) } else { desk.menu.drag(there) }
-        case .ended: if desk.letsGo() { desk.letGo() } else if desk.held != nil { desk.lift() } else if let id = desk.menu.lift() { desk.chooses(id) }
-        default: desk.taking.ends(); desk.letGo(); desk.menu.close()
+        // (the head of a card goes to a side by itself, drawn or by its menu)
+        case .began: if from != .card { desk.holds(s, alone: alone, at: there) }; begins(here, there)
+        case .changed: if !desk.takes(there) { desk.menu.drag(there) }
+        case .ended: if !desk.letsGo(), let id = desk.menu.lift() { desk.chooses(id) }
+        default: desk.taking.ends(); desk.menu.close()
         }
       })
       #if os(macOS)
@@ -88,8 +90,9 @@ private struct Calls: ViewModifier {
 #if os(iOS)
 /// a long press that goes on as a drag. UIKit's own: a list that scrolls keeps its finger, and gives it up once the press has begun
 struct Press: UIGestureRecognizerRepresentable {
+  var isOn = true
   let then: (UIGestureRecognizer.State, _ here: CGPoint, _ there: CGPoint) -> Void
-  func makeUIGestureRecognizer(context: Context) -> UILongPressGestureRecognizer { let r = UILongPressGestureRecognizer(); r.minimumPressDuration = 0.32; r.allowableMovement = 12; return r }
+  func makeUIGestureRecognizer(context: Context) -> UILongPressGestureRecognizer { let r = UILongPressGestureRecognizer(); r.minimumPressDuration = 0.32; r.allowableMovement = 12; r.isEnabled = isOn; return r }
   func handleUIGestureRecognizerAction(_ r: UILongPressGestureRecognizer, context: Context) { then(r.state, context.converter.localLocation, context.converter.location(in: .named(Desk.space))) }
 }
 /// the keys of a keyboard on the desk, while the menu is up
@@ -123,8 +126,9 @@ struct MenuKeys: UIViewRepresentable {
 #else
 /// the same with the left button of a mouse
 struct Press: NSGestureRecognizerRepresentable {
+  var isOn = true
   let then: (NSGestureRecognizer.State, _ here: CGPoint, _ there: CGPoint) -> Void
-  func makeNSGestureRecognizer(context: Context) -> NSPressGestureRecognizer { let r = NSPressGestureRecognizer(); r.minimumPressDuration = 0.32; r.allowableMovement = 8; return r }
+  func makeNSGestureRecognizer(context: Context) -> NSPressGestureRecognizer { let r = NSPressGestureRecognizer(); r.minimumPressDuration = 0.32; r.allowableMovement = 8; r.isEnabled = isOn; return r }
   func handleNSGestureRecognizerAction(_ r: NSPressGestureRecognizer, context: Context) { then(r.state, context.converter.localLocation, context.converter.location(in: .named(Desk.space))) }
 }
 /// pressed with the left button and drawn, without a wait. A press that stays where it is goes through to what lies below
