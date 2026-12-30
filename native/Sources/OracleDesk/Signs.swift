@@ -1,13 +1,13 @@
 import OracleKit
 import SwiftUI
 
-/// The icons one can choose from, all of one mark (scripts/icon.swift, scripts/icons.sh signs). On an iPhone and an iPad the system keeps the choice and shows the icon
+/// The icons one can choose from: the kitten who calls (icons/art), and the older mark in six colours (scripts/icon.swift, scripts/icons.sh signs). On an iPhone and an iPad the system keeps the choice and shows the icon
 /// everywhere, darker or tinted as the home screen is. On a Mac the app puts it into the Dock itself, and only while it runs: its own file stays as it was signed
 enum Sign: String, CaseIterable, Identifiable {
-  case gold, night, teal, violet, paper, grey
+  case kitten, gold, night, teal, violet, paper, grey
   var id: Self { self }
   @MainActor var words: String {
-    switch self { case .gold: L("ทอง", "Gold"); case .night: L("กลางคืน", "Night"); case .teal: L("เขียวน้ำ", "Teal"); case .violet: L("ม่วง", "Violet"); case .paper: L("กระดาษ", "Paper"); case .grey: L("เทา", "Grey") }
+    switch self { case .kitten: L("แมว", "Kitten"); case .gold: L("ทอง", "Gold"); case .night: L("กลางคืน", "Night"); case .teal: L("เขียวน้ำ", "Teal"); case .violet: L("ม่วง", "Violet"); case .paper: L("กระดาษ", "Paper"); case .grey: L("เทา", "Grey") }
   }
 }
 
@@ -20,11 +20,11 @@ enum Sign: String, CaseIterable, Identifiable {
   private(set) var trouble: String?
 
   #if os(iOS)
-  /// what the icon is called in the app (ios/Icons); gold and night are the own ones of Oracle Desk and of the Lab
-  private static func name(_ s: Sign) -> String { switch s { case .gold: "AppIcon"; case .night: "AppIconLab"; default: "AppIcon" + s.rawValue.capitalized } }
+  /// what the icon is called in the app (ios/Icons); kitten and night are the own ones of Oracle Desk and of the Lab
+  private static func name(_ s: Sign) -> String { switch s { case .kitten: "AppIcon"; case .night: "AppIconLab"; default: "AppIcon" + s.rawValue.capitalized } }
   private init() {
     let icons = Bundle.main.infoDictionary?["CFBundleIcons"] as? [String: Any], first = (icons?["CFBundlePrimaryIcon"] as? [String: Any])?["CFBundleIconName"] as? String
-    let own = Sign.allCases.first { Self.name($0) == first } ?? .gold
+    let own = Sign.allCases.first { Self.name($0) == first } ?? .kitten
     self.own = own
     now = UIApplication.shared.alternateIconName.flatMap { n in Sign.allCases.first { Self.name($0) == n } } ?? own
   }
@@ -39,7 +39,7 @@ enum Sign: String, CaseIterable, Identifiable {
   }
   #else
   private init() {
-    own = Lab.isOn ? .night : .gold
+    own = .kitten
     now = UserDefaults.standard.string(forKey: "sign").flatMap(Sign.init) ?? own
   }
   private static func file(_ s: Sign) -> NSImage? { Bundle.main.url(forResource: s.rawValue, withExtension: "png", subdirectory: "signs").flatMap { NSImage(contentsOf: $0) } }
@@ -57,7 +57,7 @@ enum Sign: String, CaseIterable, Identifiable {
   #endif
 }
 
-/// six small icons in a row, as they stand on the home screen or in the Dock
+/// seven small icons in a row, as they stand on the home screen or in the Dock
 struct SignPicker: View {
   private let signs = Signs.shared
   #if os(iOS)

@@ -17,16 +17,16 @@ PY
 signs() {
   local cat=ios/Icons/DeskSigns.xcassets s from
   mkdir -p "$cat" icons/signs; echo '{"info":{"author":"xcode","version":1}}' > "$cat/Contents.json"
-  for s in gold night teal violet paper grey; do
-    case $s in gold) from=desk ;; night) from=desk-lab ;; *) from=desk-$s ;; esac
+  for s in kitten gold night teal violet paper grey; do
+    case $s in kitten) from=desk ;; night) from=desk-lab ;; *) from=desk-$s ;; esac
     swift scripts/icon.swift "$from" "$work/$s.png"; swift scripts/icon.swift "$from" "$work/$s-phone.png" phone
     sips -s format jpeg -s formatOptions 100 "$work/$s-phone.png" --out "$work/$s.jpg" > /dev/null
     # for the Dock, and for the row in the settings: small ones
     sips -z 256 256 "$work/$s.png" --out "icons/signs/$s.png" > /dev/null
     mkdir -p "$cat/sign-$s.imageset"; sips -s format png -z 192 192 "$work/$s.jpg" --out "$cat/sign-$s.imageset/sign.png" > /dev/null
     echo '{"images":[{"filename":"sign.png","idiom":"universal"}],"info":{"author":"xcode","version":1}}' > "$cat/sign-$s.imageset/Contents.json"
-    # (gold and night are the icons of Oracle Desk and of the Lab, which are there already)
-    case $s in gold | night) continue ;; esac
+    # (kitten and night are the icons of Oracle Desk and of the Lab, which are there already)
+    case $s in kitten | night) continue ;; esac
     local to="$cat/AppIcon$(tr '[:lower:]' '[:upper:]' <<< "${s:0:1}")${s:1}.appiconset"; mkdir -p "$to"
     sips -s format png "$work/$s.jpg" --out "$to/icon.png" > /dev/null
     for kind in dark tinted; do swift scripts/icon.swift "$from" "$to/$kind.png" "$kind"; done
@@ -36,7 +36,9 @@ signs() {
 }
 for app in "$@"; do
   [ "$app" != signs ] || { signs; continue; }
-  swift scripts/icon.swift "$app" "$work/$app.png"
+  # (on a Mac the Lab is the only one of the two, and wears the same picture; on a device they lie side by side)
+  from="$app"; [ "$app" != desk-lab ] || from=desk
+  swift scripts/icon.swift "$from" "$work/$app.png"
   set="$work/$app.iconset"; mkdir -p "$set"
   for s in 16 32 128 256 512; do
     sips -z "$s" "$s" "$work/$app.png" --out "$set/icon_${s}x${s}.png" > /dev/null

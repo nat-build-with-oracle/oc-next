@@ -1087,7 +1087,7 @@
 		514212A1DC2520F703129AF6 /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
-				ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES = "AppIcon AppIconTeal AppIconViolet AppIconPaper AppIconGrey";
+				ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES = "AppIcon AppIconGold AppIconTeal AppIconViolet AppIconPaper AppIconGrey";
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIconLab;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
 				GENERATE_INFOPLIST_FILE = YES;
@@ -1250,7 +1250,7 @@
 		BB5E9A57B1095049B8CE33D7 /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
-				ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES = "AppIcon AppIconTeal AppIconViolet AppIconPaper AppIconGrey";
+				ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES = "AppIcon AppIconGold AppIconTeal AppIconViolet AppIconPaper AppIconGrey";
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIconLab;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
 				GENERATE_INFOPLIST_FILE = YES;
@@ -1312,7 +1312,7 @@
 		F33C819FFF59A67E12E15C45 /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
-				ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES = "AppIconLab AppIconTeal AppIconViolet AppIconPaper AppIconGrey";
+				ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES = "AppIconLab AppIconGold AppIconTeal AppIconViolet AppIconPaper AppIconGrey";
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
 				GENERATE_INFOPLIST_FILE = YES;
@@ -1334,7 +1334,7 @@
 		FA4362D6E0A071DE9BCAF9DF /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
-				ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES = "AppIconLab AppIconTeal AppIconViolet AppIconPaper AppIconGrey";
+				ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES = "AppIconLab AppIconGold AppIconTeal AppIconViolet AppIconPaper AppIconGrey";
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
 				GENERATE_INFOPLIST_FILE = YES;
