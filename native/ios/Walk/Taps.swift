@@ -100,7 +100,8 @@ final class Taps: XCTestCase {
         say("swipe \(v)")
       case "drag":
         let q = v.split(separator: ",").compactMap { Double($0) }
-        if q.count == 4 { at(q[0], q[1]).press(forDuration: 0.05, thenDragTo: at(q[2], q[3]), withVelocity: .slow, thenHoldForDuration: 0.1); say("drag \(v)") }
+        // (a fifth number: so long the finger lies still first)
+        if q.count > 3 { at(q[0], q[1]).press(forDuration: q.count > 4 ? q[4] : 0.05, thenDragTo: at(q[2], q[3]), withVelocity: .slow, thenHoldForDuration: 0.1); say("drag \(v)") }
       case "pinch":
         let q = v.split(separator: ",", maxSplits: 1).map(String.init)
         guard q.count == 2, let k = Double(q[0]), let e = find(q[1]) else { say("NOT FOUND \(v)"); continue }

@@ -6,6 +6,21 @@ import SwiftUI
 // The empty field is held, and what one wants most often there comes up over it, round, as the satellites of a face do: the last picture of the screen, a new state of the mission, a picture on
 // the canvas; and Paste, when there is something to paste. The finger goes on to one and lets go, or lets go at once and taps. (Somebody who has begun to write keeps what iPadOS does with a hold.)
 
+extension Watch {
+  /// the last picture of the screen goes into the message that is being written, and the cursor waits behind it. Nothing is sent
+  func takesLastShot(_ reach: any Reaching) {
+    let of = session?.id
+    Task {
+      guard await LastShot.allow() else { tells(L("แอปยังไม่ได้รับอนุญาตให้ดูรูป เปิดได้ที่ Settings > Apps > Oracle Desk > Photos", "This app may not see your photos yet. Settings > Apps > Oracle Desk > Photos")); return }
+      guard let f = await LastShot.file() else { tells(L("ไม่พบภาพแคปหน้าจอ", "There is no picture of the screen")); return }
+      // (somebody else is open by now: it is not for them)
+      guard session?.id == of else { return }
+      attach(f.lastPathComponent, f, reach) { f }
+      focus.take()
+    }
+  }
+}
+
 struct FieldMoons: ViewModifier {
   let desk: Desk, w: Watch, s: Session
   private enum Kind: String, CaseIterable { case shot, mission, canvas, paste }
@@ -70,12 +85,7 @@ struct FieldMoons: ViewModifier {
     close()
     switch k {
     case .shot:
-      Task {
-        guard await LastShot.allow() else { w.tells(L("แอปยังไม่ได้รับอนุญาตให้ดูรูป เปิดได้ที่ Settings > Apps > Oracle Desk > Photos", "This app may not see your photos yet. Settings > Apps > Oracle Desk > Photos")); return }
-        guard let f = await LastShot.file() else { w.tells(L("ไม่พบภาพแคปหน้าจอ", "There is no picture of the screen")); return }
-        w.attach(f.lastPathComponent, f, desk.reach) { f }
-        w.focus.take()
-      }
+      w.takesLastShot(desk.reach)
     case .mission: if !s.isAsleep { desk.asksForMission(s, w, isNew: desk.mission(of: s) == nil) }
     case .canvas: if !s.isAsleep { w.toChat(); w.says(L("ช่วยอัปเดตภาพบนกระดานของคุณ (desk canvas) ให้ตรงกับงานตอนนี้ วาดใหม่หนึ่งภาพที่ดูแล้วเข้าใจว่าทำถึงไหน", "Please bring your canvas (desk canvas) up to date: one new picture that shows at a glance where your work stands."), desk.reach) }
     case .paste: w.focus.pastes()

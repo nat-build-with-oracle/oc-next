@@ -444,8 +444,10 @@ enum Level: String, CaseIterable {
   @ObservationIgnored var waiting: [Kept]
   /// a finger takes one of them somewhere else
   var isCarrying = false
-  /// a card is on its way down to the bin, by its head: is it over it?
-  var falling: Bool?
+  /// a card is drawn down by its head, far enough to become a face there: whose, and where the finger is
+  var falling: (s: Session, at: CGPoint)?
+  /// the row of the list that is drawn aside (RowSwipe.swift)
+  var swiped: String?
   /// the card that became a face last, until somebody is opened
   weak var lastAway: Watch?
   /// how wide the button for the left thumb is: something may stand beside it (Idea.swift)

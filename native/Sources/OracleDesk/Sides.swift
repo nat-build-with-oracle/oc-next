@@ -46,6 +46,17 @@ extension Desk {
     lastAway = w
   }
   static let middle: CGFloat = 0.5
+  /// A finger drew the card down by its head: it is a face there, at the edge that is nearer
+  func circles(_ w: Watch, at p: CGPoint) {
+    (w.side, w.high) = (p.x < width / 2 ? .left : .right, Sides.high(p.y, taking.room.height))
+    goes(w) { w.stand = .away }
+    lastAway = w
+  }
+  /// so much the page steps aside for whole faces at its edges, where it is as wide as the window: its last buttons would lie under them
+  func gutters(_ room: CGFloat) -> (left: CGFloat, right: CGFloat) {
+    func one(_ side: Watch.Side) -> CGFloat { faces.contains { $0.stand == .away && $0.side == side } ? max(0, Sides.seat - 26 - max(0, (room - 1100) / 2)) : 0 }
+    return room < 480 ? (0, 0) : (one(.left), one(.right))
+  }
   /// The card is closed. Somebody who is pinned and stands at the sides goes back there
   func shut(_ w: Watch) {
     guard !w.isPin, let s = w.session else { goes(w) { if w.isPin { w.stand = w.rest } else { leave(w) } }; if w.isPin { lastAway = w }; return }
@@ -144,10 +155,15 @@ struct Sides: View {
   private struct Carried: Equatable { let id: UUID; var at: CGPoint, over = false }
   static let space = "sides"
   private static let full = Hand.bubble + 20
+  /// put away it is smaller, and all of it is in sight: half a face is hard to tell
+  static let tucked: CGFloat = 0.72
+  /// how far one that is put away reaches into the page
+  static let seat = full * tucked + 5
+  static func high(_ y: CGFloat, _ height: CGFloat) -> CGFloat { let s = span(CGRect(x: 0, y: 0, width: 100, height: height)); return min(1, max(0, (y - s.lowerBound) / max(1, s.upperBound - s.lowerBound))) }
   /// where the middle of a face may stand, from the top of the page to its foot
   private static func span(_ room: CGRect) -> ClosedRange<CGFloat> { let top = room.minY + 58 + full / 2; return top...max(top, room.maxY - Hand.corner - full / 2) }
   private static func rest(_ side: Watch.Side, _ away: Bool, _ room: CGRect) -> CGFloat {
-    let edge = side == .left ? room.minX : room.maxX, inset: CGFloat = away ? 0 : (room.width < 600 ? 10 : Hand.corner) + full / 2
+    let edge = side == .left ? room.minX : room.maxX, inset: CGFloat = away ? full * tucked / 2 + 5 : (room.width < 600 ? 10 : Hand.corner) + full / 2
     return side == .left ? edge + inset : edge - inset
   }
   /// Each where one left it. Two that would lie over each other make room: the upper one goes up, and where all of a side is full they close up
@@ -282,12 +298,12 @@ private struct SideFace: View {
         .background { Circle().fill(T.float).shadow(color: .black.opacity(isHeld ? 0.45 : 0.28), radius: isHeld ? 28 : 14, y: isHeld ? 14 : 5) }
         .overlay { if mood == .works { Comet(T.works, width: 3.5).padding(2) } else { Circle().strokeBorder(mood == .free ? T.ink(0.18) : mood.ink, lineWidth: mood == .needs ? 3.5 : 2.5).padding(2) } }.contentShape(Circle())
     // (an ordinary button keeps the mouse from the moment it is pressed, and nobody could be carried)
-    }.holdable().hand().holds(desk, s, from: .face, atSide: true).scaleEffect(isHeld ? 1.12 : 1)
+    }.holdable().hand().holds(desk, s, from: .face, atSide: true).scaleEffect(isHeld ? 1.12 : away ? Sides.tucked : 1)
       .overlay(alignment: left ? .topTrailing : .topLeading) {
         if w.news > 0 { Text("\(w.news)").font(.system(size: 14, weight: .bold)).foregroundStyle(.white).padding(.horizontal, 7).frame(minWidth: 26, minHeight: 26).background(T.accent, in: .capsule).overlay(Capsule().strokeBorder(T.page, lineWidth: 2.5)).allowsHitTesting(false) }
       }
       // (whoever was put away last has a bright ring, so that one finds it again without reading: the hand that sent it there by mistake goes right back)
-      .overlay { if desk.lastAway === w { Circle().strokeBorder(T.text, lineWidth: 3).padding(-3).allowsHitTesting(false).transition(.opacity) } }
+      .overlay { if desk.lastAway === w { Circle().strokeBorder(T.text, lineWidth: 3).padding(away ? (size + 20) * (1 - Sides.tucked) / 2 - 3 : -3).allowsHitTesting(false).transition(.opacity) } }
       // (the same number as over the page, on the side of the face that is in sight also when it is put away. Above it stands how much is new)
       .overlay(alignment: left ? .bottomTrailing : .bottomLeading) { if let heat = desk.heat(s) { HeatBadge(heat: heat, ground: T.page).offset(x: left ? 4 : -4, y: -6).allowsHitTesting(false) } }
       .overlay(alignment: left ? .trailing : .leading) { if !isHeld { said(name, left) } }

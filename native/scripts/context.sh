@@ -22,7 +22,7 @@ to built build "$apps/told"; check "the app of this check builds" built '"ok":tr
 if part menu; then
   # where everybody stands
   size=1100x1020 go places "unfold=attic/library;wait=.5;tree=$out/p.tree;watch=Petkeeper;stand=small;wait=.6;watch=Homekeeper;wait=1;tree=$out/p2.tree;seek=river;wait=.5;tree=$out/p3.tree"
-  face="$(mid p.tree 'Solis, attic, working')"; tile="$(mid p.tree 'Kettle, ')"; pet="$(mid p.tree 'Petkeeper, studio, working')"
+  face="$(mid p.tree 'Solis, attic, working')"; tile="$(sed -nE 's/^Button "Kettle, .* at (-?[0-9]+),(-?[0-9]+) size ([0-9]+)x([0-9]+)$/\1 \2 \3 \4/p' "$out/p.tree" | awk '$4 < 100 { print int($1 + $3 / 2) "," int($2 + $4 / 2); exit }')"; pet="$(mid p.tree 'Petkeeper, studio, working')"
   lib="$(mid p.tree 'library , ')"; named="$(mid p.tree 'attic . Translating')"; side="$(mid p2.tree 'Petkeeper, made small')"; head="$(mid p2.tree 'Make it small')"; found="$(mid p3.tree 'River, Water')"
   size=1100x1020 go everywhere "unfold=attic/library;wait=.5;rclick=$face;wait=.4;note=face;lines;tree=$out/m.face.tree;key=esc;wait=.2;rclick=$tile;wait=.4;note=tile;lines;tree=$out/m.tile.tree;key=esc;wait=.2;rclick=$named;wait=.4;note=named;lines;key=esc;wait=.2;watch=Petkeeper;stand=small;wait=.6;watch=Homekeeper;wait=1;rclick=$side;wait=.4;note=side;lines;key=esc;wait=.2;rclick=$(awk -F, '{ print $1 - 120 "," $2 + 60 }' <<< "$head");wait=.4;note=head;lines;tree=$out/m.head.tree;key=esc;wait=.3;talk;seek=river;wait=.5;rclick=$found;wait=.4;note=found;lines;key=esc;wait=.2;lines"
   all() { awk -v a="NOTE $1" '$0 == a {on=1; next} /^NOTE/ {on=0} on' "$out/everywhere" > "$out/e.$1"; }; for x in face tile named side head found; do all $x; done

@@ -544,13 +544,13 @@ extension View {
   /// comes back. Drawn the other way it goes across the window: past the middle, or with a push, it stands at the other side from then on
   /// wide: how wide it is. nil: there is no other side for it
   /// now: at which side it stands at this moment
-  func drawnAway(_ side: Watch.Side, now: @escaping () -> Watch.Side, _ desk: Desk, turns: Turns? = nil, wide: CGFloat? = nil, crosses: @escaping () -> Void = {}, close: @escaping () -> Void = {}, _ gone: @escaping () -> Void) -> some View { modifier(DrawnAway(side: side, now: now, desk: desk, turns: turns, wide: wide, crosses: crosses, gone: gone, close: close)) }
+  func drawnAway(_ side: Watch.Side, now: @escaping () -> Watch.Side, _ desk: Desk, turns: Turns? = nil, wide: CGFloat? = nil, crosses: @escaping () -> Void = {}, card: Session? = nil, close: @escaping (CGPoint) -> Void = { _ in }, _ gone: @escaping () -> Void) -> some View { modifier(DrawnAway(side: side, now: now, desk: desk, turns: turns, wide: wide, crosses: crosses, gone: gone, card: card, close: close)) }
 }
 /// a card on its way to the other side, and whether it would stay there if it were let go now
 struct Crossing: Equatable { let to: Watch.Side, isOver: Bool }
 
 private struct DrawnAway: ViewModifier {
-  let side: Watch.Side, now: () -> Watch.Side, desk: Desk, turns: Turns?, wide: CGFloat?, crosses: () -> Void, gone: () -> Void, close: () -> Void
+  let side: Watch.Side, now: () -> Watch.Side, desk: Desk, turns: Turns?, wide: CGFloat?, crosses: () -> Void, gone: () -> Void, card: Session?, close: (CGPoint) -> Void
   @State private var drawn: CGFloat = 0
   /// (a gesture may still hold this view as it was before the card changed sides, and what goes across would be taken for out: so it never uses `side`)
   private func out(_ d: CGSize) -> CGFloat { now() == .left ? -d.width : d.width }
@@ -572,12 +572,12 @@ private struct DrawnAway: ViewModifier {
   }
   #if os(iOS)
   @State private var fallen = CGPoint.zero
-  /// By its head it comes along downwards, and gets smaller on its way. Let go over the bin it is closed; anywhere else it is back where it was
+  /// By its head it comes along downwards. A little further, and it is a face under the finger, which stays at the nearer edge when it is let go. (Closed it is from there, over the cross)
   private func falls(_ state: UIGestureRecognizer.State, _ far: CGPoint, _ at: CGPoint, _ push: CGFloat) {
-    let bin = desk.taking.bin, over = hypot(at.x - bin.x, at.y - bin.y) < 110 || far.y > desk.taking.room.height * 0.55
+    let isFace = far.y > 110
     switch state {
-    case .began, .changed: fallen = CGPoint(x: far.x, y: max(0, far.y)); if desk.falling != over { desk.falling = over }
-    case .ended where over: desk.falling = nil; close(); fallen = .zero
+    case .began, .changed: fallen = CGPoint(x: far.x, y: max(0, far.y)); desk.falling = isFace ? card.map { ($0, at) } : nil
+    case .ended where isFace || far.y > 40 && push > 700: desk.falling = nil; close(at); fallen = .zero
     default: desk.falling = nil; withAnimation(Motion.isLess ? nil : .spring(duration: 0.32, bounce: 0.14)) { fallen = .zero }
     }
   }
@@ -585,7 +585,7 @@ private struct DrawnAway: ViewModifier {
   func body(content: Content) -> some View {
     #if os(iOS)
     content.background { Finger(now: now, turns: turns, crosses: across != nil, moves: moves, ends: ends, falls: falls) }.offset(x: side == .left ? -drawn : drawn)
-      .scaleEffect(1 - min(0.55, fallen.y / 1300), anchor: .top).offset(x: fallen.x, y: fallen.y).opacity(desk.falling == true ? 0.6 : 1)
+      .scaleEffect(1 - min(0.55, fallen.y / 1300), anchor: .top).offset(x: fallen.x, y: fallen.y).opacity(fallen.y > 110 ? 0 : 1)
     #else
     let draws = Draws(moves: { if drawn != 0 || abs($0.width) > max(12, abs($0.height) * 1.4) { moves(out($0)) } }, ends: { ends(drawn != 0 ? out($0) : 0, out($1)) })
     content.environment(\.draws, draws).offset(x: side == .left ? -drawn : drawn)
@@ -796,7 +796,7 @@ private struct WatchCard: View {
     .overlay { if dropping { RoundedRectangle(cornerRadius: 34, style: .continuous).fill(T.float.opacity(0.92)).overlay { VStack(spacing: 8) { Image(systemName: "photo.badge.plus").font(.system(size: 28, weight: .medium)); Txt(L("วางเพื่อส่งให้ \(name)", "Drop to send to \(name)"), .row, T.text) }.foregroundStyle(T.text) }.allowsHitTesting(false) } }
     .background(T.float).clipShape(.rect(cornerRadius: 34, style: .continuous)).overlay { let has = two && w.focus.hasCursor; RoundedRectangle(cornerRadius: 34, style: .continuous).strokeBorder(T.ink(has ? 0.55 : 0.16), lineWidth: has ? 1.5 : 1).allowsHitTesting(false) }
     .background { RoundedRectangle(cornerRadius: 34, style: .continuous).fill(T.float).shadow(color: .black.opacity(isBar ? 0.18 : 0.45), radius: isBar ? 14 : 36, y: isBar ? 4 : 16) }
-    .drawnAway(w.edge, now: { w.edge }, desk, turns: turns(all.count > 1), wide: isFilled ? nil : wide, crosses: { desk.joined = nil; desk.shift(w) }, close: { desk.shut(w) }) { if isFilled { desk.fills(w) } else if desk.inner(w.edge, desk.ground(desk.width)) != nil { desk.joined = nil } else { desk.tuck(w) } }
+    .drawnAway(w.edge, now: { w.edge }, desk, turns: turns(all.count > 1), wide: isFilled ? nil : wide, crosses: { desk.joined = nil; desk.shift(w) }, card: s, close: { desk.circles(w, at: $0) }) { if isFilled { desk.fills(w) } else if desk.inner(w.edge, desk.ground(desk.width)) != nil { desk.joined = nil } else { desk.tuck(w) } }
     .tornOpen(desk, w, isAlone: !two || isFilled, head: w.isCanvas && !w.isScreen && !w.isMission ? art + (all.count > 1 ? 68 : 0) : nil, isOff: desk.menu.open != nil || desk.slate.near != nil || desk.seek != nil)
     .background { if desk.slate.near == nil, desk.seek == nil, desk.active === w { Button("") { if !desk.menuKey(.escape) { if isFilled { desk.fills(w) } else { desk.fold(w) } } }.keyboardShortcut(.cancelAction).opacity(0).accessibilityHidden(true); Button("") { w.isScreen.toggle() }.keyboardShortcut("i", modifiers: [.command, .shift]).opacity(0).accessibilityHidden(true) } }
     .accessibilityElement(children: .contain).accessibilityLabel(L("กำลังดู \(name)", "Looking at \(name)"))

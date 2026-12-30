@@ -18,11 +18,12 @@ struct Overview<Top: View>: View {
   let desk: Desk
   @ViewBuilder let top: () -> Top
   @State private var over = false
+  @State private var heal: CGFloat = 0
   var body: some View {
     let all = desk.rows(under: over), pins = desk.pinsAside ? [] : desk.pins, isList = desk.page.isList
     GeometryReader { g in
       // whoever is looked at stands beside the page, not on it
-      let ground = desk.under(g.size.width), isGone = desk.ground(g.size.width).isFull, width = g.size.width - ground.taken, narrow = width < 600, slim = width < 480 || g.size.height < 420
+      let ground = desk.under(g.size.width), isGone = desk.ground(g.size.width).isFull, room = g.size.width - ground.taken, gut = desk.gutters(room), width = room - gut.left - gut.right, narrow = room < 600, slim = width < 480 || g.size.height < 420
       VStack(spacing: 0) {
         top()
         if !pins.isEmpty, !(slim && Hand.hasTouch && desk.list == .canvas) { PinBar(desk: desk, pins: pins) }
@@ -68,7 +69,10 @@ struct Overview<Top: View>: View {
           .onChange(of: desk.shelf.lit) { if desk.page == .apps, let id = desk.shelf.lit { Task { try? await Task.sleep(for: .milliseconds(80)); withAnimation(Motion.isLess ? nil : .easeOut(duration: 0.35)) { to.scrollTo("tile " + id, anchor: .center) } } } }
           .onChange(of: desk.fresh) { if let f = desk.fresh { withAnimation(Motion.isLess ? nil : .easeOut(duration: 0.3)) { to.scrollTo(f, anchor: .center) } } }
         }
-      }.overlay { if desk.list == .tasks, desk.pad.isOver { BoardOver(desk: desk) } }.padding(.leading, ground.left).padding(.trailing, ground.right).opacity(isGone ? 0 : 1).allowsHitTesting(!isGone).accessibilityHidden(isGone).moves(.spring(duration: 0.34, bounce: 0.06), "\(ground) \(isGone)")
+      }.overlay { if desk.list == .tasks, desk.pad.isOver { BoardOver(desk: desk) } }.padding(.leading, ground.left + gut.left + heal).padding(.trailing, ground.right + gut.right).opacity(isGone ? 0 : 1).allowsHitTesting(!isGone).accessibilityHidden(isGone).moves(.spring(duration: 0.34, bounce: 0.06), "\(ground) \(isGone) \(gut)")
+        // (Seen on 31 Dec 2026: a card was drawn from the left to the right, and the page stood where it had been, half under it. An animation that was broken off leaves its last picture. So a
+        // moment after every such way the page is laid once more, without one)
+        .task(id: "\(ground) \(gut)") { try? await Task.sleep(for: .seconds(0.6)); guard !Task.isCancelled else { return }; var t = Transaction(); t.disablesAnimations = true; withTransaction(t) { heal = heal == 0 ? 0.02 : 0 } }
         .environment(\.isNarrow, narrow).environment(\.isSlim, slim).environment(\.isRoomy, width >= 900)
     }
   }
@@ -145,7 +149,12 @@ struct Ticks: View {
       // ten points for each, and closer together when there are more than fit
       let pitch = min(10, z.width / CGFloat(max(1, moods.count))), w = max(1.5, pitch * 0.7)
       for (i, m) in moods.enumerated() { c.fill(Path(roundedRect: CGRect(x: CGFloat(i) * pitch, y: 0, width: w, height: z.height), cornerRadius: min(2, w / 2)), with: .color(m.ink)) }
-    }.frame(height: height).accessibilityElement().accessibilityLabel(Mood.allCases.filter { m in moods.contains(m) }.map { m in "\(moods.count { $0 == m }) \(m.words)" }.joined(separator: ", "))
+    }.frame(height: height)
+    // (those at work stand together: one light behind them all)
+    .background(alignment: .leading) {
+      let n = moods.count { $0 == .works }, before = moods.count { $0 == .needs }
+      if n > 0 { GeometryReader { g in let pitch = min(10, g.size.width / CGFloat(max(1, moods.count))); Glow(T.works).frame(width: max(2, CGFloat(n) * pitch - pitch * 0.3), height: height).offset(x: CGFloat(before) * pitch) }.allowsHitTesting(false) }
+    }.accessibilityElement().accessibilityLabel(Mood.allCases.filter { m in moods.contains(m) }.map { m in "\(moods.count { $0 == m }) \(m.words)" }.joined(separator: ", "))
   }
 }
 
@@ -178,6 +187,7 @@ private struct MachineRow: View {
           FreeMoon(desk: desk, all: m.sessions, title: m.id)
           Plus(words: L("เปิด session บน \(m.id)", "New session on \(m.id)"), quiet: false) { desk.start(m, m.only) }.disabled(m.isLost || m.crews.isEmpty).padding(.leading, narrow ? 2 : 6).padding(.trailing, Lane.side)
         }.frame(height: narrow ? Hand.machine + 8 : Hand.machine).background(RoundedRectangle(cornerRadius: 14).fill(T.ink(over && !open ? 0.03 : 0)).padding(.vertical, 6))
+          .swiped(desk, "machine:" + m.id, desk.deeds(m.sessions, m.id, call: { desk.call(m) }, start: m.isLost || m.crews.isEmpty ? nil : { desk.start(m, m.only) }))
       }
       if open {
         VStack(spacing: 0) { if let c = m.only { People(desk: desk, c: c).padding(.top, 4) } else { ForEach(m.busy) { CrewRow(desk: desk, m: m, c: $0) } }; AsleepLine(desk: desk, key: m.id, all: asleep).padding(.horizontal, narrow ? 10 : Lane.side).padding(.vertical, 4) }.padding(.vertical, 6).background(T.well, in: .rect(cornerRadius: 16, style: .continuous)).padding(.bottom, 14)
@@ -245,6 +255,7 @@ private struct CrewRow: View {
           FreeMoon(desk: desk, all: c.sessions, title: L("\(c.session) บน \(m.id)", "\(c.session) on \(m.id)"))
           Plus(words: L("เปิด session ใน \(called.name) บน \(m.id)", "New session in \(called.name) on \(m.id)"), quiet: true) { desk.start(m, c) }.padding(.leading, narrow ? 2 : 6).padding(.trailing, Lane.side)
         }.frame(height: Hand.crew).background(T.ink(over ? 0.03 : 0))
+          .swiped(desk, "crew:" + c.id, desk.deeds(c.sessions, L("\(c.session) บน \(m.id)", "\(c.session) on \(m.id)"), call: { desk.call(m, c) }, start: { desk.start(m, c) }))
       }
       if open { People(desk: desk, c: c) }
     }
@@ -277,6 +288,7 @@ private struct WorkRow: View {
         }.holdable().hand().calls(desk, w).accessibilityLabel("\(w.name), \(about), \(w.all.count) session").accessibilityValue(open ? L("กางอยู่", "unfolded") : "")
           more.padding(.leading, narrow ? 6 : 16).padding(.trailing, narrow ? 4 : Lane.side)
         }.frame(height: Hand.machine).background(RoundedRectangle(cornerRadius: 14).fill(T.ink(over && !open ? 0.03 : 0)).padding(.vertical, 6))
+          .swiped(desk, "work:" + w.id, desk.deeds(w.sessions, w.name, call: { desk.call(w) }, start: nil))
       }
       .alert(L("ตั้งชื่องาน", "Name this work"), isPresented: $asks) {
         TextField(w.name, text: $typed); Button(L("ตกลง", "OK")) { desk.name(w, typed) }; Button(L("ยกเลิก", "Cancel"), role: .cancel) {}

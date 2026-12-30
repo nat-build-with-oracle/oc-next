@@ -30,6 +30,7 @@ struct BoardPage: View {
       if !b.owners.isEmpty {
         let most = b.owners.map { $0.counts.values.reduce(0, +) }.max() ?? 1
         ScrollView(.horizontal) { HStack(spacing: 6) { ForEach(b.owners) { OwnerChip(desk: desk, o: $0, most: most, on: whose?.id == $0.id) } }.padding(.horizontal, side - 8).padding(.vertical, 2).thinScrollers() }.scrollIndicators(.hidden)
+        if let whose { CallOwner(desk: desk, id: whose.id, name: whose.name, about: nil).padding(.horizontal, side) }
       }
       ScrollView(.horizontal) {
         HStack(alignment: .top, spacing: 14) {
@@ -70,6 +71,19 @@ private struct OwnerChip: View {
     }.frame(width: wide, alignment: .leading)
   }
   private func long(_ n: Int) -> CGFloat { max(3, wide * CGFloat(n) / CGFloat(most) - 1.5) }
+}
+/// The oracle whose cards these are comes up in its own chat: to ask it something, before one gives it anything. about: words of the card, put into the field and not sent
+private struct CallOwner: View {
+  let desk: Desk, id: String, name: String, about: String?
+  var body: some View {
+    let all = desk.machines.flatMap { $0.sessions + $0.asleep }.filter { desk.soul($0).lowercased() == id }
+    if let s = all.first(where: { !$0.isAsleep && $0.worktree == nil }) ?? all.first(where: { !$0.isAsleep }) ?? all.first {
+      Button {
+        desk.pad.look(nil); desk.read(s)
+        if let about, let w = desk.looked(s), w.draft.isEmpty { w.draft = about + "\n"; w.focus.take() }
+      } label: { HStack(spacing: 7) { Image(systemName: s.isAsleep ? Resting.moon : "bubble.left.fill").font(.system(size: 12, weight: .semibold)); Text(about == nil ? L("เปิดแชท \(name) · \(desk.at(s))", "Open \(name)'s chat · \(desk.at(s))") : L("ถาม \(name)", "Ask \(name)")) } }.buttonStyle(Pill(height: Hand.press))
+    } else if about == nil { Txt(L("\(name) ไม่ได้เปิดอยู่ที่ไหน", "\(name) is not open anywhere"), .small, T.text2) }
+  }
 }
 private struct OwnerFace: View {
   let o: BoardOwner?, size: CGFloat
@@ -206,6 +220,7 @@ private struct CardPage: View {
         FlowRow(spacing: 8) {
           if let holder { Button(L("ดูแชทของ \(desk.names[holder.id] ?? holder.soul)", "Look at \(desk.names[holder.id] ?? holder.soul)'s chat")) { desk.pad.look(nil); desk.look(holder) }.buttonStyle(Pill(height: Hand.press)) }
           else if c.isFree, desk.pad.givings[c.id] == nil { GiveMenu(desk: desk, j: j, short: false) }
+          if holder == nil, c.column != .done, let o, !o.id.isEmpty { CallOwner(desk: desk, id: o.id, name: o.name, about: [j.name, j.title].compactMap { $0 }.joined(separator: " ")) }
           if j.isIssue { Button(L("เปิดใน GitHub", "Open on GitHub")) { desk.visit(j) }.buttonStyle(Pill(height: Hand.press)) }
           else if let n = j.note { if c.column == .done { Button(L("เอากลับ", "Put back")) { desk.putBack(n) }.buttonStyle(Pill(height: Hand.press)) } else { Button(L("เสร็จแล้ว", "Done")) { desk.leave(n, as: .done) }.buttonStyle(Pill(height: Hand.press)) } }
         }

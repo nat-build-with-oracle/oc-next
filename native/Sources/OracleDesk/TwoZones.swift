@@ -133,11 +133,11 @@ struct Zones: View {
       // (one that would lie over the face that is held, or its name, waits until that is on its way)
       if t.goes, let h = t.held { field(isIn: desk.isPinned(h.session)) }
       if let h = t.held, desk.fitsTwo, t.slot == nil, !t.isOut { ForEach([Watch.Side.left, .right], id: \.self) { if t.goes || (Self.zone(h.from, desk.width) != $0 && isFree($0)) { zone($0, t.over == $0 && !t.joins) } }; if let b = desk.besides, !b.at.contains(h.from.x) || t.goes { zone(b.side, t.joins, beside: true) } }
-      if t.hasBin { bin(t.isOut) } else if let on = desk.falling { bin(on, closes: true) }
+      if t.hasBin { bin(t.isOut) } else if let f = desk.falling { Falling(face: desk.face(f.s), mood: Mood(f.s), at: f.at) }
       if t.goes, let s = t.held?.session { Moving(face: desk.face(s), mood: Mood(s), taking: t).transition(.scale(scale: 0.6).combined(with: .opacity)) }
     }.frame(maxWidth: .infinity, maxHeight: .infinity).onGeometryChange(for: CGSize.self) { $0.size } action: { t.room = $0 }.allowsHitTesting(false).accessibilityHidden(true)
-      .moves(.easeOut(duration: 0.14), t.isOut).moves(.easeOut(duration: 0.16), desk.falling).moves(.easeOut(duration: 0.18), "\(t.held == nil) \(t.goes)").moves(.easeOut(duration: 0.14), t.over).moves(.easeOut(duration: 0.14), t.joins).moves(.easeOut(duration: 0.12), t.slot)
-      .sensoryFeedback(.selection, trigger: t.over) { _, new in new != nil }.sensoryFeedback(.impact(weight: .medium), trigger: t.isOut || desk.falling == true) { _, new in new }.sensoryFeedback(.selection, trigger: t.slot) { _, new in new != nil }
+      .moves(.easeOut(duration: 0.14), t.isOut).moves(.easeOut(duration: 0.16), desk.falling == nil).moves(.easeOut(duration: 0.18), "\(t.held == nil) \(t.goes)").moves(.easeOut(duration: 0.14), t.over).moves(.easeOut(duration: 0.14), t.joins).moves(.easeOut(duration: 0.12), t.slot)
+      .sensoryFeedback(.selection, trigger: t.over) { _, new in new != nil }.sensoryFeedback(.impact(weight: .medium), trigger: t.isOut || desk.falling != nil) { _, new in new }.sensoryFeedback(.selection, trigger: t.slot) { _, new in new != nil }
   }
   /// The line of the pins, as long as a face is on its way: dashed, and with somebody over it full, with a mark where they would come to stand
   @ViewBuilder private func field(isIn: Bool) -> some View {
@@ -152,10 +152,10 @@ struct Zones: View {
         .offset(x: t.at.x > f.midX ? f.minX + 6 : max(f.minX + 6, f.maxX - 210), y: f.maxY + 8) }
     }.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading).transition(.opacity)
   }
-  private func bin(_ on: Bool, closes: Bool = false) -> some View {
+  private func bin(_ on: Bool) -> some View {
     VStack(spacing: 7) {
       Image(systemName: on ? "trash.fill" : "trash").font(.system(size: 24, weight: .medium)).foregroundStyle(on ? .white : T.text).frame(width: 66, height: 66).background(on ? T.danger : T.bar, in: .circle).overlay(Circle().strokeBorder(on ? T.danger : T.ink(0.3), lineWidth: 1)).scaleEffect(on ? 1.18 : 1).shadow(color: .black.opacity(0.3), radius: 14, y: 5)
-      Text(closes ? on ? L("ปล่อยเพื่อปิด", "Let go to close") : L("ปิดการ์ด", "Close it") : on ? L("ปล่อยเพื่อเอาออก", "Let go to unpin") : L("เอาออกจากหมุด", "Unpin")).font(.system(size: 13, weight: .semibold)).foregroundStyle(T.text).padding(.horizontal, 10).frame(height: 25).background(T.bar, in: .capsule)
+      Text(on ? L("ปล่อยเพื่อเอาออก", "Let go to unpin") : L("เอาออกจากหมุด", "Unpin")).font(.system(size: 13, weight: .semibold)).foregroundStyle(T.text).padding(.horizontal, 10).frame(height: 25).background(T.bar, in: .capsule)
     }.position(x: desk.taking.bin.x, y: desk.taking.bin.y + 16).transition(.scale(scale: 0.6).combined(with: .opacity))
   }
   private func sign(_ words: String, _ on: Bool) -> some View { HStack(spacing: 7) { Image(systemName: "pin.fill").font(.system(size: 12, weight: .semibold)); Text(words).font(.system(size: 14, weight: .semibold)).lineLimit(1) }.foregroundStyle(on ? T.accentText : T.text) }
@@ -182,6 +182,16 @@ struct Zones: View {
     #else
     10
     #endif
+  }
+  /// what the card is when it is let go now
+  private struct Falling: View {
+    let face: Face, mood: Mood, at: CGPoint
+    var body: some View {
+      VStack(spacing: 8) {
+        MenuFace(face: face, mood: mood, size: Hand.bubble).padding(5).background { Circle().fill(T.float).shadow(color: .black.opacity(0.4), radius: 24, y: 12) }
+        Text(L("ปล่อยเพื่อย่อเป็นวงกลม", "Let go: a circle")).font(.system(size: 13, weight: .semibold)).foregroundStyle(T.text).padding(.horizontal, 10).frame(height: 26).background(T.bar, in: .capsule).fixedSize()
+      }.position(at).transition(.scale(scale: 1.8).combined(with: .opacity))
+    }
   }
   /// (a view of its own: of all there is only this one follows the finger)
   private struct Moving: View {

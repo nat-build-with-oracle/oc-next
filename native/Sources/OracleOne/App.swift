@@ -4,7 +4,7 @@ import OracleRun
 import SwiftUI
 
 /// (with `plugin-runner` it is the process in which a plugin calculates, before anything else of it begins; with `plugin-home` it only says where its plugins would live)
-@main enum Start { @MainActor static func main() { PluginRunner.takeOver(); PluginHome.takeOver(); OracleOneApp.main() } }
+@main enum Start { @MainActor static func main() { PluginRunner.takeOver(); PluginHome.takeOver(); Keeper.takeOver(); OracleOneApp.main() } }
 
 struct OracleOneApp: App {
   @NSApplicationDelegateAdaptor(KitDelegate.self) private var delegate
@@ -13,6 +13,7 @@ struct OracleOneApp: App {
     Boot.begin("one", places: true)
     Notifier.shared.place = { Here.spot($0) }
     Plugins.begin()
+    if !Boot.shared.isStage { Keeper.watchesOver() }
     // https before it may be gone since the last time (another account in Tailscale)
     if !Boot.shared.isStage, let d = Boot.shared.door, d.isOn { Task { try? await Tailnet.serve(d.outside, to: d.port) } }
     // up to 26.12.27-alpha.2030 it lay in the app's settings

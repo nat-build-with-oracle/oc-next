@@ -70,7 +70,7 @@ extension Desk {
     if let m = many { Task { await m.look(reach) } }
   }
   func go(_ m: Many) {
-    let who = m.all.filter { m.picked.contains($0.id) }, names = Dictionary(who.map { ($0.id, called($0)) }) { a, _ in a }
+    let who = m.goers, names = Dictionary(who.map { ($0.id, called($0)) }) { a, _ in a }
     many = nil
     Task {
       var done: [Session] = [], bar: UUID?, back = false
@@ -100,6 +100,16 @@ extension Desk {
   var picked: Set<String>
   private(set) var stirs: [String: [Stir]] = [:]
   private(set) var isRead = false
+  /// Only those on these computers, and in these herdr sessions ("m5 laris-co"); none chosen: all of them. Whoever is not shown does not sleep either, ticked or not
+  private(set) var hosts: Set<String> = []
+  private(set) var crews: Set<String> = []
+  static func crew(_ s: Session) -> String { s.host + " " + s.hsession }
+  func turns(host h: String) { hosts.formSymmetricDifference([h]); if !hosts.isEmpty { crews = crews.filter { c in all.contains { Self.crew($0) == c && hosts.contains($0.host) } } } }
+  func turns(crew c: String) { crews.formSymmetricDifference([c]) }
+  func showsAll() { (hosts, crews) = ([], []) }
+  var shown: [Session] { all.filter { (hosts.isEmpty || hosts.contains($0.host)) && (crews.isEmpty || crews.contains(Self.crew($0))) } }
+  /// who sleeps when one presses the button
+  var goers: [Session] { shown.filter { picked.contains($0.id) } }
   init(_ title: String, _ all: [Session], free: Set<String>) { (self.title, picked, self.all) = (title, free, all) }
   func look(_ reach: any Reaching) async {
     let r = (try? await reach.stirs(all.filter { $0.agent == "claude" }.map(\.id))) ?? [:]
@@ -287,11 +297,32 @@ struct RestMenu: View {
 }
 
 /// who of a computer or a team shall sleep: everybody by name, the free ones with a tick. One press, and no second question
+/// Which computers, and under them which herdr sessions there. A press shows these alone, a second one lets them go again
+private struct ManyChips: View {
+  let m: Many
+  var body: some View {
+    let hosts = Dictionary(grouping: m.all, by: \.host).mapValues(\.count).sorted { ($1.value, $0.key) < ($0.value, $1.key) }
+    let crews = Dictionary(grouping: m.all.filter { m.hosts.isEmpty || m.hosts.contains($0.host) }, by: Many.crew).sorted { ($1.value.count, $0.key) < ($0.value.count, $1.key) }, many = Set(crews.map { $0.value[0].host }).count > 1
+    VStack(alignment: .leading, spacing: 8) {
+      if hosts.count > 1 {
+        row { chip(L("ทุกเครื่อง", "All"), m.all.count, m.hosts.isEmpty && m.crews.isEmpty) { m.showsAll() }; ForEach(hosts, id: \.key) { h in chip(h.key, h.value, m.hosts.contains(h.key), "desktopcomputer") { m.turns(host: h.key) } } }
+      }
+      if crews.count > 1 { row { ForEach(crews, id: \.key) { c in let s = c.value[0]; chip(many ? "\(s.hsession) · \(s.host)" : s.hsession, c.value.count, m.crews.contains(c.key), "person.2") { m.turns(crew: c.key) } } } }
+    }
+  }
+  private func row(@ViewBuilder _ all: () -> some View) -> some View { ScrollView(.horizontal) { HStack(spacing: 7) { all() }.padding(.horizontal, 18).thinScrollers() }.scrollIndicators(.hidden) }
+  private func chip(_ words: String, _ n: Int, _ on: Bool, _ symbol: String? = nil, _ then: @escaping () -> Void) -> some View {
+    Button(action: then) {
+      HStack(spacing: 6) { if let symbol { Image(systemName: symbol).font(.system(size: 11, weight: .semibold)) }; Text(words).font(.system(size: 14, weight: .semibold)).lineLimit(1); Text("\(n)").font(.system(size: 13)).monospacedDigit().opacity(0.65) }
+        .foregroundStyle(on ? T.onText : T.text).padding(.horizontal, 12).frame(height: Hand.hasTouch ? 38 : 30).background(on ? T.text : T.ink(0.08), in: .capsule).contentShape(Capsule())
+    }.buttonStyle(.plain).hand().accessibilityLabel("\(words), \(n)").accessibilityAddTraits(on ? .isSelected : [])
+  }
+}
 struct ManySheet: View {
   let desk: Desk, m: Many
   var body: some View {
     GeometryReader { g in
-      let narrow = g.size.width < 600, n = m.picked.count, row = Hand.tile - 2, most = g.size.height - (narrow ? 230 : 290), advisor = Advisor(desk), parts = Dictionary(grouping: m.all) { advisor.advice($0, m.stirs[$0.id] ?? []) }, title: CGFloat = 46
+      let narrow = g.size.width < 600, n = m.goers.count, row = Hand.tile - 2, shown = m.shown, hasChips = Set(m.all.map(Many.crew)).count > 1, most = g.size.height - (narrow ? 230 : 290) - (hasChips ? 104 : 0), advisor = Advisor(desk), parts = Dictionary(grouping: shown) { advisor.advice($0, m.stirs[$0.id] ?? []) }, title: CGFloat = 46
       ZStack(alignment: .top) {
         Veil { desk.many = nil }
         VStack(spacing: 0) {
@@ -301,6 +332,7 @@ struct ManySheet: View {
             Spacer(minLength: 0)
             Button { desk.many = nil } label: { Image(systemName: "xmark").font(.system(size: 13, weight: .bold)).foregroundStyle(T.text).frame(width: Hand.level + 8, height: Hand.level + 8).background(T.ink(0.09), in: .circle).contentShape(Circle()) }.buttonStyle(.plain).hand().accessibilityLabel(L("ปิด", "Close"))
           }.padding(.horizontal, 18).padding(.vertical, 14)
+          if hasChips { ManyChips(m: m).padding(.bottom, 12) }
           Rectangle().fill(T.line).frame(height: 1)
           ScrollView {
             LazyVStack(spacing: 0) {
@@ -311,7 +343,7 @@ struct ManySheet: View {
                 }
               }
             }.padding(.bottom, 8).thinScrollers()
-          }.frame(height: min(max(row * 2, most), CGFloat(m.all.count) * row + CGFloat(parts.count) * title + 8))
+          }.frame(height: min(max(row * 2, most), CGFloat(shown.count) * row + CGFloat(parts.count) * title + 8))
           Rectangle().fill(T.line).frame(height: 1)
           HStack(spacing: 12) {
             Txt(L("บทสนทนาอยู่ครบ", "Every conversation stays") + (n == 0 ? "" : L(" คืนหน่วยความจำ\(Resting.room(n))", ". Frees \(Resting.room(n))")), .small, T.text2).lineLimit(2).fixedSize(horizontal: false, vertical: true)

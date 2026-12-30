@@ -5,7 +5,8 @@ import SwiftUI
 // A card is torn open: two fingers, or two hands, take it and go apart. Its edge goes along with them, point by point, over the page. Let go, and it snaps: open to the whole
 // screen, or back. The same the other way round for one that fills the screen. A quick pull is enough, however short. The button in its head does it without hands.
 //
-// So that it keeps up with the hands, only the shell of the card grows with each frame: the words of the chat keep the width they had (`talk`), and are set anew once, when it snaps.
+// So that it keeps up with the hands, only the shell of the card grows with each frame: the words of the chat keep the width they had (`talk`), and are set anew once: when it snaps open, or as soon as it gets
+// smaller than they are.
 
 /// a card in two hands. p: 0 where it stands beside the page, 1 the whole screen
 @MainActor @Observable final class Tear {
@@ -45,6 +46,14 @@ extension Desk {
     guard let t = tear else { return }
     let p = was + far / t.span
     t.p = p > 1 ? 1 + min(0.012, (p - 1) * 0.05) : p < 0 ? max(-0.05, p * 0.15) : p
+    // (as wide as the screen they would run out over the edges of a card that gets smaller)
+    if t.base + t.p * t.span < t.talk - 24 { narrows(t) }
+  }
+  /// on the way to a small card its words are set for that width at once, and not when it has come to rest
+  private func narrows(_ t: Tear) {
+    guard t.talk != t.base else { return }
+    still { t.hides = true; t.talk = t.base }
+    withAnimation(Motion.isLess ? nil : .easeOut(duration: 0.16)) { t.hides = false }
   }
   /// They let go. push: how fast they went apart, points a second. grew: how many times as far apart as at the beginning. (Two fingers that came down close together go no long way)
   func letsGo(_ push: CGFloat, grew: CGFloat = 1) {
@@ -54,6 +63,7 @@ extension Desk {
     let speed = abs(rest) < 0.02 ? 0 : max(-4, min(18, push / t.span / rest))
     // It snaps first, and nothing else is done meanwhile. At rest its words get their new width, once, and then the page may go
     let ours = { [weak self] in self?.tear === t && t.turn == turn }
+    if to == 0 { narrows(t) }
     let rests = { [weak self] in
       guard let self, ours() else { return }
       let moved = t.talk != t.column(to)
@@ -66,9 +76,9 @@ extension Desk {
     }
     // (The end of an animation is not always told: another card may have come into its place, or the app was away. It must not stay in between, with words as wide as the screen in a small card)
     Task { @MainActor [weak self] in
-      try? await Task.sleep(for: .seconds(1.2))
+      try? await Task.sleep(for: .seconds(0.7))
       guard let self, ours() else { return }
-      still { t.p = to; t.hides = false; self.filling = to == 1 ? t.w : nil; self.tear = nil }
+      still { t.p = to; t.talk = t.column(to); t.hides = false; self.filling = to == 1 ? t.w : nil; self.tear = nil }
     }
     if Motion.isLess { t.p = to; rests() } else { withAnimation(.interpolatingSpring(duration: 0.24, bounce: 0.14, initialVelocity: speed), completionCriteria: .logicallyComplete) { t.p = to } completion: { rests() } }
   }

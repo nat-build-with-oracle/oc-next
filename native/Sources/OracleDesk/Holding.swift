@@ -157,7 +157,9 @@ struct Pull: UIGestureRecognizerRepresentable {
     func gestureRecognizerShouldBegin(_ g: UIGestureRecognizer) -> Bool {
       guard let p = g as? UIPanGestureRecognizer else { return true }
       let v = p.velocity(in: p.view)
-      return CACurrentMediaTime() - down > 0.13 && abs(v.x) > abs(v.y) * 1.2
+      // (how long it lay still: the time since it came down, less what it took for the way at the speed it has now. A slow swipe has been on its way all the time, and moves the row)
+      let far = p.translation(in: p.view), still = CACurrentMediaTime() - down - hypot(far.x, far.y) / max(1, hypot(v.x, v.y))
+      return still > 0.14 && abs(v.x) > abs(v.y) * 1.2
     }
     func gestureRecognizer(_ g: UIGestureRecognizer, shouldBeRequiredToFailBy other: UIGestureRecognizer) -> Bool { other is UIPanGestureRecognizer && other.view is UIScrollView }
   }
