@@ -2,8 +2,17 @@ import OracleCore
 import OracleKit
 import SwiftUI
 
-// Those who sleep, and how they get there: one press lets one sleep, one press or a word wakes it (Resting in the kit, Sleeping.swift in the core). They stand quietly at the
-// end of the lists, and nowhere among those at work.
+// Those who sleep, and how they get there: a press, and a yes to one question, because a finger slips; one press or a word wakes it (Resting in the kit, Sleeping.swift in the core). They
+// stand quietly at the end of the lists, and nowhere among those at work.
+
+/// The question before one sleeps, in the middle of the window, wherever it was said. It knows at once what one sees from here, and a moment later what runs there in the background
+@MainActor @Observable final class SleepAsk: Identifiable {
+  let s: Session, who: String, since = Date.now
+  var why: [Stir]
+  init(_ s: Session, _ who: String, _ why: [Stir]) { (self.s, self.who, self.why) = (s, who, why) }
+  /// (it came up under a finger that may still be on its way: the first moment takes no yes)
+  var isReady: Bool { -since.timeIntervalSinceNow > 0.3 }
+}
 
 extension Desk {
   private var resting: Resting { .shared }
@@ -12,15 +21,31 @@ extension Desk {
   private func called(_ s: Session) -> String { let name = names[s.id] ?? s.soul; return place(of: s).map { L("\(name) ที่ \($0)", "\(name) on \($0)") } ?? name }
   /// nil: it is in one place only
   func place(of s: Session) -> String? { let all = spots(of: s); return all.count > 1 ? all.first { $0.id == s.id }.map { called($0, among: all) } : nil }
-  /// shown: whoever pressed sees the question where they pressed. Else it comes at the foot of the page
-  func letSleep(_ s: Session, shown: Bool = false) {
+  /// sure: the person was asked already. Else nothing happens yet but the question
+  func letSleep(_ s: Session, sure: Bool = false) {
+    guard sure else { return asksToSleep(s, s.stirs) }
     // (asked now: once it sleeps it is none of its places any more)
     let who = called(s)
     Task {
-      if await resting.sleep(s.id, reach) { slept(s, who) }
-      else if !shown, let why = resting.asks[s.id] { told = Told(face: face(s), who: who, what: "· " + Resting.question(why), undo: nil, yes: (Resting.sleep, { [weak self] in self?.letSleep(s) }), seconds: 12) }
-      else if !shown, let t = resting.trouble[s.id] { told = Told(face: face(s), who: called(s), what: "· " + t, undo: nil) }
+      if await resting.sleep(s.id, reach, sure: true) { slept(s, who) }
+      // (something runs there that nobody could see from here: once more, with that)
+      else if let why = resting.asks[s.id] { resting.leave(s.id); asksToSleep(s, why) }
+      else if looked(s) == nil, let t = resting.trouble[s.id] { told = Told(face: face(s), who: called(s), what: "· " + t, undo: nil) }
     }
+  }
+  private func asksToSleep(_ s: Session, _ why: [Stir]) {
+    guard !resting.going.contains(s.id) else { return }
+    resting.leave(s.id)
+    let a = SleepAsk(s, called(s), why)
+    asksSleep = a
+    Task { if let more = (try? await reach.stirs([s.id]))?[s.id], asksSleep === a { a.why = why + more.filter { !why.contains($0) } } }
+  }
+  /// the yes
+  func sleeps(_ a: SleepAsk) {
+    guard a.isReady else { return }
+    asksSleep = nil
+    if !a.why.isEmpty { resting.ask(a.s.id, a.why) }
+    letSleep(a.s, sure: true)
   }
   /// for ten seconds it can be had back
   private func slept(_ s: Session, _ who: String) { let id = s.session; told = Told(face: face(s), who: who, what: Self.sleeps(1), undo: { [weak self] in self?.wakeUp(id) }, seconds: 10) }
@@ -53,7 +78,7 @@ extension Desk {
       await withTaskGroup(of: Session?.self) { g in
         var rest = who.makeIterator()
         // (each looks for itself once more: somebody may have begun to work meanwhile, and nobody said yes to that)
-        func next() { if !back, let s = rest.next() { g.addTask { @MainActor in if let why = m.stirs[s.id], !why.isEmpty { Resting.shared.ask(s.id, why) }; return await Resting.shared.sleep(s.id, self.reach) ? s : nil } } }
+        func next() { if !back, let s = rest.next() { g.addTask { @MainActor in if let why = m.stirs[s.id], !why.isEmpty { Resting.shared.ask(s.id, why) }; return await Resting.shared.sleep(s.id, self.reach, sure: true) ? s : nil } } }
         for _ in 0..<3 { next() }
         for await s in g { if let s { done.append(s); if back { wakeUp(s.session) } else { tell() } }; next() }
       }
@@ -148,18 +173,51 @@ struct WakeRound: View {
 
 // ── on the card ──
 
-/// The question under the buttons of the card, where the moon was pressed: the same moon answers it
-struct RestQuestion: View {
+/// Shall it sleep? Like an alert of the system, over everything, with its face: the way back is as near as the yes, a press beside it and Esc are a no, Return is a yes
+struct SleepAlert: View {
+  let desk: Desk
+  var body: some View {
+    ZStack {
+      if let a = desk.asksSleep {
+        Button { desk.asksSleep = nil } label: { Rectangle().fill(T.shade).ignoresSafeArea() }.buttonStyle(.plain).accessibilityHidden(true).transition(.opacity)
+        card(a).transition(Motion.isLess ? .opacity : .scale(scale: 0.92).combined(with: .opacity))
+      }
+    }.moves(.easeOut(duration: 0.16), desk.asksSleep?.id)
+  }
+  private func card(_ a: SleepAsk) -> some View {
+    let tall: CGFloat = Hand.hasTouch ? 50 : 40
+    return VStack(spacing: 0) {
+      FaceView(desk.face(a.s), size: 60).overlay(alignment: .bottomTrailing) { Image(systemName: Resting.moon).font(.system(size: 13, weight: .bold)).foregroundStyle(T.onText).frame(width: 27, height: 27).background(T.text, in: .circle).overlay(Circle().strokeBorder(T.bar, lineWidth: 2.5).padding(-2)).offset(x: 6, y: 4) }.accessibilityHidden(true)
+      Txt(L("ให้ \(a.who) หลับไหม", "Let \(a.who) sleep?"), .beside, T.text).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true).padding(.top, 14)
+      Txt(Self.what(a.why), .body, a.why.isEmpty ? T.text2 : T.needsText).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true).padding(.top, 5)
+      HStack(spacing: 10) {
+        Button { desk.asksSleep = nil } label: { Text(L("ยกเลิก", "Cancel")).frame(maxWidth: .infinity) }.buttonStyle(Wide(isYes: false, height: tall))
+        Button { desk.sleeps(a) } label: { Text(Resting.sleep).frame(maxWidth: .infinity) }.buttonStyle(Wide(isYes: true, height: tall))
+      }.padding(.top, 20)
+    }.padding(20).frame(width: 330).background(T.bar, in: .rect(cornerRadius: 26, style: .continuous)).overlay(RoundedRectangle(cornerRadius: 26, style: .continuous).strokeBorder(T.ink(0.16), lineWidth: 0.5).allowsHitTesting(false)).shadow(color: .black.opacity(0.45), radius: 30, y: 14)
+      .background { MenuKeys(isOn: true) { k in if k == .take { desk.sleeps(a) } else if k == .escape { desk.asksSleep = nil }; return true } }
+      .accessibilityElement(children: .contain).accessibilityAddTraits(.isModal).accessibilityLabel(L("ให้ \(a.who) หลับไหม", "Let \(a.who) sleep?"))
+      .sensoryFeedback(.warning, trigger: a.id)
+  }
+  /// what stops with it, or that nothing does
+  static func what(_ why: [Stir]) -> String {
+    let all = why.map { w in switch w { case .works: L("กำลังทำงานอยู่ งานที่ค้างจะหยุด", "It is at work, and that stops"); case .asks: L("กำลังรอคุณตอบอยู่", "It waits for your answer"); case .bot: L("บอทของมันจะออฟไลน์", "Its bot goes offline") } }
+    return all.isEmpty ? L("ที่คุยไว้ไม่หาย ปลุกเมื่อไหร่ก็คุยต่อได้", "Nothing you said is lost. Wake it, and you go on") : all.joined(separator: "\n")
+  }
+  private struct Wide: ButtonStyle {
+    let isYes: Bool, height: CGFloat
+    func makeBody(configuration c: Configuration) -> some View {
+      c.label.font(.system(size: Role.row.size, weight: .semibold)).lineLimit(1).foregroundStyle(isYes ? T.onText : T.text).frame(height: height).background(isYes ? T.text : T.ink(0.1), in: .capsule).opacity(c.isPressed ? 0.8 : 1).contentShape(Capsule()).hand()
+    }
+  }
+}
+
+/// why it did not work, under the buttons of the card, where the moon was pressed
+struct RestTrouble: View {
   let desk: Desk, s: Session
   var body: some View {
     let r = Resting.shared
-    if let why = r.asks[s.id] {
-      HStack(spacing: 10) {
-        Txt(Resting.question(why), .body.weight(.semibold), .white).fixedSize(horizontal: false, vertical: true)
-        Spacer(minLength: 0)
-        Button { desk.letSleep(s, shown: true) } label: { HStack(spacing: 6) { Image(systemName: Resting.moon).font(.system(size: 12, weight: .bold)); Text(Resting.sleep) }.font(Role.small.weight(.semibold).font).foregroundStyle(.black).padding(.horizontal, 12).frame(height: Hand.level + 6).background(.white, in: .capsule).contentShape(Capsule()) }.buttonStyle(.plain).hand().fixedSize()
-      }.padding(.leading, 14).padding(.trailing, 8).padding(.vertical, 8).background(.black.opacity(0.72), in: .rect(cornerRadius: 20, style: .continuous)).transition(.opacity)
-    } else if let t = r.trouble[s.id], !s.isAsleep {
+    if let t = r.trouble[s.id], !s.isAsleep {
       Txt(t, .small.weight(.semibold), .white).fixedSize(horizontal: false, vertical: true).padding(.horizontal, 14).padding(.vertical, 9).background(.black.opacity(0.72), in: .rect(cornerRadius: 16, style: .continuous)).onTapGesture { r.leave(s.id) }
     }
   }
@@ -219,13 +277,7 @@ struct RestMenu: View {
     let can = spots.filter { desk.canSleep($0.session) }
     if can.count == 1 { one(can[0], Resting.sleep) } else if can.count > 1 { Menu { ForEach(can) { one($0, $0.words) } } label: { Label(Resting.sleep, systemImage: Resting.moon) } }
   }
-  /// (of one at work it is known before: its question stands in the menu itself)
-  @ViewBuilder private func one(_ p: Spot, _ words: String) -> some View {
-    let why: [Stir] = Mood(p.session) == .needs ? [.asks] : Mood(p.session) == .works ? [.works] : []
-    if why.isEmpty { Button { desk.letSleep(p.session) } label: { Label(words, systemImage: Resting.moon) } } else {
-      Menu { Section(Resting.question(why)) { Button { Resting.shared.ask(p.session.id, why); desk.letSleep(p.session) } label: { Label(Resting.sleep, systemImage: Resting.moon) } } } label: { Label(words, systemImage: Resting.moon) }
-    }
-  }
+  private func one(_ p: Spot, _ words: String) -> some View { Button { desk.letSleep(p.session) } label: { Label(words, systemImage: Resting.moon) } }
 }
 
 /// who of a computer or a team shall sleep: everybody by name, the free ones with a tick. One press, and no second question

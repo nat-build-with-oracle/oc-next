@@ -435,6 +435,8 @@ struct Corner: View {
         Color.clear.allowsHitTesting(false)
         // (the page is gone, and with it what one takes the window by)
         if ground.isFull { Color.clear.frame(height: Self.head).dragsWindow().frame(maxHeight: .infinity, alignment: .top) }
+        // (a card on its way to the other side: there it will stand)
+        if let c = desk.crossing { place(Landing(to: c.to, isOver: c.isOver), c.to, ground, g.size).allowsHitTesting(false).accessibilityHidden(true) }
         ForEach(desk.cards, id: \.slot) { w in
           if let s = w.session {
             place(WatchCard(desk: desk, w: w, s: s, isBar: isBar, art: min(isBar ? Hand.barArt : Hand.art, max(132, g.size.height * (isBar ? 0.23 : 0.24))), wide: wide(ground, g.size)), w.edge, ground, g.size)
@@ -471,6 +473,18 @@ struct Corner: View {
   private static let head: CGFloat = 46
 }
 
+/// the place at the other side, as large as the card that comes: it lights up as soon as letting go would leave it there
+private struct Landing: View {
+  let to: Watch.Side, isOver: Bool
+  var body: some View {
+    let shape = RoundedRectangle(cornerRadius: 34, style: .continuous)
+    shape.fill(T.accent.opacity(isOver ? 0.2 : 0.07)).overlay(shape.strokeBorder(isOver ? T.accent : T.ink(0.28), style: StrokeStyle(lineWidth: isOver ? 2.5 : 1.5, dash: isOver ? [] : [7, 6])))
+      // (near the edge, where the card comes last)
+      .overlay(alignment: to == .left ? .leading : .trailing) { VStack(spacing: 9) { Image(systemName: to == .left ? "arrow.left.to.line" : "arrow.right.to.line").font(.system(size: 24, weight: .semibold)); Text(L("ย้ายมา\nฝั่งนี้", "Move it\nhere")).font(.system(size: 15, weight: .semibold)).multilineTextAlignment(.center) }.foregroundStyle(isOver ? T.accentText : T.text2).frame(width: 96).padding(.vertical, 16).background(T.page.opacity(0.9), in: .rect(cornerRadius: 20, style: .continuous)).padding(18) }
+      .animation(.easeOut(duration: 0.14), value: isOver).transition(.opacity).sensoryFeedback(.selection, trigger: isOver)
+  }
+}
+
 /// Reads one of them for as long as it is open
 private struct Reads: View {
   let desk: Desk, w: Watch
@@ -485,40 +499,69 @@ private struct Reads: View {
 
 extension View {
   /// It goes with the finger that draws it to its edge of the window, from wherever on it. Let go past a third of the way, or with a push, it is gone; else it
-  /// comes back
-  func drawnAway(_ side: Watch.Side, _ gone: @escaping () -> Void) -> some View { modifier(DrawnAway(side: side, gone: gone)) }
+  /// comes back. Drawn the other way it goes across the window: past the middle, or with a push, it stands at the other side from then on
+  /// wide: how wide it is. nil: there is no other side for it
+  func drawnAway(_ side: Watch.Side, _ desk: Desk, wide: CGFloat? = nil, crosses: @escaping () -> Void = {}, _ gone: @escaping () -> Void) -> some View { modifier(DrawnAway(side: side, desk: desk, wide: wide, crosses: crosses, gone: gone)) }
 }
+/// a card on its way to the other side, and whether it would stay there if it were let go now
+struct Crossing: Equatable { let to: Watch.Side, isOver: Bool }
+
 private struct DrawnAway: ViewModifier {
-  let side: Watch.Side, gone: () -> Void
+  let side: Watch.Side, desk: Desk, wide: CGFloat?, crosses: () -> Void, gone: () -> Void
   @State private var drawn: CGFloat = 0
   private func out(_ d: CGSize) -> CGFloat { side == .left ? -d.width : d.width }
-  private func moves(_ far: CGFloat) { drawn = max(0, far) }
+  /// so far it is to the other side
+  private var across: CGFloat? { wide.map { desk.width - $0 - 2 * Hand.inset }.flatMap { $0 > 80 ? $0 : nil } }
+  private func moves(_ far: CGFloat) {
+    let way = across
+    drawn = way == nil ? max(0, far) : max(-(way ?? 0), far)
+    let to = way.flatMap { far < -28 ? Crossing(to: side.across, isOver: -far > $0 * 0.5) : nil }
+    if desk.crossing != to { desk.crossing = to }
+  }
   /// push: how fast it went when it was let go, points a second
   private func ends(_ far: CGFloat, _ push: CGFloat) {
+    if desk.crossing != nil { desk.crossing = nil }
     if far > 120 || (far > 30 && far + push * 0.18 > 220) { return gone() }
+    // (from where the finger left it, in one stroke to its new place: the same spring as that of the cards)
+    if let way = across, -far > way * 0.5 || (far < -40 && -(far + push * 0.2) > way * 0.75) { return withAnimation(Motion.isLess ? nil : .spring(duration: 0.34, bounce: 0.12)) { drawn = 0; crosses() } }
     withAnimation(Motion.isLess ? nil : .spring(duration: 0.3, bounce: 0.12)) { drawn = 0 }
   }
   func body(content: Content) -> some View {
     #if os(iOS)
-    content.background { Finger(side: side, moves: moves, ends: ends) }.offset(x: side == .left ? -drawn : drawn)
+    content.background { Finger(side: side, crosses: across != nil, moves: moves, ends: ends) }.offset(x: side == .left ? -drawn : drawn)
     #else
-    content.offset(x: side == .left ? -drawn : drawn)
-      .gesture(DragGesture(minimumDistance: 18, coordinateSpace: .global)
-        .onChanged { d in if drawn > 0 || abs(d.translation.width) > abs(d.translation.height) * 1.4 { moves(out(d.translation)) } }
-        .onEnded { d in ends(drawn > 0 ? out(d.translation) : 0, out(d.velocity)) })
+    let draws = Draws(moves: { if drawn != 0 || abs($0.width) > max(12, abs($0.height) * 1.4) { moves(out($0)) } }, ends: { ends(drawn != 0 ? out($0) : 0, out($1)) })
+    content.environment(\.draws, draws).offset(x: side == .left ? -drawn : drawn)
+      .gesture(DragGesture(minimumDistance: 18, coordinateSpace: .global).onChanged { draws.moves($0.translation) }.onEnded { draws.ends($0.translation, $0.velocity) })
     #endif
   }
 }
+#if os(macOS)
+/// what takes the card along: how far the mouse went, and how fast it was at the end
+struct Draws { let moves: (_ far: CGSize) -> Void, ends: (_ far: CGSize, _ push: CGSize) -> Void }
+extension EnvironmentValues { @Entry var draws: Draws? = nil }
+extension Draws {
+  /// Its head is taken by the mouse also while another app is in front: SwiftUI's own drag hears nothing then (Holding.swift). Below the head there are words, and a mouse selects them
+  func takes(_ r: NSPanGestureRecognizer) {
+    let far = r.translation(in: r.view), push = r.velocity(in: r.view), to = CGSize(width: far.x, height: far.y)
+    switch r.state {
+    case .began, .changed: moves(to)
+    case .ended: ends(to, CGSize(width: push.x, height: push.y))
+    default: ends(.zero, .zero)
+    }
+  }
+}
+#endif
 
 #if os(iOS)
 /// A finger anywhere on the card, on a row, a button or a text, too. Those have it from the moment it comes down and never give it up to a gesture of SwiftUI, so
 /// this one is UIKit's and listens at the window. Once the finger goes to the edge, whatever it had begun there is broken off: nothing is pressed when it is lifted
 private struct Finger: UIViewRepresentable {
-  let side: Watch.Side, moves: (CGFloat) -> Void, ends: (CGFloat, CGFloat) -> Void
+  let side: Watch.Side, crosses: Bool, moves: (CGFloat) -> Void, ends: (CGFloat, CGFloat) -> Void
   func makeUIView(context: Context) -> Under { Under() }
-  func updateUIView(_ v: Under, context: Context) { (v.side, v.moves, v.ends) = (side, moves, ends) }
+  func updateUIView(_ v: Under, context: Context) { (v.side, v.crosses, v.moves, v.ends) = (side, crosses, moves, ends) }
   final class Under: UIView, UIGestureRecognizerDelegate {
-    var side = Watch.Side.right, moves: (CGFloat) -> Void = { _ in }, ends: (CGFloat, CGFloat) -> Void = { _, _ in }
+    var side = Watch.Side.right, crosses = false, moves: (CGFloat) -> Void = { _ in }, ends: (CGFloat, CGFloat) -> Void = { _, _ in }
     private lazy var pan: UIPanGestureRecognizer = { let p = UIPanGestureRecognizer(target: self, action: #selector(goes)); p.delegate = self; p.maximumNumberOfTouches = 1; return p }()
     override func willMove(toWindow new: UIWindow?) { super.willMove(toWindow: new); pan.view?.removeGestureRecognizer(pan); new?.addGestureRecognizer(pan) }
     private func out(_ p: CGPoint) -> CGFloat { side == .left ? -p.x : p.x }
@@ -529,9 +572,9 @@ private struct Finger: UIViewRepresentable {
     override func gestureRecognizerShouldBegin(_ g: UIGestureRecognizer) -> Bool {
       guard g === pan else { return super.gestureRecognizerShouldBegin(g) }
       let v = pan.velocity(in: window)
-      guard out(v) > 0, abs(v.x) > abs(v.y) * 1.4 else { return false }
-      // code that is wider than the card goes back to its beginning first
-      return !below.contains { x in (x as? UIScrollView).map { s in let rest = s.contentSize.width - s.bounds.width; return rest > 1 && (side == .right ? s.contentOffset.x > 1 : s.contentOffset.x < rest - 1) } ?? false }
+      guard out(v) > 0 || crosses, abs(v.x) > abs(v.y) * 1.4 else { return false }
+      // code that is wider than the card goes to its own end first
+      return !below.contains { x in (x as? UIScrollView).map { s in let rest = s.contentSize.width - s.bounds.width; return rest > 1 && (v.x > 0 ? s.contentOffset.x > 1 : s.contentOffset.x < rest - 1) } ?? false }
     }
     @objc private func goes() {
       let far = out(pan.translation(in: window))
@@ -585,7 +628,7 @@ private struct WatchCard: View {
           else { HStack(spacing: 7) { if mood == .works { SpinArc(mood.ink, width: 2, part: 0.7).frame(width: 13, height: 13) } else { Circle().fill(mood == .free ? Color.white.opacity(0.5) : mood.ink).frame(width: 9, height: 9) }; Txt(said, .small.weight(.semibold), .white).lineLimit(1) }
             .padding(.horizontal, 12).frame(height: Hand.level + 4).background(.black.opacity(0.5), in: .capsule) }
           Spacer(minLength: 0)
-          if desk.canSleep(s) { let at = desk.place(of: s); round(Resting.moon, at.map { L("ให้ \($0) หลับ", "Let \($0) sleep") } ?? Resting.sleep, at: two ? nil : at, isGoing: Resting.shared.going.contains(s.id)) { desk.letSleep(s, shown: true) } }
+          if desk.canSleep(s) { let at = desk.place(of: s); round(Resting.moon, at.map { L("ให้ \($0) หลับ", "Let \($0) sleep") } ?? Resting.sleep, at: two ? nil : at, isGoing: Resting.shared.going.contains(s.id)) { desk.letSleep(s) } }
           // (its pin, and the way to the other side, are in its menu: a right click or a hold on this head)
           // (the left one goes to the right one, or back; which of them it is does not change)
           if two, desk.joined == nil ? w.edge == .left : w.edge != desk.joined, desk.hasPage(desk.width) {
@@ -595,7 +638,7 @@ private struct WatchCard: View {
           round("minus", two ? L("ย่อ \(name) ไว้ที่ขอบ", "Make \(name) small") : L("ย่อไว้ที่ขอบ", "Make it small")) { desk.fold(w) }
           round("xmark", two ? L("ปิด \(name)", "Close \(name)") : L("ปิด", "Close")) { desk.shut(w) }
         }.padding(14)
-      }.saturation(s.isAsleep ? 0.35 : 1).overlay(alignment: .top) { RestQuestion(desk: desk, s: s).padding(.horizontal, 12).padding(.top, 14 + Hand.level + 4 + 8).moves(.easeOut(duration: 0.16), Resting.shared.asks[s.id]) }.overlay(alignment: .bottomLeading) {
+      }.saturation(s.isAsleep ? 0.35 : 1).overlay(alignment: .top) { RestTrouble(desk: desk, s: s).padding(.horizontal, 12).padding(.top, 14 + Hand.level + 4 + 8).moves(.easeOut(duration: 0.16), Resting.shared.trouble[s.id]) }.overlay(alignment: .bottomLeading) {
         VStack(alignment: .leading, spacing: 2) {
           // (a long name leaves room for two signs only)
           ViewThatFits(in: .horizontal) { headed(name, false); headed(name, true) }
@@ -618,7 +661,7 @@ private struct WatchCard: View {
     .overlay { if dropping { RoundedRectangle(cornerRadius: 34, style: .continuous).fill(T.float.opacity(0.92)).overlay { VStack(spacing: 8) { Image(systemName: "photo.badge.plus").font(.system(size: 28, weight: .medium)); Txt(L("วางเพื่อส่งให้ \(name)", "Drop to send to \(name)"), .row, T.text) }.foregroundStyle(T.text) }.allowsHitTesting(false) } }
     .background(T.float).clipShape(.rect(cornerRadius: 34, style: .continuous)).overlay { let has = two && w.focus.hasCursor; RoundedRectangle(cornerRadius: 34, style: .continuous).strokeBorder(T.ink(has ? 0.55 : 0.16), lineWidth: has ? 1.5 : 1).allowsHitTesting(false) }
     .background { RoundedRectangle(cornerRadius: 34, style: .continuous).fill(T.float).shadow(color: .black.opacity(isBar ? 0.18 : 0.45), radius: isBar ? 14 : 36, y: isBar ? 4 : 16) }
-    .drawnAway(w.edge) { if isFilled { desk.fills(w) } else if desk.inner(w.edge, desk.ground(desk.width)) != nil { desk.joined = nil } else { desk.tuck(w) } }
+    .drawnAway(w.edge, desk, wide: isFilled ? nil : wide, crosses: { desk.joined = nil; desk.shift(w) }) { if isFilled { desk.fills(w) } else if desk.inner(w.edge, desk.ground(desk.width)) != nil { desk.joined = nil } else { desk.tuck(w) } }
     .background { if desk.slate.near == nil, desk.seek == nil, desk.active === w { Button("") { if !desk.menuKey(.escape) { if isFilled { desk.fills(w) } else { desk.fold(w) } } }.keyboardShortcut(.cancelAction).opacity(0).accessibilityHidden(true); Button("") { w.isScreen.toggle() }.keyboardShortcut("i", modifiers: [.command, .shift]).opacity(0).accessibilityHidden(true) } }
     .accessibilityElement(children: .contain).accessibilityLabel(L("กำลังดู \(name)", "Looking at \(name)"))
   }

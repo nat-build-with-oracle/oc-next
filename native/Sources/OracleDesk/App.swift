@@ -71,6 +71,7 @@ struct Root: View {
       if let m = desk.many { ManySheet(desk: desk, m: m).transition(.opacity) }
       MenuLayer(desk: desk)
       Zones(desk: desk)
+      SleepAlert(desk: desk)
       // (Oracle One shows its card over this window)
       if desk.shelf.card != nil { Veil() }
       ToldBar(desk: desk)

@@ -2,6 +2,7 @@ import XCTest
 
 /// Uses an app the way a hand does, from a line of steps:  scripts/ios.sh tap LOOK DEVICE "tap=needs;see=/tmp/a.png" [ARGUMENTS]
 ///   tap=NAME   hold=NAME   twice=NAME      NAME: a `Mark`, else the words on (or read out for) a control; or @x,y in points
+///   stay=x,y,SECONDS                       a finger down there for so long, and up again: is that a tap, or a hold?
 ///   carry=x,y,NAME                         held, and with the finger still down taken x points to the right and y down, and let go there; carry=@x,y,NAME: to that place
 ///   type=WORDS                             into the field that has the cursor
 ///   swipe=up|down|left|right[,NAME]        over the middle of the app, or over one thing
@@ -122,6 +123,9 @@ final class Taps: XCTestCase {
         let from = e.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.3))
         from.press(forDuration: 0.9, thenDragTo: v.hasPrefix("@") ? at(x, y) : from.withOffset(CGVector(dx: x, dy: y)), withVelocity: .default, thenHoldForDuration: 0.8)
         say("carry \(v)")
+      case "stay":
+        let q = v.split(separator: ",").compactMap { Double($0) }
+        if q.count == 3 { at(q[0], q[1]).press(forDuration: q[2]); say("stay \(v)") }
       case "back": at(2, app.frame.height / 2).press(forDuration: 0.05, thenDragTo: at(app.frame.width * 0.8, app.frame.height / 2)); say("back")
       case "key": key(v)
       case "turn":

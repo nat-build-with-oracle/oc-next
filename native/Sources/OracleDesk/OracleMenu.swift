@@ -2,8 +2,9 @@ import OracleCore
 import OracleKit
 import SwiftUI
 
-// The menu of one oracle: right click, or a finger that holds it, wherever it stands (Holding.swift). A small card at that spot says whose it is, where else it is, what one can do with
-// it, and which apps belong to it (MenuApps.swift). Here is what stands in it and what a press does; how it looks is in OracleMenuView.swift.
+// The menu of one oracle, wherever it stands (Holding.swift). Held, by a finger or a mouse, its satellites come out round it (Satellites.swift). A right click, or the last of the
+// satellites, brings the whole of it as a list: a small card at that spot says whose it is, where else it is, what one can do with it, and which apps belong to it (MenuApps.swift).
+// Here is what stands in it and what a press does; how the list looks is in OracleMenuView.swift.
 
 /// one line of it. Every line is about the one place that the menu is about
 struct MenuRow: Identifiable, Equatable {
@@ -19,6 +20,7 @@ struct MenuRow: Identifiable, Equatable {
 @MainActor @Observable final class OracleMenu {
   /// where the oracle stands that was pressed: a face among those at work or at a side, a tile or a row, the head of its card
   enum From { case face, row, card }
+  enum Look { case ring, list }
   struct Open: Identifiable, Equatable {
     let id = UUID()
     /// whose it is, and which of its places it is about
@@ -31,6 +33,8 @@ struct MenuRow: Identifiable, Equatable {
     let isHeld: Bool
     /// ours, as they were when it opened: nothing moves in it while one reads
     let rows: [MenuRow]
+    /// round the face, or as a list
+    var look = Look.list
     let since = Date.now
     static func == (a: Open, b: Open) -> Bool { a.id == b.id }
   }
@@ -42,29 +46,31 @@ struct MenuRow: Identifiable, Equatable {
   /// the finger is up again, or it was a click: it stays until something is chosen
   private(set) var stays = false
   private var hasMoved = false
-  private var from: CGPoint?
+  /// what came up right under the finger: that means nothing, until it has been somewhere else
+  @ObservationIgnored private var came: String?
   /// all of its apps, not only the first four; and the one that is open in the card
   var isLong = false
   private(set) var app: String?
   /// something is being written in it: the keys are the field's
   var types = false
-  /// where the lines stand in the window, for a finger that is down already
+  /// where the lines stand in the window, for a finger that is down already; and the circle of the satellites
   @ObservationIgnored let spots = ThumbSpots()
+  var ring: MoonRing? { didSet { if let ring, let open, !hasMoved { came = ring.under(open.at) } } }
 
   /// so long it takes to come up: nothing is pressed meanwhile
   static let comes = 0.16
   static let mostPlaces = 4, mostApps = 4
 
-  func begin(_ o: Open) { spots.at = [:]; (over, stays, hasMoved, from, isLong, app, types) = (nil, false, false, nil, false, nil, false); open = o }
+  func begin(_ o: Open) { spots.at = [:]; ring = nil; (over, stays, hasMoved, came, isLong, app, types) = (nil, false, false, nil, false, nil, false); open = o }
   func close() { guard open != nil else { return }; withAnimation(Motion.isLess ? .easeOut(duration: 0.12) : .easeIn(duration: 0.1)) { open = nil }; (over, app) = (nil, nil) }
   /// (a finger trembles: it goes somewhere only when it has gone some way)
   func drag(_ p: CGPoint) {
     guard open != nil, !stays, app == nil else { return }
-    let f = from ?? p
-    from = f
+    let f = open?.at ?? p, now = under(p)
     if !hasMoved, hypot(p.x - f.x, p.y - f.y) < 16 { return }
     hasMoved = true
-    hover(spots.under(p))
+    if now != came { came = nil }
+    hover(came == nil ? now : nil)
   }
   /// what it was let go over. nil: nowhere, and it stays
   func lift() -> String? {
@@ -74,14 +80,31 @@ struct MenuRow: Identifiable, Equatable {
   }
   var isUp: Bool { open.map { -$0.since.timeIntervalSinceNow > Self.comes } ?? false }
   func hover(_ id: String?) { if over != id { over = id } }
+  /// what a finger means that is there. (Of a satellite the direction is enough)
+  func under(_ p: CGPoint) -> String? { open?.look == .ring ? ring?.under(p) : spots.under(p) }
+  /// as far as it goes: beyond that a finger takes the face along (TwoZones.swift). nil: not all of it is there yet
+  var bounds: CGRect? {
+    guard isUp else { return nil }
+    if let o = ring { return CGRect(x: o.c.x - o.reach, y: o.c.y - o.reach, width: o.reach * 2, height: o.reach * 2) }
+    let all = Array(spots.at.values)
+    return all.isEmpty ? nil : all.dropFirst().reduce(all[0]) { $0.union($1) }
+  }
   /// an app in the same card; nil: back to the lines, and the one it came from is chosen
   func show(_ id: String?) { let was = app; withAnimation(Motion.isLess ? .easeOut(duration: 0.12) : .easeOut(duration: 0.2)) { app = id }; types = false; over = id == nil ? was.map { "app:" + $0 } : nil }
 }
 
 extension Desk {
   // ── it opens ──
-  func openMenu(_ s: Session, from: OracleMenu.From, box: CGRect, at p: CGPoint, isFinger: Bool? = nil) {
-    menu.begin(OracleMenu.Open(session: s, spots: spots(of: s), from: from, box: box, at: p, isFinger: isFinger ?? Hand.hasTouch, isHeld: taking.held != nil, rows: menuRows(s, from)))
+  /// look: a hold brings the satellites. (The head of a card has its list, as the button in it)
+  func openMenu(_ s: Session, from: OracleMenu.From, box: CGRect, at p: CGPoint, isFinger: Bool? = nil, look: OracleMenu.Look = .list) {
+    menu.begin(OracleMenu.Open(session: s, spots: spots(of: s), from: from, box: box, at: p, isFinger: isFinger ?? Hand.hasTouch, isHeld: taking.held != nil, rows: menuRows(s, from), look: from == .card ? .list : look))
+    if menu.open?.look == .list { asksLines(menu.open!) }
+  }
+  /// from the satellites to all there is, at the same spot
+  func listsMenu() {
+    guard let o = menu.open, o.look == .ring else { return }
+    menu.begin(OracleMenu.Open(session: o.session, spots: o.spots, from: o.from, box: o.box, at: o.at, isFinger: o.isFinger, isHeld: false, rows: o.rows))
+    _ = menu.lift()
     asksLines(menu.open!)
   }
   /// (from the card at the side one is in its chat already, and what stood in its head is here)
@@ -116,6 +139,8 @@ extension Desk {
     if let p = o.spots.first(where: { "spot:" + $0.id == id }) { menu.close(); seek = nil; return reads(p.session) }
     if id == "tell" { menu.close(); seek = nil; return callAll(o.session) }
     if id == "places" { menu.close(); return seeks(names[o.session.id] ?? o.session.soul) }
+    if id == "list" { return listsMenu() }
+    if id == "one" { menu.close(); seek = nil; return Sister.one.open(o.session.chat) }
     guard let r = (o.rows + menuApps(o)).first(where: { $0.id == id }) else { return }
     if case .app(let app) = r.what { return menu.show(app) }
     if r.what == .more { withAnimation(Motion.isLess ? nil : .easeOut(duration: 0.2)) { menu.isLong = true }; menu.hover(nil); return }
@@ -148,6 +173,7 @@ extension Desk {
   func menuKey(_ k: MenuKey) -> Bool {
     guard let o = menu.open else { return false }
     if menu.app != nil { if k == .escape || k == .left { menu.show(nil) }; return true }
+    if o.look == .ring, let ring = menu.ring { ringKey(k, o, ring); return true }
     let rows = o.rows + menuApps(o), ids = rows.map(\.id), places = o.spots.count > 1 ? placeIDs(o) : []
     switch k {
     case .escape: menu.close()
@@ -167,6 +193,21 @@ extension Desk {
       if let n = (1...rows.count).map({ (at + $0 + rows.count) % rows.count }).first(where: { Letters(rows[$0].name).fits(want)?.how == 0 }) { menu.hover(ids[n]) }
     }
     return true
+  }
+  /// round the face an arrow goes to the one in its direction
+  private func ringKey(_ k: MenuKey, _ o: OracleMenu.Open, _ ring: MoonRing) {
+    func go(_ x: CGFloat, _ y: CGFloat) { if let id = ring.next(menu.over, x, y) { menu.hover(id) } }
+    switch k {
+    case .escape: menu.close()
+    case .up: go(0, -1)
+    case .down: go(0, 1)
+    case .left: go(-1, 0)
+    case .right: go(1, 0)
+    case .take: chooses(menu.over ?? "chat")
+    case .letter(let c):
+      let all = satellites(o), own = all.deeds + all.places, ids = ring.moons.map(\.id), want = Letters(String(c)), at = menu.over.flatMap { ids.firstIndex(of: $0) } ?? -1
+      if let id = (1...ids.count).map({ ids[(at + $0 + ids.count) % ids.count] }).first(where: { id in own.first { $0.id == id }.map { Letters($0.name).fits(want)?.how == 0 } ?? false }) { menu.hover(id) }
+    }
   }
   /// the chips that stand there: up to four, and the way to the others
   func placeIDs(_ o: OracleMenu.Open) -> [String] { o.spots.count > OracleMenu.mostPlaces ? o.spots.prefix(OracleMenu.mostPlaces).map { "spot:" + $0.id } + ["places"] : o.spots.map { "spot:" + $0.id } }

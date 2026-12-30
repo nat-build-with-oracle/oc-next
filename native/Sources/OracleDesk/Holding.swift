@@ -2,7 +2,8 @@ import OracleCore
 import OracleKit
 import SwiftUI
 
-// How one holds somebody, with a finger or with the right button of a mouse. An oracle brings out its menu (OracleMenu.swift), a computer or a team the megaphone.
+// How one holds somebody, with a finger or with the left button of a mouse: an oracle brings out its satellites (Satellites.swift), a computer or a team the megaphone. The right button
+// brings the menu of an oracle as a list (OracleMenu.swift).
 
 extension View {
   /// from: what it is that is pressed, and so where the menu stands
@@ -17,14 +18,51 @@ extension View {
 
 /// An ordinary button has the finger from the moment it comes down, and a hold never begins on it. This one asks for it only when it goes up again
 private struct Tapped: PrimitiveButtonStyle {
-  func makeBody(configuration c: Configuration) -> some View { c.label.contentShape(Rectangle()).onTapGesture { c.trigger() }.accessibilityAction { c.trigger() } }
+  func makeBody(configuration c: Configuration) -> some View { Drawn(c: c) }
+  private struct Drawn: View {
+    let c: Configuration
+    @Environment(\.held) private var held
+    var body: some View {
+      c.label.contentShape(Rectangle())
+        #if os(macOS)
+        .modifier(Inner(held: held))
+        #endif
+        .onTapGesture { c.trigger() }.accessibilityAction { c.trigger() }
+    }
+  }
+}
+/// What a hold on a button does. On a Mac it listens inside of the button: of two that listen on one thing the inner one comes first, and a tap outside of it gives up only after three
+/// quarters of a second. So a hold begins after a third of a second, and a mouse that is up before is a click, as ever
+struct Hold {
+  var isOn = true
+  let then: (Press.Stage, _ here: CGPoint, _ there: CGPoint) -> Void
+}
+extension EnvironmentValues { @Entry var held: Hold? = nil }
+#if os(macOS)
+private struct Inner: ViewModifier {
+  let held: Hold?
+  @ViewBuilder func body(content: Content) -> some View { if let held { content.gesture(Press(isOn: held.isOn, then: held.then)) } else { content } }
+}
+#endif
+extension View {
+  /// for a button that is `holdable`; bare: for anything else that listens to nothing but this
+  @ViewBuilder func held(bare: Bool = false, isOn: Bool = true, _ then: @escaping (Press.Stage, _ here: CGPoint, _ there: CGPoint) -> Void) -> some View {
+    #if os(macOS)
+    if bare { gesture(Press(isOn: isOn, then: then)) } else { environment(\.held, Hold(isOn: isOn, then: then)) }
+    #else
+    gesture(Press(isOn: isOn, then: then))
+    #endif
+  }
 }
 
 private struct Holds: ViewModifier {
   let desk: Desk, s: Session, from: OracleMenu.From, alone: Bool, atSide: Bool
   @State private var size = CGSize.zero
+  #if os(macOS)
+  @Environment(\.draws) private var draws
+  #endif
   /// here: on it, there: in the window. So its box is known without asking for it at every turn of the wheel
-  private func begins(_ here: CGPoint, _ there: CGPoint) { desk.openMenu(s, from: from, box: CGRect(origin: CGPoint(x: there.x - here.x, y: there.y - here.y), size: size), at: there) }
+  private func begins(_ here: CGPoint, _ there: CGPoint, _ look: OracleMenu.Look) { desk.openMenu(s, from: from, box: CGRect(origin: CGPoint(x: there.x - here.x, y: there.y - here.y), size: size), at: there, look: look) }
   /// A face at a side is carried by the mouse that is down on it, and that one does its hold, too (Sides.swift). Two that listen for a press on one face wait for each other, and neither begins
   private var listens: Bool {
     #if os(macOS)
@@ -35,28 +73,31 @@ private struct Holds: ViewModifier {
   }
   func body(content: Content) -> some View {
     content.onGeometryChange(for: CGSize.self) { $0.size } action: { size = $0 }
-      .gesture(Press(isOn: listens) { state, here, there in
+      .held(bare: from == .card, isOn: listens) { state, here, there in
         // (always its menu, at how many places it may be: they stand in it, each with the state it is in)
         switch state {
         // (the head of a card goes to a side by itself, drawn or by its menu)
-        case .began: if from != .card { desk.holds(s, alone: alone, at: there) }; begins(here, there)
+        case .began: if from != .card { desk.holds(s, alone: alone, at: there) }; begins(here, there, .ring)
         case .changed: if !desk.takes(there) { desk.menu.drag(there) }
         case .ended: if !desk.letsGo(), let id = desk.menu.lift() { desk.chooses(id) }
         default: desk.taking.ends(); desk.menu.close()
         }
-      })
+      }
       #if os(macOS)
-      // (a mouse need not wait. A face at a side is carried by it already, to another place there: that one is held first)
-      .gesture(Pull(isOn: from != .card && !atSide) { state, there in
-        switch state {
+      // (a mouse need not wait. A face at a side is carried by it already, to another place there: that one is held first. The head of a card takes the card along)
+      .gesture(Pull(isOn: !atSide) { r, there in
+        if from == .card { draws?.takes(r); return }
+        switch r.state {
         case .began: if desk.taking.held == nil, !desk.menu.isOpen { desk.holds(s, alone: alone, at: there, goes: true) }
         case .changed: _ = desk.takes(there)
         case .ended: _ = desk.letsGo()
         default: desk.taking.ends()
         }
       })
+      // (also with the press that brings this window to the front: it often stands beside another app)
+      .allowsWindowActivationEvents(true)
       // (the right button works like a finger, too: held down, taken to a line and let go there)
-      .overlay { RightClick({ begins($0, $1) }, moves: desk.menu.drag) { if let id = desk.menu.lift() { desk.chooses(id) } } }
+      .overlay { RightClick({ begins($0, $1, .list) }, moves: desk.menu.drag) { if let id = desk.menu.lift() { desk.chooses(id) } } }
       #endif
       // (without a finger: the same things by name)
       .accessibilityActions {
@@ -76,7 +117,7 @@ private struct Calls: ViewModifier {
   let desk: Desk, all: [Session], title: String, call: () -> Void
   func body(content: Content) -> some View {
     if all.isEmpty { content } else {
-      content.gesture(Press { state, _, _ in if state == .began { call() } })
+      content.held { state, _, _ in if state == .began { call() } }
         // (a finger has the second line on the card that comes up: HornCard)
         #if os(macOS)
         .contextMenu { CallMenu(desk: desk, all: all, title: title, call: call) }
@@ -90,8 +131,9 @@ private struct Calls: ViewModifier {
 #if os(iOS)
 /// a long press that goes on as a drag. UIKit's own: a list that scrolls keeps its finger, and gives it up once the press has begun
 struct Press: UIGestureRecognizerRepresentable {
+  typealias Stage = UIGestureRecognizer.State
   var isOn = true
-  let then: (UIGestureRecognizer.State, _ here: CGPoint, _ there: CGPoint) -> Void
+  let then: (Stage, _ here: CGPoint, _ there: CGPoint) -> Void
   func makeUIGestureRecognizer(context: Context) -> UILongPressGestureRecognizer { let r = UILongPressGestureRecognizer(); r.minimumPressDuration = 0.32; r.allowableMovement = 12; r.isEnabled = isOn; return r }
   func handleUIGestureRecognizerAction(_ r: UILongPressGestureRecognizer, context: Context) { then(r.state, context.converter.localLocation, context.converter.location(in: .named(Desk.space))) }
 }
@@ -126,17 +168,31 @@ struct MenuKeys: UIViewRepresentable {
 #else
 /// the same with the left button of a mouse
 struct Press: NSGestureRecognizerRepresentable {
+  typealias Stage = NSGestureRecognizer.State
   var isOn = true
-  let then: (NSGestureRecognizer.State, _ here: CGPoint, _ there: CGPoint) -> Void
-  func makeNSGestureRecognizer(context: Context) -> NSPressGestureRecognizer { let r = NSPressGestureRecognizer(); r.minimumPressDuration = 0.32; r.allowableMovement = 8; r.isEnabled = isOn; return r }
-  func handleNSGestureRecognizerAction(_ r: NSPressGestureRecognizer, context: Context) { then(r.state, context.converter.localLocation, context.converter.location(in: .named(Desk.space))) }
+  let then: (Stage, _ here: CGPoint, _ there: CGPoint) -> Void
+  /// (it knows when the mouse came down: a check asks how long a hold takes)
+  final class Timed: NSPressGestureRecognizer {
+    private var down = 0.0
+    override func mouseDown(with e: NSEvent) { down = ProcessInfo.processInfo.systemUptime; super.mouseDown(with: e) }
+    var far: Int { Int((ProcessInfo.processInfo.systemUptime - down) * 1000) }
+  }
+  func makeNSGestureRecognizer(context: Context) -> Timed { let r = Timed(); r.minimumPressDuration = 0.32; r.allowableMovement = 8; r.isEnabled = isOn; return r }
+  func handleNSGestureRecognizerAction(_ r: Timed, context: Context) {
+    if r.state == .began { Hand.held = r.far }
+    then(r.state, context.converter.localLocation, context.converter.location(in: .named(Desk.space)))
+  }
+}
+extension Hand {
+  /// so many milliseconds the last hold took
+  static var held = 0
 }
 /// pressed with the left button and drawn, without a wait. A press that stays where it is goes through to what lies below
 struct Pull: NSGestureRecognizerRepresentable {
   let isOn: Bool
-  let then: (NSGestureRecognizer.State, _ there: CGPoint) -> Void
+  let then: (NSPanGestureRecognizer, _ there: CGPoint) -> Void
   func makeNSGestureRecognizer(context: Context) -> NSPanGestureRecognizer { let r = NSPanGestureRecognizer(); r.buttonMask = 1; r.isEnabled = isOn; return r }
-  func handleNSGestureRecognizerAction(_ r: NSPanGestureRecognizer, context: Context) { then(r.state, context.converter.location(in: .named(Desk.space))) }
+  func handleNSGestureRecognizerAction(_ r: NSPanGestureRecognizer, context: Context) { then(r, context.converter.location(in: .named(Desk.space))) }
 }
 /// the right button only: every other click goes through to what lies below
 struct RightClick: NSViewRepresentable {

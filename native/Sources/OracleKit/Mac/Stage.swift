@@ -11,7 +11,7 @@ import SwiftUI
 ///   offline  up=POINTS  bottom  escape  look=dark|light  lang=th|en  text=small|normal|large  size=WxH
 ///   click=X,Y (from the window's top left)  dclick=X,Y  rclick=X,Y  oclick=X,Y (with Option)  wheel=X,Y,DY (up is +)  key=cmd+k  type=TEXT  press=LABEL (a control by its name)
 ///   url=ADDRESS (as macOS hands one to the app)
-///   carry=X1,Y1,X2,Y2 (held, taken along and let go there)  pull=X1,Y1,X2,Y2 (pressed and drawn at once)  grab=X1,Y1,X2,Y2 (the same, and it stays down), hang=… (the same after a hold), letgo=X,Y
+///   carry=X1,Y1,X2,Y2 (held, taken along and let go there)  pull=X1,Y1,X2,Y2 (pressed and drawn at once)  grab=X1,Y1,X2,Y2 (the same, and it stays down), hang=… (the same after a hold), letgo=X,Y, stay=X,Y,MS (down for so long)
 ///   mark=WORD (as a Japanese keyboard holds it before it is chosen)  field (what the text field shows)
 ///   hover=ID (the pointer over a Hover with that id: a chat, a message)
 ///   follow=FILE (every line that somebody writes at the end of this file is a step, until `quit`: for a check that does something from outside in between)
@@ -56,6 +56,21 @@ import SwiftUI
       case "held": if xy.count == 4 { await carry(w, xy, still: true) }
       case "pull", "grab": if xy.count == 4 { await carry(w, xy, holds: false, stays: name == "grab") }
       case "hang": if xy.count == 4 { await carry(w, xy, still: true, stays: true) }
+      // what gets a click there: that view and those around it, the innermost first
+      case "hit":
+        if xy.count == 2, let root = w.contentView {
+          var v = root.hitTest(NSPoint(x: xy[0], y: root.frame.height - xy[1])), all: [String] = []
+          while let x = v, all.count < 9 { let f = x.convert(x.bounds, to: nil); all.append("\(String(describing: type(of: x)).prefix(60)) \(Int(f.minX)),\(Int(root.frame.height - f.maxY)) \(Int(f.width))x\(Int(f.height))"); v = x.superview }
+          print("HIT " + (all.isEmpty ? "nothing" : all.joined(separator: " < ")))
+        }
+      // down for so many milliseconds, and up again: stay=X,Y,MS
+      case "stay":
+        if xy.count == 3 {
+          post(w, .leftMouseDown, xy[0], xy[1])
+          let until = ContinuousClock.now + .milliseconds(Int(xy[2]))
+          while ContinuousClock.now < until { try? await Task.sleep(for: .milliseconds(20)); post(w, .leftMouseDragged, xy[0], xy[1]) }
+          post(w, .leftMouseUp, xy[0], xy[1]); try? await Task.sleep(for: .seconds(0.12))
+        }
       case "letgo": if xy.count == 2 { post(w, .leftMouseUp, xy[0], xy[1]); try? await Task.sleep(for: .seconds(0.12)) }
       case "wheel": if xy.count == 3 { await wheel(w, xy[0], xy[1], xy[2]) }
       case "key": key(w, v)

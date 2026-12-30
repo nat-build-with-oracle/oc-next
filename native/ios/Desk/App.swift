@@ -42,6 +42,7 @@ struct Root: View {
       if let m = desk.many { ManySheet(desk: desk, m: m).transition(.opacity) }
       MenuLayer(desk: desk)
       Zones(desk: desk).ignoresSafeArea(.keyboard)
+      SleepAlert(desk: desk)
       ElsewhereCard(desk: desk)
       ToldBar(desk: desk)
     }
