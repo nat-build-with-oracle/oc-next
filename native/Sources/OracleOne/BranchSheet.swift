@@ -109,9 +109,8 @@ struct CloseSheet: View {
     VStack(alignment: .leading, spacing: 18) {
       SheetHead(soul: it.row.soul, title: L("ปิดงาน “\(Here.job(b) ?? "")”", "Close “\(Here.job(b) ?? "")”"), words: "\(it.row.soul.name) · \(place) · \(b.hsession)")
       VStack(alignment: .leading, spacing: 8) {
-        ForEach(it.facts, id: \.words) { f in
-          HStack(alignment: .firstTextBaseline, spacing: 8) { Image(systemName: f.symbol).font(.system(size: 13, weight: .medium)).foregroundStyle(f.isOpen ? T.needs : T.text2).frame(width: 18); Txt(f.words, .body, T.text).fixedSize(horizontal: false, vertical: true) }.accessibilityElement(children: .combine)
-        }
+        let facts = it.facts
+        if facts.count > 9 { ScrollView { lines(facts) }.frame(height: 230) } else { lines(facts) }
         if it.unsaved == nil, it.problem == nil { HStack(spacing: 8) { SpinArc(T.text2, width: 2).frame(width: 14, height: 14).frame(width: 18); Txt(L("กำลังดูว่ามีอะไรค้างอยู่ไหม", "Looking whether anything is left over"), .body, T.text2) } }
         if let p = it.problem { Txt(p, .body, T.danger).fixedSize(horizontal: false, vertical: true) }
       }
@@ -121,6 +120,13 @@ struct CloseSheet: View {
       }.disabled(it.isBusy).opacity(it.isBusy ? 0.5 : 1)
       HStack(spacing: 8) { if it.isBusy { SpinArc(T.accent, width: 2).frame(width: 16, height: 16) }; Spacer(minLength: 0); Button(L("ยกเลิก", "Cancel")) { nav.sheet = nil }.buttonStyle(Pill()) }
     }.task { await it.look() }
+  }
+  private func lines(_ all: [(symbol: String, words: String, isOpen: Bool)]) -> some View {
+    VStack(alignment: .leading, spacing: 8) {
+      ForEach(all, id: \.words) { f in
+        HStack(alignment: .firstTextBaseline, spacing: 8) { Image(systemName: f.symbol).font(.system(size: 13, weight: .medium)).foregroundStyle(f.isOpen ? T.needs : T.text2).frame(width: 18); Txt(f.words, .body, T.text).fixedSize(horizontal: false, vertical: true) }.accessibilityElement(children: .combine)
+      }
+    }.frame(maxWidth: .infinity, alignment: .leading)
   }
   private func way(_ symbol: String, _ title: String, _ words: String, _ run: @escaping () -> Void) -> some View {
     Hover("way:" + symbol) { over in

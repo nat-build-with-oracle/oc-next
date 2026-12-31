@@ -8,12 +8,12 @@ import SwiftUI
 extension Desk {
   /// what was split off, what the person has to look at first, then what runs, then what waits, and at the end what is through
   var splits: [(note: Note, split: Split)] {
-    func rank(_ s: Split) -> Int { if s.why != nil, s.step != .merged { return 0 }; return switch s.step { case .review: 1; case .working, .making, .issuing: 2; case .queued: 3; case .merged: 4; case .stopped: 5 } }
+    func rank(_ s: Split) -> Int { if s.why != nil && s.step != .merged || s.stays != nil { return 0 }; return switch s.step { case .review: 1; case .working, .making, .issuing: 2; case .queued: 3; case .merged: 4; case .stopped: 5 } }
     let old = Note.now - 86_400_000
-    return files.notes.values.compactMap { n in n.split.map { (n, $0) } }.filter { $0.1.step != .stopped && ($0.1.step != .merged || ($0.1.ended ?? 0) > old) }.sorted { (rank($0.1), $1.0.at) < (rank($1.1), $0.0.at) }
+    return files.notes.values.compactMap { n in n.split.map { (n, $0) } }.filter { $0.1.stays != nil || $0.1.step != .stopped && ($0.1.step != .merged || ($0.1.ended ?? 0) > old) }.sorted { (rank($0.1), $1.0.at) < (rank($1.1), $0.0.at) }
   }
   /// so many wait for the person
-  var splitsWaiting: Int { splits.count { $0.split.step == .review || $0.split.why != nil && $0.split.step != .merged } }
+  var splitsWaiting: Int { splits.count { $0.split.step == .review || $0.split.stays != nil || $0.split.why != nil && $0.split.step != .merged } }
   /// from whom one can split: a chat that is awake and stands in a repository, whom one talks to most in front
   var splitHomes: [Session] {
     let heats = heats
@@ -85,6 +85,8 @@ private struct SplitRow: View {
   @State private var asksMore = false
   @State private var words = ""
   @State private var isSure = false
+  /// what the person has before their eyes, and may say yes to: nothing that comes in between goes along with that press
+  @State private var asked: Ignored?
   @State private var seen: String?
   @State private var focus = ComposerFocus()
   @Environment(\.isNarrow) private var narrow
@@ -99,7 +101,7 @@ private struct SplitRow: View {
           Txt(n.title ?? n.text, .row.weight(.semibold), s.step == .merged ? T.text2 : T.text).lineLimit(3).fixedSize(horizontal: false, vertical: true)
           HStack(spacing: 7) {
             if s.isAtIt, !asks, s.why == nil { SpinArc(T.works, width: 1.5, part: 0.7).frame(width: 11, height: 11) } else { Circle().fill(ink(asks)).frame(width: 9, height: 9) }
-            Txt(state(asks), .small.weight(.medium), asks || s.why != nil && s.step != .merged ? T.needsText : T.text2).fixedSize(horizontal: false, vertical: true)
+            Txt(state(asks), .small.weight(.medium), asks || s.stays != nil || s.why != nil && s.step != .merged ? T.needsText : T.text2).fixedSize(horizontal: false, vertical: true)
           }
           if let more = small { Txt(more, .small, T.text3).lineLimit(1).truncationMode(.middle) }
         }
@@ -107,13 +109,35 @@ private struct SplitRow: View {
         if !narrow { buttons(who, asks) }
       }
       if narrow { buttons(who, asks).padding(.leading, 60) }
+      if let i = s.stays { left(i).padding(.leading, narrow ? 0 : 72) }
       if asksMore { field.padding(.leading, narrow ? 0 : 72) }
     }.padding(.horizontal, 18).padding(.vertical, 15).overlay(alignment: .top) { if !isFirst { Rectangle().fill(T.line).frame(height: 1).padding(.horizontal, 18) } }
       .accessibilityElement(children: .contain).accessibilityLabel([number, n.title ?? n.text, state(asks)].compactMap { $0 }.joined(separator: ", "))
   }
-  private func ink(_ asks: Bool) -> Color { if asks || s.why != nil && s.step != .merged { return T.needs }; return switch s.step { case .review: T.done; case .merged: T.done; default: T.free } }
+  /// what would be lost with its folder. Before one can say yes, all of it stands here
+  private func left(_ i: Ignored) -> some View {
+    let isAsked = asked?.mark == i.mark, shown = isAsked ? i.things : Array(i.things.prefix(4)), rest = i.count - shown.count
+    return VStack(alignment: .leading, spacing: 8) {
+      VStack(alignment: .leading, spacing: 3) {
+        ForEach(shown, id: \.path) { Txt(Say.thing($0), .small, T.text).fixedSize(horizontal: false, vertical: true) }
+        if rest > 0 { Txt(L("และอีก \(rest) รายการ", "and \(rest) more"), .small, T.text2) }
+        Txt(L("อยู่ใน wt/\(s.folder ?? "") ที่เดียว git ไม่เก็บไฟล์พวกนี้ จึงไม่อยู่ใน PR", "Only in wt/\(s.folder ?? ""). Git ignores them, so they are not in the pull request"), .small, T.text2).fixedSize(horizontal: false, vertical: true)
+        if !i.isNamed { Txt(L("มากเกินกว่าจะบอกครบที่นี่ ดูในโฟลเดอร์นั้นเอง", "Too many to name them all here. Look into that folder yourself"), .small, T.text2).fixedSize(horizontal: false, vertical: true) }
+      }
+      if i.isNamed, s.wish == nil {
+        HStack(spacing: 8) {
+          if isAsked {
+            pill(L("ลบ \(i.files) ไฟล์ \(Say.size(i.bytes))", "Delete \(i.files == 1 ? "1 file" : "\(i.files) files"), \(Say.size(i.bytes))")) { asked = nil; desk.wants(n, .tidy, agreed: i.mark) }
+            pill(L("เก็บไว้", "Keep them")) { asked = nil }
+          } else { pill(L("ลบ worktree นี้…", "Delete this worktree…")) { asked = i } }
+        }
+      }
+    }
+  }
+  private func ink(_ asks: Bool) -> Color { if s.stays != nil || asks || s.why != nil && s.step != .merged { return T.needs }; return switch s.step { case .review: T.done; case .merged: T.done; default: T.free } }
   private func state(_ asks: Bool) -> String {
     if let why = s.why, s.step != .merged { return why == "public" ? L("repo นี้ทุกคนเห็นได้ เปิด issue ไหม", "Everybody can see this repository. Open the issue there?") : why == "trust" ? L("Claude Code ถามว่าเชื่อถือไฟล์ในโฟลเดอร์ใหม่ไหม", "Claude Code asks whether it may trust the files in the new folder") : why }
+    if let i = s.stays { return (s.step == .merged ? L("รวมแล้ว PR #\(s.pr ?? 0)", "Merged, pull request #\(s.pr ?? 0)") : L("PR #\(s.pr ?? 0) มาแล้ว", "Pull request #\(s.pr ?? 0) is there")) + " · " + (s.why ?? L("worktree ยังอยู่ เพราะมี \(i.files) ไฟล์ที่อยู่ในนั้นที่เดียว", i.files == 1 ? "its worktree stays: 1 file is only in it" : "its worktree stays: \(i.files) files are only in it")) }
     if asks { return L("ถามคุณอยู่ในแชทของมัน", "It asks you something, in its chat") }
     switch s.step {
     case .queued: return n.issue == nil ? L("รอคิว", "In line") : L("รอคิว · เปิด issue แล้ว", "In line · its issue is open")

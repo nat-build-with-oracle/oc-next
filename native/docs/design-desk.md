@@ -164,6 +164,16 @@ The reader is told that something waits, never what is in it. `scripts/tasks.sh`
 the label `waiting` or `approval`; an open pull request that closes it; the label `doing`, somebody assigned, or an oracle it was given to and that is there; else to do. So no card is dragged from
 column to column. Dragged onto an oracle in the row above it is given to that one. *Share* writes one still HTML file (`BoardFile.swift`), without private repositories and notes unless one says so.
 
+**Worktrees** is the third way to look at it (`SplitPage.swift`, `Splitter.swift`): one line is an issue, a worktree and somebody in it. When its pull request is there and nothing lies outside of it, the
+worktree is put away by itself.
+
+- **What git ignores counts** (`Ignored.swift`). `git status` is silent about a `.env` or a database, and `git worktree remove` deletes them. So they are asked for before Claude Code ends there, and once
+  more right before the folder goes. If there is something, the folder stays, merged or not, and the row names it with its size. *Delete this worktree…* shows all of it, and only then there is a button
+  that deletes. That yes is for what stood there: something written since is asked about anew. More than 60 things are not named, and then there is no button.
+- **What does not count:** folders that build tools make again and git ignores as a whole, a file with the same content at the same place in the main checkout, and links. In doubt it counts: a `dist` that
+  is a repository, a folder that cannot be read, a file git was told not to look at. When it could not be looked at in time, the folder stays.
+- `scripts/ignored.sh` proves it with the real scripts, git and herdr.
+
 ## Canvas
 
 One more place of ours in the bar (*กระดาน*, ⌘6). It is a surface of its own for every oracle, on which it lays what it made and wants to be seen, and one for the person. In the code it is `Slate`,

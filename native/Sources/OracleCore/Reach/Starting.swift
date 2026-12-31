@@ -154,13 +154,14 @@ extension Scripts {
     """# + "\n"
   }
   /// Closes the pane that was made for it, and with it its workspace, unless others are in there; but never one in which there is a conversation. A worktree that was made for it goes, too: git keeps
-  /// one in which anything was written, and a branch that has something of its own
+  /// one in which anything was written, this one in which git ignores something (Ignored.swift), and git a branch that has something of its own
   static func discard(_ r: NewPane) -> String {
-    path + "\(herdr(r)) agent get \(r.pane) </dev/null 2>/dev/null | grep -q '\"agent_session\":{' && { echo 'somebody talks there already' >&2; exit 9; }\n" + (r.made.map { made in #"""
+    path + left + "\(herdr(r)) agent get \(r.pane) </dev/null 2>/dev/null | grep -q '\"agent_session\":{' && { echo 'somebody talks there already' >&2; exit 9; }\n" + (r.made.map { made in #"""
     w=$(\#(herdr(r)) workspace get \#(r.workspace) </dev/null); T=$(printf '%s' "$w" | grep -oE '"checkout_path":"[^"]+"' | head -n 1 | cut -d'"' -f4)
     case "$T" in */wt/\#(made))
-      M=${T%/wt/*}; git -C "$M" worktree unlock "$T" 2>/dev/null
-      \#(herdr(r)) worktree remove --workspace \#(r.workspace) </dev/null && { git -C "$M" branch -d '\#(made)' >/dev/null 2>&1; exit 0; };;
+      M=${T%/wt/*}
+      if left "$T" "$M" 20 && [ "$N" -eq 0 ]; then git -C "$M" worktree unlock "$T" 2>/dev/null
+      \#(herdr(r)) worktree remove --workspace \#(r.workspace) </dev/null && { git -C "$M" branch -d '\#(made)' >/dev/null 2>&1; exit 0; }; fi;;
     esac
 
     """# } ?? "") + "\(herdr(r)) pane close \(r.pane) </dev/null\n"

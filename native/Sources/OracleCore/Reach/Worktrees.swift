@@ -12,8 +12,10 @@ public struct Unsaved: Codable, Equatable, Sendable {
   public var commits: Int
   /// other terminals in the same space. They stay when this one goes
   public var beside: Int
-  public var isClean: Bool { files == 0 && commits == 0 }
-  public init(branch: String, files: Int, commits: Int, beside: Int) { (self.branch, self.files, self.commits, self.beside) = (branch, files, commits, beside) }
+  /// what git ignores and would be lost with its folder (Ignored.swift). nil: that was not looked at, or not to the end
+  public var ignored: Ignored?
+  public var isClean: Bool { files == 0 && commits == 0 && ignored?.isNone == true }
+  public init(branch: String, files: Int, commits: Int, beside: Int, ignored: Ignored? = nil) { (self.branch, self.files, self.commits, self.beside, self.ignored) = (branch, files, commits, beside, ignored) }
 }
 
 /// "fix-gate-solis-29dec-tue2026": the work, whose it is, and the day. Its folder and its branch are both called that
@@ -50,7 +52,7 @@ extension Reach {
   }
   public func unsaved(in s: String) async throws -> Unsaved {
     let b = try job(s)
-    guard let u = Reading.unsaved(try await shell.run(Scripts.unsaved(b), in: b.account, wait: 20)) else { throw PurrError(status: 502, message: "no answer") }
+    guard let u = Reading.unsaved(try await shell.run(Scripts.unsaved(b), in: b.account, wait: 23)) else { throw PurrError(status: 502, message: "no answer") }
     return u
   }
   /// its terminal goes. Its folder, its branch and what was said stay where they are
@@ -106,15 +108,19 @@ extension Scripts {
     echo "@@PANE $W $P $A"
     """# + "\n"
   }
-  /// (without a word that forces: git says no when something would be lost, and so does this)
-  static func tidy(_ b: Body, _ folder: String) -> String {
-    path + there(b) + #"""
+  /// (Without a word that forces. But git says no only to what it knows of, so this asks for what it ignores as well. agreed: the mark of what the person said yes to. Something else is in it now: the
+  /// folder stays, and it says what)
+  static func tidy(_ b: Body, _ folder: String, agreed: String? = nil) -> String {
+    path + left + there(b) + #"""
+    A='\#(agreed.flatMap { $0.range(of: "^[0-9a-f]{40}$", options: .regularExpression) == nil ? nil : $0 } ?? "")'
     N='\#(folder)'; G=$(git -C "$D" rev-parse --path-format=absolute --git-common-dir 2>/dev/null); M=${G%/.git}; T="$M/wt/$N"
     [ -n "$G" ] && [ "$M" != "$G" ] || { echo 'there is no repository' >&2; exit 6; }
     [ -e "$T" ] || { git -C "$M" worktree prune; echo '@@TIDY'; exit 0; }
-    B=$(git -C "$T" branch --show-current)
-    [ "$(git -C "$T" status --porcelain 2>/dev/null | wc -l)" -eq 0 ] || { echo 'files in it are not committed' >&2; exit 7; }
+    # (a computer may be told to be silent about new files, and a status that fails has no lines either)
+    F=$(git -C "$T" status --porcelain --untracked-files=normal --ignore-submodules=none 2>/dev/null) && [ -z "$F" ] || { echo 'files in it are not committed' >&2; exit 7; }
     [ "$(git -C "$T" rev-list --count HEAD --not --remotes 2>/dev/null || echo 1)" -eq 0 ] || { echo 'commits in it are not pushed' >&2; exit 7; }
+    left "$T" "$M" 40 || exit 5
+    [ "$N" -eq 0 ] || { [ "$K" = "$A" ] && [ "$N" -le \#(Ignored.most) ]; } || { printf '%s\n' "$O"; exit 0; }
     git -C "$M" worktree unlock "$T" 2>/dev/null
     w=$(git -C "$M" worktree remove "$T" 2>&1) || { git -C "$M" worktree lock --reason "oracle-one|stays" "$T" 2>/dev/null; printf '%s\n' "$w" | tail -n 1 >&2; exit 5; }
     echo '@@TIDY'
@@ -123,12 +129,14 @@ extension Scripts {
   /// what was started by a shell has no name in herdr yet
   static func call(_ r: NewPane) -> String { path + "herdr --session \(r.session) agent rename \(r.pane) \(r.name) </dev/null\n" }
   static func unsaved(_ b: Body) -> String {
-    path + there(b) + h(b) + #"""
+    path + left + there(b) + h(b) + #"""
     cd "$D" 2>/dev/null || { echo 'its folder is not there any more' >&2; exit 6; }
-    B=$(git branch --show-current); F=$(git status --porcelain 2>/dev/null | wc -l)
+    B=$(git branch --show-current); F=$(git status --porcelain --untracked-files=normal --ignore-submodules=none 2>/dev/null | wc -l)
     C=$(git rev-list --count HEAD --not --exclude="${B:-.}" --branches --remotes 2>/dev/null)
     W=\#(b.pane.split(separator: ":").first.map(String.init) ?? b.pane); O=$(h workspace get "$W" 2>/dev/null | grep -oE '"pane_count":[0-9]+' | head -n 1 | cut -d: -f2)
     echo "@@UNSAVED $((F)) $((C)) $((${O:-1} - 1)) $B"
+    G=$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null); M=${G%/.git}; [ "$M" != "$G" ] || M=
+    left "$(git rev-parse --show-toplevel)" "$M" 14 && printf '%s\n' "$O"; exit 0
     """# + "\n"
   }
   /// (a space goes with its last pane)
@@ -140,6 +148,6 @@ extension Reading {
     guard let l = String(decoding: d, as: UTF8.self).split(separator: "\n").first(where: { $0.hasPrefix("@@UNSAVED ") }) else { return nil }
     let w = l.split(separator: " ", maxSplits: 4, omittingEmptySubsequences: false).map(String.init)
     guard w.count == 5, let f = Int(w[1]), let c = Int(w[2]), let o = Int(w[3]) else { return nil }
-    return Unsaved(branch: w[4], files: f, commits: c, beside: max(0, o))
+    return Unsaved(branch: w[4], files: f, commits: c, beside: max(0, o), ignored: ignored(d))
   }
 }
