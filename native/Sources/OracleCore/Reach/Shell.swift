@@ -30,12 +30,13 @@ public final class RealShell: Shell {
   private let gates = OSAllocatedUnfairLock(initialState: [Account: Gate]())
   public func run(_ script: String, in account: Account, wait: Double, feed: Data?) async throws -> Data {
     guard account.isSafe else { throw PurrError(status: 400, message: "bad address") }
-    if account.isHere || Scripts.isLook(script) { return try await go(script, in: account, wait: wait, feed: feed) }
+    if account.isHere || Scripts.isLook(script) { let d = try await go(script, in: account, wait: wait, feed: feed); if !account.isHere { Traffic.shared.counts(1, d.count + script.utf8.count) }; return d }
     let gate = gates.withLock { all in all[account] ?? { let g = Gate(); all[account] = g; return g }() }
     await gate.enter()
     do {
       try Task.checkCancellation()
       let d = try await go(script, in: account, wait: wait, feed: feed)
+      Traffic.shared.counts(1, d.count + script.utf8.count + (feed?.count ?? 0))
       await gate.leave()
       return d
     } catch { await gate.leave(); throw error }

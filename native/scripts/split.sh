@@ -38,6 +38,13 @@ mkdir -p "$out"/{all,line,open,red,newer}/data
 go line "split=One;split=Two;split=Three;split=Four;wait=6;splits;press=Start now;wait=5;splits" &
 # where others can see it the person is asked first
 echo 1 > "$out/open/public"; go open "split=Paint the fence;wait=3;splits;tree=$out/open1.tree;press=Open it;wait=4;splits" &
+# (the words leave the field when the picture is on the Mac, so that takes a moment)
+# From the held send button of a chat: it begins at once, also when three are at it, and the chat goes on. A picture goes to whoever is in the worktree, and not into the issue
+sips -s format png -Z 300 ../docs/pictures/one.jpg --out "$out/shed.png" > /dev/null
+go off "split=One;split=Two;split=Three;wait=4;watch=Solis;wait=1;bag=$out/shed.png;wait=.6;splitoff=Paint this shed;wait=2.5;goes;tree=$out/off1.tree;wait=5;splits;sent;press=Look;wait=.6;tree=$out/off2.tree" 90 &
+# The field switched to a new worktree, as from the arc over it on an iPad: what is written there begins one, then the field speaks to the chat again. Who thinks better of it takes the cross
+go aside "watch=Solis;wait=1;aside=Count the tiles;wait=.3;goes;tree=$out/aside1.tree;push;wait=1;goes;wait=5;splits;aside=Only a word;wait=.2;press=Not apart;wait=.3;goes;push;wait=2;splits;sent" 90 &
+go bare "watch=Solis;wait=1;bag=$out/shed.png;wait=.6;splitoff;wait=1;splits;tree=$out/bare.tree" &
 # nothing red is merged
 echo 1 > "$out/red/prs"; echo FAILURE > "$out/red/checks"; go red "split=Mend the pump;wait=9;splits;tree=$out/red.tree" &
 # new code that came after the page was looked at does not go along: the press is for what stood there
@@ -54,6 +61,12 @@ check "asked for more it goes on in another folder" way '#81 (working|review) ro
 check "  and the words stand in the issue" all/asked '"issue", "comment", "81".*Also when it rains'
 check "merged with two presses" all/asked '"pr", "merge", "82".*--squash.*--match-head-commit", "bbb"' && check "  and it is through" way '#81 merged'
 check "three at a time, the fourth waits" line.log '^SPLIT - queued' && [ "$(/usr/bin/grep -c 'issues\|"issue", "create"' "$out/line/asked")" = 4 ] && echo "ok    a press begins it anyway" || { echo "FAIL  a press begins it anyway"; failed=$((failed + 1)); }
+check "from the send button of a chat it begins at once, also when three are at it" off.log '^SPLIT [a-z-]+/[a-z-]+#8[0-9] working .*paint-this-shed' && check "  the field is free again, and it says where that went" off1.tree 'begins it in a worktree of its own' && check "  nothing is left in it" off.log '^GOES chat empty'
+check "  its oracle hears the words" off.log 'SENT [0-9]+ Paint this shed' && check "  Look goes to the page of the worktrees" off2.tree 'Paint this shed' && check "  the picture is not in the issue" off/asked 'Paint this shed' 'shed[.]png'
+check "  a picture alone makes no issue, and says so" bare.tree 'Say first what shall be done' && check "  nothing was begun" bare.log '^SPLITS 0'
+check "the field switched to a new worktree says so" aside1.tree 'TextArea "What to do in a new worktree"' && check "  its button, too" aside1.tree 'Button "Begin it in a worktree of its own"'
+check "  what is written there begins one" aside.log '^SPLIT [a-z-]+/[a-z-]+#81 (making|working) .*count-the-tiles' && check "  and after that the field speaks to the chat again" aside.log '^GOES chat empty'
+check "  who takes the cross writes to the chat" aside.log '^GOES chat Only a word' && check "  and begins nothing" aside.log '^SPLITS 1' '^SPLITS 2'
 check "where others can see it the person is asked first" open1.tree 'Everybody can see this repository' && check "  and then it goes on" open.log '^SPLIT [a-z-]+/[a-z-]+#81 (making|working)'
 check "code that came after the person looked is not merged with it" newer.tree "New code came after you looked" && check "  gh was not asked to" newer/asked 'pr", "list' '"pr", "merge"'
 check "nothing red is merged" red.tree 'a check failed' && check "  nobody asked for it" red/asked 'pr", "list' '"pr", "merge"'

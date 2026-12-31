@@ -28,11 +28,14 @@ public struct Picture: View {
   /// a copy of a picture that lies on the computer
   @State private var copy: URL?
   @State private var isGone = false
+  /// it takes a while: only then a ring turns. One that is here already came with a flash of it each time it was scrolled back to
+  @State private var isSlow = false
   /// it cannot be fetched: whoever shows it may leave it out
   private let gone: (() -> Void)?
   public init(_ file: Attachment, width: CGFloat, height: CGFloat, radius: CGFloat = 12, crop: Bool = true, gone: (() -> Void)? = nil) { self.file = file; self.width = width; self.height = height; self.radius = radius; self.crop = crop; self.gone = gone }
   public var body: some View {
-    if let url = copy ?? file.local, let img = Pictures.image(url, max: max(width, height)) {
+    let had = copy ?? file.local
+    if let url = had ?? Boot.shared.store.kept(file), let img = had == nil ? Pictures.ready(url, max: max(width, height)) : Pictures.image(url, max: max(width, height)) {
       let s = img.size, k = min(1, min(width / max(1, s.width), height / max(1, s.height)))
       Button { shown = Pictures.file(url, called: file.name) } label: {
         Image(platform: img).resizable().interpolation(.high).aspectRatio(contentMode: crop ? .fill : .fit)
@@ -43,8 +46,9 @@ public struct Picture: View {
     } else if Self.fetches || file.path.hasPrefix("shot:") || file.path.hasPrefix("disk:") {
       ZStack {
         RoundedRectangle(cornerRadius: radius, style: .continuous).fill(Color.primary.opacity(0.06))
-        if isGone { Label(L("เปิดรูป \(file.name) ไม่ได้", "\(file.name) cannot be shown"), systemImage: "photo").font(.footnote).foregroundStyle(.secondary).lineLimit(1).padding(.horizontal, 10) } else { ProgressView() }
+        if isGone { Label(L("เปิดรูป \(file.name) ไม่ได้", "\(file.name) cannot be shown"), systemImage: "photo").font(.footnote).foregroundStyle(.secondary).lineLimit(1).padding(.horizontal, 10) } else if isSlow { ProgressView() }
       }
+      .task { try? await Task.sleep(for: .milliseconds(400)); if !Task.isCancelled { isSlow = true } }
       .frame(width: width, height: crop ? height : min(height, width * 0.62))
       .accessibilityElement().accessibilityLabel(isGone ? L("เปิดรูป \(file.name) ไม่ได้", "\(file.name) cannot be shown") : L("กำลังโหลดรูป \(file.name)", "Loading \(file.name)"))
       .task(id: [file.id, file.path]) {

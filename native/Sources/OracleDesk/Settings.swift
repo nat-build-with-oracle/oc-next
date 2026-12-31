@@ -42,6 +42,7 @@ struct SettingsView: View {
       VStack(alignment: .leading, spacing: 8) {
         Txt("AI", .body, T.text2)
         Toggle(isOn: Binding(get: { desk.docks }, set: { desk.docks = $0 })) { Txt(L("Dock ในหน้าอื่น: 4 ตัวที่คุยบ่อยสุด", "Dock on the other pages: the four you talk to most"), .body, T.text) }.toggleStyle(.switch).controlSize(.small)
+        Toggle(isOn: Binding(get: { Speed.shared.isOn }, set: { Speed.shared.isOn = $0 })) { Txt(L("แสดงความเร็วบนหน้าจอ: fps, CPU, หน่วยความจำ, เน็ต", "Show the speed on the screen: fps, CPU, memory, network"), .body, T.text) }.toggleStyle(.switch).controlSize(.small)
         Toggle(isOn: $allow.commands) { Txt(L("ให้ AI บน Mac นี้สั่งแอปนี้ได้", "Let an AI on this Mac work this app"), .body, T.text) }.toggleStyle(.switch).controlSize(.small)
         Toggle(isOn: $allow.canvas) { Txt(L("ให้ oracle วางของบนกระดานของตัวเองได้", "Let the oracles lay things on their canvases"), .body, T.text) }.toggleStyle(.switch).controlSize(.small).disabled(!allow.commands)
         Toggle(isOn: $allow.opens) { Txt(L("ให้เปิด session ได้โดยไม่ต้องกด", "Let it open sessions without a press of the button"), .body, T.text) }.toggleStyle(.switch).controlSize(.small).disabled(!allow.commands)

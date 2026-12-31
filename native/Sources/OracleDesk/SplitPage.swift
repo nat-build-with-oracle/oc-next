@@ -24,12 +24,36 @@ extension Desk {
   func split() {
     let t = pad.splitWords.trimmingCharacters(in: .whitespacesAndNewlines)
     guard !t.isEmpty, let home = splitHome else { return }
-    var n = Note(t, reads: false), s = Split(home: home.spot)
+    if begins(t, from: home) { pad.splitWords = "" }
+  }
+  /// now: it does not wait for one of those at work to be through
+  @discardableResult private func begins(_ words: String, from home: Session, pictures: [String] = [], now: Bool = false) -> Bool {
+    var n = Note(words, reads: false), s = Split(home: home.spot)
     // (once said for a repository it is not asked again)
     if splits.contains(where: { $0.split.isOpen == true && $0.note.issue?.hasPrefix((reach.board.soul(of: home.chat)?.id ?? "?") + "#") == true }) { s.isOpen = true }
+    if now { s.wish = .start }
+    if !pictures.isEmpty { s.pictures = pictures }
     n.split = s
     withAnimation(Motion.isLess ? nil : .easeOut(duration: 0.18)) { files.note([n]) }
-    if files.notes[n.id] != nil { pad.splitWords = "" }
+    return files.notes[n.id] != nil
+  }
+  /// a chat from which one can split off: it stands in a repository of GitHub, or another place of its oracle does
+  func splitsFrom(_ s: Session) -> Session? { let m = main(of: s); return canSprout(m) ? m : canSprout(s) ? s : nil }
+  /// What stands in the field of a chat goes apart from it: an issue, a worktree and somebody in it, at once, while this one goes on with what it does (Nat, 31 Dec 2026)
+  func splitsOff(_ w: Watch) {
+    guard let s = w.session, let home = splitsFrom(s) else { return }
+    let text = w.draft.trimmingCharacters(in: .whitespacesAndNewlines), bags = w.bags, who = names[s.id] ?? s.soul
+    guard !text.isEmpty else { w.problem = L("เขียนก่อนว่าอยากให้ทำอะไร รูปอย่างเดียวเปิด issue ไม่ได้", "Say first what shall be done. A picture alone makes no issue"); return }
+    let go = { (paths: [String]) in
+      guard self.begins(text, from: home, pictures: paths, now: true) else { return }
+      self.told = Told(face: self.face(s), who: who, what: L("แยกไปทำใน worktree ใหม่", "begins it in a worktree of its own"), undo: nil, yes: (L("ดู", "Look"), { [weak self] in self?.splits(from: home) }))
+    }
+    if bags.isEmpty { go([]); (w.draft, w.isApart) = ("", false); return w.focus.take() }
+    // (its pictures have to be on the Mac first: until then the words stay in the field)
+    Task {
+      do { var paths: [String] = []; for b in bags { paths.append(try await b.arrives()) }; go(paths); if w.session?.spot == s.spot { (w.draft, w.isApart) = ("", false); for b in bags { w.drop(b) } } }
+      catch { w.problem = Say.problem((error as? PurrError)?.message ?? error.localizedDescription) }
+    }
   }
   /// agreed: what the pull request stood at when the person first pressed Merge. What comes in between that press and the second is not agreed to
   func wants(_ n: Note, _ w: Split.Wish, more: String? = nil, agreed: String? = nil) { files.note(n.id) { if var s = $0.split { (s.wish, s.more) = (w, more ?? s.more); s.agreed = agreed; $0.split = s } } }

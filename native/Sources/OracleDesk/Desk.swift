@@ -166,6 +166,9 @@ enum Level: String, CaseIterable {
   let slate = SlatePad()
   /// what plugins show here (Shelf.swift)
   let shelf: PluginShelf
+  /// Where a finger that goes sideways over a chat leads: to the next place in the row above it, to the next tab, or nowhere. (It was the tab alone, and one landed on another page without meaning to: Nat, 31 Dec 2026)
+  enum Swipe: String, CaseIterable { case places, tabs, off }
+  var swipe = Swipe(rawValue: UserDefaults.standard.string(forKey: "swipe") ?? "") ?? .places { didSet { if remembers { UserDefaults.standard.set(swipe.rawValue, forKey: "swipe") } } }
   /// yes: what the person may press in its place, and what that says. waits: somebody else asks it, and it comes back when another word came between
   struct Told: Identifiable { let id = UUID(); var face: Face, who: String, what: String, undo: (() -> Void)?; var yes: (words: String, then: () -> Void)?; var seconds = 9.0; var waits = false; let began = Date.now }
 
@@ -540,8 +543,10 @@ enum Level: String, CaseIterable {
   }
   /// The megaphone at the head of its places is one thing with the one in the field: pressed, all of them are read together and all of them hear what is written, until a place is pressed, or the cross in the field.
   /// (For some hours they were two, and with the megaphone on there was still an arrow that spoke to one place only. Nat, 31 Dec 2026)
-  func goesToAll(_ w: Watch, _ s: Session) -> Bool { w.isAll && !w.isScreen && w.asks == nil && w.bags.isEmpty && spots(of: s).count { !$0.session.isAsleep } > 1 }
-  func sends(_ w: Watch) { if let s = w.session, goesToAll(w, s) { tellsAll(w, s) } else { w.send(reach) } }
+  func goesToAll(_ w: Watch, _ s: Session) -> Bool { w.isAll && !w.isApart && !w.isScreen && w.asks == nil && w.bags.isEmpty && spots(of: s).count { !$0.session.isAsleep } > 1 }
+  func sends(_ w: Watch) { if let s = w.session, goesApart(w, s) { splitsOff(w) } else if let s = w.session, goesToAll(w, s) { tellsAll(w, s) } else { w.send(reach) } }
+  /// What is written in this field begins a piece of work beside this chat. (Also while its oracle asks something: these words are for somebody else)
+  func goesApart(_ w: Watch, _ s: Session) -> Bool { w.isApart && splitsFrom(s) != nil }
   /// What stands in the field of its card goes to every place it is in: as ⌘L does it in herdr. A command wants a second one, so it goes the way of the megaphone
   func tellsAll(_ w: Watch, _ s: Session) {
     let text = w.draft.trimmingCharacters(in: .whitespacesAndNewlines)

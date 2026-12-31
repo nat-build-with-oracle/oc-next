@@ -274,6 +274,8 @@ public final class DemoShell: Shell, @unchecked Sendable {
   }
   /// what got into a chat, and whose
   public nonisolated(unsafe) static var sent: [String] = []
+  /// so many pictures were fetched from the disk of a computer
+  public nonisolated(unsafe) static var fetched = 0
   public static let places: Places = { var p = Places(); p.accounts = ["kim@attic.example", "ada@garden.example", "kim@barn.example"]; p.asksHerdr = false; return p }()
 
   private static func text(_ o: Any) -> String { (try? JSONSerialization.data(withJSONObject: o, options: [.sortedKeys, .withoutEscapingSlashes])).map { String(decoding: $0, as: UTF8.self) } ?? "" }
@@ -376,6 +378,7 @@ public final class DemoShell: Shell, @unchecked Sendable {
       if script.contains("MIME::Base64"), let b = script.firstMatch(of: /' ([0-9a-f-]{36}) ([A-Za-z0-9+\/=]+)\n$/), let f = Data(base64Encoded: String(b.2)) {
         let path = String(decoding: f, as: UTF8.self)
         guard talks[String(b.1)]?.contains(where: { $0.contains(path) }) == true, let d = files[account.target + path] else { throw PurrError(status: 4, message: "no picture there") }
+        Self.fetched += 1
         return Data(d.base64EncodedString().utf8)
       }
       guard let s = script.firstMatch(of: /'"([0-9a-f-]{36})"'/), let i = agents.firstIndex(where: { $0.sid == s.1 && $0.at == account.target }) else { throw PurrError(status: 9, message: "it is not in that pane any more") }
