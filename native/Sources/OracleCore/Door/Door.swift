@@ -107,6 +107,12 @@ import Observation
       case "GET /one/menu": return .json(WireAskAnswer(ask: try await reach.menu(id)))
       case "GET /one/face": guard let d = await picture(id) else { throw PurrError(status: 404, message: "no picture") }; return .data(200, d, "image/png")
       case "POST /one/file": let name = try reach.keep(a.body, a.query["name"] ?? "file"); return .json(WireUpload(path: name, mediaType: Transcript.mediaType(name)))
+      // (a large one in pieces: BigFile.swift)
+      case "GET /one/piece": return .json(DoorPiece(at: reach.had(a.query["key"] ?? "")))
+      case "POST /one/piece":
+        let p = try reach.takes(a.body, at: a.query["at"].flatMap { Int($0) } ?? -1, of: a.query["of"].flatMap { Int($0) } ?? 0, key: a.query["key"] ?? "", name: a.query["name"] ?? "file")
+        if let n = p.path, !id.isEmpty { reach.carries(n, for: id) }
+        return .json(p)
       // (a very large one gets smaller here: the line to a device may be a phone's)
       case "GET /one/shot": return .data(200, SentFile.ready(try await reach.picture("shot:\(id)/\(a.query["at"] ?? "").png"), "a.png").0, "application/octet-stream")
       case "GET /one/disk": return .data(200, SentFile.ready(try await reach.picture("disk:\(id)|\(a.query["path"] ?? "")"), "a.png").0, "application/octet-stream")

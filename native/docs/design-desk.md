@@ -239,6 +239,16 @@ Whoever sits together in one space of herdr sits together here, too (`Room.swift
   A room that was made in herdr can be parted as well; then each space is called after who comes into it.
 - `scripts/den.sh` proves both with the real herdr, `scripts/rooms.sh` the page, and the way from an iPad.
 
+## A large file
+
+A picture goes to the Mac at once. What has more than 20 megabytes, a film from the iPad mostly, goes in pieces of eight, up to two gigabytes (`OracleCore/Reach/BigFile.swift`).
+
+- **One sees how far it is**: a ring and a percentage on its tile, and how large it is.
+- **A line that breaks costs one piece.** The Mac says how much it has, and the iPad goes on from there, by itself, also after the app was away. The same file is known again by its name, size and date.
+- Nobody holds more than a piece of it in memory. A Mac with little room on its disk says so before the first piece is written; a piece that nobody has come back to is taken away after a day.
+- For an oracle on another computer it is carried on from the Mac as soon as it is there, while the words are still being written.
+- `scripts/big.sh` proves it over a line that is cut four times.
+
 ## Voice
 
 An orb of dark glass that moves with the voice (`VoicePage.swift`; `Orb.swift` and `OrbEar.swift` in OracleKit). The first step is the orb alone: nothing is understood, and no oracle hears of it.
