@@ -13,6 +13,7 @@
 		055BA45DEDB556BA9C47B6A7 /* RoomsPage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 26D38F2C19184CF01E1E1A8F /* RoomsPage.swift */; };
 		08D85699B0CB8053D65C8EC4 /* NewSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7D3CAA8E3B700150D280DC03 /* NewSession.swift */; };
 		0AE0931E1C84B6A2C38D1D4D /* RowSwipe.swift in Sources */ = {isa = PBXBuildFile; fileRef = 33142F9F55952E47D2B804EE /* RowSwipe.swift */; };
+		0E7DFD1D623019F7DFB25D8C /* SentPage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8F154050DF14F45F2292F64C /* SentPage.swift */; };
 		0EC9FEB6155E08F8D25885C3 /* Holding.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9FD3969A39B4A001873A02E0 /* Holding.swift */; };
 		0F4D995AD47D50EE089115A2 /* WorkFold.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA297C99008079A84EF54F30 /* WorkFold.swift */; };
 		0F607E396EF48ABCBC50646B /* Finder.swift in Sources */ = {isa = PBXBuildFile; fileRef = 522360D51126461A33A31309 /* Finder.swift */; };
@@ -95,6 +96,7 @@
 		9E019F62938784D340D9DBBB /* Two.swift in Sources */ = {isa = PBXBuildFile; fileRef = F9F37FBB79C763055B2D10BB /* Two.swift */; };
 		9F2F4FA8A3EB0FAC82F44345 /* SlateItem.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9D20E6A475F1C0F6B2752BF8 /* SlateItem.swift */; };
 		A057F0ACD0FF27A58C95C06B /* Sprout.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1DF89E87718A98280BD7112C /* Sprout.swift */; };
+		A0C3603DB1009FFA618B9E9A /* SentPage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8F154050DF14F45F2292F64C /* SentPage.swift */; };
 		A325DCFFFC7DBBD982225BB0 /* EdgePull.swift in Sources */ = {isa = PBXBuildFile; fileRef = 19711226806176630A63B9AA /* EdgePull.swift */; };
 		A37071EFC2C8DA87FAC466A8 /* Dock.swift in Sources */ = {isa = PBXBuildFile; fileRef = E2F4E65574C7B0073ABAB413 /* Dock.swift */; };
 		A37A65B016C319BAA50B9E6D /* Plugins.swift in Sources */ = {isa = PBXBuildFile; fileRef = 577D725130B910031D454A7B /* Plugins.swift */; };
@@ -234,6 +236,7 @@
 		84378AB58A2D73349345639E /* Souls.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Souls.swift; sourceTree = "<group>"; };
 		844443B055FACD799FA27193 /* BoardFile.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BoardFile.swift; sourceTree = "<group>"; };
 		8B186B8B47B796AB22AA1987 /* TasksPage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TasksPage.swift; sourceTree = "<group>"; };
+		8F154050DF14F45F2292F64C /* SentPage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SentPage.swift; sourceTree = "<group>"; };
 		9326CCACDF7A05EB11E4A73A /* AskMenu.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AskMenu.swift; sourceTree = "<group>"; };
 		95365D7EF2187DCA4DE3C8B2 /* Watch.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Watch.swift; sourceTree = "<group>"; };
 		9627778B86B120D7C2DAABDB /* Grok.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Grok.xcassets; sourceTree = "<group>"; };
@@ -490,6 +493,7 @@
 				26D38F2C19184CF01E1E1A8F /* RoomsPage.swift */,
 				33142F9F55952E47D2B804EE /* RowSwipe.swift */,
 				C5EC0AA9DCFE9BB6BB753F11 /* Satellites.swift */,
+				8F154050DF14F45F2292F64C /* SentPage.swift */,
 				4B5A8E675EDA5D2EB590C744 /* Shelf.swift */,
 				6F94FE631FA6447AE10EB37D /* Sides.swift */,
 				ED3EE917EB142F49D2E8A528 /* Signs.swift */,
@@ -910,6 +914,7 @@
 				055BA45DEDB556BA9C47B6A7 /* RoomsPage.swift in Sources */,
 				0AE0931E1C84B6A2C38D1D4D /* RowSwipe.swift in Sources */,
 				E91E40D67E84D98A41D346D1 /* Satellites.swift in Sources */,
+				A0C3603DB1009FFA618B9E9A /* SentPage.swift in Sources */,
 				2BA4680362926E0F0CB33CD6 /* Shelf.swift in Sources */,
 				A3E8A1E6AC6FF3F5B938A91B /* Sides.swift in Sources */,
 				3787B98BB965798B3122AD74 /* Signs.swift in Sources */,
@@ -1032,6 +1037,7 @@
 				84E69B95DB7E21DA5482CEA1 /* RoomsPage.swift in Sources */,
 				735120B97EA2C4685DAAA198 /* RowSwipe.swift in Sources */,
 				5CD19E74A965479F13E5DE98 /* Satellites.swift in Sources */,
+				0E7DFD1D623019F7DFB25D8C /* SentPage.swift in Sources */,
 				D6C46759C4C89B9086CDBFD3 /* Shelf.swift in Sources */,
 				615B02C0869DB522CBBAF392 /* Sides.swift in Sources */,
 				D94E2CF9EFA5AD98251113B6 /* Signs.swift in Sources */,

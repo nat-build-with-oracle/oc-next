@@ -282,15 +282,17 @@ import SwiftUI
     private(set) var trouble: String?
     @ObservationIgnored private let go: (Bag) async throws -> String
     @ObservationIgnored private var way: Task<String, Error>?
-    init(_ name: String, _ local: URL?, _ reach: any Reaching, _ fetch: @escaping @Sendable () async -> URL?) {
+    /// sent: it is on the Mac already, under this name, and is not brought there again
+    init(_ name: String, _ local: URL?, _ reach: any Reaching, sent: String? = nil, _ fetch: @escaping @Sendable () async -> URL?) {
       (self.name, self.local) = (name, local)
       go = { bag in
         if bag.local == nil || !bag.isHere {
           guard let u = await fetch() else { throw PurrError.unreadable }
           // (made ready beside the screen's own work, for the field and for the chat)
           for side in [Bag.side, Shots.large.width] { await Pictures.prepare(u, max: side) }
-          (bag.local, bag.name, bag.isHere) = (u, u.lastPathComponent, true)
+          (bag.local, bag.name, bag.isHere) = (u, sent == nil ? u.lastPathComponent : bag.name, true)
         }
+        if let sent { return sent }
         return try await reach.upload(bag.local!, name: bag.name, mediaType: Transcript.mediaType(bag.name)).path
       }
       start()
@@ -319,6 +321,14 @@ import SwiftUI
     problem = nil
     bags.append(Bag(name, local, reach, fetch))
   }
+  /// one that was sent before (SentPage.swift)
+  func attach(_ p: SentPicture, _ reach: any Reaching) {
+    guard session != nil, asks == nil, bags.count < 10 else { return }
+    problem = nil
+    bags.append(Bag(p.title, nil, reach, sent: p.name) { await Boot.shared.store.shown(p.file(small: false)) })
+  }
+  /// the pictures that were sent stand over the page, to choose from
+  var showsSent = false
   func drop(_ b: Bag) { bags.removeAll { $0.id == b.id } }
   /// what was sent from here is shown as it was picked: out of the transcript it would have to be fetched again
   private var sentFiles: [String: [Attachment]] = [:]
@@ -1343,6 +1353,7 @@ private struct WriteBack: View {
         }.padding(.leading, low).padding(.trailing, low).frame(minHeight: tall).fixedSize(horizontal: false, vertical: true).background(T.ink(0.06), in: .rect(cornerRadius: tall / 2, style: .continuous)).overlay(PillRim(apart ? T.done : isAll ? T.works : T.ink(0.14), lineWidth: isAll || apart ? 1.5 : 1, corner: tall / 2))
       }
     }.padding(.horizontal, 12).padding(.vertical, 11).moves(.easeOut(duration: 0.18), w.bags.count)
+      .sheet(isPresented: $w.showsSent) { SentPage(w: w, reach: desk.reach) }
       #if os(iOS)
       .modifier(FieldMoons(desk: desk, w: w, s: s))
       #endif
@@ -1351,10 +1362,13 @@ private struct WriteBack: View {
   private var plus: some View {
     let mark = Image(systemName: "plus").font(.system(size: 17, weight: .medium)).foregroundStyle(T.text).frame(width: desk.isPhone ? 44 : 34, height: desk.isPhone ? 44 : 34).contentShape(Circle())
     #if os(iOS)
-    return AttachMenu(add: { name, fetch in w.attach(name, nil, desk.reach, fetch) }, done: { w.focus.take() }) { mark }.tint(T.text)
+    return AttachMenu(add: { name, fetch in w.attach(name, nil, desk.reach, fetch) }, done: { w.focus.take() }, sent: { w.showsSent = true }) { mark }.tint(T.text)
     #else
     let words = L("แนบรูปหรือไฟล์", "Attach a picture or a file")
-    return Button { Mac.pickFiles { w.attach($0, desk.reach); w.focus.take() } } label: { mark }.buttonStyle(.plain).hand().help(words).accessibilityLabel(words)
+    return Menu {
+      Button(L("เลือกไฟล์หรือรูป…", "Choose files or pictures…"), systemImage: "folder") { Mac.pickFiles { w.attach($0, desk.reach); w.focus.take() } }
+      Button(L("รูปที่ส่งไปแล้ว…", "Pictures sent before…"), systemImage: "clock.arrow.circlepath") { w.showsSent = true }
+    } label: { mark }.menuIndicator(.hidden).buttonStyle(.plain).hand().help(words).accessibilityLabel(words)
     #endif
   }
 }

@@ -49,6 +49,10 @@ public protocol Reaching: PurrAPI {
   func close(_ s: String) async throws
   /// somebody waits for the answers of these: read them as soon as they grow. true: that is done elsewhere, the store has nothing to do
   func peeks(_ sessions: [String]) -> Bool
+  /// The pictures that were sent (SentShelf.swift); from how many on the older ones are offered to be cleared away, which deletes nothing; and the end of those with these names
+  func sentPictures() async throws -> SentShelf
+  func keepsSent(_ most: Int) async throws -> SentShelf
+  func clearsSent(_ names: [String]) async throws -> SentShelf
   /// What plugins show there (PluginAsk.atDoor): the Oracle One of a Mac answers a device beside it. nil: nobody there knows them. An app on the Mac itself asks through a socket
   func plugins(_ q: PluginAsk) async -> Data?
 }

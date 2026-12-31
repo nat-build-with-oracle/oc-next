@@ -112,7 +112,7 @@ struct FileDrop: DropDelegate {
 /// the "+" beside the text field: camera, photos, files. The label is the look's.
 public struct AttachMenu<Mark: View>: View {
   public typealias Fetch = @Sendable () async -> URL?
-  let add: (String, @escaping Fetch) -> Void, done: () -> Void, mark: Mark
+  let add: (String, @escaping Fetch) -> Void, done: () -> Void, sent: (() -> Void)?, mark: Mark
   @State private var photos = false
   @State private var files = false
   @State private var camera = false
@@ -120,12 +120,13 @@ public struct AttachMenu<Mark: View>: View {
   @State private var picked: [PhotosPickerItem] = []
   /// to the chat it was picked for, whatever is open when it is here
   public init(_ nav: Nav, @ViewBuilder label: () -> Mark) { self.init(add: { name, fetch in if let c = nav.chat { nav.store.attach(name, to: c, from: fetch) } }, done: { nav.focus.take() }, label: label) }
-  /// add: a file under this name, which may still have to come here. done: all that was picked is handed on
-  public init(add: @escaping (String, @escaping Fetch) -> Void, done: @escaping () -> Void, @ViewBuilder label: () -> Mark) { self.add = add; self.done = done; mark = label() }
+  /// add: a file under this name, which may still have to come here. done: all that was picked is handed on. sent: opens the pictures that were sent before, where there is such a page
+  public init(add: @escaping (String, @escaping Fetch) -> Void, done: @escaping () -> Void, sent: (() -> Void)? = nil, @ViewBuilder label: () -> Mark) { self.add = add; self.done = done; self.sent = sent; mark = label() }
   public var body: some View {
     Menu {
       if UIImagePickerController.isSourceTypeAvailable(.camera) { Button(L("ถ่ายรูป", "Take a photo"), systemImage: "camera") { camera = true } }
       Button(L("รูปและวิดีโอ", "Photos and videos"), systemImage: "photo.on.rectangle") { photos = true }
+      if let sent { Button(L("รูปที่ส่งไปแล้ว", "Pictures sent before"), systemImage: "clock.arrow.circlepath", action: sent) }
       Button(L("ไฟล์", "Files"), systemImage: "folder") { files = true }
       Button(L("อัดเสียง", "Record your voice"), systemImage: "mic") { records = true }
     } label: { mark }

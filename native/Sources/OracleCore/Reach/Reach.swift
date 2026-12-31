@@ -122,7 +122,9 @@ public final class Reach: Reaching, @unchecked Sendable {
   public init(shell: Shell, file: URL?, notes: URL? = nil, places: Places? = nil, every: Double = 4, panesOnly: Bool = false, connect: @escaping @Sendable (URL) -> PurrAPI = { HTTPPurr(base: $0) }) {
     self.shell = shell
     self.file = file
+    let own = notes ?? file?.deletingLastPathComponent()
     sent = Self.folder(file == nil)
+    room = Self.room(sent, own, isMadeUp: file == nil)
     book = NapBook(notes ?? file?.deletingLastPathComponent())
     _every = every
     self.panesOnly = panesOnly
@@ -572,8 +574,10 @@ public final class Reach: Reaching, @unchecked Sendable {
   // ── files ──
   /// What was sent from here, or came from an iPad: one copy of each, under its name. (With made-up computers nothing of it stays)
   private let sent: URL
+  private let room: SentRoom
   private static func folder(_ isMadeUp: Bool) -> URL {
     #if os(macOS)
+    if let own = ProcessInfo.processInfo.environment["OC_NEXT_SENT"], !own.isEmpty { return URL(fileURLWithPath: own) }
     let to = isMadeUp ? FileManager.default.temporaryDirectory.appending(path: "sent-\(UUID().uuidString.prefix(8))") : FileManager.default.homeDirectoryForCurrentUser.appending(path: ".cache/oc-next/sent")
     #else
     let to = FileManager.default.temporaryDirectory.appending(path: "sent")
@@ -581,7 +585,19 @@ public final class Reach: Reaching, @unchecked Sendable {
     try? FileManager.default.createDirectory(at: to, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
     return to
   }
-  /// kept here under a name of its own, until a message takes it along
+  /// Only an app that lives in the folder that counts clears away what lies in the one that counts: one for a check knows nothing of the messages that wait there
+  private static func room(_ sent: URL, _ notes: URL?, isMadeUp: Bool) -> SentRoom {
+    #if os(macOS)
+    let isOurs = isMadeUp || ProcessInfo.processInfo.environment["OC_NEXT_SENT"]?.isEmpty == false || notes.map { RealFolder.same($0.path, RealFolder.path) } == true
+    #else
+    let isOurs = true
+    #endif
+    return SentRoom(folder: sent, notes: isOurs ? notes : nil)
+  }
+  public func sentPictures() async throws -> SentShelf { let r = room; return await Task.detached { r.shelf() }.value }
+  public func keepsSent(_ most: Int) async throws -> SentShelf { let r = room; return try await Task.detached { try r.keeps(most) }.value }
+  public func clearsSent(_ names: [String]) async throws -> SentShelf { let r = room; return await Task.detached { r.clears(names) }.value }
+  /// kept here under a name of its own, until a message takes it along, and after that until the person clears it away (SentShelf)
   func keep(_ d: Data, _ name: String) throws -> String {
     guard d.count <= SentFile.most else { throw PurrError.tooLarge }
     let (d, name) = SentFile.ready(d, name), mine = SentFile.name(name)
@@ -608,6 +624,7 @@ public final class Reach: Reaching, @unchecked Sendable {
   private func place(_ name: String, in a: Account) async throws -> String {
     let mine = sent.appending(path: name)
     guard SentFile.isName(name), FileManager.default.fileExists(atPath: mine.path) else { throw PurrError(status: 404, message: PurrError.unreadable.message) }
+    room.used(name)
     if a.isHere { return mine.path }
     let key = "\(a.target)/\(name)", way = lock.withLock { () -> Task<String, Error> in
       if let t = placed[key] { return t }
@@ -633,6 +650,7 @@ public final class Reach: Reaching, @unchecked Sendable {
       do { if let p = Data(base64Encoded: try await shell.run(Scripts.disk(b.session, file), in: b.account, wait: 60)) { return p } } catch let e as PurrError where e.status != 4 { throw e } catch {}
       throw PurrError(status: 404, message: "no picture")
     }
+    if let (name, small) = SentRoom.asked(path) { let r = room; return try await Task.detached { try r.picture(name, small: small) }.value }
     guard path.hasPrefix("shot:"), let i = path.lastIndex(of: "/") else { throw PurrError(status: 404, message: "no picture") }
     let at = path[path.index(after: i)...].prefix { $0 != "." }.split(separator: "-").compactMap { Int($0) }
     guard let b = body(String(path[path.index(path.startIndex, offsetBy: 5)..<i])), Scripts.isSession(b.session), at.count == 2, at[0] > 8, (1...40_000_000).contains(at[1]) else { throw PurrError(status: 404, message: "no picture") }

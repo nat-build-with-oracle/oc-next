@@ -358,7 +358,11 @@ public final class FarReach: Reaching, @unchecked Sendable {
   private struct Kept: Decodable { var ok: Bool }
   /// what the system wrote about this app goes to the Mac. true: it has it. (An older one does not know the word: then it stays here)
   public func diary(_ d: Data) async -> Bool { let k: Kept? = try? await line.send(d, to: "/one/diary", wait: 60); return k?.ok == true }
+  public func sentPictures() async throws -> SentShelf { try await known { try await line.get("/one/sent", wait: 30) } }
+  public func keepsSent(_ most: Int) async throws -> SentShelf { try await known { try JSONDecoder().decode(SentShelf.self, from: await line.post("/one/sent", DoorKeeps(most: most), wait: 30)) } }
+  public func clearsSent(_ names: [String]) async throws -> SentShelf { try await known { try JSONDecoder().decode(SentShelf.self, from: await line.post("/one/sent/clear", DoorIDs(ids: names), wait: 60)) } }
   public func picture(_ path: String) async throws -> Data {
+    if let (name, small) = SentRoom.asked(path) { return try await line.fetch("/one/sent/picture?name=\(line.esc(name))" + (small ? "&small=1" : ""), wait: 90) }
     if let (id, file) = SentFile.onDisk(path) { return try await line.fetch("/one/disk?id=\(line.esc(id))&path=\(line.esc(file))", wait: 90) }
     guard path.hasPrefix("shot:"), let i = path.lastIndex(of: "/") else { throw PurrError(status: 404, message: "no picture") }
     return try await line.fetch("/one/shot?id=\(line.esc(String(path[path.index(path.startIndex, offsetBy: 5)..<i])))&at=\(line.esc(String(path[path.index(after: i)...].prefix { $0 != "." })))", wait: 90)
