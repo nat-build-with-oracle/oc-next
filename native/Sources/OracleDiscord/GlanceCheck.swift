@@ -16,6 +16,8 @@ enum GlanceCheck {
     check("at work, also when herdr does not know it yet", seen("idle", field: "", foot: foot + " · esc to interrupt")?.doing(now) == .works)
     check("its turn is over, and something runs on in the background: free", seen("working", field: "", foot: foot + " · 1 shell · ↓ to manage")?.doing(now) == .free(since: 1_799_999_000))
     check("it works, and something runs in the background as well", seen("working", field: "", foot: foot + " · 1 shell · esc to interrupt · ↓ to manage")?.doing(now) == .works)
+    let narrow = "@@AGENT {\"result\":{\"agent\":{\"agent_status\":\"idle\"}}}\n@@SAID 5\n@@TURN\n@@FIELD\n54\n\n@@FOOT\n⏵⏵ bypass permissions on · 1 shell · esc to inter…"
+    check("in a narrow terminal that is cut off, and herdr calls it idle: the row over the field tells", Glance.read(Data(narrow.utf8), now: now)?.doing(now) == .works && Glance.read(Data(narrow.replacing("@@TURN\n", with: "").utf8), now: now)?.doing(now) == .free(since: 5))
     check("half-written words", seen("idle", field: "please do not", foot: foot)?.doing(now) == .typing)
     check("a question", seen("blocked", field: nil, foot: "Esc to cancel · Tab to amend")?.doing(now) == .asks)
     check("a question that herdr takes for the end", seen("done", field: nil, foot: "Enter to select · ↑/↓ to navigate · Esc to cancel")?.doing(now) == .asks)

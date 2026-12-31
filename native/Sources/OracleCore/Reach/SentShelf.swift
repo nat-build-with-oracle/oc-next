@@ -2,7 +2,7 @@ import Foundation
 import ImageIO
 import UniformTypeIdentifiers
 
-// The pictures that were sent, to look at once more and to send again. The Mac keeps a copy of each (Reach.keep). They are the person's: none is
+// The pictures, films and files that were sent, to look at once more and to send again, and to see what takes the room. The Mac keeps a copy of each (Reach.keep). They are the person's: none is
 // deleted by itself. What is older than the last so many (how many, the person says) is offered to be cleared away, by name, number and size, and only what was shown goes. A device asks the Mac for them.
 
 public struct SentPicture: Codable, Equatable, Identifiable, Sendable {
@@ -16,6 +16,9 @@ public struct SentPicture: Codable, Equatable, Identifiable, Sendable {
   public var id: String { name }
   /// as it was called before it came here
   public var title: String { Transcript.staged(name) }
+  /// A film or another file is known by its name and size alone: it may be 2 GB, and is not read for the page
+  public var isPicture: Bool { SentFile.isPicture(name) }
+  public var isFilm: Bool { Transcript.mediaType(name).hasPrefix("video/") || ["mov", "mp4", "m4v", "webm", "mkv", "avi"].contains((name as NSString).pathExtension.lowercased()) }
   /// small: for a page with many of them
   public func file(small: Bool) -> Attachment { Attachment(id: name, name: title, path: "sent:" + (small ? "small/" : "") + name, mediaType: Transcript.mediaType(name)) }
 }
@@ -30,7 +33,7 @@ public struct SentShelf: Codable, Equatable, Sendable {
   public var old: [SentPicture] { most <= 0 ? [] : all.dropFirst(most).filter { !$0.stays } }
 }
 
-/// The folder with everything that was sent. Only pictures that `Reach.keep` named are shown or cleared away, nothing else that lies there
+/// The folder with everything that was sent. Only what has a name as `SentFile.name` gives it is shown or cleared away, nothing else that lies there: no pieces on their way (.part-…), either
 struct SentRoom: Sendable {
   let folder: URL
   /// where the apps write down what waits to be sent. nil: nobody can say what still waits, so nothing is cleared away
@@ -44,7 +47,7 @@ struct SentRoom: Sendable {
     let what: Set<URLResourceKey> = [.contentModificationDateKey, .fileSizeKey, .isRegularFileKey], waiting = waits()
     s.all = ((try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: Array(what))) ?? []).compactMap { u in
       let name = u.lastPathComponent
-      guard SentFile.isName(name), SentFile.isPicture(name), let v = try? u.resourceValues(forKeys: what), v.isRegularFile == true, let at = v.contentModificationDate else { return nil }
+      guard SentFile.isName(name), let v = try? u.resourceValues(forKeys: what), v.isRegularFile == true, let at = v.contentModificationDate else { return nil }
       return SentPicture(name: name, at: at.timeIntervalSince1970, bytes: v.fileSize ?? 0, stays: at.timeIntervalSince(now) > -86_400 || waiting.map { $0.contains(name) } != false)
     }.sorted { ($0.at, $0.name) > ($1.at, $1.name) }
     return s

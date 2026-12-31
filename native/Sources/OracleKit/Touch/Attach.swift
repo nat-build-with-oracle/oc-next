@@ -126,7 +126,7 @@ public struct AttachMenu<Mark: View>: View {
     Menu {
       if UIImagePickerController.isSourceTypeAvailable(.camera) { Button(L("ถ่ายรูป", "Take a photo"), systemImage: "camera") { camera = true } }
       Button(L("รูปและวิดีโอ", "Photos and videos"), systemImage: "photo.on.rectangle") { photos = true }
-      if let sent { Button(L("รูปที่ส่งไปแล้ว", "Pictures sent before"), systemImage: "clock.arrow.circlepath", action: sent) }
+      if let sent { Button(L("รูปและไฟล์ที่ส่งไปแล้ว", "Sent before"), systemImage: "clock.arrow.circlepath", action: sent) }
       Button(L("ไฟล์", "Files"), systemImage: "folder") { files = true }
       Button(L("อัดเสียง", "Record your voice"), systemImage: "mic") { records = true }
     } label: { mark }

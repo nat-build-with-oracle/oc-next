@@ -286,6 +286,8 @@ import SwiftUI
     init(_ name: String, _ local: URL?, _ reach: any Reaching, sent: String? = nil, _ fetch: @escaping @Sendable () async -> URL?) {
       (self.name, self.local) = (name, local)
       go = { bag in
+        // (a film that lies on the Mac is not brought here only to be named)
+        if let sent, !bag.file.isImage { return sent }
         if bag.local == nil || !bag.isHere {
           guard let u = await fetch() else { throw PurrError.unreadable }
           // (made ready beside the screen's own work, for the field and for the chat)
@@ -1367,7 +1369,7 @@ private struct WriteBack: View {
     let words = L("แนบรูปหรือไฟล์", "Attach a picture or a file")
     return Menu {
       Button(L("เลือกไฟล์หรือรูป…", "Choose files or pictures…"), systemImage: "folder") { Mac.pickFiles { w.attach($0, desk.reach); w.focus.take() } }
-      Button(L("รูปที่ส่งไปแล้ว…", "Pictures sent before…"), systemImage: "clock.arrow.circlepath") { w.showsSent = true }
+      Button(L("รูปและไฟล์ที่ส่งไปแล้ว…", "Sent before…"), systemImage: "clock.arrow.circlepath") { w.showsSent = true }
     } label: { mark }.menuIndicator(.hidden).buttonStyle(.plain).hand().help(words).accessibilityLabel(words)
     #endif
   }
