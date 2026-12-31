@@ -235,7 +235,7 @@ import SwiftUI
 
   /// What an oracle said in one turn: its answer, and until there is one the words it wrote between its steps
   static func words(_ m: Message) -> String { m.text.isEmpty ? m.steps.filter { $0.kind == .say }.compactMap(\.text).joined(separator: "\n\n") : m.text }
-  private static func last(_ all: [Message]) -> String? {
+  static func last(_ all: [Message]) -> String? {
     guard let m = all.last(where: { $0.author == .oracle && !words($0).isEmpty }) else { return nil }
     return m.text.isEmpty ? m.steps.last { $0.kind == .say && $0.text?.isEmpty == false }?.text : m.text
   }
