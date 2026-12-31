@@ -38,6 +38,11 @@ extension Desk {
     // the ones that rest, in the order in which they stand behind those at work
     // until every computer has answered, or has not: what stands on the page moves until then, and on a busy Mac that takes longer
     case "settled": for _ in 0..<150 where reach.board.accounts.isEmpty || reach.board.accounts.contains(where: { $0.answer == .asking }) { try? await Task.sleep(for: .milliseconds(100)) }; try? await Task.sleep(for: .milliseconds(500))
+    #if os(macOS)
+    // what this Mac lacks, as the page says it; and the button for the made-up computers
+    case "missing": print("MISSING " + (Missing(machines)?.rawValue ?? "nothing"))
+    case "play": Missing.play(); try? await Task.sleep(for: .seconds(1))
+    #endif
     // the line of those at work, as it stands, and what each does; and the finder with these words in it (seek=), with the first eight it finds
     case "line": print("LINE " + line(still: false).map { "\(names[$0.first.id] ?? "?") \(Mood($0.first))" }.joined(separator: ", "))
     // tear=POINTS (so far apart are the hands now), snap=POINTS A SECOND (they let go)

@@ -43,7 +43,13 @@ struct Overview<Top: View>: View {
               }.frame(maxWidth: 1100).frame(maxWidth: .infinity)
               // (what the person has put there, on the first page alone. All of them live in Apps)
               if desk.isFirst { PluginTiles(desk: desk, width: width) }
-              VStack(spacing: 0) { if desk.list == .works { ForEach(desk.works) { WorkRow(desk: desk, w: $0) } } else if isList { FoldKeys(desk: desk); ForEach(all) { MachineRow(desk: desk, m: $0) } } }.headText(desk.isPhone ? .xLarge : .accessibility5).padding(.horizontal, narrow ? 8 : 24).onHover { over = $0 }
+              #if os(macOS)
+              let lacks = isList ? Missing(all) : nil, rows = lacks == .herdr ? all.filter { !$0.isHere } : all
+              if let lacks { MissingCard(what: lacks) }
+              #else
+              let rows = all
+              #endif
+              VStack(spacing: 0) { if desk.list == .works { ForEach(desk.works) { WorkRow(desk: desk, w: $0) } } else if isList { if !rows.isEmpty { FoldKeys(desk: desk) }; ForEach(rows) { MachineRow(desk: desk, m: $0) } } }.headText(desk.isPhone ? .xLarge : .accessibility5).padding(.horizontal, narrow ? 8 : 24).onHover { over = $0 }
               if desk.list == .tasks { TasksPage(desk: desk) }
               if desk.list == .canvas { SlatePage(desk: desk, wide: min(1680, width), tall: max(360, g.size.height - (slim ? 170 : pins.isEmpty ? 276 : 340))) }
               if desk.page == .apps { AppsPage(desk: desk, width: min(1100, width)) }
@@ -107,7 +113,7 @@ private struct Summary: View {
     if slim, Hand.hasTouch, desk.list == .canvas { SlateFaces(desk: desk).padding(.horizontal, 16).padding(.top, 4).padding(.bottom, 14) } else { whole }
   }
   @ViewBuilder private var whole: some View {
-    let all = machines.flatMap(\.sessions), known = machines.contains { !$0.isAsking && !$0.isLost }, lost = machines.count { $0.isLost || $0.isQuiet }, role = narrow ? Role.totalNarrow : .total
+    let all = machines.flatMap(\.sessions), known = machines.contains { !$0.isAsking && (!$0.isLost || $0.accounts.contains(where: \.lacksHerdr)) }, lost = machines.count { ($0.isLost || $0.isQuiet) && !$0.accounts.contains(where: \.lacksHerdr) }, role = narrow ? Role.totalNarrow : .total
     let plan = BarPlan(desk.bar, moods: MoodLine.widths(all, lost, reader), width: width), inside = min(1100, width) - 2 * BarPlan.side(narrow), app: String? = if case .pack(let id) = desk.page { id } else { nil }, isApps = desk.page == .apps, isCanvas = desk.list == .canvas
     VStack(alignment: .leading, spacing: narrow ? 16 : 26) {
       if narrow, let app { AppSign(desk: desk, id: app).padding(.bottom, -8) }
@@ -301,7 +307,7 @@ private struct MachineRow: View {
   private var count: some View { Txt(m.isAsking ? "…" : "\(m.sessions.count)", .count, T.text).monospacedDigit() }
   private var about: String {
     let n = m.busy.count, teams = m.only.map { c in let (name, user) = desk.called(c); return L("ทีม ", "team ") + [name, user].compactMap { $0 }.joined(separator: " ") } ?? L("\(n) ทีม", "\(n) teams")
-    if m.isLost { return L("ติดต่อไม่ได้", "no answer") }
+    if m.isLost { return m.accounts.contains(where: \.lacksHerdr) ? L("ไม่มี herdr", "no herdr") : L("ติดต่อไม่ได้", "no answer") }
     if m.isQuiet, let q = m.accounts.lazy.compactMap(Say.quiet).first { return q }
     if m.isAsking { return L("กำลังถาม", "asking") }
     // one account of it is silent while another one answers

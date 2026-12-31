@@ -321,6 +321,12 @@ public final class Reach: Reaching, @unchecked Sendable {
     Task { @MainActor [faces] in if board.faces != faces { board.faces = faces } }
   }
 
+  /// as `hostname -s` says it, in the letters that Reading.look gives it
+  private static var hostname: String {
+    var b = [CChar](repeating: 0, count: 256)
+    guard gethostname(&b, b.count - 1) == 0, let n = String(cString: b).split(separator: ".").first else { return "mac" }
+    return n.lowercased()
+  }
   /// one that does not answer holds up nobody: the others are shown as soon as they are there
   func look(_ a: Account) async {
     guard lock.withLock({ looking.insert(a).inserted }) else { return }
@@ -358,6 +364,8 @@ public final class Reach: Reaching, @unchecked Sendable {
         // go: nobody knows what they do now, and a message would not reach them
         if let last = heard[a], Date.now.timeIntervalSince1970 * 1000 - last < Self.patience { answers[a]?.silent = last } else {
           seen[a] = nil; answers[a]?.answer = .failed(error.localizedDescription); answers[a]?.bodies = 0; answers[a]?.silent = nil
+          // (this one is called something also when it could not say it, without herdr: a computer without a name stands nowhere)
+          if a.isHere, answers[a]?.host.isEmpty == true { answers[a]?.host = Self.hostname }
         }
       }
     }

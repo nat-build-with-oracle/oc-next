@@ -215,6 +215,7 @@ import OracleCore
     if has("refused by peer", "banner exchange", "no answer", "kex_exchange", "connection reset", "closed by remote") { return L("เครื่องเปิดอยู่ แต่ยุ่งจนไม่ทันตอบ กำลังลองใหม่ให้เอง", "It is on, but too busy to answer. It is asked again by itself.") }
     if has("permission denied", "host key", "too many authentication") { return L("เครื่องไม่ยอมให้เข้า ดูกุญแจ ssh ของมัน", "It does not let this Mac in: look at its ssh key.") }
     if has("timed out", "no route", "host is down", "could not resolve", "connection refused", "network is unreachable") { return L("ต่อไม่ถึงเครื่อง อาจปิดอยู่ หรือ Tailscale บนเครื่องนั้นปิดอยู่", "It cannot be reached: it may be off, or its Tailscale is off.") }
+    if has("herdr is not installed") { return L("เครื่องนี้ยังไม่มี herdr จึงยังไม่เห็น AI ที่นั่น", "It has no herdr yet, so its agents cannot be seen.") }
     return why
   }
   public static func problem(_ s: String) -> String {
