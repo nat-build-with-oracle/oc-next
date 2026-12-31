@@ -1,5 +1,5 @@
 // The cases of ../DESIGN.md, one after the other, against stand-ins for Discord and for Claude Code's side. Run by ../check.sh
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, writeFileSync } from "fs"
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, symlinkSync, writeFileSync } from "fs"
 import { join } from "path"
 import { FakeDiscord } from "./discord"
 const out = realpathSync(mkdtempSync("/tmp/oc-channel.")), here = import.meta.dir, state = join(out, "state")
@@ -58,6 +58,41 @@ try {
   const t = discord.says(THREAD, PERSON, "in the thread", { guild_id: "1", mentions: [{ id: FERN }] })
   check("a thread follows the rules of its room", await until(() => discord.said(THREAD).includes("I heard in the thread")))
   check("strangers, bots, other rooms and what is not for it stay outside", no.every(i => !heard("fern", i)) && heard("fern", t) === 1)
+
+  // threads
+  const tag = { guild_id: "1", mentions: [{ id: FERN }] }, opened = (m: string) => discord.calls.filter(c => c.path.endsWith(`/messages/${m}/threads`))
+  const on = discord.says(ROOM, PERSON, `<@${FERN}> !thread on`, tag); await until(() => discord.calls.some(c => c.path.includes(`${on}/reactions/`)))
+  const r1 = discord.says(ROOM, PERSON, `<@${FERN}> how are the roses`, tag)
+  check("a tag in a room with threads: a thread is opened on it, named after it, and the answer stands in it", await until(() => discord.said(r1).length === 1) && opened(r1)[0].body.name === "how are the roses" && !heard("fern", on))
+  const r2 = discord.says(r1, PERSON, "and the tulips", { guild_id: "1" }), r3 = discord.says(ROOM, PERSON, "not for it", { guild_id: "1" })
+  check("in there it needs no tag, in the room it still does", await until(() => discord.said(r1).length === 2) && !heard("fern", r3) && heard("fern", r2) === 1)
+  const bye = discord.says(r1, PERSON, "!leave", { guild_id: "1" }); await until(() => discord.calls.some(c => c.path.includes(`${bye}/reactions/`))); const r4 = discord.says(r1, PERSON, "still there?", { guild_id: "1" }); await Bun.sleep(300)
+  check("after !leave it does not hear the thread any more", !heard("fern", r4) && !heard("fern", bye))
+  discord.shut.add(ROOM); discord.says(ROOM, PERSON, `<@${FERN}> no thread here`, tag)
+  check("where it may not open one, the answer stands in the room", await until(() => discord.said(ROOM).some(x => x.includes("no thread here"))), discord.said(ROOM)); discord.shut.delete(ROOM)
+  const off = discord.says(ROOM, PERSON, `<@${FERN}> !thread off`, tag); await until(() => discord.calls.some(c => c.path.includes(`${off}/reactions/`)))
+  const r5 = discord.says(ROOM, PERSON, `<@${FERN}> !thread water plan`, tag), r6 = discord.says(ROOM, PERSON, `<@${FERN}> plain`, tag)
+  check("switched off it answers in the room; !thread NAME opens one all the same", await until(() => discord.said(r5).length === 1 && discord.said(ROOM).some(x => x.includes("plain"))) && opened(r5)[0].body.name === "water plan" && !opened(r6).length)
+
+  // ears
+  const deafen = discord.says(ROOM, STRANGER, `<@${FERN}> !ears off`, tag), e1 = discord.says(ROOM, PERSON, `<@${FERN}> one`, tag); await until(() => heard("fern", e1) === 1)
+  const e2 = discord.says(ROOM, PERSON, `<@${FERN}> !ears off`, tag); await until(() => discord.calls.some(c => c.path.includes(`${e2}/reactions/`))); const e3 = [discord.says(ROOM, PERSON, `<@${FERN}> two`, tag), discord.says(THREAD, PERSON, `<@${FERN}> three`, tag)]
+  await Bun.sleep(300); const e4 = discord.says(ROOM, PERSON, "!ears on", { guild_id: "1" }); await until(() => discord.calls.some(c => c.path.includes(`${e4}/reactions/`))); const e5 = discord.says(ROOM, PERSON, `<@${FERN}> four`, tag)
+  check("!ears off closes the room and its threads, !ears on opens them, and a stranger cannot do either", await until(() => heard("fern", e5) === 1) && e3.every(x => !heard("fern", x)) && !discord.calls.some(c => c.path.includes(`${deafen}/reactions/`)))
+
+  // files
+  writeFileSync(join(out, "plan.txt"), "water at six"); discord.says(DM, PERSON, `FILE:${join(out, "plan.txt")}`, {}, FERN)
+  check("a file goes along with an answer, and no copy stays behind", await until(() => discord.uploads.some(u => u.name === "plan.txt" && u.text === "water at six" && u.channel === DM)) && await settled(s => !s.fern.unsent) && !readdirSync(join(state, "out")).length, discord.uploads)
+  symlinkSync(join(state, "door.json"), join(out, "innocent.txt")); const refusedFiles = [join(out, "fern.token"), join(state, "door.json"), join(out, "innocent.txt"), join(out, "fern.json"), "plan.txt"]
+  for (const f of refusedFiles) { const x = discord.says(DM, PERSON, `FILE:${f}`, {}, FERN); await until(() => heard("fern", x) === 1) }
+  check("the gateway's own files and the tokens are not sent, whatever they are called", await until(() => count(talk("fern"), "belongs to the gateway") === 4 && talk("fern").includes("is not an absolute path")) && discord.uploads.length === 1, discord.uploads.map(u => u.name))
+  discord.files.set("a1", "a picture of a rose"); const file = (url: string) => ({ attachments: [{ id: "77", filename: "../ro se.txt", size: 19, content_type: "text/plain", url }] })
+  discord.says(DM, PERSON, "FETCH it", file(discord.api.replace("/api/v10", "/files/a1")), FERN)
+  check("a file that came is fetched, under a harmless name", await until(() => discord.said(DM).some(x => x.includes("and in it: a picture of a rose"))) && readdirSync(join(state, "in")).join() === "77-_ro_se.txt", readdirSync(join(state, "in")))
+  discord.says(DM, PERSON, "FETCH that", file("https://evil.example/a1"), FERN)
+  check("nothing is fetched from anywhere but Discord", await until(() => discord.said(DM).some(x => x.includes("not from Discord"))))
+  const r7 = discord.says(ROOM, PERSON, `<@${FERN}> !thread FETCH here`, { ...tag, ...file(discord.api.replace("/api/v10", "/files/a1")) })
+  check("also when a thread was opened on its message", await until(() => discord.said(r7).some(x => x.includes("a picture of a rose"))), discord.said(r7))
 
   // at work
   const w = [discord.says(DM, PERSON, "SLOW one", {}, FERN)]; await until(() => heard("fern", w[0]) === 1)

@@ -72,8 +72,12 @@ def summary():
 def trusted(n):
     if n != 1: leave(1)
     os.unlink(cwd + "/.trust"); summary()
+def channel(then):
+    # (as 2.1.358 asks it at every start, whether the conversation is an old one or not)
+    if not os.path.exists(cwd + "/.channel"): return then()
+    ask(["WARNING: Loading development channels", "", "--dangerously-load-development-channels is for local channel development only.", "", "Channels: " + open(cwd + "/.channel").read().strip(), ""], ["I am using this for local development", "Exit"], lambda n: (heard(f"CHANNEL {n}"), then()) if n == 0 else leave(1), numbers=True)
 if os.path.exists(cwd + "/.trust"): ask(["Trust this folder?", "", cwd], ["No, exit", "Yes, I trust this folder"], trusted)
-else: summary()
+else: channel(summary)
 draw(); buf = b""
 while True:
     if not select.select([0], [], [], 0.25)[0]:

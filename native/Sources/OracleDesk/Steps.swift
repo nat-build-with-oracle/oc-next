@@ -74,10 +74,13 @@ extension Desk {
     case "both": both.draft = v; tellBoth()
     // room=NAME: goes in, room=: out again. roomsay=WORDS: to all who hear it. roomout=NAME: this one does not. rooms: who sits where
     case "room": if v.isEmpty { leaveRoom() } else if let r = rooms.first(where: { $0.name.localizedCaseInsensitiveContains(v) }) { enter(r) } else { print("STAGE no room \(v)") }
+    // roomsleep: the whole of it, as with the button and the yes after it. roomwake: together again
+    case "roomsleep": if let t = seats { let all = t.all.compactMap(\.session).filter { !$0.isAsleep }; ask(many: all, t.name, only: Set(free(all).map(\.id))); if let m = many { for _ in 0..<60 where !m.isRead { try? await Task.sleep(for: .milliseconds(100)) }; go(m) } }
+    case "roomwake": if let t = seats { await Resting.shared.wake(room: t.all.compactMap(\.session).filter(\.isAsleep).map(\.id), reach) } else if let r = rooms.first(where: { $0.isAsleep }) { await Resting.shared.wake(room: r.asleep.map(\.id), reach) }
     case "roomsay": seats?.both.draft = v; tellRoom()
     case "roomout": if let s = seats?.all.compactMap(\.session).first(where: { names[$0.id]?.localizedCaseInsensitiveContains(v) == true }) { seats?.out.formSymmetricDifference([s.session]) } else { print("STAGE nobody here is called \(v)") }
     case "rooms":
-      for r in rooms { print("ROOM \(r.name) on \(r.host): " + r.all.map { "\(names[$0.id] ?? $0.soul) \(Mood($0))" }.joined(separator: ", ")) }
+      for r in rooms { print("ROOM \(r.name) on \(r.host): " + r.all.map { "\(names[$0.id] ?? $0.soul) \($0.isAsleep ? "asleep" : "\(Mood($0))")" }.joined(separator: ", ")) }
       if rooms.isEmpty { print("ROOM none") }
       if let t = seats { print("SEATS \(t.name): " + t.all.map { w in "\(called(w))\(w.session?.isAsleep == true ? " asleep" : "")\(w.isRead ? " read \(w.lines.count)" : " unread")\(w.asks == nil ? "" : " asks")" }.joined(separator: ", ") + " | hear it: " + t.hears.map(called).joined(separator: ", ") + (t.both.isAsked ? " | asked" : "")) }
     case "pass": passesOn(v); print("PASS to " + found(seek!).prefix(8).map(\.name).joined(separator: ", "))

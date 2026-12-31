@@ -102,16 +102,21 @@ export class Discord {
   }
 
   /** A call. It throws Away when Discord did not answer or asks for patience (then it is worth another try), and Refused when it said no */
-  async call(method: string, path: string, body?: unknown): Promise<any> {
+  async call(method: string, path: string, body?: unknown, files: { name: string; at: string }[] = []): Promise<any> {
     let r: Response
+    let form: FormData | null = null
+    if (files.length) {
+      form = new FormData(); form.set("payload_json", JSON.stringify(body))
+      files.forEach((f, i) => form!.set(`files[${i}]`, Bun.file(f.at), f.name))
+    }
     try {
-      r = await fetch(this.o.api + path, { method, signal: AbortSignal.timeout(15_000), headers: { authorization: `Bot ${this.o.token}`, "user-agent": "DiscordBot (https://github.com/nat-build-with-oracle/oc-next, 0.1)", ...(body === undefined ? {} : { "content-type": "application/json" }) }, body: body === undefined ? undefined : JSON.stringify(body) })
+      r = await fetch(this.o.api + path, { method, signal: AbortSignal.timeout(files.length ? 120_000 : 15_000), headers: { authorization: `Bot ${this.o.token}`, "user-agent": "DiscordBot (https://github.com/nat-build-with-oracle/oc-next, 0.1)", ...(form || body === undefined ? {} : { "content-type": "application/json" }) }, body: form ?? (body === undefined ? undefined : JSON.stringify(body)) })
     } catch { throw new Away(0) }
     if (r.status === 429) throw new Away(Number(((await r.json().catch(() => ({}))) as any).retry_after ?? 1) * 1000)
     if (r.status >= 500) throw new Away(0)
-    if (!r.ok) throw new Refused(r.status, String(((await r.json().catch(() => ({}))) as any).message ?? ""))
+    if (!r.ok) { const why = (await r.json().catch(() => ({}))) as any; throw new Refused(r.status, String(why.message ?? ""), why.code) }
     return r.status === 204 ? null : await r.json().catch(() => null)
   }
 }
 export class Away extends Error { constructor(public wait: number) { super("Discord does not answer") } }
-export class Refused extends Error { constructor(public status: number, why: string) { super(`Discord says no: ${status} ${why}`) } }
+export class Refused extends Error { constructor(public status: number, why: string, public code?: number) { super(`Discord says no: ${status} ${why}`) } }

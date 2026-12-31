@@ -184,6 +184,16 @@ grep -qx "$(pane linden)" "$out/stale" 2> /dev/null && echo "ok    herdr names o
 check "its pane goes all the same" late '^DOZE Linden sleeps' && check "and none is left over" panes.late . "\"pane_id\":\"$(pane linden)\"" && check "nor its workspace" spaces.late 'home' ' linden ' && check "awake again it has one pane, not two" spaces.late2 '^[0-9]+ linden 1 '
 check "a pane that cannot be closed is told of" stuck '^NAPS .*TOLD Maple .*It sleeps, but its empty terminal stays open' && check "and it sleeps, and is written down" nap.maple '"session"'
 
+# ── the question about a channel of one's own (channel/DESIGN.md) ──
+new harp --dangerously-load-development-channels plugin:gateway@oc-next; new flute --dangerously-load-development-channels plugin:other@oc-next; new viola --dangerously-load-development-channels plugin:gateway@oc-next
+for w in harp flute viola; do say $w "Good evening $w"; done
+# (viola was started with ours, and is asked about another one beside it)
+echo plugin:gateway@oc-next > "$r/harp-oracle/.channel"; echo plugin:other@oc-next > "$r/flute-oracle/.channel"; echo plugin:gateway@oc-next, plugin:other@oc-next > "$r/viola-oracle/.channel"
+desk channel "doze=Harp;doze=Harp;doze=Flute;doze=Flute;doze=Viola;doze=Viola;rouse=Harp;rouse=Flute;rouse=Viola;naps"; grep CHANNEL "$log" > "$out/pressed"
+check "what Claude Code asks about our own channel is answered when one is woken" channel '^ROUSE Harp awake' && check "once, and with yes" pressed '^CHANNEL 0'
+check "about any other channel only the person says" channel '^ROUSE Flute stands' && check "also when ours is only one of them" channel '^ROUSE Viola stands'
+[ "$(wc -l < "$out/pressed")" -eq 1 ] && echo "ok    and nothing was pressed for those" || { echo "FAIL  and nothing was pressed for those"; n=$((n + 1)); }
+
 # ── herdr away ──
 desk last "doze=River;naps"; herdr session stop fern > /dev/null 2>&1; sleep 0.5; desk noteam "rouse=River;naps"
 check "without its herdr session it says so" noteam '^ROUSE River trouble: The herdr of its team does not run' && check "and sleeps on" noteam '^NAPS .*River@'

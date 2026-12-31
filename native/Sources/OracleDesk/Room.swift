@@ -3,15 +3,17 @@ import OracleKit
 import SwiftUI
 
 // A room: a few who sit side by side in one space of herdr (/herdr-room puts them there), and hear the same word. On the page it is one box with all their faces. Pressed, everybody has a
-// seat with the whole conversation in it, and under them is one field for all.
+// seat with the whole conversation in it, and under them is one field for all. A room sleeps and wakes as one, and everybody comes back to the old place (OracleCore/Reach/Dens.swift).
 
 struct SharedRoom: Identifiable, Equatable {
   /// the space in herdr: "kim@studio/home w26"
   let id: String
   /// herdr calls the first one as it calls the space
   let name: String, host: String
-  /// in the order of their panes: so they sit where they were put
+  /// those who are awake in the order of their panes, so they sit where they were put; then those who sleep
   let all: [Session]
+  var asleep: [Session] { all.filter(\.isAsleep) }
+  var isAsleep: Bool { all.allSatisfy(\.isAsleep) }
   static func space(_ s: Session) -> String? { s.isAsleep ? nil : s.pane.firstIndex(of: ":").map { s.place + " " + s.pane[..<$0] } }
   /// herdr counts p1 … p9, pA … pZ, p11 …
   static func before(_ a: Session, _ b: Session) -> Bool { let x = a.pane.split(separator: ":").last ?? "", y = b.pane.split(separator: ":").last ?? ""; return (x.count, x) < (y.count, y) }
@@ -19,15 +21,19 @@ struct SharedRoom: Identifiable, Equatable {
 
 /// The room that is open: for each who sits there somebody who reads the conversation, as a card does
 @MainActor @Observable final class Seats {
-  let id: String, name: String, host: String
+  /// the room as it is now: woken together they are in another space of herdr
+  private(set) var id: String
+  let key = UUID(), name: String, host: String
   private(set) var all: [Watch] = []
   /// who does not hear what is written under them. Everybody does, until one is left out
   var out: Set<String> = []
   let both = Both()
   init(_ r: SharedRoom) { (id, name, host) = (r.id, r.name, r.host); sits(r.all, []) }
-  /// Who came sits down, and who sleeps now keeps the seat: a word wakes it there
-  func sits(_ here: [Session], _ asleep: [Session]) {
-    let there = Set(all.compactMap { $0.session?.session }), known = here + asleep
+  var mine: Set<String> { Set(all.compactMap { $0.session?.session }) }
+  /// Who came sits down, and who sleeps now keeps the seat: a word wakes it there. in: the room they are in by now
+  func sits(_ here: [Session], _ others: [Session], in now: String? = nil) {
+    if let now, now != id { id = now }
+    let there = mine, known = here + others
     for w in all { w.meets(known) }
     let stay = all.filter { w in known.contains { $0.session == w.session?.session } }, new = here.filter { !there.contains($0.session) }
     guard !new.isEmpty || stay.count != all.count else { return }
@@ -38,23 +44,31 @@ struct SharedRoom: Identifiable, Equatable {
 }
 
 extension Desk {
-  /// Two or more in one space. (One conversation that is open twice is no company)
+  /// Two or more in one space, or who sat in one when they went to sleep. (One conversation that is open twice is no company)
   var rooms: [SharedRoom] {
-    var by: [String: [Session]] = [:], order: [String] = []
+    var by: [String: [Session]] = [:], order: [String] = [], called: [String: String] = [:]
     for s in machines.flatMap(\.sessions) { if let k = SharedRoom.space(s) { if by[k] == nil { order.append(k) }; by[k, default: []].append(s) } }
+    for s in machines.flatMap(\.asleep).sorted(by: { $0.den?.seat ?? 0 < $1.den?.seat ?? 0 }) { if let d = s.den { if by[d.id] == nil { order.append(d.id) }; by[d.id, default: []].append(s); called[d.id] = d.name } }
     return order.compactMap { k in
       var seen: Set<String> = []
-      let all = by[k]!.filter { seen.insert($0.session).inserted }.sorted(by: SharedRoom.before)
+      let own = by[k]!.filter { seen.insert($0.session).inserted }, all = own.filter { !$0.isAsleep }.sorted(by: SharedRoom.before) + own.filter(\.isAsleep)
       guard all.count > 1, let f = all.first else { return nil }
-      return SharedRoom(id: k, name: f.name ?? names[f.id] ?? f.soul, host: f.host, all: all)
+      return SharedRoom(id: k, name: f.isAsleep ? called[k] ?? f.soul : f.name ?? names[f.id] ?? f.soul, host: f.host, all: all)
     }
   }
+  static let wakesRooms = ProcessInfo.processInfo.environment["OC_NEXT_WAKEROOM"] != nil
+  func wake(room all: [Session]) { let ids = all.filter(\.isAsleep).map(\.id); guard !ids.isEmpty else { return }; Task { await Resting.shared.wake(room: ids, reach) } }
   func enter(_ r: SharedRoom) { (horn, seek) = (nil, nil); seats = Seats(r) }
   func leaveRoom() { seats?.both.focus.drop(); seats = nil }
   /// with every look at the computers
   func meetsRoom() {
     guard let t = seats else { return }
-    t.sits(rooms.first { $0.id == t.id }?.all ?? machines.flatMap(\.sessions).filter { SharedRoom.space($0) == t.id }, machines.flatMap(\.asleep))
+    let mine = t.mine, all = rooms, everybody = machines.flatMap { $0.sessions + $0.asleep }.filter { mine.contains($0.session) }
+    // (woken together they are in another space: the room is where the most of them are. While they come up each stands alone for a moment, and nobody loses the seat for that)
+    func own(_ r: SharedRoom) -> Int { r.all.count { mine.contains($0.session) && !$0.isAsleep } }
+    let wakes = everybody.contains { Resting.shared.rousing.contains($0.id) }, best = all.max { own($0) < own($1) }
+    let r = (best.map(own) ?? 0) > 1 ? best : all.first { $0.id == t.id }
+    t.sits(r?.all ?? everybody, wakes || r == nil ? everybody : everybody.filter(\.isAsleep), in: wakes ? nil : r?.id)
   }
   func tellRoom() {
     guard let t = seats else { return }
@@ -95,23 +109,32 @@ struct RoomsLine: View {
 private struct RoomTile: View {
   let desk: Desk, r: SharedRoom
   @State private var over = false
+  private func says(_ needs: Int, _ works: Int, isDone: Bool) -> String {
+    if r.isAsleep { return L("หลับอยู่ทั้งห้อง", "all of them asleep") }
+    if needs > 0 { return L("\(needs) ตัวรอคุณ", needs == 1 ? "1 waits for you" : "\(needs) wait for you") }
+    if works > 0 { return L("\(works) กำลังทำงาน", "\(works) working") }
+    return isDone ? L("เสร็จแล้ว ยังไม่ได้อ่าน", "done, unread") : L("พร้อม", "ready")
+  }
   var body: some View {
-    let moods = r.all.map(Mood.init), needs = moods.count { $0 == .needs }, works = moods.count { $0 == .works }, size: CGFloat = 34, shown = r.all.count > 4 ? 3 : 4
-    let says = needs > 0 ? L("\(needs) ตัวรอคุณ", needs == 1 ? "1 waits for you" : "\(needs) wait for you") : works > 0 ? L("\(works) กำลังทำงาน", "\(works) working") : moods.contains(.done) ? L("เสร็จแล้ว ยังไม่ได้อ่าน", "done, unread") : L("พร้อม", "ready")
+    let awake = r.all.filter { !$0.isAsleep }.map(Mood.init), needs = awake.count { $0 == .needs }, works = awake.count { $0 == .works }, sleeps = r.asleep.count, size: CGFloat = 34, shown = r.all.count > 4 ? 3 : 4
+    let says = says(needs, works, isDone: awake.contains(.done))
+    let about = L("\(r.all.count) ตัว · \(r.host)", "\(r.all.count) · \(r.host)") + (sleeps > 0 && !r.isAsleep ? L(" · หลับ \(sleeps)", " · \(sleeps) asleep") : "")
     Button { desk.enter(r) } label: {
       HStack(spacing: 14) {
         // (their rings stand still: eight more that turn would cost more than all they say)
         LazyVGrid(columns: [GridItem(.fixed(size), spacing: 6), GridItem(.fixed(size), spacing: 6)], spacing: 6) {
-          ForEach(r.all.prefix(shown), id: \.id) { s in FaceView(desk.face(s), size: size - 5).padding(2.5).overlay(Circle().strokeBorder(Mood(s).ink, lineWidth: 1.5)) }
+          ForEach(r.all.prefix(shown), id: \.id) { s in FaceView(desk.face(s), size: size - 5).opacity(s.isAsleep ? 0.4 : 1).padding(2.5).overlay(Circle().strokeBorder(s.isAsleep ? T.ink(0.16) : Mood(s).ink, lineWidth: 1.5)) }
           if r.all.count > 4 { Txt("+\(r.all.count - 3)", .small.weight(.semibold), T.text2).frame(width: size, height: size).background(T.ink(0.08), in: .circle) }
         }.frame(width: size * 2 + 6)
         VStack(alignment: .leading, spacing: 2) {
           Txt(r.name, .row, T.text).lineLimit(1)
-          Txt(L("\(r.all.count) ตัว · \(r.host)", "\(r.all.count) · \(r.host)"), .small, T.text2).lineLimit(1)
+          Txt(about, .small, T.text2).lineLimit(1)
           Txt(says, .small.weight(needs > 0 ? .semibold : .regular), needs > 0 ? T.needsText : works > 0 ? T.worksText : T.text2).lineLimit(1)
         }
         Spacer(minLength: 0)
-      }.padding(12).frame(width: 264).background(T.card, in: .rect(cornerRadius: 24, style: .continuous)).overlay(RoundedRectangle(cornerRadius: 24, style: .continuous).fill(T.ink(over ? 0.05 : 0))).contentShape(.rect(cornerRadius: 24, style: .continuous))
+        if r.isAsleep { Image(systemName: Resting.moon).font(.system(size: 15, weight: .medium)).foregroundStyle(T.text2).padding(.trailing, 4) }
+      // (every box as high as one with two rows of faces)
+      }.padding(12).frame(width: 264, height: size * 2 + 6 + 24).background(T.card, in: .rect(cornerRadius: 24, style: .continuous)).overlay(RoundedRectangle(cornerRadius: 24, style: .continuous).fill(T.ink(over ? 0.05 : 0))).contentShape(.rect(cornerRadius: 24, style: .continuous))
     }.buttonStyle(.plain).hand().onHover { over = $0 }.accessibilityLabel(L("ห้อง \(r.name)", "Room \(r.name)") + ", " + r.all.map { desk.names[$0.id] ?? $0.soul }.joined(separator: ", ") + ", " + says)
   }
 }
@@ -166,8 +189,12 @@ struct RoomPage: View {
         }
       }
       Spacer(minLength: 8)
-      let all = t.all.compactMap(\.session).filter { !$0.isAsleep }, free = desk.free(all)
-      if !free.isEmpty { Button { desk.ask(many: all, t.name, only: Set(free.map(\.id))) } label: { HStack(spacing: 7) { Image(systemName: Resting.moon).font(.system(size: 13, weight: .semibold)); if !slim { Text(L("ให้ทั้งห้องหลับ", "Let the room sleep")) } } }.buttonStyle(Pill(height: Hand.level + 8)).fixedSize().accessibilityLabel(L("ให้ทั้งห้องหลับ", "Let the room sleep")) }
+      let here = t.all.compactMap(\.session), all = here.filter { !$0.isAsleep }, down = here.filter(\.isAsleep), free = desk.free(all), comes = down.contains { Resting.shared.rousing.contains($0.id) }
+      // (one button: whoever sleeps comes first, for nobody lets a room sleep that has just begun to. Not in the app yet: of five woken together the fifth did not come, 31 Dec 2026)
+      if !down.isEmpty, Desk.wakesRooms {
+        Button { desk.wake(room: down) } label: { HStack(spacing: 7) { if comes { SpinArc(T.onText, width: 2, part: 0.7).frame(width: 13, height: 13) } else { Image(systemName: Resting.sun).font(.system(size: 13, weight: .semibold)) }; Text(comes ? Resting.waking : down.count == here.count ? L("ปลุกทั้งห้อง", "Wake the room") : L("ปลุกอีก \(down.count)", "Wake \(down.count) more")) } }
+          .buttonStyle(Pill(kind: .primary, height: Hand.level + 8)).fixedSize().disabled(comes)
+      } else if !free.isEmpty { Button { desk.ask(many: all, t.name, only: Set(free.map(\.id))) } label: { HStack(spacing: 7) { Image(systemName: Resting.moon).font(.system(size: 13, weight: .semibold)); if !slim { Text(L("ให้ทั้งห้องหลับ", "Let the room sleep")) } } }.buttonStyle(Pill(height: Hand.level + 8)).fixedSize().accessibilityLabel(L("ให้ทั้งห้องหลับ", "Let the room sleep")) }
       Button { desk.leaveRoom() } label: { Image(systemName: "xmark").font(.system(size: 14, weight: .bold)).foregroundStyle(T.text).frame(width: Hand.level + 8, height: Hand.level + 8).background(T.ink(0.09), in: .circle).contentShape(Circle()) }.buttonStyle(.plain).hand().help(L("ออกจากห้อง", "Leave the room")).accessibilityLabel(L("ออกจากห้อง", "Leave the room"))
     }
   }
@@ -184,7 +211,7 @@ private struct RoomSeat: View {
           FaceView(desk.face(s), size: 34).padding(2.5).overlay { if mood == .works { SpinArc(mood.ink, width: 2, part: 0.35, seconds: 1.6) } else { Circle().strokeBorder(mood.ink, lineWidth: 2) } }
           VStack(alignment: .leading, spacing: 0) {
             Txt(name, .row, T.text).lineLimit(1)
-            Txt(s.isAsleep ? L("หลับอยู่ พิมพ์แล้วจะตื่น", "asleep, a word wakes it") : [mood.words, about].filter { !$0.isEmpty }.joined(separator: " · "), .small, mood == .needs ? T.needsText : mood == .works ? T.worksText : T.text2).lineLimit(1)
+            Txt(s.isAsleep ? Resting.shared.rousing.contains(s.id) ? Resting.waking : Resting.shared.trouble[s.id] ?? L("หลับอยู่ พิมพ์แล้วจะตื่น", "asleep, a word wakes it") : [mood.words, about].filter { !$0.isEmpty }.joined(separator: " · "), .small, mood == .needs ? T.needsText : mood == .works ? T.worksText : T.text2).lineLimit(1)
           }
           Spacer(minLength: 6)
           Button { desk.leaveRoom(); desk.look(s) } label: { Image(systemName: "arrow.up.forward").font(.system(size: 13, weight: .bold)).foregroundStyle(T.text2).frame(width: Hand.level + 4, height: Hand.level + 4).background(T.ink(0.07), in: .circle).contentShape(Circle()) }.buttonStyle(.plain).hand().help(L("เปิดแชทของมัน", "Open its chat")).accessibilityLabel(L("เปิดแชทของ \(name)", "Open the chat of \(name)"))

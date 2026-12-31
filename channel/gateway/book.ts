@@ -17,7 +17,7 @@ export class Book {
       create table if not exists out (n integer primary key autoincrement, bot text, method text, path text, body text, state text, at integer);
       create table if not exists place (bot text primary key, session text, url text, seq integer, me text);
       create table if not exists holder (bot text primary key, life text);
-      create table if not exists room (bot text, id text, parent text, guild text, name text, person text, last text, primary key (bot, id));
+      create table if not exists room (bot text, id text, parent text, guild text, name text, person text, last text, joined integer, threads integer, deaf integer, instead text, primary key (bot, id));
       create table if not exists ask (bot text, id text, life text, tool text, about text, input text, state text, primary key (bot, id, life));`)
   }
   /** all of it or nothing: a message and the number of its event belong together */
@@ -43,12 +43,16 @@ export class Book {
   /** the Claude Code it was given to has ended without having heard it */
   back(bot: string, life: string) { return this.db.query("update mail set state = 'waiting', life = null where bot = ? and life = ? and state = 'passed'").run(bot, life).changes }
 
-  room(bot: string, id: string): (Room & { name: string | null }) | null { return this.db.query("select parent, guild, name, person as 'with' from room where bot = ? and id = ?").get(bot, id) as any }
+  room(bot: string, id: string): (Room & { name: string | null }) | null { return this.db.query("select parent, guild, name, person as 'with', joined, threads from room where bot = ? and id = ?").get(bot, id) as any }
   rooms(bot: string) { return this.db.query("select id, last from room where bot = ? and last is not null").all(bot) as { id: string; last: string }[] }
   setRoom(bot: string, id: string, r: Room & { name?: string | null }) {
-    this.db.query(`insert into room values (?1, ?2, ?3, ?4, ?5, ?6, null) on conflict do update set parent = coalesce(?3, parent), guild = coalesce(?4, guild), name = coalesce(?5, name), person = coalesce(?6, person)`)
+    this.db.query(`insert into room (bot, id, parent, guild, name, person) values (?1, ?2, ?3, ?4, ?5, ?6) on conflict do update set parent = coalesce(?3, parent), guild = coalesce(?4, guild), name = coalesce(?5, name), person = coalesce(?6, person)`)
       .run(bot, id, r.parent ?? null, r.guild ?? null, r.name ?? null, r.with ?? null)
   }
+  /** one thing that is remembered of a room. deaf: `!ears off`; instead: the thread could not be opened, and what is meant for it goes here */
+  mark(bot: string, id: string, what: "joined" | "threads" | "deaf" | "instead", value: number | string | null) { this.db.query(`insert into room (bot, id, ${what}) values (?1, ?2, ?3) on conflict do update set ${what} = ?3`).run(bot, id, value) }
+  isDeaf(bot: string, id: string) { return !!(this.db.query("select deaf from room where bot = ? and id = ?").get(bot, id) as any)?.deaf }
+  instead(bot: string, id: string) { return (this.db.query("select instead from room where bot = ? and id = ?").get(bot, id) as any)?.instead as string | null | undefined }
   /** (numbers of 64 bits, as words: the longer one is the larger one) */
   setLast(bot: string, id: string, last: string) { this.db.query("update room set last = ?3 where bot = ?1 and id = ?2 and (last is null or length(last) < length(?3) or (length(last) = length(?3) and last < ?3))").run(bot, id, last) }
 
