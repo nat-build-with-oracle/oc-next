@@ -120,6 +120,7 @@ import SwiftUI
     door?.hello = { [nav, reach] in
       DoorHello(app: "one", machine: reach?.board.accounts.first { $0.account.isHere }?.host ?? "", version: Bundle.main.object(forInfoDictionaryKey: "CalVer") as? String, lang: p.lang.rawValue, tree: nav.asTree, jobs: nav.showsJobs)
     }
+    door?.sharing = { [weak self] in self?.sharing }
     reach?.gh = gh
     if clerk != nil, let r = reach, let run = gh { splitter = Splitter(files: store.files, reach: r, run: run, pace: store.isDemo || isStage ? .check : .usual) { L($0, $1) } }
     // (in a check beside the clerk, too)

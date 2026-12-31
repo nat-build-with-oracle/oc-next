@@ -5,7 +5,7 @@ import Observation
 
 /// The way in for an iPad or an iPhone. It has no ssh, so it asks the Oracle One of a Mac, which is at every place already.
 ///
-/// Only what the app itself does can be asked for: the list, the end of a transcript, a terminal's screen, words for a chat, a choice in a menu, what a plugin shows and a press there, what lies on a canvas.
+/// Only what the app itself does can be asked for: the list, the end of a transcript, a terminal's screen, words for a chat, a choice in a menu, what a plugin shows and a press there, what lies on a canvas, a chat for a friend.
 /// No command and no file. It listens on this computer alone (127.0.0.1); Tailscale puts https before it, for the person's own network; and
 /// every request has to carry a seal made with the key, which a device gets by scanning a code on this Mac (DoorSeal).
 @MainActor @Observable public final class Door {
@@ -23,6 +23,8 @@ import Observation
   /// what plugins show, for a device: Oracle One gives both. The number is another one when there may be something else to see
   @ObservationIgnored public var plugins: (@MainActor @Sendable (PluginAsk) async -> Data)?
   @ObservationIgnored public var pluginNumber: () -> Int? = { nil }
+  /// Who opens a chat to a friend here (Share/ShareKeeper.swift). A device has no ssh, so it says what the person wants, and this Mac does it. nil: nobody, and a device hears nothing of such a thing
+  @ObservationIgnored public var sharing: () -> (any Sharing)? = { nil }
 
   @ObservationIgnored private let store: OracleStore
   @ObservationIgnored private let reach: Reach
@@ -45,8 +47,11 @@ import Observation
     listen()
   }
   public func close() { keep(false); shut(); state = .closed }
-  /// every device has to be connected anew
-  public func forgetAll() { key = Self.fresh(); if isOn { shut(); open() } else { keep(false) } }
+  /// Every device has to be connected anew. A chat that one of them has opened to somebody closes with it: whoever has lost an iPad does not know what was begun on it since
+  public func forgetAll() {
+    key = Self.fresh(); if isOn { shut(); open() } else { keep(false) }
+    if let s = sharing() { for n in s.shares where n.stand != .over { Task { try? await s.does(ShareDeed(.stops, n.id)) } } }
+  }
 
   private func shut() { again?.cancel(); server?.stop(); server = nil }
   private static func fresh() -> String { Data((0..<32).map { _ in UInt8.random(in: 0...255) }).base64EncodedString().filter { $0.isLetter || $0.isNumber } }
@@ -168,6 +173,10 @@ import Observation
       case "POST /one/turn": return .lines(try turn(try said()))
       case "POST /one/peek": let i: DoorIDs = try said(); await store.peek(i.ids.map { "s:" + $0 })
       case "POST /one/done": await take(try said())
+      // a chat for a friend. (The link goes back to whoever asked, and nobody writes it down here)
+      case "GET /one/share/start": return .json(try await begins(id))
+      case "POST /one/share": return .json(try await shares(try said()))
+      case "POST /one/share/do": return .json(try await does(try said()))
       // what the system wrote about the app on that device (OracleKit/Diary.swift): a report of numbers and addresses, kept as it is. The name is ours, and only so many of them stay
       case "POST /one/diary":
         guard a.body.count <= 3_000_000, (try? JSONSerialization.jsonObject(with: a.body)) is [String: Any] else { throw PurrError(status: 400, message: "not understood") }
@@ -216,6 +225,39 @@ import Observation
     guard let u = reach.board.faces[soul]?.image else { return nil }
     return await Task.detached { try? Data(contentsOf: u) }.value
   }
+  // ── a chat for a friend ──
+  private func sharer() throws -> any Sharing { guard let s = sharing(), s.canShare else { throw PurrError(status: 404, message: "not here") }; return s }
+  /// One of this Mac's own, awake, and Claude Code: what a friend is shown is made out of its transcript, and what they say must wake nobody
+  private func opens(_ chat: String) throws -> Body {
+    guard let b = reach.body(chat), b.agent == "claude" else { throw PurrError.noShare }
+    guard !b.pane.isEmpty, b.slept == nil else { throw PurrError(status: 409, message: PurrError.sleepsNow) }
+    return b
+  }
+  /// a device does not know what its person is called
+  private static var person: String { NSFullUserName().split(separator: " ").first.map(String.init) ?? NSUserName() }
+  private func begins(_ chat: String) async throws -> ShareStart {
+    let s = try sharer(), b = try opens(chat)
+    var at = try await s.start(of: b.id)
+    if at.host == nil { at.host = Self.person }
+    return at
+  }
+  /// What a device calls everybody goes into the link and onto the friend's page: short, without what cannot be seen, and with this Mac's own words where nothing is left
+  private func shares(_ a: ShareAsk) async throws -> ShareNow {
+    let s = try sharer(), b = try opens(a.chat)
+    func or(_ said: String, _ own: String) -> String { said.contains { $0.isLetter || $0.isNumber } ? said : own }
+    let title = ShareWords.short(or(a.title, reach.board.soul(of: b.chat)?.name ?? "")), letters = ShareWords.short(or(a.letters, String(title.prefix(2))), 3)
+    return try await s.share(ShareAsk(chat: b.id, title: title, letters: letters, colour: a.colour.wholeMatch(of: /#[0-9A-Fa-f]{6}/) == nil ? "#5B6472" : a.colour, host: ShareWords.name(or(a.host, Self.person)), friend: ShareWords.name(a.friend), suggests: a.suggests, at: a.at))
+  }
+  /// Answers with all of them as they are now: a press that has done something is seen at once, and not with the next line
+  private func does(_ d: ShareDeed) async throws -> [ShareNow] {
+    let s = try sharer()
+    guard d.id.utf8.count <= 100, (d.said?.utf8.count ?? 0) <= 100 else { throw PurrError(status: 400, message: "not understood") }
+    try await s.does(d)
+    return s.shares.map(Self.told)
+  }
+  /// (once the friend is in, the link opens nothing any more, and goes no further)
+  private static func told(_ n: ShareNow) -> ShareNow { var n = n; if n.stand != .waits, n.stand != .knocks { n.link = "" }; return n }
+
   // ── canvases ──
   /// The heads with their marks, made anew when a row is another one. A device needs nothing of how a row came here
   @ObservationIgnored private var slated: (from: [String: SlateRow], heads: [String: SlateHead]) = ([:], [:])
@@ -382,6 +424,7 @@ import Observation
     n.reader = store.files.reader ?? ""
     n.issues = store.files.issues
     n.canvases = heads()
+    n.shares = sharing()?.shares.map(Self.told)
     return n
   }
   /// Chats a device reads: that one of these grew it has to know at once
@@ -394,6 +437,8 @@ import Observation
     n.bodies = n.bodies?.map { b in var b = b; if (reads[b.id]?.timeIntervalSinceNow ?? -.infinity) < -600 { (b.size, b.changed) = (0, 0) }; return b }
     n.lasts = n.lasts?.filter { !saves || n.works?[$0.key] == nil }.mapValues { l in var l = l; (l.modified, l.ids, l.at) = (0, nil, nil); return l }
     if saves { n.works = n.works?.mapValues { DoorWork(doing: nil, since: $0.since) } }
+    // (the link of a share stays the same one, and how many messages a friend has seen is told at the end. That they are writing is over before a device that saves would hear of it)
+    n.shares = n.shares?.map { s in var s = s; s.link = ""; if s.stand != .over { s.seen = nil }; if saves { s.types = nil }; return s }
     return n
   }
   private static func changes(_ now: DoorNews, since old: DoorNews) -> DoorNews {
@@ -427,6 +472,7 @@ import Observation
     n.apps = whole(now.apps, old.apps)
     n.issues = whole(now.issues, old.issues)
     n.canvases = whole(now.canvases, old.canvases)
+    n.shares = whole(now.shares, old.shares)
     return n
   }
 }

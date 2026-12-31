@@ -26,6 +26,7 @@ struct Composer: View {
     VStack(spacing: 8) {
       if let cast { CastNote(nav: nav, cast: cast).transition(.opacity.combined(with: .offset(y: 8))) }
       VStack(spacing: 0) {
+        SharedNotes(nav: nav, chat: chat.id)
         if to.scope != nil { SendBar(nav: nav, to: to); Hair() }
         // one reason at a time: without a connection every other trouble is only its echo
         if let trouble { LineNote(symbol: trouble.symbol, words: trouble.words, color: T.needs, button: trouble.button, run: trouble.run); Hair() }
