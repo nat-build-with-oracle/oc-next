@@ -185,29 +185,96 @@ enum Scripts {
   private static func herdr(_ b: Body) -> String { "herdr --session \(b.hsession)" }
   /// Goes on only while the pane still holds this conversation: panes are closed and taken by others between two looks
   static func still(_ b: Body) -> String { path + "\(herdr(b)) agent get \(b.pane) </dev/null | grep -q '\"\(b.session)\"' || { echo 'it is not in that pane any more' >&2; exit 9; }\n" }
-  /// herdr refuses words for a pane that waits for an answer, but it does not know a question with boxes: they would go into it. (Its keys stand in the last line, or in a chat that has a
-  /// name in the one before it: Reading.menu)
-  private static func free(_ b: Body) -> String { "\(herdr(b)) pane read \(b.pane) --source visible </dev/null | LC_ALL=C awk 'NF { k = l; l = $0 } END { print k; print l }' | grep -q 'space to toggle.*esc to cancel' && { echo agent_blocked >&2; exit 8; }\n" }
-  static func prompt(_ b: Body, _ text: String) -> String {
-    still(b) + free(b) + "T=$(printf %s '\(Data(text.utf8).base64EncodedString())' | base64 --decode)\n\(herdr(b)) agent prompt \(b.pane) \"$T\" </dev/null\n"
+  /// What stands in the field of its terminal goes into S and W, in one look that changes nothing: "asks" (a question with boxes, which herdr does not know. Its keys stand in the last line, or in
+  /// a chat that has a name in the one before it: Reading.menu), "none" (a list or a dialog stands there), "pasting" (it takes something in, and that is not in the field yet), "empty" (its grey
+  /// words do not count), or "words" and what they are. " kept" behind it: Claude Code keeps somebody's draft already; " hidden": a list lies over the row that would say so, and nobody can tell
+  private static func look(_ b: Body) -> String {
+    #"""
+    h() { \#(herdr(b)) "$@" </dev/null; }
+    look() {
+      # ("visible" is what the person's window shows: where they have scrolled up, the end is read. Not else, for a full screen herdr would scroll through it)
+      local from=visible; G=$(h pane get \#(b.pane)); case $G in *'"offset_from_bottom":'[1-9]*) from="recent --lines 60";; esac
+      W=$(h pane read \#(b.pane) --source $from --format ansi | perl -CS -0777 -ne '
+        s/\r//g; my @l = split /\n/; my @p = map { s/\e\[[0-9;]*m//gr } @l; my @n = grep { /\S/ } @p; my ($up, $end);
+        if (join("\n", @n > 1 ? @n[-2, -1] : @n) =~ /space to toggle.*esc to cancel/) { print "asks\n"; exit }
+        # (Codex: behind the last of its marks, and what is not grey. Of any other program nobody knows, and it gets our words as ever)
+        if (\#(b.agent == "claude" ? 0 : 1)) { my ($i) = \#(b.agent == "codex" ? 1 : 0) ? grep { $p[$_] =~ /^\x{203a}/ } reverse 0 .. $#p : (); my $r = defined $i ? $l[$i] : ""; $r =~ s/\e\[2m.*?(?=\e\[0m)//g; $r =~ s/\e\[[0-9;]*m//g; print $r =~ /^\x{203a}\s*\S/ ? "words hidden\n" : "empty\n"; exit }
+        my @at = grep { $p[$_] =~ /^\x{2500}{10,}/ } 0 .. $#p;
+        for (reverse 1 .. $#at) { if ($p[$at[$_ - 1] + 1] =~ /^[\x{276f}!]/) { ($up, $end) = @at[$_ - 1, $_]; last } }
+        unless ($end) { print "none\n"; exit }
+        my @r = @l[$up + 1 .. $end - 1]; for (@r) { s/\e\[7m.\e\[0m(?=\e\[2m)//; s/\e\[2m.*?(?=\e\[0m)//g; s/\e\[[0-9;]*m//g; s/\x{a0}/ /g; s/\s+$//; s/^\x{276f} ?// }
+        # what Claude Code tells stands at the right, two columns from the edge: over the field, or (its classic look) under it. A list in that place, four columns from the left, hides it
+        my ($w) = $p[$end] =~ /^(\x{2500}+)/; (my $over = $up ? $p[$up - 1] : "") =~ s/\s+$//; my @under = @p[$end + 1 .. $#p];
+        if (grep { /^\s*Pasting/ } @under) { print "pasting\n"; exit }
+        my $told = $over eq "" || $over =~ /^ {5}/ && $over !~ /\x{2026}/ && length($over) == length($w) - 2;
+        print "@r" =~ /\S/ ? "words" : "empty", (grep { /(?:^\W*|\s{3}|\x{b7} )(?:draft )?stashed\b/i } $over, @under) ? " kept" : $told && !(@under && $under[0] =~ /^(?: {4}|\s*\x{276f}\s)/) ? "" : " hidden", "\n", join("\n", @r)')
+      S=${W%%$'\n'*}; W=${W#"$S"}
+    }
+
+    """#
   }
-  /// Words with pictures. Claude Code reads a picture before it takes a Return, and one that comes too early is lost: so it is pressed again for as
-  /// long as the pictures stand in the field, until the transcript says that they were sent, or wait in line
-  static func prompt(_ b: Body, _ text: String, pictures: Bool) -> String {
-    guard pictures else { return prompt(b, text) }
-    return still(b) + free(b) + #"""
-    T=$(printf %s '\#(Data(text.utf8).base64EncodedString())' | base64 --decode)
+  /// Somebody may have begun to write in that terminal, and `herdr agent prompt` would send those words along with ours. Claude Code can put a draft aside (Ctrl+S), with its pictures, what is
+  /// folded up and the place of the cursor, and brings it back when the next message has gone. It keeps one: where there is one already, or that cannot be seen, nothing is sent. K: what was put aside
+  private static func free(_ b: Body) -> String {
+    look(b) + #"""
+    stop() { echo "$1" >&2; exit 8; }
+    sees() {
+      look; case $G in *'"\#(b.session)"'*) ;; *) echo 'it is not in that pane any more' >&2; exit 9;; esac
+      case "$S $G" in asks*|none*'"agent_status":"blocked"'*) stop agent_blocked;; none*) stop '\#(PurrError.noField)';; esac
+    }
+    sees; K=
+    if [ "$S" != empty ]; then
+      # two messages at the same moment: the second one waits, or it would find the field empty while the words are put aside, and go out with them when they are back
+      umask 077; Q="$HOME/.cache/oc-next/aside-\#(b.session)"; mkdir -p "$HOME/.cache/oc-next"
+      until mkdir "$Q" 2>/dev/null; do [ $SECONDS -gt 10 ] && stop '\#(PurrError.halfWritten)'; [ -z "$(find "$Q" -maxdepth 0 -mmin +1 2>/dev/null)" ] || rmdir "$Q"; sleep 0.2; done
+      trap 'rmdir "$Q" 2>/dev/null' EXIT
+      # whoever is writing at this moment is left to it: nothing may have changed for a second
+      sees; while case $S in words*|pasting) ;; *) false;; esac; do K=$W; sleep 1; sees; [ "$W" = "$K" ] && [ "$S" != pasting ] && break; [ $SECONDS -gt 10 ] && stop '\#(PurrError.halfWritten)'; done
+      case $S in
+        empty*) K=;;
+        words) h pane send-keys \#(b.pane) ctrl+s >/dev/null; for i in 1 2 3 4 5 6 7 8; do look; [ "$S" = "empty kept" ] && break; sleep 0.1; done
+          # (a question that has come up just now: the words are kept, and stand there again when our message goes, after it)
+          case $S in "empty kept") ;; none|asks) stop agent_blocked;; empty*) h pane send-keys \#(b.pane) ctrl+s >/dev/null; stop '\#(PurrError.halfWritten)';; *) stop '\#(PurrError.halfWritten)';; esac;;
+        *) stop '\#(PurrError.halfWritten)';;
+      esac
+    fi
+
+    """#
+  }
+  /// The words that were put aside stand in the field again. Claude Code sees to that when ours have gone, but not for a shell line or half a command: there the key is pressed once more. No Return
+  /// is ever pressed here: that person may have sent theirs by now, and begun to write something else
+  private static func back(_ b: Body, _ seconds: Int) -> String {
+    #"""
+    back() {
+      i=0; A=12; case ${K#?} in /*|'!'*) A=1;; esac
+      while [ $i -lt 40 ] && [ $SECONDS -lt \#(seconds) ]; do
+        i=$((i + 1)); look; [ "$W" = "$K" ] && return
+        case $S in none|asks) return 0;; pasting) ;; "words kept") [ $i -gt 20 ] && return;; "empty kept") [ $i -ge $A ] && { h pane send-keys \#(b.pane) ctrl+s >/dev/null; A=$((i + 4)); };; *) [ $i -gt 8 ] && return;; esac
+        sleep 0.2
+      done
+    }
+
+    """#
+  }
+  /// Words with pictures: Claude Code reads a picture before it takes a Return, and one that comes too early is lost. So it is pressed again for as long as the pictures stand in the field, until
+  /// the transcript says that they were sent, or wait in line
+  static func prompt(_ b: Body, _ text: String, pictures: Bool = false) -> String {
+    let words = "T=$(printf %s '\(Data(text.utf8).base64EncodedString())' | base64 --decode)\n"
+    let sends = "h agent prompt \(b.pane) \"$T\" || { c=$?; [ -z \"$K\" ] || back; exit $c; }\n"
+    guard pictures else { return path + free(b) + back(b, 20) + words + sends + "[ -z \"$K\" ] || back\nexit 0\n" }
+    return path + free(b) + back(b, 44) + words + #"""
     its() { ls -t "$HOME"/.claude/projects/*/\#(b.session).jsonl 2>/dev/null | head -n 1; }
     F=$(its); N=0; [ -n "$F" ] && N=$(( $(wc -c < "$F") ))
-    \#(herdr(b)) agent prompt \#(b.pane) "$T" </dev/null || exit
+    """# + "\n" + sends + #"""
     i=0
     while [ $i -lt 100 ]; do
       i=$((i + 1)); sleep 0.25
       [ -n "$F" ] || F=$(its)
-      [ -n "$F" ] && tail -c +$((N + 1)) "$F" | LC_ALL=C grep -aE '"type":"user"|"enqueue"' | grep -qaF '[Image #' && exit 0
-      [ $((i % 4)) -eq 0 ] && \#(herdr(b)) pane read \#(b.pane) --source visible </dev/null | perl -0777 -ne 'my @p = split /^\s*(?:\xe2\x94\x80){20,}.*$/m; exit !(@p > 2 && index($p[-2], "[Image #") >= 0)' && \#(herdr(b)) pane send-keys \#(b.pane) Enter </dev/null
+      [ -n "$F" ] && tail -c +$((N + 1)) "$F" | LC_ALL=C grep -aE '"type":"user"|"enqueue"' | grep -qaF '[Image #' && { [ -z "$K" ] || back; exit 0; }
+      # (theirs may hold a picture, too: where words were put aside it is ours only for as long as Claude Code keeps them)
+      [ $((i % 4)) -eq 0 ] && { look; [ -z "$K" ] || [ "$S" = "words kept" ]; } && case $W in *'[Image #'*) h pane send-keys \#(b.pane) Enter >/dev/null;; esac
     done
-    echo 'the picture did not arrive' >&2; exit 7
+    echo '\#(PurrError.noPicture)' >&2; exit 7
     """# + "\n"
   }
   static func screen(_ b: Body) -> String { still(b) + "\(herdr(b)) pane read \(b.pane) --source visible </dev/null\n" }

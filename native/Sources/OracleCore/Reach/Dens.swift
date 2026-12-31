@@ -49,7 +49,7 @@ public struct Den: Codable, Equatable, Sendable {
     }
     return nil
   }
-  private static func columns(_ all: [String], down: Bool = false) -> Cut? {
+  static func columns(_ all: [String], down: Bool = false) -> Cut? {
     guard all.count > 1 else { return all.first.map { .seat($0) } }
     let half = (all.count + 1) / 2
     guard let a = columns(Array(all[..<half]), down: !down), let b = columns(Array(all[half...]), down: !down) else { return nil }

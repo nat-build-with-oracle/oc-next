@@ -232,7 +232,12 @@ Whoever sits together in one space of herdr sits together here, too (`Room.swift
   well. It is built in and no plugin of its own, because a plugin draws in a box without a line to the chats.
 - **Its page** has a card for each room: who sits there and what each is at. One in which somebody waits for the person has an orange rim; none of them changes its place for that. The moon lets everybody sleep who is free, and asks before; the sun wakes whoever sleeps. Below stands
   the bucket: those who were quiet for long, from every computer.
-- A room is made in herdr, by putting panes into one space. The app makes none yet.
+- **Making one** (*New room* on that page, `RoomMaker.swift`): who shall sit together is ticked, a name if one likes, one press. They are listed by their session of herdr, for no terminal can leave its
+  session: with the first tick the others step back and say why. The terminals come into one space of herdr, side by side; what runs in them runs on, and the room opens.
+- **Parting it** (its menu, or *Undo* right after): everybody goes home. herdr forgets a space with its last pane and the name of an agent with every move, so before anybody is moved it is written down
+  where they came from (`homes.json`, `OracleCore/Reach/Gather.swift`): what that space was called, and the worktree it stood for. Where somebody else has kept the old space open they come back beside them.
+  A room that was made in herdr can be parted as well; then each space is called after who comes into it.
+- `scripts/den.sh` proves both with the real herdr, `scripts/rooms.sh` the page, and the way from an iPad.
 
 ## Leaderboard
 

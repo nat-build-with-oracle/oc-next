@@ -85,6 +85,16 @@ async function waitsFor(what: string, w: string, why: string, ms: number, over: 
 }
 const shell = async (w: string) => { const s = await screen(w); return /1 shell/.test(s) && !/esc to interrupt/.test(s) }
 
+const WINDOW = `
+import fcntl, os, pty, select, struct, subprocess, sys, termios, time
+pid, fd = pty.fork()
+if pid == 0: os.execv(sys.argv[1], ["herdr", "--session", "fern"])
+fcntl.ioctl(fd, termios.TIOCSWINSZ, struct.pack("HHHH", 40, 80, 0, 0)); time.sleep(0.5); subprocess.run([sys.argv[1], "--session", "fern", "workspace", "focus", sys.argv[2]], capture_output=True)
+while True:
+    if select.select([fd], [], [], 1)[0]:
+        try: os.read(fd, 65536)
+        except OSError: break
+`
 /** 1 and 2: what arrives, and what the app sees in its terminal */
 async function fern() {
   await isFree("a new one with grey words in its field", "fern")
@@ -105,10 +115,13 @@ async function fern() {
   await tells("fern", "BACK please"); await until(() => shell("fern"))
   await isFree("its turn is over and a shell runs on", "fern")
   await tells("fern", "SLOW please"); await waitsFor("a turn beside a shell in the background", "fern", "works", 0, async () => {})
-  // half as wide: what stands under the field is cut off somewhere
-  await herdr("pane", "split", pane.fern, "--direction", "right", "--no-focus"); await Bun.sleep(1200)
+  // narrow, as a person has it in a small window: what stands under the field is cut off somewhere. (herdr gives a terminal another width only where a window shows it)
+  const wide = async () => /^─+/m.exec(await screen("fern"))?.[0].length ?? 0, before = await wide()
+  const small = Bun.spawn(["python3", "-I", "-c", WINDOW, join(home, ".local/bin/herdr"), pane.fern.split(":")[0]], { env, stdin: "ignore", stdout: "ignore", stderr: "ignore" })
+  check("the terminal is narrow now", await until(async () => { const w = await wide(); return w > 30 && w < 70 }, 9000), `${before} columns before, ${await wide()} now`)
   await isFree("narrow, and a shell runs on", "fern")
   await Bun.sleep(800); await tells("fern", "SLOW please"); await waitsFor("narrow, a turn beside a shell", "fern", "works", 0, async () => {})
+  console.log(`      (${await wide()} columns wide, before it ${before})`); small.kill(); await small.exited
 }
 /** 3: with the line in its settings, and without */
 async function otter() {

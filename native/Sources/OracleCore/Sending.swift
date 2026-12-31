@@ -70,7 +70,7 @@ extension OracleStore {
 
   func pump(_ id: ChatID, read: Bool = false) {
     let c = conversation(id)
-    guard running[id] == nil, !c.queue.isEmpty else { return }
+    guard running[id] == nil, !c.queue.isEmpty, c.problem == nil || c.rests < .now else { return }
     rebuild()
     guard connection.isOnline else { return }
     // a menu is on the pane's screen: words typed now would answer it
@@ -129,12 +129,16 @@ extension OracleStore {
       if w.by == "chat" { back(); try? await Task.sleep(for: .seconds(1.5)); return }
       do {
         try await api.type(text, files: attached.map(\.path), into: ses)
+        if PurrError.passing.contains(c.problem ?? "") { c.problem = nil }
         arrived()
         wrote(ses)
         c.expecting = .now
         running[id] = nil
         await sync(id)
-      } catch let e as PurrError where e.status == 0 { lost(e.message) } catch { back(); c.problem = error.localizedDescription }
+      } catch let e as PurrError where e.status == 0 { lost(e.message) } catch {
+        back(); c.problem = error.localizedDescription
+        if PurrError.passing.contains(error.localizedDescription) { c.rests = .now + 10; Task { [weak self] in try? await Task.sleep(for: .seconds(10.1)); self?.pump(id) } }
+      }
       return
     }
     await stream(id, c, TurnRequest(prompt: text.isEmpty ? Transcript.noWords : text, cwd: cwd, sessionId: chat.session, workspace: chat.kind == .bot ? chat.team : nil,

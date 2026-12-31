@@ -66,6 +66,7 @@ struct DoorStop: Codable, Sendable { var turn: String; var id: String? }
 struct DoorIDs: Codable, Sendable { var ids: [String] }
 /// POST /one/turns: who did how much between these two moments, seconds
 struct DoorDay: Codable, Sendable { var ids: [String]; var from: Double; var to: Double }
+struct DoorGather: Codable, Sendable { var ids: [String], name: String }
 /// GET /one/canvas: all that lies on one, and the mark by which the news call it
 struct DoorSlate: Codable, Sendable { var mark: String; var rows: [SlateRow] }
 /// POST /one/canvas/put: a picture that `/one/file` took, onto this canvas ("": the person's own)

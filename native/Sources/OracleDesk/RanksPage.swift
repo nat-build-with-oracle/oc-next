@@ -87,7 +87,7 @@ struct RanksPage: View {
         if !all.isEmpty { sum(all).padding(.top, 18) }
         if !day.silent.isEmpty { Txt(L("ไม่ตอบ จึงไม่ได้นับ: ", "Did not answer, and is not counted: ") + day.silent.joined(separator: ", "), .small, T.needsText).padding(.top, 6) }
         if all.isEmpty { empty } else {
-          if top > 0 { Tiles(least: 250, gap: 14) { ForEach(all.prefix(top)) { RankCard(desk: desk, r: $0, by: ranks.by) } }.padding(.top, 18) }
+          if top > 0 { HStack(spacing: 14) { ForEach(all.prefix(top)) { RankCard(desk: desk, r: $0, by: ranks.by) } }.fixedSize(horizontal: false, vertical: true).padding(.top, 18) }
           LazyVStack(spacing: 0) { ForEach(all.dropFirst(top)) { RankRow(desk: desk, r: $0, by: ranks.by, part: value($0) / max(1, most)) } }.padding(.top, 12)
         }
         let rest = desk.reach.board.souls.count - all.count
@@ -157,7 +157,7 @@ private struct RankCard: View {
           Text("\(r.rank)").figures(.count).foregroundStyle(r.rank == 1 ? T.text : T.text3)
         }
         VStack(alignment: .leading, spacing: 0) {
-          Txt(r.large(by), .beside, T.text).monospacedDigit().lineLimit(1).minimumScaleFactor(0.7)
+          Txt(r.large(by), .beside, T.text).monospacedDigit().lineLimit(1).fixedSize()
           Txt(r.small(by) + (r.isLive ? L(" · กำลังทำงาน", " · working now") : ""), .small, r.isLive ? T.worksText : T.text2).monospacedDigit().lineLimit(1)
         }
         Txt(r.words, .body, r.say.isEmpty ? T.text3 : T.text).lineLimit(4).multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .topLeading)

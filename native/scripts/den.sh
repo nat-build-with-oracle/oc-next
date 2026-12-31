@@ -1,7 +1,7 @@
 #!/bin/bash
 # Proves that a room sleeps and wakes as one (Sources/OracleCore/Reach/Dens.swift): five who sit in one space of herdr, each in a place of its own size, are let sleep, and woken together they
 # sit as they sat, in their own conversations. The real Oracle Desk, the real scripts and the real herdr, in a home and a herdr session made up for this, with a stand-in for Claude Code
-# (scripts/sleep/claude.py). No oracle, no account and no pane of yours is touched, and nothing is seen.
+# (scripts/sleep/claude.py). Then a room is made in the app out of three who sat alone, and parted again. No oracle, no account and no pane of yours is touched, and nothing is seen.
 #   swift build -c release --scratch-path .build-release --product OracleDesk && scripts/den.sh      EXE= another binary; KEEP=1 leaves its home there. About a minute; ends with the number of failures
 set -uo pipefail
 cd "$(dirname "$0")/.."
@@ -55,4 +55,31 @@ check "another start of the app still knows the room" up '^ROOM evening lamp on 
 check "together they are awake again, and it is called as before" up '^ROOM evening lamp on .*: Lamp [a-z]+, Moth [a-z]+, Fern [a-z]+, Ivy [a-z]+, Oak [a-z]+$' 'STAGE|ROOM lamp'
 lies > "$out/after"; diff "$out/before" "$out/after" > "$out/diff" && echo same > "$out/same" || { echo other > "$out/same"; cat "$out/diff" | sed 's/^/      /'; }
 check "each in its own conversation, at the old place and as large as before, in one space of the old name" same '^same$'
+
+# ── a room that is made in the app, and parted again (Gather.swift): two in spaces of their own, and one in a worktree of its repository ──
+alone() { mkdir -p "$r/$1-oracle"; h workspace create --cwd "$r/$1-oracle" --label "$2" --no-focus | field result.root_pane.pane_id; }
+git -C "$r/lamp-oracle" init -q; git -C "$r/lamp-oracle" -c user.name=x -c user.email=x@example.com commit -q --allow-empty -m one
+reed="$(alone reed "🌾 Reed at night")"; dew="$(alone dew dew)"; tree="$(h worktree create --cwd "$r/lamp-oracle" --branch wick --path "$r/lamp-oracle/wt/wick" --no-focus | field result.root_pane.pane_id)"
+start() { h agent start "$1" --kind claude --pane "$2" --timeout 30000 -- --dangerously-skip-permissions | field result.agent.agent_session.value > "$out/$1.id"; }
+start reed "$reed" & start dew "$dew" & start wick "$tree" & wait; for p in "$reed" "$dew" "$tree"; do h agent prompt "$p" "Good evening" > /dev/null; done; sleep 1.5
+# (a shell beside it keeps the space of one of them open)
+h pane split --pane "$dew" --direction down --no-focus > /dev/null
+# NAME PID SESSION SPACE of each of them, and the spaces with a mark at those that herdr takes for a checkout
+who() { h agent list | python3 -I -c 'import json,sys
+for a in sorted(json.load(sys.stdin)["result"]["agents"], key=lambda a: a.get("name") or ""):
+    if a.get("name") in ("reed","dew","wick"): print(a["name"], (a.get("agent_session") or {}).get("value"), a["pane_id"])' | while read -r a b c; do echo "$a $(h pane process-info --pane "$c" | python3 -I -c 'import json,sys
+print(json.load(sys.stdin)["result"]["process_info"]["foreground_processes"][0]["pid"])') $b $(h workspace get "${c%%:*}" | python3 -I -c 'import json,sys
+w=json.load(sys.stdin)["result"]["workspace"]; t=w.get("worktree") or {}
+print(w["label"], "(%d)" % w["pane_count"], "tree" if t.get("is_linked_worktree") else "")')"; done; }
+who > "$out/apart"; sed 's/^/      /' "$out/apart"
+desk make "circles;roomplan;with=Reed,Dew;wait=.2;tree=$out/plan.tree;with=Lamp/wick;called=Night watch;wait=.2;roommake;wait=1;rooms;tree=$out/made.tree"; grep -E '^(CIRCLE|MADE|ROOM|STAGE)' "$out/make" | sed 's/^/      /'
+who > "$out/together"; sed 's/^/      /' "$out/together"
+check "who can sit together is known, by their session of herdr" make '^CIRCLE .*/fern: .*Reed'
+check "three are made a room of that name" make '^MADE Night watch' && check "  the app opens it" made.tree 'Room Night watch'
+[ "$(grep -c 'Night watch (3)' "$out/together")" = 3 ] && echo "ok      they sit in one space of herdr" || { echo "FAIL    they sit in one space of herdr"; n=$((n + 1)); }
+cut -d' ' -f1-3 "$out/apart" > "$out/a1"; cut -d' ' -f1-3 "$out/together" > "$out/t1"; cmp -s "$out/a1" "$out/t1" && echo "ok      nobody was started anew, and herdr calls each as before" || { echo "FAIL    nobody was started anew, and herdr calls each as before"; diff "$out/a1" "$out/t1"; n=$((n + 1)); }
+desk part "roompart=Night watch;wait=.5;rooms"; grep -E '^(PARTED|ROOM|STAGE)' "$out/part" | sed 's/^/      /'
+who > "$out/home2"; sed 's/^/      /' "$out/home2"
+check "parted, there is no such room any more" part '^PARTED Night watch' 'ROOM Night watch'
+cmp -s "$out/apart" "$out/home2" && echo "ok      each is home: in a space called as before, the worktree a worktree, and beside the shell that stayed" || { echo "FAIL    each is home: in a space called as before, the worktree a worktree, and beside the shell that stayed"; diff "$out/apart" "$out/home2"; n=$((n + 1)); }
 echo "$(( $(date +%s) - s )) s, $n failed"; exit $n

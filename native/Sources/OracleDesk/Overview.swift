@@ -170,7 +170,9 @@ struct PageDeeds: View {
     HStack(spacing: 8) {
       if desk.page == .apps { if narrow { FindButton() }; NewApp(desk: desk) } else {
         if known { SeekButton(desk: desk) }
+        if desk.list == .rooms { NewRoom(desk: desk) } else {
         Button { desk.start() } label: { HStack(spacing: 7) { Image(systemName: "plus").font(.system(size: 13, weight: .bold)); if !narrow { Text(L("เปิด session", "New session")) } } }.buttonStyle(Pill(kind: .primary, height: 44)).help("⌘N").accessibilityLabel(L("เปิด session", "New session")).disabled(!known)
+        }
       }
     }
   }
