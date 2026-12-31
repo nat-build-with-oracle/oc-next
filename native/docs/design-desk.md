@@ -262,6 +262,16 @@ A picture goes to the Mac at once. What has more than 20 megabytes, a film from 
 - For an oracle on another computer it is carried on from the Mac as soon as it is there, while the words are still being written.
 - `scripts/big.sh` proves it over a line that is cut four times.
 
+## Answers read aloud
+
+A small loudspeaker stands over the field of a chat, at the left (`Aloud.swift`, `OracleKit/Mouth.swift`). Pressed, every new answer in that chat is read aloud when its turn is over. One answer alone is read out of its menu.
+
+- **With the voices of the system**: nothing leaves the device, nothing is kept. A better voice that the person has fetched in the settings is taken by itself.
+- **The Thai with a Thai voice, the English in it with an English one.** Code, tables, addresses and paths are not read, and of a long answer only the beginning: the rest is in the chat.
+- **Only the chat that is open, and only what is new.** What stood there before is not read, nor when one comes back to it.
+- **One mouth, one ear**: whoever presses a microphone ends it at once. While it reads, the loudspeaker is the way to stop it.
+- `scripts/aloud.sh` proves it without a sound: what would be said is written down.
+
 ## Speaking instead of typing
 
 Where the field of a chat is empty, its button is a microphone (`VoiceIn.swift`). Pressed, the field shows how loud it is and how long. Pressed again, or five seconds after the last word, what was said stands in the field.

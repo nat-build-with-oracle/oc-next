@@ -9,8 +9,9 @@ struct MindLine: View {
   @State private var asks: String?
   var body: some View {
     let mind = s.agent == "claude" && !s.isAsleep ? w.mind : nil, by = w.voice.by
-    if mind != nil || by != nil {
+    if mind != nil || by != nil || !s.isAsleep {
       HStack(spacing: 6) {
+        if !s.isAsleep { AloudButton(desk: desk, w: w, s: s) }
         // (who turned into words what was said, for a moment)
         if let by { Txt(L("แปลงโดย \(by)", "Words by \(by)"), .small, T.text2).lineLimit(1).padding(.leading, 6).task(id: by) { try? await Task.sleep(for: .seconds(6)); if !Task.isCancelled { w.voice.by = nil } } }
         Spacer(minLength: 0)

@@ -28,7 +28,7 @@ import OracleCore
     guard state != .hears, state != .asks else { return }
     // (without the sentence that says what it is for, the system ends the app that asks: a program outside of its bundle has none)
     guard Bundle.main.object(forInfoDictionaryKey: "NSMicrophoneUsageDescription") != nil else { state = .failed; return }
-    OrbEar.open?.ends(); Ear.open?.gives(); Ear.open = self
+    Mouth.shared.stops(); OrbEar.open?.ends(); Ear.open?.gives(); Ear.open = self
     (state, seconds, levels) = (.asks, 0, [])
     guard await AVAudioApplication.requestRecordPermission() else { state = .refused; return }
     // (put away while the question stood there)

@@ -101,6 +101,9 @@ extension Desk {
       for _ in 0..<1000 where corner.isRecalling { try? await Task.sleep(for: .milliseconds(50)) }
       print("RECALL \(corner.recall.map { "\($0.found.count) of \($0.talks) | \($0.words.joined(separator: " ")) | \($0.found.first.map { ($0.isPerson ? "you: " : "it: ") + Transcript.oneLine($0.text, 90) } ?? "-")" } ?? "none") | \(corner.recallTrouble ?? "")")
       for f in corner.recall?.found ?? [] { print("FOUND \(f.isPerson ? "you" : "it") \(f.isHere ? "here" : "earlier") \(Recalling.part(f.text, corner.recall?.words ?? [], 120).text)") }
+    // aloud (as a press on the loudspeaker), says (what would have been read so far, and whether something is being read)
+    case "aloud": if let s = corner.session { corner.turnsAloud(s, keeps: false) }; print("ALOUD \(corner.isAloud)")
+    case "says": let m = Mouth.shared; for t in m.said { print("SAID \(t)") }; print("SAYS \(m.said.count) \(m.reads == nil ? "quiet" : "reads")")
     // mind (with which model the open one thinks), think=FAMILY[/EFFORT] (another one)
     case "mind": print("MIND \(corner.mind.map { "\($0.name) \($0.effort ?? "-")" } ?? "none")")
     case "think":

@@ -164,6 +164,7 @@ import SwiftUI
   @ObservationIgnored private var mark: (of: String, etag: String?) = ("", nil)
   /// a conversation begun anew in the same pane is still the one that is looked at
   /// (those who sleep have no pane: each is one by itself)
+  static func seatName(_ s: Session) -> String { seat(s) }
   private static func seat(_ s: Session) -> String { "\(s.place) \(s.pane.isEmpty ? s.session : s.pane)" }
 
   func look(_ s: Session, opens: Bool = true) {
@@ -177,6 +178,7 @@ import SwiftUI
       (draft, problem, answering, ticked, terminal) = (Self.drafts[Self.seat(s)] ?? "", nil, nil, [], nil)
       (talk, asks, isRead, trouble, mark, shown) = ([], nil, false, nil, ("", nil), Self.some)
       (mindTrouble, recall, recallTrouble) = (nil, nil, nil)
+      (isAloud, heardTo) = (Self.aloud.contains(Self.seat(s)), nil)
       if let known, !known.talk.isEmpty { (talk, isRead, mark) = (known.talk, true, (s.id, known.etag)) }
     }
     session = s
@@ -359,6 +361,9 @@ import SwiftUI
   var isApart = false
   /// the microphone of its field (VoiceIn.swift)
   let voice = Voice()
+  /// what its oracle says from now on is read aloud (Aloud.swift); up to where that was done
+  var isAloud = false
+  @ObservationIgnored var heardTo: String?
   /// what was found in what was talked about, without waking it (Recalled.swift)
   var recall: Recall?
   var isRecalling = false
@@ -1244,6 +1249,10 @@ struct WatchTalk: View {
 private extension View {
   func passes(_ words: String, from s: Session, isMine: Bool, _ desk: Desk) -> some View {
     contextMenu {
+      if !isMine {
+        let m = Mouth.shared, id = Watch.voiced(words)
+        if m.reads == id { Button { m.stops() } label: { Label(L("หยุดอ่าน", "Stop reading"), systemImage: "speaker.slash") } } else { Button { m.says(words, id: id) } label: { Label(L("อ่านให้ฟัง", "Read it aloud"), systemImage: "speaker.wave.2") } }
+      }
       Button { Clip.copy(words) } label: { Label(L("คัดลอก", "Copy"), systemImage: "doc.on.doc") }
       Button { let who = desk.names[s.id] ?? s.soul; desk.passesOn(isMine ? words : L("ส่งต่อจาก \(who):", "Forwarded from \(who):") + "\n\n" + words) } label: { Label(L("ส่งต่อ…", "Forward…"), systemImage: "arrowshape.turn.up.right") }
     } preview: {
