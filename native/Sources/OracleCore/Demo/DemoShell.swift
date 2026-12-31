@@ -219,6 +219,8 @@ public final class DemoShell: Shell, @unchecked Sendable {
   public nonisolated(unsafe) static var hushed: String?
   /// so long the other computers take for every answer (OC_NEXT_LATE, in seconds)
   private static let late = Duration.seconds(ProcessInfo.processInfo.environment["OC_NEXT_LATE"].flatMap(Double.init) ?? 0.04)
+  /// and so long this one does (OC_NEXT_HERE, in seconds): the pointer is on the page before anybody is
+  private static let here = Duration.seconds(ProcessInfo.processInfo.environment["OC_NEXT_HERE"].flatMap(Double.init) ?? 0.005)
   /// a line that breaks while words are sent. before: they did not get there; after: they did, and nobody hears of it; picture: the picture did not arrive. slow: so many seconds it takes
   public nonisolated(unsafe) static var breaks: String?, slow = 0.0
   /// Petkeeper is another Pigment, of somebody else
@@ -310,7 +312,7 @@ public final class DemoShell: Shell, @unchecked Sendable {
       return Data("@@WAS \(was)\n".utf8)
     }
     if script == Scripts.kind { return Data((account.isHere ? "MacBook Air" : account.target.contains("attic") ? "Mac mini" : "chassis 3").utf8) }
-    try? await Task.sleep(for: account.isHere ? .milliseconds(5) : Self.late)
+    try? await Task.sleep(for: account.isHere ? Self.here : Self.late)
     if let h = Self.hushed, account.target.contains(h) { throw PurrError(status: 503, message: "Connection timed out during banner exchange") }
     if account.target.contains("barn") { throw PurrError(status: 503, message: "ssh: connect to host barn port 22: Operation timed out") }
     if script.contains("@@SLEPT") { try? await Task.sleep(for: .seconds(0.8)) }

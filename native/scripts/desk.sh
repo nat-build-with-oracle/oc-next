@@ -51,8 +51,8 @@ go pins "pin=Homekeeper;pin=Solis;wait=.3;desk;tree=$out/pins.tree;unpin=Homekee
 size=1000x900 go work "tree=$out/work.tree;press=At work;wait=.3;tree=$out/work2.tree"; wait $!
 # the window opens under the pointer, and the other computers answer a second and a half later. Then somebody begins to work, and at last the pointer goes
 OC_NEXT_LATE=1.5 "$exe" --lang en --size 1000x900 --limit 90 --do "hover=page;settled;tree=$out/under1.tree;watch=Tide;wait=2;reply=How is the tide?;wait=4;tree=$out/under2.tree;hover=;wait=.6;tree=$out/under3.tree" > "$out/under" 2>&1 &
-# the same on a busy Mac: this computer is on the page, and before it is drawn once more all the others have answered
-OC_NEXT_LATE=1.5 "$exe" --lang en --size 1000x900 --limit 90 --do "hover=page;busy=2.5;settled;tree=$out/busy.tree" > "$out/busy" 2>&1 &
+# the same, and the others answer at once: this computer stands on the page alone, and with the next picture everybody is there
+OC_NEXT_HERE=1.2 "$exe" --lang en --size 1000x900 --limit 90 --do "hover=page;settled;tree=$out/once.tree" > "$out/onceout" 2>&1 &
 home="$(sed -n 's/.*Button "Homekeeper, garden, waiting[^"]*" at \([0-9]*\),\([0-9]*\) size \([0-9]*\)x.*/\1 \2 \3/p' "$out/work.tree" | head -1 | awk '{ print int($1 + $3 / 2) "," $2 + 37 }')"
 solis="$(sed -n 's/.*Button "Solis, attic, working[^"]*" at \([0-9]*\),\([0-9]*\) size \([0-9]*\)x.*/\1 \2 \3/p' "$out/work.tree" | head -1 | awk '{ print int($1 + $3 / 2) "," $2 + 37 }')"
 # somebody is looked at, and somebody is held: with the mouse, and then where their places come out round the middle of the window
@@ -238,8 +238,8 @@ large() { sed -nE 's/^Button "([A-Za-z]+), .* size 1[0-9]{2}x1[0-9]{2}$/\1/p' "$
 { echo "without: $(large work)"; echo "under: $(large under1)"; echo "begins: $(large under2 6)"; echo "goes: $(large under3 2)"; [ "$(large work)" = "$(large under1)" ] && echo same; } > "$out/underline"
 check "opened under the pointer they stand as they do without it" underline '^same$' && check "  whoever waits first" underline '^under: Homekeeper ' && check "  then nobody changes places under it" underline '^begins: Homekeeper Petkeeper Solis Mosaic Harbor Tide $' && check "  and when it goes, the newest comes to the front" underline '^goes: Homekeeper Tide $'
 computers() { sed -nE 's/^Button "([a-z]+), .*[0-9]+ session.*" at 24,.*/\1/p' "$out/$1.tree" | tr '\n' ' '; }
-{ echo "without: $(large work)/ $(computers work)"; echo "busy: $(large busy)/ $(computers busy)"; [ "$(large work)" = "$(large busy)" ] && echo faces; } > "$out/atonce"
-check "when all the others answer at once, the faces stand right under the pointer" atonce '^faces$' && check "  and the computers, most sessions first" atonce '^busy: .*/ attic studio garden barn $'
+{ echo "without: $(large work)/ $(computers work)"; echo "once: $(large once)/ $(computers once)"; [ "$(large work)" = "$(large once)" ] && echo faces; } > "$out/atonce"
+check "when all the others answer at once, the faces stand right under the pointer" atonce '^faces$' && check "  and the computers, most sessions first" atonce '^once: .*/ attic studio garden barn $'
 check "whoever begins to work comes in at the front, behind those who wait" line '^LINE Homekeeper [a-z]+, Tide works, ' && awk '/^NOTE river/{on=1} on' "$out/line" > "$out/line2"; check "and pushes the others on" line2 '^LINE Homekeeper [a-z]+, River works, Tide '
 awk '/^NOTE ended/{on=1} on' "$out/line" | head -2 > "$out/line3"; check "who has stopped stands there a moment longer" line3 '^LINE Homekeeper [a-z]+, River (done, unread|ready|done|free), Tide (done|free), '
 awk '/^NOTE again/{on=1} on' "$out/line" | head -2 > "$out/line4"; check "who goes on soon has the place it had" line4 '^LINE Homekeeper [a-z]+, River (done, unread|ready|done|free), Tide works, '
