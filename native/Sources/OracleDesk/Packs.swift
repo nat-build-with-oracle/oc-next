@@ -50,7 +50,7 @@ struct Pack: Identifiable {
   }
 }
 extension Level {
-  var colour: PackColour { switch self { case .computers: .blue; case .teams: .purple; case .sessions: .teal; case .works: .copper; case .tasks: .green; case .canvas: .pink; case .rooms: .gold; case .voice: .slate } }
+  var colour: PackColour { switch self { case .computers: .blue; case .teams: .purple; case .sessions: .teal; case .works: .copper; case .tasks: .green; case .canvas: .pink; case .rooms: .gold; case .voice: .slate; case .ranks: .red } }
   @MainActor var about: String {
     switch self {
     case .computers: L("ทุกเครื่องของคุณ", "All your computers")
@@ -61,6 +61,7 @@ extension Level {
     case .canvas: L("สิ่งที่ oracle วางให้คุณดู", "What the oracles lay out for you to see")
     case .rooms: L("ใครนั่งด้วยกัน เห็นทุกแชทพร้อมกัน", "Who sits together, all their chats at once")
     case .voice: L("ลูกแก้วที่ขยับตามเสียงของคุณ", "An orb that moves with your voice")
+    case .ranks: L("ใครทำงานมากสุดในแต่ละวัน", "Who works most, day by day")
     }
   }
 }
