@@ -137,7 +137,7 @@ check "sent when the friend has gone already, it does not wait on" gone.tree 'An
 check "this Mac does not reach the server: it says so" cut.tree 'This Mac does not reach the server' && check "  and it mends itself" cut2.tree 'Ann is in this chat|Ann is away' 'does not reach'
 check "another session at that place: it is over, and says why" moved.tree 'This chat began anew' && check "  the friend hears it, too" moved_f '^OVER moved'
 check "while Claude Code asks something the friend's words wait" asks.tree 'It is asking you something. Answer that first' ; check "  and nothing went in" asks '^SENT 0$'
-check "an oracle at work, shared from the next words on: the strip says that it has not begun" begins.tree 'Begins when [^ ]+ is done. What is said until then stays here'
+check "an oracle at work, shared from the next words on: the strip says that it has not begun" begins.tree 'Sees nothing until [^ ]+ is done' && check "  and so does the empty field" begins.tree 'Ann does not see it yet' 'Ann sees it, too'
 check "straight from one device to the other" direct.tree 'direct' 'through a server'; check "  what they say comes that way, too" direct '^SEEN Ann suggests' && check "  and Stop ends it" other '^VISIT over'
 check "in Thai: the card" th-card.tree 'คำของแอนรอคุณกดก่อนถึง Solis' && check "  the link as a picture" th-code.tree 'ให้แอนส่องด้วยกล้อง' && check "  the system's sheet gets the same words" thai '^OFFERED Kim ชวนคุณเข้าแชทกับ Solis'
 check "  inside" th-here.tree 'แอนอยู่ในแชทนี้' && check "  the field" th-here.tree 'ถึง Solis · แอนเห็นด้วย' && check "  a suggestion" th-says.tree 'ส่งให้ Solis' && check "  the end" th-over.tree 'สิ่งที่เห็นแล้วเอาคืนไม่ได้'

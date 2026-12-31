@@ -531,6 +531,8 @@ private struct BackToVisit: View {
     let all = Visits.shared, p = v.split(separator: " ", maxSplits: 1).map(String.init)
     switch n {
     case "patience": ShareRoom.patience = Double(v) ?? 120
+    // (so long is a second of waiting: in a check two hours without the other Mac are some seconds)
+    case "pace": ShareLines.pace = Double(v) ?? 1
     case "beat": await beat(Double(v) ?? 1)
     #if os(macOS)
     case "copied": all.pretends = v; all.opensCopied()

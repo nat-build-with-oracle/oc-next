@@ -130,7 +130,7 @@ struct ShareStrip: View {
   private func begins(_ name: String) -> String? {
     guard sh.opens == true else { return nil }
     let who = name.isEmpty ? L("AI", "the AI") : name
-    return L("เริ่มเห็นเมื่อ \(who) ว่าง ที่พูดก่อนหน้านั้นไม่ส่งไป", "Begins when \(who) is done. What is said until then stays here")
+    return L("ยังไม่เห็นอะไรจนกว่า \(who) จะว่าง", "Sees nothing until \(who) is done")
   }
   private var over: String {
     switch sh.why {
@@ -367,6 +367,7 @@ extension Desk {
   func seenToo(_ s: Session, _ all: [Spot] = []) -> String? {
     let ids = all.isEmpty ? [s.id] : all.map(\.id)
     guard let sh = shares.first(where: { ids.contains($0.chat) && $0.stand != .over && $0.stand != .rests }) else { return nil }
+    if sh.opens == true { return L(around("", sh.friend, "ยังไม่เห็น"), "\(sh.friend) does not see it yet") }
     return sh.stand == .waits || sh.stand == .knocks ? L(around("", sh.friend, "จะเห็นด้วย"), "\(sh.friend) will see it") : L(around("", sh.friend, "เห็นด้วย"), "\(sh.friend) sees it, too")
   }
 }

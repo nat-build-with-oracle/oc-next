@@ -34,7 +34,7 @@ import Foundation
   /// it tells a device under which address the world sees it, and hears nothing else
   static var stun: String? = ProcessInfo.processInfo.environment["OC_NEXT_STUN"].map { $0.isEmpty ? nil : $0 } ?? "stun:stun.cloudflare.com:3478"
   /// how long a second takes. In a check an hour goes by in a minute
-  static var pace = 1.0
+  public static var pace = 1.0
   static func sleep(_ s: Double) async { try? await Task.sleep(for: .seconds(s * pace)) }
   /// a device, by a word made up for one share
   static func me() -> String { String(UUID().uuidString.lowercased().filter(\.isHexDigit)) }

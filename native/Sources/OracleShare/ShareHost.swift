@@ -269,8 +269,8 @@ struct ShareBook {
   public func goesOn() { guard state == .rests else { return }; sees(); state = .shared; tellsNow() }
   public func stop(_ why: String = "stopped") {
     if case .over = state { return }
-    // (An end that nobody has pressed, a /clear or the time, says over the line between the two what it was, too. That one is cut a moment later: what still waits in it was meant for the friend)
-    let isSoft = why == "moved" || why == "time", all = Array(lines.values), last = isOpen ? all.filter { isSoft || !$0.way.isDirect }.compactMap { l -> (any ShareWay, [Data])? in var l = l; return (try? JSONEncoder().encode(ShareSaid(over: why))).flatMap { try? l.voice.pieces($0) }.map { (l.way, $0) } } : []
+    // (Any other end than the person's Stop, a /clear or the time, says over the line between the two what it was, too. That one is cut a moment later: what still waits in it was meant for the friend)
+    let isSoft = why != "stopped", all = Array(lines.values), last = isOpen ? all.filter { isSoft || !$0.way.isDirect }.compactMap { l -> (any ShareWay, [Data])? in var l = l; return (try? JSONEncoder().encode(ShareSaid(over: why))).flatMap { try? l.voice.pieces($0) }.map { (l.way, $0) } } : []
     // first the mark, then the keys, then everything else: whatever is on its way finds a closed door
     state = .over(why); (ticket, keys, room, speaks, lines, knocks, admitted, suggestions, isThere, isDirect) = (nil, nil, nil, nil, [:], [], nil, [], false, false); book = ShareBook()
     // (the line between the two is cut at once, with whatever still waits in it. The friend asks the server then, and hears that it is over)

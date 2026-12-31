@@ -106,8 +106,8 @@ import Observation
     host.stop(why)
     if let d = door { door = nil; d.gone = nil; d.endsRoom = { true }; d.close() }
     if let l = line { line = nil; l.gone = nil; l.close() }
-    // (after an end that nobody pressed ShareHost closes it itself, when the reason is through)
-    if host.state != .over("moved"), host.state != .over("time") { direct?.close() }
+    // (at any other end ShareHost closes it itself, when the reason is through)
+    if host.state == .over("stopped") { direct?.close() }
     direct = nil
   }
 }

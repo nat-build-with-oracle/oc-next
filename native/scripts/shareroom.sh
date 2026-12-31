@@ -1,10 +1,10 @@
 #!/bin/bash
 # The friend's side of a shared chat: the real Oracle Desk with an invitation, a made-up host (ShareTry --host) and the real server (signal/signal.ts), in both languages. No network, and nobody's chat.
 #   swift build --product ShareTry && swift build --product OracleDesk && EXE=.build/debug/OracleDesk scripts/shareroom.sh      about four minutes; ends with the number of failures
-# TRY= ShareTry, BUN= bun, PICS= a folder that keeps the pictures (every state, -th and -en), PORT= six ports from here on are used, ONLY= some of: talk lines odd hostile bare
+# TRY= ShareTry, BUN= bun, PICS= a folder that keeps the pictures (every state, -th and -en), PORT= six ports from here on are used, ONLY= some of: talk lines odd hostile lost bare
 set -uo pipefail
 cd "$(dirname "$0")/.."
-exe="${EXE:-.build/debug/OracleDesk}"; try="${TRY:-$(dirname "$exe")/ShareTry}"; bun="${BUN:-bun}"; port="${PORT:-47930}"; top="${PICS:-$(mktemp -d)}"; mkdir -p "$top"; top="$(cd "$top" && pwd)"; only="${ONLY:-talk lines odd hostile bare}"
+exe="${EXE:-.build/debug/OracleDesk}"; try="${TRY:-$(dirname "$exe")/ShareTry}"; bun="${BUN:-bun}"; port="${PORT:-47930}"; top="${PICS:-$(mktemp -d)}"; mkdir -p "$top"; top="$(cd "$top" && pwd)"; only="${ONLY:-talk lines odd hostile lost bare}"
 [ -x "$try" ] && command -v "$bun" > /dev/null || { echo "ShareTry and bun are needed" >&2; exit 2; }
 KNOCKS=100000 "$bun" ../signal/signal.ts "$port" > "$top/server.log" 2>&1 & server=$!; pipes=(); trap 'kill $server $(cat "$top"/*.pipe 2>/dev/null) 2>/dev/null' EXIT; sleep 1
 # a cable that can be pulled out
@@ -109,6 +109,10 @@ hostile() { # a host who is no friend
   host unflood "answer $(r '> ' 3000)x" "say a" "answer $(r '1. ' 2000)" "say b" "answer # $(r '#' 9000)x" "say c" "answer |$(r 'a|' 60)\\n|$(r '-|' 60)\\n$(r 'a|b\n' 2500)" "say d" "answer $(r '- [ ] ' 1500)" "say e" "answer $(r 'http://a.b ' 900)" "say f" 'answer [mybank.com](http://evil.example) ![x](http://evil.example/p.png)'; c1="$(gap 12)"
   sees oddwords "words that are made to break a reader (longest $c1 ms); and where a link really goes" 'evil.example'; note "  the app is there" "$(visit | cut -d' ' -f2)" inside
   host vanish; sees vanished "and is gone" 'coming back'; does visit=leave; over
+}
+lost() { # the other Mac never comes back: two hours of it, two hundred times as fast
+  near=; far=; begin lost "$1" || return; enters; does pace=0.005; host vanish; for _ in $(seq 120); do visit | grep -q '^VISIT over' && break; sleep .5; done
+  sees lost "the other Mac did not come back in two hours: it says so, and nobody is said to have closed it" "$(w 'หายไปตั้งแต่ [0-9:]+ แชทนี้จึงจบ' 'It was gone since [0-9:]+, so this chat is over')" "$(w ปิดแชทนี้แล้ว 'has closed this chat')"; over
 }
 bare() { # a Mac that has no herdr and nobody on it
   near=; far=; nobody=1; size=420x480; begin bare en || return; does "wait=1" "tree=$o/before.tree"; note "(a Mac without herdr, that says so)" "$(grep -c 'no herdr yet' "$o/before.tree")" 1

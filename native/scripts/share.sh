@@ -100,6 +100,7 @@ leaves() { together; direct; says kim /leave; sees host '^OVER' 8; check "the fr
 # the person's /clear, or twelve hours: nobody has pressed Stop, and the friend reads what it was
 cleared() {
   together; direct; says host "say one"; sees kim '^ROW host: one'; says host "stop moved"; sees kim '^OVER' 10; check "a new session there, with a line of their own: the friend reads that it began anew" kim '^OVER moved'
+  hosts host2; visits eve host2; says host2 "code $(code eve)"; sees eve '^HERE direct'; says host2 "stop time"; sees eve '^OVER' 10; check "  and so with the longest time" eve '^OVER time'
 }
 # two friends in one chat, each with a link of their own
 twins() {
