@@ -555,7 +555,7 @@ public final class Reach: Reaching, @unchecked Sendable {
     do { try await go() } catch let e as PurrError {
       if e.message.contains("agent_blocked") { throw PurrError(status: 409, message: PurrError.asks) }
       // the words may stand in the terminal's field: a second try would put them there twice
-      for w in [PurrError.noPicture, PurrError.stuck] where e.message.contains(w) { throw PurrError(status: 0, message: w) }
+      if e.message.contains(PurrError.noPicture) { throw PurrError(status: 0, message: PurrError.noPicture) }
       // (nothing went in. The line keeps the message, and tries it again)
       if PurrError.passing.contains(e.message) { throw PurrError(status: 409, message: e.message) }
       // the line broke while it was sent: it may be there all the same. Status 0 is "nobody knows", and it is not sent again by itself

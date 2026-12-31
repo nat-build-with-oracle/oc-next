@@ -248,7 +248,7 @@ public final class DemoShell: Shell, @unchecked Sendable {
       return Data("@@PANE \(a.pane.split(separator: ":")[0]) \(a.pane) \(name)\n".utf8)
     }
     // (the screen of one that has just come up)
-    if !script.contains("agent get"), script.contains("pane read"), let p = script.firstMatch(of: /pane read (w3\d\d:p1) --source/), agents.contains(where: { $0.at == at && $0.pane == p.1 }) { return Data(Self.field.utf8) }
+    if !script.contains("agent get"), !script.contains("agent prompt"), script.contains("pane read"), let p = script.firstMatch(of: /pane read (w3\d\d:p1) --source/), agents.contains(where: { $0.at == at && $0.pane == p.1 }) { return Data(Self.field.utf8) }
     if script.contains("/keep\""), script.contains("\"longrun\"") { return Data() }
     return nil
   }

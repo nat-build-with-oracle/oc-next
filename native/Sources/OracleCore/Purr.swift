@@ -22,8 +22,8 @@ public struct PurrError: Error, Equatable, Sendable, LocalizedError {
   public static let asks = "it asks something"
   /// what the scripts of Reach say when a file did not get to a computer, or a picture not into Claude Code
   public static let notWhole = "the file did not arrive whole", noPicture = "the picture did not arrive"
-  /// somebody has begun to write in its terminal, and those words cannot be put aside; it shows a list or a dialog there, and no field. And: ours were typed, and did not go out
-  public static let halfWritten = "half-written words stand in its field", noField = "its field is not there", stuck = "the words did not go out"
+  /// somebody has begun to write in its terminal, and those words cannot be put aside; it shows a list or a dialog there, and no field
+  public static let halfWritten = "half-written words stand in its field", noField = "its field is not there"
   /// what is over when that person sends their words, or closes the dialog. Nobody tells of it: a message that waits for it is tried again (OracleStore.pump)
   static let passing: Set<String> = [halfWritten, noField]
   /// a file for a chat that sleeps

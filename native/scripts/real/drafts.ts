@@ -1,5 +1,5 @@
 // The real Claude Code with somebody's half-written words in its field, and Oracle One that sends into it. Run by ../drafts.sh, which says what it proves: bun drafts.ts FOLDER
-import { appendFileSync, mkdirSync, readdirSync, readFileSync, realpathSync, symlinkSync, writeFileSync } from "fs"
+import { appendFileSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "fs"
 import { join } from "path"
 const here = import.meta.dir, out = realpathSync(process.argv[2]), home = join(out, "home"), lanes = ["words", "keeps", "works", "classic"], only = (process.env.ONLY ?? lanes.join(" ")).split(" ")
 let failed = 0
@@ -13,8 +13,8 @@ const clean = Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^
 const env: any = { ...clean, HOME: home, CFFIXED_USER_HOME: home, SHELL: "/bin/bash", PATH: `${home}/.local/bin:/usr/bin:/bin:/usr/sbin:/sbin`, OC_NEXT_CONTACTS: join(out, "none"), TERM: "xterm-256color" }
 const folder = (w: string) => join(home, "Code/github.com/demo-co", `${w}-oracle`), bin = join(home, ".local/bin"), herdrs = Bun.which("herdr")!
 for (const d of [bin, join(home, ".claude"), join(home, ".config/herdr"), ...lanes.flatMap(w => [join(folder(w), ".claude"), join(out, w)])]) mkdirSync(d, { recursive: true })
-// (every call of herdr is written down: how often a message looks is part of what is proven)
-writeFileSync(join(bin, "herdr"), `#!/bin/bash\necho "$(date +%s.%N) $*" | head -n 1 | cut -c1-120 >> ${out}/calls\nexec ${herdrs} "$@"\n`, { mode: 0o755 })
+// (every call of herdr is written down: how often a message looks is part of what is proven. And for a pane that stands in the file "slow" each look takes long, as on a busy computer)
+writeFileSync(join(bin, "herdr"), `#!/bin/bash\necho "$(date +%s.%N) $*" | head -n 1 | cut -c1-120 >> ${out}/calls\n[ -f ${out}/slow ] && case "$*" in *"pane get $(cat ${out}/slow)") sleep 0.6;; esac\nexec ${herdrs} "$@"\n`, { mode: 0o755 })
 symlinkSync(realpathSync(process.env.CLAUDE!), join(bin, "claude")); writeFileSync(join(bin, "security"), "#!/bin/sh\nexit 44\n", { mode: 0o755 })
 writeFileSync(join(home, ".config/herdr/config.toml"), "onboarding = false\n")
 writeFileSync(join(home, ".claude.json"), JSON.stringify({ hasCompletedOnboarding: true, lastOnboardingVersion: "9.9.9", theme: "dark", bypassPermissionsModeAccepted: true, numStartups: 5, projects: Object.fromEntries(lanes.map(w => [folder(w), { hasTrustDialogAccepted: true, hasCompletedProjectOnboarding: true }])) }))
@@ -67,9 +67,13 @@ const life: Record<string, (w: string) => Promise<void>> = {
     says(w, "With a heavy one", heavy); await goes(w, "and a heavy one, that takes Claude Code a moment", "[Image #3] With a heavy one + image", 30000); await stands(w, "  theirs stands there as before", "see https://example.com [Image #1]")
     await keys(w, "Enter"); await goes(w, "  the person sends theirs, with its picture", "see https://example.com [Image #1] + image")
     const long = Array.from({ length: 40 }, (_, i) => `line ${i} of a long thing`).join("\n"); await types(w, long); says(w, "Beside what is folded up"); await goes(w, "something long, folded up", "Beside what is folded up")
-    await stands(w, "  stands there again", "[Pasted text #4 +39 lines]"); await keys(w, "Enter"); check("  and goes out whole", await until(() => sent(w).some(x => x.includes("line 0 of") && x.includes("line 39 of"))), sent(w).at(-1))
+    await stands(w, "  stands there again", "[Pasted text #4 +39 lines]"); await Bun.sleep(2500); await keys(w, "Enter"); check("  and goes out whole", await until(() => sent(w).some(x => x.includes("line 0 of") && x.includes("line 39 of"))), sent(w).at(-1))
+    // a slow computer: our words are out and the person is on at once, while the script still looks whether theirs stand there again
+    await types(w, "sent at once"); writeFileSync(join(out, "slow"), pane[w]); says(w, "On a slow computer"); await goes(w, "a slow computer: ours goes alone", "On a slow computer", 20000)
+    await until(async () => await field(w) === "sent at once"); await keys(w, "Enter"); await herdr("pane", "send-text", pane[w], "the older words"); await Bun.sleep(200); await keys(w, "ctrl+s"); await types(w, "the newer words"); await Bun.sleep(6000); rmSync(join(out, "slow"))
+    check("  what the person writes right after it is not sent off", sent(w).at(-1) === "sent at once" && await field(w) === "the newer words", { sent: sent(w).slice(-3), field: await field(w) })
     // Claude Code keeps one draft: a second one would take the place of the first
-    await types(w, "the older words"); await keys(w, "ctrl+s"); await types(w, "the newer words"); says(w, "Not over the older ones"); await waits(w, "one is put aside already: nothing is sent, and the app says why", "Not over", HALF)
+    says(w, "Not over the older ones"); await waits(w, "one is put aside already: nothing is sent, and the app says why", "Not over", HALF)
     await stands(w, "  the newer words stand there as before", "the newer words"); await wipe(w); await goes(w, "  they are gone, and it goes by itself", "Not over the older ones", 40000); await stands(w, "  the older ones are back", "the older words"); await wipe(w)
   },
   async works(w) {
@@ -78,8 +82,10 @@ const life: Record<string, (w: string) => Promise<void>> = {
     // somebody is writing at this very moment
     const typing = (async () => { for (const x of ["some", "body", "writes", "here", "now"]) { await herdr("pane", "send-text", pane[w], x + " "); await Bun.sleep(420) } })()
     await Bun.sleep(500); says(w, "Not in between"); await typing; await goes(w, "somebody is writing there: it waits for a pause", "Not in between"); await stands(w, "  and not a letter is lost", "some body writes here now"); await wipe(w)
-    says(w, "/status"); await until(async () => await field(w) === "(no field)"); says(w, "Not into a dialog"); await waits(w, "a dialog stands there: nothing is sent, and the app says why", "Not into", NOFIELD)
-    await keys(w, "Escape"); await goes(w, "  it is closed, and it goes by itself", "Not into a dialog", 40000)
+    await types(w, "beside a dialog"); says(w, "/status"); const open = await until(async () => await field(w) === "(no field)"); await Bun.sleep(1500); const d = await dump(w)
+    check("our own message opens a dialog beside half a sentence, and counts as sent", open && d.includes("queue=0 problem=-"), { open, app: d.slice(0, 300) })
+    says(w, "Not into a dialog"); await waits(w, "a dialog stands there: nothing is sent, and the app says why", "Not into", NOFIELD)
+    await keys(w, "Escape"); await goes(w, "  it is closed, and it goes by itself", "Not into a dialog", 40000); await stands(w, "  and half a sentence stands there again", "beside a dialog")
   },
   async classic(w) {
     await types(w, "half a thought"); says(w, "The classic look"); await goes(w, "Claude Code's classic look: ours goes alone", "The classic look"); await stands(w, "  and the words stand there again", "half a thought"); await wipe(w)

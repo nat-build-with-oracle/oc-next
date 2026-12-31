@@ -241,20 +241,16 @@ enum Scripts {
 
     """#
   }
-  /// The words that were put aside stand in the field again. Claude Code does that by itself when ours have gone, but not for a shell line or half a command: there the key is pressed once more.
-  /// For as long as it still keeps them it is ours that stand in the field, and a Return that came too early is pressed again. (It never is once ours have gone: somebody may write there)
+  /// The words that were put aside stand in the field again. Claude Code sees to that when ours have gone, but not for a shell line or half a command: there the key is pressed once more. No Return
+  /// is ever pressed here: that person may have sent theirs by now, and begun to write something else
   private static func back(_ b: Body, _ seconds: Int) -> String {
     #"""
     back() {
-      i=0; E=; while [ $SECONDS -lt \#(seconds) ]; do i=$((i + 1)); look
-        case $S in
-          none|asks) return;;
-          words) { [ "$W" = "$K" ] || [ $i -gt 3 ]; } && return;;
-          pasting) ;;
-          "empty kept") E=1; [ $((i % 3)) -eq 0 ] && h pane send-keys \#(b.pane) ctrl+s >/dev/null;;
-          "words kept") [ -n "$E" ] && return; [ $((i % 5)) -eq 0 ] && h pane send-keys \#(b.pane) Enter >/dev/null;;
-          *) { [ "$W" = "$K" ] || [ $i -gt 8 ]; } && return;;
-        esac; sleep 0.2
+      i=0; A=12; case ${K#?} in /*|'!'*) A=1;; esac
+      while [ $i -lt 40 ] && [ $SECONDS -lt \#(seconds) ]; do
+        i=$((i + 1)); look; [ "$W" = "$K" ] && return
+        case $S in none|asks) return 0;; pasting) ;; "words kept") [ $i -gt 20 ] && return;; "empty kept") [ $i -ge $A ] && { h pane send-keys \#(b.pane) ctrl+s >/dev/null; A=$((i + 4)); };; *) [ $i -gt 8 ] && return;; esac
+        sleep 0.2
       done
     }
 
@@ -265,7 +261,7 @@ enum Scripts {
   static func prompt(_ b: Body, _ text: String, pictures: Bool = false) -> String {
     let words = "T=$(printf %s '\(Data(text.utf8).base64EncodedString())' | base64 --decode)\n"
     let sends = "h agent prompt \(b.pane) \"$T\" || { c=$?; [ -z \"$K\" ] || back; exit $c; }\n"
-    guard pictures else { return path + free(b) + back(b, 20) + words + sends + "[ -z \"$K\" ] || { back; [ \"$S\" != 'words kept' ] || [ -n \"$E\" ] || { echo '\(PurrError.stuck)' >&2; exit 7; }; }\n" }
+    guard pictures else { return path + free(b) + back(b, 20) + words + sends + "[ -z \"$K\" ] || back\nexit 0\n" }
     return path + free(b) + back(b, 44) + words + #"""
     its() { ls -t "$HOME"/.claude/projects/*/\#(b.session).jsonl 2>/dev/null | head -n 1; }
     F=$(its); N=0; [ -n "$F" ] && N=$(( $(wc -c < "$F") ))
@@ -297,7 +293,7 @@ enum Scripts {
       \#(herdr(b)) pane send-keys \#(b.pane) Enter </dev/null
       for i in 1 2 3 4 5 6; do sleep 0.25; \#(herdr(b)) pane read \#(b.pane) --source visible </dev/null | grep -F '❯' | grep -qF "$S" || exit 0; done
     done
-    echo '\#(PurrError.stuck)' >&2; exit 7
+    echo 'the words did not go out' >&2; exit 7
     """# + "\n"
   }
 }

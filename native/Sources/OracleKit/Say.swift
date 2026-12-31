@@ -229,7 +229,6 @@ import OracleCore
     case PurrError.asks: return L("มันกำลังถามคุณอยู่ ตอบคำถามก่อน แล้วค่อยส่ง", "It is asking you something. Answer that first, then send this.")
     case PurrError.halfWritten: return L("มีข้อความพิมพ์ค้างอยู่ในเทอร์มินัลของมัน และพักไว้ก่อนไม่ได้ ยังไม่ได้ส่งอะไร ส่งหรือลบข้อความที่ค้างก่อน", "Half-written words stand in its terminal, and they cannot be put aside. Nothing was sent: send or clear those first.")
     case PurrError.noField: return L("เทอร์มินัลของมันเปิดรายการหรือหน้าต่างอื่นอยู่ ไม่มีช่องให้พิมพ์ ยังไม่ได้ส่งอะไร ปิดหน้านั้นก่อน", "Its terminal shows a list or a dialog instead of its text field. Nothing was sent: close that first.")
-    case PurrError.stuck: return L("ข้อความค้างอยู่ในช่องพิมพ์ของเทอร์มินัล ยังไม่ออกไป ดูหน้าจอก่อนส่งซ้ำ", "Your words stand in the terminal's field and did not go out. Look at its screen before you send them again.")
     case PurrError.sleeps: return L("มันหลับอยู่ ปลุกก่อน แล้วค่อยส่งรูปหรือไฟล์", "It sleeps. Wake it first, then send a picture or a file.")
     case "it sleeps": return L("มันหลับอยู่", "It sleeps.")
     case PurrError.trust: return L("มันถามก่อนว่าเชื่อถือโฟลเดอร์นี้ไหม กดปลุกเพื่อตอบ", "It asks first whether it may trust its folder. Press Wake to answer.")
