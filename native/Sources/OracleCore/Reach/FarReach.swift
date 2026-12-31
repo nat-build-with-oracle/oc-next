@@ -6,7 +6,7 @@ public final class FarReach: Reaching, @unchecked Sendable {
   /// the large files that went to the Mac: to the computer of an oracle they may need a long time
   let large = Names()
   public let board = ReachBoard()
-  private let line: HTTPPurr
+  let line: HTTPPurr
   /// where the pictures of the oracles are kept
   private let folder: URL
   private let lock = NSLock()

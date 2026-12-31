@@ -576,7 +576,7 @@ public final class Reach: Reaching, @unchecked Sendable {
 
   // ── files ──
   /// What was sent from here, or came from an iPad: one copy of each, under its name. (With made-up computers nothing of it stays)
-  private let sent: URL
+  let sent: URL
   private static func folder(_ isMadeUp: Bool) -> URL {
     #if os(macOS)
     let to = isMadeUp ? FileManager.default.temporaryDirectory.appending(path: "sent-\(UUID().uuidString.prefix(8))") : FileManager.default.homeDirectoryForCurrentUser.appending(path: ".cache/oc-next/sent")
