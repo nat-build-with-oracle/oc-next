@@ -236,6 +236,11 @@ public final class DemoShell: Shell, @unchecked Sendable {
       return Data(["@@AGENT " + Self.text(["result": ["agent": ["agent_status": isAsking ? "blocked" : a.status, "workspace_id": w]]]), "@@PROC " + Self.text(["result": ["process_info": ["foreground_processes": [["argv": argv(a), "argv0": "claude", "cwd": a.cwd, "pid": 4711] as [String: Any]]]]]),
         "@@SPACE " + Self.text(["result": ["workspace": ["label": spaces[w] ?? (a.cwd as NSString).lastPathComponent.replacingOccurrences(of: "-oracle", with: ""), "number": 2] as [String: Any]]]), "@@LAYOUT " + lies(w), "@@TALK", "@@SCREEN", Self.field].joined(separator: "\n").utf8)
     }
+    if script.contains("@@MIND"), let f = script.firstMatch(of: /\n\s*F='([A-Za-z]+)'; E='([a-z]*)'; P=(\S+)\n/) {
+      guard let a = agents.first(where: { script.contains("\"\($0.sid)\"") && $0.pane == f.3 && $0.at == at }) else { throw PurrError(status: 9, message: "it is not in that pane any more") }
+      if a.status == "working" { throw PurrError(status: 8, message: PurrError.atWork) }
+      return Data("@@MIND \(f.2.isEmpty ? "medium" : f.2)|  ⎿  Set model to \(["Opus": "Opus 5.6", "Fable": "Fable 5.2", "Sonnet": "Sonnet 5.6", "Haiku": "Haiku 5.5"][String(f.1)] ?? String(f.1)) for this session only\n".utf8)
+    }
     if script.contains("@@HOME") {
       return Data(script.matches(of: /\nat (\d+) (\S+) ([0-9a-f-]{36})/).compactMap { m in
         guard let a = agents.first(where: { $0.at == at && $0.pane == m.2 && $0.sid == m.3 }) else { return nil }
@@ -309,10 +314,10 @@ public final class DemoShell: Shell, @unchecked Sendable {
   private static func text(_ o: Any) -> String { (try? JSONSerialization.data(withJSONObject: o, options: [.sortedKeys, .withoutEscapingSlashes])).map { String(decoding: $0, as: UTF8.self) } ?? "" }
   private static func iso(_ d: Date) -> String { let f = ISO8601DateFormatter(); f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]; return f.string(from: d) }
   private static func line(_ role: String, _ id: String, _ s: String, _ at: Date) -> String {
-    text(["type": role, "uuid": id, "timestamp": iso(at), "message": ["role": role, "model": "claude-opus-5-6", "content": role == "user" ? s as Any : [["type": "text", "text": s]]]])
+    text(["type": role, "uuid": id, "timestamp": iso(at), "effort": "medium", "message": ["role": role, "model": "claude-opus-5-6", "content": role == "user" ? s as Any : [["type": "text", "text": s]]]])
   }
   private static func step(_ id: String, _ tool: String, _ what: String, _ at: Date, done: Bool, got: Any = "ok") -> [String] {
-    let use = text(["type": "assistant", "uuid": id + "t", "timestamp": iso(at), "message": ["role": "assistant", "content": [["type": "tool_use", "id": id + "u", "name": tool, "input": tool == "Bash" ? ["command": what] : ["file_path": what]]]]])
+    let use = text(["type": "assistant", "uuid": id + "t", "timestamp": iso(at), "effort": "medium", "message": ["role": "assistant", "model": "claude-opus-5-6", "content": [["type": "tool_use", "id": id + "u", "name": tool, "input": tool == "Bash" ? ["command": what] : ["file_path": what]]]]])
     let back = text(["type": "user", "uuid": id + "r", "timestamp": iso(at), "message": ["role": "user", "content": [["type": "tool_result", "tool_use_id": id + "u", "content": got]]]])
     return done ? [use, back] : [use]
   }

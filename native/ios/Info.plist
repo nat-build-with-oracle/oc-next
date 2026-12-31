@@ -11,7 +11,7 @@
   <key>LSApplicationCategoryType</key><string>public.app-category.productivity</string>
   <key>NSAppTransportSecurity</key><dict><key>NSAllowsLocalNetworking</key><true/></dict>
   <key>NSPhotoLibraryUsageDescription</key><string>Attach the last picture of your screen to a message, when you press that button.</string>
-  <key>NSMicrophoneUsageDescription</key><string>Record your voice and send it to a chat, when you press the microphone.</string>
+  <key>NSMicrophoneUsageDescription</key><string>Record your voice for a chat, or let the voice orb move with it, when you press the microphone.</string>
   <key>NSFaceIDUsageDescription</key><string>Say yes to an app that waits on your Mac: only your face signs it.</string>
   <key>NSCameraUsageDescription</key><string>Scan the pairing code on your computer, and take photos for a chat.</string>
   <key>NSLocalNetworkUsageDescription</key><string>Reach your computer when it is in the same network.</string>

@@ -3,8 +3,10 @@ import Foundation
 /// Every place at once, seen from an iPad or an iPhone: the Oracle One of a Mac goes there, and this one asks it (Door). What the list shows
 /// comes by itself, over one line that stays open; a chat is read, and words are sent, when somebody asks for it.
 public final class FarReach: Reaching, @unchecked Sendable {
+  /// the large files that went to the Mac: to the computer of an oracle they may need a long time
+  let large = Names()
   public let board = ReachBoard()
-  private let line: HTTPPurr
+  let line: HTTPPurr
   /// where the pictures of the oracles are kept
   private let folder: URL
   private let lock = NSLock()
@@ -344,14 +346,15 @@ public final class FarReach: Reaching, @unchecked Sendable {
   public func type(_ text: String, into s: String) async throws { try await type(text, files: [], into: s) }
   /// the Mac has the files by now, and carries them to the computer of this chat
   public func type(_ text: String, files: [String], into s: String) async throws {
-    do { try await line.post("/one/say", DoorWords(id: s, text: text, files: files.isEmpty ? nil : files), wait: body(s)?.slept != nil ? 280 : files.isEmpty ? 40 : 180) } catch let e as PurrError where [502, 503, 504].contains(e.status) {
+    do { try await line.post("/one/say", DoorWords(id: s, text: text, files: files.isEmpty ? nil : files), wait: body(s)?.slept != nil ? 280 : files.isEmpty ? 40 : files.contains(where: large.has) ? 1800 : 180) } catch let e as PurrError where [502, 503, 504].contains(e.status) {
       // the Mac's app went away while it was typed there: it may have arrived. Nobody knows, so it is not sent again by itself
       throw PurrError.noConnection
     }
   }
-  public func upload(_ file: URL, name: String, mediaType: String) async throws -> WireUpload {
-    guard let size = (try? FileManager.default.attributesOfItem(atPath: file.resolvingSymlinksInPath().path))?[.size] as? Int else { throw PurrError.unreadable }
-    guard size <= SentFile.most else { throw PurrError.tooLarge }
+  public func upload(_ file: URL, name: String, mediaType: String) async throws -> WireUpload { try await upload(file, name: name, for: nil) { _ in } }
+  public func upload(_ file: URL, name: String, for chat: String?, tells: @escaping @Sendable (Double) -> Void) async throws -> WireUpload {
+    let size = try SentFile.size(file)
+    if size > SentFile.most { let p = try await pieces(file, name, size, for: chat, tells); large.insert(p); return WireUpload(path: p, mediaType: Transcript.mediaType(p)) }
     let d = try await Task.detached { guard let d = try? Data(contentsOf: file) else { throw PurrError.unreadable }; return d }.value
     return try await line.send(d, to: "/one/file?name=\(line.esc(name))", wait: 180)
   }
@@ -405,6 +408,7 @@ public final class FarReach: Reaching, @unchecked Sendable {
       return out
     }
   }
+  public func think(_ s: String, model: String, effort: String?) async throws -> Mind { try await known { try JSONDecoder().decode(Mind.self, from: await line.post("/one/think", DoorMind(id: s, model: model, effort: effort), wait: 60)) } }
   public func gather(_ ids: [String], called name: String) async throws { try await known { _ = try await line.post("/one/gather", DoorGather(ids: ids, name: name), wait: 80) } }
   public func part(_ ids: [String]) async throws { try await known { _ = try await line.post("/one/part", DoorIDs(ids: ids), wait: 80) } }
   public func issueText(_ id: String) async throws -> IssueText { try JSONDecoder().decode(IssueText.self, from: await line.post("/one/issue", DoorWords(id: id), wait: 40)) }

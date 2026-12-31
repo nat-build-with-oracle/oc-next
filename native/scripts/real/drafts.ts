@@ -16,7 +16,8 @@ for (const d of [bin, join(home, ".claude"), join(home, ".config/herdr"), ...lan
 // (every call of herdr is written down: how often a message looks is part of what is proven. And for a pane that stands in the file "slow" each look takes long, as on a busy computer)
 writeFileSync(join(bin, "herdr"), `#!/bin/bash\necho "$(date +%s.%N) $*" | head -n 1 | cut -c1-120 >> ${out}/calls\n[ -f ${out}/slow ] && case "$*" in *"pane get $(cat ${out}/slow)") sleep 0.6;; esac\nexec ${herdrs} "$@"\n`, { mode: 0o755 })
 symlinkSync(realpathSync(process.env.CLAUDE!), join(bin, "claude")); writeFileSync(join(bin, "security"), "#!/bin/sh\nexit 44\n", { mode: 0o755 })
-writeFileSync(join(home, ".config/herdr/config.toml"), "onboarding = false\n")
+// (a new herdr would fetch its newest rules from herdr.dev: nothing leaves this computer)
+writeFileSync(join(home, ".config/herdr/config.toml"), "onboarding = false\n[update]\nmanifest_check = false\nversion_check = false\n")
 writeFileSync(join(home, ".claude.json"), JSON.stringify({ hasCompletedOnboarding: true, lastOnboardingVersion: "9.9.9", theme: "dark", bypassPermissionsModeAccepted: true, numStartups: 5, projects: Object.fromEntries(lanes.map(w => [folder(w), { hasTrustDialogAccepted: true, hasCompletedProjectOnboarding: true }])) }))
 writeFileSync(join(home, ".claude/settings.json"), JSON.stringify({ skipDangerousModePermissionPrompt: true })); writeFileSync(join(folder("classic"), ".claude/settings.json"), JSON.stringify({ tui: "default" }))
 writeFileSync(join(home, ".bash_profile"), `export PATH="$HOME/.local/bin:/usr/bin:/bin:/usr/sbin:/sbin" BASH_SILENCE_DEPRECATION_WARNING=1 PS1="$ " ANTHROPIC_BASE_URL=http://127.0.0.1:${port} ANTHROPIC_AUTH_TOKEN=none CLAUDE_CODE_ENABLE_PROMPT_SUGGESTION=false DISABLE_AUTOUPDATER=1 CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1\n`)
@@ -33,7 +34,7 @@ const wipe = (w: string) => keys(w, ...Array(8).fill("ctrl+u"))
 // (its classic look scrolls in herdr, and there "visible" is what the person's window shows)
 const screen = async (w: string) => (await herdr("pane", "read", pane[w], ...w === "classic" ? ["--source", "recent", "--lines", "60"] : ["--source", "visible"])).split("\n").map(l => l.trimEnd())
 /** the words in its field: between the last two rules */
-const field = async (w: string) => { const l = await screen(w), at = l.flatMap((x, i) => /^─{10,}/.test(x) ? [i] : []); return at.length < 2 ? "(no field)" : l.slice(at.at(-2)! + 1, at.at(-1)!).join("\n").replace(/\u00a0/g, " ").replace(/^❯ ?/, "").trim() }
+const field = async (w: string) => { const l = await screen(w), at = l.flatMap((x, i) => /^─{10,}|^─{3,} [↑↓] \d+ more ─/.test(x) ? [i] : []); return at.length < 2 ? "(no field)" : l.slice(at.at(-2)! + 1, at.at(-1)!).join("\n").replace(/\u00a0/g, " ").replace(/^❯ ?/, "").trim() }
 const stands = async (w: string, what: string, words: string) => { let f = ""; check(what, await until(async () => (f = await field(w)) === words, 4000), `there stands: ${f}`) }
 /** all that went out there, as Claude Code wrote it down */
 const sent = (w: string) => { const d = join(home, ".claude/projects", folder(w).replace(/[^A-Za-z0-9]/g, "-")); let all: string[] = []; try { for (const f of readdirSync(d)) if (f.endsWith(".jsonl")) for (const l of text(join(d, f)).split("\n")) if (l) { const x = JSON.parse(l); if (x.type === "user" && !x.isMeta) { const c = x.message.content; all.push(typeof c === "string" ? c : c.map((y: any) => y.text ?? y.type).join(" + ")) } } } catch {} return all }
@@ -58,6 +59,10 @@ const life: Record<string, (w: string) => Promise<void>> = {
     await types(w, lines); says(w, "Between the lines"); await goes(w, "several lines", "Between the lines"); await stands(w, "  stand there again", "first line\n    second, set in\n  third"); await wipe(w)
     // (these two Claude Code does not bring back by itself)
     await types(w, "!"); await types(w, "ls -la"); says(w, "Beside a shell line"); await goes(w, "half a shell line", "Beside a shell line"); await stands(w, "  stands there again, as one", "! ls -la"); await wipe(w); await keys(w, "Backspace")
+    // (typed in three parts: at once Claude Code would fold it up)
+    for (const n of [0, 8, 16]) await types(w, Array.from({ length: 8 }, (_, i) => `row ${n + i} of a tall one`).join("\n") + (n < 16 ? "\n" : "")); const seen = await field(w), isTall = (await screen(w)).some(l => /↑ \d+ more/.test(l))
+    says(w, "Beside a tall one"); await goes(w, "a draft that is taller than its field", "Beside a tall one"); await stands(w, "  stands there again", seen); check("  (it was taller)", isTall, await screen(w)); await keys(w, "Enter")
+    check("  and goes out whole", await until(() => sent(w).some(x => x.startsWith("row 0 of") && x.endsWith("row 23 of a tall one"))), sent(w).slice(-2))
     await types(w, "/rename some"); says(w, "Beside a command"); await goes(w, "half a command", "Beside a command"); await stands(w, "  stands there again", "/rename some"); await wipe(w)
   },
   async keeps(w) {

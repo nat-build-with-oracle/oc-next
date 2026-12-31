@@ -107,6 +107,12 @@ import Observation
       case "GET /one/menu": return .json(WireAskAnswer(ask: try await reach.menu(id)))
       case "GET /one/face": guard let d = await picture(id) else { throw PurrError(status: 404, message: "no picture") }; return .data(200, d, "image/png")
       case "POST /one/file": let name = try reach.keep(a.body, a.query["name"] ?? "file"); return .json(WireUpload(path: name, mediaType: Transcript.mediaType(name)))
+      // (a large one in pieces: BigFile.swift)
+      case "GET /one/piece": return .json(DoorPiece(at: reach.had(a.query["key"] ?? "")))
+      case "POST /one/piece":
+        let p = try reach.takes(a.body, at: a.query["at"].flatMap { Int($0) } ?? -1, of: a.query["of"].flatMap { Int($0) } ?? 0, key: a.query["key"] ?? "", name: a.query["name"] ?? "file")
+        if let n = p.path, !id.isEmpty { reach.carries(n, for: id) }
+        return .json(p)
       // (a very large one gets smaller here: the line to a device may be a phone's)
       case "GET /one/shot": return .data(200, SentFile.ready(try await reach.picture("shot:\(id)/\(a.query["at"] ?? "").png"), "a.png").0, "application/octet-stream")
       case "GET /one/disk": return .data(200, SentFile.ready(try await reach.picture("disk:\(id)|\(a.query["path"] ?? "")"), "a.png").0, "application/octet-stream")
@@ -132,6 +138,7 @@ import Observation
       case "POST /one/esc": let w: DoorWords = try said(); try await reach.interrupt(w.id)
       case "POST /one/wake": let w: DoorWords = try said(); return .json(try await reach.rouse(w.id))
       case "POST /one/room": let i: DoorIDs = try said(); return .json(try await reach.rouse(room: Array(i.ids.prefix(24))))
+      case "POST /one/think": let m: DoorMind = try said(); return .json(try await reach.think(m.id, model: m.model, effort: m.effort))
       case "POST /one/gather": let g: DoorGather = try said(); try await reach.gather(Array(g.ids.prefix(24)), called: String(g.name.prefix(80)))
       case "POST /one/part": let i: DoorIDs = try said(); try await reach.part(Array(i.ids.prefix(24)))
       case "POST /one/sleep": let w: DoorWords = try said(); try await reach.sleep(w.id, anyway: w.anyway == true)

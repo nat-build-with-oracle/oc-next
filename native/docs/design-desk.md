@@ -242,7 +242,7 @@ Whoever sits together in one space of herdr sits together here, too (`Room.swift
 ## Leaderboard
 
 Who works most (`RanksPage.swift`, `Reach/Turns.swift`): every oracle that had a turn on a day, by how many or by how long, with what it said last. Today, or one of the six days before. A press opens the chat where
-it said that. It is an app of ours as Rooms is: in Apps, and in the bar (⌘8) or the Dock when the person keeps it there.
+it said that. It is an app of ours as Rooms is: in Apps, and in the bar (⌘7) or the Dock when the person keeps it there.
 
 - **Out of the transcripts themselves**, on every computer: Claude Code writes down the end of each turn and how long it took, Codex as well. The day is that of the device one looks at. Its beginning is looked for by halves, so a
   transcript of a gigabyte costs no more than a small one: 80 of them, 8.6 GB, took 1.5 s.
@@ -251,6 +251,40 @@ it said that. It is an app of ours as Rooms is: in Apps, and in the bar (⌘8) o
 - **Only who is on the desk**, awake or asleep: a conversation that was closed for good is in no rank any more, also not in those of the days before.
 - A computer that does not answer is named, so that nobody takes its oracles for idle. Today is read anew once a minute, and only while somebody sees the page; a day that is over once.
 - It is not the badge of `Heat.swift`: that one says whom the *person* writes to most.
+
+## A large file
+
+A picture goes to the Mac at once. What has more than 20 megabytes, a film from the iPad mostly, goes in pieces of eight, up to two gigabytes (`OracleCore/Reach/BigFile.swift`).
+
+- **One sees how far it is**: a ring and a percentage on its tile, and how large it is.
+- **A line that breaks costs one piece.** The Mac says how much it has, and the iPad goes on from there, by itself, also after the app was away. The same file is known again by its name, size and date.
+- Nobody holds more than a piece of it in memory. A Mac with little room on its disk says so before the first piece is written; a piece that nobody has come back to is taken away after a day.
+- For an oracle on another computer it is carried on from the Mac as soon as it is there, while the words are still being written.
+- `scripts/big.sh` proves it over a line that is cut four times.
+
+## Voice
+
+An orb of dark glass that moves with the voice (`VoicePage.swift`; `Orb.swift` and `OrbEar.swift` in OracleKit). The first step is the orb alone: nothing is understood, and no oracle hears of it.
+
+- **An app of ours**, as Rooms is: in Apps, and in the bar or the Dock only when the person keeps it there.
+- **It listens between two presses**, and stops by itself when the page or the window is gone, or when nobody has spoken for a minute (below about -44 dB): then it says so. Of the sound two things are kept, for one moment: how loud it is, and how that spreads over 32 bands. The
+  rays along the rim are the bands, low at the foot and high at the top.
+- **It rests.** It moves while it listens and six seconds when one comes to it, then it draws no picture more. While it listens and nobody has spoken for six seconds it draws about twelve a second, until the next sound (why: [heat.md](../../docs/heat.md)). With less motion, in Low Power Mode, or with *Still* in the settings
+  nothing flows or bends: only its light and its rays answer the voice.
+- The look comes from the orb of [Flow OS](https://github.com/Soul-Brews-Studio/flow-os-wasm), its code does not: that one is GPL, this one was written anew for the graphics chip. Its program is compiled when the
+  app runs, so no Metal tool chain is needed to build it.
+- A run with `--demo` or `--do` hears a made-up voice and never asks for the microphone. `scripts/voice.sh` checks all this.
+
+## Another model
+
+Over the field of a chat stands, small, with which model it thinks and how hard: *Opus 5.6 · medium* (`MindLine.swift`). Claude Code writes both beside everything it says, so nobody is asked and nothing is read twice.
+
+- **Pressed, another one is chosen**: Opus, Fable, Sonnet or Haiku, and how hard, from low to max. It holds for this one alone. What new sessions begin with stays as it was.
+- **Another model costs once.** Its next answer reads the whole conversation anew, so the app asks first. How hard it thinks changes without a question.
+- **Not while it works**: the choices are grey until it is through.
+- **How it is done** (`OracleCore/Reach/Minds.swift`): the list that `/model` brings up is walked through as a person would, looked at after every step, and left with Esc when anything is not as expected. `/model NAME` and `/effort LEVEL` would be shorter, but they change the choice for every new session of that account.
+- What somebody has half written in that terminal is put aside and stands there again afterwards.
+- `scripts/minds.sh` proves it with the real Claude Code. Run it after each update of Claude Code: that list is its own, and may change.
 
 ## Begun apart
 

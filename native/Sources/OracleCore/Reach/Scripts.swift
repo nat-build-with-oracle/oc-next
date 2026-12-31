@@ -199,12 +199,13 @@ enum Scripts {
         if (join("\n", @n > 1 ? @n[-2, -1] : @n) =~ /space to toggle.*esc to cancel/) { print "asks\n"; exit }
         # (Codex: behind the last of its marks, and what is not grey. Of any other program nobody knows, and it gets our words as ever)
         if (\#(b.agent == "claude" ? 0 : 1)) { my ($i) = \#(b.agent == "codex" ? 1 : 0) ? grep { $p[$_] =~ /^\x{203a}/ } reverse 0 .. $#p : (); my $r = defined $i ? $l[$i] : ""; $r =~ s/\e\[2m.*?(?=\e\[0m)//g; $r =~ s/\e\[[0-9;]*m//g; print $r =~ /^\x{203a}\s*\S/ ? "words hidden\n" : "empty\n"; exit }
-        my @at = grep { $p[$_] =~ /^\x{2500}{10,}/ } 0 .. $#p;
-        for (reverse 1 .. $#at) { if ($p[$at[$_ - 1] + 1] =~ /^[\x{276f}!]/) { ($up, $end) = @at[$_ - 1, $_]; last } }
+        # (a draft that is taller than its field: "─── ↑ 4 more ─────")
+        my @at = grep { $p[$_] =~ /^\x{2500}{3,} [\x{2191}\x{2193}] \d+ more \x{2500}|^\x{2500}{10,}/ } 0 .. $#p;
+        for (reverse 1 .. $#at) { if ($p[$at[$_ - 1] + 1] =~ /^[\x{276f}!]/ || $p[$at[$_ - 1]] =~ /\x{2191} \d+ more/) { ($up, $end) = @at[$_ - 1, $_]; last } }
         unless ($end) { print "none\n"; exit }
         my @r = @l[$up + 1 .. $end - 1]; for (@r) { s/\e\[7m.\e\[0m(?=\e\[2m)//; s/\e\[2m.*?(?=\e\[0m)//g; s/\e\[[0-9;]*m//g; s/\x{a0}/ /g; s/\s+$//; s/^\x{276f} ?// }
         # what Claude Code tells stands at the right, two columns from the edge: over the field, or (its classic look) under it. A list in that place, four columns from the left, hides it
-        my ($w) = $p[$end] =~ /^(\x{2500}+)/; (my $over = $up ? $p[$up - 1] : "") =~ s/\s+$//; my @under = @p[$end + 1 .. $#p];
+        (my $w = $p[$end]) =~ s/\s+$//; (my $over = $up ? $p[$up - 1] : "") =~ s/\s+$//; my @under = @p[$end + 1 .. $#p];
         if (grep { /^\s*Pasting/ } @under) { print "pasting\n"; exit }
         my $told = $over eq "" || $over =~ /^ {5}/ && $over !~ /\x{2026}/ && length($over) == length($w) - 2;
         print "@r" =~ /\S/ ? "words" : "empty", (grep { /(?:^\W*|\s{3}|\x{b7} )(?:draft )?stashed\b/i } $over, @under) ? " kept" : $told && !(@under && $under[0] =~ /^(?: {4}|\s*\x{276f}\s)/) ? "" : " hidden", "\n", join("\n", @r)')
@@ -215,7 +216,7 @@ enum Scripts {
   }
   /// Somebody may have begun to write in that terminal, and `herdr agent prompt` would send those words along with ours. Claude Code can put a draft aside (Ctrl+S), with its pictures, what is
   /// folded up and the place of the cursor, and brings it back when the next message has gone. It keeps one: where there is one already, or that cannot be seen, nothing is sent. K: what was put aside
-  private static func free(_ b: Body) -> String {
+  static func free(_ b: Body) -> String {
     look(b) + #"""
     stop() { echo "$1" >&2; exit 8; }
     sees() {
@@ -243,7 +244,7 @@ enum Scripts {
   }
   /// The words that were put aside stand in the field again. Claude Code sees to that when ours have gone, but not for a shell line or half a command: there the key is pressed once more. No Return
   /// is ever pressed here: that person may have sent theirs by now, and begun to write something else
-  private static func back(_ b: Body, _ seconds: Int) -> String {
+  static func back(_ b: Body, _ seconds: Int) -> String {
     #"""
     back() {
       i=0; A=12; case ${K#?} in /*|'!'*) A=1;; esac
