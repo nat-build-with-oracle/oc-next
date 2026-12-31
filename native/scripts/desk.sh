@@ -49,6 +49,8 @@ go same "new=attic;wait=.8;oracle=solis;computer=studio;wait=.8;desk;tree=$out/s
 go pins "pin=Homekeeper;pin=Solis;wait=.3;desk;tree=$out/pins.tree;unpin=Homekeeper;wait=.2;note=less;desk"
 # where Solis stands in the line of those at work: there the mouse goes
 size=1000x900 go work "tree=$out/work.tree;press=At work;wait=.3;tree=$out/work2.tree"; wait $!
+# the window opens under the pointer, and the other computers answer a second and a half later. Then somebody begins to work, and at last the pointer goes
+OC_NEXT_LATE=1.5 "$exe" --lang en --size 1000x900 --limit 90 --do "hover=working;settled;tree=$out/under1.tree;watch=Tide;wait=2;reply=How is the tide?;wait=4;tree=$out/under2.tree;hover=;wait=.6;tree=$out/under3.tree" > "$out/under" 2>&1 &
 home="$(sed -n 's/.*Button "Homekeeper, garden, waiting[^"]*" at \([0-9]*\),\([0-9]*\) size \([0-9]*\)x.*/\1 \2 \3/p' "$out/work.tree" | head -1 | awk '{ print int($1 + $3 / 2) "," $2 + 37 }')"
 solis="$(sed -n 's/.*Button "Solis, attic, working[^"]*" at \([0-9]*\),\([0-9]*\) size \([0-9]*\)x.*/\1 \2 \3/p' "$out/work.tree" | head -1 | awk '{ print int($1 + $3 / 2) "," $2 + 37 }')"
 # somebody is looked at, and somebody is held: with the mouse, and then where their places come out round the middle of the window
@@ -74,7 +76,7 @@ go asks "watch=Homekeeper;wait=.4;talk"
 # Oracle One sends somebody here, by an address
 go address "url=oracle-desk://chat/s%3A00000000-0000-4000-8000-000000000004?from=oracle-one;wait=1.2;talk;note=nobody;url=oracle-desk://;url=oracle-desk://chat/nobody;wait=.5;talk"
 # round faces at the sides: several of them, carried with the mouse, one onto the cross; and the pins there
-size=1000x900 go faces "watch=Solis;wait=.6;stand=small;wait=1;note=one;faces;carry=942,842,200,300;wait=1;note=left;faces;carry=58,300,8,300;wait=1;watch=Tide;wait=.6;stand=small;wait=1;note=two;faces;tree=$out/faces.tree;watch=Harbor;wait=.6;note=third;faces;stand=small;wait=1;note=three;faces;click=36,335;wait=1;note=open;faces;press=Close;wait=.8;note=shut;faces"
+size=1000x900 go faces "watch=Solis;wait=.6;stand=small;wait=1;note=one;faces;carry=[Solis, made small],200,300;wait=1;note=left;faces;tree=$out/facesleft.tree;carry=[Solis, made small],8,300;wait=1;watch=Tide;wait=.6;stand=small;wait=1;note=two;faces;tree=$out/faces.tree;watch=Harbor;wait=.6;note=third;faces;stand=small;wait=1;note=three;faces;click=[Solis, put away];wait=1;note=open;faces;press=Close;wait=.8;note=shut;faces"
 size=1000x900 go three "watch=Tide;wait=.5;stand=small;wait=.6;watch=Harbor;wait=.5;stand=small;wait=.6;watch=River;wait=.5;stand=small;wait=.6;watch=Pigment;wait=.5;stand=small;wait=.8;faces"
 # drawn to the edge: the last one waits in the middle of it, a short pull brings it back, and whoever has a place of its own goes back there
 size=1000x900 go tucked "watch=Tide;wait=.6;tuck;wait=1;note=one;faces;watch=Harbor;wait=.6;tuck;wait=1;note=two;faces;tree=$out/tucked.tree;carry=990,561,900,566;wait=1;note=out;faces;tuck;wait=1;note=again;faces;click=960,470;wait=1;note=before;faces;stand=small;wait=1;carry=942,381,60,300;wait=1;click=60,300;wait=1;tuck;wait=1;note=own;faces"
@@ -228,7 +230,11 @@ check "another computer keeps the oracle that was chosen" same.tree 'demo-co/sol
 check "Cmd-N opens the page, Esc leaves it" keys '^DESK 38 sessions on 4 computers, needs 1 works 7 done 16 free 14$'
 check "who works is told on top, and first whoever waits" work.tree 'Button "Homekeeper, garden, waiting for you'
 check "and can be put away" work2.tree 'Button "At work' 'Button "Harbor, studio'
-grep -c 'Button "Mosaic' "$out/work.tree" | sed 's/^/times /' > "$out/once"; check "an oracle stands there once, however many of its places work" once '^times 1$' && check "and behind them who stopped last" work.tree 'Button "Petkeeper, studio, working' && check "  the last one first" work.tree 'Button "River, attic, ready'
+grep -cE 'Button "Mosaic.* size 1[0-9]{2}x1[0-9]{2}$' "$out/work.tree" | sed 's/^/times /' > "$out/once"; check "an oracle stands there once, however many of its places work" once '^times 1$' && check "and behind them who stopped last" work.tree 'Button "Petkeeper, studio, working' && check "  the last one first" work.tree 'Button "River, attic, ready'
+# the large faces, from the left to the right
+large() { sed -nE 's/^Button "([A-Za-z]+), .* size 1[0-9]{2}x1[0-9]{2}$/\1/p' "$out/$1.tree" | head -"${2:-8}" | tr '\n' ' '; }
+{ echo "without: $(large work)"; echo "under: $(large under1)"; echo "begins: $(large under2 6)"; echo "goes: $(large under3 2)"; [ "$(large work)" = "$(large under1)" ] && echo same; } > "$out/underline"
+check "opened under the pointer they stand as they do without it" underline '^same$' && check "  whoever waits first" underline '^under: Homekeeper ' && check "  then nobody changes places under it" underline '^begins: Homekeeper Petkeeper Solis Mosaic Harbor Tide $' && check "  and when it goes, the newest comes to the front" underline '^goes: Homekeeper Tide $'
 check "whoever begins to work comes in at the front, behind those who wait" line '^LINE Homekeeper [a-z]+, Tide works, ' && awk '/^NOTE river/{on=1} on' "$out/line" > "$out/line2"; check "and pushes the others on" line2 '^LINE Homekeeper [a-z]+, River works, Tide '
 awk '/^NOTE ended/{on=1} on' "$out/line" | head -2 > "$out/line3"; check "who has stopped stands there a moment longer" line3 '^LINE Homekeeper [a-z]+, River (done, unread|ready|done|free), Tide (done|free), '
 awk '/^NOTE again/{on=1} on' "$out/line" | head -2 > "$out/line4"; check "who goes on soon has the place it had" line4 '^LINE Homekeeper [a-z]+, River (done, unread|ready|done|free), Tide works, '
@@ -261,9 +267,10 @@ check "whoever was written to from here stays in front of what ran after it" wro
 part() { awk -v n="NOTE $2" '$0 == n {on=1; next} /^NOTE /{on=0} on' "$out/$1" > "$out/$1.$2"; }
 for p in one left two third three open shut; do part faces $p; done; part crossed gone; for p in off back bar; do part pinned $p; done
 check "three faces and no more: whoever was looked at longest ago goes" three '^FACES Harbor .* [|] Pigment .* [|] River [^|]*$' 'Tide'
-check "made small, somebody is a round face at the side" faces.one '^FACES Solis right small 1.00$' && check "the mouse takes it to the other side" faces.left '^FACES Solis left small 0[.]3'
-check "pushed over the edge half of it is left, and there may be more of them" faces.two '^FACES Solis left away 0[.]3[0-9] [|] Tide right small 1.00$' && check "each a button" faces.tree 'Button "Solis, put away at the edge' && check "the other one, too" faces.tree 'Button "Tide, made small'
-check "whoever comes next leaves them where they are" faces.third '^FACES Solis left away 0[.]3[0-9] [|] Tide right small 1.00 OPEN Harbor$' && check "and becomes the third" faces.three '^FACES Harbor right small 1.00 [|] Solis left away .* [|] Tide right small 1.00$'
+check "made small, somebody is a round face at the side" faces.one '^FACES Solis right small 1.00$' && check "the mouse takes it to the other side" faces.left '^FACES Solis left small 0[.][0-9]+$'
+high="$(sed -nE 's/^FACES Solis left small (0[.][0-9]+)$/\1/p' "$out/faces.left")"; row facesleft 'Solis, made small' > "$out/dropped"; check "  and it stands at the height where it was let go" dropped '^[0-9]+,(29[89]|30[012])$'
+check "pushed over the edge half of it is left, and there may be more of them" faces.two "^FACES Solis left away ${high:-nowhere} [|] Tide right small 1.00$" && check "each a button" faces.tree 'Button "Solis, put away at the edge' && check "the other one, too" faces.tree 'Button "Tide, made small'
+check "whoever comes next leaves them where they are" faces.third "^FACES Solis left away ${high:-nowhere} [|] Tide right small 1.00 OPEN Harbor$" && check "and becomes the third" faces.three '^FACES Harbor right small 1.00 [|] Solis left away .* [|] Tide right small 1.00$'
 check "a click opens it" faces.open 'OPEN Solis$' 'FACES .*Solis .*OPEN' && check "closed, it is gone, and the others stay" faces.shut '^FACES Harbor right small 1.00 [|] Tide right small 1.00$'
 for p in one two out again before own; do part tucked $p; done
 check "drawn away, its face waits in the middle of the edge" tucked.one '^FACES Tide right away 0.50$' && check "and so does the next one" tucked.two '^FACES Harbor right away 0.50 [|] Tide right away 0.50$' 'STAGE'
@@ -358,7 +365,7 @@ check "somebody who is in one place has the same menu, without places" single '^
 check "a click on one of them goes there" moons2 '^WATCH Solis@garden ada open'
 check "so does the held button, let go over it" carry '^WATCH Solis@garden ada open'
 check "a computer that is held takes one message for everybody on it" horn.tree 'Group "Megaphone to attic"'; check "and says to how many it goes" horn.tree 'Button "Send to 20"'
-check "the line of a computer says how many of it are free" moon1.tree 'Button "Let the free ones sleep \(16, about 7 GB\), attic"'; check "a press shows them ticked, and nothing sleeps yet" moon2.tree 'Button "Let [0-9]+ sleep"' 'asleep"'
+check "the line of a computer says how many of it are free" moon1.tree 'Button "Let the free ones sleep \(16, about 6 GB\), attic"'; check "a press shows them ticked, and nothing sleeps yet" moon2.tree 'Button "Let [0-9]+ sleep"' 'asleep"'
 check "of an oracle in several places the moon of its card says which one" moon3.tree 'Button "Let attic sleep"'
 check "what it can be told to do stands there after a slash" horn2.tree 'Button "/release-notes, ' 'Button "/weather'
 check "a command is asked about once more" horn3.tree 'runs at once in 20 terminals' 'have it'

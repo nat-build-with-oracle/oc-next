@@ -356,6 +356,7 @@ enum Level: String, CaseIterable {
     return at > 0 ? at : b.first.changed
   }
   @ObservationIgnored private let inFront = InFront()
+  var hasHeardAll: Bool { inFront.isSettled }
   /// the accounts that have answered already
   @ObservationIgnored private var met: Set<Account> = []
   @ObservationIgnored private var waker: Task<Void, Never>?
