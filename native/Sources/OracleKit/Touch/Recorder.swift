@@ -19,6 +19,7 @@ import SwiftUI
 
   func begin() async {
     guard await AVAudioApplication.requestRecordPermission() else { state = .refused; return }
+    OrbEar.open?.ends()
     do {
       try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
       let s = AVAudioSession.sharedInstance()
