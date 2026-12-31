@@ -43,7 +43,7 @@ struct OneMessage: View, @MainActor Equatable {
 private struct OtherLine: View {
   let nav: Nav, id: String, by: Hand, words: String, at: Date?, find: String, isHit: Bool
   var body: some View {
-    let open = isHit || nav.openSteps.contains(id), (symbol, name, place) = head, shape = RoundedRectangle(cornerRadius: T.small, style: .continuous)
+    let open = isHit || nav.openSteps.contains(id) != isFriend, (symbol, name, place) = head, shape = RoundedRectangle(cornerRadius: T.small, style: .continuous)
     VStack(alignment: .leading, spacing: 0) {
       Button { nav.scroller.stay(); nav.openSteps.formSymmetricDifference([id]) } label: {
         HStack(spacing: 8) {
@@ -61,11 +61,14 @@ private struct OtherLine: View {
     .overlay { shape.strokeBorder(isHit ? T.accentText : T.ink(0.12), lineWidth: isHit ? 2 : 1).allowsHitTesting(false) }
     .contextMenu { Button(L("คัดลอก", "Copy"), systemImage: "doc.on.doc") { Clip.copy(words) }.tint(T.text) }
   }
+  /// a friend in this chat is a person: their words are read, and not folded away like a report
+  private var isFriend: Bool { if case .guest = by { true } else { false } }
   private var head: (String, String, String) {
     switch by {
     case .oracle(let name, let at): ("arrow.turn.down.right", name, at)
     case .pane(let name, let code): (code == 0 ? "checkmark" : "exclamationmark", name.isEmpty ? L("เทอร์มินัล", "Terminal") : name, code == 0 ? "" : "rc=\(code)")
     case .skill(let name): ("sparkles", "/" + name, "")
+    case .guest(let name): ("person.fill", name, L("เพื่อน", "a friend"))
     case .person: ("person", "", "")
     }
   }
