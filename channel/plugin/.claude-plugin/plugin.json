@@ -1,0 +1,8 @@
+{
+  "name": "gateway",
+  "version": "0.1.0",
+  "description": "Discord through one gateway on this computer: the messages arrive here, the token and the connection stay there, so an oracle may sleep while its bot is online.",
+  "author": { "name": "oc-next", "url": "https://github.com/nat-build-with-oracle/oc-next" },
+  "license": "MIT",
+  "channels": [{ "server": "discord" }]
+}
