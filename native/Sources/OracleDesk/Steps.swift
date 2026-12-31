@@ -79,7 +79,9 @@ extension Desk {
     case "roomplan": planRoom()
     case "with":
       for w in v.split(separator: ",").map({ $0.split(separator: "/").map(String.init) }) {
-        guard let s = machines.flatMap(\.sessions).first(where: { !$0.isAsleep && (names[$0.id] ?? $0.soul) == w[0] && (w.count < 2 || $0.cwd.hasSuffix("/" + w[1])) }) else { print("STAGE nobody \(w)"); continue }
+        // (as a person can: only those who sit in the session of the first one that was ticked)
+        let all = machines.flatMap(\.sessions).filter { !$0.isAsleep }, here = plan?.picked.first.flatMap { k in all.first { $0.session == k }?.place }
+        guard let s = all.first(where: { (names[$0.id] ?? $0.soul) == w[0] && (w.count < 2 || $0.cwd.hasSuffix("/" + w[1])) && (here == nil || $0.place == here) }) else { print("STAGE nobody \(w)"); continue }
         plan?.picked.append(s.session)
       }
     case "called": plan?.name = v
