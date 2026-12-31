@@ -33,6 +33,16 @@ public struct SentShelf: Codable, Equatable, Sendable {
   public var old: [SentPicture] { most <= 0 ? [] : all.dropFirst(most).filter { !$0.stays } }
 }
 
+extension SentFile {
+  /// when it got the name that `name` gave it
+  static func came(_ name: String) -> Date? {
+    let f = DateFormatter()
+    f.locale = Locale(identifier: "en_US_POSIX")
+    f.dateFormat = "yyyyMMddHHmmss"
+    return f.date(from: String(name.prefix(14))).flatMap { $0 <= .now ? $0 : nil }
+  }
+}
+
 /// The folder with everything that was sent. Only what has a name as `SentFile.name` gives it is shown or cleared away, nothing else that lies there: no pieces on their way (.part-…), either
 struct SentRoom: Sendable {
   let folder: URL
@@ -47,7 +57,9 @@ struct SentRoom: Sendable {
     let what: Set<URLResourceKey> = [.contentModificationDateKey, .fileSizeKey, .isRegularFileKey], waiting = waits()
     s.all = ((try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: Array(what))) ?? []).compactMap { u in
       let name = u.lastPathComponent
-      guard SentFile.isName(name), let v = try? u.resourceValues(forKeys: what), v.isRegularFile == true, let at = v.contentModificationDate else { return nil }
+      guard SentFile.isName(name), let v = try? u.resourceValues(forKeys: what), v.isRegularFile == true, let changed = v.contentModificationDate else { return nil }
+      // (a large file that was copied on this Mac has the date of the original: one filmed last year is not old here. When it came stands in its name)
+      let at = max(changed, SentFile.came(name) ?? changed)
       return SentPicture(name: name, at: at.timeIntervalSince1970, bytes: v.fileSize ?? 0, stays: at.timeIntervalSince(now) > -86_400 || waiting.map { $0.contains(name) } != false)
     }.sorted { ($0.at, $0.name) > ($1.at, $1.name) }
     return s

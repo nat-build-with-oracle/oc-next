@@ -23,6 +23,8 @@ def put(name, data, at):
     f = os.path.join(to, name); open(f, "wb").write(data); os.utime(f, (at, at))
 for n in range(1, 131): put("20261201000000-abcde-p%03d.png" % n, png(n), now - 172800 - n * 3600)
 put("family.png", png(3), now - 9e6); put("20261201000000-abcde-film.mp4", b"f" * 5000000, now - 9e6)
+# (filmed long ago, and sent just now: a copy on the Mac keeps the date of the original)
+put(time.strftime("%Y%m%d%H%M%S", time.localtime(now - 50)) + "-abcde-justnow.mp4", b"j" * 2000, now - 9e6)
 put("20261201000000-abcde-new.mov", b"f" * 7000000, now - 100); put("20261201000000-abcde-notes.pdf", b"p" * 3000, now - 200); put(".part-20261201000000-abcde-big.mp4", b"x" * 9000000, now - 9e6)
 P
   # p128 waits in the box of somebody, p129 in the draft of another app, and a canvas shows p127
@@ -37,7 +39,7 @@ has() { [ -e "$1/sent/20261201000000-abcde-$2" ] && echo yes || echo no; }
 shot() { [ -z "${SHOTS:-}" ] || printf ';wait=1;shot=%s/%s.png' "$SHOTS" "$1"; }
 desk() { local d="$1" f="$2"; shift 3; OC_NEXT_SENT="$d/sent" OC_NEXT_DATA="$d/data" "$bin/OracleDesk" --lang "${lang:-en}" --look "${look:-dark}" --size 1000x900 --limit 60 --clerk /usr/bin/false "$@" --do "settled;$do" > "$out/$f" 2>&1; }
 steps() { echo "watch=Solis/1;wait=1;history;wait=1.5;tree=$out/$1.tree$(shot "$1-page");press=Choose p002.png;wait=.2;press=Choose new.mov;wait=.2;press=Attach 2;wait=1.2;tree=$out/$1-bag.tree;reply=This one again;wait=4;talk;sent"; }
-clears() { echo "watch=Solis/1;wait=1;history=100;wait=1.5;press=Look, then delete;wait=1;tree=$out/$1-asks.tree$(shot "$1-asks");press=Keep them;wait=.5;tree=$out/$1-kept.tree;press=Look, then delete;wait=.6;press=Delete 30;wait=1.5;tree=$out/$1-after.tree$(shot "$1-after")"; }
+clears() { echo "watch=Solis/1;wait=1;history=100;wait=1.5;press=Look, then delete;wait=1;tree=$out/$1-asks.tree$(shot "$1-asks");press=Keep them;wait=.5;tree=$out/$1-kept.tree;press=Look, then delete;wait=.6;press=Delete 31;wait=1.5;tree=$out/$1-after.tree$(shot "$1-after")"; }
 
 fill "$out/mac"; fill "$out/far"; fill "$out/bare"; mkdir -p "$out/dev/data" "$out/dev/sent"
 OC_NEXT_SENT="$out/far/sent" OC_NEXT_DATA="$out/far/data" "$bin/OracleOne" --lang en --size 700x600 --limit 58 --clerk /usr/bin/false --door "$port" --do "wait=55" > "$out/one" 2>&1 & door=$!
@@ -51,7 +53,7 @@ wait $a $b $c
 
 for w in mac far; do
   t="the Mac"; [ $w = mac ] || t="a device"
-  check "$t: all of them are there, and how many are kept" $w.tree '133 files · 1[0-9] MB' 'family|part-|big.mp4'
+  check "$t: all of them are there, and how many are kept" $w.tree '134 files · 1[0-9] MB' 'family|part-|big.mp4'
   check "$t: each picture says how large it is" $w.tree 'Look at p001.png, [0-9.]+ KB'
   check "$t: a film and a paper have a sign and their size" $w.tree 'Film new.mov, 7.0 MB'; check "$t: the paper, too" $w.tree 'File notes.pdf, 3.0 KB'
   check "$t: the number can be changed" $w.tree 'How many are kept: Keep the last 200'
@@ -61,9 +63,10 @@ for w in mac far; do
   check "$t: and the oracle sees the picture" $w.txt 'I see 1 picture'
   is "$t: and no second copy of it is made" "$(cat "$out/$w.n1")" 130
   check "$t: what is old is shown by its name" $w-asks.tree 'p10[1-9].png' 'p12[789].png|part-'
-  check "$t: with its number and size" $w-asks.tree 'Delete 30 files · 5.[0-9] MB'
-  check "$t: Keep them deletes nothing" $w-kept.tree '133 files'
-  is "$t: after the yes the last 100 are left (98 of them pictures), and three pictures that are still used" "$(count "$out/$w")" 101
+  check "$t: with its number and size" $w-asks.tree 'Delete 31 files · 5.[0-9] MB'
+  check "$t: Keep them deletes nothing" $w-kept.tree '134 files'
+  is "$t: after the yes the last 100 are left (97 of them pictures), and three pictures that are still used" "$(count "$out/$w")" 100
+  is "$t: an old film that was sent just now is not old" "$(ls "$out/$w/sent" | grep -c justnow.mp4)" 1
   is "$t: what a canvas shows stays" "$(has "$out/$w" p127.png)" yes
   is "$t: the one that was sent again counts as new" "$(has "$out/$w" p002.png)" yes
   is "$t: what waits in the box stays" "$(has "$out/$w" p128.png)" yes

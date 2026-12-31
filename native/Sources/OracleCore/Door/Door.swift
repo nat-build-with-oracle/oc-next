@@ -111,6 +111,12 @@ import Observation
       case "POST /one/sent": let k: DoorKeeps = try said(); return .json(try await reach.keepsSent(k.most))
       case "POST /one/sent/clear": let i: DoorIDs = try said(); return .json(try await reach.clearsSent(i.ids))
       case "GET /one/sent/picture": return .data(200, try await reach.picture("sent:\(a.query["small"] != nil ? "small/" : "")\(a.query["name"] ?? "")"), "application/octet-stream")
+      // (a large one in pieces: BigFile.swift)
+      case "GET /one/piece": return .json(DoorPiece(at: reach.had(a.query["key"] ?? "")))
+      case "POST /one/piece":
+        let p = try reach.takes(a.body, at: a.query["at"].flatMap { Int($0) } ?? -1, of: a.query["of"].flatMap { Int($0) } ?? 0, key: a.query["key"] ?? "", name: a.query["name"] ?? "file")
+        if let n = p.path, !id.isEmpty { reach.carries(n, for: id) }
+        return .json(p)
       // (a very large one gets smaller here: the line to a device may be a phone's)
       case "GET /one/shot": return .data(200, SentFile.ready(try await reach.picture("shot:\(id)/\(a.query["at"] ?? "").png"), "a.png").0, "application/octet-stream")
       case "GET /one/disk": return .data(200, SentFile.ready(try await reach.picture("disk:\(id)|\(a.query["path"] ?? "")"), "a.png").0, "application/octet-stream")

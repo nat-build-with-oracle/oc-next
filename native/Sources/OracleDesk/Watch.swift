@@ -278,13 +278,16 @@ import SwiftUI
     private(set) var name: String
     private(set) var local: URL?
     private(set) var isUp = false
+    /// how much of a large one is there, 0 to 1. And how large it is, when that is worth a word
+    private(set) var part: Double?
+    private(set) var size: Int?
     /// why it did not get there
     private(set) var trouble: String?
     @ObservationIgnored private let go: (Bag) async throws -> String
     @ObservationIgnored private var way: Task<String, Error>?
     /// sent: it is on the Mac already, under this name, and is not brought there again
-    init(_ name: String, _ local: URL?, _ reach: any Reaching, sent: String? = nil, _ fetch: @escaping @Sendable () async -> URL?) {
-      (self.name, self.local) = (name, local)
+    init(_ name: String, _ local: URL?, _ reach: any Reaching, sent: String? = nil, size: Int = 0, for chat: String? = nil, _ fetch: @escaping @Sendable () async -> URL?) {
+      (self.name, self.local, self.size) = (name, local, size >= 1_000_000 ? size : nil)
       go = { bag in
         // (a film that lies on the Mac is not brought here only to be named)
         if let sent, !bag.file.isImage { return sent }
@@ -295,11 +298,14 @@ import SwiftUI
           (bag.local, bag.name, bag.isHere) = (u, sent == nil ? u.lastPathComponent : bag.name, true)
         }
         if let sent { return sent }
-        return try await reach.upload(bag.local!, name: bag.name, mediaType: Transcript.mediaType(bag.name)).path
+        let n = (try? FileManager.default.attributesOfItem(atPath: bag.local!.path))?[.size] as? Int ?? 0
+        if n >= 1_000_000 { bag.size = n }
+        return try await reach.upload(bag.local!, name: bag.name, for: chat) { p in Task { @MainActor [weak bag] in if n > 20 << 20, bag?.isUp == false { bag?.part = p } } }.path
       }
       start()
     }
     static let side: CGFloat = 64
+    var isFilm: Bool { ["mp4", "mov", "m4v"].contains((name as NSString).pathExtension.lowercased()) }
     private var isHere = false
     var file: Attachment { Attachment(id: id, name: name, path: "", mediaType: Transcript.mediaType(name), local: local) }
     func start() {
@@ -308,6 +314,8 @@ import SwiftUI
         do { let path = try await go(self); isUp = true; return path } catch { trouble = Say.problem((error as? PurrError)?.message ?? error.localizedDescription); throw error }
       }
     }
+    /// taken out of the field: it need not go on. (One that is there stays there)
+    func stops() { if !isUp { way?.cancel() } }
     /// what the message calls it. One that did not get there is tried once more
     func arrives() async throws -> String { if trouble != nil || way == nil { start() }; return try await way!.value }
   }
@@ -321,17 +329,17 @@ import SwiftUI
     guard asks == nil else { problem = Say.problem(PurrError.asks); return }
     guard bags.count < 10 else { problem = Say.problem(PurrError.tooMany.message); return }
     problem = nil
-    bags.append(Bag(name, local, reach, fetch))
+    bags.append(Bag(name, local, reach, for: session?.id, fetch))
   }
   /// one that was sent before (SentPage.swift)
   func attach(_ p: SentPicture, _ reach: any Reaching) {
     guard session != nil, asks == nil, bags.count < 10 else { return }
     problem = nil
-    bags.append(Bag(p.title, nil, reach, sent: p.name) { await Boot.shared.store.shown(p.file(small: false)) })
+    bags.append(Bag(p.title, nil, reach, sent: p.name, size: p.bytes) { await Boot.shared.store.shown(p.file(small: false)) })
   }
   /// the pictures that were sent stand over the page, to choose from
   var showsSent = false
-  func drop(_ b: Bag) { bags.removeAll { $0.id == b.id } }
+  func drop(_ b: Bag) { b.stops(); bags.removeAll { $0.id == b.id } }
   /// what was sent from here is shown as it was picked: out of the transcript it would have to be fetched again
   private var sentFiles: [String: [Attachment]] = [:]
   func files(of m: Message) -> [Attachment] { sentFiles[m.id].flatMap { $0.count == m.files.count ? $0 : nil } ?? m.files }
@@ -1293,10 +1301,10 @@ private struct BagView: View {
     let side = Watch.Bag.side, waits = !b.isUp && b.trouble == nil
     Group {
       if b.file.isImage { ZStack { RoundedRectangle(cornerRadius: 14, style: .continuous).fill(T.ink(0.08)); if b.local != nil { Picture(b.file, width: side, height: side, radius: 14).allowsHitTesting(false) } }.frame(width: side, height: side) } else {
-        VStack(alignment: .leading, spacing: 4) { Image(systemName: "doc").font(.system(size: 15, weight: .medium)).foregroundStyle(T.text2); Txt(b.name, .small, T.text).lineLimit(2).truncationMode(.middle) }.padding(8).frame(width: 112, height: side, alignment: .topLeading).background(T.ink(0.08), in: .rect(cornerRadius: 14, style: .continuous))
+        VStack(alignment: .leading, spacing: 4) { HStack(spacing: 5) { Image(systemName: b.isFilm ? "film" : "doc").font(.system(size: 14, weight: .medium)).foregroundStyle(T.text2); if let n = b.size { Txt(Say.size(Double(n)), .small, T.text2).lineLimit(1) } }; Txt(b.name, .small, T.text).lineLimit(2).truncationMode(.middle) }.padding(8).frame(width: 112, height: side, alignment: .topLeading).background(T.ink(0.08), in: .rect(cornerRadius: 14, style: .continuous))
       }
     }
-    .overlay { if waits { RoundedRectangle(cornerRadius: 14, style: .continuous).fill(.black.opacity(0.35)); SpinArc(.white, width: 2.2).frame(width: 20, height: 20) } else if b.trouble != nil { RoundedRectangle(cornerRadius: 14, style: .continuous).fill(.black.opacity(0.5)); Image(systemName: "arrow.clockwise").font(.system(size: 17, weight: .bold)).foregroundStyle(.white) } }
+    .overlay { if waits { RoundedRectangle(cornerRadius: 14, style: .continuous).fill(.black.opacity(0.35)); if let p = b.part { VStack(spacing: 4) { ZStack { Circle().stroke(.white.opacity(0.3), lineWidth: 2.5); Circle().trim(from: 0, to: max(0.02, p)).stroke(.white, style: .init(lineWidth: 2.5, lineCap: .round)).rotationEffect(.degrees(-90)) }.frame(width: 20, height: 20); Text("\(Int(p * 100)) %").font(.system(size: 11, weight: .semibold)).monospacedDigit().foregroundStyle(.white) } } else { SpinArc(.white, width: 2.2).frame(width: 20, height: 20) } } else if b.trouble != nil { RoundedRectangle(cornerRadius: 14, style: .continuous).fill(.black.opacity(0.5)); Image(systemName: "arrow.clockwise").font(.system(size: 17, weight: .bold)).foregroundStyle(.white) } }
     .contentShape(Rectangle()).onTapGesture { if b.trouble != nil { b.start() } }
     .accessibilityElement(children: .ignore).accessibilityLabel(b.trouble != nil ? L("\(b.name) ยังไปไม่ถึง แตะเพื่อลองอีกครั้ง", "\(b.name) did not get there. Try again") : waits ? L("กำลังอัปโหลด \(b.name)", "Uploading \(b.name)") : b.name).accessibilityAddTraits(b.trouble != nil ? .isButton : [])
     .overlay(alignment: .topTrailing) {

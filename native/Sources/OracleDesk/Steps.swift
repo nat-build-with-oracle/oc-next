@@ -75,6 +75,11 @@ extension Desk {
     case "split": pad.isSplit = true; if !v.isEmpty { pad.splitWords = v; split() }
     // (until gh has told of a pull request, or why there is none: when that is, is the computer's affair)
     case "reviewed": for _ in 0..<800 where !splits.contains(where: { $0.split.pr != nil || $0.split.why != nil }) { try? await Task.sleep(for: .milliseconds(50)) }
+    // arrived (until everything in the field of the open chat is on the Mac, or says why not), bags (how far each of them is)
+    case "arrived":
+      for _ in 0..<1800 where corner.bags.contains(where: { !$0.isUp && $0.trouble == nil }) { try? await Task.sleep(for: .milliseconds(50)) }
+      fallthrough
+    case "bags": print("BAGS " + corner.bags.map { b in "\(b.name) \(b.isUp ? "there" : b.trouble ?? b.part.map { "\(Int($0 * 100)) %" } ?? "on its way")" }.joined(separator: ", "))
     // roomplan (the sheet that makes a room), with=WHO,WHO/FOLDER (ticks them; the one in that folder), called=NAME, roommake (its button, until it is there or says why not), roompart=NAME, circles (who can sit with whom)
     case "roomplan": planRoom()
     case "with":
