@@ -2,7 +2,7 @@
 # Nothing that git ignores is deleted with a worktree before it was named (Sources/OracleCore/Reach/Ignored.swift): the real Oracle Desk, the real scripts, git and herdr, in a home and a herdr session
 # made up for this, with stand-ins for Claude Code (scripts/sleep/claude.py) and gh (the one of split.sh). Nothing reaches GitHub, and no folder of yours is touched.
 #   swift build -c release --scratch-path .build-release --product OracleDesk && EXE=.build-release/release/OracleDesk scripts/ignored.sh      ends with the number of failures
-# Two minutes. KEEP=1 leaves its home there.
+# A minute and a half: what does not hang together runs at the same time. KEEP=1 leaves its home there.
 set -uo pipefail
 cd "$(dirname "$0")/.."
 exe="$PWD/${EXE:-.build-one/debug/OracleDesk}"; out="$(mktemp -d /tmp/oc-ignored.XXXXXX)" || exit 2; n=0
@@ -23,14 +23,15 @@ check() { if grep -Eq -- "$3" "$out/$2" 2> /dev/null && { [ -z "${4:-}" ] || ! g
 is() { local w="$1"; shift; if "$@"; then echo "ok    $w"; else echo "FAIL  $w"; n=$((n + 1)); fi; }
 not() { ! "$@"; }
 fill() { head -c "$2" /dev/zero > "$1"; }
-desk() { local f="$1"; OC_NEXT_DATA="$data" OC_NEXT_CONTACTS="$out/none" "$exe" --live --lang en --look dark --size 1000x900 --limit 150 --clerk "$out/gh/gh" --do "settled;$2" > "$out/$f" 2>&1; }
+desk() { local f="$1"; OC_NEXT_DATA="${own:-$data}" OC_NEXT_CONTACTS="$out/none" "$exe" --live --lang en --look dark --size 1000x900 --limit 150 --clerk "$out/gh/gh" --do "settled;$2" > "$out/$f" 2>&1; }
 
 # ── what counts, one after another, by the script that every computer gets ──
 repo() { git init -q "$1"; printf 'node_modules/\n.env*\n*.db\n.build/\ndist/\ntarget/\n__pycache__/\ndata/\nlink\n.DS_Store\n' > "$1/.gitignore"; echo one > "$1/settings"; git -C "$1" add .; git -C "$1" commit -qm one; }
 e="$out/edge/main"; w="$e/wt/job"; mkdir -p "$out/edge"; repo "$e"; git -C "$e" worktree add -q "$w" -b job
-steps=""; look() { steps="$steps;note=$1;ignored=${2:-$w},${3:-$e}"; }
 part() { awk -v p="NOTE $1" '$0 == p { on = 1; next } /^NOTE / { on = 0 } on && /^(IGNORED|  HAS)/' "$out/edges" > "$out/edge.$1"; }
-try() { look "$1"; desk "edge1" "${steps#;}"; cat "$out/edge1" >> "$out/edges"; steps=""; part "$1"; }
+try() { own="$out/edgedata" desk edge1 "note=$1;ignored=$w,$e"; cat "$out/edge1" >> "$out/edges"; part "$1"; }
+mkdir -p "$out/edgedata"; cp "$data/places.json" "$out/edgedata/"
+{
 try empty
 mkdir -p "$w/node_modules/a" "$w/.build/x" "$w/dist" "$w/sub/__pycache__" "$w/target" "$w/data"; touch "$w/Cargo.toml"; for f in node_modules/a/i.js .build/x/o dist/app.js sub/__pycache__/a.pyc target/bin .DS_Store; do fill "$w/$f" 5000; done
 ln -s /etc/hosts "$w/link"; echo KEY=1 > "$e/.env"; echo KEY=1 > "$w/.env"; mkdir "$e/data"; echo same > "$e/data/same"; echo same > "$w/data/same"
@@ -43,6 +44,7 @@ rm -r "$w/dist" "$w/target" "$w/data"; git -C "$w" update-index --skip-worktree 
 try hidden
 chmod 755 "$w/data"; for i in $(seq 70); do echo "$i" > "$w/n$i.db"; done
 try many
+} & edges=$!
 
 # ── an idea of Worktrees, from its line to the end of its folder ──
 o="$r/solis-oracle"; repo "$o"; echo .trust >> "$o/.gitignore"; git -C "$o" commit -qam two; git init -q --bare "$out/origin.git"; git -C "$o" remote add origin "$out/origin.git"; git -C "$o" push -q origin main; echo KEY=1 > "$o/.env"
@@ -52,20 +54,22 @@ h workspace create --cwd "$o" --label solis --no-focus > "$out/space"; p="$(grep
 seen() { for _ in $(seq 400); do grep -q -- "$1" "$out/way" 2> /dev/null && return; sleep 0.1; done; echo "never: $1" >&2; }
 { for _ in $(seq 300); do a="$(ls -d "$o"/wt/issue*-count-* 2> /dev/null)"; b="$(ls -d "$o"/wt/issue*-oil-* 2> /dev/null)"; [ -n "$a" ] && [ -n "$b" ] && break; sleep 0.1; done
   echo "$a" > "$out/a"; echo "$b" > "$out/b"
+  # (without a folder nothing is written: it would go to the root of the disk)
+  [ -d "$a" ] && [ -d "$b" ] || { echo "no worktree was made" >&2; exit 1; }
   echo KEY=2 > "$a/.env"; fill "$a/ledger.db" 300000; mkdir -p "$a/node_modules/x" "$b/node_modules/x"; fill "$a/node_modules/x/i.js" 9000; fill "$b/node_modules/x/i.js" 9000; echo KEY=1 > "$b/.env"
   for x in "$a" "$b"; do git -C "$x" push -q origin HEAD; done; seen "NOTE written"; echo 1 > "$out/gh/prs"
   seen "NOTE asked"; [ -f "$a/ledger.db" ] && echo yes > "$out/kept.merged"; echo changed >> "$a/ledger.db"
-  seen "NOTE refused"; [ -f "$a/ledger.db" ] && echo yes > "$out/kept.changed"; } &
+  seen "NOTE refused"; [ -f "$a/ledger.db" ] && echo yes > "$out/kept.changed"; } & made=$!
 desk way "level=tasks;split=Count the ledger;split=Oil the hinge;wait=22;note=written;wait=16;splits;tree=$out/way1.tree;press=Merge;wait=.4;press=Yes, merge;wait=9;note=merged;splits;press=Delete this worktree…;wait=.5;tree=$out/way2.tree;note=asked;wait=1.5;press=Delete 2 files;wait=9;note=refused;splits;wait=1;press=Delete this worktree…;wait=.5;press=Delete 2 files;wait=12;note=agreed;splits"
-wait $!; a="$(cat "$out/a")"; b="$(cat "$out/b")"
+wait $made; a="$(cat "$out/a")"; b="$(cat "$out/b")"; is "two ideas get a worktree each" test -n "$a" -a -n "$b"; a="${a:-$out/none}"; b="${b:-$out/none}"
 after() { awk -v p="NOTE $1" '$0 == p { on = 1; next } /^NOTE / { on = 0 } on' "$out/way" > "$out/way.$1"; }; for x in written merged refused agreed; do after "$x"; done
 h pane list > "$out/panes"
 
 # ── one that was only just made, and is not trusted ──
-printf '#!/bin/bash\n[ "$1" = 0000000000000000000000000000000000000000 ] && touch .trust && [ -f ~/more ] && echo KEY=9 > .env\nexit 0\n' > "$o/.git/hooks/post-checkout"; chmod +x "$o/.git/hooks/post-checkout"
-touch "$o/.trust" "$HOME/more"
-desk trust1 "hold=Solis;wait=.4;stay;take=sprout;wait=.4;sprout=mend the pump;sprouted;press=No;wait=5"
-rm "$HOME/more"; desk trust2 "hold=Solis;wait=.4;stay;take=sprout;wait=.4;sprout=paint the fence;sprouted;press=No;wait=5"
+printf '#!/bin/bash\n[ "$1" = 0000000000000000000000000000000000000000 ] && touch .trust && case "$PWD" in */mend-*) echo KEY=9 > .env;; esac\nexit 0\n' > "$o/.git/hooks/post-checkout"; chmod +x "$o/.git/hooks/post-checkout"
+touch "$o/.trust"; for x in 1 2; do cp -R "$data" "$out/data$x"; done
+own="$out/data1" desk trust1 "hold=Solis;wait=.4;stay;take=sprout;wait=.4;sprout=mend the pump;sprouted;press=No;wait=5" & t1=$!
+own="$out/data2" desk trust2 "hold=Solis;wait=.4;stay;take=sprout;wait=.4;sprout=paint the fence;sprouted;press=No;wait=5" & wait $t1 $! $edges
 
 [ "${1:-}" = show ] && { cat "$out/edges"; grep -E '^(SPLIT|LEFT|NOTE|PRESSED|NOT FOUND)' "$out/way"; cat "$out/trust1" "$out/trust2"; ls "$o/wt"; }
 check "an empty worktree has nothing" edge.empty '^IGNORED 0 things'

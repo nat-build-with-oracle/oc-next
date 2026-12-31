@@ -27,7 +27,7 @@ import SwiftUI
   /// what waits in a box and may go by itself
   public private(set) var post: BoxPost?
   /// gh for a card command (Oracle Desk). nil: these computers are made up, and nothing goes to GitHub
-  public var gh: Clerk.Run? { if let i = arguments.firstIndex(of: "--clerk"), i + 1 < arguments.count, store.isDemo { Clerk.gh(arguments[i + 1]) } else if isStage || store.isDemo { nil } else { Clerk.gh() } }
+  public var gh: Clerk.Run? { if let i = arguments.firstIndex(of: "--clerk"), i + 1 < arguments.count, store.isDemo || isStage && clerk != nil { Clerk.gh(arguments[i + 1]) } else if isStage || store.isDemo { nil } else { Clerk.gh() } }
   /// false: an app that only looks at the places (Oracle Desk). Its store never starts, nobody comes in through it, and it tells nothing by itself
   public let hasChats: Bool
   /// steps of a stage that only this look has (Scenes.swift). false: not one of them

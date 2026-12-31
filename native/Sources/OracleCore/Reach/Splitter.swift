@@ -66,7 +66,8 @@ extension Worktree {
   private func round() {
     // (before the computers have answered nobody knows who is there)
     guard reach.board.looked != nil else { return }
-    var room = Split.most - all.count { $0.split.isAtIt }
+    // (one that was just begun is still in line until GitHub has answered)
+    var room = Split.most - all.count { $0.split.isAtIt || $0.split.step == .queued && busy.contains($0.note.id) }
     for (n, s) in all where !busy.contains(n.id) {
       if s.wish == .stop { does(n) { await $0.stop(n, s) }; continue }
       switch s.step {
