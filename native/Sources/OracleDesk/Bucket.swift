@@ -86,6 +86,10 @@ struct BucketPage: View {
 /// one of them: who, since when it is quiet, and what was said last. A press takes it out of the bucket, and another one puts it back
 private struct BucketSeat: View {
   let desk: Desk, m: Many, s: Session
+  /// all that the card shows
+  private func spoken(_ name: String, _ quiet: String, _ w: Murmur?, _ on: Bool) -> String {
+    [name, quiet, on ? "" : L("ตื่นไว้", "stays awake"), w.map { $0.asked.isEmpty ? "" : L("คุณ: ", "You: ") + $0.asked } ?? "", w?.said ?? "", w?.isOpen == true ? L("ถามคุณค้างไว้", "It asked you something") : ""].filter { !$0.isEmpty }.joined(separator: ", ")
+  }
   var body: some View {
     let on = m.picked.contains(s.id), name = desk.names[s.id] ?? s.soul, at = desk.heard(s), murmur = m.heard[s.id], can = desk.canSleep(s), quiet = at > 0 ? Desk.quiet(at) : L("ไม่รู้ว่าเมื่อไร", "nobody knows since when")
     Hover("bucket:" + s.id) { over in
@@ -108,7 +112,7 @@ private struct BucketSeat: View {
         }.padding(14).frame(maxWidth: .infinity, minHeight: 224, maxHeight: 224, alignment: .topLeading).background(on ? T.float : .clear, in: .rect(cornerRadius: 22, style: .continuous))
           // (all of them are in it at first: that is the quiet look. Whoever is taken out has a dashed line and says so)
           .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(T.ink(over ? 0.04 : 0)).strokeBorder(T.ink(on ? 0.14 : 0.42), style: StrokeStyle(lineWidth: on ? 1 : 1.5, dash: on ? [] : [5, 5])).allowsHitTesting(false)).contentShape(.rect(cornerRadius: 22, style: .continuous)).opacity(can ? 1 : 0.5)
-      }.buttonStyle(.plain).hand(can).disabled(!can).accessibilityLabel([name, quiet, murmur?.said ?? ""].filter { !$0.isEmpty }.joined(separator: ", ")).accessibilityAddTraits(on ? .isSelected : []).accessibilityHint(on ? L("จะหลับ แตะเพื่อให้ตื่นไว้", "It will sleep. Touch to leave it awake") : L("ตื่นอยู่ แตะเพื่อใส่ถัง", "It stays awake. Touch to put it into the bucket"))
+      }.buttonStyle(.plain).hand(can).disabled(!can).accessibilityLabel(spoken(name, quiet, murmur, on)).accessibilityAddTraits(on ? .isSelected : []).accessibilityHint(on ? L("จะหลับ แตะเพื่อให้ตื่นไว้", "It will sleep. Touch to leave it awake") : L("ตื่นอยู่ แตะเพื่อใส่ถัง", "It stays awake. Touch to put it into the bucket"))
         .overlay(alignment: .topTrailing) {
           Button { desk.many = nil; desk.look(s) } label: { Image(systemName: "arrow.up.forward").font(.system(size: 12, weight: .bold)).foregroundStyle(T.text2).frame(width: Hand.level + 2, height: Hand.level + 2).background(T.ink(0.07), in: .circle).contentShape(Circle()) }.buttonStyle(.plain).hand().padding(10).help(L("เปิดแชทของ \(name)", "Open the chat of \(name)")).accessibilityLabel(L("เปิดแชทของ \(name)", "Open the chat of \(name)"))
         }
