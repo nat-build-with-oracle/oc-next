@@ -1,8 +1,8 @@
 // The rarer cases of ../discord.sh: bun rarer.ts lost|two|kept FOLDER. They were found by breaking the app on purpose: without them it could be broken in these places and nobody would notice
 import { Database } from "bun:sqlite"
-import { chmodSync, existsSync, readdirSync, readFileSync, writeFileSync } from "fs"
+import { chmodSync, existsSync, readFileSync, writeFileSync } from "fs"
 import { join } from "path"
-import { DM, FERN, PERSON, app, check, data, discord, folder, h, hands, heard, hears, home, look, number, online, out, pane, pieces, play, reason, runs, start, step, text, typed, until } from "./stage"
+import { DM, FERN, PERSON, app, check, data, discord, folder, h, hands, heard, hears, holding, home, look, number, online, out, pane, pieces, play, reason, runs, start, step, text, typed, until } from "./stage"
 
 const says = (w: string) => discord.says(DM, PERSON, w, {}, FERN), times = (w: string) => pieces().filter(l => l.includes(w)).length, answers = () => discord.said(DM).length
 /** which conversation heard these words */
@@ -54,6 +54,6 @@ await play({
     step("frees=fern"); check("let go: it goes", await hears("while it is held"), await look())
     // closed, and an answer that could never go out
     app!.kill(9); await app!.exited; const k = number("while it is held"), late = await runs(`${command} more ${k} "${"y".repeat(9000)}"`); start(); await online("fern")
-    check("too long, said while the app is closed: it is refused at once, and nothing is promised", late.code !== 0 && late.said.includes("too long") && !readdirSync(join(data, "discord")).includes("answers"), late)
+    check("too long, said while the app is closed: it is refused at once, and nothing is promised", late.code !== 0 && late.said.includes("too long") && !holding(join(data, "discord"), ["y".repeat(50)]).length, late)
   } },
 })
