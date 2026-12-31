@@ -2,7 +2,7 @@ import OracleCore
 import OracleKit
 import SwiftUI
 
-/// The megaphone: one message to everybody on a computer, in a team, or on a work, or to one oracle in every place it is. One that is held opens it, in the place of the sidebar
+/// The megaphone: one message to everybody on a computer, in a team, or on a work, to one oracle in every place it is, or to all there are. One that is held opens it, in the place of the sidebar
 @MainActor @Observable final class Horn {
   /// waits: its wave has not come yet
   enum Way: Equatable { case waits, going, there, failed(String) }
@@ -25,6 +25,9 @@ import SwiftUI
   init(_ w: Work) { (machine, crew, work, soul) = ("", nil, w.id, nil); picked = Set(w.sessions.filter { Mood($0) != .needs }.map(\.id)) }
   /// one oracle, in every place it is
   init(_ soul: String, in all: [Session]) { (machine, crew, work, self.soul) = ("", nil, nil, soul); picked = Set(all.filter { Mood($0) != .needs }.map(\.id)) }
+  /// all there are, on every computer: the large number on the page has been pressed
+  init(everybody all: [Session]) { (machine, crew, work, soul) = ("", nil, nil, nil); picked = Set(all.filter { Mood($0) != .needs }.map(\.id)) }
+  var isEverywhere: Bool { machine.isEmpty && work == nil && soul == nil }
   var isGoing: Bool { ways.values.contains(.going) || isWaiting }
   var isWaiting: Bool { ways.values.contains(.waits) }
 
@@ -52,7 +55,7 @@ import SwiftUI
     guard !text.isEmpty, !to.isEmpty, !isGoing else { return }
     if Self.isCommand(text), !isAsked { isAsked = true; return }
     // (a command has to arrive bare to be one. Words say that they went to many: an oracle need not answer as if it were the only one)
-    let words = Self.isCommand(text) ? text : "[⌘J from Oracle Desk → \(soul == nil ? "" : "all ")\(desk.called(self))] \(text)", reach = desk.reach
+    let words = Self.isCommand(text) ? text : "[⌘J from Oracle Desk → \(isEverywhere ? "all computers" : (soul == nil ? "" : "all ") + desk.called(self))] \(text)", reach = desk.reach
     // (what goes to many is no talk with any of them; this is one with one)
     if soul != nil { for s in to { Boot.shared.store.files.wrote(to: s) } }
     (said, draft) = (text, "")
@@ -113,9 +116,9 @@ import SwiftUI
 extension Desk {
   func machine(of h: Horn) -> Machine? { machines.first { $0.id == h.machine } }
   func work(of h: Horn) -> Work? { h.work.flatMap { id in works.first { $0.id == id } } }
-  func sessions(of h: Horn) -> [Session] { if let k = h.soul { return (reach.board.souls.first { $0.id == k }?.bodies.first).map { spots(of: $0).map(\.session) } ?? [] }; if h.work != nil { return work(of: h)?.sessions ?? [] }; return machine(of: h).map { m in h.crew.flatMap { c in m.crews.first { $0.id == c }?.sessions } ?? m.sessions } ?? [] }
+  func sessions(of h: Horn) -> [Session] { if h.isEverywhere { return machines.flatMap(\.sessions) }; if let k = h.soul { return (reach.board.souls.first { $0.id == k }?.bodies.first).map { spots(of: $0).map(\.session) } ?? [] }; if h.work != nil { return work(of: h)?.sessions ?? [] }; return machine(of: h).map { m in h.crew.flatMap { c in m.crews.first { $0.id == c }?.sessions } ?? m.sessions } ?? [] }
   /// "black", "library on attic"
-  func called(_ h: Horn) -> String { if let k = h.soul { return reach.board.souls.first { $0.id == k }?.name ?? "" }; if h.work != nil { return work(of: h)?.name ?? "" }; return h.crew.flatMap { c in machine(of: h)?.crews.first { $0.id == c }?.session }.map { "\($0) on \(h.machine)" } ?? h.machine }
+  func called(_ h: Horn) -> String { if h.isEverywhere { return Self.everywhere }; if let k = h.soul { return reach.board.souls.first { $0.id == k }?.name ?? "" }; if h.work != nil { return work(of: h)?.name ?? "" }; return h.crew.flatMap { c in machine(of: h)?.crews.first { $0.id == c }?.session }.map { "\($0) on \(h.machine)" } ?? h.machine }
 
   // ── skills ──
   func isSkill(_ accounts: [Account], _ name: String) -> Bool { accounts.contains { skills[$0]?.contains { $0.name == name } ?? false } }
@@ -228,6 +231,7 @@ struct HornCard: View {
           HStack(spacing: 7) { Txt(h.machine.isEmpty ? desk.called(h) : h.machine, .title, T.text).lineLimit(1).minimumScaleFactor(0.7); if let m { Image(systemName: m.symbol).font(.system(size: 14)).foregroundStyle(T.text2) } }
           if h.soul != nil { var seen: Set<String> = []; Txt(all.map(desk.at).filter { seen.insert($0).inserted }.joined(separator: ", "), .small, T.text2).lineLimit(1) }
           if let w = desk.work(of: h) { Txt(w.hosts.joined(separator: ", "), .small, T.text2).lineLimit(1) }
+          if h.isEverywhere { Txt(desk.machines.filter { !$0.sessions.isEmpty }.map(\.id).joined(separator: ", "), .small, T.text2).lineLimit(1) }
           if let c = h.crew.flatMap({ id in m?.crews.first { $0.id == id } }) { Txt(L("ทีม \(c.session)", "team \(c.session)"), .small, T.text2) }
         }
         Spacer(minLength: 0)
@@ -240,11 +244,12 @@ struct HornCard: View {
       }.padding(.horizontal, 16).padding(.bottom, 10)
       let free = desk.free(all).count
       if h.soul == nil, free > 0 {
-        Button { desk.ask(many: all, desk.called(h)) } label: { HStack(spacing: 9) { Image(systemName: Resting.moon).font(.system(size: 13, weight: .semibold)); Txt(Desk.words(free), .small.weight(.semibold), T.text).lineLimit(1); Spacer(minLength: 0) }.foregroundStyle(T.text).padding(.horizontal, 14).frame(height: Hand.level + 10).background(T.ink(0.06), in: .capsule).contentShape(Capsule()) }
+        Button { desk.ask(many: all, desk.called(h)) } label: { HStack(spacing: 9) { Image(systemName: Resting.moon).font(.system(size: 13, weight: .semibold)); Txt(Desk.words(free), .small.weight(.semibold), T.text).lineLimit(1).minimumScaleFactor(0.8); Spacer(minLength: 0) }.foregroundStyle(T.text).padding(.horizontal, 14).frame(height: Hand.level + 10).background(T.ink(0.06), in: .capsule).contentShape(Capsule()) }
           .buttonStyle(.plain).hand().padding(.horizontal, 16).padding(.bottom, 10)
       }
       Rectangle().fill(T.line).frame(height: 1)
-      ScrollView { VStack(spacing: 0) { ForEach(all) { row($0) } }.padding(.vertical, 6).thinScrollers() }.frame(maxHeight: .infinity)
+      // (a hundred of them: only those in sight are drawn)
+      ScrollView { LazyVStack(spacing: 0) { ForEach(all) { row($0) } }.padding(.vertical, 6).thinScrollers() }.frame(maxHeight: .infinity)
       Rectangle().fill(T.line).frame(height: 1)
       VStack(alignment: .leading, spacing: 9) {
         if let said = h.said, h.draft.isEmpty {

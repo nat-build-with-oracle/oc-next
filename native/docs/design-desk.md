@@ -332,7 +332,7 @@ A page like this lies open for hours. On 29 December 2026 it took a quarter of a
 of them moves, the screen is put together anew in every frame, however still the rest is. The app itself had nothing to do. So:
 
 - **A ring is one finished picture that turns** (`Rings.swift`): no gradient and no mask that would be drawn again each time, and it asks for 20 frames a second and no more.
-- **In Low Power Mode and with Reduce Motion the rings stand still.** Bright in front and fading behind them they say the same.
+- **In Low Power Mode and with Reduce Motion the rings stand still**, from the moment it is switched on (`scripts/rings.sh` on a Mac). Bright in front and fading behind them they say the same.
 - **On a phone's line and in Low Power Mode news comes in bundles** (`Thrift.swift`): the device tells the Mac that it wants to hear something every four seconds, not every second, and
   asks half as often itself. The radio stays awake for seconds after every bit that comes.
 

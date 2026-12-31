@@ -85,6 +85,7 @@
 		879AA229436E26379441D304 /* Watch.swift in Sources */ = {isa = PBXBuildFile; fileRef = 95365D7EF2187DCA4DE3C8B2 /* Watch.swift */; };
 		8D14071A83E5C8423DB15E06 /* Tasks.swift in Sources */ = {isa = PBXBuildFile; fileRef = ABF18EE7DEA67255EC623864 /* Tasks.swift */; };
 		96B134906A54C17D5CE33777 /* Home.swift in Sources */ = {isa = PBXBuildFile; fileRef = DC842EE7CA74EEF451313B2A /* Home.swift */; };
+		98B1D89F5DC41C0DCA3D4C38 /* Room.swift in Sources */ = {isa = PBXBuildFile; fileRef = FFF2D6C02C60BB8321DAECD4 /* Room.swift */; };
 		999CD7F12D5794D4B4C71079 /* GroundMoons.swift in Sources */ = {isa = PBXBuildFile; fileRef = C6374F10D02045FD2F79B151 /* GroundMoons.swift */; };
 		99F2F1E0081E1901CD741A07 /* TasksPage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8B186B8B47B796AB22AA1987 /* TasksPage.swift */; };
 		9A2E8911637EA04CA589BB06 /* Horn.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5F431D1C2D29F633FAC8909A /* Horn.swift */; };
@@ -119,6 +120,7 @@
 		C39B4D43E831A7EA847D3B35 /* Maus.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = CCA237CD81FE8672C2B4DCF6 /* Maus.xcassets */; };
 		C3E1649680320D8DFA4D675B /* Branching.swift in Sources */ = {isa = PBXBuildFile; fileRef = 26978D9BA11B1A0B45F86153 /* Branching.swift */; };
 		C3E3975598979863EDBA20E8 /* OracleKit in Frameworks */ = {isa = PBXBuildFile; productRef = DFDDADB8743EE8766A04478B /* OracleKit */; };
+		C3FA9A3B62139D0327EFA429 /* Room.swift in Sources */ = {isa = PBXBuildFile; fileRef = FFF2D6C02C60BB8321DAECD4 /* Room.swift */; };
 		C4594A49C367002F599105B0 /* EdgePull.swift in Sources */ = {isa = PBXBuildFile; fileRef = 19711226806176630A63B9AA /* EdgePull.swift */; };
 		C4F807902C50CEEE0FA829A1 /* Front.swift in Sources */ = {isa = PBXBuildFile; fileRef = 61A3415D5B4F28D27EBEB507 /* Front.swift */; };
 		C5525B91D6F17BD0B8A6A2E5 /* ComposerParts.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A2BF44923436CD4604D6FF4 /* ComposerParts.swift */; };
@@ -271,6 +273,7 @@
 		F9F37FBB79C763055B2D10BB /* Two.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Two.swift; sourceTree = "<group>"; };
 		FBEA649B43D052B20D585324 /* OracleMenuView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OracleMenuView.swift; sourceTree = "<group>"; };
 		FC6E7E2EC85F58ABFBB79C4D /* OracleMenu.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OracleMenu.swift; sourceTree = "<group>"; };
+		FFF2D6C02C60BB8321DAECD4 /* Room.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Room.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
@@ -480,6 +483,7 @@
 				BEDB809FEB72FFCA28CB11B6 /* PackPage.swift */,
 				403F8D724BBD51F0C79D2CC1 /* Packs.swift */,
 				577D725130B910031D454A7B /* Plugins.swift */,
+				FFF2D6C02C60BB8321DAECD4 /* Room.swift */,
 				33142F9F55952E47D2B804EE /* RowSwipe.swift */,
 				C5EC0AA9DCFE9BB6BB753F11 /* Satellites.swift */,
 				4B5A8E675EDA5D2EB590C744 /* Shelf.swift */,
@@ -898,6 +902,7 @@
 				5CF0394C8B864188621B035B /* PackPage.swift in Sources */,
 				E128BEC5D18B8DC5F5D70A45 /* Packs.swift in Sources */,
 				C6796AA44A0DB69F7432FA85 /* Plugins.swift in Sources */,
+				98B1D89F5DC41C0DCA3D4C38 /* Room.swift in Sources */,
 				0AE0931E1C84B6A2C38D1D4D /* RowSwipe.swift in Sources */,
 				E91E40D67E84D98A41D346D1 /* Satellites.swift in Sources */,
 				2BA4680362926E0F0CB33CD6 /* Shelf.swift in Sources */,
@@ -1018,6 +1023,7 @@
 				039D047F16802C1C1A618959 /* PackPage.swift in Sources */,
 				20690853C150375BB324BC09 /* Packs.swift in Sources */,
 				A37A65B016C319BAA50B9E6D /* Plugins.swift in Sources */,
+				C3FA9A3B62139D0327EFA429 /* Room.swift in Sources */,
 				735120B97EA2C4685DAAA198 /* RowSwipe.swift in Sources */,
 				5CD19E74A965479F13E5DE98 /* Satellites.swift in Sources */,
 				D6C46759C4C89B9086CDBFD3 /* Shelf.swift in Sources */,
