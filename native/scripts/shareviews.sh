@@ -104,7 +104,7 @@ part way deaf.sent deaf; part way keys.sent keys; part way pressed.sent pressed;
 check "the row stands in the menu of a chat" way '^MENU .*Share with a friend…'
 check "without a name there is no link" card0.tree 'Copy the link' 'from my next'; is "  and none is made" "$(sed '/^NOTE nameless/q' "$out/way" | /usr/bin/grep -c COPIED)" 0
 check "the card shows the person's own last words, and how many the friend gets after them" card.tree '“Fill in the missing days too” and 1 more'
-check "  and whose words wait for a press" card.tree "Ann's words wait for your press"; check "  one's own name is a guess, and can be changed" card.tree 'You are Kim. Change it'
+check "  that the net under the words has holes" card.tree 'but not every kind'; check "  and whose words wait for a press" card.tree "Ann's words wait for your press"; check "  one's own name is a guess, and can be changed" card.tree 'You are Kim. Change it'
 check "what is copied says who asks in to what, and until when" way '^COPIED Kim invites you to a chat with Solis, by a link for you alone that is good until '
 check "the strip waits for them, says that it is copied" waits.tree 'Copied. Now send it to Ann'; check "  and then until when it is good" waits2.tree 'The link is good until (tomorrow|today) '
 check "  it can be copied again, and taken back" waits2.tree 'Button "Copy the link again"' && check "  " waits2.tree 'Button "Cancel"'

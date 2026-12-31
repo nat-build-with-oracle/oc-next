@@ -291,5 +291,5 @@ if CommandLine.arguments.contains("--keeper") { keeps() }
 if let f = argument("--shares") { shares(f) }
 if CommandLine.arguments.contains("--host") { hosts() }
 if let l = argument("--friend") { visits(l) }
-try await all(); sites(); try await faults()
+try await all(); net(); sites(); try await faults()
 print("\n\(good) ok, \(bad) failed"); exit(Int32(bad))

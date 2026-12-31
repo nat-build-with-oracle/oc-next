@@ -103,7 +103,7 @@ import OracleShare
   /// It is over. (What the person has ended themselves needs no news of it for long)
   private func ends(_ o: One) {
     guard o.ended == nil, case .over(let why) = o.hosting.host.state else { return }
-    o.ended = .now
+    (o.ended, o.free) = (.now, nil)
     Task { [weak self] in try? await Task.sleep(for: .seconds(why == "stopped" ? 20 : 3600)); guard let self else { return }; all.removeAll { $0 === o }; tells() }
   }
   private func looks(_ o: One) async {
@@ -122,7 +122,8 @@ import OracleShare
       // (looked at in this same round: else the line that something is missing would wait for the next words, or half a minute)
       (o.opens, o.rested, o.mark) = (false, nil, "")
     }
-    if let f = o.free, f < .now || !h.isThere && o.looked.timeIntervalSinceNow < -60 { o.free = nil; h.isFree = false }
+    // (an hour of trust ends early, too: while it rests, and when the friend's line has been gone for a minute)
+    if let f = o.free, f < .now || h.state == .rests || !h.isThere && (o.left.map { $0.timeIntervalSinceNow < -60 } ?? !o.wasIn) { o.free = nil; h.isFree = false }
     if o.free != nil { for s in h.suggestions where o.going[s.id] == nil && o.troubles[s.id] == nil { try? await sends(s.id, o) } }
     for (id, at) in o.going where at.timeIntervalSinceNow < -60 { h.went(id); o.going[id] = nil }
     // (what the person has sent of the friend's is looked for in the chat also when the friend has gone meanwhile: until it is found, it stands there as on its way)
@@ -172,9 +173,9 @@ import OracleShare
     case .types: guard await o.hosting.types(d.said ?? "") else { throw PurrError.noFigures }
     case .sends: o.troubles[d.said ?? ""] = nil; try await sends(d.said ?? "", o)
     case .drops: h.drops(d.said ?? ""); o.troubles[d.said ?? ""] = nil
-    case .rests: h.pause(); o.rested = .now; o.tail.rests(in: o.last)
+    case .rests: h.pause(); (o.free, h.isFree) = (nil, false); o.rested = .now; o.tail.rests(in: o.last)
     case .goesOn: o.opens = true; o.calm = ShareCalm(); h.goesOn()
-    case .frees: o.free = d.said.flatMap(Double.init).flatMap { $0 > 0 ? Date.now + min($0, 4 * 3600) : nil }; h.isFree = o.free != nil
+    case .frees: o.free = d.said.flatMap(Double.init).flatMap { $0 > 0 ? Date.now + min($0, 3600) : nil }; h.isFree = o.free != nil
     case .stops: o.hosting.stop(); ends(o)
     case .forgets: if case .over = h.state { all.removeAll { $0 === o } }
     case .sees: break
@@ -189,6 +190,8 @@ import OracleShare
     o.going[id] = .now; tells()
     do { try await reach.type(t, into: o.chat) } catch { o.going[id] = nil; o.troubles[id] = (error as? PurrError)?.message ?? error.localizedDescription; throw error }
   }
+  /// (for the checks: as if another session went on in that pane)
+  func ends(as why: String, _ id: String) { if let o = all.first(where: { $0.hosting.id == id }) { o.hosting.stop(why); ends(o); tells() } }
   /// everything ends: the app is closed
   public func stopsAll() { for o in all { o.hosting.stop(); ends(o) }; tells() }
 }

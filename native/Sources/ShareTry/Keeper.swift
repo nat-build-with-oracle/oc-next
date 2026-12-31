@@ -32,7 +32,8 @@ import AppKit
       _ = v.suggests("Mind the clouds!\n!rm x\n/clear"); check("a suggestion waits for the person", await until { now(s)?.words.count == 1 } && f.mine.first?.fate != "sent")
       try await keeper.does(ShareDeed(.sends, s.id, now(s)!.words[0].id)); check("  sent, it stands there as the friend's, once", await until { f.rows.contains { $0.by == .guest } && now(s)!.words.isEmpty } && f.rows.filter { $0.by == .guest }.map(\.text) == ["Mind the clouds!\n!rm x\n/clear"] && f.mine.isEmpty)
       try await keeper.does(ShareDeed(.frees, s.id, "3600")); _ = v.suggests("freely"); check("everything goes through for an hour: no press", await until { f.rows.contains { $0.text == "freely" } } && f.isFree); try await keeper.does(ShareDeed(.frees, s.id, "0")); check("  and not any more", await until { !f.isFree })
-      try await keeper.does(ShareDeed(.rests, s.id)); try await reach.type("SAID-IN-THE-PAUSE", into: c); try await Task.sleep(for: .seconds(3)); try await keeper.does(ShareDeed(.goesOn, s.id)); check("it goes on, and until the chat rests the person is told that it has not begun", now(s)?.opens == true); let t0 = Date.now
+      try await keeper.does(ShareDeed(.frees, s.id, "14400")); check("an hour is an hour, whatever a device asks for", (now(s)?.free ?? 0) - Date.now.timeIntervalSince1970 <= 3600 && now(s)?.free != nil)
+      try await keeper.does(ShareDeed(.rests, s.id)); check("  a pause ends it", now(s)?.free == nil && !v.friend.isFree); try await reach.type("SAID-IN-THE-PAUSE", into: c); try await Task.sleep(for: .seconds(3)); try await keeper.does(ShareDeed(.goesOn, s.id)); check("it goes on, and until the chat rests the person is told that it has not begun", now(s)?.opens == true); let t0 = Date.now
       check("  then the friend reads at once that something is missing", await until(6) { f.rows.last?.by == .gap } && now(s)?.opens == nil, String(format: "%.1f s", -t0.timeIntervalSinceNow)); try await reach.type("After the pause", into: c)
       check("a pause: what was said in it stays here", await until { f.rows.contains { $0.text == "After the pause" } } && !f.rows.contains { $0.text.contains("SAID-IN") } && f.rows.contains { $0.by == .gap })
       // two of one chat
@@ -43,6 +44,10 @@ import AppKit
       try? await Task.sleep(for: .seconds(2)); try await reach.sleep(c, anyway: true); check("the chat sleeps: the friend reads so", await until { f.mood == .asleep }); _ = v.suggests("wake up"); _ = await until { now(s)?.words.isEmpty == false }
       try await keeper.does(ShareDeed(.frees, s.id, "3600")); try await Task.sleep(for: .seconds(2)); var no = ""; do { try await keeper.does(ShareDeed(.sends, s.id, now(s)!.words[0].id)) } catch { no = (error as? PurrError)?.message ?? "" }
       check("  and their word does not wake it, with a press or without", no == PurrError.sleepsNow && reach.told().herd.all[c]?.slept != nil && now(s)?.words.count == 1, no)
+      // the hour of trust ends when nobody is there, and with the share
+      try await keeper.does(ShareDeed(.frees, s.id, "3600")); v.goesBehind(); let gone = Date.now; let early = await until(45) { now(s)?.free == nil }, late = await until(40) { now(s)?.free == nil }
+      check("their line is gone for a minute: the hour of trust ends, and not before", !early && late, String(format: "%.0f s", -gone.timeIntervalSinceNow)); v.comesBack(); _ = await until { !f.isAway }
+      let u = try await keeper.share(ask(c, start.at, "Bo")), q = try await comes(u); try await keeper.does(ShareDeed(.frees, u.id, "3600")); keeper.ends(as: "moved", u.id); check("  and with a new session at that place", await until { now(u)?.stand == .over } && now(u)?.free == nil); _ = q
       // the app is closed
       NotificationCenter.default.post(name: NSApplication.willTerminateNotification, object: nil); check("the app is closed: it ends there, too", await until(5) { v.stand == .over(.stopped) } && !keeper.isOn)
       check("nothing is open: no clock runs and the Mac may rest, and what has ended still stands there", await until(3) { !keeper.isTicking } && now(s)?.stand == .over)

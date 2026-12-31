@@ -168,7 +168,11 @@ private struct InviteCard: View {
         Button(action: closes) { Image(systemName: "xmark").font(.system(size: 12, weight: .bold)).foregroundStyle(T.text2).frame(width: Hand.hasTouch ? 44 : 30, height: Hand.hasTouch ? 44 : 30).contentShape(Rectangle()) }
           .buttonStyle(.plain).hand().keyboardShortcut(.cancelAction).accessibilityLabel(L("ปิด", "Close")).padding(.trailing, -8)
       }
-      if i.showsCode, let made = i.made { code(made) } else { field; rows }
+      if i.showsCode, let made = i.made { code(made) } else {
+        field; rows
+        // (a net with holes: whoever relies on it has to know)
+        Txt(L("แอปซ่อนรหัสที่จำได้ แต่ไม่ครบทุกแบบ", "Passwords that the app knows are hidden, but not every kind"), .small, T.text2).fixedSize(horizontal: false, vertical: true).padding(.horizontal, 4)
+      }
       if let t = i.trouble { Txt(t, .small, T.danger).fixedSize(horizontal: false, vertical: true).padding(.horizontal, 4) }
       HStack(spacing: 10) {
         Button { Task { if let sh = await i.link() { Clip.copy(letter(sh)); desk.justCopied(sh); goes() } } } label: {

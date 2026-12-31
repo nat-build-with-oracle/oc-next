@@ -287,6 +287,7 @@ this chat from one message on: the person, the oracle and themselves, steps and 
   - *At the door*: six boxes, and no button. The sixth figure does it, also in Thai figures, pasted, or typed with the Thai keyboard still on (there the key with the 4 is a ภ). A wrong number says so, and the boxes are empty again.
     Whoever is in the middle of a sentence to the oracle keeps the cursor. When more than one has come with the link it says how many.
   - *Here*: by which way (straight, or through a server that cannot read it), whether they are writing, *Stop*, and a menu with *Pause* and *Let Ann send for an hour*, which asks first in one sentence.
+  - While the oracle is at work a share that begins with the next words, or goes on after a pause, has not begun: the strip and the empty field say so.
   - *Away since*, *paused since*, *this Mac does not reach the server*, and the end: why, how many messages the friend saw, and that this cannot be taken back.
 - **In the chat** a thin line says where the friend's eyes begin, and where they end for a pause. The empty field says *To Solis. Ann sees it, too*.
 - **What the friend would like to say** stands over the field, the oldest first, with a line under web addresses, paths and commands (it marks what looks like one, and is no wall). *Send* is the person's press alone: no key does it, and in
@@ -295,6 +296,11 @@ this chat from one message on: the person, the oracle and themselves, steps and 
   window in front is there. While a chat is shared the computers are looked at as if somebody saw the window. While none is, nothing of all this runs.
 
 `scripts/shareviews.sh` proves it with the real server of `signal/` and two processes; `ShareTry --friend LINK` is a friend without a page, for any check.
+
+**A friend's chat** lies over the whole window, also on a Mac without herdr and on an iPad that knows no Mac. Nobody is asked before the press. The six figures stay while the app is behind another one.
+One's own words stand there at once, with what became of them; without a line they wait and go by themselves. Whoever has a Desk goes there and back while the chat waits. What comes is a stranger's:
+never read as a transcript, nothing loads by itself, and only what is looked at is laid out. Nothing is kept. `scripts/shareroom.sh` proves it, with
+`ShareTry --host` for the other side; `scripts/share.sh` proves what lies under both, from the link to the last word.
 
 ## Speaking instead of typing
 

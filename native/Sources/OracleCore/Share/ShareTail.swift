@@ -93,11 +93,20 @@ struct ShareScrub: Sendable {
     self.names = all.isEmpty ? nil : try? NSRegularExpression(pattern: "(?<![\\p{L}\\p{N}_-])(?:" + all.map(NSRegularExpression.escapedPattern).joined(separator: "|") + ")(?![\\p{L}\\p{N}_-])", options: .caseInsensitive)
   }
   private static func all(_ p: [String]) -> NSRegularExpression { try! NSRegularExpression(pattern: p.joined(separator: "|")) }
+  /// what stands behind "password:" in plain talk, and is none
+  private static let talk = #"(?!(?i:https?://|required|optional|missing|expired|invalid|wrong|incorrect|correct|none|null|nil|undefined|string|unknown|forgotten|changed|hidden|rotated|revoked|needed|stored|saved|encrypted|hashed|true|false|empty|already|please|should|cannot|must|reset|updated?|working|include|same-origin|omit|weak|strong|too|not|yes|see|in|on|from|for|with|the|your|base64|sha-?\d|md5|utf-?\d|bcrypt|argon2|oauth\d|2fa|1password|v\d)(?![A-Za-z0-9_]))"#
+  /// a word that nobody says: letters with figures, four figures and more, or something between quotes. (A sentence goes on behind it: "is 8 characters long")
+  private static let odd = #"(?:["'“‘`][!-~]{4,64}["'”’`]|(?=[!-~]*[A-Za-z])(?=[!-~]*\d)[!-~]{5,64}|\d{4,12}(?![\w-])(?!\s*(?i:char|letter|digit|sign|day|hour|minute|second|time|token|user|entr|ตัว|หลัก|วัน|ครั้ง|คน|บัญชี)))"#
   private static let keys = all([#"-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?(?:-----END [A-Z ]*PRIVATE KEY-----|$)"#,
     #"\b(?:sk|pk|rk)[-_][A-Za-z0-9_-]{16,}"#, #"\bgh[pousr]_[A-Za-z0-9]{20,}"#, #"\bgithub_pat_[A-Za-z0-9_]{20,}"#, #"\bxox[abprs]-[A-Za-z0-9-]{10,}"#, #"\bA(?:KIA|SIA)[A-Z0-9]{16}\b"#, #"\bAIza[A-Za-z0-9_-]{30,}"#,
     #"\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]*"#, #"\bglpat-[A-Za-z0-9_-]{16,}"#, #"\btskey-[A-Za-z0-9-]{10,}"#, #"\bnpm_[A-Za-z0-9]{30,}"#,
-    #"(?i:\bbearer\s+[A-Za-z0-9._~+/=-]{12,})"#, #"(?i:(?:token|secret|passw(?:or)?d|api[-_]?key|credential|รหัสผ่าน)[a-z0-9_-]{0,40}["']?\s{0,4}[:=]\s{0,4}["']?[^\s"',;]{6,})"#, #"://[^\s/@:]{1,200}:[^\s/@]{1,200}@"#])
-  private static let places: [(NSRegularExpression, String)] = [(all([#"\b[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.ts\.net\b"#]), "▒host▒"), (all([#"\b(?:100\.(?:6[4-9]|[7-9]\d|1[01]\d|12[0-7])|192\.168|10\.\d{1,3}|172\.(?:1[6-9]|2\d|3[01]))\.\d{1,3}\.\d{1,3}\b"#]), "▒address▒"), (all([#"(?:/Users|/home)/[A-Za-z0-9._-]+"#]), "~")]
+    #"(?i:\bbearer\s+[A-Za-z0-9._~+/=-]{12,})"#, #"\bwhsec_[A-Za-z0-9+/=_-]{16,}"#, #"\bSG\.[A-Za-z0-9_-]{16,}\.[A-Za-z0-9_-]{16,}"#, #"\b(?:AC|SK)[0-9a-f]{32}\b"#,
+    // beside its name: "password: …", "SECRET_KEY=…"; and in a sentence, "the password is hunter2"
+    #"(?i:secret[ _-]?access[ _-]?key["']?\s{0,4}(?:[:=]|is|คือ)?\s{0,4}["']?)[A-Za-z0-9/+]{40}(?![A-Za-z0-9/+])"#,
+    #"(?i:(?:secret(?!ar)|passw(?:or)?d|passphrase|api[-_ ]?key|credential|รหัสผ่าน)[a-z0-9_-]{0,40}["']?\s{0,4}[:=]\s{0,4}["']?)"# + talk + #"(?=[!-~])[^\s"',;]{6,}"#,
+    #"(?i:token(?!i)[a-z0-9_-]{0,40}["']?\s{0,4}[:=]\s{0,4}["']?)"# + talk + #"(?!\d+\b)(?=[!-~])[^\s"',;]{6,}"#,
+    #"(?i:\b(?:password|passphrase|passcode|passwd|pwd|pin|api key|token)\s{1,3}(?:is|was)(?:\s+now)?\s{1,3}|รหัส(?:ผ่าน|พิน)?\s{0,3}(?:คือ|เป็น)\s{0,3})"# + talk + odd, #"://[^\s/@:]{1,200}:[^\s/@]{1,200}@"#])
+  private static let places: [(NSRegularExpression, String)] = [(all([#"\b[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.ts\.net\b"#, #"(?<![\w.-])(?<![^/]/)[A-Za-z0-9][A-Za-z0-9-]*(?:\.[A-Za-z0-9-]+)*\.(?:local|lan|internal|home\.arpa)(?![\w-]|\.[\w-])"#]), "▒host▒"), (all([#"\b(?:100\.(?:6[4-9]|[7-9]\d|1[01]\d|12[0-7])|192\.168|10\.\d{1,3}|172\.(?:1[6-9]|2\d|3[01]))\.\d{1,3}\.\d{1,3}\b"#, #"(?i:(?<![\w:])(?:f[cd][0-9a-f]{2}|fe[89ab][0-9a-f]):(?:[0-9a-f]{0,4}:){1,7}[0-9a-f]{0,4}(?![\w:]))"#]), "▒address▒"), (all([#"(?:/Users|/home)/[A-Za-z0-9._-]+"#]), "~")]
   func text(_ s: String) -> String {
     let m = NSMutableString(string: s)
     func out(_ r: NSRegularExpression, _ w: String) { r.replaceMatches(in: m, range: NSRange(location: 0, length: m.length), withTemplate: w) }
