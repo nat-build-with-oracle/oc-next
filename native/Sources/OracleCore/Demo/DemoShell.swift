@@ -121,6 +121,19 @@ public final class DemoShell: Shell, @unchecked Sendable {
         n += 1
       }
     }
+    // (for a check, and for pictures: four of the workshop sit in one space of herdr, and each has said how far it is)
+    guard ProcessInfo.processInfo.environment["OC_NEXT_ROOM"] != nil else { return }
+    let says = [
+      T("ส่งงานครบแล้วครับ\n\n- บิลเดือนนี้ตรวจแล้ว 42 ใบ ตรงทุกใบ\n- เหลือใบเดียวที่ร้านยังไม่ส่งมา\n\nพรุ่งนี้เริ่มจากใบนั้นได้เลย", "All handed in.\n\n- 42 bills of this month checked, all of them right\n- one is missing: the shop has not sent it\n\nTomorrow I begin with that one."),
+      T("แผนที่เส้นทางเสร็จแล้วครับ มี 3 เส้นทาง\n\n1. ริมน้ำ 4 กม.\n2. ขึ้นเขา 9 กม.\n3. รอบทะเลสาบ 6 กม.\n\nอยากให้พิมพ์ออกมาไหมครับ", "The map is done, with three ways:\n\n1. by the river, 4 km\n2. up the hill, 9 km\n3. round the lake, 6 km\n\nShall I print it?"),
+      T("แปลคู่มือไปแล้ว 18 จาก 24 หน้า กำลังทำหน้าเรื่องความปลอดภัย", "18 of 24 pages are translated. I am at the ones about safety."),
+      T("คัดรูปวันเกิดเหลือ 60 รูปแล้วครับ\n\nที่ยังไม่แน่ใจมี 5 รูป วางไว้ให้เลือกแล้ว", "The birthday pictures are down to 60.\n\nI am not sure about five of them. They lie there for you to choose."),
+    ]
+    for (i, k) in agents.indices.filter({ agents[$0].at.isEmpty && agents[$0].session == "workshop" }).prefix(4).enumerated() {
+      (agents[k].pane, agents[k].status) = ("w70:p\(i + 1)", ["done", "done", "working", "idle"][i])
+      if i == 0 { agents[k].name = "evening-table" }
+      talks[agents[k].sid] = [Self.line("user", "r\(i)-0", T("สรุปงานวันนี้หน่อย", "How far are you today?"), Date.now.addingTimeInterval(-900)), Self.line("assistant", "r\(i)-1", says[i], Date.now.addingTimeInterval(-840 + 30 * Double(i)))]
+    }
   }
 
   // ── a new session ──
@@ -430,7 +443,7 @@ public final class DemoShell: Shell, @unchecked Sendable {
     let user = a.isHere ? "kim" : a.target.components(separatedBy: "@")[0], host = a.isHere ? "studio" : a.target.components(separatedBy: "@")[1].components(separatedBy: ".")[0]
     var out = ["@@WHO \(user) \(host)"]
     for (s, all) in Dictionary(grouping: these.filter { $0.at == a.target }, by: \.session).sorted(by: { $0.key < $1.key }) {
-      out += ["@@IN \(s)", Self.text(["result": ["agents": all.map { ["pane_id": $0.pane, "agent": "claude", "agent_status": $0.status, "cwd": Self.hasTwin ? $0.cwd.replacing("demo-co/petkeeper-oracle", with: "zeta-co/pigment-oracle") : $0.cwd, "terminal_title_stripped": $0.title, "agent_session": ["kind": "id", "value": $0.sid]] as [String: Any] }]])]
+      out += ["@@IN \(s)", Self.text(["result": ["agents": all.map { ["pane_id": $0.pane, "agent": "claude", "agent_status": $0.status, "cwd": Self.hasTwin ? $0.cwd.replacing("demo-co/petkeeper-oracle", with: "zeta-co/pigment-oracle") : $0.cwd, "terminal_title_stripped": $0.title, "agent_session": ["kind": "id", "value": $0.sid]] as [String: Any] }.enumerated().map { i, a in all[i].pane.hasPrefix("w70:") ? a.merging(["name": all[i].name ?? all[i].pane]) { $1 } : a }]])]
     }
     out += (Self.empty[a.target] ?? []).flatMap { ["@@IN \($0)", #"{"result":{"agents":[]}}"#] }
     out.append("@@FILES")

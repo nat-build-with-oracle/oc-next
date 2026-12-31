@@ -54,13 +54,15 @@ struct MissionView: View {
     if let m = i.map({ old[$0] }) ?? desk.mission(of: s) { there(m, i, old.count).id(i ?? -1) } else { empty }
   }
   private var file: String { "~/.config/oc-next/missions/\((desk.soul(s) as NSString).lastPathComponent).json" }
-  private var empty: some View {
+  /// (where its words need more room than there is, they scroll: else they push the head of the card out of the window, and with it the button that closes it)
+  private var empty: some View { ViewThatFits(in: .vertical) { asking.frame(maxHeight: .infinity); ScrollView { asking.padding(.vertical, 20) } } }
+  private var asking: some View {
     VStack(spacing: 6) {
       Image(systemName: "flag.fill").font(.system(size: 28, weight: .medium)).foregroundStyle(T.text3).padding(.bottom, 6)
       Txt(L("\(name) ยังไม่ได้เขียนภารกิจ", "\(name) has not written down a mission"), .crew, T.text).multilineTextAlignment(.center)
       Txt(L("ขอให้เขียนได้ แล้วจะเห็นหมุดหมาย ขั้นตอน และเรื่องที่รอคุณตัดสินใจที่นี่", "Ask for it, and its milestones, its steps and what waits for your word stand here"), .body, T.text2).multilineTextAlignment(.center)
       Button(L("ขอให้เขียน", "Ask for it")) { desk.asksForMission(s, w, isNew: true) }.buttonStyle(Pill(kind: .primary, height: 40)).disabled(w.asks != nil || s.isAsleep).padding(.top, 12)
-    }.fixedSize(horizontal: false, vertical: true).padding(.horizontal, 28).frame(maxWidth: .infinity, maxHeight: .infinity)
+    }.fixedSize(horizontal: false, vertical: true).padding(.horizontal, 28).frame(maxWidth: .infinity)
   }
   /// from one to the next; the last is the one that goes on
   private func turner(_ i: Int?, _ many: Int) -> some View {

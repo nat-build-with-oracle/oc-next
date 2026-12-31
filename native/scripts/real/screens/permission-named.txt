@@ -1,0 +1,40 @@
+
+ ▐▛███▛█   Claude Code v2.1.358
+▝▜██████▀  Opus 5.6 · API Usage Billing
+ ▝▝   ▝▝   /private/tmp/ask/work
+
+
+❯ ASK-RM
+
+⏺ Tidy the folder
+  ⎿  $ d=$(cat where.txt)
+     echo a line of a long script 0
+     echo a line of a long script 1
+     echo a line of a long script 2
+     for f in one two; do [ -e "$d/$f" ] && /bin/rm "$d/$f"; done
+
+
+────────────────────────────────────────────────────────────────────────────────────────────────────
+ Bash command
+ Tidy the folder
+
+╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌
+ │ d=$(cat where.txt)
+ │ echo a line of a long script 0
+ │ echo a line of a long script 1
+ │ echo a line of a long script 2
+ │ for f in one two; do [ -e "$d/$f" ] && /bin/rm "$d/$f"; done
+╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌
+
+ │ Dangerous rm operation on possibly-empty variable path: "$d/$f" in `/bin/rm "$d/$f"` (rewrite it
+ │ as "${d:?}/${f:?}" or use a literal path)
+ ⚠ Claude Code will automatically block this request in 1:58, to avoid holding up an unattended
+ session
+
+
+ Do you want to proceed?
+ ❯ 1. Yes
+   2. No
+
+ tab to amend · esc to cancel
+───────────────────────────────────────────────────────────────────────────────────────────── lamp ─

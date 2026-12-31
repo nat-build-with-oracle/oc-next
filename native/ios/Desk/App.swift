@@ -40,6 +40,7 @@ struct Root: View {
       SlateCamera(desk: desk)
       Turner(desk: desk)
       SlateOver(desk: desk)
+      if let t = desk.seats { RoomPage(desk: desk, t: t).id(t.id).transition(.opacity) }
       if let s = desk.seek { Finder(desk: desk, seek: s).transition(.opacity) }
       if let m = desk.many { ManySheet(desk: desk, m: m).transition(.opacity) }
       MenuLayer(desk: desk)
@@ -52,7 +53,7 @@ struct Root: View {
     .defersSystemGestures(on: .horizontal)
     .environment(\.slateFetcher, desk.slate.fetcher)
     // (the page measures itself; what lies over it, a new session and the field for an idea, did not know that a phone is narrow)
-    .environment(\.isNarrow, room == .compact).environment(\.isPhone, desk.isPhone).coordinateSpace(.named(Desk.space)).moves(.easeOut(duration: 0.12), desk.seek == nil).moves(.easeOut(duration: 0.12), desk.many == nil)
+    .environment(\.isNarrow, room == .compact).environment(\.isPhone, desk.isPhone).coordinateSpace(.named(Desk.space)).moves(.easeOut(duration: 0.12), desk.seek == nil).moves(.easeOut(duration: 0.12), desk.many == nil).moves(.easeOut(duration: 0.18), desk.seats?.id)
     .onChange(of: phase, initial: true) { desk.isSeen = phase != .background; if desk.isSeen { Task { await desk.shelf.look() } } }
     // (the Mac says with its news that something of the plugins is another one; then, and once a minute, they are asked for)
     .onChange(of: desk.reach.board.plugins) { if desk.isSeen { Task { await desk.shelf.look() } } }.task { await desk.followShelf() }
