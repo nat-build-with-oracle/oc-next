@@ -19,7 +19,9 @@ extension Scripts {
   private static let listeners = #"""
   use POSIX (); $ENV{LC_ALL} = "C"; my $linux = -d "/proc/self"; my (%up, %at, %is, %by);
   sub runs { (%up, %at, %is, %by) = (); open my $h, "-|", "ps", "-axo", "pid=,ppid=,uid=,stat=,lstart=,ucomm=" or exit 1;
-    while (<$h>) { my ($i, $u, $o, $z, @r) = split " "; next if $z =~ /^Z/; my @w = splice @r, 0, 5; ($up{$i}, $by{$i}, $at{$i}, $is{$i}) = ($u, $o, join("_", @w), join("-", @r)) } close $h }
+    while (<$h>) { my ($i, $u, $o, $z, @r) = split " "; next if $z =~ /^Z/; my @w = splice @r, 0, 5; ($up{$i}, $by{$i}, $at{$i}, $is{$i}) = ($u, $o, join("_", @w), join("-", @r)) } close $h;
+    # (there the kernel has it to the tick; what ps makes of it may be a second more or less the next time)
+    if ($linux) { for my $i (keys %up) { open my $f, "<", "/proc/$i/stat" or next; my $l = <$f> // ""; my @f = $l =~ /.*\) (.*)/s ? split(" ", $1) : (); $at{$i} = $f[19] if @f > 19 } } }
   sub ports { my %p;
     if ($linux) { my %n; for my $f (qw(/proc/net/tcp /proc/net/tcp6)) { open my $h, "<", $f or next; while (<$h>) { my @c = split " "; $n{$c[9]} = hex $1 if @c > 9 && $c[3] eq "0A" && $c[7] eq $< && $c[1] =~ /:([0-9A-F]+)$/ } }
       for my $i (keys %up) { next unless $by{$i} == $<; for (glob "/proc/$i/fd/*") { my $l = readlink; $p{$i}{$n{$1}} = 1 if defined $l && $l =~ /^socket:\[(\d+)\]$/ && $n{$1} } } }
@@ -27,6 +29,7 @@ extension Scripts {
     return \%p }
   # (node calls itself MainThread on Linux: there the file that it runs says more)
   sub name { my ($i) = @_; my $n = $is{$i} // ""; if ($linux && $n eq "MainThread") { my $f = readlink "/proc/$i/exe"; $n = $1 if defined $f && $f =~ m{([^/ ]+)(?: \(deleted\))?$} } $n =~ s/[^A-Za-z0-9._+-]//g; return $n eq "" ? "?" : $n }
+  sub herdr { return ($is{$_[0]} // "") =~ /^herdr/ }
   # itself, who started it, and so on
   sub above { my ($i) = @_; my ($n, @a) = (0); while ($i && $i > 1 && defined $up{$i} && $n++ < 60) { push @a, $i; $i = $up{$i} } return @a }
   """#
@@ -46,22 +49,22 @@ extension Scripts {
       # an app with a window that it has opened is no server of its own, whatever it listens to: the very app that asks may be one. (Python on a Mac runs out of such a folder, too)
       my %app; if (!$linux && %$p && open my $h, "-|", "ps", "-o", "pid=,comm=", "-p", join(",", keys %$p)) { while (<$h>) { $app{$1} = 1 if m{^\s*(\d+) .*\.app/Contents/} && !m{/Python\.app/Contents/MacOS/Python$} } close $h }
       my %m; @m{qw(Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec)} = 0 .. 11;
-      sub born { my ($i) = @_; my @w = split /_/, $at{$i} // ""; return 0 unless @w == 5 && defined $m{$w[1]}; my ($h, $n, $s) = split /:/, $w[3]; return POSIX::mktime($s, $n, $h, $w[2], $m{$w[1]}, $w[4] - 1900, 0, 0, -1) // 0 }
+      sub born { my ($i) = @_; return $at{$i} if ($at{$i} // "") =~ /^\d+$/; my @w = split /_/, $at{$i} // ""; return 0 unless @w == 5 && defined $m{$w[1]}; my ($h, $n, $s) = split /:/, $w[3]; return POSIX::mktime($s, $n, $h, $w[2], $m{$w[1]}, $w[4] - 1900, 0, 0, -1) // 0 }
       # Which program each conversation is. The file of one that is gone may lie there still, with a number that is another program by now: herdr has the last word, and where that does not settle it, it is none
       my (%may, %pid); for (@live) { push @{$may{$_->[0]}}, $_->[1] if $env{$_->[1]} }
       for my $s (keys %may) { my @c = @{$may{$s}}; my @hit = $asked{$s} ? grep { $env{$_} eq $asked{$s} } @c : (); @hit = @c unless @hit; $pid{$s} = $hit[0] if @hit == 1 }
       # whose program each of them is ("-": of somebody awake who was not asked about), the shell of its pane, right under herdr, and whose each pane is
-      my (%own, %root, %key, %over); for my $x (@live) { $own{$x->[1]} = "-"; $over{$_} = 1 for above($x->[1]) } $over{$_} = 1 for above($$);
-      my %one = map { $_ => 1 } values %pid;
-      for my $s (keys %pid) { my $i = $pid{$s}; $own{$i} = $s; my ($r, $in, $isInner) = ($i, 0, 0); for (above($i)) { if ($is{$_} eq "herdr") { $in = 1; last } $r = $_ if $by{$_} == $<; $isInner = 1 if $_ != $i && $one{$_} }
-        # (one that another one has started in the same pane has none of its own)
-        next if $isInner; $r = $i unless $in; $root{$s} = $r; $own{$r} = exists $own{$r} && $own{$r} ne $s ? "-" : $s if $r != $i; $key{$env{$i}} = exists $key{$env{$i}} ? "" : $s }
-      for my $i (sort { $a <=> $b } keys %$p) { next if !defined $up{$i} || $by{$i} != $< || $over{$i} || $is{$i} eq "herdr" || $app{$i};
-        my ($under, $in, $shell) = ("", 0, 0); for my $j (above($i)) { last if $is{$j} eq "herdr"; if ($own{$j}) { $under = $own{$j}; $in = 1 if $under ne "-" && $pid{$under} == $j; last } $shell = 1 if $j != $i && $is{$j} =~ /^-?(ba|z|da|fi)?sh$/ }
+      my (%own, %root, %key, %over, %outer); for my $x (@live) { $own{$x->[1]} = "-"; $over{$_} = 1 for above($x->[1]) } $over{$_} = 1 for above($$);
+      my %one = map { $pid{$_} => $_ } keys %pid;
+      for my $s (keys %pid) { my $i = $pid{$s}; $own{$i} = $s; my ($r, $in) = ($i, 0); for (above($i)) { if (herdr($_)) { $in = 1; last } if ($_ != $i && $one{$_}) { $outer{$s} = $one{$_}; last } $r = $_ if $by{$_} == $< }
+        # (what was started by one that another one has started belongs to that other one. And whoever is not in a pane any more has none)
+        next unless $in; $root{$s} = $r; $own{$r} = exists $own{$r} && $own{$r} ne $s ? "-" : $s if $r != $i; $key{$env{$i}} = exists $key{$env{$i}} ? "" : $s }
+      for my $i (sort { $a <=> $b } keys %$p) { next if !defined $up{$i} || $by{$i} != $< || $over{$i} || herdr($i) || $app{$i};
+        my ($under, $in, $shell) = ("", 0, 0); for my $j (above($i)) { last if herdr($j); if ($own{$j}) { $under = $own{$j}; $in = 1 if $under ne "-" && $pid{$under} == $j; last } $shell = 1 if $j != $i && $is{$j} =~ /^-?(ba|z|da|fi)?sh$/ }
         # (what Claude Code runs for itself, without a shell between, are its tools and no servers: they come and go with it)
-        next if $in && !$shell;
-        # (a pane may get the number of one that was closed: what is older than its shell was left there by somebody else)
-        my $s = $under; if ($env{$i}) { $s = $key{$env{$i}} // ""; $s = "" if $s ne "" && born($i) < born($root{$s}) }
+        next if $in && !$shell; $under = $outer{$under} while $outer{$under};
+        # (a pane may get the number of one that was closed: what is older than its shell was left there by somebody else. And what runs under another one awake is theirs, whatever its environment says)
+        my $s = $under; if ($env{$i}) { $s = $key{$env{$i}} // ""; $s = "" if $s ne "" && (born($i) < born($root{$s}) || $under ne "" && $under ne $s) }
         next unless $s ne "" && exists $asked{$s};
         print "\@\@SERVES $s $i $at{$i} ", name($i), " ", join(",", sort { $a <=> $b } keys %{$p->{$i}}), " ", ($in && $under eq $s ? 1 : 0), "\n" }
     '

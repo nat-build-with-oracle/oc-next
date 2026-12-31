@@ -225,6 +225,10 @@ e "Thu_Jan_1_00:00:01_2026" "$name" "$(port plain)"; e "$began" "other" "$(port 
 is "a number with another beginning, name or port is refused" [ "$(grep -c '^@@OTHER' "$out/ends")" = 3 ]; is "  and that program runs on" lives plain
 e "$began" "$name" "$(port plain)"; is "the very same one ends" gone plain
 
+# (the same question on made-up computers, in Thai)
+OC_NEXT_DATA="$out/made" "$exe" --lang th --size 760x820 --limit 40 --do "settled;level=sessions;doubts=River;servers=4795;tree=$out/thai.tree;clings;wait=.4;press=ให้หลับ;wait=.3;asleep;wait=.3;naps" > "$out/thai" 2>&1
+check "in Thai, too" thai.tree 'ยังเปิดเซิร์ฟเวอร์ค้างอยู่ ติ๊กตัวที่จะให้ปิดด้วย' && check "  and so it is told who did not end" thai 'TOLD River.* หลับแล้ว\. เซิร์ฟเวอร์ไม่ยอมปิด ยังเปิดอยู่: 4795 \(bun\)'
+
 # ── herdr away ──
 desk last "doze=River;naps"; herdr session stop fern > /dev/null 2>&1; sleep 0.5; desk noteam "rouse=River;naps"
 check "without its herdr session it says so" noteam '^ROUSE River trouble: The herdr of its team does not run' && check "and sleeps on" noteam '^NAPS .*River@'
