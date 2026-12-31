@@ -75,6 +75,26 @@ extension Desk {
     case "split": pad.isSplit = true; if !v.isEmpty { pad.splitWords = v; split() }
     // (until gh has told of a pull request, or why there is none: when that is, is the computer's affair)
     case "reviewed": for _ in 0..<800 where !splits.contains(where: { $0.split.pr != nil || $0.split.why != nil }) { try? await Task.sleep(for: .milliseconds(50)) }
+    // roomplan (the sheet that makes a room), with=WHO,WHO/FOLDER (ticks them; the one in that folder), called=NAME, roommake (its button, until it is there or says why not), roompart=NAME, circles (who can sit with whom)
+    case "roomplan": planRoom()
+    case "with":
+      for w in v.split(separator: ",").map({ $0.split(separator: "/").map(String.init) }) {
+        // (as a person can: only those who sit in the session of the first one that was ticked)
+        let all = machines.flatMap(\.sessions).filter { !$0.isAsleep }, here = plan?.picked.first.flatMap { k in all.first { $0.session == k }?.place }
+        guard let s = all.first(where: { (names[$0.id] ?? $0.soul) == w[0] && (w.count < 2 || $0.cwd.hasSuffix("/" + w[1])) && (here == nil || $0.place == here) }) else { print("STAGE nobody \(w)"); continue }
+        plan?.picked.append(s.session)
+      }
+    case "called": plan?.name = v
+    case "roommake":
+      guard let p = plan else { print("STAGE no plan"); return true }
+      make(p)
+      for _ in 0..<600 where plan != nil && p.isGoing { try? await Task.sleep(for: .milliseconds(50)) }
+      print("MADE \(p.trouble ?? told.map { "\($0.who) \($0.what)" } ?? "?")")
+    case "roompart":
+      guard let r = rooms.first(where: { $0.name == v }) else { print("STAGE no room \(v)"); return true }
+      part(r); for _ in 0..<600 where parting != nil { try? await Task.sleep(for: .milliseconds(50)) }
+      print("PARTED \(told.map { "\($0.who) \($0.what)" } ?? "?")")
+    case "circles": for c in circles { print("CIRCLE \(c.id): " + c.all.map { names[$0.id] ?? $0.soul }.joined(separator: ", ")) }
     case "splits": for x in splits { print("SPLIT \(x.note.issue ?? "-") \(x.split.step) round \(x.split.round) pr \(x.split.pr ?? 0) \(x.split.isOut == true ? "out" : "away") \(x.split.folder ?? "-") \(x.split.why ?? "")"); for t in x.split.stays?.things ?? [] { print("LEFT \(x.split.folder ?? "-") \(Say.thing(t))") } }; print("SPLITS \(splits.count)")
     #if os(macOS)
     // ignored=FOLDER,MAIN: what the real script finds in a worktree of this account that git ignores

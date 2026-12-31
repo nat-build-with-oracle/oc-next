@@ -206,6 +206,8 @@ public final class DemoShell: Shell, @unchecked Sendable {
   /// a server that does not go when it is asked to
   public nonisolated(unsafe) static var clings = false
   private var ended: Set<String> = []
+  /// so many spaces were opened for rooms that are made and parted
+  private var fresh = 0
   /// River has left two behind
   private func serves(_ script: String) -> Data? {
     if script.contains(#"\@\@SERVES"#) {
@@ -234,10 +236,30 @@ public final class DemoShell: Shell, @unchecked Sendable {
       return Data(["@@AGENT " + Self.text(["result": ["agent": ["agent_status": isAsking ? "blocked" : a.status, "workspace_id": w]]]), "@@PROC " + Self.text(["result": ["process_info": ["foreground_processes": [["argv": argv(a), "argv0": "claude", "cwd": a.cwd, "pid": 4711] as [String: Any]]]]]),
         "@@SPACE " + Self.text(["result": ["workspace": ["label": spaces[w] ?? (a.cwd as NSString).lastPathComponent.replacingOccurrences(of: "-oracle", with: ""), "number": 2] as [String: Any]]]), "@@LAYOUT " + lies(w), "@@TALK", "@@SCREEN", Self.field].joined(separator: "\n").utf8)
     }
+    if script.contains("@@HOME") {
+      return Data(script.matches(of: /\nat (\d+) (\S+) ([0-9a-f-]{36})/).compactMap { m in
+        guard let a = agents.first(where: { $0.at == at && $0.pane == m.2 && $0.sid == m.3 }) else { return nil }
+        let w = String(a.pane.prefix { $0 != ":" }), isTree = a.cwd.contains("/wt/")
+        var told: [String: Any] = ["workspace_id": w, "label": spaces[w] ?? (a.cwd as NSString).lastPathComponent.replacingOccurrences(of: "-oracle", with: "")]
+        if isTree { told["worktree"] = ["checkout_path": a.cwd, "repo_root": a.cwd.components(separatedBy: "/wt/")[0]] }
+        return "@@HOME \(m.1) " + Self.text(["result": ["workspace": told]]) + "\n"
+      }.joined().utf8)
+    }
+    if script.contains("@@AWAY") {
+      var out = ""
+      for m in script.matches(of: /\naway (\S+) \S+ "\$\(printf %s '([A-Za-z0-9+\/=]*)'/) {
+        guard let k = agents.firstIndex(where: { $0.at == at && $0.pane == m.1 }) else { continue }
+        fresh += 1; let w = "w\(500 + fresh)"
+        spaces[w] = Data(base64Encoded: String(m.2)).map { String(decoding: $0, as: UTF8.self) }
+        agents[k].pane = "\(w):p1"; out += "@@AWAY \(m.1) \(w):p1\n"
+      }
+      return Data(out.utf8)
+    }
     if script.contains("@@SITS"), let p = script.firstMatch(of: /P=\(([^)]*)\)/) {
-      let all = p.1.split(separator: " ").map(String.init), w = "w\(400 + agents.count)"
-      // (they come into the space of the first, which was opened under the old name)
-      spaces[w] = all.first.flatMap { spaces[String($0.prefix { $0 != ":" })] }
+      fresh += 1
+      let all = p.1.split(separator: " ").map(String.init), w = "w\(400 + agents.count + fresh)", made = script.firstMatch(of: /\nL="\$\(printf %s '([A-Za-z0-9+\/=]*)'/).flatMap { Data(base64Encoded: String($0.1)) }.map { String(decoding: $0, as: UTF8.self) }
+      // (they come into the space of the first, which was opened under the old name; or into a new one)
+      spaces[w] = made ?? all.first.flatMap { spaces[String($0.prefix { $0 != ":" })] }
       for (i, x) in all.enumerated() { if let k = agents.firstIndex(where: { $0.at == at && $0.pane == x }) { agents[k].pane = "\(w):p\(i + 1)" } }
       return Data("@@SITS \(all.indices.map { "\(w):p\($0 + 1)" }.joined(separator: " "))\n".utf8)
     }
@@ -254,7 +276,7 @@ public final class DemoShell: Shell, @unchecked Sendable {
       return Data("@@PANE \(a.pane.split(separator: ":")[0]) \(a.pane) \(name)\n".utf8)
     }
     // (the screen of one that has just come up)
-    if !script.contains("agent get"), script.contains("pane read"), let p = script.firstMatch(of: /pane read (w3\d\d:p1) --source/), agents.contains(where: { $0.at == at && $0.pane == p.1 }) { return Data(Self.field.utf8) }
+    if !script.contains("agent get"), !script.contains("agent prompt"), script.contains("pane read"), let p = script.firstMatch(of: /pane read (w3\d\d:p1) --source/), agents.contains(where: { $0.at == at && $0.pane == p.1 }) { return Data(Self.field.utf8) }
     if script.contains("/keep\""), script.contains("\"longrun\"") { return Data() }
     return nil
   }

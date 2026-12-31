@@ -153,6 +153,9 @@ enum Level: String, CaseIterable {
   @ObservationIgnored private let wasPutAway: Bool
   /// some of a computer or a team shall sleep (Sleep.swift)
   var many: Many?
+  /// a room that is being made (RoomMaker.swift), and one that is being parted just now, by its name
+  var plan: RoomPlan?
+  var parting: String?
   /// what an AI did here a moment ago, and how to take it back (Control.swift)
   var told: Told? {
     didSet {

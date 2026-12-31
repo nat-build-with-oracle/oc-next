@@ -86,6 +86,8 @@ public final class Reach: Reaching, @unchecked Sendable {
   private let panesOnly: Bool
   /// who sleeps (Sleeping.swift), and who is being woken just now
   let book: NapBook
+  /// where those who sit in a room that was made here have come from (Gather.swift)
+  let homes: Booklet<Home>
   var rising: [String: Task<Woken, Error>] = [:]
   /// how many messages wait for one to wake, and what is written into its field after them
   var words: [String: Int] = [:], due: [String: String] = [:]
@@ -123,7 +125,8 @@ public final class Reach: Reaching, @unchecked Sendable {
     self.shell = shell
     self.file = file
     sent = Self.folder(file == nil)
-    book = NapBook(notes ?? file?.deletingLastPathComponent())
+    book = NapBook(notes ?? file?.deletingLastPathComponent(), "sleeping.json")
+    homes = Booklet(notes ?? file?.deletingLastPathComponent(), "homes.json")
     _every = every
     self.panesOnly = panesOnly
     self.connect = connect
@@ -553,7 +556,7 @@ public final class Reach: Reaching, @unchecked Sendable {
     // (another agent than Claude Code knows nothing of paths on lines of their own)
     let pictures = b.agent == "claude" && paths.contains(where: SentFile.isPicture)
     func go(_ tries: Int = 0) async throws {
-      do { _ = try await shell.run(Scripts.prompt(b, SentFile.words(text, paths, pictures: pictures), pictures: pictures), in: b.account, wait: pictures ? 50 : 25) } catch let e as PurrError where e.message.contains("agent_not_ready") && tries < 40 {
+      do { _ = try await shell.run(Scripts.prompt(b, SentFile.words(text, paths, pictures: pictures), pictures: pictures), in: b.account, wait: pictures ? 50 : 25) } catch let e as PurrError where e.message.contains("agent_not_ready") && tries < 40 || e.message == PurrError.noField && tries < 6 {
         // (it has just come up: nothing went in)
         try await Task.sleep(for: .milliseconds(500)); try await go(tries + 1)
       }
@@ -562,6 +565,8 @@ public final class Reach: Reaching, @unchecked Sendable {
       if e.message.contains("agent_blocked") { throw PurrError(status: 409, message: PurrError.asks) }
       // the words may stand in the terminal's field: a second try would put them there twice
       if e.message.contains(PurrError.noPicture) { throw PurrError(status: 0, message: PurrError.noPicture) }
+      // (nothing went in. The line keeps the message, and tries it again)
+      if PurrError.passing.contains(e.message) { throw PurrError(status: 409, message: e.message) }
       // the line broke while it was sent: it may be there all the same. Status 0 is "nobody knows", and it is not sent again by itself
       if e.status == 503 || e.status == 504 { throw PurrError.noConnection }
       throw e

@@ -137,7 +137,7 @@ private struct RoomTile: View {
         if r.isAsleep { Image(systemName: Resting.moon).font(.system(size: 15, weight: .medium)).foregroundStyle(T.text2).padding(.trailing, 4) }
       // (every box as high as one with two rows of faces)
       }.padding(12).frame(width: 264, height: size * 2 + 6 + 24).background(T.card, in: .rect(cornerRadius: 24, style: .continuous)).overlay(RoundedRectangle(cornerRadius: 24, style: .continuous).fill(T.ink(over ? 0.05 : 0))).contentShape(.rect(cornerRadius: 24, style: .continuous))
-    }.buttonStyle(.plain).hand().onHover { over = $0 }.accessibilityLabel(L("ห้อง \(r.name)", "Room \(r.name)") + ", " + r.all.map { desk.names[$0.id] ?? $0.soul }.joined(separator: ", ") + ", " + says)
+    }.buttonStyle(.plain).hand().onHover { over = $0 }.contextMenu { RoomDeeds(desk: desk, r: r) }.accessibilityLabel(L("ห้อง \(r.name)", "Room \(r.name)") + ", " + r.all.map { desk.names[$0.id] ?? $0.soul }.joined(separator: ", ") + ", " + says)
   }
 }
 
@@ -197,6 +197,10 @@ struct RoomPage: View {
         Button { desk.wake(room: down) } label: { HStack(spacing: 7) { if comes { SpinArc(T.onText, width: 2, part: 0.7).frame(width: 13, height: 13) } else { Image(systemName: Resting.sun).font(.system(size: 13, weight: .semibold)) }; Text(comes ? Resting.waking : down.count == here.count ? L("ปลุกทั้งห้อง", "Wake the room") : L("ปลุกอีก \(down.count)", "Wake \(down.count) more")) } }
           .buttonStyle(Pill(kind: .primary, height: Hand.level + 8)).fixedSize().disabled(comes)
       } else if !free.isEmpty { Button { desk.ask(many: all, t.name, only: Set(free.map(\.id))) } label: { HStack(spacing: 7) { Image(systemName: Resting.moon).font(.system(size: 13, weight: .semibold)); if !slim { Text(L("ให้ทั้งห้องหลับ", "Let the room sleep")) } } }.buttonStyle(Pill(height: Hand.level + 8)).fixedSize().accessibilityLabel(L("ให้ทั้งห้องหลับ", "Let the room sleep")) }
+      if let r = desk.rooms.first(where: { $0.id == t.id }) {
+        Menu { RoomDeeds(desk: desk, r: r, isInside: true) } label: { Image(systemName: "ellipsis").font(.system(size: 15, weight: .bold)).foregroundStyle(T.text).frame(width: Hand.level + 8, height: Hand.level + 8).background(T.ink(0.09), in: .circle).contentShape(Circle()) }
+          .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).fixedSize().hand().accessibilityLabel(L("ทำอะไรกับห้องนี้ได้", "What one can do with this room"))
+      }
       Button { desk.leaveRoom() } label: { Image(systemName: "xmark").font(.system(size: 14, weight: .bold)).foregroundStyle(T.text).frame(width: Hand.level + 8, height: Hand.level + 8).background(T.ink(0.09), in: .circle).contentShape(Circle()) }.buttonStyle(.plain).hand().help(L("ออกจากห้อง", "Leave the room")).accessibilityLabel(L("ออกจากห้อง", "Leave the room"))
     }
   }

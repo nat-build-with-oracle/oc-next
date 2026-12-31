@@ -47,6 +47,7 @@ struct RoomsPage: View {
       Image(systemName: Level.rooms.symbol).font(.system(size: 34, weight: .medium)).foregroundStyle(T.text3).padding(.bottom, 6)
       Txt(L("ยังไม่มีห้อง", "No room yet"), .crew, T.text)
       Txt(L("oracle ที่อยู่ใน space เดียวกันของ herdr จะมานั่งด้วยกันที่นี่ เห็นทุกแชทพร้อมกัน และพิมพ์ครั้งเดียวถึงทุกตัว", "Oracles in one space of herdr sit together here: you see all their chats at once, and write to all of them in one go"), .body, T.text2).multilineTextAlignment(.center).frame(maxWidth: 440)
+      if !desk.circles.isEmpty { Button(L("สร้างห้อง", "New room")) { desk.planRoom() }.buttonStyle(Pill(kind: .primary, height: 44)).padding(.top, 14) }
     }.frame(maxWidth: .infinity).padding(.vertical, 70)
   }
 }
@@ -71,7 +72,7 @@ private struct RoomCard: View {
         }
       }.padding(16).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading).background(T.card, in: .rect(cornerRadius: 26, style: .continuous)).overlay(RoundedRectangle(cornerRadius: 26, style: .continuous).fill(T.ink(over ? 0.04 : 0)).strokeBorder(says.needs ? T.needs.opacity(0.7) : T.ink(0.08), lineWidth: 1))
         .contentShape(.rect(cornerRadius: 26, style: .continuous))
-    }.buttonStyle(.plain).hand().onHover { over = $0 }.accessibilityLabel(about(says.words))
+    }.buttonStyle(.plain).hand().onHover { over = $0 }.contextMenu { RoomDeeds(desk: desk, r: r) }.accessibilityLabel(about(says.words))
       .overlay(alignment: .topTrailing) {
         // (one thing at a time, as in the room itself: whoever sleeps comes first)
         if !r.asleep.isEmpty { round(comes ? "ellipsis" : Resting.sun, r.isAsleep ? L("ปลุกห้อง \(r.name)", "Wake the room \(r.name)") : L("ปลุกอีก \(r.asleep.count)", "Wake \(r.asleep.count) more"), isYes: true) { desk.wake(room: r.asleep) }.disabled(comes) }
