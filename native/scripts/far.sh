@@ -38,6 +38,9 @@ sleep 2
 { sleep 2; ask /one/say "{\"id\":\"$(s 4)\",\"text\":\"Is it cold? \$(id)\"}" > "$out/say"; } & wait $!
 ask "/one/talk?id=$(s 1)" > "$out/talk"
 ask "/one/talk?id=$(s 1)&had=$(jq -r .etag "$out/talk")" > "$out/same"
+# who worked how much today; a span that is no day is refused
+day="$(date -v0H -v0M -v0S +%s)"; ask /one/turns '{"ids":["'$(s 1)'","'$(s 2)'","nobody"],"from":'$day',"to":'$((day + 86400))'}' | jq -r '(.of | to_entries[] | "\(.key) \(.value.turns) \(.value.say != null)"), "silent \(.silent | length)"' > "$out/turns"
+say turns "$(code ask /one/turns '{"ids":[],"from":1000,"to":999999999}')"
 ask /one/done '{"pins":{"a":true,"b":true},"marks":{"s:x":"1"}}' > /dev/null; ask /one/done '{"pins":{"a":false}}' > /dev/null
 ask /one/live '{"lasts":{}}' -N -m 1 | head -1 | jq -c .pins > "$out/pins"
 # another order of the pins; and one that the device does not know of stays, behind them
@@ -65,6 +68,7 @@ ask /one/done '{"issues":{"issues":[],"at":9},"reader":"demo-co/solis-oracle"}' 
 # this app as a device: it writes one without a line and is ended. The next time the Mac is there, and what a clock that is far ahead has kept there gives way
 # (the Desk in the place of a device, when it was built beside Oracle One)
 desk="$(dirname "$exe")/OracleDesk"; [ ! -x "$desk" ] || OC_NEXT_DATA="$out/deskpad" "$desk" --lang en --size 1000x1100 --limit 30 --far "$url" --do "watch=Solis;wait=3;mission;wait=1;tree=$out/mission.tree" > "$out/mission.txt" 2>&1
+check "a device hears who had how many turns today, with their last words, and nobody it did not ask for" turns '^00000000-0000-4000-8000-000000000001 [1-9][0-9]* true$' nobody && check "  and which computers were silent" turns '^silent 0$' && check "  but not of any span it likes" codes '^turns 400$'
 check "pins put in another order on a device stand so on the Mac" order '^\["p3","p1","p2"\]$'
 ask /one/recall "{\"id\":\"$(s 4)\",\"words\":\"camera\"}" | jq -c '[(.talks > 0), (.found | type)]' > "$out/recall"
 check "a device looks for words in what was said" recall '^\[true,"array"\]$'

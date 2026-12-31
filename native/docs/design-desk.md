@@ -239,6 +239,19 @@ Whoever sits together in one space of herdr sits together here, too (`Room.swift
   A room that was made in herdr can be parted as well; then each space is called after who comes into it.
 - `scripts/den.sh` proves both with the real herdr, `scripts/rooms.sh` the page, and the way from an iPad.
 
+## Leaderboard
+
+Who works most (`RanksPage.swift`, `Reach/Turns.swift`): every oracle that had a turn on a day, by how many or by how long, with what it said last. Today, or one of the six days before. A press opens the chat where
+it said that. It is an app of ours as Rooms is: in Apps, and in the bar (⌘7) or the Dock when the person keeps it there.
+
+- **Out of the transcripts themselves**, on every computer: Claude Code writes down the end of each turn and how long it took, Codex as well. The day is that of the device one looks at. Its beginning is looked for by halves, so a
+  transcript of a gigabyte costs no more than a small one: 80 of them, 8.6 GB, took 1.5 s.
+- **What counts**: a turn stands on the day on which it ended, its time on the days on which it was spent. One that was stopped with Esc counts; one that goes on now counts with the time so far, and its face has a ring. The time holds
+  what was waited for a yes, and every minute of a conversation once: Claude Code reckons some turns from an earlier prompt, and then they lie over others. All places of an oracle are one, so its hours may be more than the day has. Helpers inside a turn are not counted by themselves.
+- **Only who is on the desk**, awake or asleep: a conversation that was closed for good is in no rank any more, also not in those of the days before.
+- A computer that does not answer is named, so that nobody takes its oracles for idle. Today is read anew once a minute, and only while somebody sees the page; a day that is over once.
+- It is not the badge of `Heat.swift`: that one says whom the *person* writes to most.
+
 ## A large file
 
 A picture goes to the Mac at once. What has more than 20 megabytes, a film from the iPad mostly, goes in pieces of eight, up to two gigabytes (`OracleCore/Reach/BigFile.swift`).

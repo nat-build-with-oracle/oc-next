@@ -55,7 +55,7 @@ public struct Plugin: Identifiable, Sendable {
   public var short: String { String(hash.prefix(12)) }
 
   /// Oracle Desk's own pages and items: no plugin is called like one of them
-  public static let taken: Set<String> = ["computers", "teams", "sessions", "works", "tasks", "canvas", "rooms", "voice", "desk", "pins", "apps", "settings"]
+  public static let taken: Set<String> = ["computers", "teams", "sessions", "works", "tasks", "canvas", "rooms", "voice", "ranks", "desk", "pins", "apps", "settings"]
   /// Those that come with the app. The host reads them out of its own bundle alone, and refuses an `add` under their names
   public static let ours: Set<String> = ["plan-left", "who-waits", "deploys", "one-thing", "ready-words", "remind-me"]
   /// Of ours those that are good for something with nothing allowed: they are on from the first start, as if nothing had been asked for, and what they want waits for the yes

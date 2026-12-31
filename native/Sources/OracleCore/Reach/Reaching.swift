@@ -32,6 +32,8 @@ public protocol Reaching: PurrAPI {
   func issueText(_ id: String) async throws -> IssueText
   /// which token this one runs on, by its name, and what is left of each (Tokens.swift)
   func tokens(_ s: String) async throws -> TokenBook
+  /// the turns that these had between two moments, in seconds: a day where the person is (Turns.swift)
+  func turns(_ all: [String], from: Double, to: Double) async throws -> TurnDay
   /// the same conversation, started again: on this token, or on the one it has
   func restart(_ s: String, token: String?, words: String?) async throws -> Woken
   /// what would stop with each of these

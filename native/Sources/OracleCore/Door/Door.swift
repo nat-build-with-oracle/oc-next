@@ -161,6 +161,7 @@ import Observation
       // (only what this Mac has just named to somebody, and it looks at each of them once more itself)
       case "POST /one/end": let e: DoorServers = try said(); return .json(try await reach.end(e.id, servers: Array(e.servers.prefix(50))))
       case "POST /one/weights": let i: DoorIDs = try said(); return .json(try await reach.weights(Array(i.ids.prefix(200))))
+      case "POST /one/turns": let d: DoorDay = try said(); return .json(try await reach.turns(Array(d.ids.prefix(500)), from: d.from, to: d.to))
       case "POST /one/sweep": let w: DoorWords = try said(); return .json([try await reach.sweep(w.id)])
       case "POST /one/stop": let s: DoorStop = try said(); try await reach.stop(turn: s.turn, session: s.id)
       case "POST /one/turn": return .lines(try turn(try said()))
