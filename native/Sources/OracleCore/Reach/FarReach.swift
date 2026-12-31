@@ -367,6 +367,14 @@ public final class FarReach: Reaching, @unchecked Sendable {
     let d = try await line.post("/one/wake", DoorWords(id: s), wait: 240)
     return try JSONDecoder().decode(Woken.self, from: d)
   }
+  public func rouse(room ids: [String]) async throws -> [String: Woken] {
+    do { return try JSONDecoder().decode([String: Woken].self, from: await line.post("/one/room", DoorIDs(ids: ids), wait: 240)) } catch let e as PurrError where e.status == 404 {
+      // (an older Mac knows no rooms: one after the other, each to a place of its own)
+      var out: [String: Woken] = [:]
+      for s in ids { out[s] = try await rouse(s) }
+      return out
+    }
+  }
   public func issueText(_ id: String) async throws -> IssueText { try JSONDecoder().decode(IssueText.self, from: await line.post("/one/issue", DoorWords(id: id), wait: 40)) }
   public func tokens(_ s: String) async throws -> TokenBook { try JSONDecoder().decode(TokenBook.self, from: await line.post("/one/tokens", DoorWords(id: s), wait: 40)) }
   public func restart(_ s: String, token: String?, words: String?) async throws -> Woken { try JSONDecoder().decode(Woken.self, from: await line.post("/one/restart", DoorRestart(id: s, token: token, words: words), wait: 300)) }

@@ -131,6 +131,7 @@ import Observation
       case "POST /one/allow": let v: DoorVerdict = try said(); try await reach.approve(v.id, allow: v.allow, always: v.always, reason: v.reason)
       case "POST /one/esc": let w: DoorWords = try said(); try await reach.interrupt(w.id)
       case "POST /one/wake": let w: DoorWords = try said(); return .json(try await reach.rouse(w.id))
+      case "POST /one/room": let i: DoorIDs = try said(); return .json(try await reach.rouse(room: Array(i.ids.prefix(24))))
       case "POST /one/sleep": let w: DoorWords = try said(); try await reach.sleep(w.id, anyway: w.anyway == true)
       case "POST /one/issue":
         // (nothing but what its board shows)
