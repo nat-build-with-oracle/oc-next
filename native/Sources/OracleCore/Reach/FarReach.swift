@@ -157,7 +157,7 @@ public final class FarReach: Reaching, @unchecked Sendable {
     AsyncThrowingStream { c in
       let run = Task {
         // whoever answers after this line has ended has to prove who it is first
-        defer { line.doubt(); if Task.isCancelled { stopsWaiting() } else { fallsSilent() }; lock.withLock { (takesNotes, takesDeeds) = (false, false) } }
+        defer { line.doubt(); lock.withLock { (takesNotes, takesDeeds) = (false, false) } }
         do {
           // first what was done here meanwhile: else the Mac's older word would undo it
           await pay()
@@ -175,8 +175,12 @@ public final class FarReach: Reaching, @unchecked Sendable {
             }
             if isOver { break }
           }
+          ends()
           c.finish()
-        } catch { c.finish(throwing: Self.why(error, line.base)) }
+        } catch {
+          ends()
+          c.finish(throwing: Self.why(error, line.base))
+        }
       }
       c.onTermination = { _ in run.cancel() }
     }
@@ -184,6 +188,8 @@ public final class FarReach: Reaching, @unchecked Sendable {
   /// when the Mac said something last, and what waits to call it silent
   private var heardAt = Date.now, hush: Task<Void, Never>?
   private func heard() { lock.withLock { heardAt = .now }; stopsWaiting() }
+  /// The line has come to its end: broken, or closed by ourselves. (Asked before the stream is finished: that cancels its task, and then both look the same)
+  private func ends() { if Task.isCancelled { stopsWaiting() } else { fallsSilent() } }
   /// (also when nobody looks and the line was closed by ourselves: whoever comes back shall not see everybody grey for the second until the Mac answers)
   private func stopsWaiting() { lock.withLock { hush?.cancel(); hush = nil } }
   /// The line has ended. When the Mac is not back within AccountState.grace nobody knows any more who works there, so every computer counts as silent, by the rule that is there for a single one: it is shown as
