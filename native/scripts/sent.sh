@@ -64,7 +64,7 @@ for w in mac far; do
   is "$t: and no second copy of it is made" "$(cat "$out/$w.n1")" 130
   check "$t: what is old is shown by its name" $w-asks.tree 'p10[1-9].png' 'p12[789].png|part-'
   check "$t: with its number and size" $w-asks.tree 'Delete 31 files · 5.[0-9] MB'
-  check "$t: one that lies in the field is not among them" $w-field.tree 'Delete 30 files' 'p100.png'
+  check "$t: one that lies in the field is not among them" $w-field.tree 'Delete 30 files' 'StaticText "p100.png"'
   check "$t: Keep them deletes nothing" $w-kept.tree '134 files'
   is "$t: after the yes the last 100 are left (97 of them pictures), and three pictures that are still used" "$(count "$out/$w")" 100
   is "$t: an old film that was sent just now is not old" "$(ls "$out/$w/sent" | grep -c justnow.mp4)" 1
