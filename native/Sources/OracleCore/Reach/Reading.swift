@@ -237,8 +237,12 @@ enum Reading {
   /// (scripts/real/screens), and what does not fit them is no menu. purrbot has the same ones (server/herdr/ask-menu.ts): a rule that changes here changes there
   static func menu(_ screen: String) -> Menu? {
     let plain = screen.replacingOccurrences(of: "\u{1B}\\[[0-9;?]*[A-Za-z]", with: "", options: .regularExpression)
-    let lines = plain.components(separatedBy: "\n").map { $0.replacingOccurrences(of: #"\s+$"#, with: "", options: .regularExpression) }
-    let rule = lines.lastIndex { $0.range(of: #"^\s*[─━]{20,}"#, options: .regularExpression) != nil }
+    var lines = plain.components(separatedBy: "\n").map { $0.replacingOccurrences(of: #"\s+$"#, with: "", options: .regularExpression) }
+    func isRule(_ l: String) -> Bool { l.range(of: #"^\s*[─━]{20,}"#, options: .regularExpression) != nil }
+    // A chat that has a name has a line under its question, too, with that name in it: right under the keys that answer it, and nowhere else (2.1.358)
+    if let end = lines.lastIndex(where: { !$0.isEmpty }), isRule(lines[end]), let keys = lines[..<end].lastIndex(where: { !$0.isEmpty }),
+      lines[keys].range(of: #"\b(esc to cancel|enter to (confirm|continue|select))\b"#, options: [.regularExpression, .caseInsensitive]) != nil { lines.removeSubrange(end...) }
+    let rule = lines.lastIndex(where: isRule)
     let block = lines[(rule.map { $0 + 1 } ?? 0)...].filter { !$0.trimmingCharacters(in: .whitespaces).isEmpty }
     // the question may have a line "1. …" of its own: the choices are those that hold the cursor
     for first in block.indices where block[first].firstMatch(of: option)?.3 == "1" {

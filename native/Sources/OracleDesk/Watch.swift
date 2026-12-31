@@ -1169,9 +1169,16 @@ private extension View {
 /// what it asks, as it stands on its screen: a click answers. Where several may be chosen they are ticked first
 private struct Asking: View {
   let desk: Desk, w: Watch, q: WireMenu
+  @State private var isWhole = false
   var body: some View {
+    // (a command may have sixty lines. What one answers by stands at its end: why it asks, and the question itself)
+    let all = q.question ?? [], cut = all.count > 14 ? all.count - 9 : 0
     VStack(alignment: .leading, spacing: 7) {
-      Txt((q.question ?? []).joined(separator: "\n"), .chat.weight(.semibold), T.needsText).fixedSize(horizontal: false, vertical: true).padding(.bottom, 3)
+      if cut > 0 {
+        Button { isWhole.toggle() } label: { HStack(spacing: 6) { Txt(isWhole ? L("ย่อ", "Show less") : L("อีก \(cut) บรรทัดอยู่ข้างบน", "\(cut) more lines above"), .small.weight(.semibold), T.text2); Image(systemName: isWhole ? "chevron.up" : "chevron.down").font(.system(size: 10, weight: .bold)).foregroundStyle(T.text2); Spacer(minLength: 0) }.frame(minHeight: Hand.hasTouch ? 44 : 26).contentShape(Rectangle()) }
+          .buttonStyle(.plain).hand()
+      }
+      Txt(all.dropFirst(isWhole ? 0 : cut).joined(separator: "\n"), .chat.weight(.semibold), T.needsText).fixedSize(horizontal: false, vertical: true).padding(.bottom, 3)
       ForEach(q.options, id: \.n) { o in option(o) }
       if q.takesSeveral { Button { w.answerTicked(desk.reach) } label: { Text(w.answering == nil ? L("ส่งคำตอบ", "Send the answer") : L("กำลังส่ง", "Sending")) }.buttonStyle(Pill(kind: .primary, height: 40)).disabled(w.ticked.isEmpty || w.answering != nil).padding(.top, 4) }
     }.padding(13).frame(maxWidth: .infinity, alignment: .leading).background(T.ink(0.04), in: .rect(cornerRadius: 20, style: .continuous)).overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(T.needs.opacity(0.45), lineWidth: 1))
