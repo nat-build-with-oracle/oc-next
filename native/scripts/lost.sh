@@ -11,7 +11,7 @@ opens() { "$one" --lang en --size 900x700 --limit 150 --door "$port" --do "wait=
 note() { for _ in $(seq "${2:-200}"); do grep -q "^NOTE $1" "$o/pad" && return; sleep 0.2; done; echo "FAIL  the device did not come to: $1"; bad=$((bad + 1)); }
 look() { sed -nE 's/^RINGS ([0-9]+) move.*/\1/p' "$o/pad" | sed -n "$1p"; }
 opens
-OC_NEXT_DATA="$o/data" OC_NEXT_ONE_SOCK="$o/none.sock" "$desk" --lang en --size 1100x900 --limit 140 --plugins none --far "http://127.0.0.1:$port" --do "wait=1;settled;wait=2;rings=turn;note=there;wait=10;rings;note=soon;wait=43;rings;note=late;wait=14;rings=turn;note=back" > "$o/pad" 2>&1 & pad=$!
+OC_NEXT_DATA="$o/data" OC_NEXT_ONE_SOCK="$o/none.sock" "$desk" --lang en --size 1100x900 --limit 140 --plugins none --far "http://127.0.0.1:$port" --do "wait=1;settled;wait=2;rings=turn;note=there;wait=10;rings;note=soon;wait=43;rings;tree=$o/late.tree;note=late;wait=14;rings=turn;note=back" > "$o/pad" 2>&1 & pad=$!
 note there; kill "$mac"; wait "$mac" 2> /dev/null; note soon; note late 300; opens; note back 200
 a="$(look 1)"; b="$(look 2)"; c="$(look 3)"; d="$(look 4)"
 check "with a line the marks of those at work turn: ${a:-none}" "$([ "${a:-0}" -gt 0 ] && echo yes)" "no look"
