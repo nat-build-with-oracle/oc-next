@@ -132,6 +132,8 @@ import Observation
       case "POST /one/esc": let w: DoorWords = try said(); try await reach.interrupt(w.id)
       case "POST /one/wake": let w: DoorWords = try said(); return .json(try await reach.rouse(w.id))
       case "POST /one/room": let i: DoorIDs = try said(); return .json(try await reach.rouse(room: Array(i.ids.prefix(24))))
+      // (it goes to who listens on this Mac, and is not kept)
+      case "POST /one/hear": return .json(try await reach.hear(a.body))
       case "POST /one/gather": let g: DoorGather = try said(); try await reach.gather(Array(g.ids.prefix(24)), called: String(g.name.prefix(80)))
       case "POST /one/part": let i: DoorIDs = try said(); try await reach.part(Array(i.ids.prefix(24)))
       case "POST /one/sleep": let w: DoorWords = try said(); try await reach.sleep(w.id, anyway: w.anyway == true)

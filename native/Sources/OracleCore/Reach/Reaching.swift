@@ -20,6 +20,8 @@ public protocol Reaching: PurrAPI {
   /// a room is made of these, under this name; and everybody of a room goes to a space of their own again (Gather.swift)
   func gather(_ ids: [String], called name: String) async throws
   func part(_ ids: [String]) async throws
+  /// what was said becomes words (Hearing.swift). wav: 16 bit, one channel, 16 kHz
+  func hear(_ wav: Data) async throws -> Heard
   /// what stands in an issue, by "owner/repo#12"
   func issueText(_ id: String) async throws -> IssueText
   /// which token this one runs on, by its name, and what is left of each (Tokens.swift)
