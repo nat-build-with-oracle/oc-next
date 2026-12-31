@@ -75,6 +75,13 @@ extension Desk {
     case "split": pad.isSplit = true; if !v.isEmpty { pad.splitWords = v; split() }
     // (until gh has told of a pull request, or why there is none: when that is, is the computer's affair)
     case "reviewed": for _ in 0..<800 where !splits.contains(where: { $0.split.pr != nil || $0.split.why != nil }) { try? await Task.sleep(for: .milliseconds(50)) }
+    // mind (with which model the open one thinks), think=FAMILY[/EFFORT] (another one)
+    case "mind": print("MIND \(corner.mind.map { "\($0.name) \($0.effort ?? "-")" } ?? "none")")
+    case "think":
+      let q = v.split(separator: "/").map(String.init)
+      corner.thinks(reach, q.first ?? "", q.count > 1 ? q[1] : nil)
+      for _ in 0..<900 where corner.isThinking { try? await Task.sleep(for: .milliseconds(50)) }
+      print("THOUGHT \(corner.mind.map { "\($0.name) \($0.effort ?? "-")" } ?? "none") | \(corner.mindTrouble ?? "")")
     // arrived (until everything in the field of the open chat is on the Mac, or says why not), bags (how far each of them is)
     case "arrived":
       for _ in 0..<1800 where corner.bags.contains(where: { !$0.isUp && $0.trouble == nil }) { try? await Task.sleep(for: .milliseconds(50)) }

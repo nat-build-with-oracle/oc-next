@@ -262,6 +262,17 @@ An orb of dark glass that moves with the voice (`VoicePage.swift`; `Orb.swift` a
   app runs, so no Metal tool chain is needed to build it.
 - A run with `--demo` or `--do` hears a made-up voice and never asks for the microphone. `scripts/voice.sh` checks all this.
 
+## Another model
+
+Over the field of a chat stands, small, with which model it thinks and how hard: *Opus 5.6 · medium* (`MindLine.swift`). Claude Code writes both beside everything it says, so nobody is asked and nothing is read twice.
+
+- **Pressed, another one is chosen**: Opus, Fable, Sonnet or Haiku, and how hard, from low to max. It holds for this one alone. What new sessions begin with stays as it was.
+- **Another model costs once.** Its next answer reads the whole conversation anew, so the app asks first. How hard it thinks changes without a question.
+- **Not while it works**: the choices are grey until it is through.
+- **How it is done** (`OracleCore/Reach/Minds.swift`): the list that `/model` brings up is walked through as a person would, looked at after every step, and left with Esc when anything is not as expected. `/model NAME` and `/effort LEVEL` would be shorter, but they change the choice for every new session of that account.
+- What somebody has half written in that terminal is put aside and stands there again afterwards.
+- `scripts/minds.sh` proves it with the real Claude Code. Run it after each update of Claude Code: that list is its own, and may change.
+
 ## Begun apart
 
 A chat can send its next words away: they become an issue, a worktree and somebody in it, and the chat goes on with what it does (`Desk.splitsOff`, `SplitPage.swift`).

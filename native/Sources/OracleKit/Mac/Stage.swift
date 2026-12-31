@@ -95,6 +95,12 @@ import SwiftUI
       case "motion" where ["less", "full"].contains(v): Motion.pretended = v == "less"; switched = .now
       case "rings": await rings(v)
       case "tree": let t = tree(w); if v.isEmpty { print(t) } else { try? t.write(toFile: v, atomically: true, encoding: .utf8) }
+      // until=WORDS: goes on as soon as they stand there, after 25 seconds at the latest. How long a busy computer takes no script can know
+      case "until":
+        let last = ContinuousClock.now + .seconds(25)
+        var isThere = tree(w).contains(v)
+        while !isThere, ContinuousClock.now < last { try? await Task.sleep(for: .milliseconds(100)); isThere = tree(w).contains(v) }
+        print(isThere ? "SEEN \(v)" : "NOT SEEN \(v)")
       case "shot": try? await Task.sleep(for: .seconds(0.45)); shoot(v)
       // for proving the real client: do what a button does, and print what the store holds
       case "menus": NSApp.mainMenu?.items.forEach { top in
