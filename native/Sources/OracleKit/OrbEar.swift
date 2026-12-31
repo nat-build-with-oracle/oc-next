@@ -2,16 +2,30 @@ import Accelerate
 import AVFoundation
 import OracleCore
 import os
+import QuartzCore
 import SwiftUI
 
 /// The ear of the orb: how loud it is, and how that spreads from low to high. Two numbers' worth of what the microphone hears, and no more: the sound itself is not kept, not
-/// written down, not understood and not sent. It is open only between a press and the next one
+/// written down, not understood and not sent. It is open only between a press and the next one, and closes by itself when nobody has spoken for a minute
 @MainActor @Observable public final class OrbEar {
-  public enum State: Equatable, Sendable { case off, asking, listens, refused, failed }
+  public enum State: Equatable, Sendable { case off, asking, listens, refused, failed
+    /// it closed by itself: nobody spoke for so long
+    case hushed
+  }
   public private(set) var state = State.off
   public nonisolated static let bands = 32
   /// one moment of sound, every number from 0 to 1
   struct Heard: Sendable { var level: Float = 0, bands = [Float](repeating: 0, count: OrbEar.bands) }
+  /// from here on it counts as a voice, about -44 dB: a quiet room lies below
+  nonisolated static let voice: Float = 0.2
+  /// after so many seconds without one the orb is drawn slowly, and after so many the microphone closes (a check does not wait a minute)
+  static let slowsAfter = 6.0
+  @ObservationIgnored private lazy var endsAfter = isMadeUp ? ProcessInfo.processInfo.environment["OC_NEXT_ORB_QUIET"].flatMap(Double.init) ?? 60 : 60
+  /// when somebody was heard last, or it began to listen
+  @ObservationIgnored private let spoke = OSAllocatedUnfairLock(initialState: 0.0)
+  @ObservationIgnored private var clock: Task<Void, Never>?
+  /// for checks: the made-up voice says nothing
+  @ObservationIgnored public var isSilent = false
 
   /// a made-up voice, for pictures and checks and the demo: those never touch the microphone
   @ObservationIgnored private let isMadeUp: Bool
@@ -25,7 +39,7 @@ import SwiftUI
   public func turn() { if state == .listens || state == .asking { ends() } else { Task { await begins() } } }
   public func begins() async {
     guard state != .listens, state != .asking else { return }
-    if isMadeUp { state = .listens; return }
+    if isMadeUp { listens(); return }
     // (without the sentence that says what it is for, the system ends the app that asks: a program outside of its bundle has none)
     guard Bundle.main.object(forInfoDictionaryKey: "NSMicrophoneUsageDescription") != nil else { state = .failed; return }
     state = .asking
@@ -33,31 +47,48 @@ import SwiftUI
     // (the person may have left the page while the system asked)
     guard state == .asking else { return }
     guard may else { state = .refused; return }
-    opens()
+    opens(isNew: true)
   }
-  public func ends() {
-    closes()
-    state = .off
+  public func ends() { ends(as: .off) }
+  private func ends(as s: State) { clock?.cancel(); clock = nil; closes(); state = s }
+  /// (a clock of its own: a picture that rests, or a window that is covered, must not keep the microphone open)
+  private func listens() {
+    spoke.withLock { $0 = CACurrentMediaTime() }
+    state = .listens
+    clock?.cancel()
+    clock = Task { [weak self] in
+      while !Task.isCancelled {
+        try? await Task.sleep(for: .seconds(1), tolerance: .milliseconds(300))
+        guard !Task.isCancelled, let self, self.state == .listens else { return }
+        if self.quiet(CACurrentMediaTime()) >= self.endsAfter { self.ends(as: .hushed); return }
+      }
+    }
   }
-  private func opens() {
+  /// so many seconds nobody has spoken
+  func quiet(_ time: Double) -> Double {
+    if isMadeUp, !isSilent { spoke.withLock { $0 = time } }
+    return time - spoke.withLock { $0 }
+  }
+  private func opens(isNew: Bool) {
     do {
       #if os(iOS)
       try AVAudioSession.sharedInstance().setCategory(.record, mode: .measurement); try AVAudioSession.sharedInstance().setActive(true)
       #endif
       let e = AVAudioEngine(), format = e.inputNode.outputFormat(forBus: 0)
       guard format.sampleRate > 0, format.channelCount > 0, let ears = Spectrum(rate: format.sampleRate) else { throw CocoaError(.featureUnsupported) }
-      Self.taps(e.inputNode, format, ears, heard)
+      Self.taps(e.inputNode, format, ears, heard, spoke)
       engine = e; Self.open = self
       try e.start()
       let middle = NotificationCenter.default
       // (another microphone was plugged in: it goes on with that one)
-      watch.append(middle.addObserver(forName: .AVAudioEngineConfigurationChange, object: e, queue: .main) { [weak self] _ in MainActor.assumeIsolated { guard let self, self.state == .listens else { return }; self.closes(); self.opens() } })
+      watch.append(middle.addObserver(forName: .AVAudioEngineConfigurationChange, object: e, queue: .main) { [weak self] _ in MainActor.assumeIsolated { guard let self, self.state == .listens else { return }; self.closes(); self.opens(isNew: false) } })
       #if os(iOS)
       // (a call takes the microphone. It does not come back by itself: listening begins with a press)
       watch.append(middle.addObserver(forName: AVAudioSession.interruptionNotification, object: nil, queue: .main) { [weak self] _ in MainActor.assumeIsolated { if self?.state == .listens { self?.ends() } } })
       #endif
-      state = .listens
-    } catch { closes(); state = .failed }
+      // (with another microphone the minute goes on)
+      if isNew { listens() }
+    } catch { ends(as: .failed) }
   }
   private func closes() {
     watch.forEach(NotificationCenter.default.removeObserver); watch = []
@@ -70,17 +101,18 @@ import SwiftUI
     heard.withLock { $0 = Heard() }
   }
   /// (outside of the main actor: the sound comes on a thread of its own)
-  nonisolated private static func taps(_ node: AVAudioInputNode, _ format: AVAudioFormat, _ ears: Spectrum, _ to: OSAllocatedUnfairLock<Heard>) {
+  nonisolated private static func taps(_ node: AVAudioInputNode, _ format: AVAudioFormat, _ ears: Spectrum, _ to: OSAllocatedUnfairLock<Heard>, _ spoke: OSAllocatedUnfairLock<Double>) {
     node.installTap(onBus: 0, bufferSize: AVAudioFrameCount(Spectrum.size), format: format) { sound, _ in
       guard let first = sound.floatChannelData?[0] else { return }
       let now = ears.hears(UnsafeBufferPointer(start: first, count: Int(sound.frameLength)))
       to.withLock { $0 = now }
+      if now.level >= voice { let t = CACurrentMediaTime(); spoke.withLock { $0 = t } }
     }
   }
   /// what there is to draw at this moment
   func now(_ time: Double) -> Heard {
     guard state == .listens else { return Heard() }
-    return isMadeUp ? Self.madeUp(time) : heard.withLock { $0 }
+    return isMadeUp ? isSilent ? Heard() : Self.madeUp(time) : heard.withLock { $0 }
   }
   /// syllables, and a breath between the sentences
   nonisolated static func madeUp(_ t: Double) -> Heard {

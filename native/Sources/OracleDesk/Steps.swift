@@ -185,8 +185,8 @@ extension Desk {
     case "packs":
       let all = packs, bar = bar
       print("PACKS \(all.map { "\($0.id)\($0.isPlaced ? "" : " away")\($0.badge > 0 ? " \($0.badge)" : "")\($0.waits ? " waits" : "")" }.joined(separator: ", ")) | bar \(([bar.list].compactMap(\.self) + bar.others).map(\.id).joined(separator: " ")) + \(bar.asks)\(bar.ways.count == 4 ? "" : " | ways " + bar.ways.map(\.id).joined(separator: " "))\(places.first?.isEmpty ?? true ? "" : " | first " + places.first!.joined(separator: " ")) | page \(page.id)")
-    // orb=on|off (listens, as after a press: to a made-up voice), orb (prints its state, and how many pictures it drew in one second), orb=/PATH.png (it alone: a window that draws itself for a picture leaves it out)
-    case "orb": if v.isEmpty { let was = OrbCount.pictures; try? await Task.sleep(for: .seconds(1)); print("ORB \(ear.state) \(OrbCount.pictures - was) pictures") } else if v.hasPrefix("/") { print("ORB \(OrbCount.save(v) ? "saved" : "not saved")") } else if v == "on" { await ear.begins() } else { ear.ends() }
+    // orb=on|off (listens, as after a press: to a made-up voice), orb=silent|speaks (that voice), orb (prints its state, and how many pictures it drew in one second), orb=/PATH.png (it alone: a window that draws itself for a picture leaves it out)
+    case "orb": if v.isEmpty { let was = OrbCount.pictures; try? await Task.sleep(for: .seconds(1)); print("ORB \(ear.state) \(OrbCount.pictures - was) pictures") } else if v.hasPrefix("/") { print("ORB \(OrbCount.save(v) ? "saved" : "not saved")") } else if v == "silent" || v == "speaks" { ear.isSilent = v == "silent" } else if v == "on" { await ear.begins() } else { ear.ends() }
     case "lit": print("LIT \(bar.lit(page) ?? "dots")\(isFirst ? " first" : "")")
     // who signs each icon: a face, a file, or nobody we know. Ours are not signed
     case "signs": print("SIGNS " + packs.map { p in "\(p.id) " + (corner(p).map { c in switch c { case .face: "face"; case .symbol(let s): s } } ?? "-") }.joined(separator: ", "))

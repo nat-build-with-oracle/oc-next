@@ -244,9 +244,9 @@ Whoever sits together in one space of herdr sits together here, too (`Room.swift
 An orb of dark glass that moves with the voice (`VoicePage.swift`; `Orb.swift` and `OrbEar.swift` in OracleKit). The first step is the orb alone: nothing is understood, and no oracle hears of it.
 
 - **An app of ours**, as Rooms is: in Apps, and in the bar or the Dock only when the person keeps it there.
-- **It listens between two presses**, and stops by itself when the page or the window is gone. Of the sound two things are kept, for one moment: how loud it is, and how that spreads over 32 bands. The
+- **It listens between two presses**, and stops by itself when the page or the window is gone, or when nobody has spoken for a minute (below about -44 dB): then it says so. Of the sound two things are kept, for one moment: how loud it is, and how that spreads over 32 bands. The
   rays along the rim are the bands, low at the foot and high at the top.
-- **It rests.** It moves while it listens and six seconds when one comes to it, then it draws no picture more (why: [heat.md](../../docs/heat.md)). With less motion, in Low Power Mode, or with *Still* in the settings
+- **It rests.** It moves while it listens and six seconds when one comes to it, then it draws no picture more. While it listens and nobody has spoken for six seconds it draws about twelve a second, until the next sound (why: [heat.md](../../docs/heat.md)). With less motion, in Low Power Mode, or with *Still* in the settings
   nothing flows or bends: only its light and its rays answer the voice.
 - The look comes from the orb of [Flow OS](https://github.com/Soul-Brews-Studio/flow-os-wasm), its code does not: that one is GPL, this one was written anew for the graphics chip. Its program is compiled when the
   app runs, so no Metal tool chain is needed to build it.

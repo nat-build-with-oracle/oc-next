@@ -111,6 +111,10 @@ public struct Orb: View {
   /// pictures so far, all orbs together: a check wants to know that a resting one draws none
   private(set) static var drawn = 0
   var rests: (Bool) -> Void = { _ in }
+  /// nobody speaks: few pictures are enough until the next sound (ten to fifteen a second, and that sound is seen a twelfth of a second later)
+  static let slow = CAFrameRateRange(minimum: 10, maximum: 15, preferred: 12)
+  var slows: (Bool) -> Void = { _ in }
+  private var isSlow = false
   init(_ ear: OrbEar) {
     self.ear = ear
     super.init()
@@ -120,7 +124,7 @@ public struct Orb: View {
   }
   /// less motion: the light gets stronger with the voice, and nothing flows, bends or lingers
   private var isStill: Bool { Motion.isLess || ProcessInfo.processInfo.isLowPowerModeEnabled || Calm.shared.turning == .still }
-  func wakes() { until = CACurrentMediaTime() + (isStill ? 0 : Self.lingers); last = 0; ink?.ready { [weak self] in self?.rests(false) } }
+  func wakes() { isSlow = false; slows(false); until = CACurrentMediaTime() + (isStill ? 0 : Self.lingers); last = 0; ink?.ready { [weak self] in self?.rests(false) } }
   func sized(_ s: CGSize, _ scale: CGFloat) {
     let to = CGSize(width: (s.width * scale).rounded(), height: (s.height * scale).rounded())
     guard to.width > 0, to.height > 0, to != layer.drawableSize else { return }
@@ -134,6 +138,8 @@ public struct Orb: View {
     func near(_ a: Float, _ b: Float) -> Float { a + (b - a) * (1 - exp(-step / (b > a ? 0.045 : 0.20))) }
     heard.level = near(heard.level, to.level)
     for i in heard.bands.indices { heard.bands[i] = near(heard.bands[i], to.bands[i]) }
+    let isQuiet = ear.state == .listens && ear.quiet(now) > OrbEar.slowsAfter
+    if isQuiet != isSlow { isSlow = isQuiet; slows(isQuiet) }
     let moves = ear.state == .listens || now < until
     awake += ((moves ? 1 : 0) - awake) * (1 - exp(-step / 0.7))
     if !isStill { phase += step * awake * (0.55 + 1.9 * heard.level) }
@@ -190,6 +196,7 @@ private struct OrbLayer: NSViewRepresentable {
   func updateNSView(_ v: OrbHost, context: Context) { v.now(state) }
 }
 final class OrbHost: NSView {
+  private static let pace = CAFrameRateRange(minimum: 30, maximum: 60, preferred: 60)
   private let painter: OrbPainter
   private var link: CADisplayLink?, state: OrbEar.State?
   init(_ ear: OrbEar) {
@@ -197,6 +204,7 @@ final class OrbHost: NSView {
     super.init(frame: .zero)
     layer = painter.layer; wantsLayer = true
     painter.rests = { [weak self] in self?.link?.isPaused = $0 }
+    painter.slows = { [weak self] in self?.link?.preferredFrameRateRange = $0 ? OrbPainter.slow : Self.pace }
   }
   required init?(coder: NSCoder) { nil }
   func now(_ s: OrbEar.State) { if s != state { state = s; painter.wakes() } }
@@ -208,7 +216,7 @@ final class OrbHost: NSView {
     link?.invalidate(); link = nil
     guard window != nil else { return }
     // (it stands still by itself while nobody can see the view)
-    let l = displayLink(target: painter, selector: #selector(OrbPainter.frame)); l.preferredFrameRateRange = CAFrameRateRange(minimum: 30, maximum: 60, preferred: 60); l.isPaused = true
+    let l = displayLink(target: painter, selector: #selector(OrbPainter.frame)); l.preferredFrameRateRange = Self.pace; l.isPaused = true
     l.add(to: .main, forMode: .common); link = l
     needsLayout = true; painter.wakes()
   }
@@ -220,6 +228,7 @@ private struct OrbLayer: UIViewRepresentable {
   func updateUIView(_ v: OrbHost, context: Context) { v.now(state) }
 }
 final class OrbHost: UIView {
+  private static var pace: CAFrameRateRange { Rings.pace }
   private let painter: OrbPainter
   private var link: CADisplayLink?, state: OrbEar.State?
   init(_ ear: OrbEar) {
@@ -228,6 +237,7 @@ final class OrbHost: UIView {
     isUserInteractionEnabled = false
     layer.addSublayer(painter.layer)
     painter.rests = { [weak self] in self?.link?.isPaused = $0 }
+    painter.slows = { [weak self] in self?.link?.preferredFrameRateRange = $0 ? OrbPainter.slow : Self.pace }
   }
   required init?(coder: NSCoder) { nil }
   func now(_ s: OrbEar.State) { if s != state { state = s; painter.wakes() } }
@@ -240,7 +250,7 @@ final class OrbHost: UIView {
     super.didMoveToWindow()
     link?.invalidate(); link = nil
     guard window != nil else { return }
-    let l = CADisplayLink(target: painter, selector: #selector(OrbPainter.frame)); l.preferredFrameRateRange = Rings.pace; l.isPaused = true
+    let l = CADisplayLink(target: painter, selector: #selector(OrbPainter.frame)); l.preferredFrameRateRange = Self.pace; l.isPaused = true
     l.add(to: .main, forMode: .common); link = l
     setNeedsLayout(); painter.wakes()
   }
