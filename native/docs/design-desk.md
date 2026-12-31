@@ -230,7 +230,7 @@ Whoever sits together in one space of herdr sits together here, too (`Room.swift
 
 - **An app of ours**, as Tasks and Canvas are, and yet with the menu of a plugin: it stands in Apps, in the bar (⌘7) or in the Dock only when the person keeps it there. Put away, its page is gone and its line on the first page as
   well. It is built in and no plugin of its own, because a plugin draws in a box without a line to the chats.
-- **Its page** has a card for each room: who sits there and what each is at, the ones that wait for the person first. The moon lets everybody sleep who is free, and asks before; the sun wakes whoever sleeps. Below stands
+- **Its page** has a card for each room: who sits there and what each is at. One in which somebody waits for the person has an orange rim; none of them changes its place for that. The moon lets everybody sleep who is free, and asks before; the sun wakes whoever sleeps. Below stands
   the bucket: those who were quiet for long, from every computer.
 - A room is made in herdr, by putting panes into one space. The app makes none yet.
 
