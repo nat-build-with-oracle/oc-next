@@ -96,11 +96,11 @@ struct Work: Identifiable {
 /// Our own pages. How far everything is unfolded; or all of it by what one works on, across the computers; or what there is to do (Tasks.swift); or
 /// what the oracles lay on their canvases (SlatePage.swift)
 enum Level: String, CaseIterable {
-  case computers, teams, sessions, works, tasks, canvas
-  @MainActor var words: String { switch self { case .computers: L("เครื่อง", "Computers"); case .teams: L("ทีม", "Teams"); case .sessions: L("Session", "Sessions"); case .works: L("งาน", "Projects"); case .tasks: L("สิ่งที่ต้องทำ", "Tasks"); case .canvas: L("กระดาน", "Canvas") } }
-  var symbol: String { switch self { case .computers: "desktopcomputer"; case .teams: "person.2"; case .sessions: "square.grid.2x2"; case .works: "briefcase"; case .tasks: "checklist"; case .canvas: "rectangle.3.group" } }
+  case computers, teams, sessions, works, tasks, canvas, rooms
+  @MainActor var words: String { switch self { case .computers: L("เครื่อง", "Computers"); case .teams: L("ทีม", "Teams"); case .sessions: L("Session", "Sessions"); case .works: L("งาน", "Projects"); case .tasks: L("สิ่งที่ต้องทำ", "Tasks"); case .canvas: L("กระดาน", "Canvas"); case .rooms: L("ห้อง", "Rooms") } }
+  var symbol: String { switch self { case .computers: "desktopcomputer"; case .teams: "person.2"; case .sessions: "square.grid.2x2"; case .works: "briefcase"; case .tasks: "checklist"; case .canvas: "rectangle.3.group"; case .rooms: "rectangle.split.2x2" } }
   /// computers, teams and whoever sits there. The others are about one thing
-  var isList: Bool { self != .tasks && self != .canvas }
+  var isList: Bool { self != .tasks && self != .canvas && self != .rooms }
 }
 
 /// what the window shows. Everything about the computers comes out of the core's board; here is only what is unfolded, and the session being opened

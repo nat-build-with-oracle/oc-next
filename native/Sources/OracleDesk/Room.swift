@@ -102,7 +102,7 @@ struct RoomsLine: View {
     let all = desk.rooms, side: CGFloat = narrow ? 24 : 40
     if !all.isEmpty {
       VStack(alignment: .leading, spacing: 14) {
-        HStack(spacing: 8) { Txt(L("ห้อง", all.count == 1 ? "Room" : "Rooms"), .crew, T.text); if all.count > 1 { Txt("\(all.count)", .crew.weight(.regular), T.text2).monospacedDigit() }; Spacer(minLength: 0) }.accessibilityElement(children: .combine).accessibilityAddTraits(.isHeader).padding(.horizontal, side)
+        HStack(spacing: 8) { Txt(L("ห้อง", all.count == 1 ? "Room" : "Rooms"), .crew, T.text); if all.count > 1 { Txt("\(all.count)", .crew.weight(.regular), T.text2).monospacedDigit() }; Image(systemName: "chevron.right").font(.system(size: 12, weight: .bold)).foregroundStyle(T.text2); Spacer(minLength: 0) }.contentShape(Rectangle()).onTapGesture { desk.show(.rooms) }.hand().accessibilityElement(children: .combine).accessibilityAddTraits([.isHeader, .isButton]).accessibilityAction { desk.show(.rooms) }.padding(.horizontal, side)
         ScrollView(.horizontal) { HStack(spacing: 12) { ForEach(all) { RoomTile(desk: desk, r: $0) } }.padding(.horizontal, side) }.scrollIndicators(.hidden).scrollBounceBehavior(.basedOnSize, axes: .horizontal)
       }.padding(.top, 18).padding(.bottom, 22).overlay(alignment: .top) { Rectangle().fill(T.line).frame(height: 1).padding(.horizontal, narrow ? 8 : 24) }
     }
