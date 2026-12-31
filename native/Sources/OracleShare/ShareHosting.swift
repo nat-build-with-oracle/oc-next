@@ -106,8 +106,9 @@ import Observation
     host.stop(why)
     if let d = door { door = nil; d.gone = nil; d.endsRoom = { true }; d.close() }
     if let l = line { line = nil; l.gone = nil; l.close() }
-    // (at any other end ShareHost closes it itself, when the reason is through)
-    if host.state == .over("stopped") { direct?.close() }
+    // (at any other end than Stop a moment later, when the reason is through. It is closed always, also one that was still being tried: a hidden page of WebKit would stay behind)
+    guard let d = direct else { return }
     direct = nil
+    if host.state == .over("stopped") { d.close() } else { Task { try? await Task.sleep(for: .milliseconds(400)); d.close() } }
   }
 }

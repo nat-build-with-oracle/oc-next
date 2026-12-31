@@ -115,6 +115,13 @@ silent() {
 silent_alone() { silent 1; }
 silent_direct() { silent ""; }
 
+# an oracle that writes on and on, for four minutes, ten times as fast: the friend has nothing to say, and is there all the same
+steady() {
+  export OC_NEXT_NODIRECT=1; together --pace 0.1; says host "say work for long"; for i in $(seq 60); do says host "answer step $i"; says host "say go on $i"; sleep 0.4; done
+  check "an oracle that writes without a pause: the friend is there all the time" host '^HERE' '^AWAY'; sees kim 'step 60' 10; check "  and has all of it" kim '^ROW oracle: step 60'
+}
+# what a second reader found: the keeper with computers that fail, a hidden web view that stays, words of one friend in another one's page
+review() { OC_NEXT_SHARE="http://127.0.0.1:$port" "$exe" --review 2>/dev/null | grep -E '^(ok|FAIL)'; }
 # the keeper of the Mac with made-up computers behind it: what a real transcript holds, and what of it a friend gets
 keeper() { OC_NEXT_SHARE="http://127.0.0.1:$port" "$exe" --keeper 2>/dev/null | grep -E '^(ok|FAIL)'; }
 
@@ -122,7 +129,7 @@ keeper() { OC_NEXT_SHARE="http://127.0.0.1:$port" "$exe" --keeper 2>/dev/null | 
 real() { local box; box="$(mktemp -d /tmp/oc-share.XXXXXX)"; echo "NOTE  $box"; CLAUDE="$(type -P claude)" TRY="$exe" "$bun" scripts/real/shares.ts "$box" | grep -vE '^[0-9]+ failed$'; }
 
 echo "── the ground"; "$exe" > "$out/ground"; grep -E '^FAIL' "$out/ground"; tail -1 "$out/ground"; n="$(grep -c '^FAIL' "$out/ground")"
-all=(silent_alone silent_direct keeper way behind lost server_alone server_direct went killed vanished sleeps_alone sleeps_direct much torn halts leaves cleared twins); [ $# = 0 ] || all=("$@")
+all=(silent_alone silent_direct keeper review steady way behind lost server_alone server_direct went killed vanished sleeps_alone sleeps_direct much torn halts leaves cleared twins); [ $# = 0 ] || all=("$@")
 # (some at a time, each with a server of its own: they hardly need the computer, they wait)
 for s in "${all[@]}"; do while [ "$(jobs -rp | wc -l)" -ge "${AT_ONCE:-4}" ]; do sleep 0.3; done; ( d="$out/$s"; mkdir "$d"; port="$(free)"; serves; $s > "$d/said" 2> "$d/err"; ends 2>/dev/null ) & done; wait
 for s in "${all[@]}"; do echo; echo "── $s"; grep -qE '^ok|^FAIL' "$out/$s/said" || { echo "FAIL  it ended before it began"; head -5 "$out/$s/err"; n=$((n + 1)); }; cat "$out/$s/said"; [ ! -f "$out/$s/vain" ] || sed 's/^/      in vain: /' "$out/$s/vain"; n=$((n + $(grep -c '^FAIL' "$out/$s/said"))); done

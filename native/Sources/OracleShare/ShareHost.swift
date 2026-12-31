@@ -200,8 +200,10 @@ struct ShareBook {
   }
   private func did(_ a: ShareAsked, _ way: any ShareWay) throws {
     if let h = a.here {
+      // (asked again on the same way: everything has gone out there already, in its order, and what is still on its way does not go twice)
+      let isNew = speaks !== way
       (speaks, isThere, isDirect) = (way, h.front, way.isDirect)
-      if h.rev <= 0 || h.rev > book.rev {
+      if !isNew { tells(book.since(rev), on: way) } else if h.rev <= 0 || h.rev > book.rev {
         say(ShareSaid(hello: .init(chat: chat, letters: letters, colour: colour, host: me, you: friend, suggests: suggests)), on: way)
         if state == .shared || !book.rows.isEmpty { let r = book.before(book.rows.count + 1); counts(r); say(ShareSaid(put: .init(rev: book.rev, rows: r, fresh: true, older: (r.first?.n ?? 1) > 1)), on: way) }
       } else { tells(book.since(h.rev), on: way) }

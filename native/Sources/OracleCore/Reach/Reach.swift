@@ -114,7 +114,8 @@ public final class Reach: Reaching, @unchecked Sendable {
   /// when each account answered last, how often it has not since then, and when it is asked again
   private var heard: [Account: Double] = [:], misses: [Account: Int] = [:], again: [Account: Date] = [:]
   /// so long, in ms, what a silent account told last is kept
-  private static let patience = 600_000.0
+  /// (a check does not wait that long)
+  nonisolated(unsafe) static var patience = 600_000.0
   /// more of a transcript's end than usual, when somebody asked for older messages; what the last reading had; and the person's last
   /// words there, which stay known when the oracle works on for hours and they are no longer in the part that is read
   private var wants: [String: Int] = [:], had: [String: Int] = [:], lastWords: [String: WireMessage?] = [:]

@@ -124,7 +124,7 @@ import Observation
     guard since.timeIntervalSinceNow < -Self.patience * ShareLines.pace else { quiet = .away(since); return }
     lost = since; friend.isOver(); ends(.stopped)
   }
-  /// Neither a socket nor WebRTC tells that the other one sleeps, or that this device did. So on a line that is quiet it is asked, twice a minute; and without an answer the server is tried
+  /// Neither a socket nor WebRTC tells that the other one sleeps, or that this device did. So it is asked, twice a minute; and without an answer the server is tried. (Also while the Mac speaks on and on: it hears of us by this alone)
   private func beats() {
     guard beat == nil else { return }
     beat = Task { [weak self] in
@@ -132,9 +132,9 @@ import Observation
         await ShareLines.sleep(30)
         guard let self, !Task.isCancelled else { return }
         if friend.isAway, alone != nil, line == nil || !hasHost, quiet != .noNet { away() }
-        guard !friend.isAway, friend.heardAt.timeIntervalSinceNow < -25 * ShareLines.pace else { continue }
-        let was = friend.heardAt; friend.asksAgain(); await ShareLines.sleep(10)
-        if !Task.isCancelled, friend.heardAt == was, !friend.isAway { away(); friend.givesUp() }
+        guard !friend.isAway else { continue }
+        let asked = Date.now; friend.asksAgain(); await ShareLines.sleep(10)
+        if !Task.isCancelled, friend.heardAt < asked, !friend.isAway { away(); friend.givesUp() }
       }
     }
   }
@@ -182,5 +182,5 @@ import Observation
   public func leaves() { friend.leaves(); Task { try? await Task.sleep(for: .milliseconds(200)); cuts() }; quiet = nil; stand = .over(.left) }
   /// The app goes behind others, and iOS stops it in a moment; and it is back
   public func goesBehind() { guard !isBehind else { return }; friend.isFront = false; isBehind = true; cuts() }
-  public func comesBack() { guard isBehind else { return }; isBehind = false; friend.isFront = true; tries = 0; quiet = nil; knocks(); enters() }
+  public func comesBack() { guard isBehind else { return }; isBehind = false; friend.isFront = true; (tries, quiet, alone) = (0, nil, nil); knocks(); enters() }
 }

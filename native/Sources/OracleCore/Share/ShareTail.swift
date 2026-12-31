@@ -8,11 +8,15 @@ import OracleShare
 struct ShareTail {
   /// the last line that was looked at. What stands behind it is new
   private var last: String?, wire: [WireMessage] = [], gaps = 0
+  /// Finished: a person has spoken after them, and nothing of them changes any more. (Each look folded and searched the whole chat again: 0.8 s for 1,500 messages)
+  private var done: [(id: String, row: ShareRow)] = [], isForeign = false
+  /// whose words are theirs own. Those of another friend in the same chat are not for this one. nil: any friend's
+  private let friend: String?
   /// Waits for the next words of a person. An answer that comes before them belongs to something that was said without the friend
   private(set) var isShut = true
   /// for the person, who reads the same chat: where the friend's eyes begin, and where they end for a while
   private(set) var eyes: [ShareEye] = []
-  init() {}
+  init(friend: String? = nil) { self.friend = friend }
 
   private static func stripped(_ m: WireMessage) -> WireMessage {
     var o = WireMessage(role: m.role, uuid: m.uuid, model: m.model == "<synthetic>" ? m.model : nil, at: m.at, blocks: [])
@@ -27,21 +31,23 @@ struct ShareTail {
     }
     return o
   }
-  /// words of the person, or of the friend: not another agent's, a skill's or Claude Code's own
-  static func isSaid(_ m: WireMessage) -> Bool {
-    guard m.role == "user", let p = Transcript.messages([m]).first, p.author == .me else { return false }
-    if ShareWords.unmarked(p.text) != nil { return true }
+  /// words of the person, or of this friend: not another agent's, a skill's or Claude Code's own
+  private func isSaid(_ m: WireMessage) -> Bool { Self.isOwn(m) || Self.guest(m).map { $0 == friend || friend == nil } == true }
+  private static func guest(_ m: WireMessage) -> String? { m.role == "user" ? Transcript.person(m).flatMap { ShareWords.unmarked($0.text)?.name } : nil }
+  /// the person's own: a share may begin with them, and never with what a friend has said
+  static func isOwn(_ m: WireMessage) -> Bool {
+    guard m.role == "user", let p = Transcript.person(m), p.author == .me, ShareWords.unmarked(p.text) == nil else { return false }
     if case .person = Transcript.hand(p.text).by { return true }
     return false
   }
   /// Everything up to here stays at home; it begins with the next words of a person. (Asked only while the chat rests, and nothing has come for a second)
   mutating func begins(after all: [WireMessage], gap: (minutes: Int, at: Double)? = nil) {
-    if let gap, !wire.isEmpty { gaps += 1; wire.append(WireMessage(role: "note", uuid: "gap-\(gaps)", at: gap.at, blocks: [WireBlock(type: "text", text: "gap \(gap.minutes) \(gap.at)")])) }
+    if let gap, !wire.isEmpty || !done.isEmpty { gaps += 1; wire.append(WireMessage(role: "note", uuid: "gap-\(gaps)", at: gap.at, blocks: [WireBlock(type: "text", text: "gap \(gap.minutes) \(gap.at)")])) }
     (last, isShut) = (all.last { $0.uuid != nil }?.uuid, true)
   }
   /// From this message on, that the person has pointed at. false: it is not there
   mutating func begins(at id: String, in all: [WireMessage]) -> Bool {
-    guard let i = all.lastIndex(where: { $0.uuid == id }), Self.isSaid(all[i]) else { return false }
+    guard let i = all.lastIndex(where: { $0.uuid == id }), Self.isOwn(all[i]) else { return false }
     (last, isShut, eyes) = (all.last { $0.uuid != nil }?.uuid, false, [ShareEye(at: id, sees: true)])
     wire += all[i...].map(Self.stripped)
     return true
@@ -58,18 +64,27 @@ struct ShareTail {
     var new = all[(i + 1)...]
     guard let end = new.last(where: { $0.uuid != nil })?.uuid else { return true }
     self.last = end
-    if isShut { guard let f = new.firstIndex(where: Self.isSaid) else { return true }; new = new[f...]; isShut = false; if let at = new[f].uuid { eyes.append(ShareEye(at: at, sees: true)) } }
+    if isShut { guard let f = new.firstIndex(where: isSaid) else { return true }; new = new[f...]; isShut = false; if let at = new[f].uuid { eyes.append(ShareEye(at: at, sees: true)) } }
     wire += new.map(Self.stripped)
     return true
   }
-  func rows(_ scrub: ShareScrub) -> [(id: String, row: ShareRow)] {
+  mutating func rows(_ scrub: ShareScrub) -> [(id: String, row: ShareRow)] {
+    if let k = wire.lastIndex(where: { $0.role == "user" && Transcript.person($0) != nil }), k > 0 { var f = isForeign; done += Self.rows(Array(wire[..<k]), scrub, friend, &f); isForeign = f; wire.removeFirst(k) }
+    var f = isForeign; return done + Self.rows(wire, scrub, friend, &f)
+  }
+  private static func rows(_ wire: [WireMessage], _ scrub: ShareScrub, _ friend: String?, _ isForeign: inout Bool) -> [(id: String, row: ShareRow)] {
     // Other oracles write into the same chat, and are answered there. Their words are not for the friend, and neither is the answer
-    var isForeign = false
-    return Transcript.messages(wire).compactMap { m in
+    var out: [(id: String, row: ShareRow)] = []
+    for m in Transcript.messages(wire) { if let r = row(m, scrub, friend, &isForeign) { out.append(r) } }
+    return out
+  }
+  private static func row(_ m: Message, _ scrub: ShareScrub, _ friend: String?, _ isForeign: inout Bool) -> (id: String, row: ShareRow)? {
       let at = m.at.map { $0.timeIntervalSince1970 * 1000 }
       if m.author == .note { let p = m.text.split(separator: " "); return p.first == "gap" && p.count == 3 ? (m.id, ShareRow(by: .gap, text: "", at: Double(p[2]), did: Int(p[1]))) : nil }
       guard m.failure == nil else { return nil }
       if m.author == .me {
+        // (another friend, whom the person has let in with another link: this one hears that something else was done, and not for whom)
+        if let g = ShareWords.unmarked(m.text), let friend, g.name != friend { isForeign = true; return nil }
         if let g = ShareWords.unmarked(m.text) { isForeign = false; return (m.id, ShareRow(by: .guest, text: g.words, at: at)) }
         let (by, words) = Transcript.hand(m.text)
         if case .oracle = by { isForeign = true }
@@ -80,7 +95,6 @@ struct ShareTail {
       let did = m.steps.count { $0.kind == .tool }
       if isForeign { return (m.id, ShareRow(by: .other, text: "", at: at)) }
       return m.text.isEmpty && did == 0 ? nil : (m.id, ShareRow(by: .oracle, text: scrub.text(m.text), at: at, did: did == 0 ? nil : did))
-    }
   }
 }
 
@@ -119,6 +133,7 @@ struct ShareScrub: Sendable {
 struct ShareCalm {
   private var tag: String?, at = Date.distantPast
   init() {}
+  func mayRest(_ mood: ShareMood) -> Bool { mood == .free || mood == .done }
   mutating func rests(_ mood: ShareMood, tag t: String?, now: Date) -> Bool {
     guard mood == .free || mood == .done, let t else { tag = nil; return false }
     if t != tag { (tag, at) = (t, now); return false }

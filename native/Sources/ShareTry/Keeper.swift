@@ -19,7 +19,7 @@ import AppKit
       guard await until(20, { id(1) != nil && id(8) != nil }), let c = id(1) else { check("the made-up computers are there", false, one); exit(1) }
       let start = try await keeper.start(of: c); check("it may begin with the person's own last words", start.at != nil && start.text == "Fill in the missing days too" && start.more > 0, "\(start.text) +\(start.more)")
       let was = ShareLines.site; ShareLines.site = "http://studio.example"; do { _ = try await keeper.share(ask(c, nil)); check("a wrong server of one's own: refused", false) } catch { check("a wrong server of one's own: refused", (error as? PurrError)?.message == PurrError.oddServer.message && keeper.shares.isEmpty) }; ShareLines.site = was
-      let s = try await keeper.share(ask(c, start.at)), v = try await comes(s), f = v.friend
+      let s = try await keeper.share(ask(c, start.at)); check("a link that waits holds nothing awake", !keeper.holds && keeper.isTicking); let v = try await comes(s), f = v.friend; check("  somebody who reads along does", keeper.holds)
       _ = await until { !f.rows.isEmpty }; let first = f.rows.map(\.text).joined(separator: "|")
       check("the friend sees it from there on, and nothing from before", f.rows.first?.text == "Fill in the missing days too" && !first.contains("How much did we make"), "\(f.rows.map(\.by.rawValue))")
       check("  another oracle's words are not there, nor what it was answered", !first.contains("yesterday's numbers") && !first.contains("Homekeeper") && !first.contains("nightly") && f.rows.contains { $0.by == .other })
