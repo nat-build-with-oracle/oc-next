@@ -109,8 +109,11 @@ import SwiftUI
     act {
       try await Here.reach.type("/" + Self.finisher, into: self.row.body.id)
       self.nav.store.files.wrote(to: self.row.body)
+      // (what is ticked ends, whichever way is taken)
+      let left = await Resting.shared.ends(self.row.body.id, self.serves, Here.reach)
       self.nav.sheet = nil
       self.nav.go(self.row.id)
+      if let left { self.nav.store.conversation(self.row.id).problem = left }
     }
   }
   /// its terminal only: the folder, the branch and what was said stay
