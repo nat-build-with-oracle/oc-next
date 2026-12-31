@@ -86,7 +86,7 @@ final class LocalServer: @unchecked Sendable {
     }
   }
   /// where a file may come in
-  private let large: Set<String> = ["/one/file"]
+  private let large: Set<String> = ["/one/file", "/one/piece"]
   private static let gap = Data("\r\n\r\n".utf8)
 
   private func write(_ r: Reply, to c: NWConnection, zips: Bool) async -> Bool {
