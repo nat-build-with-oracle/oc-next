@@ -26,9 +26,16 @@ public enum ShareWords {
   }
   /// a name out of a stranger's hand, for the eyes
   public static func short(_ t: String, _ n: Int = 40) -> String { String((clean(t) ?? "").replacing("\n", with: " ").prefix(n)) }
-  /// The first letter is ours, so no "!" and no "/" of theirs stands at the start; every line of theirs begins with ">", so none can pass for ours
+  /// The first letter is ours, so no "!" and no "/" of theirs stands at the start; every line of theirs begins with ">", so none can pass for ours.
+  /// "@/a/file" would bring a file of this computer along: a space stands behind such an @. And one stands at the end, because the last word may have opened a menu under the field ("@", ":"), or be a "\", and Return would then
+  /// not send: the words stayed there, and the next ones of the person went out behind them, as the friend's (1 Jan 2027, Claude Code 2.1.358)
   public static func marked(_ words: String, by name: String) -> String? {
-    clean(words).map { "[guest: \(self.name(name))] (invited by link, not your owner)\n" + $0.split(separator: "\n", omittingEmptySubsequences: false).map { "> \($0)" }.joined(separator: "\n") }
+    clean(words).map { "[guest: \(self.name(name))] (invited by link, not your owner)\n" + apart($0).split(separator: "\n", omittingEmptySubsequences: false).map { "> \($0)" }.joined(separator: "\n") + " " }
+  }
+  private static func apart(_ t: String) -> String {
+    var out = "", was: Character = " "
+    for c in t { if was == "@", out.dropLast().last.map({ !$0.isLetter && !$0.isNumber }) ?? true, !c.isWhitespace { out.append(" ") }; out.append(c); was = c }
+    return out
   }
   /// the words of such a message again. nil: it is none
   public static func unmarked(_ said: String) -> (name: String, words: String)? {

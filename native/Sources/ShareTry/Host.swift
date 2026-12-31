@@ -5,7 +5,7 @@ import OracleKit
 
 // One side of a share as a process of its own, for scripts/share.sh and for the views of the other side. The chat is made up, everything between the two is real: doors, server, WebKit.
 //   ShareTry --host [--pace 0.02]      OC_NEXT_SHARE names the server
-// prints  LINK address · KNOCKS n · HERE direct|server · AWAY · CUTOFF · REACHES (the server) · SUGGESTS id words · RESTS · OVER why
+// prints  LINK address · TYPED (the figures; every line stands with its time on standard error) · KNOCKS n · HERE direct|server · AWAY · CUTOFF · REACHES (the server) · SUGGESTS id words · RESTS · OVER why
 // takes   say WORDS (the person) · answer WORDS (the oracle) · many N · long KB · code 123456 · send ID|last · drop ID|last · pause · goon · free · stop · vanish (the app is killed)
 
 /// every line on standard output, and with its time on standard error
@@ -44,7 +44,7 @@ extension String { var oneLine: String { replacing("\\", with: "\\\\").replacing
     case "answer": t.say("assistant", w)
     case "many": for i in 1...(Int(w) ?? 1) { t.say(i % 2 == 1 ? "user" : "assistant", "number \(i) " + String(repeating: "คำตอบที่ยาวพอสมควร ", count: 8)) }
     case "long": t.say("assistant", "long " + String(repeating: "0123456789 คำ ", count: (Int(w) ?? 1) * 1024 / 18))
-    case "code": if await !g.types(w) { tell("NOBODY") }
+    case "code": tell("TYPED"); if await !g.types(w) { tell("NOBODY") }
     case "send": sends(one(w))
     case "drop": h.drops(one(w))
     case "pause": h.pause()

@@ -1,7 +1,7 @@
 #!/bin/bash
 # Proves a chat that is shared with a friend, from the link to the last word: the checks of the ground, then two processes of the apps' own code over the real server
 # (../signal, in Bun, on this computer) and the real WebRTC of WebKit. No window, no network, nobody's chat.
-#   swift build --product ShareTry && scripts/share.sh [NAME…]      without names all of it, three minutes. Ends with the number of failures
+#   swift build --product ShareTry && scripts/share.sh [NAME…]      without names all of it, five minutes; "real" is one more. Ends with the number of failures
 set -uo pipefail
 cd "$(dirname "$0")/.."
 exe="$(cd "$(dirname "${TRY:-${BIN:-.build/debug}/ShareTry}")" && pwd)/ShareTry"; signal="$(cd ../signal && pwd)/signal.ts"; bun="$(command -v bun || ls ~/.bun/bin/bun /opt/homebrew/bin/bun 2>/dev/null | head -1)"
@@ -105,9 +105,15 @@ silent() {
 silent_alone() { silent 1; }
 silent_direct() { silent ""; }
 
+# the keeper of the Mac with made-up computers behind it: what a real transcript holds, and what of it a friend gets
+keeper() { OC_NEXT_SHARE="http://127.0.0.1:$port" "$exe" --keeper 2>/dev/null | grep -E '^(ok|FAIL)'; }
+
+# not among "all": the real Claude Code and the real herdr in a home of their own, with a stand-in for the model (real/asks.py). No account, nothing leaves this computer. A minute
+real() { local box; box="$(mktemp -d /tmp/oc-share.XXXXXX)"; echo "NOTE  $box"; CLAUDE="$(type -P claude)" TRY="$exe" "$bun" scripts/real/shares.ts "$box" | grep -vE '^[0-9]+ failed$'; }
+
 echo "── the ground"; "$exe" > "$out/ground"; grep -E '^FAIL' "$out/ground"; tail -1 "$out/ground"; n="$(grep -c '^FAIL' "$out/ground")"
-all=(way behind server_alone server_direct went killed vanished sleeps_alone sleeps_direct much torn halts leaves twins silent_alone silent_direct); [ $# = 0 ] || all=("$@")
+all=(keeper way behind server_alone server_direct went killed vanished sleeps_alone sleeps_direct much torn halts leaves twins silent_alone silent_direct); [ $# = 0 ] || all=("$@")
 # (some at a time, each with a server of its own: they hardly need the computer, they wait)
 for s in "${all[@]}"; do while [ "$(jobs -rp | wc -l)" -ge "${AT_ONCE:-4}" ]; do sleep 0.3; done; ( d="$out/$s"; mkdir "$d"; port="$(free)"; serves; $s > "$d/said" 2> "$d/err"; ends 2>/dev/null ) & done; wait
-for s in "${all[@]}"; do echo; echo "── $s"; cat "$out/$s/said"; [ ! -f "$out/$s/vain" ] || sed 's/^/      in vain: /' "$out/$s/vain"; n=$((n + $(grep -c '^FAIL' "$out/$s/said"))); done
+for s in "${all[@]}"; do echo; echo "── $s"; grep -qE '^ok|^FAIL' "$out/$s/said" || { echo "FAIL  it ended before it began"; head -5 "$out/$s/err"; n=$((n + 1)); }; cat "$out/$s/said"; [ ! -f "$out/$s/vain" ] || sed 's/^/      in vain: /' "$out/$s/vain"; n=$((n + $(grep -c '^FAIL' "$out/$s/said"))); done
 echo; echo "$n failed, $out"; exit "$n"
