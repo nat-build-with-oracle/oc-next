@@ -82,12 +82,12 @@ extension Desk {
     case "begun": for _ in 0..<800 where splits.contains(where: { [.issuing, .making].contains($0.split.step) && $0.split.why == nil }) { try? await Task.sleep(for: .milliseconds(50)) }
     // (until gh has told of a pull request, or why there is none: when that is, is the computer's affair)
     case "reviewed": for _ in 0..<800 where !splits.contains(where: { $0.split.pr != nil || $0.split.why != nil }) { try? await Task.sleep(for: .milliseconds(50)) }
-    // speak (the field of the open chat listens, without a microphone), hush (the end of it: what OC_NEXT_HEARS says stands in the field), hear=FILE.wav (what voice.json makes of a sound)
+    // speak (the field of the open chat listens, without a microphone), spoke (the end of it: what OC_NEXT_HEARS says stands in the field), hear=FILE.wav (what voice.json makes of a sound)
     case "speak": corner.voice.pretends()
-    case "hush":
+    case "spoke":
       corner.voice.ends(reach) { [self] t in corner.draft = corner.draft.isEmpty ? t : corner.draft + " " + t }
       for _ in 0..<600 where corner.voice.step != .rests { try? await Task.sleep(for: .milliseconds(50)) }
-      print("HUSH \(corner.draft.isEmpty ? "-" : corner.draft) | \(corner.voice.trouble ?? "")")
+      print("SPOKE \(corner.draft.isEmpty ? "-" : corner.draft) | \(corner.voice.trouble ?? "")")
     case "hear": do { let h = try await reach.hear(Data(contentsOf: URL(filePath: v))); print("HEAR \(h.by): \(h.text)") } catch { print("HEAR no: \((error as? PurrError)?.message ?? "\(error)")") }
     // recall=WHO/WORDS (the chat of one who sleeps, and what was said there about them. WORDS alone: in the open one)
     case "recall":
