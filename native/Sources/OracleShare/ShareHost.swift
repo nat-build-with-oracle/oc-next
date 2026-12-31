@@ -6,13 +6,29 @@ import Observation
 struct ShareBook {
   private(set) var rows: [ShareRow] = [], rev = 0
   private var revs: [Int] = [], at: [String: Int] = [:]
+  func has(_ id: String) -> Bool { at[id] != nil }
   mutating func take(_ now: [(id: String, row: ShareRow)]) {
     for (id, row) in now {
-      var r = row
+      var r = row; r.text = Self.fits(r.text)
       if let i = at[id] { r.n = i + 1; r.s = r.s ?? rows[i].s; if rows[i] != r { rev += 1; (rows[i], revs[i]) = (r, rev) } } else { rev += 1; r.n = rows.count + 1; at[id] = rows.count; rows.append(r); revs.append(rev) }
     }
   }
-  func since(_ r: Int) -> [ShareRow] { zip(rows, revs).filter { $0.1 > r }.map(\.0) }
+  /// What came after that, in portions that fit into one message each. A portion says how far one is with it, and with nothing more: if the line breaks after it, the rest is still to come
+  func since(_ r: Int, most: Int = 48_000) -> [ShareSaid.Put] {
+    var out: [ShareSaid.Put] = [], left = 0
+    for (row, v) in zip(rows, revs).filter({ $0.1 > r }).sorted(by: { $0.1 < $1.1 }) {
+      let n = row.text.utf8.count + 80
+      if out.isEmpty || left < n { out.append(.init(rev: v, rows: [])); left = most }
+      left -= n; out[out.count - 1].rows.append(row); out[out.count - 1].rev = v
+    }
+    return out
+  }
+  /// A single one that would fill a message by itself is cut, and says so. (Without control letters: each of them takes six on its way)
+  private static func fits(_ t: String, most: Int = 40_000) -> String {
+    let t = t.unicodeScalars.contains { $0.value < 32 && $0 != "\n" && $0 != "\t" } ? String(String.UnicodeScalarView(t.unicodeScalars.filter { $0.value >= 32 || $0 == "\n" || $0 == "\t" })) : t
+    guard t.utf8.count > most else { return t }
+    var n = 0; return String(t.prefix { n += $0.utf8.count; return n <= most }) + " …"
+  }
   /// the last ones before this number that fit into one message
   func before(_ n: Int, most: Int = 48_000) -> [ShareRow] {
     var left = most, out: [ShareRow] = []
@@ -144,7 +160,8 @@ struct ShareBook {
     let salt = ShareCode.word(), k = ShareKeys(root, salt: salt)
     (keys, tries, speaks) = (k, 0, nil)
     lines = [ObjectIdentifier(way): Line(way: way, voice: ShareVoice(out: k.seal("host", "relay"), into: k.seal("guest", "relay"), most: ShareVoice.mostIn))]
-    way.send(Data([2]) + salt)
+    // (which entry this answers is under the seal: the friend may have said it twice)
+    var yes = k.seal("host", "hello"); way.send(Data([2]) + salt + ((try? yes.seal(Data())) ?? Data()))
     return true
   }
   /// a line from one to the other, whose description went over the server under our seal
@@ -180,7 +197,7 @@ struct ShareBook {
       if h.rev <= 0 || h.rev > book.rev {
         say(ShareSaid(hello: .init(chat: chat, letters: letters, colour: colour, host: me, you: friend, suggests: suggests)), on: way)
         if state == .shared || !book.rows.isEmpty { let r = book.before(book.rows.count + 1); told.rows += r.count; say(ShareSaid(put: .init(rev: book.rev, rows: r, fresh: true, older: (r.first?.n ?? 1) > 1)), on: way) }
-      } else if h.rev < book.rev { let r = book.since(h.rev); told.rows += r.count; say(ShareSaid(put: .init(rev: book.rev, rows: r)), on: way) }
+      } else { tells(book.since(h.rev), on: way) }
       rev = book.rev
       if isNew || h.rev <= 0 { now = nil }
       tellsNow()
@@ -189,6 +206,7 @@ struct ShareBook {
       say(ShareSaid(put: .init(rev: rev, rows: r, older: (r.first?.n ?? 1) > 1)), on: way)
     } else if let i = a.ice { if i.k == tries { onIce?(i.k, i.sdp) } } else if a.types != nil { typed = world.now() } else if a.bye != nil { stop("left") }
   }
+  private func tells(_ all: [ShareSaid.Put], on way: any ShareWay) { for p in all { told.rows += p.rows.count; say(ShareSaid(put: p), on: way) } }
   private func suggested(_ s: ShareAsked.Say, _ way: any ShareWay) {
     func fate(_ f: String) { if fates.count < 2000 { fates[s.s] = f }; say(ShareSaid(fate: .init(s: s.s, is: f)), on: way) }
     guard s.s.wholeMatch(of: /[0-9a-f\-]{8,40}/) != nil else { return }
@@ -214,13 +232,13 @@ struct ShareBook {
     book.take(got.rows.map { id, row in
       var row = row
       // the person has sent what the friend suggested: the transcript says so, and nobody else has to
-      if row.by == .guest, let i = suggestions.firstIndex(where: { Self.same($0.text, row.text) }) { row.s = suggestions[i].id; let s = suggestions.remove(at: i); fates[s.id] = "sent"; if let w = speaks { say(ShareSaid(fate: .init(s: s.id, is: "sent")), on: w) } }
+      // (a new one alone: they may say "yes" twice, and the first yes stands there already)
+      if row.by == .guest, !book.has(id), let i = suggestions.firstIndex(where: { Self.same($0.text, row.text) }) { row.s = suggestions[i].id; let s = suggestions.remove(at: i); fates[s.id] = "sent"; if let w = speaks { say(ShareSaid(fate: .init(s: s.id, is: "sent")), on: w) } }
       return (id, row)
     })
     mood = got.mood
     guard let w = speaks else { return }
-    let new = book.since(rev)
-    if !new.isEmpty { told.rows += new.count; say(ShareSaid(put: .init(rev: book.rev, rows: new)), on: w); rev = book.rev }
+    tells(book.since(rev), on: w); rev = book.rev
     tellsNow()
   }
   /// (the terminal and the transcript cut spaces at the end of a line)

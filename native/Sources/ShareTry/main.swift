@@ -258,5 +258,5 @@ func part(_ s: String) { print("\n── \(s)") }
   }
   do { let g = ShareHost(chat: "S", letters: "S", colour: "#5B6472", host: "Nat", friend: "Kim", world: Talk(clock).world()); let t0 = ContinuousClock.now; for i in 0..<20 { _ = g.knock(try ShareFriend(g.link).knock(), seat: i) }; print("NOTE  20 knocks with the friend's half: \(ContinuousClock.now - t0)") }
 }
-try await all(); sites()
+try await all(); sites(); try await faults()
 print("\n\(good) ok, \(bad) failed"); exit(Int32(bad))

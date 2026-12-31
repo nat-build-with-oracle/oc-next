@@ -68,6 +68,7 @@ import Observation
   private struct Line { let way: any ShareWay; var voice: ShareVoice }
   @ObservationIgnored private var lines: [ObjectIdentifier: Line] = [:]
   @ObservationIgnored private weak var speaks: (any ShareWay)?
+  /// Said last, and not answered yet. (The Mac may come back while one is on its way, and then it is said again: the answer to the one before is none to this)
   @ObservationIgnored private var entering: (way: any ShareWay, root: SymmetricKey)?
   @ObservationIgnored public var onIce: ((Int, String) -> Void)?
   /// a new way through the server: with the ticket nobody has to be asked again
@@ -107,12 +108,15 @@ import Observation
   public func types() { if let w = speaks { say(ShareAsked(types: true), on: w) } }
   public func older() { if hasOlder, let w = speaks, let n = rows.first?.n { say(ShareAsked(more: n), on: w) } }
   public func ice(_ k: Int, _ sdp: String) { if let w = speaks { say(ShareAsked(ice: .init(k: k, sdp: sdp)), on: w) } }
-  public func leaves() { if let w = speaks { say(ShareAsked(bye: true), on: w) }; ends("left") }
-  private func ends(_ why: String) { state = .over(why); for l in lines.values { l.way.close() }; (lines, speaks, ticket, keys, isAway) = ([:], nil, nil, nil, true) }
+  /// (whoever has the lines closes them a moment later: the goodbye has to get through)
+  public func leaves() { if let w = speaks { say(ShareAsked(bye: true), on: w) }; ends("left", cuts: false) }
+  private func ends(_ why: String, cuts: Bool = true) { state = .over(why); if cuts { for l in lines.values { l.way.close() } }; (lines, speaks, ticket, keys, isAway, entering) = ([:], nil, nil, nil, true, nil) }
 
   public func heard(_ piece: Data, on way: any ShareWay) {
-    if let e = entering, e.way === way, piece.first == 2, piece.count == 33 {
-      let k = ShareKeys(e.root, salt: Data(piece.dropFirst())); (keys, entering) = (k, nil)
+    if let e = entering, e.way === way {
+      let k = ShareKeys(e.root, salt: Data(piece.dropFirst().prefix(32))); var yes = k.seal("host", "hello")
+      guard piece.first == 2, piece.count == 49, (try? yes.open(Data(piece.suffix(16)))) != nil else { return }
+      (keys, entering) = (k, nil)
       lines[ObjectIdentifier(way)] = Line(way: way, voice: ShareVoice(out: k.seal("guest", "relay"), into: k.seal("host", "relay"), most: ShareVoice.mostOut))
       speaks = way; return here()
     }
