@@ -105,7 +105,7 @@ private struct BucketSeat: View {
           } else { VStack(alignment: .leading, spacing: 8) { ForEach([1, 0.86, 0.5], id: \.self) { w in Capsule().fill(T.ink(0.08)).frame(width: 230 * w, height: 9) } }.padding(.top, 4).accessibilityHidden(true) }
           Spacer(minLength: 0)
           if murmur?.isOpen == true { HStack(spacing: 5) { Image(systemName: "questionmark.circle.fill").font(.system(size: 12, weight: .semibold)); Txt(L("ถามคุณค้างไว้", "It asked you something"), .small.weight(.semibold), T.needsText) }.foregroundStyle(T.needsText) }
-        }.padding(14).frame(maxWidth: .infinity, minHeight: 216, maxHeight: 216, alignment: .topLeading).background(on ? T.float : .clear, in: .rect(cornerRadius: 22, style: .continuous))
+        }.padding(14).frame(maxWidth: .infinity, minHeight: 224, maxHeight: 224, alignment: .topLeading).background(on ? T.float : .clear, in: .rect(cornerRadius: 22, style: .continuous))
           // (all of them are in it at first: that is the quiet look. Whoever is taken out has a dashed line and says so)
           .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(T.ink(over ? 0.04 : 0)).strokeBorder(T.ink(on ? 0.14 : 0.42), style: StrokeStyle(lineWidth: on ? 1 : 1.5, dash: on ? [] : [5, 5])).allowsHitTesting(false)).contentShape(.rect(cornerRadius: 22, style: .continuous)).opacity(can ? 1 : 0.5)
       }.buttonStyle(.plain).hand(can).disabled(!can).accessibilityLabel([name, quiet, murmur?.said ?? ""].filter { !$0.isEmpty }.joined(separator: ", ")).accessibilityAddTraits(on ? .isSelected : []).accessibilityHint(on ? L("จะหลับ แตะเพื่อให้ตื่นไว้", "It will sleep. Touch to leave it awake") : L("ตื่นอยู่ แตะเพื่อใส่ถัง", "It stays awake. Touch to put it into the bucket"))
