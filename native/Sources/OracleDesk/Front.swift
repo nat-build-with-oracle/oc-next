@@ -42,7 +42,8 @@ private struct PinChip: View {
   private struct Place { var since: Double, began: Double, mood: Mood, left: Double? = nil, isGuess = false }
   private var places: [String: Place] = [:]
   private var shown: [Busy] = []
-  private var isSettled = false
+  /// every computer had answered when the line was put together last
+  private(set) var isSettled = false
   /// when the next one goes, seconds from now
   private(set) var next: Double?
 
@@ -90,8 +91,10 @@ struct Working: View {
   @State private var stood: [Busy]?
   @Environment(\.isNarrow) private var narrow
   var body: some View {
-    let still = over || desk.menu.isOpen, all = desk.reminded(desk.line(still: still), still: still), ids = Set(all.map(\.id)), late = (still ? stood : nil).map { $0.filter { !ids.contains($0.id) } } ?? desk.behind(all)
-    if !all.isEmpty || !late.isEmpty { line(all, late).onChange(of: over) { stood = over ? late : nil } }
+    // (not before every computer has answered for the first time: the window may open under the pointer, and they would stand as they happened to come in, who waits for the person among them, until it leaves. The list
+    // of the computers does the same. hover=page: a check says that the pointer lies there)
+    let rests = (over || Boot.shared.nav.hovered == "page") && desk.hasHeardAll, still = rests || desk.menu.isOpen, all = desk.reminded(desk.line(still: still), still: still), ids = Set(all.map(\.id)), late = (still ? stood : nil).map { $0.filter { !ids.contains($0.id) } } ?? desk.behind(all)
+    if !all.isEmpty || !late.isEmpty { line(all, late).onChange(of: rests) { stood = rests ? late : nil } }
   }
   private enum Cell: Identifiable { case work(Busy), more(Int), rest(Busy); var id: String { switch self { case .work(let b), .rest(let b): b.id; case .more: "more" } } }
   /// one row of them. first: whoever stands behind the thin line; isBehind: there is somebody at work before it

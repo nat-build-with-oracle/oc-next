@@ -37,7 +37,7 @@ extension Desk {
     case "screen": corner.isScreen = v != "off"
     // the ones that rest, in the order in which they stand behind those at work
     // until every computer has answered, or has not: what stands on the page moves until then, and on a busy Mac that takes longer
-    case "settled": for _ in 0..<150 where reach.board.accounts.isEmpty || reach.board.accounts.contains(where: { $0.answer == .asking }) { try? await Task.sleep(for: .milliseconds(100)) }; try? await Task.sleep(for: .milliseconds(500))
+    case "settled": for _ in 0..<150 where reach.board.isAsking { try? await Task.sleep(for: .milliseconds(100)) }; try? await Task.sleep(for: .milliseconds(500))
     // the line of those at work, as it stands, and what each does; and the finder with these words in it (seek=), with the first eight it finds
     case "line": print("LINE " + line(still: false).map { "\(names[$0.first.id] ?? "?") \(Mood($0.first))" }.joined(separator: ", "))
     // tear=POINTS (so far apart are the hands now), snap=POINTS A SECOND (they let go)
@@ -68,7 +68,13 @@ extension Desk {
     case "swipe": swipe = Swipe(rawValue: v) ?? swipe; print("SWIPE \(swipe)")
     // what stands in the field of the open chat goes into a worktree of its own, as from the held send button
     case "splitoff": if !v.isEmpty { corner.draft = v }; splitsOff(corner)
+    // aside=WORDS: the field is switched to a new worktree, as from the arc over it, the words stand there; goes: where its words would go; push: its button
+    case "aside": corner.isApart = v != "off"; if v != "off", !v.isEmpty { corner.draft = v }
+    case "goes": print("GOES \(corner.session.map { goesApart(corner, $0) ? "worktree" : goesToAll(corner, $0) ? "all" : "chat" } ?? "none") \(corner.draft.isEmpty ? "empty" : corner.draft)")
+    case "push": sends(corner)
     case "split": pad.isSplit = true; if !v.isEmpty { pad.splitWords = v; split() }
+    // (until gh has told of a pull request, or why there is none: when that is, is the computer's affair)
+    case "reviewed": for _ in 0..<800 where !splits.contains(where: { $0.split.pr != nil || $0.split.why != nil }) { try? await Task.sleep(for: .milliseconds(50)) }
     case "splits": for x in splits { print("SPLIT \(x.note.issue ?? "-") \(x.split.step) round \(x.split.round) pr \(x.split.pr ?? 0) \(x.split.isOut == true ? "out" : "away") \(x.split.folder ?? "-") \(x.split.why ?? "")"); for t in x.split.stays?.things ?? [] { print("LEFT \(x.split.folder ?? "-") \(Say.thing(t))") } }; print("SPLITS \(splits.count)")
     #if os(macOS)
     // ignored=FOLDER,MAIN: what the real script finds in a worktree of this account that git ignores

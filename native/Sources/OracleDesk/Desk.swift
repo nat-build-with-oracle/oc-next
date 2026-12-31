@@ -248,7 +248,7 @@ enum Level: String, CaseIterable {
   /// The same, but none moves under the pointer. Not before everybody has answered for the first time: the window may open under the pointer,
   /// and the order would stay as they happened to come in
   func rows(under pointer: Bool) -> [Machine] {
-    let all = machines, asks = all.flatMap(\.accounts).contains { $0.answer == .asking }
+    let all = machines, asks = reach.board.isAsking
     defer { asked = asks }
     return steady.order(all, still: pointer && !asks && !asked)
   }
@@ -344,7 +344,7 @@ enum Level: String, CaseIterable {
     _ = passed
     let now = busy
     // (whoever is there when a computer answers for the first time was there before)
-    let all = inFront.stand(now, still: still, asks: reach.board.accounts.isEmpty || reach.board.accounts.contains { $0.answer == .asking }, isMet: { met.contains($0.first.account) }, began: began) { id in self.once(self.machines.flatMap { m in m.sessions.filter { self.soul($0) == id }.map { Placed(session: $0, machine: m) } }.sorted { self.said($0.session) > self.said($1.session) }).first { $0.id == id } }
+    let all = inFront.stand(now, still: still, asks: reach.board.isAsking, isMet: { met.contains($0.first.account) }, began: began) { id in self.once(self.machines.flatMap { m in m.sessions.filter { self.soul($0) == id }.map { Placed(session: $0, machine: m) } }.sorted { self.said($0.session) > self.said($1.session) }).first { $0.id == id } }
     met.formUnion(reach.board.accounts.filter { $0.answer == .ok }.map(\.account))
     // (one who has stopped goes after a moment, and nobody has to say anything for that)
     if let s = inFront.next, waker == nil { waker = Task { try? await Task.sleep(for: .seconds(s + 0.1)); waker = nil; passed += 1 } }
@@ -359,6 +359,7 @@ enum Level: String, CaseIterable {
     return at > 0 ? at : b.first.changed
   }
   @ObservationIgnored private let inFront = InFront()
+  var hasHeardAll: Bool { inFront.isSettled }
   /// the accounts that have answered already
   @ObservationIgnored private var met: Set<Account> = []
   @ObservationIgnored private var waker: Task<Void, Never>?
@@ -542,8 +543,10 @@ enum Level: String, CaseIterable {
   }
   /// The megaphone at the head of its places is one thing with the one in the field: pressed, all of them are read together and all of them hear what is written, until a place is pressed, or the cross in the field.
   /// (For some hours they were two, and with the megaphone on there was still an arrow that spoke to one place only. Nat, 31 Dec 2026)
-  func goesToAll(_ w: Watch, _ s: Session) -> Bool { w.isAll && !w.isScreen && w.asks == nil && w.bags.isEmpty && spots(of: s).count { !$0.session.isAsleep } > 1 }
-  func sends(_ w: Watch) { if let s = w.session, goesToAll(w, s) { tellsAll(w, s) } else { w.send(reach) } }
+  func goesToAll(_ w: Watch, _ s: Session) -> Bool { w.isAll && !w.isApart && !w.isScreen && w.asks == nil && w.bags.isEmpty && spots(of: s).count { !$0.session.isAsleep } > 1 }
+  func sends(_ w: Watch) { if let s = w.session, goesApart(w, s) { splitsOff(w) } else if let s = w.session, goesToAll(w, s) { tellsAll(w, s) } else { w.send(reach) } }
+  /// What is written in this field begins a piece of work beside this chat. (Also while its oracle asks something: these words are for somebody else)
+  func goesApart(_ w: Watch, _ s: Session) -> Bool { w.isApart && splitsFrom(s) != nil }
   /// What stands in the field of its card goes to every place it is in: as ⌘L does it in herdr. A command wants a second one, so it goes the way of the megaphone
   func tellsAll(_ w: Watch, _ s: Session) {
     let text = w.draft.trimmingCharacters(in: .whitespacesAndNewlines)

@@ -48,10 +48,10 @@ extension Desk {
       guard self.begins(text, from: home, pictures: paths, now: true) else { return }
       self.told = Told(face: self.face(s), who: who, what: L("แยกไปทำใน worktree ใหม่", "begins it in a worktree of its own"), undo: nil, yes: (L("ดู", "Look"), { [weak self] in self?.splits(from: home) }))
     }
-    if bags.isEmpty { go([]); w.draft = ""; return w.focus.take() }
+    if bags.isEmpty { go([]); (w.draft, w.isApart) = ("", false); return w.focus.take() }
     // (its pictures have to be on the Mac first: until then the words stay in the field)
     Task {
-      do { var paths: [String] = []; for b in bags { paths.append(try await b.arrives()) }; go(paths); if w.session?.spot == s.spot { w.draft = ""; for b in bags { w.drop(b) } } }
+      do { var paths: [String] = []; for b in bags { paths.append(try await b.arrives()) }; go(paths); if w.session?.spot == s.spot { (w.draft, w.isApart) = ("", false); for b in bags { w.drop(b) } } }
       catch { w.problem = Say.problem((error as? PurrError)?.message ?? error.localizedDescription) }
     }
   }
