@@ -38,9 +38,10 @@ mkdir -p "$out"/{all,line,open,red,newer}/data
 go line "split=One;split=Two;split=Three;split=Four;wait=6;splits;press=Start now;wait=5;splits" &
 # where others can see it the person is asked first
 echo 1 > "$out/open/public"; go open "split=Paint the fence;wait=3;splits;tree=$out/open1.tree;press=Open it;wait=4;splits" &
+# (the words leave the field when the picture is on the Mac, so that takes a moment)
 # From the held send button of a chat: it begins at once, also when three are at it, and the chat goes on. A picture goes to whoever is in the worktree, and not into the issue
 sips -s format png -Z 300 ../docs/pictures/one.jpg --out "$out/shed.png" > /dev/null
-go off "split=One;split=Two;split=Three;wait=4;watch=Solis;wait=1;bag=$out/shed.png;wait=.6;splitoff=Paint this shed;wait=.4;tree=$out/off1.tree;wait=6;splits;sent;press=Look;wait=.6;tree=$out/off2.tree" 90 &
+go off "split=One;split=Two;split=Three;wait=4;watch=Solis;wait=1;bag=$out/shed.png;wait=.6;splitoff=Paint this shed;wait=2.5;tree=$out/off1.tree;wait=5;splits;sent;press=Look;wait=.6;tree=$out/off2.tree" 90 &
 go bare "watch=Solis;wait=1;bag=$out/shed.png;wait=.6;splitoff;wait=1;splits;tree=$out/bare.tree" &
 # nothing red is merged
 echo 1 > "$out/red/prs"; echo FAILURE > "$out/red/checks"; go red "split=Mend the pump;wait=9;splits;tree=$out/red.tree" &
