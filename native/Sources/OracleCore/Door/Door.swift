@@ -107,6 +107,10 @@ import Observation
       case "GET /one/menu": return .json(WireAskAnswer(ask: try await reach.menu(id)))
       case "GET /one/face": guard let d = await picture(id) else { throw PurrError(status: 404, message: "no picture") }; return .data(200, d, "image/png")
       case "POST /one/file": let name = try reach.keep(a.body, a.query["name"] ?? "file"); return .json(WireUpload(path: name, mediaType: Transcript.mediaType(name)))
+      case "GET /one/sent": return .json(try await reach.sentPictures())
+      case "POST /one/sent": let k: DoorKeeps = try said(); return .json(try await reach.keepsSent(k.most))
+      case "POST /one/sent/clear": let i: DoorIDs = try said(); return .json(try await reach.clearsSent(i.ids))
+      case "GET /one/sent/picture": return .data(200, try await reach.picture("sent:\(a.query["small"] != nil ? "small/" : "")\(a.query["name"] ?? "")"), "application/octet-stream")
       // (a large one in pieces: BigFile.swift)
       case "GET /one/piece": return .json(DoorPiece(at: reach.had(a.query["key"] ?? "")))
       case "POST /one/piece":

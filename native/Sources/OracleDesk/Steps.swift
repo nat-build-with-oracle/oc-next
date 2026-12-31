@@ -157,7 +157,10 @@ extension Desk {
     case "seek": seeks(v); print("FOUND " + found(v).prefix(8).map(\.name).joined(separator: ", ") + " | \(found(v).count)")
     case "rested": print("RESTED " + recent(besides: busy).map { names[$0.first.id] ?? "?" }.joined(separator: ", "))
     // a picture or a file into the field of whoever is looked at: bag=PATH
+    case "bag" where v.hasPrefix("sent:"): if let p = try? await reach.sentPictures().all.first(where: { $0.title == v.dropFirst(5) }) { corner.attach(p, reach) } else { print("STAGE not sent: \(v)") }
     case "bag": corner.attach([URL(fileURLWithPath: v)], reach)
+    // the pictures that were sent before, to choose from. history=100: older than the last so many counts as old
+    case "history": if let n = Int(v) { do { _ = try await reach.keepsSent(n) } catch { print("STAGE \(error)") } }; corner.showsSent = v != "off"
     case "pick": if let n = Int(v) { corner.answer(n, nil, reach) }
     case "side": if let to = Watch.Side(rawValue: v) { if hornEdge != to { shift(corner.isBeside ? corner : nil) } } else { print("STAGE no side \(v)") }
     // as if a finger had drawn the card to its edge

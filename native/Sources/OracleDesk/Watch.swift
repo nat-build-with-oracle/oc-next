@@ -285,17 +285,23 @@ import SwiftUI
     private(set) var size: Int?
     /// why it did not get there
     private(set) var trouble: String?
+    /// its name on the Mac, of one that was sent before
+    let sent: String?
     @ObservationIgnored private let go: (Bag) async throws -> String
     @ObservationIgnored private var way: Task<String, Error>?
-    init(_ name: String, _ local: URL?, _ reach: any Reaching, for chat: String? = nil, _ fetch: @escaping @Sendable () async -> URL?) {
-      (self.name, self.local) = (name, local)
+    /// sent: it is on the Mac already, under this name, and is not brought there again
+    init(_ name: String, _ local: URL?, _ reach: any Reaching, sent: String? = nil, size: Int = 0, for chat: String? = nil, _ fetch: @escaping @Sendable () async -> URL?) {
+      (self.name, self.local, self.size, self.sent) = (name, local, size >= 1_000_000 ? size : nil, sent)
       go = { bag in
+        // (a film that lies on the Mac is not brought here only to be named)
+        if let sent, !bag.file.isImage { return sent }
         if bag.local == nil || !bag.isHere {
           guard let u = await fetch() else { throw PurrError.unreadable }
           // (made ready beside the screen's own work, for the field and for the chat)
           for side in [Bag.side, Shots.large.width] { await Pictures.prepare(u, max: side) }
-          (bag.local, bag.name, bag.isHere) = (u, u.lastPathComponent, true)
+          (bag.local, bag.name, bag.isHere) = (u, sent == nil ? u.lastPathComponent : bag.name, true)
         }
+        if let sent { return sent }
         let n = (try? FileManager.default.attributesOfItem(atPath: bag.local!.path))?[.size] as? Int ?? 0
         if n >= 1_000_000 { bag.size = n }
         return try await reach.upload(bag.local!, name: bag.name, for: chat) { p in Task { @MainActor [weak bag] in if n > 20 << 20, bag?.isUp == false { bag?.part = p } } }.path
@@ -329,6 +335,16 @@ import SwiftUI
     problem = nil
     bags.append(Bag(name, local, reach, for: session?.id, fetch))
   }
+  /// one that was sent before (SentPage.swift)
+  func attach(_ p: SentPicture, _ reach: any Reaching) {
+    guard session != nil, asks == nil, bags.count < 10 else { return }
+    problem = nil
+    bags.append(Bag(p.title, nil, reach, sent: p.name, size: p.bytes) { await Boot.shared.store.shown(p.file(small: false)) })
+  }
+  /// those of them that wait in some field here, whoever's it is: they are not to be deleted
+  var sentAgain: Set<String> { Set((bags + Self.keptBags.values.flatMap { $0 }).compactMap(\.sent)) }
+  /// the pictures that were sent stand over the page, to choose from
+  var showsSent = false
   func drop(_ b: Bag) { b.stops(); bags.removeAll { $0.id == b.id } }
   /// what was sent from here is shown as it was picked: out of the transcript it would have to be fetched again
   private var sentFiles: [String: [Attachment]] = [:]
@@ -1375,6 +1391,7 @@ private struct WriteBack: View {
     }.padding(.horizontal, 12).padding(.vertical, 11).moves(.easeOut(duration: 0.18), w.bags.count)
       .onChange(of: s.id) { v.drops(); v.hasSpoken = false }.onChange(of: w.draft.isEmpty) { if w.draft.isEmpty { v.hasSpoken = false } }.onDisappear { v.drops() }
       .sensoryFeedback(.impact(weight: .medium), trigger: speaks)
+      .sheet(isPresented: $w.showsSent) { SentPage(w: w, reach: desk.reach) }
       #if os(iOS)
       .modifier(FieldMoons(desk: desk, w: w, s: s))
       #endif
@@ -1396,10 +1413,13 @@ private struct WriteBack: View {
   private var plus: some View {
     let mark = Image(systemName: "plus").font(.system(size: 17, weight: .medium)).foregroundStyle(T.text).frame(width: desk.isPhone ? 44 : 34, height: desk.isPhone ? 44 : 34).contentShape(Circle())
     #if os(iOS)
-    return AttachMenu(add: { name, fetch in w.attach(name, nil, desk.reach, fetch) }, done: { w.focus.take() }) { mark }.tint(T.text)
+    return AttachMenu(add: { name, fetch in w.attach(name, nil, desk.reach, fetch) }, done: { w.focus.take() }, sent: { w.showsSent = true }) { mark }.tint(T.text)
     #else
     let words = L("แนบรูปหรือไฟล์", "Attach a picture or a file")
-    return Button { Mac.pickFiles { w.attach($0, desk.reach); w.focus.take() } } label: { mark }.buttonStyle(.plain).hand().help(words).accessibilityLabel(words)
+    return Menu {
+      Button(L("เลือกไฟล์หรือรูป…", "Choose files or pictures…"), systemImage: "folder") { Mac.pickFiles { w.attach($0, desk.reach); w.focus.take() } }
+      Button(L("รูปและไฟล์ที่ส่งไปแล้ว…", "Sent before…"), systemImage: "clock.arrow.circlepath") { w.showsSent = true }
+    } label: { mark }.menuIndicator(.hidden).buttonStyle(.plain).hand().help(words).accessibilityLabel(words)
     #endif
   }
 }

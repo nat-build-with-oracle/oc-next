@@ -164,7 +164,12 @@ Picked, taken with the camera, pasted or dropped, on the Mac, an iPad or an iPho
 | in a step | opened, a step shows the pictures that the oracle looked at (out of the transcript: they are there when the file is gone), or else those whose whole path it names, a file it wrote or a command made (`disk:`, as the file is now). Nothing is looked for or loaded while it is closed, and its box is as high before as after |
 
 Claude Code reads a picture before it takes a Return, and one that comes too early is lost. So the script looks into the transcript until the picture is
-there, and presses Return again while it still stands in the field (`Scripts.prompt`). Nothing takes the copies away again.
+there, and presses Return again while it still stands in the field (`Scripts.prompt`).
+
+The copies on the Mac are the history of what was sent (`SentShelf.swift`). In Oracle Desk **+ > Sent before** shows them by day, each with its size, and the sum: a click shows a picture large, the ring in
+its corner puts it into the message, and the copy that is there is used again. A film or another file has a sign and its name: it may be 2 GB, and is neither read nor fetched for this. Nothing is deleted by itself. All that are older than the last 200 (or 100, 500, none) are offered to be deleted, in a list with their
+names, number and size, and only that list goes. Never in it: what is of the last day, and those that a waiting message, a draft, a canvas or a mission still names. Pieces of a large file on their way (`.part-…`) are neither shown nor deleted here,
+and copies that were carried to other accounts stay there. `scripts/sent.sh` proves it.
 
 ## Plugins
 
