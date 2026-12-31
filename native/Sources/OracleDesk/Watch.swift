@@ -791,8 +791,8 @@ private struct WatchCard: View {
     let mood = moods.min { $0.rawValue < $1.rawValue } ?? .free, these = together ? all.filter { Mood($0.session) == mood } : []
     let said = these.isEmpty || these.count == all.count ? mood.words : mood.words + " · " + (these.count == 1 ? desk.at(these[0].session) : L("\(these.count) ใน \(all.count) ที่", "\(these.count) of \(all.count)"))
     return VStack(spacing: 0) {
-      if isTight { lowHead(name).contentShape(Rectangle()).holds(desk, s, from: .card) }
-      else if desk.isPhone { phoneHead(name, said, mood, together ? all.count : 1).contentShape(Rectangle()).holds(desk, s, from: .card) } else {
+      if isTight { lowHead(name).headText().contentShape(Rectangle()).holds(desk, s, from: .card) }
+      else if desk.isPhone { phoneHead(name, said, mood, together ? all.count : 1).headText().contentShape(Rectangle()).holds(desk, s, from: .card) } else {
       Art(face: desk.face(s), height: art).overlay(alignment: .top) {
         HStack(spacing: 8) {
           if s.isAsleep, !together { HStack(spacing: 7) { Image(systemName: Resting.moon).font(.system(size: 11, weight: .bold)).foregroundStyle(.white); Txt(s.isWaking ? Resting.waking : L("หลับ", "asleep") + (s.slept.map { " · " + Resting.since($0) } ?? ""), .small.weight(.semibold), .white) }.padding(.horizontal, 12).frame(height: Hand.level + 4).background(.black.opacity(0.5), in: .capsule) }
@@ -898,7 +898,8 @@ private struct WatchCard: View {
             Button { desk.shut(w) } label: { large("xmark") }.buttonStyle(.plain).accessibilityLabel(L("ปิด", "Close"))
           }
           Spacer(minLength: 0)
-          Txt(name, .title, T.text).lineLimit(1).minimumScaleFactor(0.6).padding(.horizontal, 6)
+          // (a smaller size where the name is long. Not `minimumScaleFactor`: with larger text iOS then gave it the room of the small letters and drew the large ones, cut)
+          ViewThatFits(in: .horizontal) { Txt(name, .title, T.text); Txt(name, .title.plus(-6), T.text); Txt(name, .beside, T.text) }.lineLimit(1).padding(.horizontal, 6)
           HStack(spacing: 6) {
             if places > 1 { Txt(L("อยู่ \(places) ที่", "In \(places) places"), .body, T.text2).lineLimit(1) } else {
               if s.worktree != nil { Image(systemName: "arrow.triangle.branch").font(.system(size: 13, weight: .semibold)).foregroundStyle(T.worksText) }
@@ -934,7 +935,7 @@ private struct WatchCard: View {
     return Button { show(t) } label: {
       Txt(words, .small.weight(.semibold), on ? T.onText : T.text).lineLimit(1).minimumScaleFactor(0.8).frame(maxWidth: .infinity).frame(height: 44).background(on ? T.text : .clear, in: .capsule)
         .overlay(alignment: .topTrailing) { if asks, !on { Circle().fill(T.needs).frame(width: 8, height: 8).offset(x: -9, y: 9) } }.contentShape(Capsule())
-    }.buttonStyle(.plain).accessibilityLabel(words).accessibilityAddTraits(on ? .isSelected : [])
+    }.buttonStyle(.plain).accessibilityShowsLargeContentViewer { Text(words) }.accessibilityLabel(words).accessibilityAddTraits(on ? .isSelected : [])
   }
   @ViewBuilder private var others: some View {
     if desk.canSleep(s) { Button { desk.letSleep(s) } label: { Label(desk.place(of: s).map { L("ให้ \($0) หลับ", "Let \($0) sleep") } ?? Resting.sleep, systemImage: Resting.moon) } }

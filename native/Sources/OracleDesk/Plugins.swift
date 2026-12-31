@@ -114,6 +114,8 @@ private struct PackTile: View {
       tile(PartsTile(id: p.id, name: p.name, icon: plugin.icon, size: size, state: state, fed: s.plugin.fed.map { PartsFed(face: who?.face, name: who?.name ?? p.name, at: Date(timeIntervalSince1970: Double($0.at)), say: $0.say) }, isNews: isNews, isOld: PluginTiles.isOld(s.plugin, time),
         look: T.parts, now: time, agent: { desk.agent($0, in: s.seen) }, again: { if plugin.state == .on { desk.shelf.again(k) } else { desk.shelf.open(p.id, at: spot.onScreen) } }, does: { desk.does($0, k) }), light)
     }
+    // (a tile keeps its size, so its words cannot grow without an end: a word would be broken in the middle)
+    .headText(desk.isPhone ? .xLarge : .accessibility5)
     .animation(owes ? .easeOut(duration: Flight.rolls) : nil, value: now.seen?.parts)
     .overlay { if over { shape.strokeBorder(T.ink(0.16), lineWidth: 1).allowsHitTesting(false) } }.onHover { over = $0 }
     // (no button: its own buttons and faces lie in it, and one who hears the page has to find them)

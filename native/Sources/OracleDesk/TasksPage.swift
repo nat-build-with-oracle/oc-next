@@ -298,7 +298,7 @@ struct OneOf<V: Hashable>: View {
           Txt(words(o), .small.weight(.medium), on ? T.text : T.text2).fixedSize().padding(.horizontal, 12).frame(height: Hand.level).background { if on { Capsule().fill(T.chosen).shadow(color: .black.opacity(0.14), radius: 1, y: 1) } }.frame(height: Hand.press).contentShape(Rectangle())
         }.buttonStyle(.plain).hand().accessibilityLabel(L("ดู\(words(o))", "Show \(words(o).lowercased())")).accessibilityAddTraits(on ? .isSelected : [])
       }
-    }.padding(.horizontal, 2).background { Capsule().fill(T.ink(0.07)).frame(height: Hand.level + 4) }.frame(height: Hand.press)
+    }.headText().padding(.horizontal, 2).background { Capsule().fill(T.ink(0.07)).frame(height: Hand.level + 4) }.frame(height: Hand.press)
   }
 }
 
