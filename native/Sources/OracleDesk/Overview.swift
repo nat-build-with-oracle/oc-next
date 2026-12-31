@@ -24,7 +24,7 @@ struct Overview<Top: View>: View {
   @State private var over = false
   @State private var heal: CGFloat = 0
   var body: some View {
-    let all = desk.rows(under: over), pins = desk.pinsAside ? [] : desk.pins, isList = desk.page.isList
+    let all = desk.rows(under: over || Boot.shared.nav.hovered == "page"), pins = desk.pinsAside ? [] : desk.pins, isList = desk.page.isList
     GeometryReader { g in
       // whoever is looked at stands beside the page, not on it
       let ground = desk.under(g.size.width), isGone = desk.ground(g.size.width).isFull, width = g.size.width - ground.taken, narrow = width < 600, slim = width < 480 || g.size.height < 420

@@ -27,6 +27,10 @@ public struct Places: Codable, Equatable, Sendable {
   /// (whoever shows them hears also when one has been silent for longer: that comes with the clock, and nothing in them changes with it)
   public internal(set) var accounts: [AccountState] { get { _ = silence; return told } set { if told != newValue { told = newValue } } }
   private var told: [AccountState] = []
+  /// Every computer there is stands in `accounts`. (This one answers at once and is shown at once, before anybody has asked who else there is: until then all that are known have answered, and that is not everybody)
+  var knowsAll = false
+  /// somebody has not answered yet for the first time
+  public var isAsking: Bool { !knowsAll || told.isEmpty || told.contains { $0.answer == .asking } }
   private var silence: [String: Int] = [:]
   /// by an oracle's id: the look the person gave it in Oracle Chat, on whichever of the computers
   public internal(set) var faces: [String: Face] = [:]
@@ -179,6 +183,8 @@ public final class Reach: Reaching, @unchecked Sendable {
       for a in now where lock.withLock({ (again[a] ?? .distantPast) <= .now }) { g.addTask { await self.look(a) } }
       for u in places.purrbots.compactMap({ URL(string: $0) }) where ["http", "https"].contains(u.scheme) && u.host != nil { g.addTask { await self.ask(u) } }
     }
+    // (now, and not when they were put on the list: those who answer at once may be there before a page has seen that they were asked)
+    Task { @MainActor in if !board.knowsAll { board.knowsAll = true } }
     await lookAtOwn()
     Task { @MainActor in board.looked = .now }
   }

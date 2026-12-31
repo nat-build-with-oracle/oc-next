@@ -11,6 +11,7 @@ import SwiftUI
 ///   offline  up=POINTS  bottom  escape  look=dark|light  lang=th|en  text=small|normal|large  size=WxH
 ///   click=X,Y (from the window's top left)  dclick=X,Y  rclick=X,Y  oclick=X,Y (with Option)  wheel=X,Y,DY (up is +)  key=cmd+k  type=TEXT  press=LABEL (a control by its name)
 ///   url=ADDRESS (as macOS hands one to the app)
+///   (a place may be a name, too: click=[Solis, attic] is the middle of the first button whose name begins with that, [Solis, attic|37] is 37 points under its upper edge)
 ///   carry=X1,Y1,X2,Y2 (held, taken along and let go there)  pull=X1,Y1,X2,Y2 (pressed and drawn at once)  grab=X1,Y1,X2,Y2 (the same, and it stays down), hang=… (the same after a hold), letgo=X,Y, stay=X,Y,MS (down for so long)
 ///   mark=WORD (as a Japanese keyboard holds it before it is chosen)  field (what the text field shows)
 ///   hover=ID (the pointer over a Hover with that id: a chat, a message)
@@ -30,6 +31,10 @@ import SwiftUI
     // (the size of a check is not the person's. AppKit keeps the last one for the next start, and run with the installed app each check changed how large Oracle Desk came back)
     w.setFrameAutosaveName("")
     w.alphaValue = 0
+    // The mouse of this Mac is somebody's: where it happens to lie is no part of a check. (The window opens in the middle of the screen. With the pointer there the page took it for one that lies over it, and
+    // held the faces in the order in which they came in: another one from run to run.) What a script does with a mouse goes to the window itself, and that it still hears
+    w.ignoresMouseEvents = true
+    away(w)
     try? await Task.sleep(for: .seconds(0.2))
     let size = (boot.argument("size") ?? "").split(separator: "x").compactMap { Double($0) }
     place(w, size.count == 2 ? CGSize(width: size[0], height: size[1]) : CGSize(width: 1280, height: 820))
@@ -39,7 +44,7 @@ import SwiftUI
     while !parts.isEmpty {
       let part = parts.removeFirst()
       let p = part.split(separator: "=", maxSplits: 1).map(String.init)
-      let name = p[0].trimmingCharacters(in: .whitespaces), v = p.count > 1 ? p[1] : ""
+      let name = p[0].trimmingCharacters(in: .whitespaces), v = p.count > 1 ? named(p[1], w) : ""
       let xy = v.split(separator: ",").compactMap { Double($0) }
       switch name {
       case "follow":
@@ -86,7 +91,8 @@ import SwiftUI
       case "url": if let u = URL(string: v) { NSApp.delegate?.application?(NSApp, open: [u]) }
       case "press": let ok = press(v); print(ok ? "PRESSED \(v)" : "NOT FOUND \(v)")
       // Reduce Motion, for this app alone, and told to it as macOS tells it: the setting of this Mac is the person's
-      case "motion": Motion.pretended = v == "less"; switched = .now
+      // (less and full are ours. on and off are for the plugins that draw by themselves, OracleDesk/Guests.swift)
+      case "motion" where ["less", "full"].contains(v): Motion.pretended = v == "less"; switched = .now
       case "rings": await rings(v)
       case "tree": let t = tree(w); if v.isEmpty { print(t) } else { try? t.write(toFile: v, atomically: true, encoding: .utf8) }
       case "shot": try? await Task.sleep(for: .seconds(0.45)); shoot(v)
@@ -129,11 +135,22 @@ import SwiftUI
       return
     }
   }
+  /// [NAME] or [NAME|37] in a step: where the first button stands whose name begins with that, its middle, or so many points under its upper edge. So a check presses what it means, and not where that stood once
+  private static func named(_ v: String, _ w: NSWindow) -> String {
+    guard v.hasPrefix("[") || v.contains(",[") else { return v }
+    return v.replacing(/\[([^\]|]+)(?:\|(\d+))?\]/) { m in
+      let top = NSScreen.screens.first?.frame.height ?? 0
+      var at: CGRect?
+      ask { _, role, label, r in if role == "Button", label.hasPrefix(m.1), r.width > 0 { at = r }; return at != nil }
+      guard let at else { print("NOT FOUND \(m.1)"); return "-1,-1" }
+      return "\(Int(at.midX - w.frame.minX)),\(Int((m.2.flatMap { Double($0) }.map { at.minY + $0 } ?? at.midY) - (top - w.frame.maxY)))"
+    }
+  }
+  private static func away(_ w: NSWindow) { w.setFrameOrigin(NSPoint(x: (NSScreen.screens.map(\.frame.maxX).max() ?? 0) - 1, y: NSScreen.main?.visibleFrame.minY ?? 0)) }
   private static func place(_ w: NSWindow, _ size: CGSize?) {
     if let size { w.setContentSize(size) }
     // behind everything, and past the edge of the last screen, so nobody is disturbed
-    let right = NSScreen.screens.map(\.frame.maxX).max() ?? 0
-    w.setFrameOrigin(NSPoint(x: right - 1, y: NSScreen.main?.visibleFrame.minY ?? 0))
+    away(w)
     w.orderBack(nil)
   }
   private static func mouse(_ w: NSWindow, _ x: Double, _ y: Double, _ down: NSEvent.EventType, _ up: NSEvent.EventType, clicks: Int = 1) {

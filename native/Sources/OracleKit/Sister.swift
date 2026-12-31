@@ -28,6 +28,8 @@ import SwiftUI
     let way = chat.flatMap { $0.addingPercentEncoding(withAllowedCharacters: .alphanumerics) }.map { "chat/\($0)?from=\(from)" } ?? ""
     guard canOpen, let url = URL(string: "\(scheme)://\(way)") else { return }
     #if os(macOS)
+    // (a run for a check only says what it would open: the other app is the person's)
+    if Boot.shared.isStage { print("OPENED \(url)"); return }
     guard let app else { return }
     NSWorkspace.shared.open([url], withApplicationAt: app, configuration: NSWorkspace.OpenConfiguration())
     #else
@@ -38,6 +40,8 @@ import SwiftUI
   @ObservationIgnored private var app: URL?
   /// the one that runs, before any other copy on this Mac: two of them would get in each other's way
   private func look() {
+    // (and to a check it is there, whatever is on this Mac)
+    if Boot.shared.isStage { if !canOpen { canOpen = true }; return }
     let url = NSRunningApplication.runningApplications(withBundleIdentifier: id).first?.bundleURL ?? NSWorkspace.shared.urlForApplication(withBundleIdentifier: id)
     let types = url.flatMap { NSDictionary(contentsOf: $0.appending(path: "Contents/Info.plist")) }?["CFBundleURLTypes"] as? [[String: Any]] ?? []
     app = url
