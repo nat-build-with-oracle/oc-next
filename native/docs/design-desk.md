@@ -266,7 +266,8 @@ A picture goes to the Mac at once. What has more than 20 megabytes, a film from 
 
 A small loudspeaker stands over the field of a chat, at the left (`Aloud.swift`, `OracleKit/Mouth.swift`). Pressed, every new answer in that chat is read aloud when its turn is over. One answer alone is read out of its menu.
 
-- **With the voices of the system**: nothing leaves the device, nothing is kept. A better voice that the person has fetched in the settings is taken by itself.
+- **With the voice the person has named on the Mac**, when there is one: `"speaks": {"url": "http://…/v1/audio/speech", "voice": "…"}` in `voice.json`, anything that answers as OpenAI's does. A device asks through the Mac. Only then the words leave it, and only those that are said.
+- **Else with the voices of the system**: nothing leaves the device, nothing is kept. A better one that the person has fetched in the settings is taken by itself.
 - **The Thai with a Thai voice, the English in it with an English one.** Code, tables, addresses and paths are not read, and of a long answer only the beginning: the rest is in the chat.
 - **Only the chat that is open, and only what is new.** What stood there before is not read, nor when one comes back to it.
 - **One mouth, one ear**: whoever presses a microphone ends it at once. While it reads, the loudspeaker is the way to stop it.

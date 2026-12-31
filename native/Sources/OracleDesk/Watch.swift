@@ -1251,7 +1251,7 @@ private extension View {
     contextMenu {
       if !isMine {
         let m = Mouth.shared, id = Watch.voiced(words)
-        if m.reads == id { Button { m.stops() } label: { Label(L("หยุดอ่าน", "Stop reading"), systemImage: "speaker.slash") } } else { Button { m.says(words, id: id) } label: { Label(L("อ่านให้ฟัง", "Read it aloud"), systemImage: "speaker.wave.2") } }
+        if m.reads == id { Button { m.stops() } label: { Label(L("หยุดอ่าน", "Stop reading"), systemImage: "speaker.slash") } } else { Button { m.says(words, id: id) { [reach = desk.reach] in try await reach.speak($0) } } label: { Label(L("อ่านให้ฟัง", "Read it aloud"), systemImage: "speaker.wave.2") } }
       }
       Button { Clip.copy(words) } label: { Label(L("คัดลอก", "Copy"), systemImage: "doc.on.doc") }
       Button { let who = desk.names[s.id] ?? s.soul; desk.passesOn(isMine ? words : L("ส่งต่อจาก \(who):", "Forwarded from \(who):") + "\n\n" + words) } label: { Label(L("ส่งต่อ…", "Forward…"), systemImage: "arrowshape.turn.up.right") }

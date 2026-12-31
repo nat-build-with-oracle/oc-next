@@ -2,8 +2,8 @@ import AVFoundation
 import Observation
 import OracleCore
 
-// An answer is read aloud (Nat, 31 Dec 2026: "ทำปลั๊กอินให้มันพูดออก"), with the voices of the system: nothing leaves the device and nothing is kept. One is read at a time, and there is one speaker for the
-// whole app: whoever begins to listen, or presses the microphone, ends it.
+// An answer is read aloud (Nat, 31 Dec 2026: "ทำปลั๊กอินให้มันพูดออก"). With the voice that the person has named on the Mac, when there is one (voice.json, OracleCore/Hearing.swift): only then the words
+// leave it. Else with the voices of the system, and nothing does. Nothing is kept. One is read at a time, and there is one speaker for the whole app: whoever begins to listen ends it.
 
 @MainActor @Observable public final class Mouth: NSObject {
   public static let shared = Mouth()
@@ -13,21 +13,44 @@ import OracleCore
   @ObservationIgnored public var isMute = Boot.shared.isStage
   @ObservationIgnored public private(set) var said: [String] = []
   @ObservationIgnored private var voice: AVSpeechSynthesizer?
+  @ObservationIgnored private var player: AVAudioPlayer?
+  @ObservationIgnored private var job: Task<Void, Never>?
   @ObservationIgnored private var last: ObjectIdentifier?
   /// one language after the other, as it stands in the sentence
   public struct Part: Equatable, Sendable { public var text: String, isThai: Bool }
 
-  public func says(_ text: String, id: String) {
+  /// better: a voice that is fetched, when there is one
+  public func says(_ text: String, id: String, better: (@Sendable (String) async throws -> Data)? = nil) {
     stops()
-    let parts = Self.parts(Self.spoken(text))
+    let words = Self.spoken(text), parts = Self.parts(words)
     guard !parts.isEmpty else { return }
     OrbEar.open?.ends(); Ear.open?.gives()
     reads = id
-    if isMute { said.append(parts.map { ($0.isThai ? "th:" : "en:") + $0.text }.joined(separator: " | ")); return }
+    guard let better else { says(parts); return }
+    job = Task { [weak self] in
+      let sound = try? await better(words)
+      guard let self, !Task.isCancelled, self.reads == id else { return }
+      if let sound, self.plays(sound) { return }
+      self.says(parts)
+    }
+  }
+  /// no: it is no sound that this device can play
+  private func plays(_ d: Data) -> Bool {
+    guard let p = try? AVAudioPlayer(data: d), p.duration > 0.2 else { return false }
+    if isMute { said.append("fetched: \(String(format: "%.1f", p.duration)) s"); return true }
+    loud()
+    player = p; p.delegate = self
+    return p.play()
+  }
+  /// (music goes on, softer)
+  private func loud() {
     #if os(iOS)
-    // (music goes on, softer)
     let s = AVAudioSession.sharedInstance(); try? s.setCategory(.playback, mode: .spokenAudio, options: [.duckOthers]); try? s.setActive(true)
     #endif
+  }
+  private func says(_ parts: [Part]) {
+    if isMute { said.append(parts.map { ($0.isThai ? "th:" : "en:") + $0.text }.joined(separator: " | ")); return }
+    loud()
     let v = voice ?? AVSpeechSynthesizer(); voice = v; v.delegate = self
     for p in parts {
       let u = AVSpeechUtterance(string: p.text)
@@ -38,6 +61,7 @@ import OracleCore
   public func stops() {
     guard reads != nil else { return }
     (reads, last) = (nil, nil)
+    job?.cancel(); job = nil; player?.stop(); player = nil
     voice?.stopSpeaking(at: .immediate); quiet()
   }
   private func quiet() {
@@ -86,6 +110,9 @@ import OracleCore
     guard t.contains(where: { $0.isLetter || $0.isNumber }) else { return }
     out.append(Part(text: t, isThai: isThai))
   }
+}
+extension Mouth: AVAudioPlayerDelegate {
+  nonisolated public func audioPlayerDidFinishPlaying(_ p: AVAudioPlayer, successfully: Bool) { Task { @MainActor in if self.player != nil { self.stops() } } }
 }
 extension Mouth: AVSpeechSynthesizerDelegate {
   nonisolated public func speechSynthesizer(_ s: AVSpeechSynthesizer, didFinish u: AVSpeechUtterance) { let id = ObjectIdentifier(u); Task { @MainActor in ends(id) } }

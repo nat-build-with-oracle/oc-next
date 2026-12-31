@@ -23,12 +23,12 @@ extension Watch {
     if isAloud { Self.aloud.insert(Self.seatName(s)) } else { Self.aloud.remove(Self.seatName(s)); Mouth.shared.stops() }
     if keeps { UserDefaults.standard.set(Array(Self.aloud), forKey: "aloud") }
   }
-  func readsAloud(_ s: Session) {
+  func readsAloud(_ s: Session, _ reach: any Reaching) {
     guard isAloud, let t = answer(s) else { return }
     let id = Self.voiced(t)
     defer { heardTo = id }
     // (a chat that was opened just now: what it said before is no news)
-    if let was = heardTo, was != id { Mouth.shared.says(t, id: id) }
+    if let was = heardTo, was != id { Mouth.shared.says(t, id: id) { try await reach.speak($0) } }
   }
 }
 
@@ -43,7 +43,7 @@ struct AloudButton: View {
         if going { Text(L("กำลังอ่าน · หยุด", "Reading · Stop")).font(Role.small.weight(.medium).font).lineLimit(1) }
       }.foregroundStyle(going || w.isAloud ? T.text : T.text3).padding(.horizontal, 8).frame(height: Hand.hasTouch ? 38 : 24).contentShape(Rectangle())
     }.buttonStyle(.plain).hand().help(words).accessibilityLabel(words)
-      .onChange(of: w.answer(s)) { w.readsAloud(s) }.onAppear { if w.heardTo == nil { w.heardTo = w.answer(s).map(Watch.voiced) } }
+      .onChange(of: w.answer(s)) { w.readsAloud(s, desk.reach) }.onAppear { if w.heardTo == nil { w.heardTo = w.answer(s).map(Watch.voiced) } }
       .onChange(of: s.id) { m.stops() }.onDisappear { m.stops() }
   }
 }
