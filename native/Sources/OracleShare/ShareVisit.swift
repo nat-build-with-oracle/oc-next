@@ -1,0 +1,128 @@
+import Foundation
+import Observation
+
+/// A chat of somebody else's, seen from the friend's device: from the link to the last word. It asks nobody before the person has pressed, and has nothing to do with the computers that this app is connected to
+@MainActor @Observable public final class ShareVisit: Identifiable {
+  /// invited: the link was opened. door: with the six figures, as soon as the Mac has answered
+  public enum Stand: Equatable, Sendable { case invited, door(String?), inside, over(Over) }
+  /// used: the link opens nothing any more. stopped: whoever shared it has ended it. moved: they began a new chat. time: it was open as long as it may be. left: the friend went
+  public enum Over: Equatable, Sendable { case used, stopped, moved, time, left }
+  /// Why nobody answers. away: the app of the one who shares is not there, since then
+  public enum Quiet: Equatable, Sendable { case noNet, away(Date), full }
+  public nonisolated let id = UUID()
+  public let link: ShareLink, friend: ShareFriend
+  public private(set) var stand = Stand.invited
+  public private(set) var quiet: Quiet?
+  public var card: ShareCard? { link.card }
+  @ObservationIgnored private let me = ShareLines.me()
+  @ObservationIgnored private var door: ShareRelay?
+  @ObservationIgnored private var line: ShareRelay?
+  @ObservationIgnored private var direct: (any ShareStraight)?
+  @ObservationIgnored private var tries = 0
+  @ObservationIgnored private var isBehind = false
+  @ObservationIgnored private var waits: Task<Void, Never>?
+  @ObservationIgnored private var typed = Date.distantPast
+  public init(_ l: ShareLink) { link = l; friend = ShareFriend(l); friend.onAway = { [weak self] in self?.enters() } }
+
+  /// The person wants to go in
+  public func asks() { guard stand == .invited else { return }; stand = .door(nil); knocks() }
+
+  // ── at the door ──
+  private func knocks() {
+    guard case .door = stand, door == nil, !isBehind else { return }
+    let d = ShareRelay("/meet/\(link.room)", isHost: false, me: me)
+    door = d
+    d.told = { [weak self, weak d] t, _ in
+      guard let self, let d else { return }
+      switch t {
+      // (a room without its host, or one that has just come back to it: they hear a knock when they are there)
+      case "room", "came": tries = 0; if let k = try? friend.knock() { d.send(k) }
+      case "went": quiet = .away(.now)
+      default: break
+      }
+    }
+    d.hears = { [weak self, weak d] p in
+      guard let self, let d else { return }
+      quiet = nil
+      if let r = friend.answered(p) { d.send(r) }
+      switch friend.state {
+      case .code(let c): stand = .door(c)
+      case .inside: door = nil; d.gone = nil; d.close(); stand = .inside; enters()
+      default: break
+      }
+    }
+    d.gone = { [weak self] status in
+      guard let self else { return }
+      door = nil
+      switch status {
+      case 410: return ends(.used)
+      case 404: quiet = .away(sinceAway)
+      case 409: quiet = .full
+      default: quiet = .noNet
+      }
+      again(most: 10) { $0.knocks() }
+    }
+    // (the room is there and nobody in it: the Mac sleeps, or the app is not open)
+    Task { [weak self] in try? await Task.sleep(for: .seconds(4)); if let self, stand == .door(nil), door != nil, quiet == nil { quiet = .away(.now) } }
+  }
+  private var sinceAway: Date { if case .away(let d) = quiet { d } else { .now } }
+
+  // ── inside ──
+  /// In over the server, with what the friend got at the door. When nobody speaks any more, again: after half a second, one, two and so on, until the server says that it is over
+  private func enters() {
+    guard stand == .inside, line == nil, !isBehind, friend.isAway, let room = friend.room else { return }
+    let l = ShareRelay("/line/\(room)", isHost: false, me: me)
+    line = l
+    l.told = { [weak self, weak l] t, _ in
+      guard let self, let l else { return }
+      if t == "room" || t == "came" { tries = 0; try? friend.enters(l) }
+      if t == "went", !friend.isDirect { friend.broke(l); quiet = .away(.now) }
+    }
+    l.hears = { [weak self, weak l] p in guard let self, let l else { return }; friend.heard(p, on: l); if !friend.isAway { quiet = nil }; looks() }
+    l.gone = { [weak self, weak l] status in
+      guard let self else { return }
+      line = nil
+      if status == 410 || status == 404 && tries > 6 { friend.isOver(); return ends(.stopped) }
+      if let l { friend.broke(l) }
+      if friend.isAway { quiet = status == 0 ? .noNet : .away(sinceAway); again(most: 30) { $0.enters() } }
+    }
+    friend.onIce = { [weak self] k, theirs in self?.goesStraight(k, theirs) }
+  }
+  private func goesStraight(_ k: Int, _ theirs: String) {
+    direct?.close()
+    guard let d = ShareLines.straight?() else { direct = nil; return }
+    direct = d
+    d.hears = { [weak self, weak d] p in guard let self, let d else { return }; friend.heard(p, on: d); looks() }
+    d.gone = { [weak self, weak d] in guard let self, let d else { return }; if direct === d { direct = nil }; friend.broke(d) }
+    d.opens = { [weak self, weak d] in
+      guard let self, let d else { return }
+      friend.opened(d, try: k); quiet = nil
+      // (then the server is let go: one line less that a phone has to keep awake)
+      Task { [weak self] in try? await Task.sleep(for: .milliseconds(400)); guard let self, friend.isDirect, let l = line else { return }; line = nil; l.gone = nil; l.close() }
+    }
+    Task { [weak self, weak d] in if let mine = await d?.answer(ShareLines.stun, theirs) { self?.friend.ice(k, mine) } else { d?.close() } }
+  }
+  private func looks() { if case .over(let why) = friend.state { ends(why == "left" ? .left : why == "moved" ? .moved : why == "time" ? .time : .stopped) } }
+  private func again(most: Double, _ go: @escaping (ShareVisit) -> Void) {
+    tries += 1
+    let s = min(most, 0.5 * pow(2, Double(min(tries, 7))))
+    waits?.cancel(); waits = Task { [weak self] in try? await Task.sleep(for: .seconds(s)); if let self, !Task.isCancelled { go(self) } }
+  }
+  private func ends(_ why: Over) { cuts(); quiet = nil; stand = .over(why) }
+  private func cuts() {
+    waits?.cancel()
+    for l in [door, line] { l?.gone = nil; l?.close() }
+    if let l = line { friend.broke(l) }
+    if let d = direct { d.gone = nil; d.close(); friend.broke(d) }
+    (door, line, direct) = (nil, nil, nil)
+  }
+
+  // ── the person ──
+  /// false: nobody hears it now
+  public func suggests(_ words: String) -> Bool { friend.suggest(words) }
+  public func types() { if friend.suggests, typed.timeIntervalSinceNow < -3 { typed = .now; friend.types() } }
+  public func leaves() { friend.leaves(); Task { try? await Task.sleep(for: .milliseconds(200)); cuts() }; quiet = nil; stand = .over(.left) }
+  /// The app goes behind others, and iOS stops it in a moment; and it is back
+  public func goesBehind() { guard !isBehind else { return }; friend.isFront = false; isBehind = true; cuts() }
+  public func comesBack() { guard isBehind else { return }; isBehind = false; friend.isFront = true; tries = 0; quiet = nil; knocks(); enters() }
+}

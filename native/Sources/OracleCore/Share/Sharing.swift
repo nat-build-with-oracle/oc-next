@@ -1,0 +1,60 @@
+import Foundation
+@_exported import OracleShare
+
+// A chat that is open to a friend (OracleShare), as the views have it: the same on the Mac that shares it (ShareKeeper) and on an iPad beside that Mac, which asks its door.
+
+/// What stands at a shared chat now
+public struct ShareNow: Codable, Equatable, Identifiable, Sendable {
+  /// waits: nobody has come. knocks: somebody stands at the door with six figures. here, away: the friend. rests: paused, and nothing new goes out. over: it has ended
+  public enum Stand: String, Codable, Sendable { case waits, knocks, here, away, rests, over }
+  /// what the friend would like to say to the oracle
+  public struct Words: Codable, Equatable, Identifiable, Sendable {
+    public var id: String, text: String, at: Double
+    /// it was sent, and stands in the chat in a moment
+    public var isGoing: Bool?
+    public var trouble: String?
+  }
+  public var id: String, chat: String, friend: String, link: String, stand: Stand
+  /// straight from one device to the other; else over the server, sealed
+  public var isDirect: Bool?
+  /// this Mac does not reach the server
+  public var isCutOff: Bool?
+  public var types: Bool?
+  /// how many have come with this link: more than one, and it is in other hands, too
+  public var came: Int?
+  /// since when the friend is in, and until when the link is good; seconds
+  public var since: Double?, until: Double?
+  public var suggests = true
+  /// until then the friend's words go to the oracle without a press
+  public var free: Double?
+  public var words: [Words] = []
+  /// so many messages the friend has seen
+  public var seen: Int?
+  /// over: "stopped", "left", "moved" (another session in that pane), "late" (nobody came), "code" (too many wrong figures), "time", "key"
+  public var why: String?
+  public init(id: String, chat: String, friend: String, link: String, stand: Stand) { self.id = id; self.chat = chat; self.friend = friend; self.link = link; self.stand = stand }
+}
+/// where it may begin: the person's own last words, and how many messages came after them
+public struct ShareStart: Codable, Equatable, Sendable { public var at: String?; public var text: String; public var more: Int }
+/// at: the message from which on the friend sees the chat. nil: from its next words on
+public struct ShareAsk: Codable, Sendable {
+  public var chat: String, title: String, letters: String, colour: String, host: String, friend: String, suggests: Bool, at: String?
+  public init(chat: String, title: String, letters: String, colour: String, host: String, friend: String, suggests: Bool, at: String?) { (self.chat, self.title, self.letters, self.colour, self.host, self.friend, self.suggests, self.at) = (chat, title, letters, colour, host, friend, suggests, at) }
+}
+/// what a person does at one of them. said: the figures, or which of the friend's words; or for how many seconds
+public struct ShareDeed: Codable, Sendable {
+  public enum What: String, Codable, Sendable { case types, sends, drops, rests, goesOn, frees, stops, forgets }
+  public var what: What, id: String, said: String?
+  public init(_ what: What, _ id: String, _ said: String? = nil) { (self.what, self.id, self.said) = (what, id, said) }
+}
+@MainActor public protocol Sharing: AnyObject {
+  var shares: [ShareNow] { get }
+  func start(of chat: String) async throws -> ShareStart
+  func share(_ a: ShareAsk) async throws -> ShareNow
+  /// throws when it did not work: wrong figures are 422 "no such figures"
+  func does(_ d: ShareDeed) async throws
+}
+extension PurrError {
+  /// the figures belong to nobody who stands at the door; and a chat that cannot be shared
+  public static let noFigures = PurrError(status: 422, message: "no such figures"), noShare = PurrError(status: 404, message: "no such share"), manyShares = PurrError(status: 409, message: "enough shares")
+}

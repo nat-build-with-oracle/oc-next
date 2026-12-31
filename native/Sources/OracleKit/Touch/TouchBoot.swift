@@ -58,6 +58,8 @@ import UserNotifications
     func value(_ name: String) -> String? { args.firstIndex(of: "--" + name).flatMap { $0 + 1 < args.count ? args[$0 + 1] : nil } }
     isStage = value("scene") != nil || value("do") != nil
     if isStage || args.contains("--demo") || value("server") != nil { LastWords.listen() }
+    // (a chat that is shared goes straight from device to device where it can. A check may want to see the other way)
+    if ProcessInfo.processInfo.environment["OC_NEXT_NODIRECT"] == nil { ShareLines.straight = { ShareDirect() } }
     let p = Prefs.shared
     // before the made-up chats, which are written in the language of the app. What is asked for with an argument is not kept
     if isStage || (args.contains("--demo") && value("lang") != nil) {
@@ -179,6 +181,8 @@ import UserNotifications
   /// An address of this app: `oracle-one://chat/<id>?from=oracle-desk` opens that chat (Oracle Desk asks for it). Any app and any web page can open one, so it does
   /// nothing else, and a chat that is not there is not opened
   func open(_ u: URL) {
+    // (an invitation to somebody else's chat, also on a device that knows no Mac. Nothing happens by itself)
+    if !hasChats, Visits.shared.opens(u.absoluteString) { return }
     guard isOpen, u.host() == "chat", let id = u.path(percentEncoded: true).dropFirst().removingPercentEncoding, !id.isEmpty else { return }
     if !hasChats { ownChat?(id); return }
     Task {

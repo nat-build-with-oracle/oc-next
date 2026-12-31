@@ -1234,7 +1234,9 @@ struct WatchTalk: View {
         if !shots.isEmpty { Shots(files: shots) }
         ForEach(rest) { f in HStack(spacing: 6) { Image(systemName: f.isImage ? "photo" : "paperclip").font(.system(size: 12, weight: .medium)); Txt(f.name, .small, T.text2).lineLimit(1).truncationMode(.middle) }.foregroundStyle(T.text2) }
         // (a word that came from a canvas: the mark in front is for the oracle, a person sees the picture that was meant)
-        let mark = SlateSays.read(m.text), meant = shots.isEmpty ? mark.flatMap { k in desk.files.slates.values.lazy.flatMap(\.things).first { $0.id == k.id && $0.isPicture } } : nil, to = mark == nil ? Transcript.scope(m.text) : nil, text = mark?.words ?? (to == nil ? m.text : Transcript.hand(m.text).words)
+        let mark = SlateSays.read(m.text), meant = shots.isEmpty ? mark.flatMap { k in desk.files.slates.values.lazy.flatMap(\.things).first { $0.id == k.id && $0.isPicture } } : nil, to = mark == nil ? Transcript.scope(m.text) : nil, hand = Transcript.hand(m.text), friend: String? = if case .guest(let n) = hand.by { n } else { nil }, text = mark?.words ?? (to == nil && friend == nil ? m.text : hand.words)
+        // (somebody else writes here, too: whose words these are)
+        if let friend { HStack(spacing: 5) { Image(systemName: "person.fill").font(.system(size: 9.5, weight: .semibold)); Txt(friend, .small.weight(.semibold), T.text2).lineLimit(1) }.foregroundStyle(T.text2) }
         // (to whom a word went that several heard: that stands before it for the oracle, and over it for the person)
         if let to { HStack(spacing: 5) { Image(systemName: "megaphone.fill").font(.system(size: 9.5, weight: .semibold)); Txt(Desk.heard(by: to), .small, T.text2).lineLimit(1) }.foregroundStyle(T.text2) }
         if let t = meant, let sum = t.sum { let h: CGFloat = min(150, 190 / t.aspect); SlatePicture(sum, width: h * t.aspect, height: h, radius: 12, look: T.slate, find: desk.does("").picture) }

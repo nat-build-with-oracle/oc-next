@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Oracle Desk: a chat for two</title>
+<!-- What stands behind # in the address is the key to the chat. A browser never sends it to a server, this page sends nothing anywhere, and it takes the key out of the address as soon as it has read it. -->
+<meta name="referrer" content="no-referrer"><meta name="robots" content="noindex">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<meta name="theme-color" content="#FFC31F">
+<meta property="og:title" content="A chat for two, in Oracle Desk"><meta property="og:description" content="A friend invites you to a live chat with an AI."><meta property="og:image" content="https://desk.buildwithoracle.com/a/og-en.jpg">
+<link rel="icon" href="../a/icon.png"><link rel="stylesheet" href="../a/fonts.css"><link rel="stylesheet" href="../a/site.css?2">
+<style>
+main{max-width:640px;margin:0 auto;padding:12px 28px 80px;text-align:center}
+main>img{height:clamp(170px,30vh,250px);width:auto;margin:0 auto 14px}
+main h1{font-size:clamp(32px,6vw,54px);max-width:none}:lang(th) main h1{font-size:clamp(29px,5.4vw,48px)}
+main .lead{margin:12px auto 0}main .acts{justify-content:center}
+.no{border-top:2px solid rgb(43 26 11/.14);margin-top:44px;padding-top:26px}.no h2{font-size:24px}.no p{color:var(--soft);margin:8px auto 0;max-width:34em}
+.key{margin-top:18px;font-size:16px;color:var(--soft)}[hidden]{display:none!important}
+</style>
+<script src="join.js" defer></script>
+</head>
+<body>
+<header>
+  <a class="brand" href="../"><img src="../a/desk.webp" width="44" height="44" alt=""><b>Oracle Desk</b></a>
+  <nav><button class="lang" id="lang" type="button" style="background:none;border-radius:99px;padding:8px 12px;font:600 16px Anuphan;color:inherit;cursor:pointer"></button></nav>
+</header>
+<main>
+  <img src="../a/cheer.webp" alt="">
+  <section id="good" hidden>
+    <h1 data-w="h"></h1><p class="lead" data-w="p"></p>
+    <p class="acts"><a class="btn" id="open" data-w="open"></a><button class="btn quiet" id="copy" type="button" data-w="copy"></button></p>
+    <p class="key" data-w="key"></p>
+    <div class="no"><h2 data-w="no"></h2><p data-w="no_p"></p><p class="acts"><a class="btn quiet" href="../#install" data-w="get"></a></p></div>
+  </section>
+  <section id="bad" hidden><h1 data-w="bad"></h1><p class="lead" data-w="bad_p"></p></section>
+</main>
+</body>
+</html>

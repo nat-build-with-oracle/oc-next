@@ -49,6 +49,8 @@ import SwiftUI
   private init(_ app: String, _ places: Bool, _ chats: Bool) {
     self.app = app
     hasChats = chats
+    // (a chat that is shared goes straight from device to device where it can. A check may want to see the other way)
+    if ProcessInfo.processInfo.environment["OC_NEXT_NODIRECT"] == nil { ShareLines.straight = { ShareDirect() } }
     OracleStore.ownWords = { $0 ? L("หลายข้อ หรือตอบเอง", "Several, or my own words") : L("ตอบเอง", "My own words") }
     OracleStore.stoppedWords = { $0 ? L("คุณกดหยุดงานนี้", "You stopped this task.") : L("คุณหยุดคำตอบนี้", "You stopped this answer") }
     OracleStore.longWords = Say.long
@@ -149,10 +151,14 @@ import SwiftUI
   }
   /// an app without chats shows whose it is in its own way (Oracle Desk)
   @ObservationIgnored public var ownChat: ((ChatID) -> Void)?
+  /// the chats that this Mac has open to friends. It costs nothing until one is
+  @ObservationIgnored public private(set) lazy var sharing: ShareKeeper? = reach.map { ShareKeeper($0) }
   /// An address of this app: `oracle-one://chat/<id>?from=oracle-desk` brings that chat to the front (Oracle Desk asks for it). Any program and any web page can
   /// open one, so it does nothing else, and a chat that is not there is not opened. Without a chat it only comes to the front
   func open(_ u: URL) {
     if !isStage { Self.showMain() }
+    // (an invitation to somebody else's chat: Oracle Desk shows it. Nothing happens by itself)
+    if !hasChats, Visits.shared.opens(u.absoluteString) { return }
     guard u.host() == "chat", let id = u.path(percentEncoded: true).dropFirst().removingPercentEncoding, !id.isEmpty else { return }
     if !hasChats { ownChat?(id); return }
     Task {
