@@ -265,7 +265,10 @@ public final class FarReach: Reaching, @unchecked Sendable {
     let missing = lock.withLock { pictures.map { ($0.key, file($0.key, $0.value)) } }.filter { !FileManager.default.fileExists(atPath: $0.1.path) }
     guard !missing.isEmpty else { return }
     // a few at a time: the Mac has only so many places at its door
-    await inTurn(missing, most: 4) { [line] (soul, to) in if let d = try? await line.fetch("/one/face?id=\(line.esc(soul))") { try? d.write(to: to, options: .atomic) } }
+    await inTurn(missing, most: 4) { [line] one in
+      if let d = try? await line.fetch("/one/face?id=\(line.esc(one.0))") { try? d.write(to: one.1, options: .atomic) }
+      return true
+    }
     await show()
   }
 
@@ -392,11 +395,11 @@ public final class FarReach: Reaching, @unchecked Sendable {
     let d = try await line.post("/one/wake", DoorWords(id: s), wait: 240)
     return try JSONDecoder().decode(Woken.self, from: d)
   }
-  public func rouse(room ids: [String]) async throws -> [String: Woken] {
-    do { return try JSONDecoder().decode([String: Woken].self, from: await line.post("/one/room", DoorIDs(ids: ids), wait: 240)) } catch let e as PurrError where e.status == 404 {
+  public func rouse(room ids: [String]) async throws -> Risen {
+    do { return try JSONDecoder().decode(Risen.self, from: await line.post("/one/room", DoorIDs(ids: ids), wait: 240)) } catch let e as PurrError where e.status == 404 {
       // (an older Mac knows no rooms: one after the other, each to a place of its own)
-      var out: [String: Woken] = [:]
-      for s in ids { out[s] = try await rouse(s) }
+      var out = Risen()
+      for s in ids { do { out.up[s] = try await rouse(s) } catch { out.wrong[s] = (error as? PurrError)?.message ?? error.localizedDescription } }
       return out
     }
   }

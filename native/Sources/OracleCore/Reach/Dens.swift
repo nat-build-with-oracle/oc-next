@@ -57,6 +57,11 @@ public struct Den: Codable, Equatable, Sendable {
   }
 }
 
+/// what became of a room that was woken: who is up, and who is not and why
+public struct Risen: Codable, Sendable {
+  public var up: [String: Woken] = [:], wrong: [String: String] = [:]
+  public init(up: [String: Woken] = [:], wrong: [String: String] = [:]) { (self.up, self.wrong) = (up, wrong) }
+}
 /// the room of one that sleeps, for a list. id: the space, as one that is awake there has it, too: "kim@studio/home w26"
 public struct DenMark: Codable, Equatable, Sendable { public var id: String, name: String, seat: Int }
 
@@ -98,19 +103,15 @@ extension Reach {
     let seats = l.lies.compactMap { p in here[p.pane].flatMap { seen.insert($0).inserted ? Den.Seat(session: $0, x: p.x, y: p.y, width: p.width, height: p.height) : nil } }
     return seats.count > 1 ? Den(space: l.space, label: l.label, seats: seats) : nil
   }
-  /// Those of a room who sleep come up together, four at a time, and then they sit as they sat. Whoever of them is awake already sits down with them
-  public func rouse(room ids: [String]) async throws -> [String: Woken] {
-    let naps = ids.compactMap { book.naps[$0] }, den = naps.lazy.compactMap(\.den).first
-    var out: [String: Woken] = [:], wrong: Error?
-    await inTurn(ids, most: 4) { s -> (String, Result<Woken, Error>) in
-      do { return (s, .success(try await self.rouse(s))) } catch { return (s, .failure(error)) }
-    } each: { s, r in
-      switch r { case .success(let w): out[s] = w; case .failure(let e): wrong = wrong ?? e }
+  /// Those of a room who sleep come up together, four at a time, and then they sit as they sat. Whoever of them is awake already sits down with them. wrong: who did not come, and why
+  public func rouse(room ids: [String]) async throws -> Risen {
+    let naps = ids.compactMap { book.naps[$0] }, den = naps.lazy.compactMap(\.den).first, up = Shelf<String, Woken>(), wrong = Shelf<String, String>()
+    await inTurn(ids, most: 4) { s in
+      do { up.put(s, try await self.rouse(s)) } catch { wrong.put(s, (error as? PurrError)?.message ?? error.localizedDescription) }
       return true
     }
-    if let den, let f = naps.first { await sits(den, f) }
-    if out.isEmpty, let wrong { throw wrong }
-    return out
+    if let den, let f = naps.first, !up.now.isEmpty { await sits(den, f) }
+    return Risen(up: up.now, wrong: wrong.now)
   }
   private func sits(_ den: Den, _ f: Nap) async {
     await look(f.account)
