@@ -49,10 +49,11 @@ go same "new=attic;wait=.8;oracle=solis;computer=studio;wait=.8;desk;tree=$out/s
 go pins "pin=Homekeeper;pin=Solis;wait=.3;desk;tree=$out/pins.tree;unpin=Homekeeper;wait=.2;note=less;desk"
 # where Solis stands in the line of those at work: there the mouse goes
 size=1000x900 go work "tree=$out/work.tree;press=At work;wait=.3;tree=$out/work2.tree"; wait $!
+# (looked at when the faces have come to rest: they glide to their places)
 # the window opens under the pointer, and the other computers answer a second and a half later. Then somebody begins to work, and at last the pointer goes
-OC_NEXT_LATE=1.5 "$exe" --lang en --size 1000x900 --limit 90 --do "hover=page;settled;tree=$out/under1.tree;watch=Tide;wait=2;reply=How is the tide?;wait=4;tree=$out/under2.tree;hover=;wait=.6;tree=$out/under3.tree" > "$out/under" 2>&1 &
+OC_NEXT_LATE=1.5 "$exe" --lang en --size 1000x900 --limit 90 --do "hover=page;settled;wait=1.5;tree=$out/under1.tree;watch=Tide;wait=2;reply=How is the tide?;wait=4;tree=$out/under2.tree;hover=;wait=.6;tree=$out/under3.tree" > "$out/under" 2>&1 &
 # the same, and the others answer at once: this computer stands on the page alone, and with the next picture everybody is there
-OC_NEXT_HERE=1.2 "$exe" --lang en --size 1000x900 --limit 90 --do "hover=page;settled;tree=$out/once.tree" > "$out/onceout" 2>&1 &
+OC_NEXT_HERE=1.2 "$exe" --lang en --size 1000x900 --limit 90 --do "hover=page;settled;wait=1.5;tree=$out/once.tree" > "$out/onceout" 2>&1 &
 home="$(sed -n 's/.*Button "Homekeeper, garden, waiting[^"]*" at \([0-9]*\),\([0-9]*\) size \([0-9]*\)x.*/\1 \2 \3/p' "$out/work.tree" | head -1 | awk '{ print int($1 + $3 / 2) "," $2 + 37 }')"
 solis="$(sed -n 's/.*Button "Solis, attic, working[^"]*" at \([0-9]*\),\([0-9]*\) size \([0-9]*\)x.*/\1 \2 \3/p' "$out/work.tree" | head -1 | awk '{ print int($1 + $3 / 2) "," $2 + 37 }')"
 # somebody is looked at, and somebody is held: with the mouse, and then where their places come out round the middle of the window
