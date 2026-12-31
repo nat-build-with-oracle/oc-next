@@ -199,12 +199,13 @@ enum Scripts {
         if (join("\n", @n > 1 ? @n[-2, -1] : @n) =~ /space to toggle.*esc to cancel/) { print "asks\n"; exit }
         # (Codex: behind the last of its marks, and what is not grey. Of any other program nobody knows, and it gets our words as ever)
         if (\#(b.agent == "claude" ? 0 : 1)) { my ($i) = \#(b.agent == "codex" ? 1 : 0) ? grep { $p[$_] =~ /^\x{203a}/ } reverse 0 .. $#p : (); my $r = defined $i ? $l[$i] : ""; $r =~ s/\e\[2m.*?(?=\e\[0m)//g; $r =~ s/\e\[[0-9;]*m//g; print $r =~ /^\x{203a}\s*\S/ ? "words hidden\n" : "empty\n"; exit }
-        my @at = grep { $p[$_] =~ /^\x{2500}{10,}/ } 0 .. $#p;
-        for (reverse 1 .. $#at) { if ($p[$at[$_ - 1] + 1] =~ /^[\x{276f}!]/) { ($up, $end) = @at[$_ - 1, $_]; last } }
+        # (a draft that is taller than its field: "─── ↑ 4 more ─────")
+        my @at = grep { $p[$_] =~ /^\x{2500}{3,} [\x{2191}\x{2193}] \d+ more \x{2500}|^\x{2500}{10,}/ } 0 .. $#p;
+        for (reverse 1 .. $#at) { if ($p[$at[$_ - 1] + 1] =~ /^[\x{276f}!]/ || $p[$at[$_ - 1]] =~ /\x{2191} \d+ more/) { ($up, $end) = @at[$_ - 1, $_]; last } }
         unless ($end) { print "none\n"; exit }
         my @r = @l[$up + 1 .. $end - 1]; for (@r) { s/\e\[7m.\e\[0m(?=\e\[2m)//; s/\e\[2m.*?(?=\e\[0m)//g; s/\e\[[0-9;]*m//g; s/\x{a0}/ /g; s/\s+$//; s/^\x{276f} ?// }
         # what Claude Code tells stands at the right, two columns from the edge: over the field, or (its classic look) under it. A list in that place, four columns from the left, hides it
-        my ($w) = $p[$end] =~ /^(\x{2500}+)/; (my $over = $up ? $p[$up - 1] : "") =~ s/\s+$//; my @under = @p[$end + 1 .. $#p];
+        (my $w = $p[$end]) =~ s/\s+$//; (my $over = $up ? $p[$up - 1] : "") =~ s/\s+$//; my @under = @p[$end + 1 .. $#p];
         if (grep { /^\s*Pasting/ } @under) { print "pasting\n"; exit }
         my $told = $over eq "" || $over =~ /^ {5}/ && $over !~ /\x{2026}/ && length($over) == length($w) - 2;
         print "@r" =~ /\S/ ? "words" : "empty", (grep { /(?:^\W*|\s{3}|\x{b7} )(?:draft )?stashed\b/i } $over, @under) ? " kept" : $told && !(@under && $under[0] =~ /^(?: {4}|\s*\x{276f}\s)/) ? "" : " hidden", "\n", join("\n", @r)')

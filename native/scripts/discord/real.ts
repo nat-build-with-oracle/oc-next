@@ -22,6 +22,8 @@ symlinkSync(Bun.which("herdr")!, join(home, ".local/bin/herdr")); symlinkSync(cl
 writeFileSync(join(home, ".local/bin/security"), "#!/bin/sh\nexit 44\n", { mode: 0o755 })
 writeFileSync(join(home, ".claude.json"), JSON.stringify({ hasCompletedOnboarding: true, lastOnboardingVersion: "9.9.9", theme: "dark", bypassPermissionsModeAccepted: true, numStartups: 5, projects: Object.fromEntries(names.map(w => [folder(w), { hasTrustDialogAccepted: true, hasCompletedProjectOnboarding: true }])) }))
 writeFileSync(join(home, ".claude/settings.json"), JSON.stringify({ skipDangerousModePermissionPrompt: true }))
+// (a new herdr would fetch its newest rules from herdr.dev: nothing leaves this computer)
+mkdirSync(join(home, ".config/herdr"), { recursive: true }); writeFileSync(join(home, ".config/herdr/config.toml"), "onboarding = false\n[update]\nmanifest_check = false\nversion_check = false\n")
 // (the shell of a Mac is zsh, and that is the one in which Claude Code runs a command)
 writeFileSync(join(home, ".bash_profile"), `export PATH="$HOME/.local/bin:/usr/bin:/bin:/usr/sbin:/sbin" BASH_SILENCE_DEPRECATION_WARNING=1 PS1="$ " SHELL=/bin/zsh ANTHROPIC_BASE_URL=http://127.0.0.1:${port} ANTHROPIC_AUTH_TOKEN=none CLAUDE_CODE_ENABLE_PROMPT_SUGGESTION=true DISABLE_AUTOUPDATER=1 CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1\n`)
 writeFileSync(join(data, "places.json"), '{"accounts":[],"purrbots":[],"asksHerdr":false}'); writeFileSync(steps, "")
