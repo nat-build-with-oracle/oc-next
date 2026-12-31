@@ -8,6 +8,7 @@
 #        Without these it is upright, closed and at the usual text size, whatever the last picture was
 #   scripts/ios.sh walk LOOK DEVICE [TEST]           taps through the app like a person, pictures into out/walk
 #   scripts/ios.sh tap LOOK DEVICE "STEPS" [ARGUMENTS]   taps, types, swipes, turns, folds and looks as you say (ios/Walk/Taps.swift)
+#        --size accessibility-large, right after the steps: with the reader's text so large
 #        e.g. tap maus "iPhone 18 Pro" "tap=needs;see=/tmp/needs.png;audit" --scene home --lang en
 #   scripts/ios.sh fold DEVICE DEGREES [SIDE]
 #   scripts/ios.sh idle LOOK DEVICE [ARGUMENTS]      how much of a processor's core it takes while nobody does anything
@@ -153,9 +154,10 @@ case "$what" in
     [ $ok != 0 ] || grep -q "^Test Case" "$data/$look-$id-walk.log" || { echo "there is no test $only" >&2; ok=1; }
     words "$look"; exit $ok ;;
   tap)
-    look="$1"; take "$2"; steps="$3"; shift 3
+    look="$1"; take "$2"; steps="$3"; shift 3; size=large
+    if [ "${1:-}" = --size ]; then size="$2"; shift 2; fi
     # it may turn and fold the device itself: what is written down is no longer known
-    install "$look"; size large; now side ""; now fold ""
+    install "$look"; size "$size"; now side ""; now fold ""
     walk "$look" Walk/Taps "TEST_RUNNER_LOOK=$look" "TEST_RUNNER_STEPS=$steps" "TEST_RUNNER_ARGUMENTS=${*:---demo}" "TEST_RUNNER_ENGINE=${SIMCTL_CHILD_OC_NEXT_ENGINE:-}" && ok=0 || ok=$?
     grep -aE "^TAPS |error: -\\[" "$data/$look-$id-walk.log" | sed 's/^TAPS //; s/^.*error: /  /' || true
     words "$look"; exit $ok ;;
@@ -175,5 +177,5 @@ case "$what" in
     xcrun simctl terminate "$id" "$(bundle "$look")" > /dev/null 2>&1 || true
     [ -n "$from" ] && [ -n "$to" ] || { words "$look" >&2; echo "it has ended" >&2; exit 1; }
     LC_ALL=C awk -v a="$from" -v b="$to" -v c="$one" -v d="$two" 'BEGIN { printf "%.1f %% of a core, and the system draws %.1f %% for it\n", (b - a) / 8 * 100, (d - c) / 8 * 100 }' ;;
-  *) sed -n '2,14p' "$0"; exit 2 ;;
+  *) sed -n '2,15p' "$0"; exit 2 ;;
 esac

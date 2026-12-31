@@ -16,7 +16,7 @@ public struct SpinArc: UIViewRepresentable {
   }
 }
 
-/// A light round something at work that comes and goes, slowly, and never moves. It is one finished picture (Rings.swift), and the window server fades it, at the pace of the rings. Where rings stand still it is simply there
+/// A light round something at work: it is there, or it is not, and nothing about it moves (it breathed until 31 Dec 2026). It is one finished picture (Rings.swift)
 public struct Glow: UIViewRepresentable {
   let color: Color, corner: CGFloat, reach: CGFloat, seconds: Double
   public init(_ color: Color, corner: CGFloat = 12, reach: CGFloat = 14, seconds: Double = 3.6) { (self.color, self.corner, self.reach, self.seconds) = (color, corner, reach, seconds) }
@@ -27,7 +27,7 @@ public struct Glow: UIViewRepresentable {
       let l = CALayer()
       l.frame = CGRect(origin: .zero, size: box).insetBy(dx: -reach, dy: -reach)
       (l.contents, l.contentsScale, l.opacity) = (Rings.glow(box, corner: corner, reach: reach, color: color, scale: scale), scale, 0.6)
-      // (it stands still here: a light as large as this is the dearest thing that could move on the page. On a Mac it breathes)
+      // (it stands still here: a light as large as this is the dearest thing that could move on the page. It is the same on a Mac)
       l.opacity = 0.75
       return [(l, CAKeyframeAnimation())]
     }

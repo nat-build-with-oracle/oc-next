@@ -14,7 +14,7 @@ struct NewSession: View {
       Color.clear.frame(height: 52).dragsWindow()
       ScrollViewReader { to in ScrollView {
         VStack(alignment: .leading, spacing: 24) {
-          Txt(L("เปิด session ใหม่", "New session"), .title, T.text).accessibilityAddTraits(.isHeader)
+          Txt(L("เปิด session ใหม่", "New session"), .title, T.text).headText().accessibilityAddTraits(.isHeader)
           part(L("เครื่องไหน", "On which computer")) { machines }
           if let m = o.at, m.crews.count > 1 { part(L("ทีมไหน", "In which team")) { crews(m) } }
           part(L("oracle ตัวไหน", "Which oracle")) { oracle }.id("who")

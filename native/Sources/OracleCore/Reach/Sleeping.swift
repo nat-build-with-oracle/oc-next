@@ -72,6 +72,8 @@ public struct Woken: Codable, Sendable { public var opened: Opened; public var p
 extension PurrError {
   static let taken = "somebody else has taken it up", lost = "its conversation is not there any more", noTeam = "its herdr session does not run"
   static let stays = "it did not end", noClaude = "only Claude Code can sleep", notReady = "it did not wake"
+  /// (it sleeps all the same)
+  public static let paneStays = "it sleeps, and its pane stays"
 }
 
 /// Those who sleep, in the folder of the apps: every app of this Mac reads and writes the same. nil: a run on made-up computers, which keeps them to itself
@@ -149,6 +151,7 @@ extension Reach {
     forget(b)
     publish()
     Task { await look(b.account) }
+    if Reading.leavesPane(d) { throw PurrError(status: 5, message: PurrError.paneStays) }
   }
 
   // ── awake again ──
@@ -299,9 +302,23 @@ extension Scripts {
       sleep 0.2
     done
     \#(tell(b.session, #"{"sleep":"adhoc"}"#, only: true))
-    # (its shell may need a moment to stand there again; somebody may have started something else in it meanwhile)
-    h agent get \#(p) 2>/dev/null | grep -q '"agent_session":{' && ! h agent get \#(p) | grep -q '"\#(b.session)"' && { printf '@@SLEPT\n%s\n' "$T"; exit 0; }
-    h pane close \#(p) >/dev/null 2>&1 || ! h pane get \#(p) >/dev/null 2>&1 || exit 5
+    # Its pane goes, and it is looked at until it is gone. herdr takes a moment to see that the program has ended, on a busy computer a long one: so each look is one answer, and what it says
+    # is held against itself. (It was asked twice once, "is somebody there" and "is it still this one": between the two it had seen the end, that read as somebody else, and an empty pane stayed.)
+    # Whoever has started something else in it meanwhile keeps it, and where herdr gives no answer nothing is closed unseen
+    i=0; X=
+    while :; do
+      i=$((i + 1)); g=$(h agent get \#(p) 2>&1)
+      case "$g" in
+        *'"agent_session":{'*) case "$g" in *'"\#(b.session)"'*) ;; *) break;; esac;;
+        *'"result"'*|*agent_not_found*) ;;
+        *) [ $i -gt 25 ] && { X=1; break; }; sleep 0.3; continue;;
+      esac
+      h pane close \#(p) >/dev/null 2>&1
+      case "$(h pane get \#(p) 2>&1)" in *pane_not_found*) break;; esac
+      [ $i -gt 25 ] && { X=1; break; }
+      sleep 0.3
+    done
+    [ -z "$X" ] || echo '@@PANE stays'
     printf '@@SLEPT\n%s\n' "$T"
     """# + "\n"
   }
@@ -434,6 +451,8 @@ extension Reading {
     return all.range(of: #"\bsk-|\bghp_|\bxox|bearer |(token|secret|password|api[-_]?key|authorization|credential)[A-Za-z0-9_-]*["']?\s*[:=]"#, options: [.regularExpression, .caseInsensitive]) != nil
   }
 
+  /// it ended, and its pane could not be closed
+  static func leavesPane(_ d: Data) -> Bool { String(decoding: d, as: UTF8.self).components(separatedBy: "@@SLEPT\n")[0].split(separator: "\n").contains("@@PANE stays") }
   /// What stood in its field: the first line says how wide it is, and a row that went on in the next one because it was full is one with it
   static func draft(_ d: Data) -> String? {
     let l = String(decoding: d, as: UTF8.self).components(separatedBy: "@@SLEPT\n").dropFirst().joined().components(separatedBy: "\n")

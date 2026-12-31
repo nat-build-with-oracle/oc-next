@@ -177,8 +177,9 @@ enum Scripts {
   private static func herdr(_ b: Body) -> String { "herdr --session \(b.hsession)" }
   /// Goes on only while the pane still holds this conversation: panes are closed and taken by others between two looks
   static func still(_ b: Body) -> String { path + "\(herdr(b)) agent get \(b.pane) </dev/null | grep -q '\"\(b.session)\"' || { echo 'it is not in that pane any more' >&2; exit 9; }\n" }
-  /// herdr refuses words for a pane that waits for an answer, but it does not know a question with boxes: they would go into it
-  private static func free(_ b: Body) -> String { "\(herdr(b)) pane read \(b.pane) --source visible </dev/null | LC_ALL=C awk 'NF { l = $0 } END { print l }' | grep -q 'space to toggle.*esc to cancel' && { echo agent_blocked >&2; exit 8; }\n" }
+  /// herdr refuses words for a pane that waits for an answer, but it does not know a question with boxes: they would go into it. (Its keys stand in the last line, or in a chat that has a
+  /// name in the one before it: Reading.menu)
+  private static func free(_ b: Body) -> String { "\(herdr(b)) pane read \(b.pane) --source visible </dev/null | LC_ALL=C awk 'NF { k = l; l = $0 } END { print k; print l }' | grep -q 'space to toggle.*esc to cancel' && { echo agent_blocked >&2; exit 8; }\n" }
   static func prompt(_ b: Body, _ text: String) -> String {
     still(b) + free(b) + "T=$(printf %s '\(Data(text.utf8).base64EncodedString())' | base64 --decode)\n\(herdr(b)) agent prompt \(b.pane) \"$T\" </dev/null\n"
   }

@@ -118,6 +118,7 @@ struct Finder: View {
   let desk: Desk
   @Bindable var seek: Seek
   @FocusState private var on: Bool
+  @Environment(\.dynamicTypeSize) private var reader
   /// where the chosen line stands, for its menu
   @State private var at = PressedAt()
   var body: some View {
@@ -141,7 +142,12 @@ struct Finder: View {
     .background { Button("") { let all = desk.found(seek); if all.indices.contains(seek.at) { desk.take(all[seek.at], beside: true) } }.keyboardShortcut(.return, modifiers: .command).opacity(0).accessibilityHidden(true) }
     .task { on = true }
   }
-  private static let high: CGFloat = 58, row: CGFloat = Hand.row + 14, title: CGFloat = 30
+  private static let high: CGFloat = 58
+  /// as high as the reader's text needs it. (Beyond half as large again it stops: over a keyboard only one name would be left)
+  private static let largest = DynamicTypeSize.accessibility1
+  private var larger: CGFloat { max(1, Role.factor(min(reader, Self.largest))) }
+  private var row: CGFloat { (Hand.row + 14) * max(1, larger * 0.9) }
+  private var title: CGFloat { 30 * larger }
   private func field(_ all: [Found]) -> some View {
     HStack(spacing: 11) {
       Image(systemName: seek.carries == nil ? "magnifyingglass" : "arrowshape.turn.up.right").font(.system(size: 17, weight: .medium)).foregroundStyle(T.text2)
@@ -165,18 +171,18 @@ struct Finder: View {
   }
   private func list(_ all: [Found], most: CGFloat) -> some View {
     // (a title over each part while nothing is typed)
-    let titled = seek.words.isEmpty ? Set(all.indices.filter { $0 == 0 || all[$0].part != all[$0 - 1].part }) : [], full = CGFloat(all.count) * Self.row + CGFloat(titled.count) * Self.title + 14
+    let titled = seek.words.isEmpty ? Set(all.indices.filter { $0 == 0 || all[$0].part != all[$0 - 1].part }) : [], full = CGFloat(all.count) * row + CGFloat(titled.count) * title + 14
     return ScrollViewReader { to in
       ScrollView {
         LazyVStack(spacing: 0) {
           ForEach(Array(all.enumerated()), id: \.element.id) { i, f in
-            if titled.contains(i) { Txt([L("กำลังทำงาน", "At work"), L("ล่าสุด", "Lately"), L("ที่เหลือ", "Everybody else"), L("หลับอยู่", "Asleep")][f.part], .small.weight(.semibold), T.text2).frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 12).frame(height: Self.title, alignment: .bottom) }
-            FoundRow(desk: desk, f: f, isAt: i == seek.at) { desk.take(f) }.frame(height: Self.row).onGeometryChange(for: CGRect.self) { [space = Desk.space] in $0.frame(in: .named(space)) } action: { if i == seek.at { at.at = $0 } }.id(f.id)
+            if titled.contains(i) { Txt([L("กำลังทำงาน", "At work"), L("ล่าสุด", "Lately"), L("ที่เหลือ", "Everybody else"), L("หลับอยู่", "Asleep")][f.part], .small.weight(.semibold), T.text2).frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 12).frame(height: title, alignment: .bottom) }
+            FoundRow(desk: desk, f: f, isAt: i == seek.at) { desk.take(f) }.frame(height: row).onGeometryChange(for: CGRect.self) { [space = Desk.space] in $0.frame(in: .named(space)) } action: { if i == seek.at { at.at = $0 } }.id(f.id)
               // (only a pointer that moves chooses: the list goes by under one that rests)
               .onContinuousHover { if case .active = $0, seek.at != i { seek.at = i } }
           }
         }.padding(7).thinScrollers()
-      }.frame(height: min(full, max(Self.row * 2, min(most, Self.row * 8 + 40)))).scrollDismissesKeyboard(.never)
+      }.frame(height: min(full, max(row * 2, min(most, row * 8 + 40)))).scrollDismissesKeyboard(.never).dynamicTypeSize(...Self.largest)
         .onChange(of: seek.at) { if all.indices.contains(seek.at) { to.scrollTo(all[seek.at].id) } }
         .onChange(of: seek.words) { if let f = all.first { to.scrollTo(f.id, anchor: .top) } }
     }
@@ -190,6 +196,7 @@ private struct HoldsFound: ViewModifier {
 }
 private struct FoundRow: View {
   let desk: Desk, f: Found, isAt: Bool, take: () -> Void
+  @Environment(\.dynamicTypeSize) private var reader
   var body: some View {
     Button(action: take) {
       HStack(spacing: 12) {
@@ -222,9 +229,10 @@ private struct FoundRow: View {
   /// somebody in one place, on the chosen line: that one can sleep with a press here
   private var one: Session? { if isAt, case .oracle(let b) = f.what, desk.spots(of: b.first).count == 1, desk.canSleep(b.first) { b.first } else { nil } }
   private var name: some View {
+    let role = Role.crew.scaled(reader)
     var s = AttributedString(f.name)
-    if let h = f.hit, let from = AttributedString.Index(h.lowerBound, within: s), let to = AttributedString.Index(h.upperBound, within: s) { s[from..<to].font = Role.crew.font.weight(.heavy) }
-    return Text(s).font(Role.crew.weight(f.hit == nil ? .semibold : .regular).font).foregroundStyle(T.text).lineLimit(1)
+    if let h = f.hit, let from = AttributedString.Index(h.lowerBound, within: s), let to = AttributedString.Index(h.upperBound, within: s) { s[from..<to].font = role.font.weight(.heavy) }
+    return Text(s).font(role.weight(f.hit == nil ? .semibold : .regular).font).foregroundStyle(T.text).lineLimit(1)
   }
   @ViewBuilder private func oracle(_ b: Busy) -> some View {
     let s = b.first, mood = Mood(s), places = desk.spots(of: s), hosts = hosts(places), said = desk.said(s), about = s.about(desk.me)
