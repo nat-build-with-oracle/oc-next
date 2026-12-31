@@ -1,0 +1,7 @@
+{
+  "name": "oracle-desk",
+  "version": "0.1.0",
+  "description": "Sets up Oracle Desk on a Mac with you, one step at a time: herdr, a first agent in it, the app, and a first answer.",
+  "author": { "name": "oc-next", "url": "https://github.com/nat-build-with-oracle/oc-next" },
+  "license": "MIT"
+}

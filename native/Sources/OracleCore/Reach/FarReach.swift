@@ -361,7 +361,11 @@ public final class FarReach: Reaching, @unchecked Sendable {
   private struct Kept: Decodable { var ok: Bool }
   /// what the system wrote about this app goes to the Mac. true: it has it. (An older one does not know the word: then it stays here)
   public func diary(_ d: Data) async -> Bool { let k: Kept? = try? await line.send(d, to: "/one/diary", wait: 60); return k?.ok == true }
+  public func sentPictures() async throws -> SentShelf { try await known { try await line.get("/one/sent", wait: 30) } }
+  public func keepsSent(_ most: Int) async throws -> SentShelf { try await known { try JSONDecoder().decode(SentShelf.self, from: await line.post("/one/sent", DoorKeeps(most: most), wait: 30)) } }
+  public func clearsSent(_ names: [String]) async throws -> SentShelf { try await known { try JSONDecoder().decode(SentShelf.self, from: await line.post("/one/sent/clear", DoorIDs(ids: names), wait: 60)) } }
   public func picture(_ path: String) async throws -> Data {
+    if let (name, small) = SentRoom.asked(path) { return try await line.fetch("/one/sent/picture?name=\(line.esc(name))" + (small ? "&small=1" : ""), wait: 90) }
     if let (id, file) = SentFile.onDisk(path) { return try await line.fetch("/one/disk?id=\(line.esc(id))&path=\(line.esc(file))", wait: 90) }
     guard path.hasPrefix("shot:"), let i = path.lastIndex(of: "/") else { throw PurrError(status: 404, message: "no picture") }
     return try await line.fetch("/one/shot?id=\(line.esc(String(path[path.index(path.startIndex, offsetBy: 5)..<i])))&at=\(line.esc(String(path[path.index(after: i)...].prefix { $0 != "." })))", wait: 90)
@@ -408,6 +412,8 @@ public final class FarReach: Reaching, @unchecked Sendable {
       return out
     }
   }
+  public func hear(_ wav: Data) async throws -> Heard { try await known { try await line.send(wav, to: "/one/hear", wait: 60) } }
+  public func recall(_ s: String, _ question: String) async throws -> Recall { try await known { try JSONDecoder().decode(Recall.self, from: await line.post("/one/recall", DoorRecall(id: s, words: question), wait: 60)) } }
   public func think(_ s: String, model: String, effort: String?) async throws -> Mind { try await known { try JSONDecoder().decode(Mind.self, from: await line.post("/one/think", DoorMind(id: s, model: model, effort: effort), wait: 60)) } }
   public func gather(_ ids: [String], called name: String) async throws { try await known { _ = try await line.post("/one/gather", DoorGather(ids: ids, name: name), wait: 80) } }
   public func part(_ ids: [String]) async throws { try await known { _ = try await line.post("/one/part", DoorIDs(ids: ids), wait: 80) } }
@@ -416,6 +422,7 @@ public final class FarReach: Reaching, @unchecked Sendable {
   public func restart(_ s: String, token: String?, words: String?) async throws -> Woken { try JSONDecoder().decode(Woken.self, from: await line.post("/one/restart", DoorRestart(id: s, token: token, words: words), wait: 300)) }
   public func stirs(_ all: [String]) async throws -> [String: [Stir]] { try await known { try JSONDecoder().decode([String: [Stir]].self, from: await line.post("/one/stirs", DoorIDs(ids: all), wait: 40)) } }
   public func weights(_ all: [String]) async throws -> [String: Weight] { try JSONDecoder().decode([String: Weight].self, from: await line.post("/one/weights", DoorIDs(ids: all), wait: 45)) }
+  public func turns(_ all: [String], from: Double, to: Double) async throws -> TurnDay { try await known { try JSONDecoder().decode(TurnDay.self, from: await line.post("/one/turns", DoorDay(ids: all, from: from, to: to), wait: 65)) } }
   // (a Mac that is older knows nothing of servers: then none is named, and none is ended)
   public func servers(_ all: [String]) async throws -> [String: [LeftServer]] { try await known { try JSONDecoder().decode([String: [LeftServer]].self, from: await line.post("/one/servers", DoorIDs(ids: all), wait: 30)) } }
   public func end(_ s: String, servers ids: [String]) async throws -> [LeftServer] { try await known { try JSONDecoder().decode([LeftServer].self, from: await line.post("/one/end", DoorServers(id: s, servers: ids), wait: 45)) } }

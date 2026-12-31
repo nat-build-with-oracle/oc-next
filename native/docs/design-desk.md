@@ -239,6 +239,19 @@ Whoever sits together in one space of herdr sits together here, too (`Room.swift
   A room that was made in herdr can be parted as well; then each space is called after who comes into it.
 - `scripts/den.sh` proves both with the real herdr, `scripts/rooms.sh` the page, and the way from an iPad.
 
+## Leaderboard
+
+Who works most (`RanksPage.swift`, `Reach/Turns.swift`): every oracle that had a turn on a day, by how many or by how long, with what it said last. Today, or one of the six days before. A press opens the chat where
+it said that. It is an app of ours as Rooms is: in Apps, and in the bar (⌘7) or the Dock when the person keeps it there.
+
+- **Out of the transcripts themselves**, on every computer: Claude Code writes down the end of each turn and how long it took, Codex as well. The day is that of the device one looks at. Its beginning is looked for by halves, so a
+  transcript of a gigabyte costs no more than a small one: 80 of them, 8.6 GB, took 1.5 s.
+- **What counts**: a turn stands on the day on which it ended, its time on the days on which it was spent. One that was stopped with Esc counts; one that goes on now counts with the time so far, and its face has a ring. The time holds
+  what was waited for a yes, and every minute of a conversation once: Claude Code reckons some turns from an earlier prompt, and then they lie over others. All places of an oracle are one, so its hours may be more than the day has. Helpers inside a turn are not counted by themselves.
+- **Only who is on the desk**, awake or asleep: a conversation that was closed for good is in no rank any more, also not in those of the days before.
+- A computer that does not answer is named, so that nobody takes its oracles for idle. Today is read anew once a minute, and only while somebody sees the page; a day that is over once.
+- It is not the badge of `Heat.swift`: that one says whom the *person* writes to most.
+
 ## A large file
 
 A picture goes to the Mac at once. What has more than 20 megabytes, a film from the iPad mostly, goes in pieces of eight, up to two gigabytes (`OracleCore/Reach/BigFile.swift`).
@@ -248,6 +261,17 @@ A picture goes to the Mac at once. What has more than 20 megabytes, a film from 
 - Nobody holds more than a piece of it in memory. A Mac with little room on its disk says so before the first piece is written; a piece that nobody has come back to is taken away after a day.
 - For an oracle on another computer it is carried on from the Mac as soon as it is there, while the words are still being written.
 - `scripts/big.sh` proves it over a line that is cut four times.
+
+## Speaking instead of typing
+
+Where the field of a chat is empty, its button is a microphone (`VoiceIn.swift`). Pressed, the field shows how loud it is and how long. Pressed again, or five seconds after the last word, what was said stands in the field.
+
+- **Nothing is sent by it.** The words are there to be read and mended, and the arrow is back in its place. Beside it stays a small microphone, for those who want to say more.
+- **Who turns it into words**: the Mac first, when `voice.json` in the folder of the apps names somebody who listens there (`{"url": "http://…/v1/audio/transcriptions", "name": "…", "words": {"ดีพลอย": "deploy"}}`; anything that answers as OpenAI's does). Where there is nobody, the device does it by itself, with the dictation of the system. Whoever did it is named beside the field for a moment.
+- **English words said in Thai** are written as English (`Spelling` in `OracleCore/Hearing.swift`). The person's own stand in `voice.json`.
+- **No sound is kept**: it is in memory while it is needed, on no disk, on the way or at the end. Longer than two minutes it does not listen.
+- **There is one microphone.** The field, the voice orb and a recording for a chat end each other.
+- `scripts/voicein.sh` proves it with a small stand-in who listens, and opens no microphone.
 
 ## Voice
 
@@ -272,6 +296,16 @@ Over the field of a chat stands, small, with which model it thinks and how hard:
 - **How it is done** (`OracleCore/Reach/Minds.swift`): the list that `/model` brings up is walked through as a person would, looked at after every step, and left with Esc when anything is not as expected. `/model NAME` and `/effort LEVEL` would be shorter, but they change the choice for every new session of that account.
 - What somebody has half written in that terminal is put aside and stands there again afterwards.
 - `scripts/minds.sh` proves it with the real Claude Code. Run it after each update of Claude Code: that list is its own, and may change.
+
+## Asking one who sleeps
+
+Somebody who sleeps need not wake for every question. With words in the field, *Search, let it sleep* stands beside *Wake* (`Recalled.swift`, `OracleCore/Reach/Recalling.swift`).
+
+- **It looks where they were said**: in this conversation and in the earlier ones in the same folder, on the computer where they lie. No model reads them, so it takes no tokens, and about a second.
+- **What fits best stands first**: a word that is seldom counts more than one that is everywhere, and of two that say the same the newer one comes first. The parts that were looked for are marked, a long answer unfolds.
+- **Only what was said**: by the person and by the oracle. Not what a tool wrote, nor other agents.
+- The words stay in the field. Whoever wants an answer made for them sends them, and it wakes.
+- `scripts/recall.sh` proves it on conversations written for it, and that nobody woke and nothing was changed.
 
 ## Begun apart
 

@@ -8,12 +8,24 @@ struct MindLine: View {
   let desk: Desk, w: Watch, s: Session
   @State private var asks: String?
   var body: some View {
-    if let m = w.mind, s.agent == "claude", !s.isAsleep {
-      let works = Mood(s) == .works || w.isAtWork, going = w.isThinking
+    let mind = s.agent == "claude" && !s.isAsleep ? w.mind : nil, by = w.voice.by
+    if mind != nil || by != nil {
       HStack(spacing: 6) {
+        // (who turned into words what was said, for a moment)
+        if let by { Txt(L("แปลงโดย \(by)", "Words by \(by)"), .small, T.text2).lineLimit(1).padding(.leading, 6).task(id: by) { try? await Task.sleep(for: .seconds(6)); if !Task.isCancelled { w.voice.by = nil } } }
         Spacer(minLength: 0)
         if let t = w.mindTrouble { Txt(t, .small, T.needsText).lineLimit(2).multilineTextAlignment(.trailing) }
-        Menu {
+        if let mind { chooser(mind) }
+      }.padding(.trailing, 2).padding(.vertical, Hand.hasTouch ? -9 : -2)
+        .alert(L("เปลี่ยนเป็น \(asks ?? "")", "Change to \(asks ?? "")?"), isPresented: Binding(get: { asks != nil }, set: { if !$0 { asks = nil } })) {
+          Button(L("เปลี่ยน", "Change")) { if let a = asks { w.thinks(desk.reach, a, nil) } }
+          Button(L("ยกเลิก", "Cancel"), role: .cancel) {}
+        } message: { Text(L("รอบถัดไปมันต้องอ่านบทสนทนาใหม่ทั้งหมด จึงช้ากว่าและใช้โทเคนมากกว่าปกติ", "Its next answer reads the whole conversation anew: slower, and more tokens than usual")) }
+    }
+  }
+  private func chooser(_ m: Mind) -> some View {
+      let works = Mood(s) == .works || w.isAtWork, going = w.isThinking
+      return Menu {
           Section(L("โมเดล", "Model")) { ForEach(Mind.families, id: \.self) { f in Button { f == m.family ? () : (asks = f) } label: { if f == m.family { Label(m.name, systemImage: "checkmark") } else { Text(f) } }.disabled(works) } }
           if let e = m.effort { Section("Effort") { ForEach(Mind.efforts, id: \.self) { x in Button { w.thinks(desk.reach, m.family, x) } label: { if x == e { Label(x, systemImage: "checkmark") } else { Text(x) } }.disabled(works || x == e) } } }
           Section(works ? L("มันทำงานอยู่ เปลี่ยนได้เมื่อจบรอบนี้", "It is at work. You can change this when it is through") : L("เปลี่ยนเฉพาะตัวที่ \(desk.at(s))", "Changes this one at \(desk.at(s)) alone")) {}
@@ -25,12 +37,6 @@ struct MindLine: View {
           }.foregroundStyle(T.text2).padding(.horizontal, 8).frame(height: Hand.hasTouch ? 38 : 24).contentShape(Rectangle())
         }.menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).fixedSize().hand().disabled(going)
           .help(L("โมเดลและ effort ของตัวนี้", "The model and the effort of this one")).accessibilityLabel(L("โมเดล \(m.name)", "Model \(m.name)") + (m.effort.map { ", effort \($0)" } ?? ""))
-      }.padding(.trailing, 2).padding(.vertical, Hand.hasTouch ? -9 : -2)
-        .alert(L("เปลี่ยนเป็น \(asks ?? "")", "Change to \(asks ?? "")?"), isPresented: Binding(get: { asks != nil }, set: { if !$0 { asks = nil } })) {
-          Button(L("เปลี่ยน", "Change")) { if let a = asks { w.thinks(desk.reach, a, nil) } }
-          Button(L("ยกเลิก", "Cancel"), role: .cancel) {}
-        } message: { Text(L("รอบถัดไปมันต้องอ่านบทสนทนาใหม่ทั้งหมด จึงช้ากว่าและใช้โทเคนมากกว่าปกติ", "Its next answer reads the whole conversation anew: slower, and more tokens than usual")) }
-    }
   }
 }
 /// with which model each of them thinks, as far as its chat was looked at

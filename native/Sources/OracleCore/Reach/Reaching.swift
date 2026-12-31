@@ -20,6 +20,10 @@ public protocol Reaching: PurrAPI {
   /// a room is made of these, under this name; and everybody of a room goes to a space of their own again (Gather.swift)
   func gather(_ ids: [String], called name: String) async throws
   func part(_ ids: [String]) async throws
+  /// what was said becomes words (Hearing.swift). wav: 16 bit, one channel, 16 kHz
+  func hear(_ wav: Data) async throws -> Heard
+  /// what was said there about these words, without waking anybody (Recalling.swift)
+  func recall(_ s: String, _ question: String) async throws -> Recall
   /// another model for this one alone, and how hard it thinks (Minds.swift). It has to be through with what it does
   func think(_ s: String, model: String, effort: String?) async throws -> Mind
   /// A file on its way to the Mac, also a large one (BigFile.swift). chat: for whom it is, so that it goes on to that computer at once. tells: how much of it is there, 0 to 1
@@ -28,6 +32,8 @@ public protocol Reaching: PurrAPI {
   func issueText(_ id: String) async throws -> IssueText
   /// which token this one runs on, by its name, and what is left of each (Tokens.swift)
   func tokens(_ s: String) async throws -> TokenBook
+  /// the turns that these had between two moments, in seconds: a day where the person is (Turns.swift)
+  func turns(_ all: [String], from: Double, to: Double) async throws -> TurnDay
   /// the same conversation, started again: on this token, or on the one it has
   func restart(_ s: String, token: String?, words: String?) async throws -> Woken
   /// what would stop with each of these
@@ -56,6 +62,10 @@ public protocol Reaching: PurrAPI {
   func close(_ s: String) async throws
   /// somebody waits for the answers of these: read them as soon as they grow. true: that is done elsewhere, the store has nothing to do
   func peeks(_ sessions: [String]) -> Bool
+  /// The pictures that were sent (SentShelf.swift); from how many on the older ones are offered to be cleared away, which deletes nothing; and the end of those with these names
+  func sentPictures() async throws -> SentShelf
+  func keepsSent(_ most: Int) async throws -> SentShelf
+  func clearsSent(_ names: [String]) async throws -> SentShelf
   /// What plugins show there (PluginAsk.atDoor): the Oracle One of a Mac answers a device beside it. nil: nobody there knows them. An app on the Mac itself asks through a socket
   func plugins(_ q: PluginAsk) async -> Data?
 }

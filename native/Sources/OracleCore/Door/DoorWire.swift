@@ -63,7 +63,11 @@ struct DoorChoice: Codable, Sendable { var id: String; var menu: WireMenu; var o
 struct DoorOpen: Codable, Sendable { var account: String; var session: String; var folder: String }
 struct DoorVerdict: Codable, Sendable { var id: String; var allow: Bool; var always: Bool; var reason: String? }
 struct DoorStop: Codable, Sendable { var turn: String; var id: String? }
+/// POST /one/sent: all pictures older than the last so many are offered to be cleared away, 0 for none
+struct DoorKeeps: Codable, Sendable { var most: Int }
 struct DoorIDs: Codable, Sendable { var ids: [String] }
+/// POST /one/turns: who did how much between these two moments, seconds
+struct DoorDay: Codable, Sendable { var ids: [String]; var from: Double; var to: Double }
 struct DoorGather: Codable, Sendable { var ids: [String], name: String }
 /// GET /one/canvas: all that lies on one, and the mark by which the news call it
 struct DoorSlate: Codable, Sendable { var mark: String; var rows: [SlateRow] }

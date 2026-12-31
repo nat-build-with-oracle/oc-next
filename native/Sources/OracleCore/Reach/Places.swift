@@ -123,6 +123,8 @@ public struct AccountState: Codable, Identifiable, Equatable, Sendable {
   public nonisolated(unsafe) static var grace = 45.0
   public enum Kind: String, Codable, Sendable { case laptop, mini, studio, imac, macpro, pc, server }
   public var id: String { account.id }
+  /// it answers, but there is no herdr (Scripts.look)
+  public var lacksHerdr: Bool { if case .failed(let why) = answer { why.contains("herdr is not installed") } else { false } }
 }
 
 /// what of it somebody can see: all but the size and the time of the transcript

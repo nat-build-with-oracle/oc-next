@@ -44,10 +44,10 @@ for app in "$@"; do
   <key>NSAppTransportSecurity</key><dict><key>NSAllowsLocalNetworking</key><true/></dict>
 </dict></plist>
 PLIST
-  # the voice orb hears the microphone after a press (VoicePage.swift). The hardened runtime wants to be told so, and macOS shows the sentence when it asks
+  # the field of a chat and the voice orb hear the microphone after a press (VoiceIn.swift, VoicePage.swift). The hardened runtime wants to be told so, and macOS shows the sentence when it asks
   rights=()
   if [ "$app" = desk ]; then
-    plutil -insert NSMicrophoneUsageDescription -string "The voice orb moves with your voice while you let it listen. Nothing is recorded or sent. ลูกแก้วขยับตามเสียงของคุณ ไม่อัด ไม่ส่งไปไหน" "$to/Info.plist"
+    plutil -insert NSMicrophoneUsageDescription -string "When you press the microphone: what you say becomes words in the field of a chat, for you to read first, or the voice orb moves with it. No recording is kept. พูดแล้วกลายเป็นข้อความในช่องแชทให้อ่านก่อนส่ง หรือให้ลูกแก้วขยับตาม ไม่เก็บเสียงไว้" "$to/Info.plist"
     rights=(--entitlements scripts/desk.entitlements)
   fi
   # a locked key chain (a terminal without a login) gives no certificate: ad hoc then, and macOS asks once more for what it had allowed

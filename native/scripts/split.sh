@@ -32,13 +32,13 @@ chmod +x "$out/gh"
 go() { local n="$1" l="${3:-60}"; mkdir -p "$out/$n"; cp "$out/gh" "$out/$n/gh"; OC_NEXT_DATA="$out/$n/data" "$exe" --lang en --look dark --size 1000x900 --limit "$l" --clerk "$out/$n/gh" --do "settled;level=tasks;$2" > "$out/$n.log" 2>&1; }
 mkdir -p "$out"/{all,line,open,red,newer}/data
 # the whole way: written, an issue, a worktree, a pull request, its folder put away, more, merged
-( go all "split=Fix the gate at the shed;wait=5;splits;tree=$out/all1.tree;reviewed;wait=1.5;splits;tree=$out/all2.tree;press=More…;wait=.4;tree=$out/all3.tree;type=Also when it rains;key=return;note=more;wait=9;splits;wait=6;splits;press=Merge;wait=.4;press=Yes, merge;wait=4;splits;tree=$out/all4.tree" 90 ) &
+( go all "split=Fix the gate at the shed;wait=.5;begun;wait=.3;splits;tree=$out/all1.tree;reviewed;wait=1.5;splits;tree=$out/all2.tree;press=More…;wait=.4;tree=$out/all3.tree;type=Also when it rains;key=return;note=more;wait=9;splits;wait=6;splits;press=Merge;wait=.4;press=Yes, merge;wait=4;splits;tree=$out/all4.tree" 90 ) &
 # (what comes from GitHub comes behind what the app has done, however slow the computer is)
 ( sleep 9; echo 1 > "$out/all/prs"; for _ in $(seq 600); do /usr/bin/grep -q "^NOTE more" "$out/all.log" 2> /dev/null && break; sleep .1; done; sleep 7; echo 1 > "$out/all/pushed" ) &
 # no more than three at a time, and one is begun anyway with a press
 go line "split=One;split=Two;split=Three;split=Four;wait=6;splits;press=Start now;wait=5;splits" &
 # where others can see it the person is asked first
-echo 1 > "$out/open/public"; go open "split=Paint the fence;reviewed;wait=.6;splits;tree=$out/open1.tree;press=Open it;wait=4;splits" &
+echo 1 > "$out/open/public"; go open "split=Paint the fence;reviewed;wait=.6;splits;tree=$out/open1.tree;press=Open it;wait=.5;begun;wait=.3;splits" &
 # (the words leave the field when the picture is on the Mac, so that takes a moment)
 # From the held send button of a chat: it begins at once, also when three are at it, and the chat goes on. A picture goes to whoever is in the worktree, and not into the issue
 sips -s format png -Z 300 ../docs/pictures/one.jpg --out "$out/shed.png" > /dev/null

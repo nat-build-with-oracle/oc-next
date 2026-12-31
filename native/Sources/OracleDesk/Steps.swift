@@ -38,6 +38,11 @@ extension Desk {
     // the ones that rest, in the order in which they stand behind those at work
     // until every computer has answered, or has not: what stands on the page moves until then, and on a busy Mac that takes longer
     case "settled": for _ in 0..<150 where reach.board.isAsking { try? await Task.sleep(for: .milliseconds(100)) }; try? await Task.sleep(for: .milliseconds(500))
+    #if os(macOS)
+    // what this Mac lacks, as the page says it; and the button for the made-up computers
+    case "missing": print("MISSING " + (Missing(machines)?.rawValue ?? "nothing"))
+    case "play": Missing.play(); try? await Task.sleep(for: .seconds(1))
+    #endif
     // the line of those at work, as it stands, and what each does; and the finder with these words in it (seek=), with the first eight it finds
     case "line": print("LINE " + line(still: false).map { "\(names[$0.first.id] ?? "?") \(Mood($0.first))" }.joined(separator: ", "))
     // tear=POINTS (so far apart are the hands now), snap=POINTS A SECOND (they let go)
@@ -73,8 +78,29 @@ extension Desk {
     case "goes": print("GOES \(corner.session.map { goesApart(corner, $0) ? "worktree" : goesToAll(corner, $0) ? "all" : "chat" } ?? "none") \(corner.draft.isEmpty ? "empty" : corner.draft)")
     case "push": sends(corner)
     case "split": pad.isSplit = true; if !v.isEmpty { pad.splitWords = v; split() }
+    // (until everything that was begun has its issue and its worktree, or says why not)
+    case "begun": for _ in 0..<800 where splits.contains(where: { [.issuing, .making].contains($0.split.step) && $0.split.why == nil }) { try? await Task.sleep(for: .milliseconds(50)) }
     // (until gh has told of a pull request, or why there is none: when that is, is the computer's affair)
     case "reviewed": for _ in 0..<800 where !splits.contains(where: { $0.split.pr != nil || $0.split.why != nil }) { try? await Task.sleep(for: .milliseconds(50)) }
+    // speak (the field of the open chat listens, without a microphone), spoke (the end of it: what OC_NEXT_HEARS says stands in the field), hear=FILE.wav (what voice.json makes of a sound)
+    case "speak": corner.voice.pretends()
+    case "spoke":
+      corner.voice.ends(reach) { [self] t in corner.draft = corner.draft.isEmpty ? t : corner.draft + " " + t }
+      for _ in 0..<600 where corner.voice.step != .rests { try? await Task.sleep(for: .milliseconds(50)) }
+      print("SPOKE \(corner.draft.isEmpty ? "-" : corner.draft) | \(corner.voice.trouble ?? "")")
+    case "hear": do { let h = try await reach.hear(Data(contentsOf: URL(filePath: v))); print("HEAR \(h.by): \(h.text)") } catch { print("HEAR no: \((error as? PurrError)?.message ?? "\(error)")") }
+    // recall=WHO/WORDS (the chat of one who sleeps, and what was said there about them. WORDS alone: in the open one)
+    case "recall":
+      let q = v.split(separator: "/", maxSplits: 1).map(String.init)
+      if q.count > 1, let s = machines.flatMap(\.asleep).first(where: { names[$0.id]?.lowercased() == q[0].lowercased() }) {
+        read(s)
+        for _ in 0..<80 where !corner.isRead { try? await Task.sleep(for: .milliseconds(100)) }
+      }
+      if let words = q.last { corner.draft = words }
+      corner.recalls(reach)
+      for _ in 0..<1000 where corner.isRecalling { try? await Task.sleep(for: .milliseconds(50)) }
+      print("RECALL \(corner.recall.map { "\($0.found.count) of \($0.talks) | \($0.words.joined(separator: " ")) | \($0.found.first.map { ($0.isPerson ? "you: " : "it: ") + Transcript.oneLine($0.text, 90) } ?? "-")" } ?? "none") | \(corner.recallTrouble ?? "")")
+      for f in corner.recall?.found ?? [] { print("FOUND \(f.isPerson ? "you" : "it") \(f.isHere ? "here" : "earlier") \(Recalling.part(f.text, corner.recall?.words ?? [], 120).text)") }
     // mind (with which model the open one thinks), think=FAMILY[/EFFORT] (another one)
     case "mind": print("MIND \(corner.mind.map { "\($0.name) \($0.effort ?? "-")" } ?? "none")")
     case "think":
@@ -126,12 +152,22 @@ extension Desk {
       for r in rooms { print("ROOM \(r.name) on \(r.host): " + r.all.map { "\(names[$0.id] ?? $0.soul) \($0.isAsleep ? "asleep" : "\(Mood($0))")" }.joined(separator: ", ")) }
       if rooms.isEmpty { print("ROOM none") }
       if let t = seats { print("SEATS \(t.name): " + t.all.map { w in "\(called(w))\(w.session?.isAsleep == true ? " asleep" : "")\(w.isRead ? " read \(w.lines.count)" : " unread")\(w.asks == nil ? "" : " asks")" }.joined(separator: ", ") + " | hear it: " + t.hears.map(called).joined(separator: ", ") + (t.both.isAsked ? " | asked" : "")) }
+    // ranks: who stands where, as the page has it. ranksby=turns|time, ranksback=DAYS
+    case "ranks":
+      for _ in 0..<100 where ranks.shown == nil && ranks.trouble == nil { try? await Task.sleep(for: .milliseconds(50)) }
+      print("RANKS \(Ranks.words(ranks.back)) by \(ranks.by)" + (ranks.shown.map { $0.silent.isEmpty ? "" : " silent \($0.silent.joined(separator: ", "))" } ?? " unread"))
+      for r in ranked { print("RANK \(r.rank) \(r.soul.name) \(r.turns) turns \(Int(r.ms / 60_000)) min\(r.isLive ? " live" : "") on \(r.hosts): \(r.say.prefix(60))") }
+    case "ranksby": if let b = Ranks.By(rawValue: v) { ranks.by = b } else { print("STAGE no such order \(v)") }
+    case "ranksback": ranks.back = max(0, min(Ranks.most - 1, Int(v) ?? 0))
     case "pass": passesOn(v); print("PASS to " + found(seek!).prefix(8).map(\.name).joined(separator: ", "))
     case "takes1": if let k = seek, let f = found(k).first { take(f); print("PASSED to \(f.name): \(lands(f)?.draft ?? "nobody")") }
     case "seek": seeks(v); print("FOUND " + found(v).prefix(8).map(\.name).joined(separator: ", ") + " | \(found(v).count)")
     case "rested": print("RESTED " + recent(besides: busy).map { names[$0.first.id] ?? "?" }.joined(separator: ", "))
     // a picture or a file into the field of whoever is looked at: bag=PATH
+    case "bag" where v.hasPrefix("sent:"): if let p = try? await reach.sentPictures().all.first(where: { $0.title == v.dropFirst(5) }) { corner.attach(p, reach) } else { print("STAGE not sent: \(v)") }
     case "bag": corner.attach([URL(fileURLWithPath: v)], reach)
+    // the pictures that were sent before, to choose from. history=100: older than the last so many counts as old
+    case "history": if let n = Int(v) { do { _ = try await reach.keepsSent(n) } catch { print("STAGE \(error)") } }; corner.showsSent = v != "off"
     case "pick": if let n = Int(v) { corner.answer(n, nil, reach) }
     case "side": if let to = Watch.Side(rawValue: v) { if hornEdge != to { shift(corner.isBeside ? corner : nil) } } else { print("STAGE no side \(v)") }
     // as if a finger had drawn the card to its edge
