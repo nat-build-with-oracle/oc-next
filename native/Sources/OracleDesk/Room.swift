@@ -57,7 +57,6 @@ extension Desk {
       return SharedRoom(id: k, name: called[k] ?? f.name ?? names[f.id] ?? f.soul, host: f.host, all: all)
     }
   }
-  static let wakesRooms = ProcessInfo.processInfo.environment["OC_NEXT_WAKEROOM"] != nil
   func wake(room all: [Session]) { let ids = all.filter(\.isAsleep).map(\.id); guard !ids.isEmpty else { return }; Task { await Resting.shared.wake(room: ids, reach) } }
   func enter(_ r: SharedRoom) { (horn, seek) = (nil, nil); seats = Seats(r) }
   func leaveRoom() { seats?.both.focus.drop(); seats = nil }
@@ -191,8 +190,8 @@ struct RoomPage: View {
       }
       Spacer(minLength: 8)
       let here = t.all.compactMap(\.session), all = here.filter { !$0.isAsleep }, down = here.filter(\.isAsleep), free = desk.free(all), comes = down.contains { Resting.shared.rousing.contains($0.id) }
-      // (one button: whoever sleeps comes first, for nobody lets a room sleep that has just begun to. Not in the app yet: of five woken together the fifth did not come, 31 Dec 2026)
-      if !down.isEmpty, Desk.wakesRooms {
+      // (one button: whoever sleeps comes first, for nobody lets a room sleep that has just begun to)
+      if !down.isEmpty {
         Button { desk.wake(room: down) } label: { HStack(spacing: 7) { if comes { SpinArc(T.onText, width: 2, part: 0.7).frame(width: 13, height: 13) } else { Image(systemName: Resting.sun).font(.system(size: 13, weight: .semibold)) }; Text(comes ? Resting.waking : down.count == here.count ? L("ปลุกทั้งห้อง", "Wake the room") : L("ปลุกอีก \(down.count)", "Wake \(down.count) more")) } }
           .buttonStyle(Pill(kind: .primary, height: Hand.level + 8)).fixedSize().disabled(comes)
       } else if !free.isEmpty { Button { desk.ask(many: all, t.name, only: Set(free.map(\.id))) } label: { HStack(spacing: 7) { Image(systemName: Resting.moon).font(.system(size: 13, weight: .semibold)); if !slim { Text(L("ให้ทั้งห้องหลับ", "Let the room sleep")) } } }.buttonStyle(Pill(height: Hand.level + 8)).fixedSize().accessibilityLabel(L("ให้ทั้งห้องหลับ", "Let the room sleep")) }
