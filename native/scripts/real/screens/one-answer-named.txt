@@ -1,0 +1,34 @@
+
+ ▐▛███▛█   Claude Code v2.1.358
+▝▜██████▀  Opus 5.6 · API Usage Billing
+ ▝▝   ▝▝   /private/tmp/ask/work
+
+
+❯ ASK-ONE
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  Ask · Colour
+
+  Which colour do you like?
+  ❯ 1. Red
+       like a tomato
+    2. Green
+       like a leaf
+    3. Blue
+       like the sky
+    4. Type something else
+
+  ↑/↓ to navigate · enter to select · esc to cancel
+───────────────────────────────────────────────────────────────────────────────────────────── lamp ─

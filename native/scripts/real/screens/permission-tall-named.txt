@@ -1,0 +1,66 @@
+ │ echo a line of a long script 17
+ │ echo a line of a long script 18
+ │ echo a line of a long script 19
+ │ echo a line of a long script 20
+ │ echo a line of a long script 21
+ │ echo a line of a long script 22
+ │ echo a line of a long script 23
+ │ echo a line of a long script 24
+ │ echo a line of a long script 25
+ │ echo a line of a long script 26
+ │ echo a line of a long script 27
+ │ echo a line of a long script 28
+ │ echo a line of a long script 29
+ │ echo a line of a long script 30
+ │ echo a line of a long script 31
+ │ echo a line of a long script 32
+ │ echo a line of a long script 33
+ │ echo a line of a long script 34
+ │ echo a line of a long script 35
+ │ echo a line of a long script 36
+ │ echo a line of a long script 37
+ │ echo a line of a long script 38
+ │ echo a line of a long script 39
+ │ echo a line of a long script 40
+ │ echo a line of a long script 41
+ │ echo a line of a long script 42
+ │ echo a line of a long script 43
+ │ echo a line of a long script 44
+ │ echo a line of a long script 45
+ │ echo a line of a long script 46
+ │ echo a line of a long script 47
+ │ echo a line of a long script 48
+ │ echo a line of a long script 49
+ │ echo a line of a long script 50
+ │ echo a line of a long script 51
+ │ echo a line of a long script 52
+ │ echo a line of a long script 53
+ │ echo a line of a long script 54
+ │ echo a line of a long script 55
+ │ echo a line of a long script 56
+ │ echo a line of a long script 57
+ │ echo a line of a long script 58
+ │ echo a line of a long script 59
+ │ echo a line of a long script 60
+ │ echo a line of a long script 61
+ │ echo a line of a long script 62
+ │ echo a line of a long script 63
+ │ echo a line of a long script 64
+ │ echo a line of a long script 65
+ │ echo a line of a long script 66
+ │ echo a line of a long script 67
+ │ echo a line of a long script 68
+ │ echo a line of a long script 69
+ │ for f in one two; do [ -e "$d/$f" ] && /bin/rm "$d/$f"; done
+╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌
+
+ │ Dangerous rm operation on possibly-empty variable path: "$d/$f" in `/bin/rm "$d/$f"` (rewrite it as "${d:?}/${f:?}" or use a literal path)
+ ⚠ Claude Code will automatically block this request in 1:58, to avoid holding up an unattended session
+
+
+ Do you want to proceed?
+ ❯ 1. Yes
+   2. No
+ ↑ 23 more lines
+ tab to amend · esc to cancel
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────── oc-next ─

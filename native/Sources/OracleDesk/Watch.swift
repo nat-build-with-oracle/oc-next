@@ -791,8 +791,8 @@ private struct WatchCard: View {
     let mood = moods.min { $0.rawValue < $1.rawValue } ?? .free, these = together ? all.filter { Mood($0.session) == mood } : []
     let said = these.isEmpty || these.count == all.count ? mood.words : mood.words + " · " + (these.count == 1 ? desk.at(these[0].session) : L("\(these.count) ใน \(all.count) ที่", "\(these.count) of \(all.count)"))
     return VStack(spacing: 0) {
-      if isTight { lowHead(name).contentShape(Rectangle()).holds(desk, s, from: .card) }
-      else if desk.isPhone { phoneHead(name, said, mood, together ? all.count : 1).contentShape(Rectangle()).holds(desk, s, from: .card) } else {
+      if isTight { lowHead(name).headText().contentShape(Rectangle()).holds(desk, s, from: .card) }
+      else if desk.isPhone { phoneHead(name, said, mood, together ? all.count : 1).headText().contentShape(Rectangle()).holds(desk, s, from: .card) } else {
       Art(face: desk.face(s), height: art).overlay(alignment: .top) {
         HStack(spacing: 8) {
           if s.isAsleep, !together { HStack(spacing: 7) { Image(systemName: Resting.moon).font(.system(size: 11, weight: .bold)).foregroundStyle(.white); Txt(s.isWaking ? Resting.waking : L("หลับ", "asleep") + (s.slept.map { " · " + Resting.since($0) } ?? ""), .small.weight(.semibold), .white) }.padding(.horizontal, 12).frame(height: Hand.level + 4).background(.black.opacity(0.5), in: .capsule) }
@@ -898,7 +898,8 @@ private struct WatchCard: View {
             Button { desk.shut(w) } label: { large("xmark") }.buttonStyle(.plain).accessibilityLabel(L("ปิด", "Close"))
           }
           Spacer(minLength: 0)
-          Txt(name, .title, T.text).lineLimit(1).minimumScaleFactor(0.6).padding(.horizontal, 6)
+          // (a smaller size where the name is long. Not `minimumScaleFactor`: with larger text iOS then gave it the room of the small letters and drew the large ones, cut)
+          ViewThatFits(in: .horizontal) { Txt(name, .title, T.text); Txt(name, .title.plus(-6), T.text); Txt(name, .beside, T.text) }.lineLimit(1).padding(.horizontal, 6)
           HStack(spacing: 6) {
             if places > 1 { Txt(L("อยู่ \(places) ที่", "In \(places) places"), .body, T.text2).lineLimit(1) } else {
               if s.worktree != nil { Image(systemName: "arrow.triangle.branch").font(.system(size: 13, weight: .semibold)).foregroundStyle(T.worksText) }
@@ -934,7 +935,7 @@ private struct WatchCard: View {
     return Button { show(t) } label: {
       Txt(words, .small.weight(.semibold), on ? T.onText : T.text).lineLimit(1).minimumScaleFactor(0.8).frame(maxWidth: .infinity).frame(height: 44).background(on ? T.text : .clear, in: .capsule)
         .overlay(alignment: .topTrailing) { if asks, !on { Circle().fill(T.needs).frame(width: 8, height: 8).offset(x: -9, y: 9) } }.contentShape(Capsule())
-    }.buttonStyle(.plain).accessibilityLabel(words).accessibilityAddTraits(on ? .isSelected : [])
+    }.buttonStyle(.plain).accessibilityShowsLargeContentViewer { Text(words) }.accessibilityLabel(words).accessibilityAddTraits(on ? .isSelected : [])
   }
   @ViewBuilder private var others: some View {
     if desk.canSleep(s) { Button { desk.letSleep(s) } label: { Label(desk.place(of: s).map { L("ให้ \($0) หลับ", "Let \($0) sleep") } ?? Resting.sleep, systemImage: Resting.moon) } }
@@ -1058,7 +1059,7 @@ private struct WatchScreen: View {
 }
 
 /// its last words, and what it does at this moment
-private struct WatchTalk: View {
+struct WatchTalk: View {
   let desk: Desk, w: Watch, s: Session
   var body: some View {
     // (somebody who is in one place only has nothing to be put together)
@@ -1144,7 +1145,9 @@ private struct WatchTalk: View {
         if !shots.isEmpty { Shots(files: shots) }
         ForEach(rest) { f in HStack(spacing: 6) { Image(systemName: f.isImage ? "photo" : "paperclip").font(.system(size: 12, weight: .medium)); Txt(f.name, .small, T.text2).lineLimit(1).truncationMode(.middle) }.foregroundStyle(T.text2) }
         // (a word that came from a canvas: the mark in front is for the oracle, a person sees the picture that was meant)
-        let mark = SlateSays.read(m.text), meant = shots.isEmpty ? mark.flatMap { k in desk.files.slates.values.lazy.flatMap(\.things).first { $0.id == k.id && $0.isPicture } } : nil, text = mark?.words ?? m.text
+        let mark = SlateSays.read(m.text), meant = shots.isEmpty ? mark.flatMap { k in desk.files.slates.values.lazy.flatMap(\.things).first { $0.id == k.id && $0.isPicture } } : nil, to = mark == nil ? Transcript.scope(m.text) : nil, text = mark?.words ?? (to == nil ? m.text : Transcript.hand(m.text).words)
+        // (to whom a word went that several heard: that stands before it for the oracle, and over it for the person)
+        if let to { HStack(spacing: 5) { Image(systemName: "megaphone.fill").font(.system(size: 9.5, weight: .semibold)); Txt(Desk.heard(by: to), .small, T.text2).lineLimit(1) }.foregroundStyle(T.text2) }
         if let t = meant, let sum = t.sum { let h: CGFloat = min(150, 190 / t.aspect); SlatePicture(sum, width: h * t.aspect, height: h, radius: 12, look: T.slate, find: desk.does("").picture) }
         if !text.isEmpty { Txt(text, .chat, T.text).fixedSize(horizontal: false, vertical: true).lineLimit(8).padding(.horizontal, 15).padding(.vertical, 9).background(Color(light: RGB.white.mixed(c, 0.20), dark: RGB("#1B1B1D").mixed(c, 0.30)), in: .rect(cornerRadius: 20, style: .continuous)).opacity(m.delivery == .sending ? 0.55 : 1).passes(text, from: s, isMine: true, desk) }
         if m.delivery == .sending { Txt(L("กำลังส่ง", "Sending"), .small, T.text3) }
@@ -1169,9 +1172,16 @@ private extension View {
 /// what it asks, as it stands on its screen: a click answers. Where several may be chosen they are ticked first
 private struct Asking: View {
   let desk: Desk, w: Watch, q: WireMenu
+  @State private var isWhole = false
   var body: some View {
+    // (a command may have sixty lines. What one answers by stands at its end: why it asks, and the question itself)
+    let all = q.question ?? [], cut = all.count > 14 ? all.count - 9 : 0
     VStack(alignment: .leading, spacing: 7) {
-      Txt((q.question ?? []).joined(separator: "\n"), .chat.weight(.semibold), T.needsText).fixedSize(horizontal: false, vertical: true).padding(.bottom, 3)
+      if cut > 0 {
+        Button { isWhole.toggle() } label: { HStack(spacing: 6) { Txt(isWhole ? L("ย่อ", "Show less") : L("อีก \(cut) บรรทัดอยู่ข้างบน", "\(cut) more lines above"), .small.weight(.semibold), T.text2); Image(systemName: isWhole ? "chevron.up" : "chevron.down").font(.system(size: 10, weight: .bold)).foregroundStyle(T.text2); Spacer(minLength: 0) }.frame(minHeight: Hand.hasTouch ? 44 : 26).contentShape(Rectangle()) }
+          .buttonStyle(.plain).hand()
+      }
+      Txt(all.dropFirst(isWhole ? 0 : cut).joined(separator: "\n"), .chat.weight(.semibold), T.needsText).fixedSize(horizontal: false, vertical: true).padding(.bottom, 3)
       ForEach(q.options, id: \.n) { o in option(o) }
       if q.takesSeveral { Button { w.answerTicked(desk.reach) } label: { Text(w.answering == nil ? L("ส่งคำตอบ", "Send the answer") : L("กำลังส่ง", "Sending")) }.buttonStyle(Pill(kind: .primary, height: 40)).disabled(w.ticked.isEmpty || w.answering != nil).padding(.top, 4) }
     }.padding(13).frame(maxWidth: .infinity, alignment: .leading).background(T.ink(0.04), in: .rect(cornerRadius: 20, style: .continuous)).overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(T.needs.opacity(0.45), lineWidth: 1))

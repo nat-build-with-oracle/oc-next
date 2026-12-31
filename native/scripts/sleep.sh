@@ -165,6 +165,25 @@ check "who is awake is not woken" cmd4 'river@.* is awake' && check "nor who is 
 check "desk list says who sleeps" list '"asleep":[0-9]+'
 check "a press gives the yes" cmd 'NAPS .*Solis@'
 
+# ── a herdr that sees late that somebody has gone ──
+# On a busy computer herdr still names an agent for a moment after it has ended. Here it always does so once: either by itself, or the answer before is given again when the first one without it is due
+rm "$HOME/.local/bin/herdr"; cat > "$HOME/.local/bin/herdr" <<W
+#!/bin/bash
+case "\$*" in
+  *"agent get"*) [ -e "$HOME/late" ] && { o="\$("$herdr" "\$@" 2>&1)"; c=\$?; f="$out/seen.\${!#}"
+    case "\$o" in *'"agent_session":{'*) printf '%s\n' "\$o" > "\$f"; i="\$(printf %s "\$o" | sed -E 's/.*"agent_session":[{][^}]*"value":"([^"]*)".*/\1/')"; grep -qsF "END \$i" "$HOME/heard" && echo "\${!#}" >> "$out/stale";; *) [ -s "\$f" ] && { cat "\$f"; rm "\$f"; echo "\${!#}" >> "$out/stale"; exit 0; };; esac; printf '%s\n' "\$o"; exit \$c; };;
+  *"pane close"*) [ -e "$HOME/stuck" ] && { echo '{"error":{"code":"busy","message":"not now"}}'; exit 1; };;
+esac
+exec "$herdr" "\$@"
+W
+chmod +x "$HOME/.local/bin/herdr"
+new linden; new maple; say linden "Good evening"; say maple "Good evening"
+touch "$HOME/late"; desk late "doze=Linden;naps"; rm "$HOME/late"; h pane list > "$out/panes.late"; spaces > "$out/spaces.late"; desk late2 "rouse=Linden"; spaces > "$out/spaces.late2"
+touch "$HOME/stuck"; desk stuck "doze=Maple;naps"; rm "$HOME/stuck"; nap maple > "$out/nap.maple"
+grep -qx "$(pane linden)" "$out/stale" 2> /dev/null && echo "ok    herdr names one that has ended once more" || { echo "FAIL  herdr names one that has ended once more"; n=$((n + 1)); }
+check "its pane goes all the same" late '^DOZE Linden sleeps' && check "and none is left over" panes.late . "\"pane_id\":\"$(pane linden)\"" && check "nor its workspace" spaces.late 'home' ' linden ' && check "awake again it has one pane, not two" spaces.late2 '^[0-9]+ linden 1 '
+check "a pane that cannot be closed is told of" stuck '^NAPS .*TOLD Maple .*It sleeps, but its empty terminal stays open' && check "and it sleeps, and is written down" nap.maple '"session"'
+
 # ── herdr away ──
 desk last "doze=River;naps"; herdr session stop fern > /dev/null 2>&1; sleep 0.5; desk noteam "rouse=River;naps"
 check "without its herdr session it says so" noteam '^ROUSE River trouble: The herdr of its team does not run' && check "and sleeps on" noteam '^NAPS .*River@'

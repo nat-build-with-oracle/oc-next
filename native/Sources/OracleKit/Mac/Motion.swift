@@ -3,7 +3,7 @@ import AppKit
 import SwiftUI
 
 // The marks that move while an oracle works. The system turns them, not this app: that costs the app nothing, but the screen is put together anew in every frame for as long
-// as one of them moves (Rings.swift says what is done about it). With "Reduce Motion" and in Low Power Mode they stand still.
+// as one of them moves (Rings.swift says what is done about it). With "Reduce Motion" and in Low Power Mode they stand still, from the moment it is switched on.
 
 /// a part of a ring, turning
 public struct SpinArc: NSViewRepresentable {
@@ -16,7 +16,7 @@ public struct SpinArc: NSViewRepresentable {
   }
 }
 
-/// A light round something at work that comes and goes, slowly, and never moves. It is one finished picture (Rings.swift), and the window server fades it, at the pace of the rings. Where rings stand still it is simply there
+/// A light round something at work: it is there, or it is not, and nothing about it moves (it breathed until 31 Dec 2026). It is one finished picture (Rings.swift)
 public struct Glow: NSViewRepresentable {
   let color: Color, corner: CGFloat, reach: CGFloat, seconds: Double
   public init(_ color: Color, corner: CGFloat = 12, reach: CGFloat = 14, seconds: Double = 3.6) { (self.color, self.corner, self.reach, self.seconds) = (color, corner, reach, seconds) }
@@ -87,19 +87,22 @@ public final class Moving: NSView {
   override public func viewDidChangeEffectiveAppearance() { super.viewDidChangeEffectiveAppearance(); draw() }
   override public func viewDidMoveToWindow() {
     super.viewDidMoveToWindow()
-    again()
+    drawn = ""
+    draw()
     NotificationCenter.default.removeObserver(self)
+    NSWorkspace.shared.notificationCenter.removeObserver(self)
     guard window != nil else { return }
-    NotificationCenter.default.addObserver(self, selector: #selector(power), name: .NSProcessInfoPowerStateDidChange, object: nil)
+    NotificationCenter.default.addObserver(self, selector: #selector(less), name: .NSProcessInfoPowerStateDidChange, object: nil)
+    // (it comes for more contrast and the like, too: draw() goes on only when it is about standing still)
+    NSWorkspace.shared.notificationCenter.addObserver(self, selector: #selector(less), name: NSWorkspace.accessibilityDisplayOptionsDidChangeNotification, object: nil)
   }
-  private func again() { drawn = ""; draw() }
-  /// (that one does not come on the main thread)
-  @objc nonisolated private func power() { Task { @MainActor in self.again() } }
+  /// (the one about the battery does not come on the main thread)
+  @objc nonisolated private func less() { Task { @MainActor in self.draw() } }
   private func draw() {
     guard let make, let layer, window != nil, bounds.width > 0 else { return }
     var c = CGColor.clear
     effectiveAppearance.performAsCurrentDrawingAppearance { c = color.cgColor }
-    let now = "\(key) \(bounds.size) \(c.components ?? [])"
+    let still = Rings.isStill, now = "\(key) \(bounds.size) \(c.components ?? []) \(still)"
     guard now != drawn else { return }
     drawn = now
     layer.sublayers?.forEach { $0.removeFromSuperlayer() }
@@ -108,7 +111,7 @@ public final class Moving: NSView {
       a.preferredFrameRateRange = Rings.pace
       a.isRemovedOnCompletion = false
       layer.addSublayer(l)
-      if !Rings.isStill, (a as? CAPropertyAnimation)?.keyPath != nil { l.add(a, forKey: "move") }
+      if !still, (a as? CAPropertyAnimation)?.keyPath != nil { l.add(a, forKey: "move") }
     }
   }
 }

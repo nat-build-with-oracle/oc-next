@@ -11,6 +11,7 @@ extension View {
   func holds(_ desk: Desk, _ s: Session, from: OracleMenu.From = .row, alone: Bool = false, atSide: Bool = false) -> some View { modifier(Holds(desk: desk, s: s, from: from, alone: alone, atSide: atSide)) }
   /// a computer or a team that is held: one message to everybody in it
   func calls(_ desk: Desk, _ m: Machine, _ c: Crew? = nil) -> some View { modifier(Calls(desk: desk, all: c?.sessions ?? m.sessions, title: c.map { L("\($0.session) บน \(m.id)", "\($0.session) on \(m.id)") } ?? m.id) { desk.call(m, c) }) }
+  func calls(_ desk: Desk) -> some View { modifier(Calls(desk: desk, all: desk.machines.flatMap(\.sessions), title: Desk.everywhere) { desk.callEverybody() }) }
   func calls(_ desk: Desk, _ w: Work) -> some View { modifier(Calls(desk: desk, all: w.sessions, title: w.name) { desk.call(w) }) }
   /// the look of a button that can be held, too
   func holdable() -> some View { buttonStyle(Tapped()) }
