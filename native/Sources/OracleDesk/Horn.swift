@@ -87,12 +87,9 @@ import SwiftUI
     await withTaskGroup(of: Void.self) { all in
       for some in Dictionary(grouping: to, by: \.account).values {
         all.addTask { @MainActor in
-          await withTaskGroup(of: (String, Way).self) { g in
-            var rest = some.map(\.id).makeIterator()
-            func next() { if let id = rest.next() { g.addTask { do { try await reach.type(words, into: id); return (id, .there) } catch { return (id, .failed(await Say.problem(error.localizedDescription))) } } } }
-            for _ in 0..<4 { next() }
-            for await (id, way) in g { self.ways[id] = way; next() }
-          }
+          await inTurn(some.map(\.id), most: 4) { id -> (String, Way) in
+            do { try await reach.type(words, into: id); return (id, .there) } catch { return (id, .failed(await Say.problem(error.localizedDescription))) }
+          } each: { id, way in self.ways[id] = way; return true }
         }
       }
     }
