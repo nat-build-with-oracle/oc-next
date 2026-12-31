@@ -176,7 +176,7 @@ import SwiftUI
       if let old = session, old.soul == s.soul { if isRead { others[old.id] = Other(session: old, talk: talk, etag: mark.of == old.id ? mark.etag : nil, trouble: trouble) }; others[s.id] = nil } else { others = [:] }
       (draft, problem, answering, ticked, terminal) = (Self.drafts[Self.seat(s)] ?? "", nil, nil, [], nil)
       (talk, asks, isRead, trouble, mark, shown) = ([], nil, false, nil, ("", nil), Self.some)
-      mindTrouble = nil
+      (mindTrouble, recall, recallTrouble) = (nil, nil, nil)
       if let known, !known.talk.isEmpty { (talk, isRead, mark) = (known.talk, true, (s.id, known.etag)) }
     }
     session = s
@@ -343,6 +343,10 @@ import SwiftUI
   var isApart = false
   /// the microphone of its field (VoiceIn.swift)
   let voice = Voice()
+  /// what was found in what was talked about, without waking it (Recalled.swift)
+  var recall: Recall?
+  var isRecalling = false
+  var recallTrouble: String?
   /// another model is on its way, and why that did not work (MindLine.swift)
   var isThinking = false
   var mindTrouble: String?
@@ -891,9 +895,9 @@ private struct WatchCard: View {
       if all.count > 1, !isTight { places(all) }
       Group {
         if w.isScreen, !s.isAsleep { WatchScreen(desk: desk, w: w, s: s, held: torn.map { ($0.talk == $0.base ? $0.base : $0.full) - 24 }, hides: torn?.hides == true) } else if w.isMission { MissionView(desk: desk, w: w, s: s, name: name).frame(maxWidth: column).frame(width: torn?.talk).opacity(torn?.hides == true ? 0 : 1).frame(minWidth: 0, maxWidth: .infinity) } else if w.isCanvas, let of = canvas { WatchCanvas(desk: desk, w: w, s: s, of: of, width: isBar ? wide : nil, name: name) { w.isCanvas = false; if w.draft.isEmpty { w.draft = Watch.draws }; w.focus.take() } } else { WatchTalk(desk: desk, w: w, s: s).frame(maxWidth: column).frame(width: torn?.talk).opacity(torn?.hides == true ? 0 : 1).frame(minWidth: 0, maxWidth: .infinity) }
-      }.modifier(Slides(w: w))
+      }.modifier(Slides(w: w)).overlay { if let r = w.recall, s.isAsleep { RecallView(w: w, name: name, r: r).frame(maxWidth: column) } }
       Rectangle().fill(T.line).frame(height: 1)
-      if s.isAsleep || Resting.shared.stands[s.id] != nil { WakeStrip(desk: desk, s: s) }
+      if s.isAsleep || Resting.shared.stands[s.id] != nil { WakeStrip(desk: desk, w: w, s: s) }
       WriteBack(desk: desk, w: w, s: s, name: name, most: isTight || Hand.hasTouch ? lines(all.count > 1 && !isTight) : 6).frame(maxWidth: column)
     }
     .takesFiles(over: $dropping) { w.attach($0, desk.reach); w.focus.take() }
@@ -1335,7 +1339,7 @@ private struct WriteBack: View {
     let size = Role.chat.size, line = ComposerField.line(size), isEmpty = w.draft.allSatisfy(\.isWhitespace) && w.bags.isEmpty, tall: CGFloat = 44, hit: CGFloat = desk.isPhone ? 44 : 34, low: CGFloat = desk.isPhone ? 0 : 5
     // (with all its places on the page one has to see which of them hears it)
     let spots = desk.spots(of: s).filter { !$0.session.isAsleep }, isMany = spots.count > 1, to = isMany ? spots.first { $0.id == s.id } : nil
-    let hint = w.asks == nil ? to.map { L("ถึง \($0.what) ที่ \($0.at)", "To \($0.what) at \($0.at)") } ?? (s.isAsleep ? L("พิมพ์เพื่อปลุก \(name)", "Write, and \(name) wakes") : L("ถึง \(name)", "Message \(name)")) : w.asks?.options.contains { $0.text == true } == true ? L("ตอบด้วยคำของคุณเอง", "Answer in your own words") : L("แตะเลือกคำตอบด้านบน", "Choose an answer above")
+    let hint = w.asks == nil ? to.map { L("ถึง \($0.what) ที่ \($0.at)", "To \($0.what) at \($0.at)") } ?? (s.isAsleep ? L("พิมพ์เพื่อปลุก หรือค้นโดยไม่ปลุก", "Write to wake it, or to search") : L("ถึง \(name)", "Message \(name)")) : w.asks?.options.contains { $0.text == true } == true ? L("ตอบด้วยคำของคุณเอง", "Answer in your own words") : L("แตะเลือกคำตอบด้านบน", "Choose an answer above")
     let isAll = desk.goesToAll(w, s), apart = desk.goesApart(w, s), go = { desk.sends(w) }, speaks = v.step != .rests
     var keys: ComposerKeys { var k = ComposerKeys { go() }; k.escape = { desk.fold(w); return true }; Slash.into(&k, desk, [s.account], w.slash, $w.draft); return k }
     VStack(alignment: .leading, spacing: 8) {

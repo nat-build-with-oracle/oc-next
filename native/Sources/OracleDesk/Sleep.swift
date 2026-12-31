@@ -303,7 +303,7 @@ struct RestTrouble: View {
 
 /// over the field of one that sleeps: a press wakes it, and so does a word
 struct WakeStrip: View {
-  let desk: Desk, s: Session
+  let desk: Desk, w: Watch, s: Session
   var body: some View {
     let r = Resting.shared
     VStack(alignment: .leading, spacing: 8) {
@@ -316,7 +316,12 @@ struct WakeStrip: View {
       if s.isWaking {
         HStack(spacing: 10) { SpinArc(T.works, width: 2, part: 0.7).frame(width: 14, height: 14); Txt(Resting.waking, .body.weight(.semibold), T.worksText) }.frame(maxWidth: .infinity, minHeight: 40)
       } else {
-        Button { desk.wake(s, shown: true) } label: { HStack(spacing: 8) { Image(systemName: Resting.sun).font(.system(size: 15, weight: .semibold)); Text(Resting.wake) }.frame(maxWidth: .infinity) }.buttonStyle(Pill(kind: .primary, height: 40)).accessibilityLabel(Resting.wake)
+        // (with words in the field there are two ways: to wake it, or to look for them in what was talked about)
+        HStack(spacing: 8) {
+          if s.agent != nil, !w.draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { RecallButton(desk: desk, w: w) }
+          Button { desk.wake(s, shown: true) } label: { HStack(spacing: 8) { Image(systemName: Resting.sun).font(.system(size: 15, weight: .semibold)); Text(Resting.wake) }.frame(maxWidth: .infinity) }.buttonStyle(Pill(kind: .primary, height: 40)).accessibilityLabel(Resting.wake)
+        }
+        if let t = w.recallTrouble { Txt(t, .small, T.danger).fixedSize(horizontal: false, vertical: true) }
       }
     }.padding(.horizontal, 12).padding(.top, 11)
   }

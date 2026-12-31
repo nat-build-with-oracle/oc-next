@@ -73,6 +73,8 @@ extension Desk {
     case "goes": print("GOES \(corner.session.map { goesApart(corner, $0) ? "worktree" : goesToAll(corner, $0) ? "all" : "chat" } ?? "none") \(corner.draft.isEmpty ? "empty" : corner.draft)")
     case "push": sends(corner)
     case "split": pad.isSplit = true; if !v.isEmpty { pad.splitWords = v; split() }
+    // (until everything that was begun has its issue and its worktree, or says why not)
+    case "begun": for _ in 0..<800 where splits.contains(where: { [.issuing, .making].contains($0.split.step) && $0.split.why == nil }) { try? await Task.sleep(for: .milliseconds(50)) }
     // (until gh has told of a pull request, or why there is none: when that is, is the computer's affair)
     case "reviewed": for _ in 0..<800 where !splits.contains(where: { $0.split.pr != nil || $0.split.why != nil }) { try? await Task.sleep(for: .milliseconds(50)) }
     // speak (the field of the open chat listens, without a microphone), hush (the end of it: what OC_NEXT_HEARS says stands in the field), hear=FILE.wav (what voice.json makes of a sound)
@@ -82,6 +84,18 @@ extension Desk {
       for _ in 0..<600 where corner.voice.step != .rests { try? await Task.sleep(for: .milliseconds(50)) }
       print("HUSH \(corner.draft.isEmpty ? "-" : corner.draft) | \(corner.voice.trouble ?? "")")
     case "hear": do { let h = try await reach.hear(Data(contentsOf: URL(filePath: v))); print("HEAR \(h.by): \(h.text)") } catch { print("HEAR no: \((error as? PurrError)?.message ?? "\(error)")") }
+    // recall=WHO/WORDS (the chat of one who sleeps, and what was said there about them. WORDS alone: in the open one)
+    case "recall":
+      let q = v.split(separator: "/", maxSplits: 1).map(String.init)
+      if q.count > 1, let s = machines.flatMap(\.asleep).first(where: { names[$0.id]?.lowercased() == q[0].lowercased() }) {
+        read(s)
+        for _ in 0..<80 where !corner.isRead { try? await Task.sleep(for: .milliseconds(100)) }
+      }
+      if let words = q.last { corner.draft = words }
+      corner.recalls(reach)
+      for _ in 0..<1000 where corner.isRecalling { try? await Task.sleep(for: .milliseconds(50)) }
+      print("RECALL \(corner.recall.map { "\($0.found.count) of \($0.talks) | \($0.words.joined(separator: " ")) | \($0.found.first.map { ($0.isPerson ? "you: " : "it: ") + Transcript.oneLine($0.text, 90) } ?? "-")" } ?? "none") | \(corner.recallTrouble ?? "")")
+      for f in corner.recall?.found ?? [] { print("FOUND \(f.isPerson ? "you" : "it") \(f.isHere ? "here" : "earlier") \(Recalling.part(f.text, corner.recall?.words ?? [], 120).text)") }
     // mind (with which model the open one thinks), think=FAMILY[/EFFORT] (another one)
     case "mind": print("MIND \(corner.mind.map { "\($0.name) \($0.effort ?? "-")" } ?? "none")")
     case "think":

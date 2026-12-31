@@ -7,7 +7,7 @@ enum Scripts {
   static func isWord(_ s: String) -> Bool { s.range(of: "^[A-Za-z0-9_][A-Za-z0-9_.:-]*$", options: .regularExpression) != nil }
 
   /// Where Codex keeps a conversation: under the day on which it began, and that is told by its id (the first letters are the time)
-  private static let codex = #"""
+  static let codex = #"""
   sub codex { my ($s) = @_; return unless $s =~ /^([0-9a-f]{8})-([0-9a-f]{4})-7/; my $t = int(hex($1 . $2) / 1000);
       for my $d (0, -86400, 86400) { my @t = localtime($t + $d); my ($f) = glob(sprintf("%s/.codex/sessions/%04d/%02d/%02d/rollout-*-%s.jsonl", $ENV{HOME}, $t[5] + 1900, $t[4] + 1, $t[3], $s)); return $f if $f } return }
   """#

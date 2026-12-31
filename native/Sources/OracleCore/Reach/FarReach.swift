@@ -409,6 +409,7 @@ public final class FarReach: Reaching, @unchecked Sendable {
     }
   }
   public func hear(_ wav: Data) async throws -> Heard { try await known { try await line.send(wav, to: "/one/hear", wait: 60) } }
+  public func recall(_ s: String, _ question: String) async throws -> Recall { try await known { try JSONDecoder().decode(Recall.self, from: await line.post("/one/recall", DoorRecall(id: s, words: question), wait: 60)) } }
   public func think(_ s: String, model: String, effort: String?) async throws -> Mind { try await known { try JSONDecoder().decode(Mind.self, from: await line.post("/one/think", DoorMind(id: s, model: model, effort: effort), wait: 60)) } }
   public func gather(_ ids: [String], called name: String) async throws { try await known { _ = try await line.post("/one/gather", DoorGather(ids: ids, name: name), wait: 80) } }
   public func part(_ ids: [String]) async throws { try await known { _ = try await line.post("/one/part", DoorIDs(ids: ids), wait: 80) } }

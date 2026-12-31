@@ -284,6 +284,16 @@ Over the field of a chat stands, small, with which model it thinks and how hard:
 - What somebody has half written in that terminal is put aside and stands there again afterwards.
 - `scripts/minds.sh` proves it with the real Claude Code. Run it after each update of Claude Code: that list is its own, and may change.
 
+## Asking one who sleeps
+
+Somebody who sleeps need not wake for every question. With words in the field, *Search, let it sleep* stands beside *Wake* (`Recalled.swift`, `OracleCore/Reach/Recalling.swift`).
+
+- **It looks where they were said**: in this conversation and in the earlier ones in the same folder, on the computer where they lie. No model reads them, so it takes no tokens, and about a second.
+- **What fits best stands first**: a word that is seldom counts more than one that is everywhere, and of two that say the same the newer one comes first. The parts that were looked for are marked, a long answer unfolds.
+- **Only what was said**: by the person and by the oracle. Not what a tool wrote, nor other agents.
+- The words stay in the field. Whoever wants an answer made for them sends them, and it wakes.
+- `scripts/recall.sh` proves it on conversations written for it, and that nobody woke and nothing was changed.
+
 ## Begun apart
 
 A chat can send its next words away: they become an issue, a worktree and somebody in it, and the chat goes on with what it does (`Desk.splitsOff`, `SplitPage.swift`).

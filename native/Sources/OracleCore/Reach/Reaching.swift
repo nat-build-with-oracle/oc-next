@@ -22,6 +22,8 @@ public protocol Reaching: PurrAPI {
   func part(_ ids: [String]) async throws
   /// what was said becomes words (Hearing.swift). wav: 16 bit, one channel, 16 kHz
   func hear(_ wav: Data) async throws -> Heard
+  /// what was said there about these words, without waking anybody (Recalling.swift)
+  func recall(_ s: String, _ question: String) async throws -> Recall
   /// another model for this one alone, and how hard it thinks (Minds.swift). It has to be through with what it does
   func think(_ s: String, model: String, effort: String?) async throws -> Mind
   /// A file on its way to the Mac, also a large one (BigFile.swift). chat: for whom it is, so that it goes on to that computer at once. tells: how much of it is there, 0 to 1
