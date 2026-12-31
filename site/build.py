@@ -9,6 +9,8 @@ CLAUDE = "https://claude.com/product/claude-code"
 step = lambda t, p, sees, *code: f"<li><div><h3>{t}</h3><p>{p}</p>" + "".join(f"<button type=\"button\" class=\"type\"><code>{html.escape(c)}</code></button>" for c in code) + f"<p class=\"sees\"><span>{sees}</span></p></div></li>"
 odd = lambda *a: "".join(f"<div><dt>{q}</dt><dd>{x}</dd></div>" for q, x in a)
 film = lambda f, about: f'<figure class="film"><video controls playsinline preload="none" poster="../a/{f}.webp" width="1280" height="720" src="../a/{f}.mp4" aria-label="{about}"></video><figcaption>{about}</figcaption></figure>'
+# (herdr's own installer leaves PATH alone, so the second line brings the folder along: a new Terminal would not find herdr. Oracle Desk shows the same two; native/scripts/setup-line.py types them)
+HERDR = ("curl -fsSL https://herdr.dev/install.sh | sh", 'PATH="$HOME/.local/bin:/opt/homebrew/bin:$PATH" herdr')
 ZIP = "https://github.com/nat-build-with-oracle/oc-next/releases"
 W = {"en": dict(
   root="", path="", other="th/", other_lang="th", other_name="ไทย",
@@ -25,7 +27,7 @@ W = {"en": dict(
   made_up="The pictures show made-up agents.", two="Two apps, one crew", desk_p="The overview. Who does what, on which computer, and who waits.", one_p="The conversations. Every chat in full, with its terminal beside it, and one message to as many as you like.",
   film1="", film2="",  # (the films speak Thai)
   nav_setup="Set up", set="Set it up, step by step", set_p="Five steps, by hand. If you would rather not, the next part lets your AI do all of it.",
-  steps=step("Get herdr", 'Oracle Desk shows the agents that run in <a href="https://herdr.dev">herdr</a>, a window for AI agents. Open the Terminal app, paste this and press Return.', "Type <code>herdr</code>. A window with a list at the left opens.", "curl -fsSL https://releases.herdr.dev/app/install.sh | sh")
+  steps=step("Get herdr", 'Oracle Desk shows the agents that run in <a href="https://herdr.dev">herdr</a>, a window for AI agents. Open the Terminal app, paste the first line and press Return. When it is through, paste the second. That one opens herdr, today and any other day.', "A window with a list at the left opens.", *HERDR)
     + step("Start one agent in it", f'In herdr, go to the folder of something you work on and start <a href="{CLAUDE}">Claude Code</a> there. Put your own folder in the place of this one. Say hello to it.', "It answers you there.", "cd ~/my-project", "claude")
     + step("Download Oracle Desk", f'Get <b>Oracle-Desk-mac-arm64.zip</b> from the <a href="{ZIP}">newest release</a>, at the foot of the page. Open the zip and move Oracle Desk into Applications. Leave Oracle One for later.', "The kitten that waves is in your Applications.")
     + step("Open it, and allow it once", "Double-click it. The Mac stops it, because Apple has not checked this download. Go to System Settings, Privacy &amp; Security, and press <b>Open Anyway</b> at the bottom.", "Oracle Desk opens, and stays allowed.")
@@ -61,7 +63,7 @@ https://github.com/nat-build-with-oracle/oc-next
   film1=film("waits", "ใครรอเราอยู่ 48 วินาที เล่าโดยสายสมร Oracle ตัวละคร AI ภาพและเสียงทำด้วย AI"),
   film2=film("start", "ดูก่อนลงมือ: เริ่มใช้ยังไง 50 วินาที คลิปทำจากรุ่นก่อน ตอนนี้ไอคอนเป็นแมวแล้ว"),
   nav_setup="วิธีเริ่ม", set="เริ่มใช้|ทีละขั้น", set_p="ทำเองห้าขั้น ถ้าไม่อยากทำเอง ส่วนถัดไปให้ AI ทำให้ทั้งหมดได้",
-  steps=step("ลง herdr", 'Oracle Desk แสดง AI ที่เปิดอยู่ใน <a href="https://herdr.dev">herdr</a> ซึ่งเป็นหน้าต่างรวม AI เปิดแอป Terminal วางบรรทัดนี้แล้วกด Return', "พิมพ์ <code>herdr</code> แล้วมีหน้าต่างที่มีรายชื่ออยู่ทางซ้ายเปิดขึ้นมา", "curl -fsSL https://releases.herdr.dev/app/install.sh | sh")
+  steps=step("ลง herdr", 'Oracle Desk แสดง AI ที่เปิดอยู่ใน <a href="https://herdr.dev">herdr</a> ซึ่งเป็นหน้าต่างรวม AI เปิดแอป Terminal วางบรรทัดแรกแล้วกด Return เสร็จแล้ววางบรรทัดที่สอง herdr จะเปิดขึ้นมา วันหลังอยากเปิดอีกก็ใช้บรรทัดที่สองนี้', "มีหน้าต่างที่มีรายชื่ออยู่ทางซ้ายเปิดขึ้นมา", *HERDR)
     + step("เปิด AI หนึ่งตัวในนั้น", f'ใน herdr เข้าโฟลเดอร์งานของคุณ แล้วเปิด <a href="{CLAUDE}">Claude Code</a> เปลี่ยนชื่อโฟลเดอร์ในบรรทัดแรกเป็นของคุณเอง แล้วลองทักมันดู', "มันตอบคุณกลับมาในหน้าต่างนั้น", "cd ~/my-project", "claude")
     + step("โหลด Oracle Desk", f'โหลด <b>Oracle-Desk-mac-arm64.zip</b> จาก<a href="{ZIP}">รุ่นล่าสุด</a> ไฟล์อยู่ล่างสุดของหน้า เปิด zip แล้วลาก Oracle Desk ไปไว้ใน Applications ส่วน Oracle One ไว้ทีหลังได้', "มีไอคอนแมวโบกมืออยู่ใน Applications")
     + step("เปิดแอป แล้วอนุญาตครั้งเดียว", "ดับเบิลคลิก ครั้งแรก Mac จะไม่ให้เปิด เพราะไฟล์นี้ยังไม่ผ่านการตรวจของ Apple ไปที่ System Settings, Privacy &amp; Security เลื่อนลงล่างสุดแล้วกด <b>Open Anyway</b>", "Oracle Desk เปิดขึ้นมา และครั้งต่อไปไม่ถามอีก")
