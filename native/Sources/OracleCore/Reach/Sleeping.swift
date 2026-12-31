@@ -119,12 +119,12 @@ extension Reach {
   // ── to sleep ──
   /// What would stop with each of these. One that cannot sleep, or does not answer, is not in it
   public func stirs(_ all: [String]) async throws -> [String: [Stir]] {
-    var out: [String: [Stir]] = [:]
-    await inTurn(all, most: 4) { s -> (String, [Stir])? in
-      guard let b = try? self.pane(s), b.agent == "claude", let l = try? await self.peep(b) else { return nil }
-      return (s, l.stirs)
-    } each: { r in if let r { out[r.0] = r.1 }; return true }
-    return out
+    let out = Shelf<String, [Stir]>()
+    await inTurn(all, most: 4) { s in
+      if let b = try? self.pane(s), b.agent == "claude", let l = try? await self.peep(b) { out.put(s, l.stirs) }
+      return true
+    }
+    return out.now
   }
   private func peep(_ b: Body) async throws -> Reading.Peep {
     guard let l = Reading.peep(try await shell.run(Scripts.peep(b), in: b.account, wait: 15), b) else { throw PurrError(status: 502, message: "no answer") }
