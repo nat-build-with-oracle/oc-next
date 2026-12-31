@@ -234,6 +234,7 @@ import OracleCore
     case "its conversation is not there any more": return L("ไฟล์บทสนทนานี้ไม่อยู่บนเครื่องนั้นแล้ว", "Its conversation is not on that computer any more.")
     case "its herdr session does not run": return L("herdr ของทีมนี้ไม่ได้เปิดอยู่บนเครื่องนั้น เปิดก่อนแล้วค่อยปลุก", "The herdr of its team does not run on that computer. Start it there, then wake it.")
     case "it did not end": return L("Claude Code ยังไม่ยอมปิด มันยังตื่นอยู่เหมือนเดิม", "Claude Code did not end. It is awake as before.")
+    case PurrError.paneStays: return L("มันหลับแล้ว แต่เทอร์มินัลเปล่าของมันยังเปิดค้างอยู่ ปิดเองได้ใน herdr", "It sleeps, but its empty terminal stays open. You can close it in herdr.")
     case "only Claude Code can sleep": return L("ให้หลับได้เฉพาะ Claude Code", "Only Claude Code can sleep.")
     case "it did not wake": return L("มีอะไรรอคำตอบอยู่บนจอของมัน ตอบที่เทอร์มินัลก่อน", "Something on its screen waits for an answer. Answer it in its terminal first.")
     case "needs a purrbot there": return L("ปลุกหรือให้หลับได้เมื่อมี purrbot บนเครื่องนั้น", "Only a purrbot on that computer can wake it, or let it sleep.")

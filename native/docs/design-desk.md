@@ -134,6 +134,7 @@ started with, in the same herdr session, in a workspace of its old name at its o
   menu (right click), on the card that comes up when they are held, and with the small moon in the line of a computer or a team: its number says how many are free, finished ones among them. There everybody stands by name, the free ones with a tick, and one press lets all of those sleep. *Undo* stands at the foot for ten seconds.
 - **The question says so where something stops that does not come back by itself**: it is at work or runs something in the background, it asks the person something, or it carries a bot. Whoever is
   asked by a menu sees the question at the foot of the page. Nothing is ever said of files: they stay where they are.
+- **Its pane is looked at until it is gone.** Where it cannot be closed the app says so: it sleeps all the same.
 - **Where they are**: never among those at work, and in no number. The last line of a computer, a team or a work says *3 asleep*, with small pale faces, and a press unfolds it. The finder has them behind everybody else, with a moon.
   A pin of one that sleeps stays, pale.
 - **A press on the sun wakes one, and so does a word**: on its card one reads what was said, as always, and what one writes waits until its prompt is there (*waking …*) and goes in. What had been typed into its field before stands there again.
