@@ -136,6 +136,10 @@ A pane that waits for an answer shows a menu; the card in the chat shows the sam
 cursor goes to the choice first, the screen is read again, and Return is pressed only when the pane shows that choice under the same question. The menu itself is read by rules that were taken
 off screens of a real Claude Code (`scripts/real/screens`): a description that begins with "2. " or speaks of "esc to cancel" is a description.
 
+**And nobody answers for somebody else.** A Mac and an iPad may answer at the same moment, or two people. So the question travels with the answer, and each key is pressed only while that question stands
+there as it was seen, one after the other: whoever presses one is alone with that chat until its screen shows what the key did (`Scripts.alone`, in the account where the pane is). One of them is heard,
+the other one is told that nothing was sent. `scripts/both.sh` proves it: two apps, one of them through the door as an iPad comes in, and the real Claude Code.
+
 | Claude Code shows | The card |
 |---|---|
 | one answer, or a command that needs a yes | the choices; a click or its number answers |

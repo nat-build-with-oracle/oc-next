@@ -236,8 +236,14 @@ enum Reading {
     }
   }
 
-  /// cursor: the number it stands at, one more than the last for the line under the boxes that sends them. sends: there is such a line
-  struct Menu { var wire: WireMenu; var cursor: Int; var sends = false }
+  /// cursor: the number it stands at, one more than the last for the line under the boxes that sends them. sends: there is such a line. marks: by which lines, as they are drawn, one sees that
+  /// this question stands there, where the cursor is, and what is ticked (Scripts.alone)
+  struct Menu { var wire: WireMenu; var cursor: Int; var sends = false; var marks: [String] = [] }
+  /// The last lines of what is asked, and the choices. (What counts down is another line every second)
+  private static func marks(_ asked: some Sequence<String>, _ rows: [String]) -> [String] {
+    let still = asked.prefix { !$0.contains("⚠") }.map { $0.trimmingCharacters(in: .whitespaces) }.filter { l in !l.isEmpty && l.firstMatch(of: /\d:\d\d/) == nil && l.contains { $0.isLetter || $0.isNumber } }
+    return still.suffix(12) + rows.map { $0.trimmingCharacters(in: .whitespaces) }
+  }
   nonisolated(unsafe) private static let option = /^(\s*(?:(❯|›|>)\s*)?)(\d+)\.\s+(.+)$/, box = /^\[(.)\]\s+(.+)$/
   /// where a line begins, behind the cursor
   private static func start(_ l: String) -> Int { l.firstIndex { !$0.isWhitespace && !"❯›>".contains($0) }.map { l.distance(from: l.startIndex, to: $0) } ?? -1 }
@@ -256,7 +262,7 @@ enum Reading {
     for first in block.indices where block[first].firstMatch(of: option)?.3 == "1" {
       guard let c = choices(block, from: first) else { continue }
       let told = question(Array(block[..<first]), isReview: block[first].contains("Submit answers"))
-      return Menu(wire: WireMenu(question: told.lines, options: c.options, left: told.left), cursor: c.cursor, sends: c.sends)
+      return Menu(wire: WireMenu(question: told.lines, options: c.options, left: told.left), cursor: c.cursor, sends: c.sends, marks: marks(block[..<first], c.drawn))
     }
     return plainMenu(Array(lines[(rule.map { $0 + 1 } ?? 0)...]))
   }
@@ -267,32 +273,32 @@ enum Reading {
     guard let keys = lines.lastIndex(where: { !isBlank($0) }), lines[keys].range(of: #"^\s*enter to (confirm|continue|select)\b"#, options: [.regularExpression, .caseInsensitive]) != nil,
       let end = lines[..<keys].lastIndex(where: { !isBlank($0) }) else { return nil }
     let first = lines[..<end].lastIndex(where: isBlank).map { $0 + 1 } ?? 0
-    var rows: [(label: String, sub: [String])] = [], cursor = 0, column = -1
+    var rows: [(label: String, sub: [String])] = [], cursor = 0, column = -1, drawn: [String] = []
     for l in lines[first...end] {
       let marked = l.prefixMatch(of: /\s*[❯›>]\s/) != nil, at = start(l), words = l.trimmingCharacters(in: CharacterSet(charactersIn: "❯›> \t"))
       if column < 0 { column = at }
       // (what is said about a choice stands further in; what stands further out belongs to something else)
       if at > column, !marked, !rows.isEmpty { rows[rows.count - 1].sub.append(words); continue }
       guard at == column, !"↑↓".contains(words.first ?? "↑") else { return nil }
-      rows.append((words, []))
+      rows.append((words, [])); drawn.append(l)
       if marked { guard cursor == 0 else { return nil }; cursor = rows.count }
     }
     guard (2...9).contains(rows.count), cursor > 0 else { return nil }
     let told = question(lines[..<first].filter { !isBlank($0) }, isReview: false)
     guard !told.lines.isEmpty else { return nil }
-    return Menu(wire: WireMenu(question: told.lines, options: rows.enumerated().map { i, r in WireAskOption(n: i + 1, label: r.label, sub: r.sub.isEmpty ? nil : r.sub.joined(separator: " "), text: nil, on: nil) }, left: told.left), cursor: cursor)
+    return Menu(wire: WireMenu(question: told.lines, options: rows.enumerated().map { i, r in WireAskOption(n: i + 1, label: r.label, sub: r.sub.isEmpty ? nil : r.sub.joined(separator: " "), text: nil, on: nil) }, left: told.left), cursor: cursor, marks: marks(lines[..<first], drawn))
   }
   /// The choices that begin at this line. nil: fewer than two, or no cursor among them, and then nobody can say which way to go
-  private static func choices(_ block: [String], from first: Int) -> (options: [WireAskOption], cursor: Int, sends: Bool)? {
+  private static func choices(_ block: [String], from first: Int) -> (options: [WireAskOption], cursor: Int, sends: Bool, drawn: [String])? {
     guard let column = block[first].firstMatch(of: option)?.1.count else { return nil }
-    var rows: [(label: String, at: Int, tick: Substring?, words: String, sub: [String])] = [], cursor = 0, sends = false
+    var rows: [(label: String, at: Int, tick: Substring?, words: String, sub: [String])] = [], cursor = 0, sends = false, drawn: [String] = []
     for i in first..<block.count {
       let l = block[i], marked = l.prefixMatch(of: /\s*[❯›>]/) != nil
       // every number stands in the same column (10 begins one to the left of 9): what is said about a choice may begin with "2. ", and stands further in
       if let m = l.firstMatch(of: option), m.1.count == column || m.1.count + m.3.count - 1 == column {
         guard Int(m.3) == rows.count + 1 else { break }
         let label = String(m.4), b = label.firstMatch(of: box)
-        rows.append((label, l.count - label.count, b?.1, b.map { String($0.2) } ?? label, []))
+        rows.append((label, l.count - label.count, b?.1, b.map { String($0.2) } ?? label, [])); drawn.append(l)
         if marked { cursor = rows.count }
         continue
       }
@@ -300,7 +306,7 @@ enum Reading {
       guard start(l) >= column, let last = rows.last else { break }
       // "Submit", or "Next" when more questions follow: where the boxes begin, under the last one. What belongs to a box stands further in
       if last.tick != nil, start(l) == last.at, (i + 1 < block.count ? start(block[i + 1]) : -1) < column {
-        sends = true
+        sends = true; drawn.append(l)
         if marked { cursor = rows.count + 1 }
         break
       }
@@ -313,7 +319,7 @@ enum Reading {
       let own = several && i == rows.count - 1, sub = r.sub.joined(separator: " "), label = (several ? r.words : r.label) + (own && !sub.isEmpty ? " " + sub : "")
       return WireAskOption(n: i + 1, label: label, sub: own || sub.isEmpty ? nil : sub, text: own || label.lowercased().hasPrefix("type something") ? true : nil, on: several ? r.tick != " " : nil)
     }
-    return (options, cursor, several)
+    return (options, cursor, several, drawn)
   }
   /// what stands over the choices, without its frame and its clock. isReview: the answers are listed before they are sent
   private static func question(_ above: [String], isReview: Bool) -> (lines: [String], left: Int?) {

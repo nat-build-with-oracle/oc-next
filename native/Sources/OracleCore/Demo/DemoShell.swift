@@ -294,6 +294,21 @@ public final class DemoShell: Shell, @unchecked Sendable {
     if script.contains("/keep\""), script.contains("\"longrun\"") { return Data() }
     return nil
   }
+  /// what the terminal of this one shows
+  private func drawn(_ i: Int, _ sid: String) -> String {
+    if let b = boxes[sid] { return b.screen(T) }
+    if let end = clocks[sid] { return risky(end, sid) }
+    if trusts.contains(sid) {
+      let rows = choices(sid).enumerated().map { " \($0 + 1 == cursors[sid] ?? 1 ? "❯" : " ") \($1)" }.joined(separator: "\n")
+      return "\(String(repeating: "─", count: 60))\n Trust this repository?\n\n \(agents[i].cwd)-new\n\n Files here can run code without asking.\n\n\(rows)\n\n enter to confirm · esc to cancel\n"
+    }
+    return agents[i].status == "blocked" ? "\(String(repeating: "─", count: 40))\n \(T("จะส่งอะไรขึ้นไปก่อน", "What goes up first?"))\n\n\(rows(sid))\n\n Enter to select · Esc to cancel\n" : "\(agents[i].title)\n\n> \n"
+  }
+  /// the words that a script brings along (and not the lines by which it knows a question again)
+  private static func brought(_ script: String) -> Data? {
+    let m = script.firstMatch(of: /T=\$\(printf %s '([A-Za-z0-9+\/=]*)'/)?.1 ?? script.firstMatch(of: /send-text \S+ "\$\(printf %s '([A-Za-z0-9+\/=]*)'/)?.1
+    return m.flatMap { Data(base64Encoded: String($0)) }
+  }
   /// a made-up computer that answered until now, and does not any more
   public nonisolated(unsafe) static var hushed: String?
   /// so long the other computers take for every answer (OC_NEXT_LATE, in seconds)
@@ -448,17 +463,14 @@ public final class DemoShell: Shell, @unchecked Sendable {
       guard let s = script.firstMatch(of: /'"([0-9a-f-]{36})"'/), let i = agents.firstIndex(where: { $0.sid == s.1 && $0.at == account.target }) else { throw PurrError(status: 9, message: "it is not in that pane any more") }
       let sid = agents[i].sid
       if script.contains(" pane close ") { agents.remove(at: i); return Data() }
-      if script.contains("pane read"), !script.contains("agent prompt"), !script.contains("send-text") {
-        if let b = boxes[sid] { return Data(b.screen(T).utf8) }
-        if let end = clocks[sid] { return Data(risky(end, sid).utf8) }
-        if trusts.contains(sid) {
-          let rows = choices(sid).enumerated().map { " \($0 + 1 == cursors[sid] ?? 1 ? "❯" : " ") \($1)" }.joined(separator: "\n")
-          return Data("\(String(repeating: "─", count: 60))\n Trust this repository?\n\n \(agents[i].cwd)-new\n\n Files here can run code without asking.\n\n\(rows)\n\n enter to confirm · esc to cancel\n".utf8)
-        }
-        return Data((agents[i].status == "blocked" ? "\(String(repeating: "─", count: 40))\n \(T("จะส่งอะไรขึ้นไปก่อน", "What goes up first?"))\n\n\(rows(sid))\n\n Enter to select · Esc to cancel\n" : "\(agents[i].title)\n\n> \n").utf8)
+      if script.contains("pane read"), !script.contains("agent prompt"), !script.contains("send-text"), !script.contains("send-keys") { return Data(drawn(i, sid).utf8) }
+      // (Scripts.alone: a key goes in only while the question it was chosen for stands there)
+      if let m = script.firstMatch(of: /M=\$\(printf %s '([A-Za-z0-9+\/=]*)'/), let d = Data(base64Encoded: String(m.1)) {
+        let now = drawn(i, sid)
+        guard String(decoding: d, as: UTF8.self).components(separatedBy: "\n").allSatisfy({ now.contains($0) }) else { throw PurrError(status: 9, message: PurrError.another.message) }
       }
       if boxes[sid] != nil {
-        if let b = script.firstMatch(of: /printf %s '([A-Za-z0-9+\/=]*)'/), let d = Data(base64Encoded: String(b.1)) {
+        if script.contains("send-text") || script.contains("agent prompt"), let d = Self.brought(script) {
           // (words sent as a message are refused there, as the script itself does it on a real computer)
           if script.contains("agent prompt") { throw PurrError(status: 8, message: "agent_blocked") }
           boxes[sid]!.write(String(decoding: d, as: UTF8.self))
