@@ -91,6 +91,12 @@ extension View {
   func figures(_ r: Role) -> some View { font(r.font).lineLimit(1).fixedSize().padding(.vertical, (r.line - r.size * 1.2) / 2) }
 }
 
+extension View {
+  /// What stands in a place of one height, and is large already (the head of a card, the number over a page), grows a little with the reader's text and then stops: else a name is cut and a
+  /// button is pushed out of the card. All that one reads under it grows on
+  func headText(_ most: DynamicTypeSize = .xLarge) -> some View { dynamicTypeSize(...most) }
+}
+
 /// a capsule with words
 struct Pill: ButtonStyle {
   enum Kind { case primary, quiet, plain }

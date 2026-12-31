@@ -37,13 +37,13 @@ struct Overview<Top: View>: View {
               Color.clear.frame(height: 0).id("top")
               // (both as wide as on every other page, also over a canvas or a board that takes the whole window: nothing of them moves when one goes there)
               VStack(alignment: .leading, spacing: 0) {
-                Summary(desk: desk, machines: all, width: width).padding(.top, pins.isEmpty ? 0 : 12)
-                if desk.list != nil, desk.list != .canvas { Working(desk: desk, width: min(1100, width)) }
+                Summary(desk: desk, machines: all, width: width).headText(desk.isPhone ? .xxLarge : .accessibility5).padding(.top, pins.isEmpty ? 0 : 12)
+                if desk.list != nil, desk.list != .canvas { Working(desk: desk, width: min(1100, width)).headText(desk.isPhone ? .xLarge : .accessibility5) }
                 if desk.page.isList { SoundingLine(desk: desk); SmartLine(desk: desk) }
               }.frame(maxWidth: 1100).frame(maxWidth: .infinity)
               // (what the person has put there, on the first page alone. All of them live in Apps)
               if desk.isFirst { PluginTiles(desk: desk, width: width) }
-              VStack(spacing: 0) { if desk.list == .works { ForEach(desk.works) { WorkRow(desk: desk, w: $0) } } else if isList { FoldKeys(desk: desk); ForEach(all) { MachineRow(desk: desk, m: $0) } } }.padding(.horizontal, narrow ? 8 : 24).onHover { over = $0 }
+              VStack(spacing: 0) { if desk.list == .works { ForEach(desk.works) { WorkRow(desk: desk, w: $0) } } else if isList { FoldKeys(desk: desk); ForEach(all) { MachineRow(desk: desk, m: $0) } } }.headText(desk.isPhone ? .xLarge : .accessibility5).padding(.horizontal, narrow ? 8 : 24).onHover { over = $0 }
               if desk.list == .tasks { TasksPage(desk: desk) }
               if desk.list == .canvas { SlatePage(desk: desk, wide: min(1680, width), tall: max(360, g.size.height - (slim ? 170 : pins.isEmpty ? 276 : 340))) }
               if desk.page == .apps { AppsPage(desk: desk, width: min(1100, width)) }

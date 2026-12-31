@@ -15,9 +15,16 @@ struct TasksHead: View {
       OneOf(all: [0, 1, 2], on: pad.isSplit ? 2 : pad.isBoard ? 1 : 0, words: { $0 == 2 ? L("แตกงาน", "Worktrees") + (waits > 0 ? " \(waits)" : "") : $0 == 1 ? L("บอร์ด", "Board") : L("รายการ", "List") }) { v in pad.look(nil); pad.isSplit = v == 2; if v < 2 { pad.isBoard = v == 1 } }
       Spacer(minLength: 8)
       if pad.isBoard, !pad.isSplit {
-        Button { pad.shares = true } label: { HStack(spacing: 6) { Image(systemName: "square.and.arrow.up").font(.system(size: 12, weight: .semibold)); Text(L("แชร์", "Share")) } }.buttonStyle(Pill(height: Hand.press)).help(L("ทำเป็นไฟล์ภาพนิ่ง", "Make a still page of it")).accessibilityLabel(L("แชร์บอร์ด", "Share the board"))
+        // (without its word where three others leave no room for it)
+        ViewThatFits(in: .horizontal) { share(true); share(false) }
       }
     }
+  }
+}
+
+private extension TasksHead {
+  func share(_ hasWord: Bool) -> some View {
+    Button { desk.pad.shares = true } label: { HStack(spacing: 6) { Image(systemName: "square.and.arrow.up").font(.system(size: 12, weight: .semibold)); if hasWord { Text(L("แชร์", "Share")) } } }.buttonStyle(Pill(height: Hand.press)).help(L("ทำเป็นไฟล์ภาพนิ่ง", "Make a still page of it")).accessibilityLabel(L("แชร์บอร์ด", "Share the board"))
   }
 }
 
