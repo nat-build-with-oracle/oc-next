@@ -475,22 +475,21 @@ import SwiftUI
       }
     }
   }
-  func answer(_ n: Int, _ text: String? = nil, _ reach: any Reaching) { reply(n, reach, ownWords: text != nil) { try await reach.choose($0.id, option: n, text: text, cancel: false) } }
+  func answer(_ n: Int, _ text: String? = nil, _ reach: any Reaching) { reply(n, reach, ownWords: text != nil) { try await reach.choose($0.id, option: n, several: nil, text: text, cancel: false, of: $1) } }
   /// all that is ticked; words of one's own come from the field
   func answerTicked(_ reach: any Reaching) {
     let all = ticked.sorted(), own = asks?.options.first { $0.text == true }?.n, text = own.map(ticked.contains) == true ? draft.trimmingCharacters(in: .whitespacesAndNewlines) : nil
     guard !all.isEmpty, text != "" else { if text == "" { focus.call() }; return }
-    reply(0, reach, ownWords: text != nil) { try await reach.choose($0.id, several: all, text: text) }
+    reply(0, reach, ownWords: text != nil) { try await reach.choose($0.id, option: nil, several: all, text: text, cancel: false, of: $1) }
   }
-  private func reply(_ n: Int, _ reach: any Reaching, ownWords: Bool, _ go: @escaping (Session) async throws -> Void) {
+  private func reply(_ n: Int, _ reach: any Reaching, ownWords: Bool, _ go: @escaping (Session, WireMenu) async throws -> Void) {
     // nobody can have read a question that came just now: that click was meant for something else
     guard answering == nil, asked.timeIntervalSinceNow < -0.6, let s = session, let q = asks else { return }
     (answering, problem) = (n, nil)
     Task {
       do {
-        // whatever its terminal asks takes the answer: so it is looked at once more
-        guard q.asks(try await reach.menu(s.id)) else { throw PurrError.another }
-        try await go(s)
+        // (whatever its terminal asks takes the answer. So this question goes along, and there it is looked at whether it still stands: Reach.choose)
+        try await go(s, q)
         Boot.shared.store.files.wrote(to: s)
         done = (q, .now)
         if session?.id == s.id { asks = nil; if ownWords { draft = "" }; scroller.jump() }

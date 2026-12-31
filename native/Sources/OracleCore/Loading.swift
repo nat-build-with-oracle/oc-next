@@ -119,8 +119,8 @@ extension OracleStore {
   }
   /// What the terminal of a pane asks at this moment. The same question has the same id on every start (a phone may close the app while it
   /// stands in a notification), also when the pane got another width and its lines break elsewhere.
-  func menu(of s: String) async throws -> Ask? {
-    guard let m = try await api.menu(s) else { return nil }
+  func menu(of s: String) async throws -> Ask? { try await api.menu(s).map { card($0, of: s) } }
+  func card(_ m: WireMenu, of s: String) -> Ask {
     // (a purrbot leaves the time in the question)
     let told = WireMenu.clock(m.question ?? []), q = told.lines.map { Transcript.bare($0) }.joined(separator: "\n")
     let options = m.options.map { AskOption(id: $0.n, label: Transcript.bare($0.label), sub: $0.sub.map { Transcript.bare($0) }, takesText: $0.text ?? false, isOn: $0.on) }

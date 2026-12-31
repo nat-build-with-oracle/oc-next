@@ -125,7 +125,7 @@ import Observation
         let c: DoorChoice = try said()
         // an answer may take many seconds to get here, and the terminal asks for something else by then
         guard c.menu.asks(try await reach.menu(c.id)) else { throw PurrError(status: 409, message: "it does not ask any more") }
-        if let s = c.several, !c.cancel { try await reach.choose(c.id, several: s, text: c.text) } else { try await reach.choose(c.id, option: c.option, text: c.text, cancel: c.cancel) }
+        try await reach.choose(c.id, option: c.option, several: c.several, text: c.text, cancel: c.cancel, of: c.menu)
       case "GET /one/canvas": return .json(await canvas(a.query["of"] ?? ""))
       case "GET /one/canvas/picture": return .data(200, try await shot(a.query["sum"] ?? "", large: a.query["large"] != nil), "application/octet-stream")
       case "POST /one/canvas/put": return .json(try await put(try said()))

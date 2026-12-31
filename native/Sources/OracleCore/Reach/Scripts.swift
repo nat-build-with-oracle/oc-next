@@ -279,19 +279,35 @@ enum Scripts {
     """# + "\n"
   }
   static func screen(_ b: Body) -> String { still(b) + "\(herdr(b)) pane read \(b.pane) --source visible </dev/null\n" }
-  static func keys(_ b: Body, _ keys: [String]) -> String { still(b) + "\(herdr(b)) pane send-keys \(b.pane) \(keys.filter(isKey).joined(separator: " ")) </dev/null\n" }
-  static func isKey(_ s: String) -> Bool { s.range(of: "^[A-Za-z0-9]+(\\+[A-Za-z0-9]+)?$", options: .regularExpression) != nil }
+  /// at: only while this question stands there as it was seen, and one after the other
+  static func keys(_ b: Body, _ keys: [String], at m: Reading.Menu? = nil) -> String { goes(b, "pane send-keys \(b.pane) \(keys.filter(isKey).joined(separator: " "))", at: m) }
   /// words into the field at the cursor, and nothing after them
-  static func type(_ b: Body, _ text: String) -> String { still(b) + "\(herdr(b)) pane send-text \(b.pane) \"$(printf %s '\(Data(text.utf8).base64EncodedString())' | base64 --decode)\" </dev/null\n" }
+  static func type(_ b: Body, _ text: String, at m: Reading.Menu? = nil) -> String { goes(b, "pane send-text \(b.pane) \"$(printf %s '\(Data(text.utf8).base64EncodedString())' | base64 --decode)\"", at: m) }
+  private static func goes(_ b: Body, _ it: String, at m: Reading.Menu?) -> String { still(b) + (m.map { alone(b, $0) } ?? "") + "\(herdr(b)) \(it) </dev/null" + (m == nil ? "\n" : " || exit\ngone\n") }
+  /// A Mac and an iPad may answer at the same moment, or two people. Their arrows moved each other's Return, a second yes met the question after the first, and an Esc stopped the work that had begun
+  /// (31 Dec 2026). A look right before the key is not enough: Claude Code draws a moment after a key, and until then that look sees what stood there before. So whoever presses one is alone with this
+  /// chat, from the look that allows it until the screen shows what the key did. The others wait for that, and look then. (Here, in the account of the pane: whoever comes from anywhere meets the same one)
+  private static func alone(_ b: Body, _ m: Reading.Menu) -> String {
+    #"""
+    umask 077; Q="$HOME/.cache/oc-next/keys-\#(b.session)"; mkdir -p "$HOME/.cache/oc-next"
+    # (what a script left behind that was killed is taken away after a few seconds. Where nobody can be alone, on a full disk, the look has to do)
+    until mkdir "$Q" 2>/dev/null && trap 'rmdir "$Q" 2>/dev/null' EXIT; do [ $SECONDS -gt 5 ] && break; perl -e 'my @a = stat $ARGV[0]; rmdir $ARGV[0] if @a && time - $a[9] > 3' "$Q"; sleep 0.05; done
+    M=$(printf %s '\#(Data(m.marks.joined(separator: "\n").utf8).base64EncodedString())' | base64 --decode); set -f
+    there() { local L IFS=$'\n'; W=$(\#(herdr(b)) pane read \#(b.pane) --source visible </dev/null); for L in ${M:-?}; do case $W in *"$L"*) ;; *) return 1;; esac; done; }
+    gone() { local T=$SECONDS; touch -c "$Q"; while [ $((SECONDS - T)) -lt 2 ] && there; do sleep 0.03; done; }
+    there || { echo '\#(PurrError.another.message)' >&2; exit 9; }
+    """# + "\n"
+  }
+  static func isKey(_ s: String) -> Bool { s.range(of: "^[A-Za-z0-9]+(\\+[A-Za-z0-9]+)?$", options: .regularExpression) != nil }
   /// Words of one's own, into the field that stands at the cursor. Claude Code takes letters that come at once for a paste, and a Return right behind
   /// them is lost: so there is a pause, and it is pressed again only while the words still stand at the cursor
-  static func words(_ b: Body, _ text: String) -> String {
-    still(b) + #"""
+  static func words(_ b: Body, _ text: String, at m: Reading.Menu) -> String {
+    still(b) + alone(b, m) + #"""
     T=$(printf %s '\#(Data(text.utf8).base64EncodedString())' | base64 --decode); S=$(printf %s '\#(Data(String(text.prefix(16)).utf8).base64EncodedString())' | base64 --decode)
     \#(herdr(b)) pane send-text \#(b.pane) "$T" </dev/null || exit
     sleep 0.4
     for n in 1 2 3 4 5; do
-      \#(herdr(b)) pane send-keys \#(b.pane) Enter </dev/null
+      touch -c "$Q"; \#(herdr(b)) pane send-keys \#(b.pane) Enter </dev/null
       for i in 1 2 3 4 5 6; do sleep 0.25; \#(herdr(b)) pane read \#(b.pane) --source visible </dev/null | grep -F '❯' | grep -qF "$S" || exit 0; done
     done
     echo 'the words did not go out' >&2; exit 7
