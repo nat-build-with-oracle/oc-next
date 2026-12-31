@@ -5,12 +5,17 @@ account it runs in: an account of its own that has a screen, never one where som
 import plistlib, subprocess, sys, time
 exe = sys.argv[1] + "/Contents/MacOS/OracleDesk"
 name = plistlib.load(open(sys.argv[1] + "/Contents/Info.plist", "rb"))["CFBundleIdentifier"]
-key, frame = "NSWindow Frame main", "100 100 800 850 0 0 1512 949 "
+key = "NSWindow Frame main"
 def kept():
     p = subprocess.run(["defaults", "export", name, "-"], capture_output=True).stdout
     return plistlib.loads(p) if p else {}
 old = kept()
 if set(old) - {key}: sys.exit("Oracle Desk was used in this account. Not here")
+# A frame that fits this screen. (One that was kept on another screen is moved by AppKit whenever the app opens, whoever's it is: that is no fault of the made-up ones)
+finder = subprocess.run(["osascript", "-l", "JavaScript", "-e", 'ObjC.import("AppKit"); const f = $.NSScreen.screens.js[0].visibleFrame; [f.origin.x, f.origin.y, f.size.width, f.size.height].join(" ")'], capture_output=True, text=True).stdout.split()
+x, y, w, h = (int(float(n)) for n in finder)
+frame = f"{x + 60} {y + 40} 800 {min(850, h - 80)} {x} {y} {w} {h} "
+print("the person's own window:", frame)
 bad = 0
 def run(what, args, wait):
     global bad
