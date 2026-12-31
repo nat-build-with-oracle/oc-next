@@ -157,7 +157,7 @@ public final class FarReach: Reaching, @unchecked Sendable {
     AsyncThrowingStream { c in
       let run = Task {
         // whoever answers after this line has ended has to prove who it is first
-        defer { line.doubt(); lock.withLock { (takesNotes, takesDeeds) = (false, false) } }
+        defer { line.doubt(); if Task.isCancelled { stopsWaiting() } else { fallsSilent() }; lock.withLock { (takesNotes, takesDeeds) = (false, false) } }
         do {
           // first what was done here meanwhile: else the Mac's older word would undo it
           await pay()
@@ -168,6 +168,7 @@ public final class FarReach: Reaching, @unchecked Sendable {
             let all: AsyncThrowingStream<DoorNews, Error> = line.lines("/one/live", known, silence: 35)
             var isOver = true
             for try await n in all {
+              heard()
               for e in await take(n) { c.yield(e) }
               // back in a wireless network, or out of it: the Mac is told anew how often
               if Thrift.shared.pace != pace { isOver = false; break }
@@ -178,6 +179,29 @@ public final class FarReach: Reaching, @unchecked Sendable {
         } catch { c.finish(throwing: Self.why(error, line.base)) }
       }
       c.onTermination = { _ in run.cancel() }
+    }
+  }
+  /// when the Mac said something last, and what waits to call it silent
+  private var heardAt = Date.now, hush: Task<Void, Never>?
+  private func heard() { lock.withLock { heardAt = .now }; stopsWaiting() }
+  /// (also when nobody looks and the line was closed by ourselves: whoever comes back shall not see everybody grey for the second until the Mac answers)
+  private func stopsWaiting() { lock.withLock { hush?.cancel(); hush = nil } }
+  /// The line has ended. When the Mac is not back within AccountState.grace nobody knows any more who works there, so every computer counts as silent, by the rule that is there for a single one: it is shown as
+  /// it was, dimmed, and nobody in it turns. (Else the rings turned on for as long as the app was open, at the full price: docs/heat.md.) The first whole news takes it back
+  private func fallsSilent() {
+    lock.withLock {
+      guard hush == nil else { return }
+      let end = Date.now
+      hush = Task { [weak self] in
+        try? await Task.sleep(for: .seconds(AccountState.grace))
+        guard let self, !Task.isCancelled else { return }
+        let last = lock.withLock { min(heardAt, end) }.timeIntervalSince1970 * 1000
+        await MainActor.run {
+          guard !Task.isCancelled else { return }
+          board.accounts = board.accounts.map { a in var a = a; if a.silent == nil, a.answer == .ok { a.silent = last }; return a }
+          board.hearsSilence()
+        }
+      }
     }
   }
   /// While something waits for the person its terminal is looked at again now and then: another question may stand there by now, and herdr says "blocked" of both
