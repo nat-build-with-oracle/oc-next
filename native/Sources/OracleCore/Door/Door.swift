@@ -280,7 +280,7 @@ import Observation
       return n
     }
     // (how far it is this Mac knows best. From there comes what the person wants)
-    if var s = mine.split { if let w = n.split?.wish { s.agreed = w == .merge ? n.split?.agreed.map { String($0.prefix(64)) } : nil; (s.wish, s.more) = (w, w == .more ? n.split?.more.map { String($0.prefix(20_000)) } : s.more) }; n.split = s; if n.state != mine.state { n.state = mine.state } } else { n.split = nil }
+    if var s = mine.split { if let w = n.split?.wish { s.agreed = w == .merge || w == .tidy ? n.split?.agreed.map { String($0.prefix(64)) } : nil; (s.wish, s.more) = (w, w == .more ? n.split?.more.map { String($0.prefix(20_000)) } : s.more) }; n.split = s; if n.state != mine.state { n.state = mine.state } } else { n.split = nil }
     // (a device takes one out of a box, or says that it may go by itself. For whom it is, and what is in it, stays as it was written)
     if var k = mine.kept { if let there = n.kept { k.whenFree = there.whenFree; if there.why == nil { k.why = nil }; n.kept = k }; n.state = .dropped } else { n.kept = nil }
     // a yes is for the words that stood there

@@ -63,10 +63,11 @@ The **+** beside *All*, and *New worktree…* in the menu of every chat, give an
 - **What is made:** `wt/<name>-<oracle>-<day>` beside the others of the repo, from what the oracle's own folder stands on, and a branch of the same name. It is locked, so that nothing
   that tidies up takes it away. Its space opens in the same herdr session without coming to the front.
 - **Claude Code is started by the shell there**, not by herdr: what a person's shell sets for a repo (direnv, an alias) counts in the worktree, too, since it lies inside the repo.
-- **Closing** (*Close this worktree…*) first tells what is there only: files without a commit, commits that no other branch and no remote has, and what it does right now. Then there
-  are two ways. *Let it finish by itself* sends `/herdr-done`, where that skill is there: it saves, reports and clears its folder away. *Close it now* ends the terminal, and nothing
-  else: **the app never deletes a folder in which somebody worked.** Only one it has just made, in which Claude Code was not even trusted to start, goes again, and git keeps it
-  if there is anything in it.
+- **Closing** (*Close this worktree…*) first tells what is there only: files without a commit, commits that no other branch and no remote has, what git ignores and is nowhere
+  else (each with its size), and what it does right now. Then there are two ways. *Let it finish by itself* sends `/herdr-done`, where that skill is there: it saves, reports and clears its folder away. That way is
+  offered only when everything git ignores is named above it. *Close it now* ends the terminal, and nothing
+  else: **the app never deletes a folder in which somebody worked.** Only one it has just made, in which Claude Code was not even trusted to start, goes again, and it stays
+  if there is anything in it, also something that git ignores.
 - In the tree the side jobs of a place come out under it with a press on its **+2**. Where an oracle has side jobs only, all of them show. A repo may lie anywhere:
   `/srv/garden/wt/fix-gate` is a work of *garden*.
 

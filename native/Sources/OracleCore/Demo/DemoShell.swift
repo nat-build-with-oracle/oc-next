@@ -149,6 +149,13 @@ public final class DemoShell: Shell, @unchecked Sendable {
     let used = ["solis", "river", "homekeeper", "petkeeper", "pigment"].enumerated().map { "\(Int(now) - 3600 * ($0 + 1))\t\(r)/\($1)-oracle" }
     return (used + (Self.others + ["night-watch"]).map { "0\t\(r)/\($0)-oracle" } + ["0\t\(r)/recipes", "0\t\(r)/weather-station"]).joined(separator: "\n") + "\n"
   }
+  /// what git ignores in a worktree there (Ignored.swift): the one of the database, and one about a ledger, have something
+  private static let mark = String(repeating: "7", count: 40)
+  private static func ignores(_ folder: String) -> String {
+    func hex(_ s: String) -> String { s.utf8.map { String(format: "%02x", $0) }.joined() }
+    let all: [(String, Int, Int)] = folder.hasSuffix("move-db") ? [(".env", 1, 212)] : folder.contains("ledger") ? [("records/2026", 14, 48_300_000), ("ledger.db", 1, 4_200_000), (".env", 1, 212)] : []
+    return "@@MARK \(mark)\n@@IGNORED \(all.count) \(all.reduce(0) { $0 + $1.1 }) \(all.reduce(0) { $0 + $1.2 })\n" + all.map { "@@HAS \($0.2) \($0.1) 1 \(hex($0.0))\n" }.joined()
+  }
   /// the scripts of Starting.swift. nil: it is none of them
   private func start(_ script: String, _ at: String) throws -> Data? {
     if script == Scripts.folders { return Data(folders().utf8) }
@@ -163,7 +170,7 @@ public final class DemoShell: Shell, @unchecked Sendable {
     }
     if let d = script.firstMatch(of: /D=\$\(printf %s '([A-Za-z0-9+\/=]*)'/), let s = script.firstMatch(of: /--session (\S+) "\$@"/), script.contains("worktree create") || script.contains("@@UNSAVED") {
       let cwd = String(decoding: Data(base64Encoded: String(d.1)) ?? Data(), as: UTF8.self)
-      if script.contains("@@UNSAVED") { return Data("@@UNSAVED \(cwd.hasSuffix("move-db") ? "2 1" : "0 0") 0 \((cwd as NSString).lastPathComponent)\n".utf8) }
+      if script.contains("@@UNSAVED") { return Data(("@@UNSAVED \(cwd.hasSuffix("move-db") ? "2 1" : "0 0") 0 \((cwd as NSString).lastPathComponent)\n" + Self.ignores(cwd)).utf8) }
       guard let n = script.firstMatch(of: /N='([^']*)'; A='([^']*)'/) else { return nil }
       let home = cwd.range(of: "/wt/").map { String(cwd[..<$0.lowerBound]) } ?? cwd, r = Room(at: at, session: String(s.1), pane: "w\(90 + rooms.count):p1", name: nil, cwd: "\(home)/wt/\(n.1)", asks: false)
       guard !agents.contains(where: { $0.at == at && $0.cwd == r.cwd }) else { throw PurrError(status: 8, message: "there is one of that name already") }
@@ -172,7 +179,7 @@ public final class DemoShell: Shell, @unchecked Sendable {
       return Data("@@PANE \(r.pane.split(separator: ":")[0]) \(r.pane) \(n.2)\n".utf8)
     }
     // (the folder of one whose terminal is closed)
-    if script.contains("@@TIDY"), let n = script.firstMatch(of: /N='([^']*)'/) { if agents.contains(where: { $0.at == at && $0.cwd.hasSuffix("/wt/\(n.1)") }) { throw PurrError(status: 5, message: "somebody is in it") }; return Data("@@TIDY\n".utf8) }
+    if script.contains("@@TIDY"), let n = script.firstMatch(of: /N='([^']*)'/) { if agents.contains(where: { $0.at == at && $0.cwd.hasSuffix("/wt/\(n.1)") }) { throw PurrError(status: 5, message: "somebody is in it") }; let i = Self.ignores(String(n.1)); if !i.contains("IGNORED 0"), !script.contains("A='\(Self.mark)'") { return Data(i.utf8) }; return Data("@@TIDY\n".utf8) }
     if let m = script.firstMatch(of: /agent rename (\S+) (\S+) </), let i = agents.firstIndex(where: { $0.at == at && $0.pane == m.1 && $0.cwd.contains("/wt/") }) { agents[i].name = String(m.2); return Data() }
     guard let i = rooms.firstIndex(where: { $0.at == at && script.contains("--session \($0.session) ") && script.contains(" \($0.pane) ") }), !script.contains("agent prompt"), !script.contains("agent get \(rooms[i].pane) </dev/null | grep") else { return nil }
     if script.contains("pane close") { rooms.remove(at: i); return Data() }
