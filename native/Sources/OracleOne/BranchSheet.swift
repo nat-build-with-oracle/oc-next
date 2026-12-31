@@ -114,6 +114,10 @@ struct CloseSheet: View {
         }
         if it.unsaved == nil, it.problem == nil { HStack(spacing: 8) { SpinArc(T.text2, width: 2).frame(width: 14, height: 14).frame(width: 18); Txt(L("กำลังดูว่ามีอะไรค้างอยู่ไหม", "Looking whether anything is left over"), .body, T.text2) } }
         if let p = it.problem { Txt(p, .body, T.danger).fixedSize(horizontal: false, vertical: true) }
+        if let s = it.serves, !s.all.isEmpty {
+          Txt(Resting.servers(s.all.count), .body, T.text).fixedSize(horizontal: false, vertical: true).padding(.top, 4)
+          ServerTicks(s, size: Role.body.size, text: T.text, soft: T.text2, on: T.accent) { it.tick($0) }
+        }
       }
       VStack(spacing: 8) {
         if it.canFinish { way("sparkles", L("ให้มันปิดงานเอง", "Let it finish by itself"), L("มันเก็บงานที่ค้าง เขียนรายงาน แล้วเก็บกวาดโฟลเดอร์ของตัวเอง", "It saves what is left over, writes its report, and clears its folder away."), it.finish) }

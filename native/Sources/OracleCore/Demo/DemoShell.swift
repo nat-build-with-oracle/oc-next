@@ -175,7 +175,22 @@ public final class DemoShell: Shell, @unchecked Sendable {
   private static let field = "\(String(repeating: "─", count: 80))\n❯ \n\(String(repeating: "─", count: 80))\n  ⏵⏵ bypass permissions on\n"
   /// Pigment carries a bot
   private func argv(_ a: Agent) -> [String] { ["claude", "--dangerously-skip-permissions"] + (a.cwd.contains("pigment") ? ["--channels=plugin:discord@demo"] : []) + ["--resume", a.sid] }
+  /// a server that does not go when it is asked to
+  public nonisolated(unsafe) static var clings = false
+  private var ended: Set<String> = []
+  /// River has left two behind
+  private func serves(_ script: String) -> Data? {
+    if script.contains(#"\@\@SERVES"#) {
+      guard let a = agents.first(where: { $0.cwd.contains("river-oracle") && script.contains($0.sid) }) else { return Data() }
+      return Data([("4801", "4795 0", "bun"), ("4802", "5173 1", "node")].filter { !ended.contains($0.0) }.map { p, on, name in let w = on.split(separator: " "); return "@@SERVES \(a.sid) \(p) Thu_Dec_31_09:12:44_2026 \(name) \(w[0]) \(w[1])\n" }.joined().utf8)
+    }
+    guard script.contains(#"\@\@STAYS"#) else { return nil }
+    let all = script.matches(of: /(\d+) 'Thu/).map { String($0.1) }
+    if !Self.clings { ended.formUnion(all) }
+    return Data(all.map { (Self.clings ? "@@STAYS " : "@@GONE ") + $0 + "\n" }.joined().utf8)
+  }
   private func rest(_ script: String, _ at: String) throws -> Data? {
+    if let d = serves(script) { return d }
     func mine() throws -> Int {
       guard let s = script.firstMatch(of: /'"([0-9a-f-]{36})"'/), let p = script.firstMatch(of: /agent get (\S+) </), let i = agents.firstIndex(where: { $0.sid == s.1 && $0.pane == p.1 && $0.at == at }) else { throw PurrError(status: 9, message: "it is not in that pane any more") }
       return i

@@ -2,15 +2,15 @@
 # Proves that an oracle can be let sleep and woken (Sources/OracleCore/Reach/Sleeping.swift, OracleDesk/Sleep.swift): the real Oracle Desk, the real scripts and the real herdr, in a
 # home and a herdr session made up for this, with a stand-in for Claude Code (scripts/sleep/claude.py). No oracle, no account and no pane of yours is touched, and nothing is seen.
 #   swift build -c release --scratch-path .build-release --product OracleDesk && EXE=.build-release/release/OracleDesk scripts/sleep.sh      ends with the number of failures
-# Two minutes. ONE=.../OracleOne asks the way of a device, too. KEEP=1 leaves its home there.
+# Three minutes. ONE=.../OracleOne asks the way of a device, too, and OLD=… beside it an Oracle One from before servers. KEEP=1 leaves its home there.
 set -uo pipefail
 cd "$(dirname "$0")/.."
-exe="$PWD/${EXE:-.build-one/debug/OracleDesk}"; one="${ONE:-}"; [ -z "$one" ] || one="$PWD/$one"; out="$(mktemp -d /tmp/oc-sleep.XXXXXX)" || exit 2; n=0; 
+exe="$PWD/${EXE:-.build-one/debug/OracleDesk}"; one="${ONE:-}"; [ -z "$one" ] || one="$PWD/$one"; old="${OLD:-}"; out="$(mktemp -d /tmp/oc-sleep.XXXXXX)" || exit 2; n=0; 
 command -v herdr > /dev/null || { echo "herdr is not there" >&2; exit 2; }; herdr="$(command -v herdr)"
 export HOME="$out/home" CFFIXED_USER_HOME="$out/home" SHELL=/bin/bash
 for v in $(/usr/bin/env | grep -oE '^(HERDR|CLAUDE|ANTHROPIC|XDG)[A-Z_]*'); do unset "$v"; done
 r="$HOME/Code/github.com/demo-co"; data="$out/data"; log="$HOME/heard"; mkdir -p "$HOME/.local/bin" "$r" "$data" "$HOME/.config/purrbot"
-ln -s "$herdr" "$HOME/.local/bin/herdr"; cp scripts/sleep/claude.py "$HOME/.local/bin/claude"; chmod +x "$HOME/.local/bin/claude"
+ln -s "$herdr" "$HOME/.local/bin/herdr"; cp scripts/sleep/claude.py "$HOME/.local/bin/claude"; chmod +x "$HOME/.local/bin/claude"; cp scripts/sleep/server.py "$HOME/"
 export PATH="$HOME/.local/bin:/usr/bin:/bin:/usr/sbin:/sbin"
 echo 'export PATH="$HOME/.local/bin:/usr/bin:/bin:/usr/sbin:/sbin" BASH_SILENCE_DEPRECATION_WARNING=1 PS1="$ "' > "$HOME/.bash_profile"
 echo '{"accounts":[],"purrbots":[],"asksHerdr":false}' > "$data/places.json"
@@ -19,7 +19,7 @@ field() { python3 -I -c 'import json,sys
 d=json.load(sys.stdin)
 for k in sys.argv[1].split("."): d=d[int(k)] if k.isdigit() else d.get(k) if isinstance(d,dict) else None
 print("" if d is None else json.dumps(d) if isinstance(d,(dict,list)) else d)' "$1"; }
-quit() { herdr session stop fern > /dev/null 2>&1; [ -z "${purr:-}" ] || kill "$purr" 2> /dev/null; [ -z "${other:-}" ] || kill $other 2> /dev/null; [ -n "${KEEP:-}" ] && echo "kept: $out" || rm -r "$out" 2> /dev/null; }
+quit() { herdr session stop fern > /dev/null 2>&1; [ -z "${purr:-}" ] || kill "$purr" 2> /dev/null; [ -z "${other:-}" ] || kill $other 2> /dev/null; for f in "$HOME"/serves.*; do [ -s "$f" ] && read -r p _ < "$f" && ps -p "$p" -o args= | grep -q "$HOME/server.py" && kill -9 "$p"; done 2> /dev/null; [ -n "${KEEP:-}" ] && echo "kept: $out" || rm -r "$out" 2> /dev/null; }
 trap quit EXIT
 # a purrbot's stand-in: writes down what it is told
 python3 -I - "$out/purr" > /dev/null 2>&1 <<'P' &
@@ -184,6 +184,45 @@ grep -qx "$(pane linden)" "$out/late" 2> /dev/null && echo "ok    herdr names on
 check "its pane goes all the same" late '^DOZE Linden sleeps' && check "and none is left over" panes.late . "\"pane_id\":\"$(pane linden)\"" && check "nor its workspace" spaces.late 'home' ' linden ' && check "awake again it has one pane, not two" spaces.late2 '^[0-9]+ linden 1 '
 check "a pane that cannot be closed is told of" stuck '^NAPS .*TOLD Maple .*It sleeps, but its empty terminal stays open' && check "and it sleeps, and is written down" nap.maple '"session"'
 
+# ── the servers that one leaves behind ──
+serving() { cat "$HOME/serves.$1" 2> /dev/null; }; port() { serving "$1" | cut -d' ' -f2; }; number() { serving "$1" | cut -d' ' -f1; }
+up() { for _ in $(seq 60); do [ -s "$HOME/serves.$1" ] && return; sleep 0.1; done; echo "server $1 did not start" >&2; }
+lives() { kill -0 "$(number "$1")" 2> /dev/null; }
+is() { local w="$1"; shift; if "$@"; then echo "ok    $w"; else echo "FAIL  $w"; n=$((n + 1)); fi; }; gone() { ! lives "$1"; }
+# of somebody whose pane had the number that the next one gets, and long gone
+last="$(h workspace create --cwd "$r" --label guess --no-focus | field result.root_pane.pane_id)"; next="$(python3 -I -c 'import sys
+d = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ"; v = 0
+for c in sys.argv[1][1:].split(":")[0]: v = v * 36 + d.index(c)
+v += 1; o = ""
+while v: o = d[v % 36] + o; v //= 36
+print("w" + o + ":p1")' "$last")"
+serve() { python3 "$HOME/server.py" "$@" > /dev/null 2>&1 < /dev/null & disown; }
+HERDR_SESSION=fern HERDR_PANE_ID="$next" serve before; up before; sleep 1.2
+new gale; new moss; say gale "SERVE plain"; say gale "SERVE good"; say gale "SERVE deaf deaf"; say moss "SERVE theirs"; serve stranger; HERDR_SESSION=other HERDR_PANE_ID="$(pane gale)" serve elsewhere
+for w in plain good deaf theirs stranger elsewhere; do up $w; done; sleep 0.3
+[ "$(pane gale)" = "$next" ] || echo "      (its pane is $(pane gale) and not $next: that a number may be given twice was not tried)"
+desk serve0 "doubts=Gale;servers;tree=$out/serve0.tree;press=Cancel;wait=.3;naps"
+is "after a no all of them run" lives good; is "  each" lives deaf
+desk serve1 "doubts=Gale;servers=$(port good),$(port deaf);tree=$out/serve1.tree;wait=.4;press=Let it sleep;wait=9;naps"
+row="$(for w in plain good deaf; do echo "$(number $w) $(port $w)"; done | sort -n | awk '{ printf "%s%s [A-Za-z0-9.]+", NR > 1 ? ", " : "", $2 }')"
+check "the question names the servers that it started, each with its port and its name, and none is ticked" serve0 "^SERVERS Gale $row\$"
+check "in words that one can press" serve0.tree "Button \"End the server $(port good), [A-Za-z0-9.]+, too\"" && check "  under one line that says what they are" serve0.tree 'It still runs 3 servers' && check "one of somebody else, or of nobody, is not named" serve0.tree 'Gale' "$(port theirs)|$(port stranger)|$(port elsewhere)|$(port before)"
+check "nothing is told of how they were started" serve0.tree 'Gale' 'server\.py|SERVER_KEY|sk-ant' && check "  nor written down" serve0 'SERVERS' 'server\.py|SERVER_KEY|sk-ant'
+check "it sleeps" serve1 '^NAPS .*Gale@'; is "the one that was ticked has ended" gone good; is "the one that was not runs on" lives plain
+is "one that does not want to go is not made to" lives deaf; check "  and the person hears of it" serve1 "TOLD Gale sleeps\. A server did not end, it still runs: $(port deaf) "
+for w in theirs stranger elsewhere before; do is "nobody touched the one called $w" lives $w; done
+desk serve2 "doze=Moss;naps"; check "a yes without a tick ends nothing" serve2 '^DOZE Moss sleeps' && is "  it runs on" lives theirs
+# what is sent to a computer to end one, by itself: a number that is another program by now is left alone
+python3 -I - > "$out/ends.sh" <<'P'
+import re
+s = [ "\n".join(l[4:] for l in b.split("\n")) for b in re.findall(r'#"""\n(.*?)\n *"""#', open("Sources/OracleCore/Reach/Servers.swift").read(), re.S) ]
+print("exec perl -e '\n" + re.search(r"use POSIX.*", s[0], re.S).group(0) + "\n" + s[2].rsplit("'", 1)[0] + "' \"$@\"")
+P
+began="$(LC_ALL=C ps -o lstart= -p "$(number plain)" | awk '{ print $1 "_" $2 "_" $3 "_" $4 "_" $5 }')"; name="$(ps -o ucomm= -p "$(number plain)" | tr -d ' ')"; e() { bash "$out/ends.sh" "$(number plain)" "$@" >> "$out/ends"; }
+e "Thu_Jan_1_00:00:01_2026" "$name" "$(port plain)"; e "$began" "other" "$(port plain)"; e "$began" "$name" 1; sleep 0.3
+is "a number with another beginning, name or port is refused" [ "$(grep -c '^@@OTHER' "$out/ends")" = 3 ]; is "  and that program runs on" lives plain
+e "$began" "$name" "$(port plain)"; is "the very same one ends" gone plain
+
 # ── herdr away ──
 desk last "doze=River;naps"; herdr session stop fern > /dev/null 2>&1; sleep 0.5; desk noteam "rouse=River;naps"
 check "without its herdr session it says so" noteam '^ROUSE River trouble: The herdr of its team does not run' && check "and sleeps on" noteam '^NAPS .*River@'
@@ -194,11 +233,25 @@ if [ -n "$one" ]; then
   for _ in $(seq 80); do curl -s -o /dev/null "http://127.0.0.1:$port/one/hello" && break; sleep 0.1; done; sleep 2
   OC_NEXT_DATA="$out/pad" "$exe" --lang en --size 760x820 --limit 80 --far "http://127.0.0.1:$port" --do "settled;wait=1.5;doze=River/studio;wait=1.5;naps;level=sessions;tree=$out/pad.tree;doze=Petkeeper;doze=Petkeeper;doze=Pigment;many=studio;wait=.5;ticks=Solis;rouse=River/Is it there now?;wait=1;naps;wait=6;naps;talk;rouse=Petkeeper;wait=1.5;naps" > "$out/pad.txt" 2>&1
   kill $app 2> /dev/null; wait $app 2> /dev/null
+  check "a device sees the servers, too" pad.txt '^SERVES River 4795 bun, 5173 node$'
   check "a device lets one sleep through the Mac" pad.txt '^DOZE River sleeps' && check "and sees it in the line of its team" pad.tree 'Button "1 asleep"'
   check "it is asked the same short question" pad.txt '^DOZE Petkeeper asks: It is at work' && check "also about a bot" pad.txt '^DOZE Pigment asks: Its bot goes offline'
   check "it sees who of a computer is free" pad.txt '^MANY .*Solis'
   check "a word from there wakes it" pad.txt '^NAPS .*River@studio/home waking' && check "goes in, and is answered" pad.txt 'I am at this computer, in home'
   check "and so does a press" pad.txt '^ROUSE Petkeeper awake'
+  # the servers of one, over the door: seen, ticked, ended by the Mac; and what it did not name itself it does not end
+  mac() { rm -r "$out/far" 2> /dev/null; OC_NEXT_DATA="$out/far" "$1" --lang en --size 800x600 --limit 60 --door "$port" --do "until=listed;wait=50" > "$out/mac" 2>&1 & app=$!; for _ in $(seq 100); do curl -s -o /dev/null "http://127.0.0.1:$port/one/door?n=1" && break; sleep 0.1; done; sleep 2; }
+  pad() { OC_NEXT_DATA="$out/$1" "$exe" --lang en --size 760x820 --limit 40 --far "http://127.0.0.1:$port" --do "settled;wait=1.5;$2" > "$out/$1.txt" 2>&1; }
+  ask() { local word b="$(printf %s "$2" | shasum -a 256 | cut -d' ' -f1)"; word="$(curl -s "http://127.0.0.1:$port/one/door?n=1" | field word)"
+    curl -s -m 20 -w ' %{http_code}\n' -H "X-Door-Body: $b" -H "Authorization: Door $word $(printf 'ask\n%s\nPOST\n%s\n%s' "$word" "$1" "$b" | openssl dgst -sha256 -hmac stage | sed 's/.* //')" --data-binary "$2" "http://127.0.0.1:$port$1"; }
+  mac "$one"; pad pad2 "doze=River/studio;wait=.5;undo;wait=4;level=sessions;doubts=River;servers=4795;tree=$out/pad2.tree;press=Let it sleep;wait=4;naps;rouse=River;wait=2;doubts=River;servers"
+  { ask /one/end '{"id":"00000000-0000-4000-8000-000000000005","servers":["4711@Thu_Dec_31_09:12:44_2026"]}'; ask /one/end '{"id":"nobody","servers":["1@x"]}'; } > "$out/refused"; kill $app 2> /dev/null; wait $app 2> /dev/null
+  check "a device ticks one, and the Mac ends it" pad2.txt '^SERVERS River [+]4795 bun, 5173 node$' && check "  the next question does not name it any more" pad2.txt '^SERVERS River 5173 node$'
+  is "a Mac ends nothing that it has not named itself" [ "$(grep -c 'nobody was asked about that server.* 409$' "$out/refused")" = 2 ]
+  if [ -x "$old" ]; then
+    mac "$old"; pad pad3 "doze=River/studio;wait=.5;naps"; kill $app 2> /dev/null; wait $app 2> /dev/null
+    check "through an older Mac one sleeps as before, and no server is named" pad3.txt '^DOZE River sleeps' '^SERVES|trouble'
+  fi
 fi
 grep -hE '^(DOZE|ROUSE) .* in ' "$out"/sleep1 "$out"/sleep2 "$out"/wake1 "$out"/wake3 | sed 's/asks: .* in/asks, in/' | sed 's/^/      /'
 [ $n = 0 ] || { KEEP=1; tail -4 "$out/sleep1" "$out/wake1" | sed 's/^/      /'; }

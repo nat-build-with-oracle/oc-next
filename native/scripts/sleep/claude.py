@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # Stands in for Claude Code in scripts/sleep.sh: a prompt between two rules, a transcript, and what the real one (2.1.358) does when one leaves it or comes back. Nobody's
 # account, no model. What it hears goes into ~/heard.
-#   LONG works until Esc · BACK leaves something running in the background · ASK asks something · STUBBORN does not go
+#   LONG works until Esc · BACK leaves something running in the background · ASK asks something · STUBBORN does not go · SERVE NAME [deaf] starts server.py, as an agent does it
 # In its folder: .trust (it asks whether it may trust the files there), .long (it offers a summary when it is resumed); ~/slow: so many seconds until its prompt is there
 import json, os, select, subprocess, sys, termios, time, tty, uuid, signal
 home, args = os.path.expanduser("~"), sys.argv[1:]
@@ -59,6 +59,7 @@ def go(words):
     if "LONG" in words: state = "working"; return
     if "BACK" in words: behind = 1
     if "STUBBORN" in words: stubborn = True
+    if words.startswith("SERVE "): subprocess.Popen([sys.executable, home + "/server.py"] + words.split()[1:], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True, env={**os.environ, "SERVER_KEY": "sk-ant-secret"})
     if "ASK" in words: return ask(["Which colour do you like?"], ["Red", "Green"], lambda n: write("assistant", "You like " + ["Red", "Green"][n]) if n is not None else None, "↑/↓ to navigate · enter to select · esc to cancel", numbers=True)
     write("assistant", "I heard: " + words)
 def begin():

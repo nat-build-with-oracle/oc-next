@@ -26,6 +26,9 @@ public protocol Reaching: PurrAPI {
   /// what one gets back when these sleep (Weigh.swift), and the clearing of what can be built anew in such a place: how many bytes it was
   func weights(_ all: [String]) async throws -> [String: Weight]
   func sweep(_ folder: String) async throws -> Double
+  /// the servers that each of these has started and that go on without it (Servers.swift). Ends those of them that the person ticked, by their ids: who did not go comes back
+  func servers(_ all: [String]) async throws -> [String: [Server]]
+  func end(_ s: String, servers ids: [String]) async throws -> [Server]
   /// read more of this transcript from now on: false when that is all there is, or as much as one can hold
   @discardableResult func readsMore(_ s: String) -> Bool
   /// everybody in the herdr session of this body, on every computer that has a session of this name
