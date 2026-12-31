@@ -17,6 +17,9 @@ public protocol Reaching: PurrAPI {
   func rouse(_ s: String) async throws -> Woken
   /// several who sat in one room: together, and to their old places. What only a person may answer stands with the one it is about
   func rouse(room ids: [String]) async throws -> Risen
+  /// a room is made of these, under this name; and everybody of a room goes to a space of their own again (Gather.swift)
+  func gather(_ ids: [String], called name: String) async throws
+  func part(_ ids: [String]) async throws
   /// what stands in an issue, by "owner/repo#12"
   func issueText(_ id: String) async throws -> IssueText
   /// which token this one runs on, by its name, and what is left of each (Tokens.swift)

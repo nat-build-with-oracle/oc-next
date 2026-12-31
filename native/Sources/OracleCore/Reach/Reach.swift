@@ -86,6 +86,8 @@ public final class Reach: Reaching, @unchecked Sendable {
   private let panesOnly: Bool
   /// who sleeps (Sleeping.swift), and who is being woken just now
   let book: NapBook
+  /// where those who sit in a room that was made here have come from (Gather.swift)
+  let homes: Booklet<Home>
   var rising: [String: Task<Woken, Error>] = [:]
   /// how many messages wait for one to wake, and what is written into its field after them
   var words: [String: Int] = [:], due: [String: String] = [:]
@@ -123,7 +125,8 @@ public final class Reach: Reaching, @unchecked Sendable {
     self.shell = shell
     self.file = file
     sent = Self.folder(file == nil)
-    book = NapBook(notes ?? file?.deletingLastPathComponent())
+    book = NapBook(notes ?? file?.deletingLastPathComponent(), "sleeping.json")
+    homes = Booklet(notes ?? file?.deletingLastPathComponent(), "homes.json")
     _every = every
     self.panesOnly = panesOnly
     self.connect = connect

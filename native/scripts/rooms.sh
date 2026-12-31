@@ -24,6 +24,20 @@ go bed "level=rooms;wait=.4;press=Let the room night-watch sleep;wait=1;tree=$ou
 go dawn "room=night;wait=1.2;roomsleep;wait=6;room=;wait=.3;level=rooms;wait=.4;tree=$out/dusk.tree;note=morning;press=Wake 2 more;wait=2.5;rooms" $A
 go line "level=computers;wait=.3;press=Rooms;wait=.4;lit;tree=$out/line.tree" $A
 wait
+# A room is made in the app. And from an iPad: Oracle One is the Mac here, with its door, and Oracle Desk stands in for the iPad (--far)
+one="${ONE:-$(dirname "$exe")/OracleOne}"; port="${PORT:-4797}"
+go plan "level=rooms;wait=.4;press=New room;wait=.5;tree=$out/plan.tree;circles;with=Solis,Tide;wait=.3;tree=$out/ticked.tree;roommake;wait=.5;rooms;tree=$out/made.tree;roompart=Solis + Tide;wait=.4;rooms;undo;wait=2;rooms" $A
+if [ -x "$one" ]; then
+  (env $A OC_NEXT_DATA="$out/mac.data" "$one" --lang en --size 900x700 --limit 40 --door "$port" --do "until=listed;wait=30" > "$out/mac" 2>&1) & mac=$!
+  (for _ in $(seq 150); do curl -s -o /dev/null "http://127.0.0.1:$port/one/hello" && break; sleep .1; done
+   env OC_NEXT_DATA="$out/pad.data" perl -e 'alarm 60; exec @ARGV' "$exe" --lang en --look dark --size 1000x900 --limit 34 --far "http://127.0.0.1:$port" --do "settled;roomplan;with=Solis,Tide;called=Late shift;roommake;wait=1;rooms;roompart=Late shift;wait=1.5;rooms" > "$out/pad" 2>&1; for p in $(pgrep -f -- "--door $port --do until=listed;wait=30"); do kill "$p"; done) &
+fi
+wait
+awk '/^PARTED/ { on = 1 } on' "$out/plan" | tail -n +2 > "$out/undone0"; tail -n 4 "$out/undone0" > "$out/undone"
+check "a room is made in the app: who can sit together, by their session of herdr" plan '^CIRCLE [a-z@]+/river: .*Solis.*Tide' && check "  the button of the page brings the sheet" plan.tree 'Button "Make it"' && check "  who is in another session is out of reach once somebody is ticked" ticked.tree 'another session, they cannot sit together'
+check "  it is called after them when nobody gives it a name" plan '^MADE Solis [+] Tide is ready, with 2$' && check "  it stands open at once" made.tree 'Solis [+] Tide' && check "  and among the rooms" plan '^ROOM Solis [+] Tide on [a-z]+: Solis [a-z]+, Tide [a-z]+$'
+check "parted, everybody goes home" plan '^PARTED Solis [+] Tide is parted, and everybody is back home$' && check "  undone, they sit together again" undone '^ROOM Solis [+] Tide'
+[ ! -x "$one" ] || { check "from an iPad the Mac makes it" pad '^MADE Late shift is ready, with 2$' && check "  the iPad sees it" pad '^ROOM Late shift on [a-z]+: Solis [a-z]+, Tide [a-z]+$' && check "  and parts it" pad '^PARTED Late shift is parted'; }
 check "who sits alone is no room" none '^ROOM none$'
 check "four in one space of herdr are one, in the order of their panes" page '^ROOM evening-table on [a-z]+: Atlas done, Kettle done, Lantern works, Harbor free$' 'ROOM none'
 check "it stands on the page with its name" page.tree 'Room evening-table, Atlas, Kettle, Lantern, Harbor'
