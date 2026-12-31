@@ -1,7 +1,7 @@
 #!/bin/bash
 # split.sh: pieces of work with a worktree of their own (Sources/OracleCore/Reach/Splitter.swift), from the line one writes to the merge, on made-up computers and with a
 # stand-in for gh: nothing reaches GitHub. EXE=…/OracleDesk scripts/split.sh
-set -u; cd "$(dirname "$0")/.."; exe="${EXE:-$PWD/.build/debug/OracleDesk}"; out="$(mktemp -d)"; failed=0
+set -u; cd "$(dirname "$0")/.."; exe="${EXE:-$PWD/.build/debug/OracleDesk}"; one="${ONE:-$(dirname "$exe")/OracleOne}"; port="${PORT:-4799}"; out="$(mktemp -d)"; failed=0
 check() { local w="$1" f="$2" p="$3" no="${4:-}"; if /usr/bin/grep -qE -- "$p" "$out/$f" 2>/dev/null && { [ -z "$no" ] || ! /usr/bin/grep -qE -- "$no" "$out/$f"; }; then echo "ok    $w"; else echo "FAIL  $w   ($f)"; failed=$((failed + 1)); fi; }
 cat > "$out/gh" <<'G'
 #!/usr/bin/env -S python3 -I
@@ -45,11 +45,19 @@ go off "split=One;split=Two;split=Three;wait=4;watch=Solis;wait=1;bag=$out/shed.
 # The field switched to a new worktree, as from the arc over it on an iPad: what is written there begins one, then the field speaks to the chat again. Who thinks better of it takes the cross
 go aside "watch=Solis;wait=1;aside=Count the tiles;wait=.3;goes;tree=$out/aside1.tree;push;wait=1;goes;wait=5;splits;aside=Only a word;wait=.2;press=Not apart;wait=.3;goes;push;wait=2;splits;sent" 90 &
 go bare "watch=Solis;wait=1;bag=$out/shed.png;wait=.6;splitoff;wait=1;splits;tree=$out/bare.tree" &
+# From an iPad: it only writes the words down, and they go through the door to the Mac, which does the rest. Here Oracle One is the Mac, and Oracle Desk beside it stands in for the iPad (--far)
+if [ -x "$one" ]; then
+  mkdir -p "$out/mac"; cp "$out/gh" "$out/mac/gh"
+  ( OC_NEXT_DATA="$out/mac/data" "$one" --lang en --size 1000x700 --limit 75 --door "$port" --clerk "$out/mac/gh" --do "until=listed;wait=60" > "$out/mac.log" 2>&1 ) &
+  ( for _ in $(seq 150); do curl -s -o /dev/null "http://127.0.0.1:$port/one/hello" && break; sleep .1; done
+    OC_NEXT_DATA="$out/pad.data" "$exe" --lang en --look dark --size 1000x900 --limit 55 --far "http://127.0.0.1:$port" --do "settled;split=One;split=Two;split=Three;wait=7;watch=Solis;wait=2;aside=Sweep the yard;wait=.3;goes;push;wait=1;goes;wait=9;splits;tree=$out/pad.tree" > "$out/pad.log" 2>&1 ) & pad=$!
+fi
 # nothing red is merged
 echo 1 > "$out/red/prs"; echo FAILURE > "$out/red/checks"; go red "split=Mend the pump;reviewed;wait=.6;splits;tree=$out/red.tree" &
 # new code that came after the page was looked at does not go along: the press is for what stood there
 ( echo 1 > "$out/newer/prs"; go newer "split=Oil the hinge;reviewed;wait=.6;splits;press=Merge;wait=1.5;press=Yes, merge;wait=1.5;splits;tree=$out/newer.tree" ) &
 ( for i in $(seq 300); do /usr/bin/grep -q 'PRESSED Merge' "$out/newer.log" 2>/dev/null && { echo 1 > "$out/newer/pushed"; break; }; sleep .05; done ) &
+[ -z "${pad:-}" ] || { wait "$pad"; for p in $(pgrep -f -- "--door $port --clerk $out/mac/gh"); do kill "$p" 2> /dev/null; done; }
 wait
 [ "${1:-}" = show ] && { for n in all line open red newer; do echo "== $n"; /usr/bin/grep SPLIT "$out/$n.log"; done; }
 sed -n 's/^SPLIT /SPLIT /p' "$out/all.log" > "$out/way"
@@ -67,6 +75,7 @@ check "  a picture alone makes no issue, and says so" bare.tree 'Say first what 
 check "the field switched to a new worktree says so" aside1.tree 'TextArea "What to do in a new worktree"' && check "  its button, too" aside1.tree 'Button "Begin it in a worktree of its own"'
 check "  what is written there begins one" aside.log '^SPLIT [a-z-]+/[a-z-]+#81 (making|working) .*count-the-tiles' && check "  and after that the field speaks to the chat again" aside.log '^GOES chat empty'
 check "  who takes the cross writes to the chat" aside.log '^GOES chat Only a word' && check "  and begins nothing" aside.log '^SPLITS 1' '^SPLITS 2'
+[ ! -x "$one" ] || { check "from an iPad: the Mac hears of it and begins at once, also when three are at it" pad.log '^SPLIT [a-z-]+/[a-z-]+#8[0-9] (making|working) .*sweep-the-yard' && check "  it was the Mac that opened the issue" mac/asked '"issue", "create".*Sweep the yard'; }
 check "where others can see it the person is asked first" open1.tree 'Everybody can see this repository' && check "  and then it goes on" open.log '^SPLIT [a-z-]+/[a-z-]+#81 (making|working)'
 check "code that came after the person looked is not merged with it" newer.tree "New code came after you looked" && check "  gh was not asked to" newer/asked 'pr", "list' '"pr", "merge"'
 check "nothing red is merged" red.tree 'a check failed' && check "  nobody asked for it" red/asked 'pr", "list' '"pr", "merge"'
