@@ -1,0 +1,4 @@
+gateway/gate.ts and the names and wording of the tools in plugin/channel.ts follow the Discord plugin for Claude Code
+(https://github.com/anthropics/claude-plugins-official, external_plugins/discord), Copyright Anthropic, PBC,
+licensed under the Apache License, Version 2.0 (LICENSE-APACHE-2.0 in this folder). They were written anew for the gateway and changed:
+no pairing, a policy for a whole server, rooms that are shut. Everything else here is under the licence of this repository (../LICENSE).
