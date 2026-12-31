@@ -1,8 +1,8 @@
 # Stands in for the model behind a real Claude Code, so that it shows the questions we want to see (scripts/asks.sh):
 #   python3 -I scripts/real/asks.py PORT LOG      then: ANTHROPIC_BASE_URL=http://127.0.0.1:PORT ANTHROPIC_AUTH_TOKEN=none claude
 # ASK-ONE, ASK-MANY, ASK-TWO, ASK-MIX, ASK-RUN, ASK-CLOCK, ASK-NUMBERS or ASK-NUMBOX in a message says which. What Claude Code sends back for an answer goes into LOG, and so does what
-# comes with a message that has pictures. SLOW in a message: the answer takes six seconds.
-import http.server, itertools, json, socketserver, sys, time
+# comes with a message that has pictures. SLOW in a message: the answer takes six seconds. What comes by a channel (channel/check-real.sh) is answered with the channel's own tool.
+import http.server, itertools, json, re, socketserver, sys, time
 
 ids = itertools.count(1)
 def question(text, name, several, *options): return {"question": text, "header": name, "multiSelect": several, "options": [{"label": a, "description": b} for a, b in options]}
@@ -43,6 +43,12 @@ def answer(messages):
     if pictures and heard is None:
         note(f"SAW {len(pictures)} {' '.join(pictures)} {words}")
         return f"I see {len(pictures)}", None
+    # (by a channel: who asks there does not see this terminal)
+    came = re.findall(r'<channel source="plugin:(\w+):(\w+)"([^>]*)>', words)
+    if came and "ASK-" not in words:
+        ids, chat = [i for _, _, a in came for i in re.findall(r'\bmessage_id="(\w+)"', a)], re.search(r'\bchat_id="(\w+)"', came[-1][2])
+        note("CHANNEL " + " ".join(ids))
+        return None, (f"mcp__plugin_{came[-1][0]}_{came[-1][1]}__reply", {"chat_id": chat[1] if chat else "", "text": "I heard " + " ".join(ids)})
     if heard is not None:
         note("HEARD " + heard)
         return "HEARD " + heard[:300], None
