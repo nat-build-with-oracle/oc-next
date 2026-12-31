@@ -19,16 +19,24 @@ HOME_=worker bun test        # the same checks as a Worker, on this computer (np
 
 ## One of your own
 
-In your own private network, for you and whom you let in there. The page of the link comes from it, too:
+In your own private network, for you and whom you let in there. (`tailscale serve status` says which ports are taken: a second one on the same takes its place.) The page of the link comes from it, too:
 
 ```bash
-PAGE=../site/pub FROM=x-forwarded-for bun signal.ts 47911
-tailscale serve --bg --https=8443 http://127.0.0.1:47911
-defaults write com.buildwithoracle.ocnext.desk shareSite https://NAME.TAILNET.ts.net:8443      # then open Oracle Desk anew
+PAGE=../site/pub FROM=x-forwarded-for bun signal.ts 47968
+tailscale serve --bg --https=8468 http://127.0.0.1:47968
+defaults write com.buildwithoracle.ocnext.desk shareSite https://NAME.TAILNET.ts.net:8468      # then open Oracle Desk anew
 ```
 
 The link names your server, so a friend has nothing to set. It has to be `https`, and your friend has to reach it. `defaults delete … shareSite` goes back to the usual one.
 `FROM` names the header in which whoever stands in front says whence somebody comes; without it everybody comes from one address, and no more than two stand at a door.
+
+## How it goes over a line that is really far
+
+Nobody has measured that yet. Whoever shares runs this in `native/`, sends the friend the link, and types `code` with the figures they read out; the friend opens it in Oracle Desk. Every line has its time in front (`TYPED`, `HERE server`, `HERE direct`); `say hello` and `stop` go the same way. It needs a server that both reach.
+
+```bash
+swift build --product ShareTry && OC_NEXT_SHARE=https://desk.buildwithoracle.com .build/debug/ShareTry --host 2>&1 >/dev/null
+```
 
 ## On the internet
 
@@ -37,7 +45,7 @@ site's own Worker on that name (site/door), which stays as it is. Afterwards `cu
 line, Bot Fight Mode is on for the domain: it takes apps for robots, and has to be off. Only for holders of a key: `npx wrangler secret put HOST_KEYS` with the SHA-256 sums of their keys (with commas), and on their Mac `defaults write … shareKey KEY`. A friend never needs one.
 
 **What it costs:** nothing for up to some thousand shares a day. A share is about 25 requests to Durable Objects of 100,000 that are free each day, and ten written rows of 100,000; on a paid plan a million
-requests a month are in the five dollars. Twenty small messages count as one request, and most go from device to device. The pings that keep a line open cost nothing and wake nobody, so a Mac that waits a whole day for its friend costs two requests
+requests a month are in the five dollars. Twenty messages count as one request, and most go from device to device; twelve hours over the server alone, with the question every half minute whether the other one is there, are about 150. The pings that keep a line open cost nothing and wake nobody, so a Mac that waits a whole day for its friend costs two requests
 ([prices](https://developers.cloudflare.com/durable-objects/platform/pricing/); that a room sleeps meanwhile is one of the checks).
 
 **How it is switched off:** `npx wrangler delete` in this folder, or take the two routes away in the dashboard. Links open nothing then, and both apps say that the server is not there. Two who have a line of their own stay together until one of them leaves.

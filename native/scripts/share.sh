@@ -74,7 +74,7 @@ sleeps() {
   export OC_NEXT_NODIRECT="${1:-}"; [ -n "$1" ] || unset OC_NEXT_NODIRECT; local how="${1:+the server alone between them}"; how="${how:-a line of their own}"
   together; [ -n "$1" ] || direct; says host "say hello"; sees kim '^ROW'; date +%s.%N | sed 's/$/ ASLEEP/' > "$d/k.at"; kills host STOP; sees kim '^QUIET away' 90; check "the Mac sleeps, $how: the friend reads that nobody is there" kim '^QUIET away' '^OVER'; echo "NOTE  after $(apart k ASLEEP kim 'QUIET away') s"
   kills host CONT; says host "say good morning"; sees kim '^ROW host: good morning' 60; check "  it wakes: they go on" kim '^ROW host: good morning'
-  date +%s.%N | sed 's/$/ ASLEEP/' > "$d/k.at"; kills kim STOP; sees host '^AWAY' 120; check "the friend's device sleeps: the person reads that they are away" host '^AWAY' '^OVER'; echo "NOTE  after $(apart k ASLEEP host AWAY) s"
+  sleep 1.5; local n; n="$(grep -c '^AWAY' "$d/host")"; date +%s.%N | sed 's/$/ ASLEEP/' > "$d/k.at"; kills kim STOP; sees host '^AWAY' 120 $((n + 1)) && echo now > "$d/again"; check "the friend's device sleeps: the person reads that they are away" again now; echo "NOTE  after $(apart k ASLEEP host AWAY) s"
   kills kim CONT; says host "say and to you"; sees kim '^ROW host: and to you' 60; check "  it wakes: they go on" kim '^ROW host: and to you'
 }
 sleeps_alone() { sleeps 1; }
@@ -97,9 +97,9 @@ twins() {
   hosts host; hosts host2 --name Ann; visits kim host; visits ann host2; says host "code $(code kim)"; says host2 "code $(code ann)"; sees kim '^HERE direct'; sees ann '^HERE direct'; says host "say to Kim"; says host2 "say to Ann"; sees kim '^ROW'; sees ann '^ROW'; says host stop; sees kim '^OVER'; says host2 "say still here"; sees ann '^ROW host: still'
   check "two shares at the same time: each has its own" kim '^ROW host: to Kim' Ann; check "  and the end of one is not the end of the other" ann '^ROW host: still here' '^OVER'
 }
-# an hour in which nobody says a word, forty times as fast: the pings, the late answers and the ends all go by that clock
+# an hour in which nobody says a word, twenty times as fast: the pings, the late answers and the ends all go by that clock
 silent() {
-  export OC_NEXT_NODIRECT="${1:-}"; [ -n "$1" ] || unset OC_NEXT_NODIRECT; together --pace 0.025; [ -n "$1" ] || direct; says host "say one"; sees kim '^ROW host: one'; sleep 90; says host "say two"; sees kim '^ROW host: two'
+  export OC_NEXT_NODIRECT="${1:-}"; [ -n "$1" ] || unset OC_NEXT_NODIRECT; together --pace 0.05; [ -n "$1" ] || direct; says host "say one"; sees kim '^ROW host: one'; sleep 180; says host "say two"; sees kim '^ROW host: two'
   check "an hour of silence, $([ -n "$1" ] && echo over the server alone || echo with a line of their own): it is as it was" kim '^ROW host: two' '^(AWAY|QUIET (net|away)|OVER)'
 }
 silent_alone() { silent 1; }
@@ -112,7 +112,7 @@ keeper() { OC_NEXT_SHARE="http://127.0.0.1:$port" "$exe" --keeper 2>/dev/null | 
 real() { local box; box="$(mktemp -d /tmp/oc-share.XXXXXX)"; echo "NOTE  $box"; CLAUDE="$(type -P claude)" TRY="$exe" "$bun" scripts/real/shares.ts "$box" | grep -vE '^[0-9]+ failed$'; }
 
 echo "── the ground"; "$exe" > "$out/ground"; grep -E '^FAIL' "$out/ground"; tail -1 "$out/ground"; n="$(grep -c '^FAIL' "$out/ground")"
-all=(keeper way behind server_alone server_direct went killed vanished sleeps_alone sleeps_direct much torn halts leaves twins silent_alone silent_direct); [ $# = 0 ] || all=("$@")
+all=(silent_alone silent_direct keeper way behind server_alone server_direct went killed vanished sleeps_alone sleeps_direct much torn halts leaves twins); [ $# = 0 ] || all=("$@")
 # (some at a time, each with a server of its own: they hardly need the computer, they wait)
 for s in "${all[@]}"; do while [ "$(jobs -rp | wc -l)" -ge "${AT_ONCE:-4}" ]; do sleep 0.3; done; ( d="$out/$s"; mkdir "$d"; port="$(free)"; serves; $s > "$d/said" 2> "$d/err"; ends 2>/dev/null ) & done; wait
 for s in "${all[@]}"; do echo; echo "── $s"; grep -qE '^ok|^FAIL' "$out/$s/said" || { echo "FAIL  it ended before it began"; head -5 "$out/$s/err"; n=$((n + 1)); }; cat "$out/$s/said"; [ ! -f "$out/$s/vain" ] || sed 's/^/      in vain: /' "$out/$s/vain"; n=$((n + $(grep -c '^FAIL' "$out/$s/said"))); done

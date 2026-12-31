@@ -10,7 +10,8 @@ port="$("$bun" -e 'const s = Bun.serve({ port: 0, hostname: "127.0.0.1", fetch: 
 KNOCKS=9000 "$bun" ../signal/signal.ts "$port" > /dev/null 2>&1 & server=$!; trap 'kill $server 2>/dev/null' EXIT
 for m in "$a" "$b"; do ssh -n -o BatchMode=yes "$m" 'mkdir -p ~/oc-share-proof' && rsync -az "$exe" "$m:oc-share-proof/ShareTry" || exit 2; done
 # (a port of the same number there leads to the server here. Where that port is this very server, it is there already)
-on() { case "$1" in *@localhost) ssh -o BatchMode=yes "$1" "$2";; *) ssh -o BatchMode=yes -o ExitOnForwardFailure=yes -R "$port:127.0.0.1:$port" "$1" "$2";; esac; }
+lines=""; for m in "$a" "$b"; do case "$m" in *@localhost) ;; *) ssh -n -N -o BatchMode=yes -o ExitOnForwardFailure=yes -R "$port:127.0.0.1:$port" "$m" & lines="$lines $!";; esac; done; trap 'kill $server $lines 2>/dev/null' EXIT; sleep 2
+on() { ssh -o BatchMode=yes "$1" "$2"; }
 sees() { for _ in $(seq $((${3:-30} * 20))); do grep -qE "$2" "$1" 2>/dev/null && return 0; sleep 0.05; done; return 1; }
 at() { awk -v p="$2" '$0 ~ p { print $1; exit }' "$1"; }
 for i in $(seq "$n"); do

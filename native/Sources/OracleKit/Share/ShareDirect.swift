@@ -35,6 +35,7 @@ enum ShareIce {
   public var hears: ((Data) -> Void)?, opens: (() -> Void)?, gone: (() -> Void)?
   private let web: WKWebView
   private var ready: [CheckedContinuation<Void, Never>] = [], isReady = false, has = false, isCut = false
+  /// (all: the addresses of this end. The one that the world sees is the last that matters: a quarter of a second later it goes on, and does not wait for ways that lead nowhere)
   private static let page = """
   <!doctype html><meta charset=utf-8><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'"><script>'use strict'
   const post = m => webkit.messageHandlers.line.postMessage(m); let pc, ch, over = false
@@ -44,7 +45,7 @@ enum ShareIce {
   function make(stun) { pc = new RTCPeerConnection({ iceServers: stun ? [{ urls: stun }] : [] }); pc.onconnectionstatechange = () => { if (pc.connectionState === 'failed') gone() }; pc.ondatachannel = gone
     ch = pc.createDataChannel('share', { ordered: true, negotiated: true, id: 0 }); ch.binaryType = 'arraybuffer'; ch.onopen = () => post({ k: 'open' }); ch.onclose = gone
     ch.onmessage = e => e.data instanceof ArrayBuffer && e.data.byteLength <= 16384 ? post({ k: 'piece', d: to64(new Uint8Array(e.data)) }) : gone() }
-  const all = () => new Promise(r => { if (pc.iceGatheringState === 'complete') r(); pc.onicecandidate = e => e.candidate || r(); setTimeout(r, 1500) })
+  const all = () => new Promise(r => { if (pc.iceGatheringState === 'complete') r(); pc.onicecandidate = e => { if (!e.candidate) r(); else if (/ typ srflx /.test(e.candidate.candidate)) setTimeout(r, 250) }; setTimeout(r, 1500) })
   async function offer(stun) { make(stun); await pc.setLocalDescription(); await all(); return pc.localDescription.sdp }
   async function answer(stun, sdp) { make(stun); await pc.setRemoteDescription({ type: 'offer', sdp }); await pc.setLocalDescription(); await all(); return pc.localDescription.sdp }
   async function accept(sdp) { await pc.setRemoteDescription({ type: 'answer', sdp }); return 1 }

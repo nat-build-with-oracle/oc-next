@@ -51,6 +51,8 @@ PLIST
     rights=(--entitlements scripts/desk.entitlements)
   fi
   # a locked key chain (a terminal without a login) gives no certificate: ad hoc then, and macOS asks once more for what it had allowed
+  # a chat that is shared goes straight to the friend's device: macOS asks for the local network when that one stands in the same (ShareDirect.swift), and shows this. After a no it goes over the server
+  case "$app" in one|desk) plutil -insert NSLocalNetworkUsageDescription -string "When you share a chat with somebody in the same network, it goes straight to their device. ใช้ตอนแชร์แชทกับคนที่อยู่เน็ตเดียวกัน จะได้ส่งถึงเครื่องเขาตรง ๆ" "$to/Info.plist" ;; esac
   # an address of its own: Oracle Desk asks Oracle One for a chat with it, and that one leads back (Boot.open)
   case "$app" in one|desk) plutil -insert CFBundleURLTypes -json "[{\"CFBundleURLName\":\"com.buildwithoracle.ocnext.$id\",\"CFBundleURLSchemes\":[\"$scheme\"]}]" "$to/Info.plist" ;; esac
   # the apps that come with it (Plugin.ours), with their sources; its signature seals them, too
