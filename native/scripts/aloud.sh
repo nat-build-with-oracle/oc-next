@@ -6,12 +6,12 @@ check() { if /usr/bin/grep -qE -- "$3" "$out/$2" 2>/dev/null && { [ -z "${4:-}" 
 run() { local name="$1" steps="$2" lang="${3:-th}"; OC_NEXT_DATA="$out/$name.data" perl -e 'alarm 50; exec @ARGV' "$exe" --lang "$lang" --look dark --size 1000x900 --limit 40 --do "settled;$steps;wait=.1" > "$out/$name" 2>&1; }
 mixed=$'## ผลวันนี้\n\n**รวม PR** แล้ว 3 อัน และ deploy ขึ้น TestFlight เรียบร้อย ดูที่ https://example.com/a/b?c=1 หรือไฟล์ /Users/demo/work/report.pdf\n\n| ชื่อ | เวลา |\n|---|---|\n| ในตาราง | 12 |\n\n```sh\nrm -r ในโค้ด\n```\n\n- ข้อสุดท้าย พรุ่งนี้ทำต่อ'
 long="$(python3 -I -c 'print("\n\n".join("ย่อหน้าที่ %d เล่าเรื่องยาวพอสมควร ให้เห็นว่าคำตอบนี้ไม่จบง่าย ๆ" % i for i in range(1, 60)))')"
-OC_NEXT_SAYS="$mixed" run mixed "watch=Tide/2;wait=1;aloud;reply=วันนี้เป็นยังไงบ้าง;wait=5;says;tree=$out/mixed.tree;press=หยุดอ่าน;wait=.3;note=off;says;tree=$out/quiet.tree" &
-OC_NEXT_SAYS="$long" run long "watch=Tide/2;wait=1;aloud;reply=เล่าให้ฟังหน่อย;wait=5;says" &
-OC_NEXT_SAYS="All **three** are done. See the table." run english "watch=Tide/2;wait=1;aloud;reply=How far are you?;wait=5;says" en &
-run old "watch=Tide/2;wait=1;aloud;wait=1.5;says;watch=Harbor;wait=1;watch=Tide/2;wait=1.5;note=back;says" &
-OC_NEXT_SAYS="เสร็จแล้วครับ" run off "watch=Tide/2;wait=1;reply=เสร็จหรือยัง;wait=5;says" &
-OC_NEXT_SAYS="เสร็จแล้วครับ" run mic "watch=Tide/2;wait=1;aloud;reply=เสร็จหรือยัง;wait=5;says;level=voice;wait=.3;orb=on;wait=.4;note=orb;says" &
+OC_NEXT_SAYS="$mixed" run mixed "watch=Tide/2;wait=1;aloud;reply=วันนี้เป็นยังไงบ้าง;wait=5;voiced;tree=$out/mixed.tree;press=หยุดอ่าน;wait=.3;note=off;voiced;tree=$out/quiet.tree" &
+OC_NEXT_SAYS="$long" run long "watch=Tide/2;wait=1;aloud;reply=เล่าให้ฟังหน่อย;wait=5;voiced" &
+OC_NEXT_SAYS="All **three** are done. See the table." run english "watch=Tide/2;wait=1;aloud;reply=How far are you?;wait=5;voiced" en &
+run old "watch=Tide/2;wait=1;aloud;wait=1.5;voiced;watch=Harbor;wait=1;watch=Tide/2;wait=1.5;note=back;voiced" &
+OC_NEXT_SAYS="เสร็จแล้วครับ" run off "watch=Tide/2;wait=1;reply=เสร็จหรือยัง;wait=5;voiced" &
+OC_NEXT_SAYS="เสร็จแล้วครับ" run mic "watch=Tide/2;wait=1;aloud;reply=เสร็จหรือยัง;wait=5;voiced;level=voice;wait=.3;orb=on;wait=.4;note=orb;voiced" &
 wait
 part() { awk -v n="NOTE $2" '$0 == n {on=1; next} /^NOTE /{on=0} on' "$out/$1" > "$out/$1.$2"; }; part mixed off; part old back; part mic orb
 check "a new answer is read when its turn is over" mixed '^SAID th:ผลวันนี้ ' && check "  the Thai with a Thai voice, the English in it with an English one" mixed 'th:แล้ว 3 อัน และ [|] en:deploy [|] th:ขึ้น [|] en:TestFlight [|] th:เรียบร้อย'
