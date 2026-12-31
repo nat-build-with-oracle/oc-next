@@ -166,6 +166,9 @@ enum Level: String, CaseIterable {
   let slate = SlatePad()
   /// what plugins show here (Shelf.swift)
   let shelf: PluginShelf
+  /// Where a finger that goes sideways over a chat leads: to the next place in the row above it, to the next tab, or nowhere. (It was the tab alone, and one landed on another page without meaning to: Nat, 31 Dec 2026)
+  enum Swipe: String, CaseIterable { case places, tabs, off }
+  var swipe = Swipe(rawValue: UserDefaults.standard.string(forKey: "swipe") ?? "") ?? .places { didSet { if remembers { UserDefaults.standard.set(swipe.rawValue, forKey: "swipe") } } }
   /// yes: what the person may press in its place, and what that says. waits: somebody else asks it, and it comes back when another word came between
   struct Told: Identifiable { let id = UUID(); var face: Face, who: String, what: String, undo: (() -> Void)?; var yes: (words: String, then: () -> Void)?; var seconds = 9.0; var waits = false; let began = Date.now }
 

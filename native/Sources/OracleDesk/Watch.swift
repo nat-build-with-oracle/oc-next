@@ -702,6 +702,7 @@ private struct Finger: UIViewRepresentable {
       let v = pan.velocity(in: window)
       isFall = turns.map { t in pan.location(in: self).y - pan.translation(in: self).y <= t.head && v.y > 0 && v.y > abs(v.x) * 1.3 } ?? false
       if isFall { isTurn = false; return true }
+      if let t = turns, t.isOff, pan.location(in: self).y > t.head { return false }
       isTurn = turns.map { t in pan.location(in: self).y > t.head && t.has(v.x < 0 ? 1 : -1) } ?? false
       guard isTurn || out(v) > 0 || crosses, abs(v.x) > abs(v.y) * 1.4 else { return false }
       // (from the very edge of the card it always goes to the tab beside it, whatever lies there)
@@ -740,7 +741,8 @@ private struct Finger: UIViewRepresentable {
 #endif
 
 /// how a finger under the head goes from tab to tab. head: so far down the card itself is taken; has: is there one at that side; moves, ends: points to the right, and how fast
-struct Turns { let head: CGFloat, has: (Int) -> Bool, moves: (CGFloat) -> Void, ends: (_ far: CGFloat, _ push: CGFloat, _ wide: CGFloat) -> Void }
+/// isOff: under the head nothing goes sideways, and the card is not taken there either
+struct Turns { let head: CGFloat, isOff: Bool, has: (Int) -> Bool, moves: (CGFloat) -> Void, ends: (_ far: CGFloat, _ push: CGFloat, _ wide: CGFloat) -> Void }
 /// (a view of its own: only this one follows the finger)
 private struct Slides: ViewModifier {
   let w: Watch
@@ -881,7 +883,7 @@ private struct WatchCard: View {
     // (the card for VoiceOver ends here: with the picture of its shadow in it, that picture lay over every button)
     .accessibilityElement(children: .contain).accessibilityLabel(L("กำลังดู \(name)", "Looking at \(name)"))
     .background { RoundedRectangle(cornerRadius: 34, style: .continuous).fill(T.float).background { PaintedShadow(.box(corner: 34), radius: isBar ? 14 : 36, dark: isBar ? 0.18 : 0.45, y: isBar ? 4 : 16) } }
-    .drawnAway(w.edge, now: { w.edge }, desk, turns: turns(all.count > 1 && !isTight), wide: isFilled ? nil : wide, crosses: { desk.joined = nil; desk.shift(w) }, card: s, close: { desk.circles(w, at: $0) }) { if isFilled { desk.opens(w) } else if desk.inner(w.edge, desk.ground(desk.width)) != nil { desk.joined = nil } else { desk.tuck(w) } }
+    .drawnAway(w.edge, now: { w.edge }, desk, turns: turns(all.count > 1 && !isTight, all), wide: isFilled ? nil : wide, crosses: { desk.joined = nil; desk.shift(w) }, card: s, close: { desk.circles(w, at: $0) }) { if isFilled { desk.opens(w) } else if desk.inner(w.edge, desk.ground(desk.width)) != nil { desk.joined = nil } else { desk.tuck(w) } }
     .tornOpen(desk, w, isAlone: !two || isFilled, head: w.isCanvas && !w.isScreen && !w.isMission ? head + (all.count > 1 && !isTight ? 68 : 0) : nil, isOff: desk.menu.open != nil || desk.slate.near != nil || desk.seek != nil)
     .background { if desk.slate.near == nil, desk.seek == nil, desk.active === w { Button("") { if !desk.menuKey(.escape) { if isFilled { desk.opens(w) } else { desk.fold(w) } } }.keyboardShortcut(.cancelAction).opacity(0).accessibilityHidden(true); Button("") { w.isScreen.toggle() }.keyboardShortcut("i", modifiers: [.command, .shift]).opacity(0).accessibilityHidden(true) } }
   }
@@ -892,13 +894,20 @@ private struct WatchCard: View {
   private var tabs: [Tab] { [.chat, .mission] + (canvas == nil ? [] : [.canvas]) + (s.isAsleep ? [] : [.screen]) }
   private var tab: Tab { w.isScreen && !s.isAsleep ? .screen : w.isMission ? .mission : w.isCanvas && canvas != nil ? .canvas : .chat }
   private func show(_ t: Tab) { switch t { case .chat: w.toChat(); case .mission: w.isMission = true; case .canvas: w.isCanvas = true; case .screen: w.isScreen = true } }
-  /// Under the head a finger goes from tab to tab; behind the last one, and on the head, it takes the card
-  private func turns(_ hasPlaces: Bool) -> Turns {
-    func beside(_ by: Int) -> Tab? { let all = tabs; return all.firstIndex(of: tab).flatMap { all.indices.contains($0 + by) ? all[$0 + by] : nil } }
-    return Turns(head: head + (hasPlaces ? 68 : 0), has: { beside($0) != nil }, moves: { w.turning += 1; w.slide = beside($0 < 0 ? 1 : -1) == nil ? $0 * 0.15 : $0 }, ends: { far, push, wide in
+  /// Under the head a finger goes to the next place in the row over the chat, or from tab to tab, or nowhere: that is for the person to say (Swipe). On the head it takes the card, and from the last tab, too
+  private func turns(_ hasPlaces: Bool, _ told: [Spot]) -> Turns {
+    let all = told.filter { !$0.isJob } + told.filter(\.isJob), here = w.isAll && !w.isScreen ? -1 : all.firstIndex { $0.id == s.id } ?? -1, swipe = desk.swipe
+    func beside(_ by: Int) -> (() -> Void)? {
+      switch swipe {
+      case .off: return nil
+      case .places: return hasPlaces && all.indices.contains(here + by) ? { desk.read(all[here + by].session) } : nil
+      case .tabs: let t = tabs; return t.firstIndex(of: tab).flatMap { t.indices.contains($0 + by) ? t[$0 + by] : nil }.map { to in { show(to) } }
+      }
+    }
+    return Turns(head: head + (hasPlaces ? 68 : 0), isOff: swipe == .off || swipe == .places && !hasPlaces, has: { swipe == .places || beside($0) != nil }, moves: { w.turning += 1; w.slide = beside($0 < 0 ? 1 : -1) == nil ? $0 * 0.15 : $0 }, ends: { far, push, wide in
       let to = beside(far < 0 ? 1 : -1), goes = abs(far) > wide * 0.32 || abs(far) > 24 && far * push > 0 && abs(far + push * 0.18) > wide * 0.5
       guard let to, goes else { return withAnimation(Motion.isLess ? nil : .spring(duration: 0.26, bounce: 0.1)) { w.slide = 0 } }
-      if Motion.isLess { w.slide = 0; return show(to) }
+      if Motion.isLess { w.slide = 0; return to() }
       let out = far < 0 ? -wide : wide
       withAnimation(.easeOut(duration: 0.11)) { w.slide = out }
       // (by the clock, and not by the end of the animation: that is not always told, and then nothing at all would stand there)
@@ -908,7 +917,7 @@ private struct WatchCard: View {
         try? await Task.sleep(for: .milliseconds(115))
         guard w.turning == turn else { return }
         var t = Transaction(); t.disablesAnimations = true
-        withTransaction(t) { show(to); w.slide = -out * 0.6 }
+        withTransaction(t) { to(); w.slide = -out * 0.6 }
         try? await Task.sleep(for: .milliseconds(16))
         withAnimation(.spring(duration: 0.24, bounce: 0.12)) { w.slide = 0 }
       }

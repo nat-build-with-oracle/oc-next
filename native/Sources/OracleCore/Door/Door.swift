@@ -269,7 +269,7 @@ import Observation
       (n.by, n.title, n.issue, n.joined, n.question, n.choices, n.repo, n.body, n.wish) = ("", nil, nil, nil, nil, nil, nil, nil, nil)
       if [.reading, .asking, .proposed].contains(n.state) { n.state = n.reads ? .waiting : .open }
       // (a new piece of work: from which chat, and nothing else is believed)
-      if let s = n.split { guard s.home.count <= 300 else { return nil }; var new = Split(home: s.home); new.isOpen = s.isOpen; n.split = new; n.reads = false; n.state = .open }
+      if let s = n.split { guard s.home.count <= 300 else { return nil }; var new = Split(home: s.home); new.isOpen = s.isOpen; if s.wish == .start { new.wish = .start }; new.pictures = s.pictures.map { $0.prefix(10).filter { $0.count <= 200 } }; n.split = new; n.reads = false; n.state = .open }
       if var k = n.kept {
         guard n.split == nil, k.to.count <= 300, k.files.count <= 10, k.files.allSatisfy({ $0.count <= 200 }) else { return nil }
         (k.going, k.why, n.kept, n.reads, n.state) = (nil, nil, nil, false, .dropped); n.kept = k

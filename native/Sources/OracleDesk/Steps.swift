@@ -63,6 +63,11 @@ extension Desk {
     #endif
     // sprout=WORDS (in the card of a new worktree, and Start); sprouted (prints how far it is)
     // split=WORDS: a piece of work on the page for them; splits: what stands there
+    // speed=on|off (the line with fps, CPU, memory and network), speed (prints it); swipe=places|tabs|off
+    case "speedline": Speed.shared.saves = false; if v.isEmpty { print("SPEEDLINE " + (Speed.shared.now.map { Speed.words($0).joined(separator: " | ") } ?? "off")) } else { Speed.shared.isOn = v == "on" }
+    case "swipe": swipe = Swipe(rawValue: v) ?? swipe; print("SWIPE \(swipe)")
+    // what stands in the field of the open chat goes into a worktree of its own, as from the held send button
+    case "splitoff": if !v.isEmpty { corner.draft = v }; splitsOff(corner)
     case "split": pad.isSplit = true; if !v.isEmpty { pad.splitWords = v; split() }
     case "splits": for x in splits { print("SPLIT \(x.note.issue ?? "-") \(x.split.step) round \(x.split.round) pr \(x.split.pr ?? 0) \(x.split.isOut == true ? "out" : "away") \(x.split.folder ?? "-") \(x.split.why ?? "")"); for t in x.split.stays?.things ?? [] { print("LEFT \(x.split.folder ?? "-") \(Say.thing(t))") } }; print("SPLITS \(splits.count)")
     #if os(macOS)

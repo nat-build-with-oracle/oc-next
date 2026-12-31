@@ -157,6 +157,7 @@ public final class HTTPPurr: PurrAPI, @unchecked Sendable {
   private func plain(_ r: URLRequest) async throws -> (Data, HTTPURLResponse) {
     do {
       let (d, resp) = try await quick.data(for: r)
+      Traffic.shared.counts(1, d.count + (r.httpBody?.count ?? 0))
       let h = resp as! HTTPURLResponse
       guard (200..<300).contains(h.statusCode) || h.statusCode == 304 else { throw Self.refusal(h.statusCode, d) }
       return (d, h)
@@ -215,6 +216,7 @@ public final class HTTPPurr: PurrAPI, @unchecked Sendable {
           var line = Data()
           for try await b in bytes {
             if b != 10 { line.append(b); continue }
+            Traffic.shared.counts(0, line.count + 1)
             if let e = try? JSONDecoder().decode(T.self, from: line) { c.yield(e) }
             line.removeAll(keepingCapacity: true)
           }
