@@ -225,6 +225,9 @@ extension Reach {
   /// An account has said who is awake there. Whoever sleeps in the notes and is among them was woken by somebody else (maw, a hand): its note goes. `maw herdr wake`
   /// begins a new conversation in the folder, under the old name: that is it, too
   func meets(_ a: Account, _ here: [Body]) {
+    // (the conversation of one that sleeps elsewhere is awake here: it has moved, and woken there it would be a second one of the same)
+    let awake = Set(here.filter { !$0.pane.isEmpty }.map(\.session)), moved = book.naps.values.filter { $0.account != a && $0.isGoing != true && awake.contains($0.session) }.map(\.session)
+    if !moved.isEmpty { book.change { all in for s in moved { all[s] = nil } } }
     let naps = book.naps.values.filter { $0.account == a }
     guard !naps.isEmpty else { return }
     let own = Set(naps.map(\.session)), up = Set(here.map(\.session)), now = Self.now
