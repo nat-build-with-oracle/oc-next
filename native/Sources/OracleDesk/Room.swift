@@ -108,10 +108,16 @@ struct RoomsLine: View {
 private struct RoomTile: View {
   let desk: Desk, r: SharedRoom
   @State private var over = false
+  private func says(_ needs: Int, _ works: Int, isDone: Bool) -> String {
+    if r.isAsleep { return L("หลับอยู่ทั้งห้อง", "all of them asleep") }
+    if needs > 0 { return L("\(needs) ตัวรอคุณ", needs == 1 ? "1 waits for you" : "\(needs) wait for you") }
+    if works > 0 { return L("\(works) กำลังทำงาน", "\(works) working") }
+    return isDone ? L("เสร็จแล้ว ยังไม่ได้อ่าน", "done, unread") : L("พร้อม", "ready")
+  }
   var body: some View {
-    let moods = r.all.map(Mood.init), needs = moods.count { $0 == .needs }, works = moods.count { $0 == .works }, size: CGFloat = 34, shown = r.all.count > 4 ? 3 : 4
-    let sleeps = r.asleep.count
-    let says = r.isAsleep ? L("หลับอยู่ทั้งห้อง", "all of them asleep") : needs > 0 ? L("\(needs) ตัวรอคุณ", needs == 1 ? "1 waits for you" : "\(needs) wait for you") : works > 0 ? L("\(works) กำลังทำงาน", "\(works) working") : moods.contains(.done) ? L("เสร็จแล้ว ยังไม่ได้อ่าน", "done, unread") : L("พร้อม", "ready")
+    let awake = r.all.filter { !$0.isAsleep }.map(Mood.init), needs = awake.count { $0 == .needs }, works = awake.count { $0 == .works }, sleeps = r.asleep.count, size: CGFloat = 34, shown = r.all.count > 4 ? 3 : 4
+    let says = says(needs, works, isDone: awake.contains(.done))
+    let about = L("\(r.all.count) ตัว · \(r.host)", "\(r.all.count) · \(r.host)") + (sleeps > 0 && !r.isAsleep ? L(" · หลับ \(sleeps)", " · \(sleeps) asleep") : "")
     Button { desk.enter(r) } label: {
       HStack(spacing: 14) {
         // (their rings stand still: eight more that turn would cost more than all they say)
@@ -121,7 +127,7 @@ private struct RoomTile: View {
         }.frame(width: size * 2 + 6)
         VStack(alignment: .leading, spacing: 2) {
           Txt(r.name, .row, T.text).lineLimit(1)
-          Txt(L("\(r.all.count) ตัว · \(r.host)", "\(r.all.count) · \(r.host)") + (sleeps > 0 && !r.isAsleep ? L(" · หลับ \(sleeps)", " · \(sleeps) asleep") : ""), .small, T.text2).lineLimit(1)
+          Txt(about, .small, T.text2).lineLimit(1)
           Txt(says, .small.weight(needs > 0 ? .semibold : .regular), needs > 0 ? T.needsText : works > 0 ? T.worksText : T.text2).lineLimit(1)
         }
         Spacer(minLength: 0)
