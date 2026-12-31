@@ -204,7 +204,7 @@ struct BotRow: View {
       FaceMark(name: b.name, face: b.face, ring: tint)
       VStack(alignment: .leading, spacing: 0) {
         Txt(b.bot.title, .name, T.text)
-        Txt(L("ของ \(b.name)", "of \(b.name)") + " · " + (fault.map(Words.refused) ?? (b.line == .deaf ? L("ออนไลน์ แต่ข้อความไม่เข้าแอปนี้", "Online, but its messages do not reach this app") : Words.doing(b.doing) + (b.waits > 0 ? L(" · มี\u{a0}\(b.waits)\u{a0}ข้อความรอ", " · \(b.waits)\u{a0}\(b.waits == 1 ? "waits" : "wait")") : ""))), .body, T.text2)
+        Txt(L("ของ \(b.name)", "of \(b.name)") + " · " + (fault.map(Words.refused) ?? (b.line == .deaf ? L("ออนไลน์ แต่ข้อความไม่เข้าแอปนี้", "Online, but its messages do not reach this app") : (b.isHeld ? L("คุณพักไว้", "Held by you") : Words.doing(b.doing)) + (b.waits > 0 ? L(" · มี\u{a0}\(b.waits)\u{a0}ข้อความรอ", " · \(b.waits)\u{a0}\(b.waits == 1 ? "waits" : "wait")") : ""))), .body, T.text2)
         if case .content = fault {
           FlowRow(spacing: 8) {
             Button(L("เปิดหน้า Discord", "Open Discord's page")) { Mac.open(Self.page) }.buttonStyle(Pill(isSmall: true))
@@ -219,6 +219,8 @@ struct BotRow: View {
       case .content: EmptyView()
       case nil:
         if b.line == .deaf { Button(L("ลองใหม่", "Try again")) { retry() }.buttonStyle(Pill(isSmall: true)) }
+        // (nothing may be waiting, and then no other page says that it is held)
+        else if b.isHeld { Button(L("เลิกพัก", "Let go")) { Task { _ = await office.act(.hold(b.id, false)) } }.buttonStyle(Pill(isSmall: true)) }
         else { HStack(spacing: 7) { Circle().fill(tint).frame(width: 8, height: 8); Txt(words, .strong, tint).fixedSize() }.accessibilityElement(children: .combine) }
       }
     }.modifier(Edge { Menu { more } label: { Image(systemName: "ellipsis").font(.system(size: 11, weight: .bold)).foregroundStyle(T.text2).frame(width: 20, height: 28).contentShape(.rect) }.menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).fixedSize().hand().accessibilityLabel(L("เพิ่มเติม", "More")) })

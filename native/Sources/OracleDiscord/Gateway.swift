@@ -45,11 +45,13 @@ import Foundation
     for b in bots where !ready.contains(b) { lines[b.id] = .refused("no token") }
     guard !ready.isEmpty else { return }
     let pipes = folder.appending(path: "pipes")
+    for u in (try? FileManager.default.contentsOfDirectory(at: pipes, includingPropertiesForKeys: nil)) ?? [] { unlink(u.path) }
     try? FileManager.default.createDirectory(at: pipes, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
-    var all: [String: Any] = [:]
+    var all: [String: Any] = [:], ways: [String: String] = [:]
     for b in ready {
-      let p = pipes.appending(path: b.id).path
+      let p = pipes.appending(path: "\(b.id)-\(UUID().uuidString.prefix(8))").path
       guard NamedPipe.make(p) else { lines[b.id] = .refused("no pipe"); continue }
+      ways[b.id] = p
       all[b.id] = ["folder": b.folder, "token": p, "access": Self.access(b.id, folder).path]
     }
     let config = folder.appending(path: "gateway.json")
@@ -67,15 +69,35 @@ import Foundation
     do { try p.run() } catch { trouble = "bun"; return }
     process = p
     try? "\(p.processIdentifier)".write(to: pid, atomically: true, encoding: .utf8)
-    for b in ready { if let t = vault.token(b.id) { NamedPipe.pass(t, by: pipes.appending(path: b.id).path) } }
-    // its door is there when it has read them all
-    for _ in 0..<300 {
-      if !p.isRunning { return }
-      if let now = (try? FileManager.default.attributesOfItem(atPath: state.appending(path: "door.json").path))?[.modificationDate] as? Date, now != old { isUp(); return }
-      try? await Task.sleep(for: .milliseconds(50))
-    }
+    for (id, way) in ways { if let t = vault.token(id) { NamedPipe.pass(t, by: way) } }
+    watchOver(p)
+    if await opens(p, old, tries: 300) { return }
+    // (a computer under load, or one that has just come up, may need longer. It is said, and one goes on looking)
+    guard p.isRunning else { return }
     trouble = "silent"
+    Task { if await opens(p, old, tries: 400, every: 1500), trouble == "silent" { trouble = nil; changed() } }
   }
+  /// its door is there: seats can be taken
+  private func opens(_ p: Process, _ old: Date?, tries: Int, every: Int = 50) async -> Bool {
+    for _ in 0..<tries {
+      guard p.isRunning, process === p else { return false }
+      if let now = (try? FileManager.default.attributesOfItem(atPath: state.appending(path: "door.json").path))?[.modificationDate] as? Date, now != old { isUp(); return true }
+      try? await Task.sleep(for: .milliseconds(every))
+    }
+    return false
+  }
+  /// When this app is gone without a word (it was killed, it fell), its bots would stay online for days and nobody would be there. A small program beside the gateway sees it, because its input ends then,
+  /// gives the app two minutes to come back, and ends the gateway: if it is still that one
+  private var warden: (Process, Pipe)?
+  private func watchOver(_ p: Process) {
+    let w = Process(), pipe = Pipe()
+    (w.executableURL, w.arguments, w.environment) = (URL(fileURLWithPath: "/bin/sh"), ["-c", #"read -r _; sleep "$2"; case "$(ps -o command= -p "$1")" in *"$ITS"*) kill "$1";; esac"#, "sh", "\(p.processIdentifier)", "\(Self.grace)"], ["PATH": "/usr/bin:/bin", "ITS": folder.appending(path: "gateway.json").path])
+    (w.standardInput, w.standardOutput, w.standardError) = (pipe, FileHandle.nullDevice, FileHandle.nullDevice)
+    warden.map { try? $0.1.fileHandleForWriting.close() }
+    warden = (try? w.run()).map { (w, pipe) }
+  }
+  /// seconds. (A check does not wait as long)
+  static var grace = 120
   private var falls = 0
   private func fell(_ p: Process, _ bots: [Bot]) {
     guard process === p else { return }

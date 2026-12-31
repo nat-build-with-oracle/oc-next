@@ -24,6 +24,8 @@ enum Tell {
   }
   /// the app is closed: the answer lies beside it, and goes out when it is open again (Office.late)
   private static func keep(_ d: Data, _ piece: String, beside door: String) -> Int32 {
+    // (said now: afterwards nobody would hear it)
+    if let w = try? JSONDecoder().decode(Wish.self, from: d), let no = Letter.refuses(w.words) { print(no); return 1 }
     let f = URL(fileURLWithPath: door).deletingLastPathComponent().appending(path: "answers")
     guard !door.isEmpty, piece.range(of: "^[A-Za-z0-9]{4,12}$", options: .regularExpression) != nil, (try? FileManager.default.createDirectory(at: f, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])) != nil,
       FileManager.default.createFile(atPath: f.appending(path: "\(Int(Date.now.timeIntervalSince1970 * 1000))-\(piece).json").path, contents: d, attributes: [.posixPermissions: 0o600]) else { print("Oracle Discord is not open. Your answer was not sent"); return 1 }

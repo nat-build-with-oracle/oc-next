@@ -44,8 +44,10 @@ struct Glance: Sendable {
     g.said = head.first { $0.hasPrefix("@@SAID ") }.flatMap { Double($0.dropFirst(7)) } ?? 0
     if foot.range(of: "not logged in · (please )?run /login", options: .regularExpression) != nil { g.out = .infinity }
     if let l = head.first(where: { $0.hasPrefix("@@LAST ") }), l.contains("\"model\":\"<synthetic>\"") {
-      g.limit = Glance.limit(l, said: g.said, now: now)
-      if g.out == nil, l.contains("/login") { g.out = g.said + 600 }
+      // (when that line was written: the file itself is touched later as well, by what nobody said)
+      let at = l.firstMatch(of: /"timestamp":"([^"]+)"/).flatMap { try? Date.ISO8601FormatStyle(includingFractionalSeconds: true).parse(String($0.1)) }?.timeIntervalSince1970 ?? g.said
+      g.limit = Glance.limit(l, said: at, now: now)
+      if g.out == nil, l.contains("/login") { g.out = at + 600 }
     }
     return g
   }
@@ -59,8 +61,8 @@ struct Glance: Sendable {
       guard let i = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"].firstIndex(of: name.lowercased()) else { return half }
       (want.month, want.day) = (i + 1, day)
     }
-    // (counted from when it was said: read a day later, "6pm" was yesterday's)
-    return Calendar.current.nextDate(after: Date(timeIntervalSince1970: from), matching: want, matchingPolicy: .nextTime).map { (until: $0.timeIntervalSince1970, isTold: true) } ?? half
+    // (counted from when it was said: read a day later, "6pm" was yesterday's. And said a moment after six it means the six that has just been, and one more try in a minute, not tomorrow)
+    return Calendar.current.nextDate(after: Date(timeIntervalSince1970: from - 300), matching: want, matchingPolicy: .nextTime).map { (until: max($0.timeIntervalSince1970, from + 60), isTold: true) } ?? half
   }
 
   // ── what is asked of the terminal ──
@@ -91,6 +93,12 @@ struct Glance: Sendable {
     # all that stands under the field: a list of what runs in the background may push the line that counts away from the end. Where there is no field, the last rows
     printf '%s\n' "$s" | perl -CS -0777 -ne 's/\e\[[0-9;]*m//g; s/\r//g; my @l = grep { /\S/ } split /\n/; my @at = grep { $l[$_] =~ /^\x{2500}{10,}/ } 0 .. $#l; print join("\n", @l[(@at > 1 ? $at[-1] + 1 : $#l > 7 ? $#l - 7 : 0) .. $#l]), "\n"'
     """# + "\n"
+  }
+  /// These words in a field are this letter of ours, and nothing else stands there. Claude Code folds up what is long, in one or several parts, and may leave the end as it is:
+  /// "[Pasted text #2 +15 lines][Pasted text #3 +15 lines]ne 29 word". (Where a row ends the terminal has put a break of its own, so no space counts)
+  static func isOurs(_ w: String, _ letter: String) -> Bool {
+    let rest = w.replacingOccurrences(of: #"\[Pasted text #\d+( \+\d+ lines?)?\]"#, with: "", options: .regularExpression), all = letter.filter { !$0.isWhitespace }, r = rest.filter { !$0.isWhitespace }
+    return rest.count < w.count ? all.hasSuffix(r) : r.count > 12 && all.hasPrefix(r)
   }
   /// The words of a piece stand in the field and nobody sent them: a Return for them, and only while it is they that stand there
   static func enter(_ b: Body) -> String { path + "herdr --session \(b.hsession) pane send-keys \(b.pane) Enter </dev/null >/dev/null 2>&1\n" }

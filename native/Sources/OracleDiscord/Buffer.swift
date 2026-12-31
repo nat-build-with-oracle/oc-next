@@ -9,7 +9,7 @@ enum Stand: String, Codable, Sendable { case waits, given, heard, answered, give
 struct Mail: Identifiable, Equatable, Sendable {
   var bot: String, id: String, chat: String, text: String, who: String, room: String
   var stand = Stand.waits
-  /// the piece it went out in, "K3F7Q2": what the oracle names when it answers. was: the one before, when it had to go out again
+  /// the piece it went out in, "K3F7Q2": what the oracle names when it answers. was: those before it, when it had to go out again
   var piece: String?, was: String?
   /// a person said: now
   var isNow = false
@@ -86,8 +86,10 @@ final class Buffer: @unchecked Sendable {
   func mails(_ bot: String, _ stands: [Stand]) throws -> [Mail] {
     try run("select * from mail where bot = ? and stand in (\(stands.map { "'\($0.rawValue)'" }.joined(separator: ","))) order by length(id), id", [bot]).map(Self.mail)
   }
-  /// by its number, or by the one it had before: the oracle may answer the first one it heard
-  func piece(_ p: String) throws -> [Mail] { try run("select * from mail where piece = ?1 or was = ?1 order by length(id), id", [p]).map(Self.mail) }
+  /// by its number, or by any it had before: the oracle may answer the first one it heard
+  func piece(_ p: String) throws -> [Mail] { try run("select * from mail where piece = ?1 or \(Self.had("?1")) order by length(id), id", [p]).map(Self.mail) }
+  private static func had(_ n: String) -> String { "instr(' ' || coalesce(was, '') || ' ', ' ' || \(n) || ' ') > 0" }
+  private static let keeps = "was = trim(coalesce(was, '') || ' ' || coalesce(piece, ''))"
   func count(_ s: Stand, since: Double) throws -> Int { Int(try run("select count(*) as n from mail where stand = ? and moved >= ?", [s.rawValue, since]).first?["n"] as? Double ?? 0) }
   /// written down before the words go out: whoever finds it later looks whether they arrived
   /// Gives back which of them it was in the end: a person may have taken one out in this moment
@@ -96,13 +98,13 @@ final class Buffer: @unchecked Sendable {
     return try mails(all.first?.bot ?? "", [.given]).filter { $0.piece == piece }
   }
   /// (an answer may come while somebody looks whether the words were heard: what is answered stays so)
-  func move(_ piece: String, to s: Stand, quiet: Bool = false, at now: Double) throws { try run("update mail set stand = ?1, quiet = ?2, now = 0, moved = ?3 where (piece = ?4 or was = ?4) and (?1 = 'answered' or stand in ('given', 'heard'))", [s.rawValue, quiet, now, piece]) }
+  func move(_ piece: String, to s: Stand, quiet: Bool = false, at now: Double) throws { try run("update mail set stand = ?1, quiet = ?2, now = 0, moved = ?3 where (piece = ?4 or \(Self.had("?4"))) and (?1 = 'answered' or stand in ('given', 'heard'))", [s.rawValue, quiet, now, piece]) }
   /// the words never arrived, or its usage limit came before it could answer: it waits again, in its old place
-  func back(_ piece: String, at now: Double) throws { try run("update mail set stand = 'waits', was = piece, piece = null, quiet = 0, moved = ? where piece = ? and stand in ('given', 'heard')", [now, piece]) }
+  func back(_ piece: String, at now: Double) throws { try run("update mail set stand = 'waits', \(Self.keeps), piece = null, quiet = 0, moved = ? where piece = ? and stand in ('given', 'heard')", [now, piece]) }
   func giveUp(_ m: Mail, at now: Double) throws { try run("update mail set stand = 'givenUp', now = 0, moved = ? where bot = ? and id = ? and stand = 'waits'", [now, m.bot, m.id]) }
   /// a person wants it sent again, and with it what went out in the same piece. It counts as new, or it would be given up at once
   func again(_ bot: String, _ id: String, at now: Double) throws {
-    try run("update mail set stand = 'waits', was = coalesce(piece, was), piece = null, quiet = 0, now = 0, at = ?1, moved = ?1 where bot = ?2 and (id = ?3 or piece in (select piece from mail where bot = ?2 and id = ?3 and piece is not null)) and (stand in ('givenUp', 'given') or quiet = 1)", [now, bot, id])
+    try run("update mail set stand = 'waits', \(Self.keeps), piece = null, quiet = 0, now = 0, at = ?1, moved = ?1 where bot = ?2 and (id = ?3 or piece in (select piece from mail where bot = ?2 and id = ?3 and piece is not null)) and (stand in ('givenUp', 'given') or quiet = 1)", [now, bot, id])
   }
   /// a person takes it out, or puts away one that got no answer. (An answer that comes all the same still finds its way)
   func drop(_ bot: String, _ id: String, at now: Double) throws { try run("update mail set stand = 'dropped', quiet = 0, now = 0, moved = ? where bot = ? and id = ? and stand != 'answered'", [now, bot, id]) }

@@ -51,11 +51,12 @@ struct Cross: View {
   let words: String, then: () -> Void
   var body: some View { Button(action: then) { Image(systemName: "xmark").font(.system(size: 10, weight: .bold)).foregroundStyle(T.text2).frame(width: 20, height: 28).contentShape(.rect) }.buttonStyle(.plain).hand().help(words).accessibilityLabel(words) }
 }
-/// a field to write or paste into
+/// a field to write or paste into. A click at its edge counts, too
 struct Well: ViewModifier {
   var isNow = false
+  @FocusState private var isIn: Bool
   func body(content: Content) -> some View {
-    content.textFieldStyle(.plain).padding(.horizontal, 16).frame(height: 46).background(T.well, in: .rect(cornerRadius: 13)).overlay(RoundedRectangle(cornerRadius: 13).strokeBorder(isNow ? T.accent : T.line, lineWidth: isNow ? 1.5 : 1))
+    content.focused($isIn).textFieldStyle(.plain).padding(.horizontal, 16).frame(height: 46).background(T.well, in: .rect(cornerRadius: 13)).overlay(RoundedRectangle(cornerRadius: 13).strokeBorder(isNow ? T.accent : T.line, lineWidth: isNow ? 1.5 : 1)).contentShape(.rect).onTapGesture { isIn = true }
   }
 }
 /// On or off. The one of macOS turns grey as soon as another app is in front, and one that is on looks as if it were off
@@ -110,6 +111,7 @@ struct Choice<V: Hashable>: View {
     case .asleep: L("หลับอยู่ · มี \(n) ข้อความรอจนกว่าจะตื่น", "Asleep · \(n) \(n == 1 ? "waits" : "wait") until it is awake")
     case .waking: L("กำลังปลุก", "It is being woken") + waits
     case .typing: L("คุณพิมพ์ค้างไว้ในแชทของตัวนี้", "You have begun to write there") + waits
+    case .trust: L("ถามว่าเชื่อถือโฟลเดอร์ของมันไหม เปิดดูแล้วตอบที", "It asks whether it may trust its folder: open it and answer") + waits
     case .wakeFailed(let t): (t.map { L("ปลุกไม่ตื่น จะลองอีกที \(clock($0))", "It did not wake. Next try at \(clock($0))") } ?? L("ปลุกหลายครั้งแล้วไม่ตื่น ลองเปิดดูหน่อย", "It does not wake: please have a look")) + waits
     case .limit(let t, let isTold): limit(t, isTold) + waits
     case .away: L("ไม่ได้เปิดอยู่บนเครื่องนี้", "Not open on this Mac") + waits
@@ -126,7 +128,7 @@ struct Choice<V: Hashable>: View {
   }
   /// orange: it needs the person. Yellow: it goes on by itself
   static func tint(_ l: Lane, _ now: Date) -> Color? {
-    if l.why == .wakeFailed(until: nil) || l.open.contains(where: { isLost($0, l.doing, now) }) { return T.needs }
+    if l.why == .wakeFailed(until: nil) || l.why == .trust || l.open.contains(where: { isLost($0, l.doing, now) }) { return T.needs }
     return switch l.doing { case .works, .waking, .limit: T.works; case .asks, .typing, .signedOut: T.needs; default: nil }
   }
   static func line(_ l: Gateway.Line) -> (String, Color) {

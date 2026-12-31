@@ -15,6 +15,7 @@ import SwiftUI
 struct OracleDiscordApp: App {
   @NSApplicationDelegateAdaptor(Delegate.self) private var delegate
   private let office: PostOffice, pages = Pages(), control: Control?
+  private var ends: DispatchSourceSignal?
   init() {
     let boot = Boot.begin("discord", places: true, chats: false), pages = pages
     guard !boot.store.isDemo else {
@@ -29,6 +30,7 @@ struct OracleDiscordApp: App {
     let script = (isCheck ? e["OC_NEXT_GATEWAY"].map { URL(fileURLWithPath: $0) } : nil) ?? Bundle.main.url(forResource: "main", withExtension: "ts", subdirectory: "gateway")
     let api = isCheck ? e["OC_NEXT_DISCORD_API"].flatMap { URL(string: $0)?.host() == "127.0.0.1" ? $0 : nil } : nil
     if isCheck, let b = e["OC_NEXT_BUN"] { Gateway.places.insert(b, at: 0) }
+    if isCheck { Gateway.grace = 20 }
     let o: Office, reach = Way.reach(in: folder, notes: boot.store.files.folder)
     do { o = try Office(folder: folder, reach: reach, vault: vault, script: script, api: api, pace: boot.isStage ? .check : .usual, pictures: boot.store.files.folder.appending(path: "avatars")) } catch { fatalError("the buffer cannot be opened: \(error)") }
     (office, control) = (o, Tell.listen(folder.appending(path: "answer.sock").path, o))
@@ -36,6 +38,11 @@ struct OracleDiscordApp: App {
     guard control != nil else { print("Oracle Discord is open already"); exit(1) }
     boot.ownStep = { n, v in if await o.step(n, v) { return true }; return pages.step(n, v) }
     NotificationCenter.default.addObserver(forName: NSApplication.willTerminateNotification, object: nil, queue: .main) { _ in MainActor.assumeIsolated { o.stop() } }
+    // asked to end by a signal it ends as it does from the menu, and takes its bots offline
+    signal(SIGTERM, SIG_IGN)
+    let s = DispatchSource.makeSignalSource(signal: SIGTERM, queue: .main)
+    s.setEventHandler { MainActor.assumeIsolated { NSApp.terminate(nil) } }; s.resume()
+    ends = s
     // (nobody sees the window: what it shows need not be looked up)
     NotificationCenter.default.addObserver(forName: NSWindow.didChangeOcclusionStateNotification, object: nil, queue: .main) { _ in MainActor.assumeIsolated { let isSeen = NSApp.windows.contains { $0.occlusionState.contains(.visible) }; if o.isSeen != isSeen { o.isSeen = isSeen } } }
     o.start()
@@ -68,11 +75,13 @@ final class Delegate: NSObject, NSApplicationDelegate {
 }
 
 extension Office {
-  /// steps of a check: register=fern,FOLDER,TOKEN,PERSON  holds=fern  frees=fern  now=fern  wakes=fern  hours=fern,0.001  again=fern,ID  takesOut=fern,ID  token=fern,TOKEN  retries  nap=fern  told
+  /// steps of a check: register=fern,FOLDER,TOKEN,PERSON (without a name the app gives it one)  holds=fern  frees=fern  now=fern  wakes=fern  hours=fern,0.001  again=fern,ID  takesOut=fern,ID  token=fern,TOKEN  retries  nap=fern  told
   func step(_ n: String, _ v: String) async -> Bool {
-    let p = v.split(separator: ",").map(String.init)
+    let p = v.split(separator: ",", omittingEmptySubsequences: false).map(String.init)
     switch n {
-    case "register" where p.count == 4: print("REGISTER \(p[0]) \(await act(.register(Bot(id: p[0], title: p[0].capitalized, folder: p[1]), token: p[2], people: [p[3]])) ?? "ok")")
+    case "register" where p.count == 4:
+      let r = await act(.register(Bot(id: p[0], title: p[0].isEmpty ? "Another" : p[0].capitalized, folder: p[1]), token: p[2], people: [p[3]])) ?? "ok"
+      print("REGISTER \(p[0].isEmpty ? bots.first { $0.bot.folder == p[1] }?.id ?? "-" : p[0]) \(r)")
     case "holds": _ = await act(.hold(v, true))
     case "frees": _ = await act(.hold(v, false))
     case "now": _ = await act(.now(v))

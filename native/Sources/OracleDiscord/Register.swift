@@ -69,7 +69,7 @@ struct RegisterPage: View {
 
   // ── registered: two things that only the person can do ──
   @ViewBuilder private var done: some View {
-    let d = pages.draft, line = "\"Bash(\(office.command) answer:*)\""
+    let d = pages.draft, line = "\"Bash(\(office.command):*)\""
     Head(title: d.bot.map { L("เชิญ \($0.title)", "Invite \($0.title)") } ?? L("ลงทะเบียนแล้ว", "It is registered"), sub: L("เหลือสองอย่างที่คุณต้องทำเอง", "Two things are left for you"))
     step(1, .now, L("เชิญบอตเข้าเซิร์ฟเวอร์", "Invite it to a server"), L("คุณต้องมีสิทธิ์ Manage Server ที่นั่น", "You need Manage Server there"), beside: { EmptyView() }) {
       Invite()

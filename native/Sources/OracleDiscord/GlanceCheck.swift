@@ -24,6 +24,15 @@ enum GlanceCheck {
     let hit = #"{"type":"assistant","message":{"model":"<synthetic>","content":[{"type":"text","text":"You've hit your session limit · resets 6pm (Asia/Bangkok)"}]}}"#
     if case .limit(let t, true) = seen("idle", field: "", foot: foot, last: hit, said: now - 60)?.doing(now) { check("at its limit, until six", Calendar.current.component(.hour, from: Date(timeIntervalSince1970: t)) == 18 && t > now && t <= now + 86_400, t) } else { check("at its limit, until six", false) }
     check("the same limit a day later is over", seen("idle", field: "", foot: foot, last: hit, said: now - 90_000)?.doing(now) == .free(since: now - 90_000), seen("idle", field: "", foot: foot, last: hit, said: now - 90_000) as Any)
+    let six = Calendar.current.date(bySettingHour: 18, minute: 0, second: 2, of: Date(timeIntervalSince1970: now))!.timeIntervalSince1970
+    let again = Glance.limit("You've hit your session limit · resets 6pm", said: six, now: six + 30)
+    check("said a moment after its own hour: one more try in a minute, and not tomorrow", again?.until == six + 60, again as Any)
+    // (the file was touched a minute ago, by something nobody said; the line itself is a day old)
+    let stamp = Date(timeIntervalSince1970: now - 90_000).formatted(Date.ISO8601FormatStyle(includingFractionalSeconds: true)), old = hit.replacingOccurrences(of: #"{"type""#, with: "{\"timestamp\":\"\(stamp)\",\"type\"", options: [], range: hit.startIndex..<hit.index(hit.startIndex, offsetBy: 10))
+    check("a limit counts from the time in its own line", seen("idle", field: "", foot: foot, last: old, said: now - 60)?.doing(now) == .free(since: now - 60), old)
+    let letter = "[Discord #K3F7Q2] A message from a direct message. …\nMali: how are the roses\n  and the tulips"
+    check("our own letter in a field, as it is, folded up, and folded with its end left over", Glance.isOurs("[Discord #K3F7Q2] A message from\na direct message. …", letter) && Glance.isOurs("[Pasted text #1 +5 lines]", letter) && Glance.isOurs("[Pasted text #2 +1 lines][Pasted text #3 +1 line]d the\ntulips", letter))
+    check("and not when somebody has written to it", !Glance.isOurs("[Pasted text #1 +5 lines] and this", letter) && !Glance.isOurs("please do not", letter) && !Glance.isOurs("", letter))
     let week = Glance.limit("You've hit your weekly limit · resets Jan 20 at 6pm", said: now, now: now).map { Calendar.current.dateComponents([.month, .day, .hour], from: Date(timeIntervalSince1970: $0.until)) }
     check("a limit of the week, with its day", week?.month == 1 && week?.day == 20 && week?.hour == 18, week as Any)
     check("nobody is signed in there", seen("idle", field: "", foot: "Not logged in · Run /login")?.doing(now) == .signedOut)
@@ -32,6 +41,6 @@ enum GlanceCheck {
     check("one that says no time: half an hour", Glance.limit("You've hit your limit", said: now, now: now).map { $0.until == now + 1800 && !$0.isTold } == true)
     check("a word about limits is no limit", Glance.limit("the speed limit is 50", said: now, now: now) == nil)
     check("which pieces are in a conversation", Glance.heard(Data("@@HEARD K3F7Q2\n@@READ\n".utf8)) == ["K3F7Q2"] && Glance.heard(Data("@@READ\n".utf8)) == [] && Glance.heard(Data()) == nil)
-    return failed
+    return failed + BufferCheck.run()
   }
 }

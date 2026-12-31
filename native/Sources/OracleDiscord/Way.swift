@@ -38,10 +38,12 @@ import OracleCore
     let was = reach.board.looked, every = reach.every
     reach.every = every + 1; reach.every = every
     // (right after the start the list is empty because nobody has answered yet: that is not "nobody is there")
-    for _ in 0..<100 { if reach.board.looked != was, knows { return }; try? await Task.sleep(for: .milliseconds(50)) }
+    for _ in 0..<100 { if reach.board.looked != was, knows || isMute { return }; try? await Task.sleep(for: .milliseconds(50)) }
   }
   /// this account has said who is there, at least once
   var knows: Bool { reach.board.accounts.contains { $0.account.isHere && $0.answer == .ok } }
+  /// it was asked, and there was no answer: herdr is not there, or does not run
+  var isMute: Bool { reach.board.accounts.contains { a in if a.account.isHere, case .failed = a.answer { true } else { false } } }
   /// once a minute while something waits or somebody looks at the window, else once in ten
   func rests(_ isCalm: Bool) { let e = isCalm ? 600.0 : 60; if reach.every != e { reach.every = e } }
 

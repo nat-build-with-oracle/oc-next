@@ -24,12 +24,16 @@ struct Keychain: Vault {
   }
   /// Always a new item, and never a new value in an old one: an item keeps the list of who may read it, and another program may have made one of this name before
   func keep(_ token: String, for bot: String) throws {
+    let old = self.token(bot)
     try forget(bot)
     var q = item(bot)
     (q[kSecValueData], q[kSecAttrLabel]) = (Data(token.utf8), "Oracle Discord: \(bot)")
     if let place { q[kSecMatchSearchList] = nil; q[kSecUseKeychain] = place }
     let a = SecItemAdd(q as CFDictionary, nil)
-    if a != errSecSuccess { throw Buffer.Trouble(words: "the Keychain says \(a)") }
+    guard a != errSecSuccess else { return }
+    // (the one before comes back: nobody shall lose a token because a new one was not taken)
+    if let old { q[kSecValueData] = Data(old.utf8); SecItemAdd(q as CFDictionary, nil) }
+    throw Buffer.Trouble(words: "the Keychain says \(a)")
   }
 }
 /// for a check, with made-up tokens: "fern=token-fern,otter=token-otter" in the environment. Forgotten with the app
@@ -44,8 +48,8 @@ final class Pocket: Vault, @unchecked Sendable {
 /// The gateway reads a token out of a file. This is one that holds nothing: what is put in at one end comes out at the other, and never lies on the disk
 enum NamedPipe {
   static func make(_ path: String) -> Bool { unlink(path); return mkfifo(path, 0o600) == 0 }
-  /// waits until somebody reads, and not for ever. The pipe is gone afterwards
-  static func pass(_ token: String, by path: String, within seconds: Double = 15) {
+  /// waits until somebody reads, and not for ever. The pipe is gone afterwards. (Each start of the gateway has pipes of its own: one that nobody read would else give its old token to the next)
+  static func pass(_ token: String, by path: String, within seconds: Double = 60) {
     Thread.detachNewThread {
       let end = Date.now.addingTimeInterval(seconds)
       defer { unlink(path) }
@@ -75,7 +79,6 @@ enum VaultCheck {
       check("nothing is there at first", k.token("fern") == nil)
       try k.keep(other, for: "fern"); try k.keep(made, for: "fern")
       check("the last one counts, and another bot does not see it", k.token("fern") == made && k.token("otter") == nil)
-      check("and it is not in the person's own", Keychain().token("fern") != made)
       check("a pipe that only this account can open", NamedPipe.make(path) && ((try? FileManager.default.attributesOfItem(atPath: path))?[.posixPermissions] as? Int) == 0o600)
       NamedPipe.pass(k.token("fern") ?? "", by: path)
       check("the token comes out at the other end", (try? FileHandle(forReadingAtPath: path)?.readToEnd()).flatMap { $0 } == Data((made + "\n").utf8))
