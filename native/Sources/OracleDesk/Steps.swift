@@ -160,6 +160,13 @@ extension Desk {
       for _ in 0..<100 where ranks.shown == nil && ranks.trouble == nil { try? await Task.sleep(for: .milliseconds(50)) }
       print("RANKS \(Ranks.words(ranks.back)) by \(ranks.by)" + (ranks.shown.map { $0.silent.isEmpty ? "" : " silent \($0.silent.joined(separator: ", "))" } ?? " unread"))
       for r in ranked { print("RANK \(r.rank) \(r.soul.name) \(r.turns) turns \(Int(r.ms / 60_000)) min\(r.isLive ? " live" : "") on \(r.hosts): \(r.say.prefix(60))") }
+    // unread (what stands in the list of UnreadPage.swift, and how much of it is laid out is for `tree`), unread=on|off (opens it, closes it); front=off (another app is in front), and =on again
+    case "unread":
+      if !v.isEmpty { if (pile != nil) != (v == "on") { turnsPile() }; return true }
+      let all = piled
+      print("UNREAD \(unread.count) \(pile == nil ? "closed" : "open")\(pile?.taken == nil ? "" : " undo") of \(machines.flatMap(\.sessions).count) sessions, \(files.state.marks.count) marks\(files.state.marks["s:start"].map { " from \($0)" } ?? "")")
+      for r in all { print("  \(r.isRead ? "READ" : "ROW") \(names[r.id] ?? "?") | \(r.session.about(me)) | \(at(r.session)) | \(Self.ago(r.said)) | \(r.line?.text ?? "-")") }
+    case "front": Boot.shared.store.isFront = v != "off"
     case "ranksby": if let b = Ranks.By(rawValue: v) { ranks.by = b } else { print("STAGE no such order \(v)") }
     case "ranksback": ranks.back = max(0, min(Ranks.most - 1, Int(v) ?? 0))
     case "pass": passesOn(v); print("PASS to " + found(seek!).prefix(8).map(\.name).joined(separator: ", "))

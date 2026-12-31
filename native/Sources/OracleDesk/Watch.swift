@@ -36,7 +36,7 @@ import SwiftUI
   /// it stands open, and has its own place in a window with room for it
   var isBeside: Bool { session != nil && stand == .open }
   private(set) var session: Session? { didSet { if oldValue?.id != session?.id { version += 1 } } }
-  var stand = Stand.open { didSet { if stand == .open { news = 0; word = nil } else { Self.count += 1; used = Self.count; if !isKept { came = Self.count }; (isKept, rest, stays) = (true, stand, false) } } }
+  var stand = Stand.open { didSet { if stand == .open { news = 0; word = nil; Boot.shared.store.seesNews() } else { Self.count += 1; used = Self.count; if !isKept { came = Self.count }; (isKept, rest, stays) = (true, stand, false) } } }
   private static var count = 0
   private(set) var talk: [Message] = [] { didSet { version += 1 } }
 
@@ -62,6 +62,10 @@ import SwiftUI
   @ObservationIgnored var turning = 0
   /// what lies on its canvas, in the place of what was said
   var isCanvas = false { didSet { if isCanvas { (isScreen, isMission) = (false, false) } } }
+  /// How far each chat was read on this screen, for Oracle One may note it later (Unread.swift). One is read here while its words stand open, and not its canvas or its mission in their place
+  static var readTo: [String: String] = [:]
+  func shows(_ id: String) -> Bool { stand == .open && !isCanvas && !isMission && (session?.id == id || isAll && others[id] != nil) }
+  private func reads(_ id: String, _ all: [Message]) { if shows(id), Boot.shared.store.isFront { Self.readTo[id] = Transcript.mark(all) } }
   func turn(all: Bool) {
     guard all != isAll else { return }
     (isAll, shown) = (all, Self.some)
@@ -133,7 +137,7 @@ import SwiftUI
     } catch { o.trouble = (error as? PurrError)?.message ?? error.localizedDescription }
     // (somebody else is looked at by now, or that place itself)
     guard !Task.isCancelled, let s = session, s.soul == soul, s.id != p.id else { return true }
-    if isNew || o.trouble != was?.trouble { others[p.id] = o }
+    if isNew || o.trouble != was?.trouble { others[p.id] = o; reads(p.id, o.talk) }
     return o.trouble == nil
   }
   private static func isRead(_ m: Message) -> Bool {
@@ -245,6 +249,7 @@ import SwiftUI
     mark.etag = r.etag
     if isRead, stand != .open, let now = Self.last(all), now != Self.last(talk) { news += 1; word = Transcript.oneLine(Transcript.plain(now), 90) }
     talk = all
+    reads(s.id, all)
     // words that went out from here are in the transcript by now
     mine.removeAll { m in
       guard m.seat == Self.seat(s) || m.session == s.session, let there = all.first(where: { $0.author == .me && !m.known.contains($0.id) && Self.same($0.text, m.message.text) && $0.files.isEmpty == m.message.files.isEmpty }) else { return false }

@@ -104,6 +104,8 @@ extension OracleStore {
     // a group's clock is kept under its chat id ("g:…"): it is not a session's
     for id in since.keys where states[id] == nil && !id.hasPrefix("g:") { since[id] = nil; doing[id] = nil }
     await loadMenus()
+    // (what was read in Oracle Desk meanwhile)
+    if readsRows { files.reload() }
     rebuild()
     if readsRows, chats.values.contains(where: { c in c.session.map { lasts[$0]?.v != 3 && lastRead[$0] == nil } == true }) { readLasts() }
     // a followed turn, and a chat that was read whose session began to work elsewhere
@@ -254,7 +256,8 @@ extension OracleStore {
   /// When the newest word of a conversation was written, ms. The file's own time also moves when nobody says anything. For an app without chats, which reads none itself:
   /// Oracle One of this Mac leaves what it knows in the shared folder (`rereadLasts`), and an iPad is told by its Mac
   public func said(_ session: String) -> Double? { _ = saidAnew; return lasts[session]?.at }
-  public func rereadLasts() async { let files = files, now = await Task.detached(priority: .utility) { files.lasts() }.value; hears(now); lasts = now }
+  /// (a device hears them by its line: what lies on its disk is older)
+  public func rereadLasts() async { guard !hearsLasts else { return }; let files = files, now = await Task.detached(priority: .utility) { files.lasts() }.value; hears(now); lasts = now; seesNews() }
   /// (who shows when somebody spoke last is drawn anew only when that changes, and not at every step of those at work)
   private func hears(_ now: [String: SavedLast]) { if now.contains(where: { lasts[$0.key]?.at != $0.value.at }) { saidAnew += 1 } }
   /// What the Mac knows of the chats (FarReach): their last lines, what they do, how far they were read
@@ -287,18 +290,7 @@ extension OracleStore {
     let ids = messages.suffix(40).filter { $0.author == .oracle }.map(\.id)
     if let l = Transcript.last(messages), lasts[s]?.last != l || lasts[s]?.modified != modified || lasts[s]?.ids != ids || (readsRows && lasts[s]?.v != 3) {
       var now = SavedLast(modified: modified, last: l, ids: ids)
-      if readsRows {
-        // a long transcript is read from its end only: what was known of the part before it still holds
-        let mine = messages.lastIndex { $0.author == .me && Transcript.hand($0.text).by == .person }
-        now.hand = mine.flatMap { messages[$0].at }.map { $0.timeIntervalSince1970 * 1000 } ?? lasts[s]?.hand
-        now.direct = messages.last { $0.author == .me && Transcript.hand($0.text).by == .person && Transcript.scope($0.text) == nil }?.at.map { $0.timeIntervalSince1970 * 1000 } ?? lasts[s]?.direct
-        // (words that came in meanwhile cut a turn in pieces, and the first of them may be all work and no words)
-        let reply = mine.flatMap { i in messages[i...].first { $0.author == .oracle && !$0.text.isEmpty } ?? messages[i...].first { $0.author == .oracle } }
-        now.reply = mine == nil ? lasts[s]?.reply : reply?.id
-        now.answer = mine == nil ? lasts[s]?.answer : reply?.text.isEmpty == true && reply?.failure == nil ? nil : Transcript.last([reply ?? messages[mine!]])
-        now.at = messages.last { $0.at != nil }?.at.map { $0.timeIntervalSince1970 * 1000 }
-        now.v = 3
-      }
+      if readsRows { now.hears(messages, was: lasts[s]) }
       let was = lasts[s]
       lasts[s] = now
       // (those at work say something all the time, and all of them make a large file. New words of one that has ended are written down at once: an app that is
@@ -307,5 +299,19 @@ extension OracleStore {
     }
     setNeedsRebuild()
   }
+}
 
+extension SavedLast {
+  /// what a list of sessions wants to know beside the last line. was: a long transcript is read from its end only, and what was known of the part before it still holds
+  mutating func hears(_ messages: [Message], was: SavedLast?) {
+    let mine = messages.lastIndex { $0.author == .me && Transcript.hand($0.text).by == .person }
+    hand = mine.flatMap { messages[$0].at }.map { $0.timeIntervalSince1970 * 1000 } ?? was?.hand
+    direct = messages.last { $0.author == .me && Transcript.hand($0.text).by == .person && Transcript.scope($0.text) == nil }?.at.map { $0.timeIntervalSince1970 * 1000 } ?? was?.direct
+    // (words that came in meanwhile cut a turn in pieces, and the first of them may be all work and no words)
+    let answers = mine.flatMap { i in messages[i...].first { $0.author == .oracle && !$0.text.isEmpty } ?? messages[i...].first { $0.author == .oracle } }
+    reply = mine == nil ? was?.reply : answers?.id
+    answer = mine == nil ? was?.answer : answers?.text.isEmpty == true && answers?.failure == nil ? nil : Transcript.last([answers ?? messages[mine!]])
+    at = messages.last { $0.at != nil }?.at.map { $0.timeIntervalSince1970 * 1000 }
+    v = 3
+  }
 }

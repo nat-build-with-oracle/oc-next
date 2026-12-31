@@ -115,7 +115,7 @@ extension Level {
 
 /// How many work, are through, are free, and wait: the same line on every page, beside the bar. On the page of an app in a narrow window only what presses
 struct MoodLine: View {
-  let all: [Session], lost: Int
+  let desk: Desk, all: [Session], lost: Int
   var isShort = false
   @Environment(\.isNarrow) private var narrow
   static func gap(_ narrow: Bool) -> CGFloat { narrow ? 18 : 20 }
@@ -131,10 +131,11 @@ struct MoodLine: View {
       ForEach(Self.order, id: \.self) { m in
         let n = all.count(m), presses = m == .needs && n > 0
         if !isShort || presses {
-          HStack(spacing: 8) {
+          let told = HStack(spacing: 8) {
             RoundedRectangle(cornerRadius: 3).fill(m.ink).frame(width: 8, height: 16)
             HStack(spacing: 5) { Txt("\(n)", .body.weight(.semibold), presses ? T.needsText : T.text); Txt(m.words, .body.weight(presses ? .semibold : .regular), presses ? T.needsText : T.text2) }
-          }.fixedSize().accessibilityElement(children: .combine)
+          }.fixedSize()
+          if m == .done { UnreadMood(desk: desk, count: n) { told } } else { told.accessibilityElement(children: .combine) }
         }
       }
       if lost > 0 { Txt(Self.silent(lost), .body, T.danger).fixedSize() }

@@ -32,7 +32,7 @@ import Observation
   var shown: [ChatID] { windows.compactMap { $0.window == nil ? nil : $0.chat } }
   private struct Shown { weak var window: AnyObject?; let chat: ChatID }
   @ObservationIgnored private var windows: [Shown] = []
-  public var isFront = true { didSet { if isFront, !oldValue { if files.reload() { rebuild() }; if let open { markRead(open) } } } }
+  public var isFront = true { didSet { if isFront, !oldValue { if files.reload() { rebuild() }; if let open { markRead(open) }; seesNews() } } }
 
   public let isDemo: Bool
   @ObservationIgnored public let api: PurrAPI
@@ -94,6 +94,9 @@ import Observation
   @ObservationIgnored var copies: [String: (url: URL, at: Date)] = [:]
   /// goes up when somebody said something later than was known (`said`)
   var saidAnew = 0
+  /// what nobody has read yet, for an app without chats (Unread.swift). It says itself who stands open before the person's eyes just now, or did when these very lines were there
+  public internal(set) var news = News()
+  @ObservationIgnored public var isBeingRead: ((_ session: String, _ to: SavedLast) -> Bool)?
   @ObservationIgnored var oldTopics: [WireTopic] = []
   @ObservationIgnored var doing: [String: Doing] = [:]
   @ObservationIgnored var since: [String: Date] = [:]
@@ -158,6 +161,7 @@ import Observation
     // transcript tells which of them arrived (settle); the others stand there as not sent, for the person to decide
     for (id, q) in l.left ?? [:] { for x in q { conversation(id).after[x.id] = x.after }; conversation(id).pending = q.map { var m = Message(id: $0.id, author: .me, text: $0.text, at: $0.at); m.files = $0.files; m.delivery = .notSent; return m } }
     isMade = true
+    if readsRows, !hearsLasts { files.begins(isDemo: demo) }
     (api as? FarReach)?.fills(self)
     rebuild()
   }
