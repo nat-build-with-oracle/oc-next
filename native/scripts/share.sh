@@ -69,6 +69,11 @@ killed() {
 vanished() {
   together; direct; says host "say hello"; sees kim '^ROW'; date +%s.%N | sed 's/$/ KILLED/' > "$d/k.at"; says host vanish; sees kim '^QUIET away' 60; check "the Mac's app is killed: the friend reads that nobody is there, and not that it is over" kim '^QUIET away' '^OVER'; echo "NOTE  after $(apart k KILLED kim 'QUIET away') s"
 }
+# the Mac's app was killed, or that Mac was put away for good: a hundred times as fast
+lost() {
+  together --pace 0.01; says host "say hello"; sees kim '^ROW'; date +%s.%N | sed 's/$/ KILLED/' > "$d/k.at"; says host vanish; sees kim '^QUIET away' 60; sleep 20; check "the Mac does not come back: for more than half an hour the friend waits, and reads since when" kim '^QUIET away' '^OVER'; sees kim '^OVER' 90
+  check "  after two hours it is over, and says why" kim '^OVER stopped lost'; echo "NOTE  after $(apart k KILLED kim OVER) s, a hundred times as fast"
+}
 # a Mac that sleeps, or hangs: its process stands still, and its lines stay open. Then the friend's
 sleeps() {
   export OC_NEXT_NODIRECT="${1:-}"; [ -n "$1" ] || unset OC_NEXT_NODIRECT; local how="${1:+the server alone between them}"; how="${how:-a line of their own}"
@@ -112,7 +117,7 @@ keeper() { OC_NEXT_SHARE="http://127.0.0.1:$port" "$exe" --keeper 2>/dev/null | 
 real() { local box; box="$(mktemp -d /tmp/oc-share.XXXXXX)"; echo "NOTE  $box"; CLAUDE="$(type -P claude)" TRY="$exe" "$bun" scripts/real/shares.ts "$box" | grep -vE '^[0-9]+ failed$'; }
 
 echo "── the ground"; "$exe" > "$out/ground"; grep -E '^FAIL' "$out/ground"; tail -1 "$out/ground"; n="$(grep -c '^FAIL' "$out/ground")"
-all=(silent_alone silent_direct keeper way behind server_alone server_direct went killed vanished sleeps_alone sleeps_direct much torn halts leaves twins); [ $# = 0 ] || all=("$@")
+all=(silent_alone silent_direct keeper way behind lost server_alone server_direct went killed vanished sleeps_alone sleeps_direct much torn halts leaves twins); [ $# = 0 ] || all=("$@")
 # (some at a time, each with a server of its own: they hardly need the computer, they wait)
 for s in "${all[@]}"; do while [ "$(jobs -rp | wc -l)" -ge "${AT_ONCE:-4}" ]; do sleep 0.3; done; ( d="$out/$s"; mkdir "$d"; port="$(free)"; serves; $s > "$d/said" 2> "$d/err"; ends 2>/dev/null ) & done; wait
 for s in "${all[@]}"; do echo; echo "── $s"; grep -qE '^ok|^FAIL' "$out/$s/said" || { echo "FAIL  it ended before it began"; head -5 "$out/$s/err"; n=$((n + 1)); }; cat "$out/$s/said"; [ ! -f "$out/$s/vain" ] || sed 's/^/      in vain: /' "$out/$s/vain"; n=$((n + $(grep -c '^FAIL' "$out/$s/said"))); done

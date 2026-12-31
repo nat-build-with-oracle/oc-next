@@ -28,6 +28,6 @@ import AppKit
     let quiet = switch v.quiet { case .noNet: "net"; case .away: "away"; case .full: "full"; case nil: "" }
     last.tells("quiet", quiet, { "QUIET \($0.isEmpty ? "-" : $0)" })
     last.tells("rests", f.rests ? "1" : "", { $0.isEmpty ? "GOES ON" : "RESTS" }); last.tells("free", f.isFree ? "1" : "", { $0.isEmpty ? "NOT FREE" : "FREE" })
-    if case .over(let why) = v.stand { tell("OVER \(why)"); try? await Task.sleep(for: .milliseconds(800)); exit(0) }
+    if case .over(let why) = v.stand { tell("OVER \(why)\(v.lost == nil ? "" : " lost")"); try? await Task.sleep(for: .milliseconds(800)); exit(0) }
   })
 }

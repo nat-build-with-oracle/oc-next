@@ -19,7 +19,7 @@ async function starts(port: number, vars: Record<string, string>, main = "signal
 const free = () => { const s = Bun.serve({ port: 0, hostname: "127.0.0.1", fetch: () => new Response() }), p = s.port!; s.stop(true); return p; };
 // wide: the one in which the tests say whence they come. closed: with keys for hosts, as it is by itself. short: a room lives four seconds
 let wide: Home, short: Home, closed: Home;
-beforeAll(async () => { [wide, short, closed] = await Promise.all([starts(free(), { KNOCKS: "1000", FROM: "x-test-from" }, "sleeps.ts"), starts(free(), { LIFE_MS: "4000", KNOCKS: "1000" }), starts(free(), { HOST_KEYS: KEYSUM, PAGE: `${DIR}/../site/pub` })]); }, 60_000);
+beforeAll(async () => { [wide, short, closed] = await Promise.all([starts(free(), { KNOCKS: "1000", FROM: "x-test-from" }, "sleeps.ts"), starts(free(), { LIFE_MS: "4000", ALONE_MS: "1500", KNOCKS: "1000" }), starts(free(), { HOST_KEYS: KEYSUM, PAGE: `${DIR}/../site/pub` })]); }, 60_000);
 afterAll(() => { for (const h of [wide, short, closed]) h?.stop(); });
 
 const rnd = (n = 16) => [...crypto.getRandomValues(new Uint8Array(n))].map((b) => b.toString(16).padStart(2, "0")).join("");
@@ -166,6 +166,14 @@ test("a room ends when its time is over, and nothing of it is left", async () =>
   const s = { ends: 86_400_000 }; expect(admit(LIMITS.meet, s, [], "guest", "a", 86_399_999)).toMatchObject({ state: s }); expect(admit(LIMITS.meet, s, [], "guest", "a", 86_400_000)).toMatchObject({ status: 404 });
   // where a thousand rooms are open, one in which nobody is gives way
   if (!WORKER) { const s = serve({ rooms: 2, knocks: 1000 }), at = { port: s.port, out: () => "", stop: s.stop }, a = await end(at, `/meet/${rnd()}?as=host`), b = await end(at, `/meet/${rnd()}?as=host`); expect((await knock(at, `/meet/${rnd()}?as=host`)).status).toBe(503); a.ws.close(); await a.code(); await end(at, `/meet/${rnd()}?as=host`); expect(s.rooms()).toBe(2); expect(b.ws.readyState).toBe(WebSocket.OPEN); s.stop(); }
+}, 20_000);
+
+test("a line whose host is gone does not live on, and is nobody's end; one whose host comes back does", async () => {
+  const p = `/line/${rnd()}`, h = await end(short, `${p}?as=host`), g = await end(short, `${p}?as=guest`); h.ws.close(); await g.text("went"); await Bun.sleep(500);
+  const again = await end(short, `${p}?as=host`, { me: h.me }); await g.text("came"); await Bun.sleep(1500); again.ws.send(new Uint8Array([7])); expect(await g.bytes()).toEqual([7]);      // back in time: it stays
+  const q = `/line/${rnd()}`, x = await end(short, `${q}?as=host`), y = await end(short, `${q}?as=guest`), t = performance.now(); x.ws.close();
+  expect(await y.code()).toBe(4008); expect(performance.now() - t).toBeLessThan(3500); expect((await knock(short, `${q}?as=guest`)).status).toBe(404);
+  const back = await end(short, `${q}?as=host`, { me: x.me }); expect((await back.text("room")).peer).toBe(false); back.ws.close();                                            // it was put away and comes back after all: a room again
 }, 20_000);
 
 test("the page of the link: from one's own server in Bun, and nothing else out of that folder", async () => {

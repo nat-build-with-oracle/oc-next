@@ -26,9 +26,12 @@ export const LIMITS: Record<Kind | "opens", Limits> = {
 /** life: shorter for a test, never longer */
 const limits = (kind: Kind, role: Role, life?: number): Limits => { const l = LIMITS[kind === "meet" && role === "host" ? "opens" : kind]; return life ? { ...l, life: Math.min(life, l.life) } : l; };
 /** Why a socket was closed */
-export const GONE = { big: 4002, fast: 4003, over: 4004, moved: 4005, much: 4006, word: 4007, taken: 4009 } as const;
+export const GONE = { big: 4002, fast: 4003, over: 4004, moved: 4005, much: 4006, word: 4007, alone: 4008, taken: 4009 } as const;
 
-export type State = { ends: number; over?: true };
+/** alone: so long the line waits for its host */
+export type State = { ends: number; over?: true; alone?: number };
+/** A line whose host is gone: an app that was ended, a Mac that was put away. It goes after this time, long before its thirteen hours, and says of nobody that they ended it: a host that comes back opens it anew */
+const ALONE = 2 * 3_600_000;
 /** What is remembered of an end: it stays with its socket and goes with it. from: whence it comes, as nobody can read it (place, below) */
 export type Meter = { role: Role; me: string; n: number; from: string; at: number; frames: number; bytes: number; total: number };
 export interface Seat { meter: Meter; send(m: string | ArrayBuffer | Uint8Array): void; close(code: number, why: string): void; keep(): void }
@@ -115,7 +118,7 @@ async function mayHost(a: Asked, s: Settings) {
 
 type WS = WebSocket & { serializeAttachment(v: unknown): void; deserializeAttachment(): unknown };
 interface Ctx { storage: { get<T>(k: string): Promise<T | undefined>; put(k: string, v: unknown): Promise<void>; setAlarm(at: number): Promise<void>; deleteAll(): Promise<void> }; acceptWebSocket(ws: WS): void; getWebSockets(): WS[]; setWebSocketAutoResponse(p: unknown): void }
-type Env = Settings & { ROOM: { idFromName(n: string): unknown; get(id: unknown): { fetch(r: Request): Promise<Response> } }; KNOCK?: { limit(o: { key: string }): Promise<{ success: boolean }> }; LIFE_MS?: string };
+type Env = Settings & { ROOM: { idFromName(n: string): unknown; get(id: unknown): { fetch(r: Request): Promise<Response> } }; KNOCK?: { limit(o: { key: string }): Promise<{ success: boolean }> }; LIFE_MS?: string; ALONE_MS?: string };
 
 /** One room. It sleeps while nobody speaks (WebSocket hibernation) and its sockets stay open; an alarm ends it. The pings with which the apps keep their lines alive (ShareLines.swift, frames of the protocol) are answered without it, and cost nothing. */
 export class Room {
@@ -138,6 +141,7 @@ export class Room {
     const now = Date.now(), seats = this.seats(), got = admit(l, this.state, seats, a.role, a.me, now, a.kind, from);
     if ("status" in got) return said(got.why, got.status);
     if (got.fresh) { this.state = got.state; await this.ctx.storage.put("state", got.state); await this.ctx.storage.setAlarm(got.state.ends); }
+    else if (a.role === "host" && got.state.alone) { const { alone: _, ...s } = got.state; this.state = s; await this.ctx.storage.put("state", s); await this.ctx.storage.setAlarm(s.ends); }
     const two = new (globalThis as unknown as { WebSocketPair: new () => { 0: WS; 1: WS } }).WebSocketPair(), ws = two[1];
     this.ctx.acceptWebSocket(ws);
     ws.serializeAttachment({ ...sit(l, a.role, a.me, now, got.old?.meter.total, got.n, from), kind: a.kind });
@@ -154,13 +158,21 @@ export class Room {
       for (const s of this.seats()) s.close(GONE.over, "over");
     }
   }
-  webSocketClose(ws: WS, code: number) {
+  async webSocketClose(ws: WS, code: number) {
     try { ws.close(code === 1005 || code === 1006 ? 1000 : code); } catch { /* closed on both sides */ }
-    const { role, n } = ws.deserializeAttachment() as Meter, left = this.seats(ws);
-    if (!left.some((s) => s.meter.role === role && s.meter.n === n)) for (const s of left) if (s.meter.role !== role) s.send(JSON.stringify({ t: "went", n }));
+    const { role, n, kind } = ws.deserializeAttachment() as Meter & { kind: Kind }, left = this.seats(ws);
+    if (left.some((s) => s.meter.role === role && s.meter.n === n)) return;
+    for (const s of left) if (s.meter.role !== role) s.send(JSON.stringify({ t: "went", n }));
+    if (kind !== "line" || role !== "host") return;
+    const s = (this.state ??= await this.ctx.storage.get<State>("state"));
+    if (!s || s.over || this.seats(ws).some((x) => x.meter.role === "host")) return;
+    s.alone = Math.min(s.ends, Date.now() + Math.min(Number(this.env.ALONE_MS) || ALONE, ALONE)); await this.ctx.storage.put("state", s); await this.ctx.storage.setAlarm(s.alone);
   }
-  webSocketError(ws: WS) { this.webSocketClose(ws, 1006); }
-  async alarm() { this.state = undefined; for (const s of this.seats()) s.close(GONE.over, "over"); await this.ctx.storage.deleteAll(); }
+  webSocketError(ws: WS) { return this.webSocketClose(ws, 1006); }
+  async alarm() {
+    const s = (this.state ??= await this.ctx.storage.get<State>("state")), isLate = !s || s.ends <= Date.now();
+    this.state = undefined; for (const x of this.seats()) x.close(isLate ? GONE.over : GONE.alone, isLate ? "over" : "nobody waits here"); await this.ctx.storage.deleteAll();
+  }
 }
 const worker = {
   async fetch(req: Request, env: Env): Promise<Response> {
@@ -181,7 +193,7 @@ type Bunnish = { serve(o: object): { port: number; stop(now: boolean): void; upg
 const BUN = (globalThis as unknown as { Bun?: Bunnish }).Bun;
 type Data = { kind: Kind; name: string; meter: Meter; seat?: Seat };
 type BunSocket = { data: Data; send(m: string | ArrayBuffer | Uint8Array): number; close(c: number, w: string): void };
-type Here = { state: State; seats: Seat[]; timer: ReturnType<typeof setTimeout> };
+type Here = { state: State; seats: Seat[]; timer: ReturnType<typeof setTimeout>; alone?: ReturnType<typeof setTimeout> };
 const TYPES: Record<string, string> = { html: "text/html; charset=utf-8", js: "text/javascript; charset=utf-8", css: "text/css; charset=utf-8", webp: "image/webp", png: "image/png", jpg: "image/jpeg", woff2: "font/woff2" };
 /** The page of the link out of site/pub, for who runs this for themselves: /join/, its script, and what it takes from /a/. One plain name in one of two folders: from here no way leads to another file, and there is no list of them */
 async function page(dir: string, path: string): Promise<Response> {
@@ -190,7 +202,7 @@ async function page(dir: string, path: string): Promise<Response> {
   return new Response(file, { headers: { "content-type": type, "cache-control": "no-cache", "x-content-type-options": "nosniff", "referrer-policy": "no-referrer", "x-frame-options": "DENY" } });
 }
 /** page: the folder site/pub, or nothing is handed out. from: the header in which whoever stands in front of this says whence somebody comes ("x-forwarded-for" behind `tailscale serve`): without it no header is believed */
-export function serve(o: Settings & { port?: number; life?: number; rooms?: number; knocks?: number; page?: string; from?: string } = {}) {
+export function serve(o: Settings & { port?: number; life?: number; alone?: number; rooms?: number; knocks?: number; page?: string; from?: string } = {}) {
   const rooms = new Map<string, Here>(), knocks = new Map<string, number>();
   const minute = setInterval(() => knocks.clear(), 60_000);
   const server = BUN!.serve({
@@ -225,6 +237,7 @@ export function serve(o: Settings & { port?: number; life?: number; rooms?: numb
         if (rival) { room.seats.splice(room.seats.indexOf(rival), 1); rival.close(GONE.moved, "moved"); }
         const seat: Seat = { meter: d.meter, send: (m) => void ws.send(m), close: (c, w) => ws.close(c, w), keep: () => {} };
         d.seat = seat; room.seats.push(seat);
+        if (d.meter.role === "host") clearTimeout(room.alone);
         greet(room.state, room.seats, seat, Date.now());
       },
       message(ws: BunSocket, frame: string | Uint8Array) {
@@ -237,9 +250,10 @@ export function serve(o: Settings & { port?: number; life?: number; rooms?: numb
         if (!room || i < 0) return;
         room.seats.splice(i, 1);
         for (const s of room.seats) if (s.meter.role !== ws.data.meter.role) s.send(JSON.stringify({ t: "went", n: ws.data.meter.n }));
+        if (ws.data.kind === "line" && ws.data.meter.role === "host" && !room.state.over) { clearTimeout(room.alone); room.alone = setTimeout(() => { if (rooms.get(ws.data.name) !== room) return; clearTimeout(room.timer); rooms.delete(ws.data.name); for (const s of room.seats.splice(0)) s.close(GONE.alone, "nobody waits here"); }, Math.min(o.alone || ALONE, ALONE)); }
       },
     },
   });
-  return { port: server.port, rooms: () => rooms.size, stop() { clearInterval(minute); for (const r of rooms.values()) clearTimeout(r.timer); server.stop(true); } };
+  return { port: server.port, rooms: () => rooms.size, stop() { clearInterval(minute); for (const r of rooms.values()) { clearTimeout(r.timer); clearTimeout(r.alone); } server.stop(true); } };
 }
-if ((import.meta as { main?: boolean }).main) { const e = process.env, s = serve({ port: Number(process.argv[2] ?? 47911), HOST_KEYS: e.HOST_KEYS, page: e.PAGE, from: e.FROM, life: Number(e.LIFE_MS) || undefined, knocks: Number(e.KNOCKS) || undefined }); process.stdout.write(`ws://127.0.0.1:${s.port}\n`); }
+if ((import.meta as { main?: boolean }).main) { const e = process.env, s = serve({ port: Number(process.argv[2] ?? 47911), HOST_KEYS: e.HOST_KEYS, page: e.PAGE, from: e.FROM, life: Number(e.LIFE_MS) || undefined, alone: Number(e.ALONE_MS) || undefined, knocks: Number(e.KNOCKS) || undefined }); process.stdout.write(`ws://127.0.0.1:${s.port}\n`); }

@@ -24,6 +24,8 @@ public struct ShareNow: Codable, Equatable, Identifiable, Sendable {
   public var came: Int?
   /// since when the friend is in, and until when the link is good; seconds
   public var since: Double?, until: Double?
+  /// It begins, or goes on, only when the oracle rests: until then nothing that is said here goes out, also not the words that the person writes now
+  public var opens: Bool?
   public var suggests = true
   /// until then the friend's words go to the oracle without a press
   public var free: Double?
