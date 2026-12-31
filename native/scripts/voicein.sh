@@ -34,8 +34,8 @@ for _ in $(seq 150); do curl -s -o /dev/null "http://127.0.0.1:$port/one/hello" 
 place near $((port + 1)); place dead 9
 # (with a clerk the folder of the apps is the one we give)
 run near "hear=$out/short.wav;hear=$out/notes.wav;hear=$out/over.wav" --clerk /usr/bin/false & a=$!; run none "hear=$out/short.wav" --clerk /usr/bin/false & b=$!; run dead "hear=$out/short.wav" --clerk /usr/bin/false & c=$!
-OC_NEXT_HEARS="ช่วยเมิร์จให้หน่อย" run field "watch=Tide/2;wait=.8;tree=$out/rest.tree;speak;wait=.3;tree=$out/listens.tree;shot=$out/listens.png;hush;wait=.4;tree=$out/field.tree;speak;hush;sent;wait=.3;tree=$out/again.tree" & d=$!
-OC_NEXT_HEARS="" run nothing "watch=Tide/2;wait=.8;speak;hush;wait=.3;tree=$out/nothing.tree" & e=$!
+OC_NEXT_HEARS="ช่วยเมิร์จให้หน่อย" run field "watch=Tide/2;wait=.8;tree=$out/rest.tree;speak;wait=.3;tree=$out/listens.tree;shot=$out/listens.png;spoke;wait=.4;tree=$out/field.tree;speak;spoke;sent;wait=.3;tree=$out/again.tree" & d=$!
+OC_NEXT_HEARS="" run nothing "watch=Tide/2;wait=.8;speak;spoke;wait=.3;tree=$out/nothing.tree" & e=$!
 wait $a $b $c $d $e; : > "$out/ears.mark"; cp "$out/ears" "$out/ears.near"
 run far "hear=$out/two.wav;hear=$out/long.wav" --far "http://127.0.0.1:$port"; tail -n +$(($(wc -l < "$out/ears.near") + 1)) "$out/ears" > "$out/ears.far"
 check "a sound becomes words, and English ones are written as English" near '^HEAR Stand-in: ช่วย deploy Siamese ให้หน่อย$'
@@ -44,8 +44,8 @@ check "a Mac where nobody listens says so" none '^HEAR no: nobody listens there$
 check "two minutes from an iPad go through the door of the Mac" far '^HEAR Stand-in: (ช่วย deploy Siamese ให้หน่อย ?){5}'
 check "  in pieces of less than half a minute" ears.far '^HEARD 2[0-9]\.[0-9] breath' 'HEARD ([3-9][0-9]|1[0-9][0-9])\.' && check "  cut where there is a breath, and in no word" ears.far '^HEARD' 'HEARD 2[0-9]\.[0-9] loud'
 check "an empty field has a microphone in the place of the arrow" rest.tree 'Button "Speak instead of typing"' && check "  pressed, one sees that it listens, and how long" listens.tree 'Listening' && check "  with a way to stop" listens.tree 'Button "Stop, and turn it into words"'
-check "the words stand in the field, to be read" field '^HUSH ช่วย merge ให้หน่อย \| $' && check "  nothing was sent" field '^SENT 0$' && check "  it says who turned them into words" field.tree 'Words by a stand-in' && check "  there one can go on speaking" field.tree 'Button "Say more"'
-check "what is said next goes behind it" field '^HUSH ช่วย merge ให้หน่อย ช่วย merge ให้หน่อย \| $'
-check "nothing understood: it says so, and the field stays empty" nothing '^HUSH - [|] It was not understood. Try again$'
+check "the words stand in the field, to be read" field '^SPOKE ช่วย merge ให้หน่อย \| $' && check "  nothing was sent" field '^SENT 0$' && check "  it says who turned them into words" field.tree 'Words by a stand-in' && check "  there one can go on speaking" field.tree 'Button "Say more"'
+check "what is said next goes behind it" field '^SPOKE ช่วย merge ให้หน่อย ช่วย merge ให้หน่อย \| $'
+check "nothing understood: it says so, and the field stays empty" nothing '^SPOKE - [|] It was not understood. Try again$'
 [ -z "$(/usr/bin/grep -rlaE '^RIFF' "$out"/*.data 2> /dev/null)" ] && echo "ok    no sound is left on any disk" || { echo "FAIL  no sound is left on any disk"; n=$((n + 1)); }
 [ $n = 0 ] && echo "all of it" || echo "$n failed"; exit $n
