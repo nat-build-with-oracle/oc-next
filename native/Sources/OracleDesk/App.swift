@@ -68,6 +68,7 @@ struct Root: View {
       Idea(desk: desk)
       Turner(desk: desk)
       SlateOver(desk: desk)
+      if let t = desk.seats { RoomPage(desk: desk, t: t).id(t.id).transition(.opacity) }
       if let s = desk.seek { Finder(desk: desk, seek: s).transition(.opacity) }
       if let m = desk.many { ManySheet(desk: desk, m: m).transition(.opacity) }
       MenuLayer(desk: desk)
@@ -78,7 +79,7 @@ struct Root: View {
       if desk.shelf.card != nil { Veil() }
       ToldBar(desk: desk)
     }
-    .coordinateSpace(.named(Desk.space)).moves(.easeOut(duration: 0.12), desk.seek == nil).moves(.easeOut(duration: 0.12), desk.many == nil).moves(.easeOut(duration: 0.24), desk.shelf.card == nil)
+    .coordinateSpace(.named(Desk.space)).moves(.easeOut(duration: 0.12), desk.seek == nil).moves(.easeOut(duration: 0.12), desk.many == nil).moves(.easeOut(duration: 0.18), desk.seats?.id).moves(.easeOut(duration: 0.24), desk.shelf.card == nil)
     .moves(.easeOut(duration: 0.16), desk.opener == nil)
     .background(T.page).background { Seen { reach.every = $0 ? 4 : 60; desk.isSeen = $0 } }
     .ignoresSafeArea()

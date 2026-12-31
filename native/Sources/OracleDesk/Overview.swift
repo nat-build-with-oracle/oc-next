@@ -39,7 +39,7 @@ struct Overview<Top: View>: View {
               VStack(alignment: .leading, spacing: 0) {
                 Summary(desk: desk, machines: all, width: width).headText(desk.isPhone ? .xxLarge : .accessibility5).padding(.top, pins.isEmpty ? 0 : 12)
                 if desk.list != nil, desk.list != .canvas { Working(desk: desk, width: min(1100, width)).headText(desk.isPhone ? .xLarge : .accessibility5) }
-                if desk.page.isList { SoundingLine(desk: desk); SmartLine(desk: desk) }
+                if desk.page.isList { RoomsLine(desk: desk); SoundingLine(desk: desk); SmartLine(desk: desk) }
               }.frame(maxWidth: 1100).frame(maxWidth: .infinity)
               // (what the person has put there, on the first page alone. All of them live in Apps)
               if desk.isFirst { PluginTiles(desk: desk, width: width) }

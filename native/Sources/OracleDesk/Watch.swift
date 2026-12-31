@@ -1059,7 +1059,7 @@ private struct WatchScreen: View {
 }
 
 /// its last words, and what it does at this moment
-private struct WatchTalk: View {
+struct WatchTalk: View {
   let desk: Desk, w: Watch, s: Session
   var body: some View {
     // (somebody who is in one place only has nothing to be put together)
