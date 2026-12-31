@@ -305,7 +305,7 @@ struct HornCard: View {
         ComposerField(text: $h.draft, focus: h.focus, placeholder: L("บอกทุกคน", "Say it to all"), size: size, color: T.text, hint: T.text3, maxHeight: line * 6, keys: keys, onFiles: { _ in }).padding(.vertical, (tall - line) / 2)
         Button { h.send(desk) } label: { HStack(spacing: 5) { Image(systemName: "megaphone.fill").font(.system(size: 12, weight: .bold)); Text("\(to.count)").font(.system(size: 14, weight: .bold)).monospacedDigit() }.foregroundStyle(off ? T.text3 : h.isAsked ? .white : T.onText).padding(.horizontal, 12).frame(height: 34).background(off ? T.ink(0.1) : h.isAsked ? T.needs : T.text, in: .capsule).contentShape(Capsule()) }
           .buttonStyle(.plain).hand(!off).disabled(off).padding(.bottom, 5).accessibilityLabel(L("ส่งถึง \(to.count) คน", "Send to \(to.count)"))
-      }.padding(.leading, 15).padding(.trailing, 5).frame(minHeight: tall).background(T.ink(0.06), in: .rect(cornerRadius: tall / 2, style: .continuous)).overlay(RoundedRectangle(cornerRadius: tall / 2, style: .continuous).strokeBorder(T.ink(0.14), lineWidth: 1))
+      }.padding(.leading, 15).padding(.trailing, 5).frame(minHeight: tall).fixedSize(horizontal: false, vertical: true).background(T.ink(0.06), in: .rect(cornerRadius: tall / 2, style: .continuous)).overlay(PillRim(T.ink(0.14), lineWidth: 1, corner: tall / 2))
     }
   }
 }

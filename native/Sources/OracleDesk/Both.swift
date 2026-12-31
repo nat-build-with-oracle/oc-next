@@ -48,7 +48,7 @@ struct BothBox: View {
         }.buttonStyle(.plain).hand(!off).disabled(off).padding(.bottom, (Self.tall - 36) / 2).help(L("ส่งให้ทั้งคู่", "Send to both")).accessibilityLabel(L("ส่งให้ทั้งคู่", "Send to both"))
       }.padding(.leading, 18).padding(.trailing, 6)
     }
-    .background(T.float, in: .rect(cornerRadius: Self.tall / 2, style: .continuous)).overlay(RoundedRectangle(cornerRadius: Self.tall / 2, style: .continuous).strokeBorder(T.ink(b.focus.hasCursor ? 0.55 : 0.16), lineWidth: b.focus.hasCursor ? 1.5 : 1).allowsHitTesting(false))
+    .background(T.float, in: .rect(cornerRadius: Self.tall / 2, style: .continuous)).overlay(PillRim(T.ink(b.focus.hasCursor ? 0.55 : 0.16), lineWidth: b.focus.hasCursor ? 1.5 : 1, corner: Self.tall / 2).allowsHitTesting(false))
     .accessibilityElement(children: .contain).accessibilityLabel(L("ส่งให้ทั้งคู่", "Say it to both"))
   }
 }

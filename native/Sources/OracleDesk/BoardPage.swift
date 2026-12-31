@@ -11,9 +11,10 @@ struct TasksHead: View {
   var body: some View {
     let pad = desk.pad
     HStack(spacing: 12) {
-      OneOf(all: [false, true], on: pad.isBoard, words: { $0 ? L("บอร์ด", "Board") : L("รายการ", "List") }) { b in pad.look(nil); pad.isBoard = b }
+      let waits = desk.splitsWaiting
+      OneOf(all: [0, 1, 2], on: pad.isSplit ? 2 : pad.isBoard ? 1 : 0, words: { $0 == 2 ? L("แตกงาน", "Worktrees") + (waits > 0 ? " \(waits)" : "") : $0 == 1 ? L("บอร์ด", "Board") : L("รายการ", "List") }) { v in pad.look(nil); pad.isSplit = v == 2; if v < 2 { pad.isBoard = v == 1 } }
       Spacer(minLength: 8)
-      if pad.isBoard {
+      if pad.isBoard, !pad.isSplit {
         Button { pad.shares = true } label: { HStack(spacing: 6) { Image(systemName: "square.and.arrow.up").font(.system(size: 12, weight: .semibold)); Text(L("แชร์", "Share")) } }.buttonStyle(Pill(height: Hand.press)).help(L("ทำเป็นไฟล์ภาพนิ่ง", "Make a still page of it")).accessibilityLabel(L("แชร์บอร์ด", "Share the board"))
       }
     }
@@ -152,7 +153,7 @@ struct BoardOver: View {
       Group {
         if desk.pad.shares { Float(title: L("แชร์บอร์ด", "Share the board"), close: close) { SharePage(desk: desk) } }
         else if let c { Float(title: c.column.words, ink: c.column.ink, close: close) { CardPage(desk: desk, c: c, o: b.of[c.owner]) } }
-      }.frame(maxWidth: 560).padding(16)
+      }.frame(maxWidth: 640).padding(16)
     }
     // (it went: thrown away, or it became an issue and is another card)
     .onChange(of: c == nil && !desk.pad.shares, initial: true) { _, gone in if gone { close() } }
@@ -178,6 +179,34 @@ private struct Float<C: View>: View {
       .accessibilityElement(children: .contain).accessibilityLabel(title)
   }
   private var inside: some View { it().padding(.horizontal, 20).padding(.bottom, 20).frame(maxWidth: .infinity, alignment: .leading) }
+}
+
+/// What stands in the issue, and what was said under it, as GitHub shows it: one need not go there to decide. It is asked for when the card is opened, and gone with it
+private struct IssueWords: View {
+  let desk: Desk, id: String
+  @State private var text: IssueText?
+  @State private var trouble: String?
+  @State private var tries = 0
+  var body: some View {
+    VStack(alignment: .leading, spacing: 12) {
+      if let t = text {
+        if t.body.isEmpty { Txt(L("ไม่มีเนื้อหาใน issue นี้", "Nothing is written in this issue"), .body, T.text2) } else { MarkdownView(t.body, style: T.markdown).frame(maxWidth: .infinity, alignment: .leading) }
+        if !t.said.isEmpty {
+          Txt(L("ความเห็น \(t.said.count + t.before)", t.said.count + t.before == 1 ? "1 comment" : "\(t.said.count + t.before) comments"), .small.weight(.semibold), T.text2).padding(.top, 4)
+          ForEach(Array(t.said.enumerated()), id: \.offset) { _, x in
+            VStack(alignment: .leading, spacing: 4) {
+              Txt([x.who, x.at > 0 ? Desk.ago(x.at) : nil].compactMap { $0 }.joined(separator: " · "), .small.weight(.semibold), T.text2)
+              MarkdownView(x.text, style: T.markdown).frame(maxWidth: .infinity, alignment: .leading)
+            }.padding(.top, 10).overlay(alignment: .top) { Rectangle().fill(T.line).frame(height: 1) }
+          }
+        }
+        if t.isCut || t.before > 0 { Txt(L("ยาวกว่านี้ ดูทั้งหมดใน GitHub", "There is more of it on GitHub"), .small, T.text2) }
+      } else if let trouble {
+        HStack(spacing: 10) { Txt(L("อ่านเนื้อหาไม่ได้: ", "Could not read it: ") + trouble, .small, T.danger).fixedSize(horizontal: false, vertical: true); Button(L("ลองอีกครั้ง", "Try again")) { self.trouble = nil; tries += 1 }.buttonStyle(Pill(height: 32)) }
+      } else { HStack(spacing: 9) { SpinArc(T.text2, width: 1.5, part: 0.7).frame(width: 13, height: 13); Txt(L("กำลังอ่านเนื้อหา", "Reading it"), .small, T.text2) }.frame(minHeight: 60, alignment: .topLeading) }
+    }.textSelection(.enabled).padding(14).frame(maxWidth: .infinity, alignment: .leading).background(T.well, in: .rect(cornerRadius: 12, style: .continuous))
+      .task(id: "\(id) \(tries)") { do { let t = try await desk.reach.issueText(id); if !Task.isCancelled { text = t } } catch { if !Task.isCancelled { trouble = Say.problem(error.localizedDescription) } } }
+  }
 }
 
 /// everything of one card, and what one does with it: the same as in the list
@@ -208,6 +237,7 @@ private struct CardPage: View {
             Txt(L("ตอบใน GitHub แล้วบอกคนที่ทำอยู่", "Answer on GitHub, and tell whoever has it"), .small, T.text2)
           }.padding(14).frame(maxWidth: .infinity, alignment: .leading).background(T.well, in: .rect(cornerRadius: 12, style: .continuous))
         }
+        if j.isIssue, let id = i?.id ?? j.name { IssueWords(desk: desk, id: id).id(id) }
         ForEach(j.origins.filter { $0.text != j.title }) { n in Txt((n.by.isEmpty ? "" : desk.soul(called: n.by).name + ": ") + n.text, .body, T.text).fixedSize(horizontal: false, vertical: true).textSelection(.enabled) }
         if let s = desk.pad.wants, c.isFree {
           let homes = desk.homes(s)

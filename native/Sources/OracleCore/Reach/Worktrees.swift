@@ -73,16 +73,27 @@ extension Scripts {
   /// The folder is made beside the others of its repo, from what the oracle's own folder stands on, and locked: nothing that tidies up takes it away.
   /// Claude Code is started by the shell in it, as a person would: what their shell sets for it (an account, an alias) counts there, too. A shell
   /// loses what is typed before it is there, so it has to say something first
-  static func branch(_ b: Body, _ folder: String, _ agent: String) -> String {
+  /// on: a branch that is there already, and gets a folder again
+  static func branch(_ b: Body, _ folder: String, _ agent: String, on: String? = nil) -> String {
     path + there(b) + h(b) + #"""
     N='\#(folder)'; A='\#(agent)'
     why() { m=$(printf '%s' "$1" | sed -nE 's/.*"message":"([^"]*)".*/\1/p' | head -n 1); printf '%s\n' "${m:-$1}" >&2; }
     G=$(git -C "$D" rev-parse --path-format=absolute --git-common-dir 2>/dev/null); M=${G%/.git}
     [ -n "$G" ] && [ "$M" != "$G" ] && [ -d "$M" ] || { echo 'there is no repository' >&2; exit 6; }
     T="$M/wt/$N"
-    if [ -e "$T" ] || git -C "$M" show-ref --verify -q "refs/heads/$N"; then echo 'there is one of that name already' >&2; exit 8; fi
+    R='\#(on ?? "")'
+    if [ -e "$T" ] || { [ -z "$R" ] && git -C "$M" show-ref --verify -q "refs/heads/$N"; }; then echo 'there is one of that name already' >&2; exit 8; fi
     git -C "$M" check-ignore -q wt/x || { mkdir -p "$G/info" && echo '/wt/' >> "$G/info/exclude"; }
-    w=$(h worktree create --cwd "$M" --branch "$N" --base HEAD --path "$T" --label "$N" --no-focus 2>&1) || { why "$w"; exit 5; }
+    if [ -n "$R" ]; then
+      # (what others pushed meanwhile comes along; what only this computer has is kept)
+      git -C "$M" fetch -q origin "$R" 2>/dev/null
+      git -C "$M" show-ref --verify -q "refs/heads/$R" || git -C "$M" branch -q --track "$R" "origin/$R" 2>/dev/null
+      w=$(git -C "$M" worktree add "$T" "$R" 2>&1) || { printf '%s\n' "$w" | tail -n 1 >&2; exit 5; }
+      git -C "$T" merge -q --ff-only "origin/$R" >/dev/null 2>&1
+      w=$(h worktree open --cwd "$M" --path "$T" --label "$N" --no-focus 2>&1) || { why "$w"; exit 5; }
+    else
+      w=$(h worktree create --cwd "$M" --branch "$N" --base HEAD --path "$T" --label "$N" --no-focus 2>&1) || { why "$w"; exit 5; }
+    fi
     W=$(printf '%s' "$w" | grep -oE '"workspace_id":"[^"]+"' | head -n 1 | cut -d'"' -f4); P=$(printf '%s' "$w" | grep -oE '"pane_id":"[^"]+"' | head -n 1 | cut -d'"' -f4)
     [ -n "$W" ] && [ -n "$P" ] || { why "$w"; exit 5; }
     git -C "$M" worktree lock --reason "oracle-one|$(whoami)@$(hostname -s)|$(date +%Y-%m-%dT%H:%M:%S%z)|$A" "$T" 2>/dev/null
@@ -93,6 +104,20 @@ extension Scripts {
     done
     h pane run "$P" claude >/dev/null 2>&1 || { echo 'its shell did not start' >&2; exit 5; }
     echo "@@PANE $W $P $A"
+    """# + "\n"
+  }
+  /// (without a word that forces: git says no when something would be lost, and so does this)
+  static func tidy(_ b: Body, _ folder: String) -> String {
+    path + there(b) + #"""
+    N='\#(folder)'; G=$(git -C "$D" rev-parse --path-format=absolute --git-common-dir 2>/dev/null); M=${G%/.git}; T="$M/wt/$N"
+    [ -n "$G" ] && [ "$M" != "$G" ] || { echo 'there is no repository' >&2; exit 6; }
+    [ -e "$T" ] || { git -C "$M" worktree prune; echo '@@TIDY'; exit 0; }
+    B=$(git -C "$T" branch --show-current)
+    [ "$(git -C "$T" status --porcelain 2>/dev/null | wc -l)" -eq 0 ] || { echo 'files in it are not committed' >&2; exit 7; }
+    [ "$(git -C "$T" rev-list --count HEAD --not --remotes 2>/dev/null || echo 1)" -eq 0 ] || { echo 'commits in it are not pushed' >&2; exit 7; }
+    git -C "$M" worktree unlock "$T" 2>/dev/null
+    w=$(git -C "$M" worktree remove "$T" 2>&1) || { git -C "$M" worktree lock --reason "oracle-one|stays" "$T" 2>/dev/null; printf '%s\n' "$w" | tail -n 1 >&2; exit 5; }
+    echo '@@TIDY'
     """# + "\n"
   }
   /// what was started by a shell has no name in herdr yet

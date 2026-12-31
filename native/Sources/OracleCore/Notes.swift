@@ -38,6 +38,10 @@ public struct Note: Codable, Identifiable, Equatable, Sendable {
   /// whom it was given to: the place (`Body.spot`), which outlives a /clear; or a chat
   public var given: String?
   public var wish: Wish?
+  /// it has a worktree of its own, or will have (Splitter.swift)
+  public var split: Split?
+  /// it waits in the box of somebody, and is no task (Box.swift)
+  public var kept: KeptWords?
   public init(_ text: String, by: String = "", reads: Bool = true) {
     (id, self.text, self.by, self.reads) = (UUID().uuidString.lowercased(), text, by, reads)
     at = Note.now
@@ -52,7 +56,7 @@ public struct Note: Codable, Identifiable, Equatable, Sendable {
   var isFine: Bool { !id.isEmpty && id.count <= 40 && !text.isEmpty && text.utf8.count <= 20_000 && (body?.utf8.count ?? 0) <= 60_000 && (title?.count ?? 0) <= 300 && (choices?.count ?? 0) <= 6 }
   static func merge(_ a: [String: Note], _ b: [Note]) -> [String: Note] { b.reduce(into: a) { if $1.isFine, $1.changed > $0[$1.id]?.changed ?? 0 { $0[$1.id] = $1 } } }
   /// what is done or dropped is kept for thirty days
-  static func fresh(_ all: [String: Note]) -> [String: Note] { all.filter { $0.value.isOpen || $0.value.changed > now - 30 * 86_400_000 } }
+  static func fresh(_ all: [String: Note]) -> [String: Note] { all.filter { $0.value.isOpen || $0.value.kept != nil || $0.value.changed > now - 30 * 86_400_000 } }
 }
 
 /// an open issue of a repository some oracle lives in, as GitHub tells it to the Mac

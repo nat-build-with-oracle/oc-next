@@ -57,7 +57,7 @@ extension Desk {
     return g
   }
   /// As it is when nothing fills the screen. The page keeps this place under a card that does: nobody sees it, and it is there at once when that card is torn away
-  func under(_ width: CGFloat) -> Ground { laidFull == nil ? ground(width) : laid(width) }
+  func under(_ width: CGFloat) -> Ground { pull != nil ? Ground() : laidFull == nil ? ground(width) : laid(width) }
   private func laid(_ width: CGFloat) -> Ground {
     let bar = Hand.bar + Hand.inset, open = horn == nil ? opened : [other].compactMap { $0 }.filter(\.isBeside)
     if open.count + (horn == nil ? 0 : 1) == 2 { return !hasPage(width) ? Ground(isFull: true) : joined == .left ? Ground(left: 2 * bar) : joined == .right ? Ground(right: 2 * bar) : Ground(left: bar, right: bar) }
@@ -66,7 +66,7 @@ extension Desk {
   }
 
   /// "Open beside": at the free side, and whoever is open stays. With two of them, or no room for two, it takes the place of the last one, as a press does
-  func beside(_ s: Session) { if let w = looked(s), horn == nil || w !== corner { w.focus.call() } else { readAll(s, beside: true) } }
+  func beside(_ s: Session) { if let w = looked(s), horn == nil || w !== corner { w.focus.call() } else { readMain(s, beside: true) } }
   /// Option is down while somebody is clicked: that one shall stand beside whoever is open
   nonisolated static var isAside: Bool {
     #if os(macOS)
@@ -157,8 +157,11 @@ extension Desk {
   func comeTwo(_ all: [Session]) {
     guard waitingTwo.count == 2, width >= Self.twoFrom, !corner.isBeside, horn == nil, opener == nil else { return }
     let found = waitingTwo.compactMap { t in all.first { $0.spot == t.spot }.map { ($0, Watch.Side(rawValue: t.side) ?? .right) } }
-    guard found.count == 2 || !found.isEmpty && !reach.board.accounts.contains(where: { $0.answer == .asking }) else { return }
-    for (s, _) in found { readAll(s, beside: true) }
+    // (the computer of the other one may not even be known yet, when the first has answered: they are given some seconds)
+    let since = triesTwo ?? .now
+    triesTwo = since
+    guard found.count == 2 || !found.isEmpty && since.timeIntervalSinceNow < -8 && !reach.board.accounts.contains(where: { $0.answer == .asking }) else { return }
+    for (s, _) in found { read(s, beside: true) }
     for (s, edge) in found { if let w = looked(s) { w.edge = edge; if !w.isKept { w.side = edge } } }
     evens()
   }

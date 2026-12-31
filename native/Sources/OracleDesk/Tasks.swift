@@ -53,6 +53,11 @@ struct Job: Identifiable, Equatable {
   var only = Only.all
   /// the same as columns (Board.swift), and what stands there: whose cards alone, how many of a column, the card that is open, an oracle that was given it and is on several
   /// computers, and the small page that makes a file of it all
+  /// pieces of work with a worktree of their own (SplitPage.swift): from whom, and what is being written
+  var isSplit = false { didSet { if remembers { UserDefaults.standard.set(isSplit, forKey: "split") } } }
+  var splitFrom: String? { didSet { if remembers { UserDefaults.standard.set(splitFrom, forKey: "splitFrom") } } }
+  var splitWords = ""
+  let splitFocus = ComposerFocus()
   var isBoard: Bool { didSet { if remembers { UserDefaults.standard.set(isBoard, forKey: "board") } } }
   var whose: String?
   var many: [Column: Int] = [:]
@@ -74,7 +79,7 @@ struct Job: Identifiable, Equatable {
   var givings: [String: Giving] = [:]
   @ObservationIgnored private let remembers: Bool
   @ObservationIgnored private var turns: [String: UUID] = [:]
-  init(remembers: Bool) { self.remembers = remembers; isBoard = remembers && UserDefaults.standard.bool(forKey: "board"); sorts = !remembers || UserDefaults.standard.object(forKey: "sorts") as? Bool ?? true }
+  init(remembers: Bool) { self.remembers = remembers; isBoard = remembers && UserDefaults.standard.bool(forKey: "board"); sorts = !remembers || UserDefaults.standard.object(forKey: "sorts") as? Bool ?? true; if remembers { isSplit = UserDefaults.standard.bool(forKey: "split"); splitFrom = UserDefaults.standard.string(forKey: "splitFrom") } }
   func open(_ id: String) { opened.formSymmetricDifference([id]) }
   func leaves(_ n: Note) {
     let turn = UUID()
@@ -163,7 +168,11 @@ extension Desk {
   /// back to what it was; also hours later, out of what was done today
   func putBack(_ n: Note) { let was = pad.back(n.id)?.state ?? .open; files.note(n.id) { if !$0.isOpen { $0.state = was } } }
   func visit(_ j: Job) {
-    guard let u = j.url else { return }
+    if let u = j.url { goes(to: u.absoluteString) }
+  }
+  /// a page of GitHub, and nothing else
+  func goes(to s: String) {
+    guard let u = URL(string: s), u.scheme == "https", u.host() == "github.com" else { return }
     // (a picture or a check opens no browser)
     if Boot.shared.isStage { print("VISIT \(u)"); return }
     #if os(iOS)

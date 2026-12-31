@@ -325,6 +325,9 @@ public final class FarReach: Reaching, @unchecked Sendable {
     let d = try await Task.detached { guard let d = try? Data(contentsOf: file) else { throw PurrError.unreadable }; return d }.value
     return try await line.send(d, to: "/one/file?name=\(line.esc(name))", wait: 180)
   }
+  private struct Kept: Decodable { var ok: Bool }
+  /// what the system wrote about this app goes to the Mac. true: it has it. (An older one does not know the word: then it stays here)
+  public func diary(_ d: Data) async -> Bool { let k: Kept? = try? await line.send(d, to: "/one/diary", wait: 60); return k?.ok == true }
   public func picture(_ path: String) async throws -> Data {
     if let (id, file) = SentFile.onDisk(path) { return try await line.fetch("/one/disk?id=\(line.esc(id))&path=\(line.esc(file))", wait: 90) }
     guard path.hasPrefix("shot:"), let i = path.lastIndex(of: "/") else { throw PurrError(status: 404, message: "no picture") }
@@ -364,9 +367,12 @@ public final class FarReach: Reaching, @unchecked Sendable {
     let d = try await line.post("/one/wake", DoorWords(id: s), wait: 240)
     return try JSONDecoder().decode(Woken.self, from: d)
   }
+  public func issueText(_ id: String) async throws -> IssueText { try JSONDecoder().decode(IssueText.self, from: await line.post("/one/issue", DoorWords(id: id), wait: 40)) }
   public func tokens(_ s: String) async throws -> TokenBook { try JSONDecoder().decode(TokenBook.self, from: await line.post("/one/tokens", DoorWords(id: s), wait: 40)) }
   public func restart(_ s: String, token: String?, words: String?) async throws -> Woken { try JSONDecoder().decode(Woken.self, from: await line.post("/one/restart", DoorRestart(id: s, token: token, words: words), wait: 300)) }
   public func stirs(_ all: [String]) async throws -> [String: [Stir]] { try await known { try JSONDecoder().decode([String: [Stir]].self, from: await line.post("/one/stirs", DoorIDs(ids: all), wait: 40)) } }
+  public func weights(_ all: [String]) async throws -> [String: Weight] { try JSONDecoder().decode([String: Weight].self, from: await line.post("/one/weights", DoorIDs(ids: all), wait: 45)) }
+  public func sweep(_ folder: String) async throws -> Double { try JSONDecoder().decode([Double].self, from: await line.post("/one/sweep", DoorWords(id: folder), wait: 100)).first ?? 0 }
   public func stop(turn: String, session: String?) async throws { try await line.post("/one/stop", DoorStop(turn: turn, id: session)) }
   public func turn(_ r: TurnRequest) -> AsyncThrowingStream<WireTurnEvent, Error> {
     let all: AsyncThrowingStream<WireTurnEvent, Error> = line.lines("/one/turn", r)

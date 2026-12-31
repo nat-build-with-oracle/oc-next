@@ -75,6 +75,8 @@ struct PackPlaces: Codable, Equatable {
   var first: [String]?
   /// the one app that the person keeps in the bar
   var kept: String?
+  /// those that the person keeps in the Dock, in the order in which they came (DockApps.swift)
+  var docked: [String]?
   /// the sentence in Apps that says what an app is was read, and put away
   var isTold: Bool?
 

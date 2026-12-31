@@ -132,13 +132,24 @@ import Observation
       case "POST /one/esc": let w: DoorWords = try said(); try await reach.interrupt(w.id)
       case "POST /one/wake": let w: DoorWords = try said(); return .json(try await reach.rouse(w.id))
       case "POST /one/sleep": let w: DoorWords = try said(); try await reach.sleep(w.id, anyway: w.anyway == true)
+      case "POST /one/issue":
+        // (nothing but what its board shows)
+        let w: DoorWords = try said(), b = store.files.issues
+        guard b.issues.contains(where: { $0.id == w.id }) || b.closed?.contains(where: { $0.id == w.id }) == true else { throw PurrError(status: 404, message: "no such issue on the board") }
+        return .json(try await reach.issueText(w.id))
       case "POST /one/tokens": let w: DoorWords = try said(); return .json(try await reach.tokens(w.id))
       case "POST /one/restart": let w: DoorRestart = try said(); return .json(try await reach.restart(w.id, token: w.token, words: w.words.map { String($0.prefix(2000)) }))
       case "POST /one/stirs": let i: DoorIDs = try said(); return .json(try await reach.stirs(Array(i.ids.prefix(200))))
+      case "POST /one/weights": let i: DoorIDs = try said(); return .json(try await reach.weights(Array(i.ids.prefix(200))))
+      case "POST /one/sweep": let w: DoorWords = try said(); return .json([try await reach.sweep(w.id)])
       case "POST /one/stop": let s: DoorStop = try said(); try await reach.stop(turn: s.turn, session: s.id)
       case "POST /one/turn": return .lines(try turn(try said()))
       case "POST /one/peek": let i: DoorIDs = try said(); await store.peek(i.ids.map { "s:" + $0 })
       case "POST /one/done": await take(try said())
+      // what the system wrote about the app on that device (OracleKit/Diary.swift): a report of numbers and addresses, kept as it is. The name is ours, and only so many of them stay
+      case "POST /one/diary":
+        guard a.body.count <= 3_000_000, (try? JSONSerialization.jsonObject(with: a.body)) is [String: Any] else { throw PurrError(status: 400, message: "not understood") }
+        try await keepsDiary(a.body)
       case "POST /one/plugins":
         guard var q = try? PluginAsk.read(a.body) else { throw PurrError(status: 400, message: "not understood") }
         guard PluginAsk.atDoor.contains(q.do), let plugins = await plugins else { throw PurrError(status: 404, message: "not here") }
@@ -172,6 +183,12 @@ import Observation
       }
       c.onTermination = { _ in run.cancel() }
     }
+  }
+  private func keepsDiary(_ d: Data) throws {
+    let f = store.files.folder.appending(path: "diary"), m = FileManager.default
+    try m.createDirectory(at: f, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
+    try d.write(to: f.appending(path: "\(Int(Date.now.timeIntervalSince1970 * 1000)).json"), options: .atomic)
+    for old in ((try? m.contentsOfDirectory(atPath: f.path)) ?? []).filter({ $0.wholeMatch(of: /[0-9]+\.json/) != nil }).sorted().dropLast(200) { try? m.removeItem(at: f.appending(path: old)) }
   }
   private func picture(_ soul: String) async -> Data? {
     guard let u = reach.board.faces[soul]?.image else { return nil }
@@ -250,8 +267,18 @@ import Observation
       n.at = min(n.at, n.changed)
       (n.by, n.title, n.issue, n.joined, n.question, n.choices, n.repo, n.body, n.wish) = ("", nil, nil, nil, nil, nil, nil, nil, nil)
       if [.reading, .asking, .proposed].contains(n.state) { n.state = n.reads ? .waiting : .open }
+      // (a new piece of work: from which chat, and nothing else is believed)
+      if let s = n.split { guard s.home.count <= 300 else { return nil }; var new = Split(home: s.home); new.isOpen = s.isOpen; n.split = new; n.reads = false; n.state = .open }
+      if var k = n.kept {
+        guard n.split == nil, k.to.count <= 300, k.files.count <= 10, k.files.allSatisfy({ $0.count <= 200 }) else { return nil }
+        (k.going, k.why, n.kept, n.reads, n.state) = (nil, nil, nil, false, .dropped); n.kept = k
+      }
       return n
     }
+    // (how far it is this Mac knows best. From there comes what the person wants)
+    if var s = mine.split { if let w = n.split?.wish { s.agreed = w == .merge ? n.split?.agreed.map { String($0.prefix(64)) } : nil; (s.wish, s.more) = (w, w == .more ? n.split?.more.map { String($0.prefix(20_000)) } : s.more) }; n.split = s; if n.state != mine.state { n.state = mine.state } } else { n.split = nil }
+    // (a device takes one out of a box, or says that it may go by itself. For whom it is, and what is in it, stays as it was written)
+    if var k = mine.kept { if let there = n.kept { k.whenFree = there.whenFree; if there.why == nil { k.why = nil }; n.kept = k }; n.state = .dropped } else { n.kept = nil }
     // a yes is for the words that stood there
     if n.wish == .approve, (n.title, n.repo, n.body) != (mine.title, mine.repo, mine.body) { n.wish = nil }
     (n.text, n.by, n.at, n.title, n.issue, n.joined, n.repo, n.body) = (mine.text, mine.by, mine.at, mine.title, mine.issue, mine.joined, mine.repo, mine.body)

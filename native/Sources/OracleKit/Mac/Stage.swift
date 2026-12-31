@@ -46,6 +46,8 @@ import SwiftUI
         parts = new + ["follow=" + v] + parts
       case "quit": exit(0)
       case "size": let s = v.split(separator: "x").compactMap { Double($0) }; if s.count == 2 { place(w, CGSize(width: s[0], height: s[1])) }
+      // (like a hand's, by the queue, and it takes a moment: what listens at a view of AppKit hears only this one)
+      case "tap": if xy.count == 2 { post(w, .leftMouseDown, xy[0], xy[1]); try? await Task.sleep(for: .milliseconds(70)); post(w, .leftMouseUp, xy[0], xy[1]); try? await Task.sleep(for: .milliseconds(120)) }
       case "click": if xy.count == 2 { mouse(w, xy[0], xy[1], .leftMouseDown, .leftMouseUp) }
       case "dclick": if xy.count == 2 { mouse(w, xy[0], xy[1], .leftMouseDown, .leftMouseUp, clicks: 2) }
       // with Option down

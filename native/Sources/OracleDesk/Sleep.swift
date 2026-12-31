@@ -65,12 +65,16 @@ extension Desk {
   /// only: these have a tick at first, and not everybody who is free
   func ask(many all: [Session], _ title: String, only: Set<String>? = nil) {
     horn = nil
+    // Opened for one team or one computer it has everybody all the same, and that one is chosen in the filters: one press more, and the others are there, too. (Nobody of them has a tick then but who may well sleep)
+    let some = all, everybody = machines.filter { !$0.isLost }.flatMap(\.sessions), here = Set(some.map(\.id)), hosts = Set(some.map(\.host)), crews = Set(some.map(Many.crew))
+    let isPart = !some.isEmpty && some.count < everybody.count && here.isSubset(of: Set(everybody.map(\.id))), all = isPart ? everybody : some
     let a = Advisor(self), order = all.map { ($0, a.advice($0).rawValue, heard($0)) }.sorted { ($0.1, $0.2, $0.0.id) < ($1.1, $1.2, $1.0.id) }.map(\.0)
-    many = Many(title, order, free: only ?? Set(free(all).filter { !isOften($0) }.map(\.id)))
-    if let m = many { Task { await m.look(reach) } }
+    many = Many(title, order, free: only ?? Set(free(some).filter { !isOften($0) }.map(\.id)).union(isPart ? free(all).filter { !here.contains($0.id) && !isOften($0) && a.advice($0) == Advice.allCases[0] }.map(\.id) : []))
+    if isPart { many?.begins(hosts, crews.count < Set(everybody.filter { hosts.contains($0.host) }.map(Many.crew)).count ? crews : []) }
+    if let m = many { Task { await m.look(reach) }; Task { await m.weigh(reach) } }
   }
   func go(_ m: Many) {
-    let who = m.goers, names = Dictionary(who.map { ($0.id, called($0)) }) { a, _ in a }
+    let who = m.goers, clears = m.sweeps ? m.places(who) : [:], folders = who.reduce(into: [String: Set<String>]()) { if let f = m.weights[$1.id]?.folder { $0[f, default: []].insert($1.id) } }, names = Dictionary(who.map { ($0.id, called($0)) }) { a, _ in a }
     many = nil
     Task {
       var done: [Session] = [], bar: UUID?, back = false
@@ -88,6 +92,10 @@ extension Desk {
         for _ in 0..<3 { next() }
         for await s in g { if let s { done.append(s); if back { wakeUp(s.session) } else { tell() } }; next() }
       }
+      // (what they built: only where all of them sleep now, and nobody was taken back. The computer itself looks once more whether anything runs there)
+      let sleep = Set(done.map(\.id)); var freed = 0.0
+      for f in clears.keys.sorted() where !back && folders[f]?.isSubset(of: sleep) == true { freed += (try? await reach.sweep(f)) ?? 0 }
+      if freed > 0, bar != nil, told?.id == bar { told?.what += L(" ล้างดิสก์ \(Claim.words(freed))", ". \(Claim.words(freed)) of disk cleared") }
       if done.isEmpty { told = who.first.map { Told(face: face($0), who: called($0), what: L("ยังตื่นอยู่", "is still awake"), undo: nil) } } else if who.count > done.count { tell(who.count - done.count) }
     }
   }
@@ -99,23 +107,51 @@ extension Desk {
   let title: String, all: [Session]
   var picked: Set<String>
   private(set) var stirs: [String: [Stir]] = [:]
-  private(set) var isRead = false
+  /// asked so far: those on the page first, the others behind them
+  private var asked: Set<String> = []
+  private var weighed: Set<String> = []
+  var isRead: Bool { goers.allSatisfy { asked.contains($0.id) } }
+  func isAsked(_ s: Session) -> Bool { asked.contains(s.id) }
   /// Only those on these computers, and in these herdr sessions ("m5 laris-co"); none chosen: all of them. Whoever is not shown does not sleep either, ticked or not
   private(set) var hosts: Set<String> = []
   private(set) var crews: Set<String> = []
   static func crew(_ s: Session) -> String { s.host + " " + s.hsession }
   func turns(host h: String) { hosts.formSymmetricDifference([h]); if !hosts.isEmpty { crews = crews.filter { c in all.contains { Self.crew($0) == c && hosts.contains($0.host) } } } }
   func turns(crew c: String) { crews.formSymmetricDifference([c]) }
+  /// what is chosen, in words
+  var said: String { crews.isEmpty ? hosts.isEmpty ? L("ทุกเครื่อง", "All computers") : hosts.sorted().joined(separator: ", ") : crews.sorted().map { c in let p = c.split(separator: " ", maxSplits: 1); return p.count == 2 ? L("\(p[1]) บน \(p[0])", "\(p[1]) on \(p[0])") : c }.joined(separator: ", ") }
+  func begins(_ h: Set<String>, _ c: Set<String>) { (hosts, crews) = (h, c) }
   func showsAll() { (hosts, crews) = ([], []) }
   var shown: [Session] { all.filter { (hosts.isEmpty || hosts.contains($0.host)) && (crews.isEmpty || crews.contains(Self.crew($0))) } }
   /// who sleeps when one presses the button
   var goers: [Session] { shown.filter { picked.contains($0.id) } }
   init(_ title: String, _ all: [Session], free: Set<String>) { (self.title, picked, self.all) = (title, free, all) }
+  /// what each gives back, measured when the sheet comes up. Until then, and for whoever does not answer, what is usual
+  private(set) var weights: [String: Weight] = [:]
+  var isWeighed: Bool { shown.allSatisfy { weighed.contains($0.id) } }
+  /// and what they built is cleared, too. Nobody does that unasked
+  var sweeps = false
+  /// the numbers computer by computer
+  var isSplit = false
+  static let usual = 0.37 * 1_073_741_824
+  func ram(_ all: [Session]) -> Double { all.reduce(0) { $0 + (weights[$1.id]?.ram ?? Self.usual) } }
+  /// each place once, and only where everybody who stands in it goes to sleep
+  func places(_ all: [Session]) -> [String: Double] {
+    let goes = Set(all.map(\.id)), stays = Set(self.all.filter { !goes.contains($0.id) }.compactMap { weights[$0.id]?.folder })
+    return Dictionary(all.compactMap { s in weights[s.id].flatMap { w in w.folder.flatMap { f in w.disk > 0 && !stays.contains(f) ? (f, w.disk) : nil } } }) { a, _ in a }
+  }
+  func disk(_ all: [Session]) -> Double { places(all).values.reduce(0, +) }
+  private var turns: [[Session]] { let first = shown, there = Set(first.map(\.id)); return [first, all.filter { !there.contains($0.id) }].filter { !$0.isEmpty } }
+  func weigh(_ reach: any Reaching) async {
+    for some in turns { let r = (try? await reach.weights(some.filter { $0.agent == "claude" }.map(\.id))) ?? [:]; weights.merge(r) { $1 }; weighed.formUnion(some.map(\.id)) }
+  }
   func look(_ reach: any Reaching) async {
-    let r = (try? await reach.stirs(all.filter { $0.agent == "claude" }.map(\.id))) ?? [:]
-    (stirs, isRead) = (r, true)
-    // who has a bot, or something that runs, stands there without a tick
-    picked = picked.filter { r[$0]?.isEmpty == true }
+    for some in turns {
+      let r = (try? await reach.stirs(some.filter { $0.agent == "claude" }.map(\.id))) ?? [:], ids = Set(some.map(\.id))
+      stirs.merge(r) { $1 }; asked.formUnion(ids)
+      // who has a bot, or something that runs, stands there without a tick
+      picked = picked.filter { !ids.contains($0) || r[$0]?.isEmpty == true }
+    }
   }
 }
 
@@ -266,12 +302,13 @@ struct WakeStrip: View {
 struct FreeMoon: View {
   let desk: Desk, all: [Session], title: String
   @Environment(\.isNarrow) private var narrow
+  @Environment(\.isPhone) private var phone
   var body: some View {
     let n = desk.free(all).count
     Hover("free:" + title) { over in
       Button { desk.ask(many: all, title) } label: {
         HStack(spacing: 4) { Image(systemName: Resting.moon).font(.system(size: 12, weight: .medium)); Text("\(n)").font(Role.small.font).monospacedDigit() }.foregroundStyle(over ? T.text : T.text2).fixedSize()
-          .frame(width: narrow ? 44 : 50, height: 40).background(T.ink(over ? 0.08 : 0), in: .capsule).contentShape(Rectangle())
+          .frame(width: narrow ? 44 : 50, height: phone ? 44 : 40).background(T.ink(over ? 0.08 : 0), in: .capsule).contentShape(Rectangle())
       }.buttonStyle(.plain).hand().help(Desk.words(n)).accessibilityLabel(Desk.words(n) + ", " + title)
     }.opacity(n > 1 ? 1 : 0).disabled(n < 2).accessibilityHidden(n < 2).padding(.leading, narrow ? 2 : 8)
   }
@@ -322,17 +359,18 @@ struct ManySheet: View {
   let desk: Desk, m: Many
   var body: some View {
     GeometryReader { g in
-      let narrow = g.size.width < 600, n = m.goers.count, row = Hand.tile - 2, shown = m.shown, hasChips = Set(m.all.map(Many.crew)).count > 1, most = g.size.height - (narrow ? 230 : 290) - (hasChips ? 104 : 0), advisor = Advisor(desk), parts = Dictionary(grouping: shown) { advisor.advice($0, m.stirs[$0.id] ?? []) }, title: CGFloat = 46
+      let narrow = g.size.width < 600, n = m.goers.count, row = Hand.tile - 2, shown = m.shown, hasChips = Set(m.all.map(Many.crew)).count > 1, most = g.size.height - (narrow ? 230 : 290) - Claim.high(m) - (hasChips ? 104 : 0), advisor = Advisor(desk), parts = Dictionary(grouping: shown) { advisor.advice($0, m.stirs[$0.id] ?? []) }, title: CGFloat = 46
       ZStack(alignment: .top) {
         Veil { desk.many = nil }
         VStack(spacing: 0) {
           HStack(spacing: 13) {
             Image(systemName: Resting.moon).font(.system(size: 19, weight: .semibold)).foregroundStyle(T.onText).frame(width: 46, height: 46).background(T.text, in: .circle)
-            VStack(alignment: .leading, spacing: 0) { Txt(L("ให้ใครหลับบ้าง", "Who shall sleep?"), .crew, T.text); Txt(m.title, .small, T.text2).lineLimit(1) }
+            VStack(alignment: .leading, spacing: 0) { Txt(L("ให้ใครหลับบ้าง", "Who shall sleep?"), .crew, T.text); Txt(m.said, .small, T.text2).lineLimit(1) }
             Spacer(minLength: 0)
             Button { desk.many = nil } label: { Image(systemName: "xmark").font(.system(size: 13, weight: .bold)).foregroundStyle(T.text).frame(width: Hand.level + 8, height: Hand.level + 8).background(T.ink(0.09), in: .circle).contentShape(Circle()) }.buttonStyle(.plain).hand().accessibilityLabel(L("ปิด", "Close"))
           }.padding(.horizontal, 18).padding(.vertical, 14)
           if hasChips { ManyChips(m: m).padding(.bottom, 12) }
+          Claim(desk: desk, m: m, narrow: narrow).padding(.horizontal, 18).padding(.bottom, 12)
           Rectangle().fill(T.line).frame(height: 1)
           ScrollView {
             LazyVStack(spacing: 0) {
@@ -346,7 +384,7 @@ struct ManySheet: View {
           }.frame(height: min(max(row * 2, most), CGFloat(shown.count) * row + CGFloat(parts.count) * title + 8))
           Rectangle().fill(T.line).frame(height: 1)
           HStack(spacing: 12) {
-            Txt(L("บทสนทนาอยู่ครบ", "Every conversation stays") + (n == 0 ? "" : L(" คืนหน่วยความจำ\(Resting.room(n))", ". Frees \(Resting.room(n))")), .small, T.text2).lineLimit(2).fixedSize(horizontal: false, vertical: true)
+            Txt(L("บทสนทนาอยู่ครบ", "Every conversation stays"), .small, T.text2).lineLimit(2).fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 0)
             Button { desk.go(m) } label: { HStack(spacing: 7) { Image(systemName: Resting.moon).font(.system(size: 13, weight: .bold)); Text(L("ให้ \(n) ตัวหลับ", "Let \(n) sleep")) } }.buttonStyle(Pill(kind: .primary, height: 44)).disabled(n == 0 || !m.isRead).fixedSize()
           }.padding(.leading, 18).padding(.trailing, 14).padding(.vertical, 12)
@@ -358,7 +396,7 @@ struct ManySheet: View {
     }.background { Button("") { desk.many = nil }.keyboardShortcut(.cancelAction).opacity(0).accessibilityHidden(true) }
   }
   private func line(_ s: Session) -> some View {
-    let on = m.picked.contains(s.id), mood = Mood(s), name = desk.names[s.id] ?? s.soul, about = [Set(m.all.map(\.host)).count > 1 ? desk.at(s) : "", s.about(desk.me)].filter { !$0.isEmpty }.joined(separator: " · "), why = m.stirs[s.id] ?? [], can = desk.canSleep(s) && (!m.isRead || m.stirs[s.id] != nil)
+    let on = m.picked.contains(s.id), mood = Mood(s), name = desk.names[s.id] ?? s.soul, about = [Set(m.all.map(\.host)).count > 1 ? desk.at(s) : "", s.about(desk.me)].filter { !$0.isEmpty }.joined(separator: " · "), why = m.stirs[s.id] ?? [], can = desk.canSleep(s) && (!m.isAsked(s) || m.stirs[s.id] != nil)
     let says = why.contains(.bot) && mood != .works && mood != .needs ? L("มีบอท จะออฟไลน์", "has a bot: it goes offline") : mood == .needs || why.contains(.asks) ? L("รอคุณตอบ", "waits for you") : mood == .works || why.contains(.works) ? L("กำลังทำงาน", "at work") : !can ? L("ให้หลับไม่ได้", "cannot sleep") : ""
     return Button { if on { m.picked.remove(s.id) } else { m.picked.insert(s.id) } } label: {
       HStack(spacing: 11) {
@@ -369,6 +407,7 @@ struct ManySheet: View {
         // since when nobody heard of it: that is what one decides by
         if says.isEmpty, desk.isOften(s), let h = desk.heat(s) { HStack(spacing: 6) { HeatBadge(heat: h, ground: T.bar); Txt(L("คุยบ่อย", "talked to a lot"), .small, Heat.text).lineLimit(1) }.fixedSize() }
         else if says.isEmpty { HStack(spacing: 5) { if desk.isPinned(s) { Image(systemName: "pin.fill").font(.system(size: 9)).foregroundStyle(T.text2) }; let at = desk.heard(s); Txt(at > 0 ? Desk.quiet(at) : L("ไม่รู้ว่าเมื่อไร", "nobody knows since when"), .small, T.text2).monospacedDigit() }.lineLimit(1).fixedSize() }
+        if m.isWeighed, let w = m.weights[s.id], w.ram > 0 { Txt(Claim.words(w.ram), .small.weight(.semibold), on ? T.text : T.text3).monospacedDigit().lineLimit(1).frame(width: 62, alignment: .trailing) }
         if !says.isEmpty { Txt(says, .small, mood == .needs ? T.needsText : mood == .works || why.contains(.works) ? T.worksText : T.text2).lineLimit(1).fixedSize() }
       }.padding(.horizontal, 18).frame(maxHeight: .infinity).opacity(can ? 1 : 0.5).contentShape(Rectangle())
     }.buttonStyle(.plain).hand(can).disabled(!can).accessibilityLabel([name, says.isEmpty ? desk.isOften(s) ? desk.heat(s)?.spoken ?? "" : desk.heard(s) > 0 ? Desk.quiet(desk.heard(s)) : "" : says, about].filter { !$0.isEmpty }.joined(separator: ", ")).accessibilityAddTraits(on ? .isSelected : [])

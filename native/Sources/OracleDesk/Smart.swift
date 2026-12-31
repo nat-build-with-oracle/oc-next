@@ -42,6 +42,7 @@ extension Desk {
 /// Under those at work, when it is worth it: how many may well sleep. Put away it stays away for half a day
 struct SmartLine: View {
   let desk: Desk
+  @Environment(\.isPhone) private var phone
   @Environment(\.isNarrow) private var narrow
   var body: some View {
     let n = Date.now.timeIntervalSince1970 - desk.hushed < 43_200 ? 0 : desk.sleepers.count
@@ -55,10 +56,10 @@ struct SmartLine: View {
               Txt(L("เงียบเกิน 3 ชั่วโมง คืนหน่วยความจำ\(Resting.room(n))", "Quiet for over 3 hours. Frees \(Resting.room(n))"), .small, T.text2).lineLimit(narrow ? 2 : 1).fixedSize(horizontal: false, vertical: true)
             }
             Spacer(minLength: 6)
-            Txt(L("ดูว่ามีใครบ้าง", "See who"), .small.weight(.semibold), T.text).fixedSize(); Image(systemName: "chevron.right").font(.system(size: 11, weight: .bold)).foregroundStyle(T.text2)
+            if !phone { Txt(L("ดูว่ามีใครบ้าง", "See who"), .small.weight(.semibold), T.text).fixedSize() }; Image(systemName: "chevron.right").font(.system(size: 11, weight: .bold)).foregroundStyle(T.text2)
           }.contentShape(Rectangle())
         }.buttonStyle(.plain).hand().accessibilityLabel(L("\(n) ตัวหลับได้แล้ว ดูว่ามีใครบ้าง", "\(n) may well sleep. See who"))
-        Button { withAnimation(Motion.isLess ? nil : .easeOut(duration: 0.18)) { desk.hushed = Date.now.timeIntervalSince1970 } } label: { Image(systemName: "xmark").font(.system(size: 11, weight: .bold)).foregroundStyle(T.text2).frame(width: 36, height: 44).contentShape(Rectangle()) }.buttonStyle(.plain).hand().accessibilityLabel(L("ไว้ทีหลัง", "Not now"))
+        Button { withAnimation(Motion.isLess ? nil : .easeOut(duration: 0.18)) { desk.hushed = Date.now.timeIntervalSince1970 } } label: { Image(systemName: "xmark").font(.system(size: 11, weight: .bold)).foregroundStyle(T.text2).frame(width: phone ? 44 : 36, height: 44).contentShape(Rectangle()) }.buttonStyle(.plain).hand().accessibilityLabel(L("ไว้ทีหลัง", "Not now"))
       }.padding(.leading, 12).padding(.trailing, 4).padding(.vertical, 8).background(T.well, in: .rect(cornerRadius: 18, style: .continuous)).padding(.horizontal, narrow ? 12 : 24).padding(.bottom, 16)
     }
   }

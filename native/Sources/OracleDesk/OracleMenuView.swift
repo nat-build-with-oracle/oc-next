@@ -183,7 +183,7 @@ private struct MenuCard: View {
           let here = p.id == o.session.id, mood = Mood(p.session), words = desk.called(p, among: o.spots)
           press("spot:" + p.id, "\(p.words), \(p.about)") { on in
             HStack(spacing: 6) { MenuDot(mood: mood).frame(width: Hand.hasTouch ? 13 : 11, height: Hand.hasTouch ? 13 : 11); Txt(words, .small.weight(.semibold), T.text).lineLimit(1).truncationMode(.middle) }.padding(.horizontal, 7)
-              .frame(maxWidth: .infinity).frame(height: Hand.chip).background(T.ink(on ? 0.2 : 0.1), in: .capsule).overlay { if here { Capsule().strokeBorder(T.ink(0.65), lineWidth: 1.5) } }.contentShape(Capsule())
+              .frame(maxWidth: .infinity).frame(height: Hand.chip).background(T.ink(on ? 0.2 : 0.1), in: .capsule).overlay { if here { PillRim(T.ink(0.65), lineWidth: 1.5) } }.contentShape(Capsule())
           }.help(p.words + "\n" + p.about)
         }
         if ids.last == "places" { press("places", L("ดูทั้งหมด", "See all of them")) { on in Txt("+\(n - some.count)", .small.weight(.semibold), T.text).padding(.horizontal, 9).frame(height: Hand.chip).background(T.ink(on ? 0.2 : 0.1), in: .capsule).contentShape(Capsule()) } }

@@ -101,11 +101,14 @@ struct Pill: ButtonStyle {
     let label: L, pressed: Bool, kind: Kind, height: CGFloat
     @State private var over = false
     @Environment(\.isEnabled) private var on
+    @Environment(\.isPhone) private var phone
     var body: some View {
+      // (on a phone a finger has 44 points of it: a large one is drawn so high, a small one is taken over its edge)
+      let tall = phone && height >= 40 ? max(44, height) : height
       label.font(.system(size: height >= 40 ? Role.row.size : Role.small.size, weight: .semibold)).lineLimit(1).fixedSize().foregroundStyle(kind == .primary ? T.onText : kind == .quiet ? T.text : T.text2)
-        .padding(.horizontal, height >= 40 ? 18 : 12).frame(height: height)
+        .padding(.horizontal, height >= 40 ? 18 : 12).frame(height: tall)
         .background(kind == .primary ? T.text : kind == .quiet ? T.ink(0.08) : .clear, in: .capsule).overlay(Capsule().fill(kind == .primary ? T.onText.opacity(over && on ? 0.12 : 0) : T.ink(over && on ? 0.06 : 0)))
-        .scaleEffect(pressed ? 0.98 : 1).opacity(on ? 1 : 0.4).contentShape(Capsule()).hand().onHover { over = $0 }.animation(.easeOut(duration: 0.12), value: over)
+        .scaleEffect(pressed ? 0.98 : 1).opacity(on ? 1 : 0.4).contentShape(Capsule().inset(by: phone ? min(0, (tall - 44) / 2) : 0)).hand().onHover { over = $0 }.animation(.easeOut(duration: 0.12), value: over)
     }
   }
 }
@@ -113,12 +116,13 @@ struct Pill: ButtonStyle {
 /// the round "+" at the end of a row: a new session right there
 struct Plus: View {
   let words: String, quiet: Bool, action: () -> Void
+  @Environment(\.isPhone) private var phone
   @State private var over = false
   @Environment(\.isEnabled) private var on
   var body: some View {
     Button(action: action) {
       Image(systemName: "plus").font(.system(size: 14, weight: .semibold)).foregroundStyle(T.text).frame(width: 40, height: 40)
-        .background(Circle().fill(quiet ? .clear : T.ink(0.08))).overlay(Circle().fill(T.ink(over && on ? 0.08 : 0))).contentShape(Circle())
+        .background(Circle().fill(quiet ? .clear : T.ink(0.08))).overlay(Circle().fill(T.ink(over && on ? 0.08 : 0))).frame(width: phone ? 44 : 40, height: phone ? 44 : 40).contentShape(Circle())
     }.buttonStyle(.plain).hand().opacity(on ? 1 : 0.35).onHover { over = $0 }.animation(.easeOut(duration: 0.12), value: over).help(words).accessibilityLabel(words)
   }
 }
@@ -143,4 +147,6 @@ extension View {
 }
 /// too narrow for names, ticks and numbers side by side
 /// isSlim: a phone
-extension EnvironmentValues { @Entry var isNarrow = false; @Entry var isRoomy = false; @Entry var isSlim = false }
+extension EnvironmentValues { @Entry var isNarrow = false; @Entry var isRoomy = false; @Entry var isSlim = false
+  /// The window itself is as narrow as a phone, under a finger: not only what is left of it beside a card
+  @Entry var isPhone = false }

@@ -43,6 +43,8 @@ struct MissionView: View {
   @State private var turned: Set<Int> = []
   /// steps that are open, by where they stand: "2.0", "2.0.1"
   @State private var opened: Set<String> = []
+  /// what is through is folded away, like the steps of an answer; these are drawn out: "m2" the milestones from there on, "1" the steps of the second one, "1.0" the smaller ones in its first
+  @State private var past: Set<String> = []
   /// the same mission by the clock: all that began, ended or was proven, the newest first
   @State private var isLine = false
   /// an earlier mission is looked at, by its place among them; nil: this one
@@ -92,7 +94,17 @@ struct MissionView: View {
         let all = Moment.all(m)
         if !all.isEmpty { HStack(spacing: 0) { half(L("แผน", "Plan"), !isLine) { isLine = false }; half(L("ตามเวลา", "By time"), isLine) { isLine = true } }.padding(3).background(T.ink(0.08), in: .capsule).padding(.top, 18) }
         if isLine, !all.isEmpty { timeline(all).padding(.top, 14) } else {
-        VStack(alignment: .leading, spacing: 0) { ForEach(Array(m.milestones.enumerated()), id: \.offset) { i, x in milestone(x, i, isLast: i == m.milestones.count - 1) } }.padding(.top, 20)
+        VStack(alignment: .leading, spacing: 0) { let whole = m.milestones.allSatisfy { $0.state == .done }
+          ForEach(Self.runs(m.milestones.map(\.state), whole: whole), id: \.first) { run in
+            if let key = run.key.map({ "m\($0)" }) {
+              HStack(alignment: .top, spacing: 12) {
+                VStack(spacing: 4) { MissionMark(state: .done, size: 24); if past.contains(key) || run.at.last != m.milestones.count - 1 { Rectangle().fill(T.done.opacity(0.55)).frame(width: 2).frame(maxHeight: .infinity) } }
+                through(key, L("เสร็จแล้ว \(run.at.count) หมุด", run.at.count == 1 ? "1 milestone done" : "\(run.at.count) milestones done")).padding(.top, -4).padding(.bottom, 16)
+                Spacer(minLength: 0)
+              }.fixedSize(horizontal: false, vertical: true)
+              if past.contains(key) { ForEach(run.at, id: \.self) { i in milestone(m.milestones[i], i, isLast: i == m.milestones.count - 1) } }
+            } else { ForEach(run.at, id: \.self) { i in milestone(m.milestones[i], i, isLast: i == m.milestones.count - 1) } }
+          } }.padding(.top, 20)
         }
         if i == nil {
           FlowRow(spacing: 8) {
@@ -132,6 +144,9 @@ struct MissionView: View {
     guard let i = path.first, let m = desk.mission(of: s), m.milestones.indices.contains(i) else { return }
     let isAt = m.milestones[i].state == .now || m.milestones[i].state == .blocked
     if isAt { turned.remove(i) } else { turned.insert(i) }
+    // (it may be folded away among those that are through)
+    if m.milestones[i].state == .done, let k = Self.runs(m.milestones.map(\.state), whole: false).first(where: { $0.at.contains(i) })?.key { past.insert("m\(k)") }
+    for n in 1...2 where path.count > n { past.insert(path.prefix(n).map(String.init).joined(separator: ".")) }
     for n in 2...3 where path.count >= n { opened.insert(path.prefix(n).map(String.init).joined(separator: ".")) }
   }
   /// Every one of them says when. One that has no time says that, too: it is the first thing to ask about
@@ -183,10 +198,31 @@ struct MissionView: View {
           if !x.flow.isEmpty { flow(x.flow) }
           if x.detail != nil || x.proof != nil || x.steps.isEmpty { more(x.title, x.state, x.detail, x.proof) }
           times(x.told, x.seen, x.state)
-          VStack(alignment: .leading, spacing: 2) { ForEach(Array(x.steps.enumerated()), id: \.offset) { n, t in step(t, "\(i).\(n)") } }
+          VStack(alignment: .leading, spacing: 2) { steps(x.steps, "\(i)") }
         }
       }.padding(.bottom, isLast ? 14 : 20)
     }.fixedSize(horizontal: false, vertical: true)
+  }
+  /// Those that are through and stand together are one line. key: the first of them; nil: they are shown as they are. (Where nothing else is left there is nothing to fold them away for)
+  private struct Run { let at: [Int], key: Int?; var first: Int { at[0] } }
+  private static func runs(_ all: [Mission.State], whole: Bool) -> [Run] {
+    guard !whole else { return all.isEmpty ? [] : [Run(at: Array(all.indices), key: nil)] }
+    var out: [Run] = []
+    for (i, x) in all.enumerated() { if x == .done, let l = out.last, let k = l.key { out[out.count - 1] = Run(at: l.at + [i], key: k) } else { out.append(Run(at: [i], key: x == .done ? i : nil)) } }
+    return out
+  }
+  /// all the steps that are through in one line, wherever they stand, and those that are not under it
+  @ViewBuilder private func steps(_ all: [Mission.Item], _ at: String, isSmall: Bool = false) -> some View {
+    let done = all.indices.filter { all[$0].state == .done }, folds = !done.isEmpty && done.count < all.count
+    if folds { through(at, L("เสร็จแล้ว \(done.count) ขั้น", done.count == 1 ? "1 step done" : "\(done.count) steps done")).padding(.vertical, 4) }
+    ForEach(all.indices.filter { !folds || past.contains(at) || all[$0].state != .done }, id: \.self) { n in step(all[n], "\(at).\(n)", isSmall: isSmall) }
+  }
+  private func through(_ key: String, _ words: String) -> some View {
+    let open = past.contains(key)
+    return Button { withAnimation(Motion.isLess ? nil : .easeOut(duration: 0.18)) { past.formSymmetricDifference([key]) } } label: {
+      HStack(spacing: 7) { Image(systemName: "checkmark").font(.system(size: 10.5, weight: .bold)).foregroundStyle(T.done); Txt(words, .small.weight(.medium), T.text2).lineLimit(1); Image(systemName: "chevron.down").font(.system(size: 10, weight: .semibold)).foregroundStyle(T.text2).rotationEffect(.degrees(open ? 180 : 0)) }
+        .padding(.horizontal, 12).frame(height: Hand.hasTouch ? 36 : 28).background(T.ink(0.06), in: .capsule).contentShape(Capsule())
+    }.buttonStyle(.plain).hand().accessibilityValue(open ? L("กางอยู่", "unfolded") : "")
   }
   /// One step: a press tells what was done, and shows what one can hold it against. Its smaller steps stand in it
   private func step(_ t: Mission.Item, _ at: String, isSmall: Bool = false) -> AnyView {
@@ -211,7 +247,7 @@ struct MissionView: View {
         VStack(alignment: .leading, spacing: 8) {
           more(t.title, t.state, t.detail, t.proof)
           times(t.told, t.seen, t.state)
-          if !few.isEmpty { VStack(alignment: .leading, spacing: 0) { ForEach(Array(few.enumerated()), id: \.offset) { n, x in step(x, "\(at).\(n)", isSmall: true) } } }
+          if !few.isEmpty { VStack(alignment: .leading, spacing: 0) { steps(few, at, isSmall: true) } }
         }.padding(.leading, isSmall ? 26 : 29).padding(.bottom, 8)
       }
     })

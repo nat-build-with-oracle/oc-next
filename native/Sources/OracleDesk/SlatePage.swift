@@ -72,7 +72,7 @@ struct SlateCamera: View {
     GeometryReader { g in
       let ground = desk.ground(g.size.width), isHere = desk.list == .canvas && desk.opener == nil && !desk.isCarrying && !desk.pad.hasIdea && desk.slate.near == nil && ground.hasFoot, side: CGFloat = g.size.width < 600 ? 12 : 20
       // (over a face that stands at that corner)
-      let lift: CGFloat = desk.faces.contains { $0.side == .right && $0.high > 0.8 } ? Hand.bubble + 20 : 0, of = desk.easel, going = desk.slate.coming > 0
+      let lift: CGFloat = !desk.isPhone && desk.faces.contains { $0.side == .right && $0.high > 0.8 } ? Hand.bubble + 20 : 0, of = desk.easel, going = desk.slate.coming > 0
       ZStack(alignment: .bottomTrailing) {
         Color.clear.allowsHitTesting(false)
         if isHere {

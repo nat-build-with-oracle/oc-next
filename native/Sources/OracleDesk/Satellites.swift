@@ -162,7 +162,7 @@ struct Satellites: View {
     switch s.what {
     case .deed(let symbol):
       Circle().fill(isOn ? T.accent : T.text).frame(width: z, height: z).overlay { Image(systemName: symbol).font(.system(size: z * 0.38, weight: .semibold)).foregroundStyle(isOn ? .white : T.onText) }
-        .overlay(alignment: .topTrailing) { if s.asks > 0 { Text("\(s.asks)").font(.system(size: 12, weight: .bold)).foregroundStyle(.white).padding(.horizontal, 5).frame(minWidth: 20, minHeight: 20).background(T.needs, in: .capsule).overlay(Capsule().strokeBorder(T.page, lineWidth: 2).padding(-1)).offset(x: 5, y: -4) } }
+        .overlay(alignment: .topTrailing) { if s.asks > 0 { Text("\(s.asks)").font(.system(size: 12, weight: .bold)).foregroundStyle(.white).padding(.horizontal, 5).frame(minWidth: 20, minHeight: 20).background(T.needs, in: .capsule).overlay(PillRim(T.page, lineWidth: 2).padding(-1)).offset(x: 5, y: -4) } }
         .shadow(color: .black.opacity(0.3), radius: 8, y: 3)
     case .spot(let p):
       let mood = Mood(p.session)

@@ -2,7 +2,7 @@ import CryptoKit
 import Foundation
 
 // What the Oracle One of a Mac, which runs the plugins, says to whoever shows them (Oracle Desk through a socket, a device through the door) and to the command `desk plugin`.
-// There is no word here for switching one on, for allowing it something or for going back to an old version: that is a press in Oracle One itself, and nothing else reaches it.
+// There is no word here that switches one on by itself: a yes is a press in Oracle One, or it is signed in the chip of a device that the person allowed there, after a finger or a face (PluginFar.swift).
 
 /// one line on the socket. `do`: list, add, call, pack, off, remove for an agent; look, press, card, guest and fares for an app that shows them (tiles and view: the same for one that is older than look)
 public struct PluginAsk: Codable, Sendable {
@@ -27,7 +27,9 @@ public struct PluginAsk: Codable, Sendable {
   public var file: String?, number: Int?
   /// the folder of the one who asks, and by that its name
   public var from: String?
-  enum CodingKeys: String, CodingKey { case `do`, id, tool, input, place, press, value, lang, again, size, wants, sum, calm, at, look, manifest, wasm, sources, file, number, from, of }
+  /// With bind: the open half of the device's key, and its name. With bound, offer and say: which device. With say: what the yes is for, the Mac's word, and the signature over all of it
+  public var key: Data?, name: String?, hand: String?, hash: String?, granted: [Want]?, word: String?, sign: Data?
+  enum CodingKeys: String, CodingKey { case `do`, id, tool, input, place, press, value, lang, again, size, wants, sum, calm, at, look, manifest, wasm, sources, file, number, from, of, key, name, hand, hash, granted, word, sign }
   public init(do what: String, id: String? = nil, tool: String? = nil, input: JSON? = nil, place: PluginPlace? = nil, press: String? = nil, value: String? = nil, lang: String? = nil, again: Bool? = nil) {
     (self.do, self.id, self.tool, self.input, self.place, self.press, self.value, self.lang, self.again) = (what, id, tool, input, place, press, value, lang, again)
   }
@@ -52,7 +54,9 @@ public struct PluginAsk: Codable, Sendable {
     return q
   }
   /// What a device may ask through the door. Not `add` nor `remove`, no tool, and not the card: that is on the Mac
-  public static let atDoor: Set<String> = ["look", "press", "off", "heard"]
+  public static let atDoor: Set<String> = byHand.union(["look", "press", "off", "heard"])
+  /// the way to a yes from a device, and only through the door
+  public static let byHand: Set<String> = ["bind", "bound", "offer", "say"]
   /// where Oracle One listens on this Mac, for this account alone
   public static func socket(_ folder: String? = nil) -> String {
     let env = ProcessInfo.processInfo.environment

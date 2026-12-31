@@ -4,6 +4,10 @@ import SwiftUI
 
 /// where things stand in a row: the ticks of a computer and of its herdr sessions begin on one line
 enum Lane {
+  /// what lies in something else is moved in so far
+  static func nest(_ narrow: Bool) -> CGFloat { narrow ? 12 : side + chevron }
+  /// and there its own edge is so wide that its name begins where that of the computer does: after a sign of 28 instead of one of `sign` with 12 behind it
+  static func edge(_ inset: CGFloat) -> CGFloat { inset == side + chevron ? side + chevron + sign + 12 - inset - chevron - 28 : side }
   static let side: CGFloat = 16, chevron: CGFloat = 24, count: CGFloat = 64
   #if os(iOS)
   /// from the left edge of a row to the ticks; the sign of a computer; a session
@@ -23,7 +27,7 @@ struct Overview<Top: View>: View {
     let all = desk.rows(under: over), pins = desk.pinsAside ? [] : desk.pins, isList = desk.page.isList
     GeometryReader { g in
       // whoever is looked at stands beside the page, not on it
-      let ground = desk.under(g.size.width), isGone = desk.ground(g.size.width).isFull, room = g.size.width - ground.taken, gut = desk.gutters(room), width = room - gut.left - gut.right, narrow = room < 600, slim = width < 480 || g.size.height < 420
+      let ground = desk.under(g.size.width), isGone = desk.ground(g.size.width).isFull, width = g.size.width - ground.taken, narrow = width < 600, slim = width < 480 || g.size.height < 420
       VStack(spacing: 0) {
         top()
         if !pins.isEmpty, !(slim && Hand.hasTouch && desk.list == .canvas) { PinBar(desk: desk, pins: pins) }
@@ -39,19 +43,20 @@ struct Overview<Top: View>: View {
               }.frame(maxWidth: 1100).frame(maxWidth: .infinity)
               // (what the person has put there, on the first page alone. All of them live in Apps)
               if desk.isFirst { PluginTiles(desk: desk, width: width) }
-              VStack(spacing: 0) { if desk.list == .works { ForEach(desk.works) { WorkRow(desk: desk, w: $0) } } else if isList { ForEach(all) { MachineRow(desk: desk, m: $0) } } }.padding(.horizontal, narrow ? 8 : 24).onHover { over = $0 }
+              VStack(spacing: 0) { if desk.list == .works { ForEach(desk.works) { WorkRow(desk: desk, w: $0) } } else if isList { FoldKeys(desk: desk); ForEach(all) { MachineRow(desk: desk, m: $0) } } }.padding(.horizontal, narrow ? 8 : 24).onHover { over = $0 }
               if desk.list == .tasks { TasksPage(desk: desk) }
               if desk.list == .canvas { SlatePage(desk: desk, wide: min(1680, width), tall: max(360, g.size.height - (slim ? 170 : pins.isEmpty ? 276 : 340))) }
               if desk.page == .apps { AppsPage(desk: desk, width: min(1100, width)) }
               if case .pack(let id) = desk.page { PackPage(desk: desk, id: id, width: min(1100, width)).id(id) }
               if !all.isEmpty { foot(narrow) }
-            }.overlayPreferenceValue(FaceSpots.self) { Flight(desk: desk, spots: $0) }.frame(minWidth: 0, maxWidth: desk.list == .tasks && desk.pad.isBoard || desk.list == .canvas ? 1680 : 1100, alignment: .leading).frame(minWidth: 0, maxWidth: .infinity).thinScrollers()
+            }.overlayPreferenceValue(FaceSpots.self) { Flight(desk: desk, spots: $0) }.frame(minWidth: 0, maxWidth: desk.list == .tasks && desk.pad.isBoard && !desk.pad.isSplit || desk.list == .canvas ? 1680 : 1100, alignment: .leading).frame(minWidth: 0, maxWidth: .infinity).thinScrollers()
               // (on a Mac it belongs to the page: what stands in a margin of AppKit's scroll view takes no click there, and that was every line at the foot of the window)
               #if os(macOS)
               .padding(.bottom, desk.covers(ground))
               #endif
           }
           #if os(iOS)
+          .modifier(PullFind(desk: desk, isOff: desk.list == .canvas))
           .contentMargins(.bottom, desk.covers(ground), for: .scrollContent)
           #endif
           .onChange(of: desk.reach.board.looked, initial: true) { desk.reread(); desk.looksAtSlates() }.onChange(of: desk.reach.board.souls) { desk.seesWhoStops() }
@@ -60,20 +65,28 @@ struct Overview<Top: View>: View {
           // (the page does not move for a keyboard, and on a phone that one lies over the field)
           .onChange(of: desk.pad.isJotting) { if desk.pad.isJotting, narrow, Hand.hasTouch { withAnimation(Motion.isLess ? nil : .easeOut(duration: 0.25)) { to.scrollTo("jot", anchor: UnitPoint(x: 0.5, y: 0.03)) } } }
           .onChange(of: desk.isFirst, initial: true) { if desk.isFirst { desk.comesHome() } }
+          .onChange(of: desk.metered, initial: true) { _, now in PageMeter.shared.remembers = desk.remembers; PageMeter.shared.shows(now) }
           .onChange(of: desk.homes) { withAnimation(Motion.isLess ? nil : .easeOut(duration: 0.25)) { to.scrollTo("top", anchor: .top) } }
           .onChange(of: desk.packs.filter(\.isPlaced).map(\.id), initial: true) { desk.settle() }
           // (one that was taken out or switched off meanwhile has no page any more)
+          .onScrollGeometryChange(for: CGFloat.self) { min(max(0, $0.contentOffset.y + $0.contentInsets.top), max(0, $0.contentSize.height - $0.containerSize.height)) } action: { old, new in
+            // (a few points one way or the other are no wish. Counted from where the finger turned: slowly drawn, a page goes by less than that at a time)
+            if new < 40 { desk.dockTurn = new; if desk.dockAway { desk.dockAway = false } } else if desk.dockAway {
+              desk.dockTurn = max(desk.dockTurn, new); if desk.dockTurn - new > 24 { desk.dockTurn = new; desk.dockAway = false }
+            } else { desk.dockTurn = min(desk.dockTurn, new); if new - desk.dockTurn > 24, desk.hasDock { desk.dockTurn = new; desk.dockAway = true } }
+          }
+          .onChange(of: desk.page) { if desk.dockAway { desk.dockAway = false } }
           .onChange(of: desk.shelf.all) { desk.settle(); if case .pack(let id) = desk.page, !desk.shelf.all.isEmpty, desk.pack(id)?.page == nil { desk.show(.apps) } }
           // (what was activated or put back stands among the tiles on top. The button for it is far below)
           // (a moment later: its tile has only just come)
           .onChange(of: desk.shelf.lit) { if desk.page == .apps, let id = desk.shelf.lit { Task { try? await Task.sleep(for: .milliseconds(80)); withAnimation(Motion.isLess ? nil : .easeOut(duration: 0.35)) { to.scrollTo("tile " + id, anchor: .center) } } } }
           .onChange(of: desk.fresh) { if let f = desk.fresh { withAnimation(Motion.isLess ? nil : .easeOut(duration: 0.3)) { to.scrollTo(f, anchor: .center) } } }
         }
-      }.overlay { if desk.list == .tasks, desk.pad.isOver { BoardOver(desk: desk) } }.padding(.leading, ground.left + gut.left + heal).padding(.trailing, ground.right + gut.right).opacity(isGone ? 0 : 1).allowsHitTesting(!isGone).accessibilityHidden(isGone).moves(.spring(duration: 0.34, bounce: 0.06), "\(ground) \(isGone) \(gut)")
+      }.overlay { if desk.list == .tasks, desk.pad.isOver { BoardOver(desk: desk) } }.padding(.leading, ground.left + heal).padding(.trailing, ground.right).opacity(isGone ? 0 : 1).allowsHitTesting(!isGone).accessibilityHidden(isGone).moves(.spring(duration: 0.34, bounce: 0.06), "\(ground) \(isGone)")
         // (Seen on 31 Dec 2026: a card was drawn from the left to the right, and the page stood where it had been, half under it. An animation that was broken off leaves its last picture. So a
         // moment after every such way the page is laid once more, without one)
-        .task(id: "\(ground) \(gut)") { try? await Task.sleep(for: .seconds(0.6)); guard !Task.isCancelled else { return }; var t = Transaction(); t.disablesAnimations = true; withTransaction(t) { heal = heal == 0 ? 0.02 : 0 } }
-        .environment(\.isNarrow, narrow).environment(\.isSlim, slim).environment(\.isRoomy, width >= 900)
+        .task(id: "\(ground)") { try? await Task.sleep(for: .seconds(0.6)); guard !Task.isCancelled else { return }; var t = Transaction(); t.disablesAnimations = true; withTransaction(t) { heal = heal == 0 ? 0.02 : 0 } }
+        .environment(\.isNarrow, narrow).environment(\.isSlim, slim).environment(\.isPhone, desk.isPhone).environment(\.isRoomy, width >= 900)
     }
   }
   private func foot(_ narrow: Bool) -> some View {
@@ -108,14 +121,13 @@ private struct Summary: View {
         }
         Spacer(minLength: 8)
           // (it stands with the pins; where there are none, here. On a phone that is at home already there is no room for it)
-        if desk.pinsAside || desk.pins.isEmpty, !(width < 440 && desk.isFirst) { HomeButton(desk: desk, size: narrow ? 36 : 44).padding(.trailing, narrow ? -2 : 2).padding(.bottom, narrow ? 2 : 8) }
+        if desk.pinsAside || desk.pins.isEmpty, !desk.isPhone, !(width < 440 && desk.isFirst) { HomeButton(desk: desk, size: narrow ? 36 : 44).padding(.trailing, narrow ? -2 : 2).padding(.bottom, narrow ? 2 : 8) }
         if let app {
           // (without a number of its own its icon and name stand at the left already)
           if !narrow, desk.shelf.view(app, .page).map({ $0.parts?.head != nil }) ?? (desk.pack(app) != nil) { AppSign(desk: desk, id: app).padding(.bottom, 8) }
-        } else if isApps {
-          HStack(spacing: 8) { if narrow { FindButton() }; NewApp(desk: desk) }.padding(.bottom, narrow ? 2 : 8)
         } else if isCanvas { SlateAdd(desk: desk).padding(.bottom, narrow ? 2 : 8) }
-        else { HStack(spacing: 8) { if known { SeekButton(desk: desk) }; Button { desk.start() } label: { HStack(spacing: 7) { Image(systemName: "plus").font(.system(size: 13, weight: .bold)); if !narrow { Text(L("เปิด session", "New session")) } } }.buttonStyle(Pill(kind: .primary, height: 44)).help("⌘N").accessibilityLabel(L("เปิด session", "New session")).disabled(!known) }.padding(.bottom, narrow ? 2 : 8) }
+        // (on a phone they stand beside the settings, and the words have the whole width)
+        else if !desk.isPhone { PageDeeds(desk: desk).padding(.bottom, narrow ? 2 : 8) }
       }.accessibilityElement(children: .contain)
       if narrow {
         if isCanvas { SlateFaces(desk: desk) } else if !isApps { MoodLine(all: all, lost: lost, isShort: app != nil) }
@@ -128,6 +140,20 @@ private struct Summary: View {
         else { HStack(alignment: .center, spacing: 0) { moods; Spacer(minLength: 0); if !all.isEmpty { PackSwitch(desk: desk, plan: plan) } } }
       }
     }.padding(.horizontal, BarPlan.side(narrow)).padding(.bottom, narrow ? 18 : 26)
+  }
+}
+/// find somebody, and open a new one; on the page of the apps the same for these
+struct PageDeeds: View {
+  let desk: Desk
+  @Environment(\.isNarrow) private var narrow
+  var body: some View {
+    let known = desk.machines.contains { !$0.isAsking && !$0.isLost }
+    HStack(spacing: 8) {
+      if desk.page == .apps { if narrow { FindButton() }; NewApp(desk: desk) } else {
+        if known { SeekButton(desk: desk) }
+        Button { desk.start() } label: { HStack(spacing: 7) { Image(systemName: "plus").font(.system(size: 13, weight: .bold)); if !narrow { Text(L("เปิด session", "New session")) } } }.buttonStyle(Pill(kind: .primary, height: 44)).help("⌘N").accessibilityLabel(L("เปิด session", "New session")).disabled(!known)
+      }
+    }
   }
 }
 /// on a phone the field to find one by its name comes in the place of the bar, when it is asked for
@@ -150,11 +176,7 @@ struct Ticks: View {
       let pitch = min(10, z.width / CGFloat(max(1, moods.count))), w = max(1.5, pitch * 0.7)
       for (i, m) in moods.enumerated() { c.fill(Path(roundedRect: CGRect(x: CGFloat(i) * pitch, y: 0, width: w, height: z.height), cornerRadius: min(2, w / 2)), with: .color(m.ink)) }
     }.frame(height: height)
-    // (those at work stand together: one light behind them all)
-    .background(alignment: .leading) {
-      let n = moods.count { $0 == .works }, before = moods.count { $0 == .needs }
-      if n > 0 { GeometryReader { g in let pitch = min(10, g.size.width / CGFloat(max(1, moods.count))); Glow(T.works).frame(width: max(2, CGFloat(n) * pitch - pitch * 0.3), height: height).offset(x: CGFloat(before) * pitch) }.allowsHitTesting(false) }
-    }.accessibilityElement().accessibilityLabel(Mood.allCases.filter { m in moods.contains(m) }.map { m in "\(moods.count { $0 == m }) \(m.words)" }.joined(separator: ", "))
+      .accessibilityElement().accessibilityLabel(Mood.allCases.filter { m in moods.contains(m) }.map { m in "\(moods.count { $0 == m }) \(m.words)" }.joined(separator: ", "))
   }
 }
 
@@ -173,8 +195,31 @@ struct Faces: View {
   static func width(_ n: Int) -> CGFloat { CGFloat(min(n, most)) * (Hand.tiny - 4) + (n > most ? 34 : 4) }
 }
 
+/// all folded, every computer with its sessions; or everybody by name
+private struct FoldKeys: View {
+  let desk: Desk
+  @Environment(\.isPhone) private var phone
+  var body: some View {
+    let now = desk.fold ?? desk.level
+    HStack(spacing: 0) {
+      Spacer(minLength: 0)
+      HStack(spacing: 2) {
+        key(.teams, "rectangle.compress.vertical", L("พับ", "Collapse"), now == .teams)
+        key(.sessions, "rectangle.expand.vertical", L("กาง", "Expand"), now == .sessions)
+      }.padding(3).background(T.ink(0.07), in: .capsule)
+    }.padding(.horizontal, Lane.side).padding(.bottom, 10).padding(.top, 2)
+  }
+  private func key(_ to: Level, _ symbol: String, _ words: String, _ on: Bool) -> some View {
+    Button { desk.folds(to) } label: {
+      HStack(spacing: 6) { Image(systemName: symbol).font(.system(size: 12, weight: .semibold)); Text(words).font(Role.small.weight(.semibold).font) }
+        .foregroundStyle(on ? T.text : T.text2).padding(.horizontal, 13).frame(height: phone ? 44 : Hand.level + 2).background(on ? T.ink(0.13) : .clear, in: .capsule).contentShape(Capsule())
+    }.buttonStyle(.plain).hand().accessibilityAddTraits(on ? .isSelected : [])
+  }
+}
+
 private struct MachineRow: View {
   let desk: Desk, m: Machine
+  @Environment(\.isPhone) private var phone
   @Environment(\.isNarrow) private var narrow
   var body: some View {
     // (the last line tells who sleeps in teams that are folded or have nobody else)
@@ -185,12 +230,14 @@ private struct MachineRow: View {
           Button { if some { desk.turn(m) } } label: { (narrow ? AnyView(tight(open)) : AnyView(wide(open))).padding(.leading, Lane.side).frame(maxHeight: .infinity).contentShape(Rectangle()) }
             .holdable().hand(some).calls(desk, m).accessibilityLabel("\(m.id), \(about), \(m.sessions.count) session").accessibilityValue(open ? L("กางอยู่", "unfolded") : "")
           FreeMoon(desk: desk, all: m.sessions, title: m.id)
-          Plus(words: L("เปิด session บน \(m.id)", "New session on \(m.id)"), quiet: false) { desk.start(m, m.only) }.disabled(m.isLost || m.crews.isEmpty).padding(.leading, narrow ? 2 : 6).padding(.trailing, Lane.side)
+          Plus(words: L("เปิด session บน \(m.id)", "New session on \(m.id)"), quiet: false) { desk.start(m, m.only) }.disabled(m.isLost || m.crews.isEmpty).padding(.leading, narrow ? 2 : 6).padding(.trailing, phone ? 10 : Lane.side)
         }.frame(height: narrow ? Hand.machine + 8 : Hand.machine).background(RoundedRectangle(cornerRadius: 14).fill(T.ink(over && !open ? 0.03 : 0)).padding(.vertical, 6))
           .swiped(desk, "machine:" + m.id, desk.deeds(m.sessions, m.id, call: { desk.call(m) }, start: m.isLost || m.crews.isEmpty ? nil : { desk.start(m, m.only) }))
       }
       if open {
-        VStack(spacing: 0) { if let c = m.only { People(desk: desk, c: c).padding(.top, 4) } else { ForEach(m.busy) { CrewRow(desk: desk, m: m, c: $0) } }; AsleepLine(desk: desk, key: m.id, all: asleep).padding(.horizontal, narrow ? 10 : Lane.side).padding(.vertical, 4) }.padding(.vertical, 6).background(T.well, in: .rect(cornerRadius: 16, style: .continuous)).padding(.bottom, 14)
+        VStack(spacing: 0) { if let c = m.only { People(desk: desk, c: c).padding(.top, 4) } else { ForEach(m.busy) { CrewRow(desk: desk, m: m, c: $0, inset: Lane.nest(narrow)) } }; AsleepLine(desk: desk, key: m.id, all: asleep).padding(.horizontal, narrow ? 10 : Lane.side).padding(.vertical, 4) }.padding(.vertical, 6).background(T.well, in: .rect(cornerRadius: 16, style: .continuous))
+          // (what belongs to a computer stands under its sign, and the names of both begin at one place. No line: the darker ground says it already. Nat, 31 Dec 2026)
+          .padding(.leading, Lane.nest(narrow)).padding(.bottom, 14)
       }
     }.overlay(alignment: .top) { Rectangle().fill(T.line).frame(height: 1) }
   }
@@ -204,15 +251,34 @@ private struct MachineRow: View {
     HStack(spacing: 0) {
       Chevron(open: open).opacity(m.busy.isEmpty && m.asleep.isEmpty ? 0 : 1)
       sign.padding(.trailing, 12)
-      VStack(alignment: .leading, spacing: 6) { HStack(alignment: .firstTextBaseline, spacing: 8) { Txt(m.id, .machine, T.text).lineLimit(1); aside }; if m.isLost { why } else { Ticks(sessions: m.sessions, height: 18).opacity(dim) } }
+      VStack(alignment: .leading, spacing: 6) { if phone { called } else { HStack(alignment: .firstTextBaseline, spacing: 8) { Txt(m.id, .machine, T.text).lineLimit(1); aside } }; if m.isLost { why } else { Ticks(sessions: m.sessions, height: 18).opacity(dim) } }
       if !m.isLost { count.fixedSize().padding(.leading, 14) }
+    }
+  }
+  /// On a phone the name stands whole, and how many teams it has only where there is room for that. What is wrong with it is always said
+  @ViewBuilder private var called: some View {
+    let name = Txt(m.id, .machine, T.text).lineLimit(1)
+    ViewThatFits(in: .horizontal) {
+      HStack(alignment: .firstTextBaseline, spacing: 8) { name.fixedSize(); aside.fixedSize() }
+      if m.troubles.isEmpty, !m.isQuiet, !m.isAsking { name.minimumScaleFactor(0.75) } else { VStack(alignment: .leading, spacing: 0) { name.minimumScaleFactor(0.75); aside } }
     }
   }
   /// a laptop, a Mac mini, a PC: found with the eye before the name is read
   private var sign: some View {
-    Image(systemName: m.symbol).font(.system(size: Lane.sign * 0.44, weight: .regular)).foregroundStyle(m.isLost ? T.text3 : T.text).frame(width: Lane.sign, height: Lane.sign).background(T.ink(0.07), in: .rect(cornerRadius: 12, style: .continuous)).opacity(m.isLost ? 0.6 : 1).accessibilityHidden(true)
+    Image(systemName: m.symbol).font(.system(size: Lane.sign * 0.44, weight: .regular)).foregroundStyle(m.isLost ? T.text3 : T.text).frame(width: Lane.sign, height: Lane.sign).background(T.ink(0.07), in: .rect(cornerRadius: 12, style: .continuous))
+      // (a computer where somebody works at this moment has a light round it)
+      .background { if !m.isLost, !m.isQuiet, m.sessions.contains(where: { Mood($0) == .works }) { Glow(T.works).allowsHitTesting(false) } }.opacity(m.isLost ? 0.6 : 1).accessibilityHidden(true)
   }
-  private var aside: some View { Txt(about, .small, m.troubles.isEmpty ? T.text2 : T.danger).lineLimit(1) }
+  @ViewBuilder private var aside: some View {
+    // (folded, it says in which of its sessions somebody works. Who it is stands above, At work; unfolded each of them has a light of its own)
+    if let at = atWork { HStack(spacing: 6) { Circle().fill(T.works).frame(width: 7, height: 7); Txt(at, .small.weight(.medium), T.worksText).lineLimit(1).truncationMode(.tail) }.accessibilityElement(children: .ignore).accessibilityLabel(L("กำลังทำใน \(at)", "At work in \(at)")) }
+    else { Txt(about, .small, m.troubles.isEmpty ? T.text2 : T.danger).lineLimit(1) }
+  }
+  private var atWork: String? {
+    guard !m.isLost, !m.isQuiet, !m.isAsking, m.troubles.isEmpty, m.only != nil || !desk.isOpen(m) else { return nil }
+    let all = m.busy.filter { $0.sessions.contains { Mood($0) == .works } }.sorted { a, b in a.sessions.count { Mood($0) == .works } > b.sessions.count { Mood($0) == .works } }.map { c in let (name, user) = desk.called(c); return [name, user].compactMap { $0 }.joined(separator: " ") }
+    return all.isEmpty ? nil : all.prefix(2).joined(separator: ", ") + (all.count > 2 ? " +\(all.count - 2)" : "")
+  }
   private var dim: Double { m.isQuiet ? 0.4 : 1 }
   private var why: some View { Txt(Say.silence(m.troubles.first?.why ?? ""), .small, T.text2).lineLimit(2).frame(maxWidth: .infinity, alignment: .leading) }
   private var count: some View { Txt(m.isAsking ? "…" : "\(m.sessions.count)", .count, T.text).monospacedDigit() }
@@ -232,9 +298,12 @@ private struct MachineRow: View {
 
 private struct CrewRow: View {
   let desk: Desk, m: Machine, c: Crew
+  @Environment(\.isPhone) private var phone
+  /// so far its box is moved in: the ticks stand under those of the computer all the same
+  var inset: CGFloat = 0
   @Environment(\.isNarrow) private var narrow
   var body: some View {
-    let open = desk.isOpen(c), called = desk.called(c)
+    let open = desk.isOpen(c), called = desk.called(c), works = !m.isQuiet && c.sessions.contains { Mood($0) == .works }
     VStack(spacing: 0) {
       Hover("crew:" + c.id) { over in
         HStack(spacing: 0) {
@@ -242,23 +311,46 @@ private struct CrewRow: View {
             HStack(spacing: 0) {
               HStack(spacing: 0) {
                 Chevron(open: open)
-                Image(systemName: "person.2").font(.system(size: 13, weight: .medium)).foregroundStyle(T.text2).frame(width: 28, alignment: .leading).accessibilityHidden(true)
-                HStack(alignment: .firstTextBaseline, spacing: 6) { Txt(called.name, .crew, T.text).lineLimit(1).truncationMode(.middle); if let u = called.user { Txt(u, .small, T.text2).lineLimit(1).fixedSize() } }
+                Image(systemName: "person.2").font(.system(size: 13, weight: .medium)).foregroundStyle(works ? T.worksText : T.text2).frame(width: 28, alignment: .leading).background(alignment: .leading) { if works { Glow(T.works, corner: 8, reach: 9).frame(width: 27, height: 22).offset(x: -4).allowsHitTesting(false) } }.accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 4) {
+                  HStack(alignment: .firstTextBaseline, spacing: 6) { Txt(called.name, .crew, T.text).lineLimit(1).truncationMode(.middle); if let u = called.user { Txt(u, .small, T.text2).lineLimit(1).fixedSize() } }
+                  // (on a phone beside each other neither of them had room)
+                  if phone { Ticks(sessions: c.sessions, height: 10) }
+                }
                 Spacer(minLength: 8)
-              }.frame(width: narrow ? 176 : Lane.names)
-              Ticks(sessions: c.sessions, height: narrow ? 14 : 18).overlay(alignment: .trailing) {
+              }.frame(width: phone ? nil : (narrow ? 176 : Lane.names) + Lane.side - inset - Lane.edge(inset))
+              if !phone { Ticks(sessions: c.sessions, height: narrow ? 14 : 18).overlay(alignment: .trailing) {
                 if !open, !narrow { FacesBeside(desk: desk, c: c) }
-              }
+              } }
               Txt("\(c.sessions.count)", .crewCount, T.text).monospacedDigit().frame(width: narrow ? 34 : Lane.count, alignment: .trailing)
-            }.padding(.leading, Lane.side).frame(maxHeight: .infinity).contentShape(Rectangle())
+            }.padding(.leading, Lane.edge(inset)).frame(maxHeight: .infinity).contentShape(Rectangle())
           }.holdable().hand().calls(desk, m, c).accessibilityLabel("\(called.name) \(called.user ?? ""), \(c.sessions.count) session").accessibilityValue(open ? L("กางอยู่", "unfolded") : "")
           FreeMoon(desk: desk, all: c.sessions, title: L("\(c.session) บน \(m.id)", "\(c.session) on \(m.id)"))
-          Plus(words: L("เปิด session ใน \(called.name) บน \(m.id)", "New session in \(called.name) on \(m.id)"), quiet: true) { desk.start(m, c) }.padding(.leading, narrow ? 2 : 6).padding(.trailing, Lane.side)
+          Plus(words: L("เปิด session ใน \(called.name) บน \(m.id)", "New session in \(called.name) on \(m.id)"), quiet: true) { desk.start(m, c) }.padding(.leading, narrow ? 2 : 6).padding(.trailing, phone ? 10 : Lane.side)
         }.frame(height: Hand.crew).background(T.ink(over ? 0.03 : 0))
           .swiped(desk, "crew:" + c.id, desk.deeds(c.sessions, L("\(c.session) บน \(m.id)", "\(c.session) on \(m.id)"), call: { desk.call(m, c) }, start: { desk.start(m, c) }))
       }
-      if open { People(desk: desk, c: c) }
+      if open { People(desk: desk, c: c) } else if works { AtItHere(desk: desk, all: c.sessions.filter { Mood($0) == .works }).padding(.leading, Lane.edge(inset) + Lane.chevron + 28).padding(.trailing, Lane.side).padding(.bottom, 10) }
     }
+  }
+}
+
+/// Who works in a team that is folded: small faces under its name, and no word. One knows them by their picture, and a press opens the chat (Nat, 31 Dec 2026)
+private struct AtItHere: View {
+  let desk: Desk, all: [Session]
+  private static let most = 9, size: CGFloat = Hand.hasTouch ? 30 : 26
+  var body: some View {
+    // (on a phone each has 4 points more round it for the finger, and stands where it stood)
+    let more: CGFloat = desk.isPhone ? 4 : 0
+    return HStack(spacing: (Hand.hasTouch ? 10 : 8) - 2 * more) {
+      ForEach(all.prefix(Self.most)) { s in
+        let name = desk.names[s.id] ?? s.soul
+        Button { desk.look(s) } label: { FaceView(desk.face(s), size: Self.size).padding(3).overlay { Circle().strokeBorder(T.works, lineWidth: 2) }.padding(more).contentShape(Circle()) }
+          .holdable().hand().holds(desk, s).help(name).accessibilityLabel(L("\(name) กำลังทำงาน", "\(name), working"))
+      }
+      if all.count > Self.most { Txt("+\(all.count - Self.most)", .small, T.text2).monospacedDigit() }
+      Spacer(minLength: 0)
+    }.padding(.leading, -more).padding(.vertical, -more)
   }
 }
 
@@ -266,6 +358,7 @@ private struct CrewRow: View {
 /// brings everybody
 private struct WorkRow: View {
   let desk: Desk, w: Work
+  @Environment(\.isPhone) private var phone
   @Environment(\.isNarrow) private var narrow
   @State private var asks = false
   @State private var typed = ""
@@ -278,10 +371,10 @@ private struct WorkRow: View {
           HStack(spacing: 0) {
             HStack(spacing: 0) {
               Chevron(open: open)
-              VStack(alignment: .leading, spacing: 0) { Txt(w.name, .crew, T.text).lineLimit(1).truncationMode(.middle); Txt(about, .small, T.text2).lineLimit(1) }
+              VStack(alignment: .leading, spacing: 0) { Txt(w.name, .crew, T.text).lineLimit(1).truncationMode(.middle); Txt(about, .small, T.text2).lineLimit(1); if phone { Ticks(sessions: w.sessions, height: 10).padding(.top, 5) } }
               Spacer(minLength: 8)
-            }.frame(width: narrow ? 176 : Lane.names)
-            Ticks(sessions: w.sessions, height: narrow ? 18 : 26)
+            }.frame(width: phone ? nil : narrow ? 176 : Lane.names)
+            if !phone { Ticks(sessions: w.sessions, height: narrow ? 18 : 26) }
             if !narrow { Txt(L("\(n) เครื่อง", n == 1 ? "1 computer" : "\(n) computers"), .small, T.text2).fixedSize().padding(.leading, 12) }
             Txt("\(w.all.count)", .count, T.text).monospacedDigit().frame(width: narrow ? 48 : Lane.count, alignment: .trailing)
           }.padding(.leading, Lane.side).frame(maxHeight: .infinity).contentShape(Rectangle())
@@ -340,7 +433,7 @@ private struct WorkRow: View {
       Button { typed = w.name; asks = true } label: { Label(L("ตั้งชื่อ…", "Name…"), systemImage: "pencil") }
       if !others.isEmpty { Menu { ForEach(others) { o in Button(o.name) { desk.name(w, o.name) } } } label: { Label(L("รวมเข้ากับ", "Join to"), systemImage: "arrow.triangle.merge") } }
       if w.isNamed { Button { desk.name(w, nil) } label: { Label(w.owners.count > 1 ? L("แยกออกเหมือนเดิม", "Take apart") : L("ใช้ชื่อเดิม", "Its own name again"), systemImage: "arrow.uturn.backward") } }
-    } label: { Image(systemName: "ellipsis").font(.system(size: 15, weight: .semibold)).foregroundStyle(T.text2).frame(width: Hand.level + 4, height: Hand.level + 4).contentShape(Rectangle()) }
+    } label: { Image(systemName: "ellipsis").font(.system(size: 15, weight: .semibold)).foregroundStyle(T.text2).frame(width: phone ? 44 : Hand.level + 4, height: phone ? 44 : Hand.level + 4).contentShape(Rectangle()) }
       .menuIndicator(.hidden).buttonStyle(.plain).fixedSize().accessibilityLabel(L("ชื่อและการรวมของ \(w.name)", "Name or join \(w.name)")).opacity(w.owners.contains("") ? 0 : 1).disabled(w.owners.contains(""))
   }
 }
@@ -442,3 +535,32 @@ struct Tiles: Layout {
     for (i, s) in subviews.enumerated() { s.place(at: CGPoint(x: b.minX + CGFloat(i % n) * (one + gap), y: b.minY + CGFloat(i / n) * (high + gap)), proposal: ProposedViewSize(width: one, height: high)) }
   }
 }
+
+#if os(iOS)
+/// The page drawn down beyond its top, as elsewhere for something new: here nothing has to be fetched, so it finds an oracle (Finder.swift). Let go early, and nothing happens
+private struct PullFind: ViewModifier {
+  let desk: Desk, isOff: Bool
+  @State private var down: CGFloat = 0
+  @State private var isHeld = false
+  private static let far: CGFloat = 96
+  func body(content: Content) -> some View {
+    let isIt = down >= Self.far
+    content
+      // (in steps of four points, and nothing at all while the page is not drawn down)
+      .onScrollGeometryChange(for: CGFloat.self) { (max(0, -($0.contentOffset.y + $0.contentInsets.top)) / 4).rounded(.down) * 4 } action: { _, new in if isHeld || new < down { down = new } }
+      .onScrollPhaseChange { was, now in
+        if now == .interacting { isHeld = true } else if was == .interacting { isHeld = false; if down >= Self.far, !isOff { desk.seeks() } }
+      }
+      .overlay(alignment: .top) {
+        if down > 12, !isOff {
+          HStack(spacing: 9) {
+            Image(systemName: "magnifyingglass").font(.system(size: 17, weight: .semibold))
+            Text(isIt ? L("ปล่อยเพื่อค้นหา", "Let go to search") : L("ดึงลงเพื่อหา oracle", "Pull to find an oracle")).font(.system(size: 15, weight: .semibold)).fixedSize()
+          }.foregroundStyle(isIt ? T.onText : T.text2).padding(.horizontal, 18).frame(height: 44).background(isIt ? T.text : T.ink(0.08), in: .capsule)
+            .scaleEffect(0.8 + 0.2 * min(1, down / Self.far)).opacity(Double(min(1, down / 60))).offset(y: max(6, down / 2 - 22)).allowsHitTesting(false).accessibilityHidden(true)
+        }
+      }
+      .sensoryFeedback(.impact(weight: .medium), trigger: isIt) { !$0 && $1 && isHeld }
+  }
+}
+#endif

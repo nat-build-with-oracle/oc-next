@@ -15,8 +15,8 @@ struct StepsFold: View {
           Txt(live ? L("ทำไปแล้ว \(n) ขั้น", n == 1 ? "1 step so far" : "\(n) steps so far") : Say.folded(m), .small.weight(.medium), T.text2).lineLimit(1)
           if let failed, !live { Txt("· " + failed, .small, T.needsText).lineLimit(1) }
           Image(systemName: "chevron.down").font(.system(size: 10, weight: .semibold)).foregroundStyle(T.text2).rotationEffect(.degrees(open ? 180 : 0))
-        }.padding(.horizontal, 12).frame(height: Hand.hasTouch ? 36 : 28).background(T.ink(0.06), in: .capsule).contentShape(Capsule())
-      }.buttonStyle(.plain).hand().accessibilityValue(open ? L("กางอยู่", "unfolded") : "")
+        }.padding(.horizontal, 12).frame(height: Hand.hasTouch ? 36 : 28).background(T.ink(0.06), in: .capsule).padding(.vertical, Hand.hasTouch ? 4 : 0).contentShape(Rectangle())
+      }.buttonStyle(.plain).hand().accessibilityValue(open ? L("กางอยู่", "unfolded") : "").padding(.vertical, Hand.hasTouch ? -4 : 0)
       if open {
         // (while it works the newest count; afterwards one reads from the start)
         let shown = all || n <= Self.few + 1 ? m.steps[...] : live ? m.steps.suffix(Self.few) : m.steps.prefix(Self.few)

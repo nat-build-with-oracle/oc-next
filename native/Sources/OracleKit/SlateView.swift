@@ -30,6 +30,8 @@ public struct SlateDoes {
   public var waits: (SlateRow) -> String? = { _ in nil }
   /// nobody knows whether it was: tell it once more (true), or it is all right
   public var again: (SlateRow, Bool) -> Void = { _, _ in }
+  /// the endless canvas is pressed where nothing lies: there, in the window
+  public var ground: ((CGPoint) -> Void)?
   /// somebody can see the window
   public var isLooked = true
   public init() {}
@@ -54,7 +56,7 @@ public struct SlateView: View {
       // (known by their rows, not by their sizes: else what one writes there is gone when another row comes, or the window gets narrower)
       ForEach(plan.lines.map { l in (id: "\(rows[l.pieces[0].row].id) \(l.pieces[0].from)", line: l) }, id: \.id) { _, l in
         HStack(alignment: .pictures, spacing: plan.apart) {
-          ForEach(l.pieces.map { p in (id: "\(rows[p.row].id) \(p.from)", piece: p) }, id: \.id) { _, p in SlateRowView(row: rows[p.row], piece: p, high: l.height, plan: plan, room: l.pieces.count == 1 ? max(60, width - 2 * pad) : 0, look: look, face: face, does: does) }
+          ForEach(l.pieces.map { p in (id: "\(rows[p.row].id) \(p.from)", piece: p) }, id: \.id) { _, p in SlateRowView(row: rows[p.row], piece: p, high: l.height, plan: plan, room: l.pieces.count == 1 ? max(60, width - 2 * pad) : 0, look: look, face: face, does: does).modifier(Lies(id: "\(rows[p.row].id) \(p.from)")) }
         }
       }
     }
@@ -347,7 +349,7 @@ private struct SlateRowView: View {
     let narrow = width < 420
     return (narrow ? AnyLayout(VStackLayout(alignment: .trailing, spacing: 8)) : AnyLayout(HStackLayout(spacing: 8))) {
       ComposerField(text: Binding { why ?? "" } set: { why = String($0.prefix(400)) }, focus: focus, placeholder: L("ไม่เอาสักอัน เพราะ…", "None of them, because…"), size: look.line.size, color: look.text, hint: look.second, maxHeight: ComposerField.line(look.line.size), keys: keys, onFiles: { _ in })
-        .padding(.horizontal, 16).frame(height: small ? 38 : 44).background(look.ink(0.07), in: .capsule).overlay(Capsule().strokeBorder(look.ink(0.14), lineWidth: 1))
+        .padding(.horizontal, 16).frame(height: small ? 38 : 44).background(look.ink(0.07), in: .capsule).overlay(PillRim(look.ink(0.14), lineWidth: 1))
       HStack(spacing: 8) {
         Button(L("บอก", "Tell it"), action: refuse).buttonStyle(SlateButton(look, main: true))
         Button { why = nil } label: { Image(systemName: "xmark") }.buttonStyle(SlateButton(look)).keyboardShortcut(.cancelAction).accessibilityLabel(L("ยังไม่ตอบ", "Not yet"))

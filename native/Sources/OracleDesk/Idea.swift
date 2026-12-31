@@ -10,20 +10,25 @@ struct Idea: View {
   var body: some View {
     GeometryReader { g in
       // whoever is looked at stands beside the page; in a small window over its foot, and there is no room for this
-      let ground = desk.ground(g.size.width), room = g.size.width - ground.taken, isHere = desk.pad.gives != nil && desk.pad.hasIdea || desk.showsIdea && ground.hasFoot, isOpen = desk.pad.hasIdea && isHere, side: CGFloat = g.size.width < 600 ? 12 : 20
+      let ground = desk.rests(g.size.width), room = g.size.width - ground.taken, isHere = desk.pad.gives != nil && desk.pad.hasIdea || desk.showsIdea && ground.hasFoot, isOpen = desk.pad.hasIdea && isHere, side: CGFloat = g.size.width < 600 ? 12 : 20
       // The middle of a large iPad is out of the reach of a hand that holds it: there it stands beside the button for the left thumb, whoever is looked at
       #if os(iOS)
       let byThumb = room >= 600, lift = byThumb ? desk.thumbLift : 0
       #else
       let byThumb = false, lift: CGFloat = 0
       #endif
+      let dock = desk.dock(g.size.width)
       ZStack(alignment: .bottom) {
         Color.clear.contentShape(Rectangle()).onTapGesture { close() }.allowsHitTesting(isOpen).accessibilityHidden(true)
         if isOpen { card.frame(width: max(280, min(560, room - 2 * side))).padding(.bottom, side).transition(.scale(scale: 0.3, anchor: .bottom).combined(with: .opacity)) }
-        else if isHere {
+        else if isHere, let dock {
+          Button { desk.pad.hasIdea = true } label: { Image(systemName: "plus").font(.system(size: 20, weight: .bold)).foregroundStyle(T.onText).frame(width: 48, height: 48).background(T.text, in: .circle).contentShape(Circle()) }
+            .buttonStyle(.plain).hand().keyboardShortcut("n", modifiers: [.command, .shift]).help(L("จดไอเดีย ⇧⌘N", "Write an idea down ⇧⌘N")).accessibilityLabel(L("จดไอเดีย", "Write an idea down"))
+            .padding(.bottom, dock.foot + (dock.high - 48) / 2).frame(maxWidth: .infinity, alignment: .leading).padding(.leading, dock.x + dock.wide - 48 - dock.pad).offset(y: desk.dockDrop).transition(.opacity)
+        } else if isHere {
           button.padding(.bottom, side + lift).frame(maxWidth: .infinity, alignment: byThumb ? .leading : .center).padding(.leading, byThumb ? side + desk.thumbWide + 12 : 0).transition(.opacity)
         }
-      }.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom).padding(.leading, ground.left).padding(.trailing, ground.right).moves(.spring(duration: 0.3, bounce: 0.12), "\(isOpen) \(isHere) \(ground) \(lift)")
+      }.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom).padding(.leading, ground.left).padding(.trailing, ground.right).moves(.spring(duration: 0.3, bounce: 0.12), "\(isOpen) \(isHere) \(ground) \(lift) \(dock?.x ?? 0) \(desk.dockAway)")
         .onChange(of: isHere) { if !isHere { close() } }
     }
   }
@@ -31,7 +36,10 @@ struct Idea: View {
   private var button: some View {
     Button { desk.pad.hasIdea = true } label: {
       HStack(spacing: 8) { Image(systemName: "plus").font(.system(size: 17, weight: .bold)); Text(L("ไอเดีย", "Idea")).font(.system(size: 16, weight: .semibold)) }
-        .foregroundStyle(T.onText).padding(.leading, 18).padding(.trailing, 22).frame(height: 48).background(T.text, in: .capsule).shadow(color: .black.opacity(0.3), radius: 14, y: 5).contentShape(Capsule())
+        .foregroundStyle(T.onText).padding(.leading, 18).padding(.trailing, 22).frame(height: 48)
+        // (the shadow is that of the pill alone, and painted. `shadow` round all of it gave every letter and sign in it one of its own: eight of them in the two buttons down here, and the system blurred all of them anew
+        // for every picture in which a ring turned somewhere above. They cost more than the rings: 31 Dec 2026, docs/heat.md)
+        .background { Capsule().fill(T.text).background { PaintedShadow(.pill, radius: 14, dark: 0.3, y: 5) } }.contentShape(Capsule())
     }.buttonStyle(.plain).hand().keyboardShortcut("n", modifiers: [.command, .shift]).help(L("จดไอเดีย ⇧⌘N", "Write an idea down ⇧⌘N")).accessibilityLabel(L("จดไอเดีย", "Write an idea down"))
   }
   private var card: some View {
@@ -70,9 +78,9 @@ struct Idea: View {
 
 extension Desk {
   /// over a face that stands at that corner
-  var thumbLift: CGFloat { faces.contains { $0.side == .left && $0.high > 0.8 } ? Hand.bubble + 20 : 0 }
+  var thumbLift: CGFloat { isPhone ? 0 : faces.contains { $0.side == .left && $0.high > 0.8 } ? Hand.bubble + 20 : 0 }
 }
-extension Desk { var showsIdea: Bool { opener == nil && slate.near == nil && !isCarrying && crossing == nil && (list != .tasks || pad.isBoard && !pad.isOver) } }
+extension Desk { var showsIdea: Bool { opener == nil && slate.near == nil && !isCarrying && crossing == nil && (list != .tasks || pad.isBoard && !pad.isSplit && !pad.isOver) } }
 
 /// For the left thumb: the same as the bar above. It says where one is; a press goes on to the next, and held it shows them all (ThumbGrid.swift)
 struct Turner: View {
@@ -81,19 +89,19 @@ struct Turner: View {
   @State private var spots = ThumbSpots()
   var body: some View {
     GeometryReader { g in
-      let ground = desk.ground(g.size.width), room = g.size.width - ground.taken, isHere = desk.opener == nil && !desk.isCarrying && desk.crossing == nil && !desk.pad.hasIdea && desk.slate.near == nil && !(desk.list == .tasks && desk.pad.isOver) && ground.hasFoot, side: CGFloat = g.size.width < 600 ? 12 : 20
+      let ground = desk.rests(g.size.width), room = g.size.width - ground.taken, isHere = desk.opener == nil && !desk.isCarrying && desk.crossing == nil && !desk.pad.hasIdea && desk.slate.near == nil && !(desk.list == .tasks && desk.pad.isOver) && ground.hasFoot, side: CGFloat = g.size.width < 600 ? 12 : 20
       // (over a face that stands at that corner)
-      let lift = desk.thumbLift
+      let dock = desk.dock(g.size.width), lift = dock == nil ? desk.thumbLift : 0
       ZStack(alignment: .bottomLeading) {
         Color.clear.allowsHitTesting(false)
         if isHere, thumbed != nil { Veil { thumbed = nil } }
         if isHere {
           VStack(alignment: .leading, spacing: 14) {
             if let t = thumbed { ThumbGrid(desk: desk, thumbed: t, spots: spots, size: CGSize(width: room, height: g.size.height - 48 - 14 - side - lift), choose: go).transition(.scale(scale: 0.5, anchor: .bottomLeading).combined(with: .opacity)) }
-            button(room >= 600).onGeometryChange(for: CGFloat.self) { $0.size.width } action: { if desk.thumbWide != $0 { desk.thumbWide = $0 } }
-          }.padding(side).padding(.bottom, lift).padding(.leading, ground.left).transition(.opacity)
+            button(room >= 600 && dock == nil, isBare: dock != nil).onGeometryChange(for: CGFloat.self) { $0.size.width } action: { if desk.thumbWide != $0 { desk.thumbWide = $0 } }
+          }.padding(EdgeInsets(top: side, leading: dock.map { $0.x + $0.pad } ?? side, bottom: dock.map { $0.foot + ($0.high - 48) / 2 } ?? side, trailing: side)).padding(.bottom, lift).padding(.leading, ground.left).offset(y: dock == nil || thumbed != nil ? 0 : desk.dockDrop).transition(.opacity)
         }
-      }.moves(.spring(duration: 0.3, bounce: 0.12), "\(isHere) \(ground) \(lift)").moves(.spring(duration: 0.24, bounce: 0.14), thumbed == nil)
+      }.moves(.spring(duration: 0.3, bounce: 0.12), "\(isHere) \(ground) \(lift) \(dock?.x ?? 0) \(desk.dockAway)").moves(.spring(duration: 0.24, bounce: 0.14), thumbed == nil)
         .onChange(of: isHere) { if !isHere { thumbed = nil } }
         .background { if thumbed != nil { Button("") { thumbed = nil }.keyboardShortcut(.cancelAction).opacity(0).accessibilityHidden(true) } }
         .sensoryFeedback(.impact(weight: .medium), trigger: thumbed != nil) { !$0 && $1 }.sensoryFeedback(.selection, trigger: thumbed?.over) { _, new in new != nil }
@@ -107,16 +115,16 @@ struct Turner: View {
     #endif
     if let p = Page(id) { desk.show(p) }
   }
-  private func button(_ words: Bool) -> some View {
+  private func button(_ words: Bool, isBare: Bool = false) -> some View {
     // (while a finger is over one of them it says which)
     let all = desk.packs, next = desk.nextPage, id = thumbed?.over ?? desk.page.id, now = all.first { $0.id == id }, name = now?.name ?? (id == ThumbGrid.settings ? ThumbGrid.name(id) : L("แอป", "Apps")), then = all.first { $0.page == next }?.name ?? ""
     return Button { if thumbed != nil { thumbed = nil } else { desk.walk() } } label: {
       HStack(spacing: 11) {
-        ThumbGrid.sign(id, now, 28)
+        ThumbGrid.sign(id, now, isBare ? 48 : 28)
         // (as wide as the longest of our own names: what is pressed again and again stays under the finger, and so does what stands beside it)
         if words { ZStack(alignment: .leading) { ForEach(Level.allCases, id: \.self) { Text($0.words).hidden() }; Text(name) }.font(.system(size: 15, weight: .semibold)).lineLimit(1).fixedSize() }
-        Image(systemName: "chevron.right").font(.system(size: 11, weight: .bold)).foregroundStyle(T.text2).rotationEffect(.degrees(thumbed == nil ? 0 : -90))
-      }.foregroundStyle(T.text).padding(.leading, 12).padding(.trailing, 16).frame(height: 48).background(T.bar, in: .capsule).overlay(Capsule().strokeBorder(T.ink(0.16), lineWidth: 1)).shadow(color: .black.opacity(0.28), radius: 12, y: 4).contentShape(Capsule())
+        if !isBare { Image(systemName: "chevron.right").font(.system(size: 11, weight: .bold)).foregroundStyle(T.text2).rotationEffect(.degrees(thumbed == nil ? 0 : -90)) }
+      }.foregroundStyle(T.text).padding(.leading, isBare ? 0 : 12).padding(.trailing, isBare ? 0 : 16).frame(height: 48).background { if !isBare { Capsule().fill(T.bar).background { PaintedShadow(.pill, radius: 12, dark: 0.28, y: 4) } } }.overlay(PillRim(T.ink(isBare ? 0 : 0.16), lineWidth: 1)).contentShape(Capsule())
     }.holdable().hand().held { state, _, there in
       switch state {
       case .began: thumbed = Thumbed(from: there)

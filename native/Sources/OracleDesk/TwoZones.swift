@@ -111,7 +111,7 @@ extension Desk {
       if w.edge != to { shift(w) }
       if !alone { w.focus.take(); return }
     } else if let there = opened.first(where: { $0.edge == to }) { tuck(there) }
-    if alone { read(s, beside: true) } else { readAll(s, beside: true) }
+    if alone { read(s, beside: true) } else { readMain(s, beside: true) }
     guard let w = looked(s) else { return }
     // (nobody else is open: it stands where it was put, and whoever comes next leaves it there)
     if w.edge != to { w.edge = to; if !w.isKept { w.side = to } }

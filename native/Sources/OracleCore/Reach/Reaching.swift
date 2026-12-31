@@ -15,12 +15,17 @@ public protocol Reaching: PurrAPI {
   /// anyway: the person knows what stops with it. Without that an error says what would (Stir.read)
   func sleep(_ s: String, anyway: Bool) async throws
   func rouse(_ s: String) async throws -> Woken
+  /// what stands in an issue, by "owner/repo#12"
+  func issueText(_ id: String) async throws -> IssueText
   /// which token this one runs on, by its name, and what is left of each (Tokens.swift)
   func tokens(_ s: String) async throws -> TokenBook
   /// the same conversation, started again: on this token, or on the one it has
   func restart(_ s: String, token: String?, words: String?) async throws -> Woken
   /// what would stop with each of these
   func stirs(_ all: [String]) async throws -> [String: [Stir]]
+  /// what one gets back when these sleep (Weigh.swift), and the clearing of what can be built anew in such a place: how many bytes it was
+  func weights(_ all: [String]) async throws -> [String: Weight]
+  func sweep(_ folder: String) async throws -> Double
   /// read more of this transcript from now on: false when that is all there is, or as much as one can hold
   @discardableResult func readsMore(_ s: String) -> Bool
   /// everybody in the herdr session of this body, on every computer that has a session of this name

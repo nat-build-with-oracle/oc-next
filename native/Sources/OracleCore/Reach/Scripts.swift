@@ -37,7 +37,8 @@ enum Scripts {
   /// what kind of computer it is: "MacBook Pro", or the number that a PC's maker gave its case
   static let kind = #"""
   case "$(uname -s)" in
-    Darwin) system_profiler SPHardwareDataType 2>/dev/null </dev/null | sed -nE 's/^ *Model Name: *//p' | head -n 1;;
+    # (never longer than a few seconds: on a Mac whose disk service stood still each of them stayed for ever, and an hour later there were hundreds. 31 Dec 2026)
+    Darwin) perl -e 'alarm 8; exec @ARGV' system_profiler SPHardwareDataType 2>/dev/null </dev/null | sed -nE 's/^ *Model Name: *//p' | head -n 1;;
     *) echo "chassis $(cat /sys/class/dmi/id/chassis_type 2>/dev/null)";;
   esac
   """# + "\n"

@@ -21,6 +21,8 @@ import SwiftUI
       notes: { by in let hour = Note.now - 3_600_000; return files.notes.values.count { $0.by == by && $0.at > hour } },
       hasIcon: { Symbols.has($0) }, discard: { f in if isDemo { try? FileManager.default.removeItem(at: f) } else { try? FileManager.default.trashItem(at: f, resultingItemURL: nil) } }))
     (host.outside.card, host.outside.carded, host.outside.went, host.outside.name) = ({ PluginCards.shared.asked($0) }, { PluginCards.shared.open }, { PluginCards.shared.went }, { $0.isEmpty ? "" : maker($0) })
+    (host.outside.binds, host.outside.agreed) = ({ HandCard.show() }, { tell($0) })
+    host.outside.means = { w, passes, lang in w.words(passes: passes) }
     // a device beside this Mac sees them, too, and may press what stands there. What it may ask for is written in PluginAsk.atDoor
     boot.door?.plugins = { [host] q in await host!.answer((try? JSONEncoder().encode(q)) ?? Data(), atDoor: true) }
     boot.door?.pluginNumber = { [host] in host!.isStarted ? host!.mark : nil }
@@ -51,6 +53,7 @@ import SwiftUI
       for _ in 0..<40 where PluginCards.shared.open != nil { try? await Task.sleep(for: .milliseconds(20)) }
       if v != "none" { PluginCards.shared.show(v); try? await Task.sleep(for: .seconds(0.75)) }
     case "key.card": let k: (String, UInt16) = ["esc": ("\u{1b}", 53), "return": ("\r", 36), "space": (" ", 49)][v] ?? (v, 0); PluginCards.shared.key(k.0, k.1)
+    case "hand": HandCard.shoot(v)
     case "give": if let id = PluginCards.shared.open { print("GAVE \(put(id, URL(fileURLWithPath: v)))") }
     default: return false
     }

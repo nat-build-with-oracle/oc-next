@@ -32,12 +32,13 @@ struct DoorSettings: View {
             HStack(spacing: 8) {
               Button(copied ? L("คัดลอกแล้ว", "Copied") : L("คัดลอกลิงก์", "Copy the link")) { Mac.copy(link); copied = true; Task { try? await Task.sleep(for: .seconds(1.4)); copied = false } }.buttonStyle(Pill(height: 28))
               Button(L("ยกเลิกทุกเครื่อง…", "Forget all devices…")) { asks = true }.buttonStyle(Pill(kind: .danger, height: 28))
-                .confirmationDialog(L("ยกเลิกทุกเครื่องที่ต่อไว้?", "Forget every connected device?"), isPresented: $asks) { Button(L("ยกเลิกทุกเครื่อง", "Forget them"), role: .destructive) { door.forgetAll() } } message: { Text(L("แต่ละเครื่องต้องสแกน QR ใหม่", "Each of them has to scan the new code.")) }
+                .confirmationDialog(L("ยกเลิกทุกเครื่องที่ต่อไว้?", "Forget every connected device?"), isPresented: $asks) { Button(L("ยกเลิกทุกเครื่อง", "Forget them"), role: .destructive) { door.forgetAll(); Plugins.host.dropHands() } } message: { Text(L("แต่ละเครื่องต้องสแกน QR ใหม่", "Each of them has to scan the new code.")) }
             }.padding(.top, 4)
           }.padding(.top, 4)
         }
         Txt(L("ใครมี QR หรือลิงก์นี้ และอยู่ใน Tailscale ของคุณ อ่านและพิมพ์ในทุกแชทได้ อย่าส่งต่อ", "Whoever has this code or link, and is in your Tailscale network, can read and write in every chat. Do not pass it on."), .small, T.text2).fixedSize(horizontal: false, vertical: true)
       }
+      Hands()
     }.task { if door.isOn { await find() } }
   }
   private var state: String {

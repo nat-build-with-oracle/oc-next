@@ -16,29 +16,20 @@ public struct SpinArc: NSViewRepresentable {
   }
 }
 
-/// a light behind something at work that comes and goes, slowly, and never moves. One layer with a shadow of a fixed shape: the window server fades it
+/// A light round something at work that comes and goes, slowly, and never moves. It is one finished picture (Rings.swift), and the window server fades it, at the pace of the rings. Where rings stand still it is simply there
 public struct Glow: NSViewRepresentable {
-  let color: Color, seconds: Double
-  public init(_ color: Color, seconds: Double = 2.8) { (self.color, self.seconds) = (color, seconds) }
+  let color: Color, corner: CGFloat, reach: CGFloat, seconds: Double
+  public init(_ color: Color, corner: CGFloat = 12, reach: CGFloat = 14, seconds: Double = 3.6) { (self.color, self.corner, self.reach, self.seconds) = (color, corner, reach, seconds) }
   public func makeNSView(context: Context) -> Moving { Moving() }
   public func updateNSView(_ v: Moving, context: Context) {
-    let seconds = seconds
-    v.set(color: NSColor(color), key: "glow \(seconds)") { box, color, _ in
-      let l = CALayer(), r = CGRect(origin: .zero, size: box)
-      l.frame = r
-      // (only round about: what it stands behind has gaps, and stays countable)
-      let hole = CAShapeLayer(), way = CGMutablePath()
-      way.addRect(r.insetBy(dx: -40, dy: -40)); way.addRect(r)
-      (hole.path, hole.fillRule) = (way, .evenOdd)
-      l.mask = hole
-      let light = CALayer()
-      light.frame = r
-      l.addSublayer(light)
-      (light.shadowColor, light.shadowRadius, light.shadowOpacity, light.shadowOffset, light.shadowPath) = (color, 9, 1, .zero, CGPath(rect: r.insetBy(dx: -2, dy: -2), transform: nil))
-      let a = CAKeyframeAnimation(keyPath: "opacity")
-      (a.values, a.keyTimes, a.duration) = ([0.08, 0.75, 0.08], [0, 0.5, 1], seconds)
-      a.calculationMode = .cubic
-      return [(l, a)]
+    let seconds = seconds, corner = corner, reach = reach
+    v.set(color: NSColor(color), key: "glow \(corner) \(reach) \(seconds)") { box, color, scale in
+      let l = CALayer()
+      l.frame = CGRect(origin: .zero, size: box).insetBy(dx: -reach, dy: -reach)
+      (l.contents, l.contentsScale, l.opacity) = (Rings.glow(box, corner: corner, reach: reach, color: color, scale: scale), scale, 0.6)
+      // (a lamp that is on or off, and nothing that breathes: Nat, 31 Dec 2026)
+      l.opacity = 0.75
+      return [(l, CAKeyframeAnimation())]
     }
   }
 }
@@ -117,7 +108,7 @@ public final class Moving: NSView {
       a.preferredFrameRateRange = Rings.pace
       a.isRemovedOnCompletion = false
       layer.addSublayer(l)
-      if !Rings.isStill { l.add(a, forKey: "move") }
+      if !Rings.isStill, (a as? CAPropertyAnimation)?.keyPath != nil { l.add(a, forKey: "move") }
     }
   }
 }

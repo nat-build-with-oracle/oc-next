@@ -34,6 +34,8 @@ struct Root: View {
       if let o = desk.opener { NewSession(desk: desk, o: o).transition(.opacity) }
       Sides(desk: desk).opacity(desk.opener == nil ? 1 : 0).allowsHitTesting(desk.opener == nil).ignoresSafeArea(.keyboard)
       Corner(desk: desk).opacity(desk.opener == nil ? 1 : 0).allowsHitTesting(desk.opener == nil)
+      Dock(desk: desk)
+      EdgePull(desk: desk).allowsHitTesting(false)
       Idea(desk: desk)
       SlateCamera(desk: desk)
       Turner(desk: desk)
@@ -43,12 +45,14 @@ struct Root: View {
       MenuLayer(desk: desk)
       Zones(desk: desk).ignoresSafeArea(.keyboard)
       SleepAlert(desk: desk)
-      ElsewhereCard(desk: desk)
+      SproutCard(desk: desk)
+      YesCard(desk: desk)
       ToldBar(desk: desk)
     }
+    .defersSystemGestures(on: .horizontal)
     .environment(\.slateFetcher, desk.slate.fetcher)
     // (the page measures itself; what lies over it, a new session and the field for an idea, did not know that a phone is narrow)
-    .environment(\.isNarrow, room == .compact).coordinateSpace(.named(Desk.space)).moves(.easeOut(duration: 0.12), desk.seek == nil).moves(.easeOut(duration: 0.12), desk.many == nil)
+    .environment(\.isNarrow, room == .compact).environment(\.isPhone, desk.isPhone).coordinateSpace(.named(Desk.space)).moves(.easeOut(duration: 0.12), desk.seek == nil).moves(.easeOut(duration: 0.12), desk.many == nil)
     .onChange(of: phase, initial: true) { desk.isSeen = phase != .background; if desk.isSeen { Task { await desk.shelf.look() } } }
     // (the Mac says with its news that something of the plugins is another one; then, and once a minute, they are asked for)
     .onChange(of: desk.reach.board.plugins) { if desk.isSeen { Task { await desk.shelf.look() } } }.task { await desk.followShelf() }
@@ -65,13 +69,15 @@ private struct Bar: View {
   @Environment(\.isSlim) private var slim
   @Environment(\.horizontalSizeClass) private var size
   var body: some View {
-    let isCanvas = slim && desk.list == .canvas
+    let isCanvas = slim && desk.list == .canvas, isApp = if case .pack = desk.page { true } else { false }
     HStack(spacing: 4) {
-      if isCanvas { SlateFigures(desk: desk) } else if Boot.shared.isDemo, !Boot.shared.isStage { DemoMark() }
+      if isCanvas { SlateFigures(desk: desk) } else if Boot.shared.isDemo, !Boot.shared.isStage { DemoMark(isShort: desk.isPhone) }
       Spacer(minLength: 0)
       if desk.pinsAside, !desk.pins.isEmpty, !isCanvas { PinSwitch(desk: desk) }
+      // (a phone: this line was empty but for the settings, and the words of the page were cut for want of room)
+      if desk.isPhone, !isCanvas, !isApp { PageDeeds(desk: desk) }
       Button { desk.showsSettings = true } label: { Image(systemName: "gearshape").font(.system(size: 17, weight: .medium)).foregroundStyle(T.text2).touchable() }.buttonStyle(.plain).mark(.settings).accessibilityLabel(L("ตั้งค่า", "Settings"))
-    }.padding(.leading, slim ? 16 : 18).padding(.trailing, slim ? 8 : 18).frame(height: isCanvas ? 60 : size == .compact ? 40 : 52)
+    }.padding(.leading, slim ? 16 : 18).padding(.trailing, slim ? 8 : 18).frame(height: isCanvas ? 60 : desk.isPhone ? 52 : size == .compact ? 40 : 52)
   }
 }
 

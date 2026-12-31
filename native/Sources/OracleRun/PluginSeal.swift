@@ -94,6 +94,8 @@ public enum PluginHome: Equatable, Sendable {
 struct SealBook: Codable, Equatable {
   var mayAdd = true
   var plugins: [String: String] = [:]
+  /// The devices that may say yes. They stand here and in no file: whoever can write into our folder must not be able to name one
+  var hands: [FarHand]? = nil
   static func sum(_ k: PluginHost.Kept) -> String {
     struct Yes: Encodable { var now: PluginHost.Version, isOn: Bool, granted: [Want], hasYes: Bool, next: PluginHost.Version?, last: PluginHost.Version?, lastGranted: [Want]?, asks: Bool, lines: [PluginHost.Line]? }
     // (what the person has not read yet is in it, too. What is nil is not: so a sum from before there was such a field still holds)

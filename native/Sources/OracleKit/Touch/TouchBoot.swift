@@ -259,7 +259,7 @@ public final class KitDelegate: NSObject, UIApplicationDelegate {
   public func application(_ a: UIApplication, didFinishLaunchingWithOptions o: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
     let c = NotificationCenter.default
     func on(_ n: Notification.Name, _ then: @escaping @MainActor (Boot) -> Void) { c.addObserver(forName: n, object: nil, queue: .main) { _ in MainActor.assumeIsolated { then(Boot.shared) } } }
-    on(UIApplication.didBecomeActiveNotification) { $0.cameToFront() }
+    on(UIApplication.didBecomeActiveNotification) { $0.cameToFront(); Diary.shared.tell() }
     on(UIApplication.willResignActiveNotification) { $0.wentAway() }
     on(UIApplication.didEnterBackgroundNotification) { $0.isBehind() }
     // the menu bar of an iPad comes with a "Find" for views we do not have: it does nothing here, and it keeps ⌘F and ⌘G
@@ -268,7 +268,11 @@ public final class KitDelegate: NSObject, UIApplicationDelegate {
     UIMainMenuSystem.shared.setBuildConfiguration(menu)
     // iOS may start the app without a window, only to hand it what somebody answered to a notification
     UNUserNotificationCenter.current().delegate = Notifier.shared
-    if !Boot.shared.isStage { Boot.shared.launched() }
+    if !Boot.shared.isStage {
+      Boot.shared.launched()
+      let d = Diary.shared
+      d.open(); d.sends = { r in guard let far = Boot.shared.reach as? FarReach else { return false }; return await far.diary(r) }; d.listens(); d.tell()
+    }
     return true
   }
 }

@@ -156,6 +156,8 @@ public final class DemoShell: Shell, @unchecked Sendable {
       move(r)
       return Data("@@PANE \(r.pane.split(separator: ":")[0]) \(r.pane) \(n.2)\n".utf8)
     }
+    // (the folder of one whose terminal is closed)
+    if script.contains("@@TIDY"), let n = script.firstMatch(of: /N='([^']*)'/) { if agents.contains(where: { $0.at == at && $0.cwd.hasSuffix("/wt/\(n.1)") }) { throw PurrError(status: 5, message: "somebody is in it") }; return Data("@@TIDY\n".utf8) }
     if let m = script.firstMatch(of: /agent rename (\S+) (\S+) </), let i = agents.firstIndex(where: { $0.at == at && $0.pane == m.1 && $0.cwd.contains("/wt/") }) { agents[i].name = String(m.2); return Data() }
     guard let i = rooms.firstIndex(where: { $0.at == at && script.contains("--session \($0.session) ") && script.contains(" \($0.pane) ") }), !script.contains("agent prompt"), !script.contains("agent get \(rooms[i].pane) </dev/null | grep") else { return nil }
     if script.contains("pane close") { rooms.remove(at: i); return Data() }
