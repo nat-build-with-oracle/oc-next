@@ -71,7 +71,7 @@ try {
     const tag = { guild_id: "1", mentions: [{ id: FERN }] }
     step("holds=fern"); await look()
     discord.says(DM, PERSON, "here a", {}, FERN); discord.says(ROOM, PERSON, "room b", tag); discord.says(DM, PERSON, "here c", {}, FERN)
-    check("held by a person: they wait, though it is free", await until(async () => count(await look(), " held") === 3) && pieces().length === 1, await look())
+    check("held by a person: they wait, though it is free", await until(async () => ((await look()).match(/MAIL fern waits \d+ held/g) ?? []).length === 3) && (await Bun.sleep(2500), pieces().length === 1), await look())
     step("frees=fern"); await until(() => pieces().length === 3 && discord.said(ROOM).length === 1, 20000)
     check("let go: each room is a piece of its own, and each answer lands in its own room", same(pieces().slice(1).map(l => words(l).join("+")), ["here a+here c", "room b"]) && same(discord.said(ROOM), ["answer to room b"]) && discord.said(DM).at(-1) === "answer to here a + here c", { p: pieces().slice(1), r: discord.said(ROOM) })
     // nobody answers
