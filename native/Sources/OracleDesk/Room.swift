@@ -8,7 +8,7 @@ import SwiftUI
 struct SharedRoom: Identifiable, Equatable {
   /// the space in herdr: "kim@studio/home w26"
   let id: String
-  /// herdr calls the first one as it calls the space
+  /// as herdr calls the space
   let name: String, host: String
   /// those who are awake in the order of their panes, so they sit where they were put; then those who sleep
   let all: [Session]
@@ -28,6 +28,8 @@ struct SharedRoom: Identifiable, Equatable {
   /// who does not hear what is written under them. Everybody does, until one is left out
   var out: Set<String> = []
   let both = Both()
+  /// how high the field with the names over it is: what is told meanwhile stands above it
+  var foot: CGFloat = 108
   init(_ r: SharedRoom) { (id, name, host) = (r.id, r.name, r.host); sits(r.all, []) }
   var mine: Set<String> { Set(all.compactMap { $0.session?.session }) }
   /// Who came sits down, and who sleeps now keeps the seat: a word wakes it there. in: the room they are in by now
@@ -53,8 +55,8 @@ extension Desk {
       var seen: Set<String> = []
       let own = by[k]!.filter { seen.insert($0.session).inserted }, all = own.filter { !$0.isAsleep }.sorted(by: SharedRoom.before) + own.filter(\.isAsleep)
       guard all.count > 1, let f = all.first else { return nil }
-      // (as herdr called the space, where one of them has written that down: else the room changed its name whenever the first one went to sleep)
-      return SharedRoom(id: k, name: called[k] ?? f.name ?? names[f.id] ?? f.soul, host: f.host, all: all)
+      // (as herdr calls the space. With one or none of them awake somebody who sleeps has written it down: a room keeps its name through the night)
+      return SharedRoom(id: k, name: all.lazy.compactMap(\.room).first ?? called[k] ?? f.name ?? names[f.id] ?? f.soul, host: f.host, all: all)
     }
   }
   func wake(room all: [Session]) { let ids = all.filter(\.isAsleep).map(\.id); guard !ids.isEmpty else { return }; Task { await Resting.shared.wake(room: ids, reach) } }
@@ -160,7 +162,7 @@ struct RoomPage: View {
             if tall >= 230 || rows < 2 { seats(columns, rows, gap, nil) } else { ScrollView { seats(columns, rows, gap, 320).thinScrollers() } }
           }.padding(.horizontal, side)
         }
-        RoomField(desk: desk, t: t, slim: slim).padding(.horizontal, side).padding(.top, 12).padding(.bottom, slim ? 10 : 18)
+        RoomField(desk: desk, t: t, slim: slim).padding(.horizontal, side).padding(.top, 12).padding(.bottom, slim ? 10 : 18).onGeometryChange(for: CGFloat.self) { $0.size.height } action: { t.foot = $0 }
       }.frame(width: g.size.width, height: g.size.height)
     }.background { T.page.ignoresSafeArea() }.background { if desk.seek == nil { Button("") { desk.leaveRoom() }.keyboardShortcut(.cancelAction).opacity(0).accessibilityHidden(true) } }
       .onChange(of: desk.reach.board.looked, initial: true) { desk.meetsRoom() }.accessibilityElement(children: .contain).accessibilityLabel(L("ห้อง \(t.name)", "Room \(t.name)"))

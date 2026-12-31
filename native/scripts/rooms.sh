@@ -27,5 +27,5 @@ check "and has nothing new" one '^SEATS evening-table: Atlas read ([4-9]|3), Ket
 check "a command waits for the second press" command 'Harbor read 2 [|] hear it: .*[|] asked$'
 check "out of the room there are no seats" out '^NOTE out|^ROOM evening-table' 'SEATS evening-table'
 check "whoever is free of them goes to sleep, keeps the seat, and the room its name" night '^ROOM evening-table on [a-z]+: Lantern works, Atlas asleep, Kettle asleep, Harbor asleep$'
-check "together they are awake again, and in one room" night '^ROOM [a-z:0-9-]+ on [a-z]+: ([A-Z][a-z]+ (free|works|done)(, )?){4}$'
+check "together they are awake again, in one room, and it is called as before" night '^ROOM evening-table on [a-z]+: ([A-Z][a-z]+ (free|works|done)(, )?){4}$'
 echo "$n checks, $bad failed"; [ "$bad" = 0 ]

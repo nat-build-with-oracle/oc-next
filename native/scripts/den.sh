@@ -47,12 +47,12 @@ print(", ".join(w["label"]+" "+str(w["pane_count"]) for w in json.load(sys.stdin
 lies > "$out/before"; cat "$out/before" | sed 's/^/      /'
 check "five sit in one room" before '^spaces: home 1, evening lamp 5$'
 s="$(date +%s)"; desk down "room=lamp;wait=1;rooms;roomsleep;wait=8;rooms;wait=.2"
-check "the app knows them as one" down '^ROOM lamp on .*: Lamp [a-z]+, Moth [a-z]+, Fern [a-z]+, Ivy [a-z]+, Oak [a-z]+$'
+check "the app knows them as one" down '^ROOM evening lamp on .*: Lamp [a-z]+, Moth [a-z]+, Fern [a-z]+, Ivy [a-z]+, Oak [a-z]+$'
 check "they sleep, all of them, and the room is still one" down '^ROOM evening lamp on .*: (Lamp|Moth|Fern|Ivy|Oak) asleep, .*asleep, .*asleep, .*asleep, .*asleep$'
 lies > "$out/gone"; check "and herdr has forgotten them" gone '^spaces: home 1$' '^(lamp|moth|fern|ivy|oak) '
 desk up "rooms;roomwake;wait=2;rooms;wait=.2"
 check "another start of the app still knows the room" up '^ROOM evening lamp on .*asleep$'
-check "together they are awake again" up '^ROOM lamp on .*: ' 'STAGE'
+check "together they are awake again, and it is called as before" up '^ROOM evening lamp on .*: Lamp [a-z]+, Moth [a-z]+, Fern [a-z]+, Ivy [a-z]+, Oak [a-z]+$' 'STAGE|ROOM lamp'
 lies > "$out/after"; diff "$out/before" "$out/after" > "$out/diff" && echo same > "$out/same" || { echo other > "$out/same"; cat "$out/diff" | sed 's/^/      /'; }
 check "each in its own conversation, at the old place and as large as before, in one space of the old name" same '^same$'
 echo "$(( $(date +%s) - s )) s, $n failed"; exit $n
