@@ -121,6 +121,21 @@ public final class DemoShell: Shell, @unchecked Sendable {
         n += 1
       }
     }
+    // (for pictures of the bucket: whoever has been quiet for long has said something that one can decide by)
+    if ProcessInfo.processInfo.environment["OC_NEXT_BUCKET"] != nil {
+      let ends = [
+        (T("ตรวจบิลเดือนนี้ให้ครบ", "Check all of this month's bills"), T("ครบแล้วครับ 42 ใบ ตรงทุกใบ\n\n- เหลือใบเดียวที่ร้านยังไม่ส่งมา\n- จดไว้ใน `missing.md` แล้ว\n\nพรุ่งนี้เริ่มจากใบนั้นได้เลย", "All 42 are checked and right.\n\n- one is missing: the shop has not sent it\n- it is noted in `missing.md`\n\nTomorrow I begin with that one.")),
+        (T("ทำตารางรดน้ำสวนให้หน่อย", "Make a watering plan for the garden"), T("ตั้งเวลาแล้วครับ ทุกเช้า 6:30 และเย็น 17:30\n\nแปลงผักรด 8 นาที แปลงกุหลาบ 5 นาที ถ้าฝนตกเกิน 4 มม. จะข้ามเอง", "It is set: every morning at 6:30 and every evening at 17:30.\n\nThe vegetables get 8 minutes, the roses 5. After more than 4 mm of rain it leaves one out.")),
+        (T("ราคาไม้สัปดาห์นี้เป็นยังไง", "How are timber prices this week"), T("ไม้สนขึ้น 3% ไม้ยางเท่าเดิม ร้านริมคลองยังถูกที่สุด\n\nอยากให้สั่งเลยไหมครับ", "Pine is up 3%, rubber wood as before. The shop at the canal is still the cheapest.\n\nShall I order it?")),
+        (T("จัดรูปงานวันเกิด", "Sort the birthday photos"), T("คัดเหลือ 60 รูปแล้วครับ ที่ยังไม่แน่ใจมี 5 รูป วางไว้ในโฟลเดอร์ `choose`", "Down to 60 pictures. I am not sure about five of them: they lie in the folder `choose`.")),
+        (T("ทำแผนที่เส้นทางเดินป่า", "Draw a map of the forest path"), T("เสร็จแล้วครับ มี 3 เส้นทาง\n\n1. ริมน้ำ 4 กม.\n2. ขึ้นเขา 9 กม.\n3. รอบทะเลสาบ 6 กม.\n\nไฟล์อยู่ที่ `maps/forest.pdf`", "Done, with three ways:\n\n1. by the river, 4 km\n2. up the hill, 9 km\n3. round the lake, 6 km\n\nThe file is `maps/forest.pdf`.")),
+      ]
+      for (i, k) in agents.indices.dropFirst(8).enumerated() where agents[k].status != "working" {
+        guard let at = talks[agents[k].sid]?.last.flatMap({ try? JSONSerialization.jsonObject(with: Data($0.utf8)) as? [String: Any] }).flatMap({ $0["timestamp"] as? String }).flatMap({ try? Date($0, strategy: Date.ISO8601FormatStyle(includingFractionalSeconds: true)) }) else { continue }
+        let e = ends[i % ends.count]
+        talks[agents[k].sid] = [Self.line("user", "b\(i)-0", e.0, at.addingTimeInterval(-60)), Self.line("assistant", "b\(i)-1", e.1, at)]
+      }
+    }
     // (for a check, and for pictures: four of the workshop sit in one space of herdr, and each has said how far it is)
     guard ProcessInfo.processInfo.environment["OC_NEXT_ROOM"] != nil else { return }
     let says = [

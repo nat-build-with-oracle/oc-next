@@ -6,7 +6,11 @@ import SwiftUI
 // awake. It is the sheet of names (ManySheet) with more room: the same ticks, the same numbers, the same button. Nobody sleeps before the press.
 
 /// the end of a conversation: what the person said last, and what came back
-struct Murmur { var asked = "", said = "" }
+struct Murmur {
+  var asked = "", said = ""
+  /// its last line is a question, and nobody has answered it
+  var isOpen: Bool { said.split(separator: "\n").last.map { l in l.contains("?") || l.range(of: "(ไหม|มั้ย|หรือเปล่า|แบบไหน|อันไหน|ยังไงดี|อะไรดี)(ครับ|คะ|ค่ะ|นะ|ดี)*[ .!]*$", options: .regularExpression) != nil } ?? false }
+}
 
 extension Many {
   /// Read once, four at a time, those first who would sleep: what they said last is what one decides by
@@ -89,16 +93,21 @@ private struct BucketSeat: View {
         VStack(alignment: .leading, spacing: 9) {
           HStack(spacing: 10) {
             FaceView(desk.face(s), size: 34).opacity(on ? 0.55 : 1).overlay(alignment: .bottomTrailing) { if on { Image(systemName: "moon.fill").font(.system(size: 9, weight: .bold)).foregroundStyle(T.text).padding(3).background(T.float, in: .circle).offset(x: 4, y: 4) } }
-            VStack(alignment: .leading, spacing: 0) { Txt(name, .row, T.text).lineLimit(1); Txt([desk.at(s), quiet].filter { !$0.isEmpty }.joined(separator: " · "), .small, T.text2).monospacedDigit().lineLimit(1) }
+            VStack(alignment: .leading, spacing: 0) {
+              HStack(spacing: 7) { Txt(name, .row, T.text).lineLimit(1); if !on { HStack(spacing: 4) { Image(systemName: Resting.sun).font(.system(size: 10, weight: .bold)); Txt(L("ตื่นไว้", "stays awake"), .small.weight(.semibold), T.text) }.foregroundStyle(T.text).padding(.horizontal, 8).padding(.vertical, 1).background(T.ink(0.1), in: .capsule).fixedSize() } }
+              Txt([desk.at(s), quiet].filter { !$0.isEmpty }.joined(separator: " · "), .small, T.text2).monospacedDigit().lineLimit(1)
+            }
             Spacer(minLength: 40)
           }
           if let murmur {
             if !murmur.asked.isEmpty { Txt(L("คุณ: ", "You: ") + murmur.asked, .small, T.text2).lineLimit(1) }
-            Txt(murmur.said.isEmpty ? L("ยังไม่ได้ตอบอะไร", "It has not said anything yet") : murmur.said, .small, murmur.said.isEmpty ? T.text2 : T.text).lineLimit(murmur.asked.isEmpty ? 7 : 6).multilineTextAlignment(.leading)
+            Txt(murmur.said.isEmpty ? L("ยังไม่ได้ตอบอะไร", "It has not said anything yet") : murmur.said, .small, murmur.said.isEmpty ? T.text2 : T.text).lineLimit((murmur.asked.isEmpty ? 7 : 6) - (murmur.isOpen ? 1 : 0)).multilineTextAlignment(.leading)
           } else { VStack(alignment: .leading, spacing: 8) { ForEach([1, 0.86, 0.5], id: \.self) { w in Capsule().fill(T.ink(0.08)).frame(width: 230 * w, height: 9) } }.padding(.top, 4).accessibilityHidden(true) }
           Spacer(minLength: 0)
-        }.padding(14).frame(maxWidth: .infinity, minHeight: 204, maxHeight: 204, alignment: .topLeading).background(on ? T.float : T.float.opacity(0.5), in: .rect(cornerRadius: 22, style: .continuous))
-          .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(T.ink(over ? 0.04 : 0)).strokeBorder(T.ink(on ? 0.5 : 0.12), lineWidth: on ? 1.5 : 1).allowsHitTesting(false)).contentShape(.rect(cornerRadius: 22, style: .continuous)).opacity(can ? 1 : 0.5)
+          if murmur?.isOpen == true { HStack(spacing: 5) { Image(systemName: "questionmark.circle.fill").font(.system(size: 12, weight: .semibold)); Txt(L("ถามคุณค้างไว้", "It asked you something"), .small.weight(.semibold), T.needsText) }.foregroundStyle(T.needsText) }
+        }.padding(14).frame(maxWidth: .infinity, minHeight: 204, maxHeight: 204, alignment: .topLeading).background(on ? T.float : .clear, in: .rect(cornerRadius: 22, style: .continuous))
+          // (all of them are in it at first: that is the quiet look. Whoever is taken out has a dashed line and says so)
+          .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(T.ink(over ? 0.04 : 0)).strokeBorder(T.ink(on ? 0.14 : 0.42), style: StrokeStyle(lineWidth: on ? 1 : 1.5, dash: on ? [] : [5, 5])).allowsHitTesting(false)).contentShape(.rect(cornerRadius: 22, style: .continuous)).opacity(can ? 1 : 0.5)
       }.buttonStyle(.plain).hand(can).disabled(!can).accessibilityLabel([name, quiet, murmur?.said ?? ""].filter { !$0.isEmpty }.joined(separator: ", ")).accessibilityAddTraits(on ? .isSelected : []).accessibilityHint(on ? L("จะหลับ แตะเพื่อให้ตื่นไว้", "It will sleep. Touch to leave it awake") : L("ตื่นอยู่ แตะเพื่อใส่ถัง", "It stays awake. Touch to put it into the bucket"))
         .overlay(alignment: .topTrailing) {
           Button { desk.many = nil; desk.look(s) } label: { Image(systemName: "arrow.up.forward").font(.system(size: 12, weight: .bold)).foregroundStyle(T.text2).frame(width: Hand.level + 2, height: Hand.level + 2).background(T.ink(0.07), in: .circle).contentShape(Circle()) }.buttonStyle(.plain).hand().padding(10).help(L("เปิดแชทของ \(name)", "Open the chat of \(name)")).accessibilityLabel(L("เปิดแชทของ \(name)", "Open the chat of \(name)"))
