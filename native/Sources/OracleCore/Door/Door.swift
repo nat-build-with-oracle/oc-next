@@ -144,6 +144,7 @@ import Observation
       case "POST /one/room": let i: DoorIDs = try said(); return .json(try await reach.rouse(room: Array(i.ids.prefix(24))))
       // (it goes to who listens on this Mac, and is not kept)
       case "POST /one/hear": return .json(try await reach.hear(a.body))
+      case "POST /one/speak": let w: DoorSpeech = try said(); return .data(200, try await reach.speak(w.text), "audio/mpeg")
       case "POST /one/recall": let r: DoorRecall = try said(); return .json(try await reach.recall(r.id, r.words))
       case "POST /one/think": let m: DoorMind = try said(); return .json(try await reach.think(m.id, model: m.model, effort: m.effort))
       case "POST /one/gather": let g: DoorGather = try said(); try await reach.gather(Array(g.ids.prefix(24)), called: String(g.name.prefix(80)))

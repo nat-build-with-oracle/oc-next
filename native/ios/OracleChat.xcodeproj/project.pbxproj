@@ -95,6 +95,7 @@
 		84E69B95DB7E21DA5482CEA1 /* RoomsPage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 26D38F2C19184CF01E1E1A8F /* RoomsPage.swift */; };
 		879AA229436E26379441D304 /* Watch.swift in Sources */ = {isa = PBXBuildFile; fileRef = 95365D7EF2187DCA4DE3C8B2 /* Watch.swift */; };
 		8D14071A83E5C8423DB15E06 /* Tasks.swift in Sources */ = {isa = PBXBuildFile; fileRef = ABF18EE7DEA67255EC623864 /* Tasks.swift */; };
+		8F09962E660C5D2F1D9F6C23 /* Aloud.swift in Sources */ = {isa = PBXBuildFile; fileRef = D0A8D6A2060778D6E0A41EAA /* Aloud.swift */; };
 		96B134906A54C17D5CE33777 /* Home.swift in Sources */ = {isa = PBXBuildFile; fileRef = DC842EE7CA74EEF451313B2A /* Home.swift */; };
 		983A03D39D08AF2BF7E6806B /* RanksPage.swift in Sources */ = {isa = PBXBuildFile; fileRef = D10283A4C594A77946FC341E /* RanksPage.swift */; };
 		98B1D89F5DC41C0DCA3D4C38 /* Room.swift in Sources */ = {isa = PBXBuildFile; fileRef = FFF2D6C02C60BB8321DAECD4 /* Room.swift */; };
@@ -155,6 +156,7 @@
 		D83864564610F4BF4B393D75 /* Claim.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5879037DB6B2F8157C41DBAE /* Claim.swift */; };
 		D94E2CF9EFA5AD98251113B6 /* Signs.swift in Sources */ = {isa = PBXBuildFile; fileRef = ED3EE917EB142F49D2E8A528 /* Signs.swift */; };
 		D978021C53CC1BA0E0862F42 /* FailureCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = AD4959E3ED232AD33B686860 /* FailureCard.swift */; };
+		DA131E8BCCDB7616E52EC9C5 /* Aloud.swift in Sources */ = {isa = PBXBuildFile; fileRef = D0A8D6A2060778D6E0A41EAA /* Aloud.swift */; };
 		DC012EB3736AAF47763BBDEB /* OracleCore in Frameworks */ = {isa = PBXBuildFile; productRef = 7AD4B852E734982716D2BB4A /* OracleCore */; };
 		DCA31DC7A25AF515CFAB538B /* SlatePad.swift in Sources */ = {isa = PBXBuildFile; fileRef = B90BFC1666CE4934EF4BEDE2 /* SlatePad.swift */; };
 		DFBFBAB90AC7A5BCF7011C55 /* FindBar.swift in Sources */ = {isa = PBXBuildFile; fileRef = D746550F1642094FC59C4382 /* FindBar.swift */; };
@@ -276,6 +278,7 @@
 		CCA237CD81FE8672C2B4DCF6 /* Maus.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Maus.xcassets; sourceTree = "<group>"; };
 		CD8647FAF5E63E0CA4A99F52 /* AskCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AskCard.swift; sourceTree = "<group>"; };
 		CFAC4BB815AA360A11E86EEB /* SplitPage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SplitPage.swift; sourceTree = "<group>"; };
+		D0A8D6A2060778D6E0A41EAA /* Aloud.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Aloud.swift; sourceTree = "<group>"; };
 		D10283A4C594A77946FC341E /* RanksPage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RanksPage.swift; sourceTree = "<group>"; };
 		D4BE083F3036E713478BD92B /* Flight.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Flight.swift; sourceTree = "<group>"; };
 		D4E63B7ADD5C0C9E4DA94E83 /* Theme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Theme.swift; sourceTree = "<group>"; };
@@ -473,6 +476,7 @@
 		A769A4BF2654812143FD7FEB /* From the Mac */ = {
 			isa = PBXGroup;
 			children = (
+				D0A8D6A2060778D6E0A41EAA /* Aloud.swift */,
 				1F26644003393A016ADA92F6 /* Apps.swift */,
 				10D2A8DB79E328EC74D3D914 /* Bar.swift */,
 				DD1F4012B6103A521BEED792 /* Board.swift */,
@@ -900,6 +904,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				8F09962E660C5D2F1D9F6C23 /* Aloud.swift in Sources */,
 				AA3B9D38B02F31083E875996 /* Apps.swift in Sources */,
 				4392AAA9A8EA76200039E7ED /* Bar.swift in Sources */,
 				C5A512D76906D83653CDD5C3 /* Board.swift in Sources */,
@@ -1029,6 +1034,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				DA131E8BCCDB7616E52EC9C5 /* Aloud.swift in Sources */,
 				68A32682495AF6C0CABE34D1 /* Apps.swift in Sources */,
 				61056D353A542C450F819F6C /* Bar.swift in Sources */,
 				23E557C68FCE433D324CAA1B /* Board.swift in Sources */,

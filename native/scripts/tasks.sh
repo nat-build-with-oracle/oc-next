@@ -23,7 +23,7 @@ go visit "press=Open on GitHub: Wednesday;press=Open on GitHub: The river chart"
 go reader "reader=;wait=.3;tasks;tree=$out/nobody.tree;reader=River;wait=.3;tree=$out/river.tree;note=chosen;tasks"
 go give "give=waterproof/Homekeeper;wait=.5;tasks;tree=$out/give.tree;give=numbers differ/Solis;wait=.5;note=issue;tasks;press=Homekeeper has it;wait=2;talk;tree=$out/words.tree"
 go issue "give=numbers differ/River;wait=.5;tasks;watch=River/3;wait=1;tree=$out/issue.tree"
-go fails "hush=garden;give=waterproof/Homekeeper;wait=.4;tasks;tree=$out/fails.tree;press=Leave it;wait=.3;note=left;tasks"
+go fails "hush=garden;give=waterproof/Homekeeper;appears=did not get it;tasks;tree=$out/fails.tree;press=Leave it;wait=.3;note=left;tasks"
 go stuck "stuck=waterproof/trust;wait=.3;tree=$out/trust.tree;trusts=yes;wait=.5;tree=$out/trust2.tree;stuck=waterproof/asks;wait=.3;tree=$out/asks.tree;stuck=waterproof/half;wait=.3;tree=$out/half.tree;filter=issues;wait=.3;tree=$out/hidden.tree"
 wait
 go doubt "doubt=HTTP 502 from api;wait=.3;tree=$out/doubt.tree"

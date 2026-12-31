@@ -10,7 +10,11 @@ public struct Heard: Codable, Equatable, Sendable {
   public var text: String, by: String
   public init(text: String, by: String) { (self.text, self.by) = (text, by) }
 }
-struct VoicePlace: Codable, Sendable { var url: String; var name: String?; var words: [String: String]? }
+/// speaks: who says something aloud, as OpenAI's /v1/audio/speech does it ({"input": …, "voice": …}, and sound comes back). {"url": …} is who listens; either may be missing
+struct VoicePlace: Codable, Sendable { var url: String?; var name: String?; var words: [String: String]?; var speaks: Speaker?
+  struct Speaker: Codable, Sendable { var url: String; var voice: String?; var name: String? }
+}
+struct DoorSpeech: Codable, Sendable { var text: String }
 
 /// sound as the app has it: 16 bit, one channel, 16 000 a second
 public enum Hearing {
@@ -63,7 +67,7 @@ public enum Spelling {
 
 extension PurrError {
   /// nobody on that Mac turns sound into words; and: too long, or no sound at all
-  public static let noEar = "nobody listens there", noSound = "that is no sound of ours"
+  public static let noMouth = "nobody speaks there", noEar = "nobody listens there", noSound = "that is no sound of ours"
 }
 
 extension Reach {
@@ -72,10 +76,21 @@ extension Reach {
     // (a check, and pictures: made-up computers have nobody who listens)
     if shell is DemoShell, let t = ProcessInfo.processInfo.environment["OC_NEXT_HEARS"] { return Heard(text: Spelling.mend(t), by: "a stand-in") }
     guard let pcm = Hearing.pcm(wav), !pcm.isEmpty, pcm.count.isMultiple(of: 2), Double(pcm.count) <= (Hearing.most + 5) * Double(Hearing.rate * 2) else { throw PurrError(status: 400, message: PurrError.noSound) }
-    guard let v = voice, let u = URL(string: v.url), ["http", "https"].contains(u.scheme), u.host != nil else { throw PurrError(status: 501, message: PurrError.noEar) }
+    guard let v = voice, let u = v.url.flatMap(URL.init(string:)), ["http", "https"].contains(u.scheme), u.host != nil else { throw PurrError(status: 501, message: PurrError.noEar) }
     var said: [String] = []
     for p in Hearing.pieces(pcm) { said.append(try await Self.listens(u, Hearing.wav(p))) }
     return Heard(text: Spelling.mend(said.joined(separator: " "), own: v.words ?? [:]), by: v.name ?? u.host ?? "")
+  }
+  /// Says something with the voice that is named in voice.json: a better one than the device has, and it may be one that costs. The words go to that service, and nowhere else
+  public func speak(_ text: String) async throws -> Data {
+    let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
+    guard !text.isEmpty, text.count <= 1_200 else { throw PurrError(status: 400, message: "not understood") }
+    guard let v = voice?.speaks, let u = URL(string: v.url), ["http", "https"].contains(u.scheme), u.host != nil else { throw PurrError(status: 501, message: PurrError.noMouth) }
+    struct Ask: Encodable { var model = "tts-1", input: String, voice: String, response_format = "mp3" }
+    var q = URLRequest(url: u, timeoutInterval: 40)
+    q.httpMethod = "POST"; q.setValue("application/json", forHTTPHeaderField: "Content-Type"); q.httpBody = try JSONEncoder().encode(Ask(input: text, voice: v.voice ?? "alloy"))
+    guard let (d, r) = try? await URLSession(configuration: .ephemeral).data(for: q), (r as? HTTPURLResponse)?.statusCode == 200, d.count > 400, d.count < 20_000_000 else { throw PurrError(status: 502, message: PurrError.noMouth) }
+    return d
   }
   private static func listens(_ u: URL, _ wav: Data) async throws -> String {
     let line = "oc-next-\(UUID().uuidString)"

@@ -39,6 +39,8 @@ import SwiftUI
   public func turn() { if state == .listens || state == .asking { ends() } else { Task { await begins() } } }
   public func begins() async {
     guard state != .listens, state != .asking else { return }
+    // (there is one ear and one mouth: whoever begins to listen ends the others)
+    Mouth.shared.stops(); Ear.open?.gives()
     if isMadeUp { listens(); return }
     // (without the sentence that says what it is for, the system ends the app that asks: a program outside of its bundle has none)
     guard Bundle.main.object(forInfoDictionaryKey: "NSMicrophoneUsageDescription") != nil else { state = .failed; return }
@@ -70,7 +72,6 @@ import SwiftUI
     return time - spoke.withLock { $0 }
   }
   private func opens(isNew: Bool) {
-    Ear.open?.gives()
     do {
       #if os(iOS)
       try AVAudioSession.sharedInstance().setCategory(.record, mode: .measurement); try AVAudioSession.sharedInstance().setActive(true)

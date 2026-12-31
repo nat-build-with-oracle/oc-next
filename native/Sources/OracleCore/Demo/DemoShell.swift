@@ -527,7 +527,7 @@ public final class DemoShell: Shell, @unchecked Sendable {
         #endif
         answer(sid, said.contains("แดดแรง") || said.lowercased().contains("sunny")
           ? T("แดดแรงครับ ช่วง 11 โมงถึงบ่าย 2 แรงที่สุด น่าจะผลิตไฟได้ราว 31 kWh", "Sunny, most of all from 11 to 2. About 31 kWh, I think.")
-          : own)
+          : ProcessInfo.processInfo.environment["OC_NEXT_SAYS"] ?? own)
       }
       return Data()
     }
