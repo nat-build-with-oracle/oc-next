@@ -46,17 +46,17 @@ public enum Hearing {
 /// Words that are English and are said in Thai: who listens writes them as they sound. The list knows how they are usually written then; the person's own stand in voice.json
 public enum Spelling {
   static let known: [(String, String)] = [
-    ("worktree", "เวิร์กทรีย์|เวิร์คทรีย์|เวิร์กทรี|เวิร์คทรี|เวิกทรี|เวิร์ก ทรี|เวิร์ค ทรี|เวิร์ก three|เวิร์ค three|เวิร์ก tree|เวิร์ค tree|work tree|work three"),
-    ("herdr", "เฮอร์เดอร์|เฮิร์ดเดอร์|เฮิร์ดเดอ|เฮอเดอร์"), ("oracle", "ออราเคิ้ล|ออราเคิล|โอราเคิล|ออเรเคิล|โอเรเคิล"), ("cache", "แคชช์|แคช(?!เชียร์)"),
+    ("worktree", "เวิร์กทรีย์|เวิร์คทรีย์|เวิร์กทรี|เวิร์คทรี|เวิกทรี|เวิร์ก ทรี|เวิร์ค ทรี|เวิร์ก three|เวิร์ค three|เวิร์ก tree|เวิร์ค tree|work tree|work three|เวบทรี|เว็บทรี|เวบ ทรี|เว็บ ทรี|เวิร์บทรี"),
+    ("herdr", "เฮอร์เดอร์|เฮิร์ดเดอร์|เฮิร์ดเดอ|เฮอเดอร์"), ("oracle", "ออราเคิ้ล|ออราเคิล|โอราเคิล|ออเรเคิล|โอเรเคิล|ออราเกล|ออราเกิล|ออราเกิ้ล|ออราเคล"), ("cache", "แคชช์|แคช(?!เชียร์)"),
     ("plugin", "ปลั๊กอิน|พลั๊กอิน|พลักอิน"), ("deploy", "ดีพลอย|ดีพล็อย|ดิพลอย"), ("merge", "เมิร์จ|เมิร์ช|เมอร์จ"), ("issue", "อิชชู่|อิชชู|อิสชู|อิซชู"), ("canvas", "แคนวาส|แคนวัส|แคนวาซ"),
     ("token", "โทเคน|โทเค่น|โทเคิน"), ("relic", "เรลิค|เรลิก|รีลิค"), ("session", "เซสชั่น|เซสชัน|เซชชั่น|เซ็สชั่น"), ("branch", "บรานช์|แบรนช์"), ("commit", "คอมมิต|คอมมิท"), ("release", "รีลีส|รีลีซ"),
-    ("repo", "รีโป้|รีโป|เรโป"), ("GitHub", "กิตฮับ|กิทฮับ|กิ๊ทฮับ"), ("TestFlight", "เทสต์ไฟลท์|เทสไฟลท์|เทสต์ไฟลต์|เทสไฟล์ท"), ("Discord", "ดิสคอร์ด|ดิสคอด"), ("dashboard", "แดชบอร์ด"), ("prompt", "พรอมป์ต|พรอมต์|พร้อมท์"),
+    ("repo", "รีโป้|รีโป|เรโป"), ("GitHub", "กิตฮับ|กิทฮับ|กิ๊ทฮับ"), ("TestFlight", "เทสต์ไฟลท์|เทสไฟลท์|เทสต์ไฟลต์|เทสไฟล์ท"), ("Discord", "ดิสคอร์ด|ดิสคอด"), ("dashboard", "แดชบอร์ด"), ("prompt", "พรอมป์ต|พรอมต์|พร้อมท์"), ("บั๊ก", "บั็ก"),
   ]
   public static func mend(_ text: String, own: [String: String] = [:]) -> String {
     var t = text.precomposedStringWithCanonicalMapping
     // (the person's own first, and the longer ones before the shorter. An English word stands apart from Thai ones)
     for (from, to) in own.sorted(by: { $0.key.count > $1.key.count }) where !from.isEmpty { t = t.replacingOccurrences(of: from, with: to.allSatisfy(\.isASCII) ? " \(to) " : to, options: .caseInsensitive) }
-    for (to, how) in known { t = t.replacingOccurrences(of: how, with: " \(to) ", options: [.regularExpression, .caseInsensitive]) }
+    for (to, how) in known { t = t.replacingOccurrences(of: how, with: to.allSatisfy(\.isASCII) ? " \(to) " : to, options: [.regularExpression, .caseInsensitive]) }
     return t.replacingOccurrences(of: #"[ \t]{2,}"#, with: " ", options: .regularExpression).replacingOccurrences(of: #" +([,.!?])"#, with: "$1", options: .regularExpression).trimmingCharacters(in: .whitespacesAndNewlines)
   }
 }

@@ -249,6 +249,17 @@ A picture goes to the Mac at once. What has more than 20 megabytes, a film from 
 - For an oracle on another computer it is carried on from the Mac as soon as it is there, while the words are still being written.
 - `scripts/big.sh` proves it over a line that is cut four times.
 
+## Speaking instead of typing
+
+Where the field of a chat is empty, its button is a microphone (`VoiceIn.swift`). Pressed, the field shows how loud it is and how long. Pressed again, or five seconds after the last word, what was said stands in the field.
+
+- **Nothing is sent by it.** The words are there to be read and mended, and the arrow is back in its place. Beside it stays a small microphone, for those who want to say more.
+- **Who turns it into words**: the Mac first, when `voice.json` in the folder of the apps names somebody who listens there (`{"url": "http://…/v1/audio/transcriptions", "name": "…", "words": {"ดีพลอย": "deploy"}}`; anything that answers as OpenAI's does). Where there is nobody, the device does it by itself, with the dictation of the system. Whoever did it is named beside the field for a moment.
+- **English words said in Thai** are written as English (`Spelling` in `OracleCore/Hearing.swift`). The person's own stand in `voice.json`.
+- **No sound is kept**: it is in memory while it is needed, on no disk, on the way or at the end. Longer than two minutes it does not listen.
+- **There is one microphone.** The field, the voice orb and a recording for a chat end each other.
+- `scripts/voicein.sh` proves it with a small stand-in who listens, and opens no microphone.
+
 ## Voice
 
 An orb of dark glass that moves with the voice (`VoicePage.swift`; `Orb.swift` and `OrbEar.swift` in OracleKit). The first step is the orb alone: nothing is understood, and no oracle hears of it.
