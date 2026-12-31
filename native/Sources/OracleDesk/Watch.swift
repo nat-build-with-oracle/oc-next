@@ -169,7 +169,8 @@ import SwiftUI
   func look(_ s: Session, opens: Bool = true) {
     if session.map(Self.seat) != Self.seat(s) {
       let known = others[s.id]
-      if let old = session { (Self.drafts[Self.seat(old)], Self.keptBags[Self.seat(old)]) = (draft, bags) }
+      if let old = session { putsAway(old) }
+      isApart = Self.aparts.contains(Self.seat(s))
       bags = Self.keptBags.removeValue(forKey: Self.seat(s)) ?? []
       // from one place of an oracle to another: both are there already
       if let old = session, old.soul == s.soul { if isRead { others[old.id] = Other(session: old, talk: talk, etag: mark.of == old.id ? mark.etag : nil, trouble: trouble) }; others[s.id] = nil } else { others = [:] }
@@ -184,7 +185,7 @@ import SwiftUI
     // (the cursor goes there by itself only where that brings up no keyboard)
     focus.take()
   }
-  func close() { if let old = session { (Self.drafts[Self.seat(old)], Self.keptBags[Self.seat(old)]) = (draft, bags) }; (draft, problem, bags, wantsToken) = ("", nil, [], false); toChat(); focus.drop(); (session, talk, asks, isRead, trouble, news, word, mark) = (nil, [], nil, false, nil, 0, nil, ("", nil)); others = [:] }
+  func close() { if let old = session { putsAway(old) }; (draft, problem, bags, wantsToken, isApart) = ("", nil, [], false, false); toChat(); focus.drop(); (session, talk, asks, isRead, trouble, news, word, mark) = (nil, [], nil, false, nil, 0, nil, ("", nil)); others = [:] }
   /// what the board says of it by now. It stays as it was last seen when it is there no more
   func meets(_ all: [Session]) { if let s = session, let now = all.first(where: { $0.id == s.id }) ?? all.first(where: { Self.seat($0) == Self.seat(s) }), now != s { session = now } }
 
@@ -328,6 +329,10 @@ import SwiftUI
   /// what one is writing to them. Everybody has a draft of their own for as long as the app is open
   var draft = ""
   private static var drafts: [String: String] = [:]
+  /// The next words go apart from this chat, into an issue and a worktree of their own (Desk.splitsOff), until they went or the person thinks better of it. It goes with the draft: whoever comes back finds both
+  var isApart = false
+  private static var aparts: Set<String> = []
+  private func putsAway(_ s: Session) { let seat = Self.seat(s); (Self.drafts[seat], Self.keptBags[seat]) = (draft, bags); if isApart { Self.aparts.insert(seat) } else { Self.aparts.remove(seat) } }
   /// words that went out and do not stand in the transcript yet. known: messages of the same words that stood there before
   /// session: one that was asleep has another pane when it has heard them
   private struct Mine { let seat: String, session: String; var message: Message; let known: Set<String> }
@@ -1314,7 +1319,7 @@ private struct WriteBack: View {
     // (with all its places on the page one has to see which of them hears it)
     let spots = desk.spots(of: s).filter { !$0.session.isAsleep }, isMany = spots.count > 1, to = isMany ? spots.first { $0.id == s.id } : nil
     let hint = w.asks == nil ? to.map { L("ถึง \($0.what) ที่ \($0.at)", "To \($0.what) at \($0.at)") } ?? (s.isAsleep ? L("พิมพ์เพื่อปลุก \(name)", "Write, and \(name) wakes") : L("ถึง \(name)", "Message \(name)")) : w.asks?.options.contains { $0.text == true } == true ? L("ตอบด้วยคำของคุณเอง", "Answer in your own words") : L("แตะเลือกคำตอบด้านบน", "Choose an answer above")
-    let isAll = desk.goesToAll(w, s), go = { desk.sends(w) }
+    let isAll = desk.goesToAll(w, s), apart = desk.goesApart(w, s), go = { desk.sends(w) }
     var keys: ComposerKeys { var k = ComposerKeys { go() }; k.escape = { desk.fold(w); return true }; Slash.into(&k, desk, [s.account], w.slash, $w.draft); return k }
     VStack(alignment: .leading, spacing: 8) {
       if let p = w.problem { HStack(alignment: .firstTextBaseline, spacing: 7) { Image(systemName: "exclamationmark.circle.fill").font(.system(size: 13)).foregroundStyle(T.danger); Txt(p, .small, T.danger).fixedSize(horizontal: false, vertical: true) }.padding(.horizontal, 6) }
@@ -1324,15 +1329,18 @@ private struct WriteBack: View {
       if !w.bags.isEmpty { ScrollView(.horizontal) { HStack(spacing: 8) { ForEach(w.bags) { BagView(w: w, b: $0) } }.padding(.horizontal, 4).thinScrollers() }.scrollIndicators(.hidden).fixedSize(horizontal: false, vertical: true) }
       HStack(alignment: .bottom, spacing: 8) {
         HStack(alignment: .bottom, spacing: desk.isPhone ? 0 : 4) {
-          plus.padding(.bottom, low).disabled(w.asks != nil || isAll).opacity(w.asks == nil && !isAll ? 1 : 0.35)
-          ComposerField(text: $w.draft, focus: w.focus, placeholder: isAll ? L("ถึงทั้ง \(spots.count) ที่", "To all \(spots.count) places") : hint, size: size, color: T.text, hint: T.text3, maxHeight: line * most, keys: keys, onFiles: { w.attach($0, desk.reach) }).padding(.vertical, (tall - line) / 2)
-          if isMany, w.asks == nil, !w.isScreen {
+          plus.padding(.bottom, low).disabled(w.asks != nil && !apart || isAll).opacity((w.asks == nil || apart) && !isAll ? 1 : 0.35)
+          ComposerField(text: $w.draft, focus: w.focus, placeholder: apart ? L("ให้ทำอะไรใน worktree ใหม่", "What to do in a new worktree") : isAll ? L("ถึงทั้ง \(spots.count) ที่", "To all \(spots.count) places") : hint, size: size, color: T.text, hint: T.text3, maxHeight: line * most, keys: keys, onFiles: { w.attach($0, desk.reach) }).padding(.vertical, (tall - line) / 2)
+          if apart {
+            Button { w.isApart = false; w.focus.take() } label: { Image(systemName: "xmark").font(.system(size: 12, weight: .semibold)).foregroundStyle(T.text2).frame(width: 34, height: 34).frame(width: hit, height: hit).contentShape(Circle()) }
+              .buttonStyle(.plain).hand().padding(.bottom, low).help(L("ไม่แยก ส่งในแชทนี้", "Not apart: send it in this chat")).accessibilityLabel(L("ไม่แยก ส่งในแชทนี้", "Not apart: send it in this chat"))
+          } else if isMany, w.asks == nil, !w.isScreen {
             Button { w.toChat(); w.turn(all: !w.isAll); w.focus.call() } label: { Image(systemName: isAll ? "xmark" : "megaphone").font(.system(size: isAll ? 12 : 14, weight: .semibold)).foregroundStyle(isAll ? T.worksText : T.text2).frame(width: 34, height: 34).frame(width: hit, height: hit).contentShape(Circle()) }
               .buttonStyle(.plain).hand().disabled(!w.bags.isEmpty).opacity(w.bags.isEmpty ? 1 : 0.35).padding(.bottom, low).help(isAll ? L("ส่งที่เดียว", "Send to one") : L("ส่งถึงทุกที่", "Send to all places")).accessibilityLabel(isAll ? L("ส่งที่เดียว", "Send to one place") : L("ส่งถึงทั้ง \(spots.count) ที่", "Send to all \(spots.count) places"))
           }
-          Button { go() } label: { Image(systemName: isAll ? "megaphone.fill" : "arrow.up").font(.system(size: isAll ? 14 : 15, weight: .bold)).foregroundStyle(isEmpty ? T.text3 : T.onText).frame(width: 34, height: 34).background(isEmpty ? T.ink(0.1) : isAll ? T.works : T.text, in: .circle).frame(width: hit, height: hit).contentShape(Circle()) }
-            .holdable().hand(!isEmpty).disabled(isEmpty).accessibilityLabel(L("ส่ง", "Send")).modifier(SendMoons(desk: desk, w: w, s: s, isOn: !isEmpty && w.asks == nil, isMany: isMany && w.bags.isEmpty && !isAll)).padding(.bottom, low).help(L("ส่ง · กดค้างเพื่อเก็บไว้ก่อน", "Send. Hold it to keep the words for later"))
-        }.padding(.leading, low).padding(.trailing, low).frame(minHeight: tall).fixedSize(horizontal: false, vertical: true).background(T.ink(0.06), in: .rect(cornerRadius: tall / 2, style: .continuous)).overlay(PillRim(isAll ? T.works : T.ink(0.14), lineWidth: isAll ? 1.5 : 1, corner: tall / 2))
+          Button { go() } label: { Image(systemName: apart ? "arrow.triangle.branch" : isAll ? "megaphone.fill" : "arrow.up").font(.system(size: isAll || apart ? 14 : 15, weight: .bold)).foregroundStyle(isEmpty ? T.text3 : T.onText).frame(width: 34, height: 34).background(isEmpty ? T.ink(0.1) : apart ? T.done : isAll ? T.works : T.text, in: .circle).frame(width: hit, height: hit).contentShape(Circle()) }
+            .holdable().hand(!isEmpty).disabled(isEmpty).accessibilityLabel(apart ? L("เริ่มใน worktree ใหม่", "Begin it in a worktree of its own") : L("ส่ง", "Send")).modifier(SendMoons(desk: desk, w: w, s: s, isOn: !isEmpty && w.asks == nil && !apart, isMany: isMany && w.bags.isEmpty && !isAll)).padding(.bottom, low).help(L("ส่ง · กดค้างเพื่อเก็บไว้ก่อน", "Send. Hold it to keep the words for later"))
+        }.padding(.leading, low).padding(.trailing, low).frame(minHeight: tall).fixedSize(horizontal: false, vertical: true).background(T.ink(0.06), in: .rect(cornerRadius: tall / 2, style: .continuous)).overlay(PillRim(apart ? T.done : isAll ? T.works : T.ink(0.14), lineWidth: isAll || apart ? 1.5 : 1, corner: tall / 2))
       }
     }.padding(.horizontal, 12).padding(.vertical, 11).moves(.easeOut(duration: 0.18), w.bags.count)
       #if os(iOS)
