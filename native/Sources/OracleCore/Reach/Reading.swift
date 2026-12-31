@@ -4,6 +4,7 @@ import Foundation
 enum Reading {
   private struct Agents: Decodable { var result: Rows? ; struct Rows: Decodable { var agents: [Agent] } }
   private struct Agent: Decodable { var pane_id: String; var name: String?; var agent: String?; var agent_status: String?; var cwd: String?; var terminal_title_stripped: String?; var agent_session: Ses?; struct Ses: Decodable { var kind: String?; var value: String? } }
+  private struct Spaces: Decodable { var result: Rows?; struct Rows: Decodable { var workspaces: [Row] }; struct Row: Decodable { var workspace_id: String; var label: String? } }
   private struct Machines: Decodable { var target: String; var enabled: Bool?; var label: String?; var session: String? }
 
   static func machines(_ d: Data) -> [Account] {
@@ -46,6 +47,13 @@ enum Reading {
       if line.hasPrefix("@@WHO ") { let w = line.split(separator: " "); if w.count > 2 { (user, host) = (String(w[1]), account.called ?? String(w[2]).lowercased()) }; continue }
       if line.hasPrefix("@@IN ") { at = String(line.dropFirst(5)); if Scripts.isWord(at) { sessions.append(at) }; continue }
       if line == "@@FILES" { isFiles = true; continue }
+      if line.hasPrefix("@@SPACES ") {
+        for w in (try? JSONDecoder().decode(Spaces.self, from: Data(line.dropFirst(9).utf8)))?.result?.workspaces ?? [] {
+          let own = out.indices.filter { out[$0].hsession == at && out[$0].pane.hasPrefix(w.workspace_id + ":") }
+          if own.count > 1, let n = called(w.label ?? "") { for i in own { out[i].room = n } }
+        }
+        continue
+      }
       if line.hasPrefix("@@OWN ") {
         let w = line.split(separator: " ", maxSplits: 3).map(String.init)
         if w.count == 4, let size = Int(w[1]), let time = Double(w[2]), Scripts.isWord(w[3]) { pictures.append(Own(file: w[3], size: size, at: time)) }
@@ -153,7 +161,7 @@ enum Reading {
       return WireMessage(role: "user", uuid: id, at: at, blocks: blocks(p))
     }
     guard let role = o["type"] as? String, role == "user" || role == "assistant", let m = o["message"] as? [String: Any], let c = m["content"] else { return nil }
-    return WireMessage(role: role, uuid: id, model: m["model"] as? String, at: at, blocks: blocks(c))
+    return WireMessage(role: role, uuid: id, model: m["model"] as? String, effort: o["effort"] as? String, at: at, blocks: blocks(c))
   }
   /// one line of Codex's, told the way Claude Code tells it: who said it, what it ran, and what came back
   private static func codex(_ p: [String: Any], _ at: Double?) -> WireMessage? {

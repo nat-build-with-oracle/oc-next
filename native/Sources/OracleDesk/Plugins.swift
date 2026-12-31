@@ -200,7 +200,7 @@ struct PackMenu: View {
         let isFirst = desk.places.first?.contains(id) == true
         Button(isFirst ? L("เอาออกจากหน้าแรก", "Take off the first page") : L("วางไว้หน้าแรก", "Put on the first page"), systemImage: isFirst ? "minus.rectangle" : "plus.rectangle.on.rectangle") { withAnimation(Motion.isLess ? nil : .easeOut(duration: 0.2)) { desk.putFirst(id, !isFirst) } }
       }
-      if p.plugin != nil, p.page != nil, p.isPlaced {
+      if p.isApp, p.page != nil, p.isPlaced {
         let isKept = desk.places.kept == id
         Button(isKept ? L("เอาออกจากแถบบน", "Take out of the bar") : L("ปักไว้ที่แถบบน", "Keep in the bar"), systemImage: isKept ? "pin.slash" : "pin") { desk.keepInBar(id, !isKept) }
         if desk.hasDock {

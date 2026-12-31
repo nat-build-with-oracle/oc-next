@@ -50,6 +50,8 @@ public struct Body: Codable, Identifiable, Equatable, Sendable {
   public var slept: Double?
   /// the room it sat in when it went to sleep
   public var den: DenMark?
+  /// what herdr calls its space, where somebody else is awake beside it
+  public var room: String?
   /// the same conversation is open in another pane as well: two writers of one transcript
   public var isTwin = false
   public var chat: ChatID { "s:" + id }

@@ -101,9 +101,10 @@ struct Cast: Identifiable {
     let lines = Dictionary(grouping: to.compactMap { id in Here.board.body(id).map { (chat: id, body: $0.id, at: $0.account) } }, by: \.at).values
     for line in lines {
       Task {
-        await inTurn(line, most: 4) { x -> (ChatID, String?) in
-          do { try await reach.type(words, files: files, into: x.body); return (x.chat, nil) } catch { return (x.chat, error.localizedDescription) }
-        } each: { chat, why in tell(cast, chat, why); return true }
+        await inTurn(line, most: 4) { @MainActor x in
+          do { try await reach.type(words, files: files, into: x.body); self.tell(cast, x.chat, nil) } catch { self.tell(cast, x.chat, error.localizedDescription) }
+          return true
+        }
       }
     }
   }

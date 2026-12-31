@@ -27,12 +27,17 @@ public struct Split: Codable, Equatable, Sendable {
   public var top: String?, agreed: String?
   /// its folder is still there
   public var isOut: Bool?
+  /// what git ignores in that folder and would be lost with it: it stays until the person says yes to these (`agreed` is then their mark)
+  public var left: Ignored?
+  public var stays: Ignored? { isOut == true ? left : nil }
   /// why it does not go on, in words for a person; "public": others will see the issue; "trust": Claude Code asks for the files
   public var why: String?
   public var wish: Wish?
   /// the person's words for the next round; and that others may see it
   public var more: String?, isOpen: Bool?
   public var began: Double?, ended: Double?
+  /// What was laid beside the words, on this Mac. Whoever is in the worktree gets it with its first words. It never goes into the issue: others may read that
+  public var pictures: [String]?
   public init(home: String) { self.home = home }
   public var isAtIt: Bool { [.issuing, .making, .working].contains(step) }
   /// so many at the same time; the others wait. (A press begins one anyway)
@@ -52,7 +57,7 @@ extension Worktree {
   private let files: Files, reach: Reach, run: Clerk.Run, pace: Pace, T: (String, String) -> String
   private var loop: Task<Void, Never>?
   /// at work on these; and when each is looked at again
-  private var busy: Set<String> = [], next: [String: Double] = [:]
+  private var busy: Set<String> = [], next: [String: Double] = [:], again: [String: Double] = [:]
 
   public init(files: Files, reach: Reach, run: @escaping Clerk.Run, pace: Pace = .usual, T: @escaping (String, String) -> String) { (self.files, self.reach, self.run, self.pace, self.T) = (files, reach, run, pace, T) }
   public func start() {
@@ -63,7 +68,8 @@ extension Worktree {
   private func round() {
     // (before the computers have answered nobody knows who is there)
     guard reach.board.looked != nil else { return }
-    var room = Split.most - all.count { $0.split.isAtIt }
+    // (one that was just begun is still in line until GitHub has answered)
+    var room = Split.most - all.count { $0.split.isAtIt || $0.split.step == .queued && busy.contains($0.note.id) }
     for (n, s) in all where !busy.contains(n.id) {
       if s.wish == .stop { does(n) { await $0.stop(n, s) }; continue }
       switch s.step {
@@ -75,7 +81,7 @@ extension Worktree {
       case .issuing, .making: if s.why == nil || s.wish != nil { does(n) { await $0.begins(n) } }
       case .working, .review:
         guard s.wish != nil || (next[n.id] ?? 0) <= Note.now else { continue }
-        does(n) { a in switch s.wish { case .merge: await a.merge(n, s); case .more: await a.more(n, s); default: await a.watch(n, s) } }
+        does(n) { a in switch s.wish { case .merge: await a.merge(n, s); case .more: await a.more(n, s); case .tidy: await a.puts(away: n, s); default: await a.watch(n, s) } }
       case .merged, .stopped: if s.isOut == true, (next[n.id] ?? 0) <= Note.now || s.wish == .tidy { does(n) { await $0.puts(away: n, s); $0.next[n.id] = Note.now + $0.pace.late * 4000 } }
       }
     }
@@ -138,7 +144,7 @@ extension Worktree {
       case .asks(let words): change(n.id) { $0.why = words }
       case .signedOut(let b): change(n.id) { ($0.chat, $0.why) = (b.spot, T("ยังไม่มีใคร login Claude บนเครื่องนั้น", "Nobody is signed in to Claude on that computer")) }
       case .ready(let b):
-        try await reach.type(words(note, s, issue, number), into: b.id)
+        try await reach.type(words(note, s, issue, number), files: s.pictures ?? [], into: b.id)
         files.note(n.id) { n in n.given = b.spot; if var x = n.split { (x.step, x.chat, x.pane, x.more, x.why) = (.working, b.spot, nil, nil, nil); n.split = x } }
       }
     } catch { fails(n.id, error, back: now(n.id)?.pane == nil ? .queued : nil) }
@@ -186,19 +192,30 @@ extension Worktree {
   private func through(_ n: Note, _ p: Pull) {
     files.note(n.id) { n in n.state = .done; if var x = n.split { (x.step, x.pr, x.checks, x.files, x.why, x.wish, x.ended) = (.merged, p.number, p.checks ?? x.checks, p.changedFiles ?? x.files, nil, nil, Note.now); n.split = x } }
   }
-  /// Its Claude Code ends and its folder goes, when nothing is in it that is nowhere else. What was said stays on the disk of that computer, and the branch, too
+  /// Its Claude Code ends and its folder goes, when nothing is in it that is nowhere else. What was said stays on the disk of that computer, and the branch, too.
+  /// What git ignores counts as well: the person is told what it is, and only their yes puts it away
   private func puts(away n: Note, _ s: Split) async {
+    // (it waits for the person. Whether they cleared it by hand is looked at once an hour)
+    if s.left != nil, s.wish != .tidy, (again[n.id] ?? 0) > Note.now { return }
+    await tries(n, s)
+    if s.wish == .tidy { change(n.id) { if $0.wish == .tidy { ($0.wish, $0.agreed) = (nil, nil) } } }
+  }
+  private func stays(_ n: Note, _ i: Ignored) { again[n.id] = Note.now + pace.late * 40_000; change(n.id) { ($0.left, $0.why) = (i, nil) } }
+  private func tries(_ n: Note, _ s: Split) async {
     guard let folder = s.folder, let home = home(s) else { return }
+    let agreed = s.wish == .tidy ? s.agreed : nil
     do {
       if let b = body(s) {
-        guard !["working", "blocked"].contains(b.status) else { return }
+        guard !["working", "blocked"].contains(b.status) else { if s.wish == .tidy { change(n.id) { $0.why = T("ยังไม่ปิด worktree: มีคนทำงานอยู่ในนั้น", "Its worktree stays: somebody is at work in it") } }; return }
         let u = try await reach.unsaved(in: b.id)
-        guard u.isClean else { return change(n.id) { $0.why = T("ยังไม่ปิด worktree: มีไฟล์ที่ไม่อยู่ใน PR \(u.files) ไฟล์ และ commit ที่ยังไม่ push \(u.commits)", "Its worktree stays: \(u.files) files are not in the pull request, and \(u.commits) commits are not pushed") } }
+        guard u.files == 0, u.commits == 0 else { return change(n.id) { $0.why = T("ยังไม่ปิด worktree: มีไฟล์ที่ไม่อยู่ใน PR \(u.files) ไฟล์ และ commit ที่ยังไม่ push \(u.commits)", "Its worktree stays: \(u.files) files are not in the pull request, and \(u.commits) commits are not pushed") } }
+        guard let i = u.ignored else { return change(n.id) { $0.why = T("ยังไม่ปิด worktree: ดูไม่ได้ว่ามีไฟล์ที่ git ไม่เก็บอยู่ในนั้นไหม", "Its worktree stays: what git ignores in it could not be looked at") } }
+        guard i.isNone || i.mark == agreed else { return stays(n, i) }
         guard u.beside == 0 else { return change(n.id) { $0.why = T("ยังไม่ปิด worktree: มีหน้าจออื่นเปิดอยู่ในนั้น", "Its worktree stays: another terminal is open in it") } }
         try await reach.sleep(b.id, anyway: false)
       }
-      try await reach.puts(away: folder, of: home.id)
-      change(n.id) { ($0.isOut, $0.chat, $0.why) = (false, nil, nil) }
+      if let i = try await reach.puts(away: folder, of: home.id, agreed: agreed) { return stays(n, i) }
+      change(n.id) { ($0.isOut, $0.chat, $0.why, $0.left) = (false, nil, nil, nil) }
     } catch { change(n.id) { $0.why = T("ยังไม่ปิด worktree: ", "Its worktree stays: ") + String(error.localizedDescription.prefix(160)) } }
   }
 
@@ -224,11 +241,12 @@ extension Worktree {
       let head = try await pull(repo, s)?.headRefOid
       _ = try await run(["issue", "comment", number, "--repo", repo, "--body=" + words])
       // (its folder is still there, and somebody in it: they get the words)
-      if s.isOut == true, let b = body(s) {
+      // (or it sleeps there: the words wake it)
+      if s.isOut == true, let b = body(s) ?? s.chat.flatMap({ c in reach.board.souls.lazy.flatMap(\.bodies).first { $0.spot == c } }) {
         var again = s; again.round += 1
         try await reach.type(self.words(n, again, n.issue ?? "", number), into: b.id)
-        change(n.id) { ($0.step, $0.round, $0.head, $0.wish, $0.more, $0.why) = (.working, s.round + 1, head, nil, nil, nil) }
-      } else { change(n.id) { ($0.step, $0.round, $0.head, $0.wish, $0.why, $0.pane, $0.chat, $0.folder) = (.queued, s.round + 1, head, nil, nil, nil, nil, nil) } }
+        change(n.id) { ($0.step, $0.round, $0.head, $0.wish, $0.more, $0.why, $0.left) = (.working, s.round + 1, head, nil, nil, nil, nil) }
+      } else { change(n.id) { ($0.step, $0.round, $0.head, $0.wish, $0.why, $0.pane, $0.chat, $0.folder, $0.left) = (.queued, s.round + 1, head, nil, nil, nil, nil, nil, nil) } }
     } catch { fails(n.id, error) }
   }
   /// called off: nobody begins it any more. An issue that was opened stays open, and somebody who is at it is not stopped by this
@@ -247,13 +265,16 @@ extension Reach {
     remember(r)
     return r
   }
-  /// The folder of a worktree goes, whose terminal is closed already. Git itself refuses when something in it is nowhere else: nothing here is forced
-  public func puts(away folder: String, of s: String) async throws {
+  /// The folder of a worktree goes, whose terminal is closed already. Nothing here is forced: git refuses when something it knows of is nowhere else. What it ignores comes back from here, and the
+  /// folder stays, unless the person agreed to just that. nil: it is gone
+  public func puts(away folder: String, of s: String, agreed: String? = nil) async throws -> Ignored? {
     let b = try pane(s)
     guard folder.range(of: "^[A-Za-z0-9][A-Za-z0-9._-]{0,200}$", options: .regularExpression) != nil else { throw PurrError(status: 400, message: "bad folder") }
-    _ = try await shell.run(Scripts.tidy(b, folder), in: b.account, wait: 40)
+    let d = try await shell.run(Scripts.tidy(b, folder, agreed: agreed), in: b.account, wait: 90)
+    if !String(decoding: d, as: UTF8.self).split(separator: "\n").contains("@@TIDY") { guard let i = Reading.ignored(d) else { throw PurrError(status: 502, message: "no answer") }; return i }
     // (whoever slept in it has no folder to wake in. What was said stays where it is)
     book.change { all in for (k, n) in all where n.cwd.hasSuffix("/wt/" + folder) { all[k] = nil } }
     await look(b.account)
+    return nil
   }
 }

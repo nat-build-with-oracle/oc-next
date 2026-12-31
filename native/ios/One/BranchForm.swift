@@ -80,6 +80,12 @@ struct CloseForm: View {
         }
         if it.unsaved == nil, it.problem == nil { HStack(spacing: 12) { ProgressView().frame(width: 24); Txt(L("กำลังดูว่ามีอะไรค้างอยู่ไหม", "Looking whether anything is left over"), .body, T.text2) }.padding(.horizontal, 16).frame(minHeight: 50) }
         if let p = it.problem { Txt(p, .body, T.danger).whole().padding(16) }
+        if let s = it.serves, !s.all.isEmpty {
+          VStack(alignment: .leading, spacing: 6) {
+            Txt(Resting.servers(s.all.count), .body, T.text).whole()
+            ServerTicks(s, size: Role.body.size, text: T.text, soft: T.text2, on: T.accent) { it.tick($0) }
+          }.padding(16)
+        }
       }
       PaperBlock {
         if it.canFinish { way("sparkles", L("ให้มันปิดงานเอง", "Let it finish by itself"), L("มันเก็บงานที่ค้าง เขียนรายงาน แล้วเก็บกวาดโฟลเดอร์ของตัวเอง", "It saves what is left over, writes its report, and clears its folder away."), it.finish) }

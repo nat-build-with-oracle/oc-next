@@ -96,6 +96,7 @@ There may be as many as one likes, left and right (`Sides.swift`). Each is an or
   places, and it goes when there is none for a minute.
 
 It is read every two seconds while it works, every four while it rests, every eight while only the face is there, and not at all when nobody sees the window.
+On a device the line that is open anyway tells when a chat has grown, and it is asked for only then; the open one at work keeps its two seconds, but not on a phone's line, nor behind its terminal, canvas or mission. `scripts/quiet.sh` counts it.
 The other places are read only while all of them are looked at: one at work every two seconds, the rest every twelve, each by itself, so that a computer that takes long holds up nobody
 (`Watch.swift`).
 
@@ -134,7 +135,12 @@ started with, in the same herdr session, in a workspace of its old name at its o
   menu (right click), on the card that comes up when they are held, and with the small moon in the line of a computer or a team: its number says how many are free, finished ones among them. There everybody stands by name, the free ones with a tick, and one press lets all of those sleep. *Undo* stands at the foot for ten seconds.
 - **The question says so where something stops that does not come back by itself**: it is at work or runs something in the background, it asks the person something, or it carries a bot. Whoever is
   asked by a menu sees the question at the foot of the page. Nothing is ever said of files: they stay where they are.
+- **The servers it leaves behind**: a program that it started and that waits on a port goes on without it, for days. The question names each with port and name (*4795 bun*) and a tick, and none is ticked by itself. The ticked ones are asked to end (TERM) when it sleeps, and never made to;
+  whoever does not go is told of. The same stands under each name in *Who shall sleep?*, with a line at the foot that says whose run on, and in Oracle One over the field and where a worktree is closed. What counts as its own: same account, and the pane in its environment is that of the oracle, or it runs under it. What belongs to somebody else awake, or to nobody that one could tell, is not named, nor an app with a window,
+  nor the tools that Claude Code runs for itself. The computer looks once more before it ends one: number, beginning, name and port have to be the same (`OracleCore/Reach/Servers.swift`). A device asks the Mac, which ends only what it has named itself in the last ten minutes.
 - **Its pane is looked at until it is gone.** Where it cannot be closed the app says so: it sleeps all the same.
+- **The empty shell beside it goes, too**, when it was the last agent of its space: else the space stays for a program that ended long ago. Empty is a shell with nothing under it, nothing else on its terminal, and a last row that is its prompt and nothing more. Its last lines are kept in the note of the one that
+  sleeps: they often say how to take an ended program up again. A pane in which something runs stays, and the app says which program it is; so does one of which nobody can tell whether words are typed in it (`OracleCore/Reach/Beside.swift`).
 - **Where they are**: never among those at work, and in no number. The last line of a computer, a team or a work says *3 asleep*, with small pale faces, and a press unfolds it. The finder has them behind everybody else, with a moon.
   A pin of one that sleeps stays, pale.
 - **A press on the sun wakes one, and so does a word**: on its card one reads what was said, as always, and what one writes waits until its prompt is there (*waking …*) and goes in. What had been typed into its field before stands there again.
@@ -142,7 +148,7 @@ started with, in the same herdr session, in a workspace of its old name at its o
 - **Woken elsewhere** (`maw herdr wake`, `maw herdr resume`, a hand in a terminal) it counts as awake here with the next look. And one that is woken here has the names that maw goes by.
 - `desk sleep` lets an agent sleep itself, when its turn is over; for somebody else the person is asked. `desk wake WHO ["WORDS"]` is free. `desk list` says who sleeps.
 
-What is kept of one stands in `sleeping.json` beside the notes: account, session, folder, herdr session, workspace, name, flags, and what was typed. A flag that may hold a key is left out, and only its name is kept. How it is done:
+What is kept of one stands in `sleeping.json` beside the notes: account, session, folder, herdr session, workspace, name, flags, what was typed, and the last lines of an empty shell that went with it. A flag that may hold a key is left out, and only its name is kept. How it is done:
 `OracleCore/Reach/Sleeping.swift`; the parts of this page: `OracleDesk/Sleep.swift`, `OracleKit/Resting.swift`. `scripts/sleep.sh` proves it on a herdr of its own, with a stand-in for Claude Code.
 
 ## Tasks
@@ -163,6 +169,16 @@ The reader is told that something waits, never what is in it. `scripts/tasks.sh`
 **The board** is the same as columns: *Waits for you, To do, Doing, Review, Done in 7 days*. In which one a card stands follows from what is true, in this order: closed; a note that asks or
 the label `waiting` or `approval`; an open pull request that closes it; the label `doing`, somebody assigned, or an oracle it was given to and that is there; else to do. So no card is dragged from
 column to column. Dragged onto an oracle in the row above it is given to that one. *Share* writes one still HTML file (`BoardFile.swift`), without private repositories and notes unless one says so.
+
+**Worktrees** is the third way to look at it (`SplitPage.swift`, `Splitter.swift`): one line is an issue, a worktree and somebody in it. When its pull request is there and nothing lies outside of it, the
+worktree is put away by itself.
+
+- **What git ignores counts** (`Ignored.swift`). `git status` is silent about a `.env` or a database, and `git worktree remove` deletes them. So they are asked for before Claude Code ends there, and once
+  more right before the folder goes. If there is something, the folder stays, merged or not, and the row names it with its size. *Delete this worktree…* shows all of it, and only then there is a button
+  that deletes. That yes is for what stood there: something written since is asked about anew. More than 60 things are not named, and then there is no button.
+- **What does not count:** folders that build tools make again and git ignores as a whole, a file with the same content at the same place in the main checkout, and links. In doubt it counts: a `dist` that
+  is a repository, a folder that cannot be read, a file git was told not to look at. When it could not be looked at in time, the folder stays.
+- `scripts/ignored.sh` proves it with the real scripts, git and herdr.
 
 ## Canvas
 
@@ -207,6 +223,65 @@ deeds wait on the device's disk, in their order; a Mac's app from before canvase
 - **On a phone** whose canvas it is stands in the bar, *Take B* is at the thumb over the whole width, the field comes when one wants to say something, and the picture stays over the keyboard. A
   phone that lies has all of it at the right.
 - **The camera** at the right foot puts a photo, a picture or a file onto the canvas one looks at.
+
+## Rooms
+
+Whoever sits together in one space of herdr sits together here, too (`Room.swift`, `RoomsPage.swift`): all their chats side by side, one field for all of them.
+
+- **An app of ours**, as Tasks and Canvas are, and yet with the menu of a plugin: it stands in Apps, in the bar (⌘7) or in the Dock only when the person keeps it there. Put away, its page is gone and its line on the first page as
+  well. It is built in and no plugin of its own, because a plugin draws in a box without a line to the chats.
+- **Its page** has a card for each room: who sits there and what each is at. One in which somebody waits for the person has an orange rim; none of them changes its place for that. The moon lets everybody sleep who is free, and asks before; the sun wakes whoever sleeps. Below stands
+  the bucket: those who were quiet for long, from every computer.
+- **Making one** (*New room* on that page, `RoomMaker.swift`): who shall sit together is ticked, a name if one likes, one press. They are listed by their session of herdr, for no terminal can leave its
+  session: with the first tick the others step back and say why. The terminals come into one space of herdr, side by side; what runs in them runs on, and the room opens.
+- **Parting it** (its menu, or *Undo* right after): everybody goes home. herdr forgets a space with its last pane and the name of an agent with every move, so before anybody is moved it is written down
+  where they came from (`homes.json`, `OracleCore/Reach/Gather.swift`): what that space was called, and the worktree it stood for. Where somebody else has kept the old space open they come back beside them.
+  A room that was made in herdr can be parted as well; then each space is called after who comes into it.
+- `scripts/den.sh` proves both with the real herdr, `scripts/rooms.sh` the page, and the way from an iPad.
+
+## A large file
+
+A picture goes to the Mac at once. What has more than 20 megabytes, a film from the iPad mostly, goes in pieces of eight, up to two gigabytes (`OracleCore/Reach/BigFile.swift`).
+
+- **One sees how far it is**: a ring and a percentage on its tile, and how large it is.
+- **A line that breaks costs one piece.** The Mac says how much it has, and the iPad goes on from there, by itself, also after the app was away. The same file is known again by its name, size and date.
+- Nobody holds more than a piece of it in memory. A Mac with little room on its disk says so before the first piece is written; a piece that nobody has come back to is taken away after a day.
+- For an oracle on another computer it is carried on from the Mac as soon as it is there, while the words are still being written.
+- `scripts/big.sh` proves it over a line that is cut four times.
+
+## Voice
+
+An orb of dark glass that moves with the voice (`VoicePage.swift`; `Orb.swift` and `OrbEar.swift` in OracleKit). The first step is the orb alone: nothing is understood, and no oracle hears of it.
+
+- **An app of ours**, as Rooms is: in Apps, and in the bar or the Dock only when the person keeps it there.
+- **It listens between two presses**, and stops by itself when the page or the window is gone, or when nobody has spoken for a minute (below about -44 dB): then it says so. Of the sound two things are kept, for one moment: how loud it is, and how that spreads over 32 bands. The
+  rays along the rim are the bands, low at the foot and high at the top.
+- **It rests.** It moves while it listens and six seconds when one comes to it, then it draws no picture more. While it listens and nobody has spoken for six seconds it draws about twelve a second, until the next sound (why: [heat.md](../../docs/heat.md)). With less motion, in Low Power Mode, or with *Still* in the settings
+  nothing flows or bends: only its light and its rays answer the voice.
+- The look comes from the orb of [Flow OS](https://github.com/Soul-Brews-Studio/flow-os-wasm), its code does not: that one is GPL, this one was written anew for the graphics chip. Its program is compiled when the
+  app runs, so no Metal tool chain is needed to build it.
+- A run with `--demo` or `--do` hears a made-up voice and never asks for the microphone. `scripts/voice.sh` checks all this.
+
+## Another model
+
+Over the field of a chat stands, small, with which model it thinks and how hard: *Opus 5.6 · medium* (`MindLine.swift`). Claude Code writes both beside everything it says, so nobody is asked and nothing is read twice.
+
+- **Pressed, another one is chosen**: Opus, Fable, Sonnet or Haiku, and how hard, from low to max. It holds for this one alone. What new sessions begin with stays as it was.
+- **Another model costs once.** Its next answer reads the whole conversation anew, so the app asks first. How hard it thinks changes without a question.
+- **Not while it works**: the choices are grey until it is through.
+- **How it is done** (`OracleCore/Reach/Minds.swift`): the list that `/model` brings up is walked through as a person would, looked at after every step, and left with Esc when anything is not as expected. `/model NAME` and `/effort LEVEL` would be shorter, but they change the choice for every new session of that account.
+- What somebody has half written in that terminal is put aside and stands there again afterwards.
+- `scripts/minds.sh` proves it with the real Claude Code. Run it after each update of Claude Code: that list is its own, and may change.
+
+## Begun apart
+
+A chat can send its next words away: they become an issue, a worktree and somebody in it, and the chat goes on with what it does (`Desk.splitsOff`, `SplitPage.swift`).
+
+- **From the held send button** (`SendMoons`): *Worktree*, beside *Keep* and *Tell all*. What stands in the field begins at once, also when three are at it already.
+- **From the empty field, held** (`FieldMoons`, on an iPad and an iPhone): *Worktree* switches the field, as the megaphone does. A blue rim, another hint, another sign on its button, a cross to think better of it. The next words
+  begin one, then the field speaks to the chat again. The mode goes with the draft: whoever looks at somebody else meanwhile finds both again.
+- Pictures go to whoever is in the worktree, and never into the issue: others may read that.
+- **A sideways swipe** goes to the next worktree along the row over the chat; in the settings to the next tab, or nowhere.
 
 ## Two buttons at the foot
 
@@ -332,6 +407,8 @@ of them moves, the screen is put together anew in every frame, however still the
 - **In Low Power Mode and with Reduce Motion the rings stand still**, from the moment it is switched on (`scripts/rings.sh` on a Mac). Bright in front and fading behind them they say the same.
 - **On a phone's line and in Low Power Mode news comes in bundles** (`Thrift.swift`): the device tells the Mac that it wants to hear something every four seconds, not every second, and
   asks half as often itself. The radio stays awake for seconds after every bit that comes.
+
+- **Without its Mac a device does not know who works**, so 45 seconds after the line is lost every computer counts as silent and no ring turns; with the first news they turn again (`scripts/lost.sh`).
 
 `scripts/ios.sh idle desk DEVICE …` tells what the app takes while nobody does anything, and what the system draws for it. With nine at work that was 10 to 12 % of a core, and is 3 to 5.
 

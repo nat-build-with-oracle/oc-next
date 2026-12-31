@@ -47,6 +47,7 @@ for app in "$@"; do
   iconutil -c icns "$set" -o "icons/$app.icns"
   cp "$work/$app.png" "icons/$app.png"
   echo "icons/$app.icns"
+  [ "$app" != discord ] || continue # (on the Mac alone)
   # iPhone and iPad: one square of 1024 without see-through parts, one for a dark home screen (only the mark: iOS lays its own
   # ground under it) and one in greys for a tinted one; and the ground of the launch screen, light and dark
   look="$(tr '[:lower:]' '[:upper:]' <<< "${app:0:1}")${app:1}"; cat="ios/Icons/$look.xcassets"

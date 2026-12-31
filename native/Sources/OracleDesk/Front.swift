@@ -42,7 +42,8 @@ private struct PinChip: View {
   private struct Place { var since: Double, began: Double, mood: Mood, left: Double? = nil, isGuess = false }
   private var places: [String: Place] = [:]
   private var shown: [Busy] = []
-  private var isSettled = false
+  /// every computer had answered when the line was put together last
+  private(set) var isSettled = false
   /// when the next one goes, seconds from now
   private(set) var next: Double?
 
@@ -90,8 +91,10 @@ struct Working: View {
   @State private var stood: [Busy]?
   @Environment(\.isNarrow) private var narrow
   var body: some View {
-    let still = over || desk.menu.isOpen, all = desk.reminded(desk.line(still: still), still: still), ids = Set(all.map(\.id)), late = (still ? stood : nil).map { $0.filter { !ids.contains($0.id) } } ?? desk.behind(all)
-    if !all.isEmpty || !late.isEmpty { line(all, late).onChange(of: over) { stood = over ? late : nil } }
+    // (not before every computer has answered for the first time: the window may open under the pointer, and they would stand as they happened to come in, who waits for the person among them, until it leaves. The list
+    // of the computers does the same. hover=page: a check says that the pointer lies there)
+    let rests = (over || Boot.shared.nav.hovered == "page") && desk.hasHeardAll, still = rests || desk.menu.isOpen, all = desk.reminded(desk.line(still: still), still: still), ids = Set(all.map(\.id)), late = (still ? stood : nil).map { $0.filter { !ids.contains($0.id) } } ?? desk.behind(all)
+    if !all.isEmpty || !late.isEmpty { line(all, late).onChange(of: rests) { stood = rests ? late : nil } }
   }
   private enum Cell: Identifiable { case work(Busy), more(Int), rest(Busy); var id: String { switch self { case .work(let b), .rest(let b): b.id; case .more: "more" } } }
   /// one row of them. first: whoever stands behind the thin line; isBehind: there is somebody at work before it
@@ -331,7 +334,7 @@ struct ToldBar: View {
           if let undo = t.undo { Button(L("ย้อน", "Undo")) { undo(); desk.told = nil }.buttonStyle(Pill(height: 32)).padding(.leading, 6) }
           Button { desk.told = nil } label: { Image(systemName: "xmark").font(.system(size: 11, weight: .bold)).foregroundStyle(T.text2).frame(width: 30, height: 32).contentShape(Rectangle()) }.buttonStyle(.plain).hand().accessibilityLabel(L("ปิด", "Close"))
         }.padding(.leading, 12).padding(.trailing, 8).padding(.vertical, 9).background(T.bar, in: .capsule).overlay(PillRim(T.ink(0.12), lineWidth: 0.5)).shadow(color: .black.opacity(0.25), radius: 18, y: 6)
-          .padding(.horizontal, 20).padding(top ? .top : .bottom, top ? 12 : desk.showsIdea ? 82 : 22).transition(.move(edge: top ? .top : .bottom).combined(with: .opacity)).id(t.id)
+          .padding(.horizontal, 20).padding(top ? .top : .bottom, top ? 12 : desk.seats.map { $0.foot + 6 } ?? (desk.showsIdea ? 82 : 22)).transition(.move(edge: top ? .top : .bottom).combined(with: .opacity)).id(t.id)
           .task(id: t.id) { try? await Task.sleep(for: .seconds(t.seconds)); if !Task.isCancelled, desk.told?.id == t.id { desk.told = nil } }
       }
     }.padding(.leading, ground.left).padding(.trailing, ground.right).moves(.easeOut(duration: 0.22), ground.isFull ? nil : desk.told?.id)

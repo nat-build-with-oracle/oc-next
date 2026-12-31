@@ -1,9 +1,11 @@
 """A made-up account for scripts/battery.sh: 80 sessions of Claude Code in three herdr sessions, ten of them at work all the time.
-world.py HOME SECONDS: makes their transcripts and what herdr says of them, then writes on for so long: a step every 16 s for each one at work
-(6 to 7 kB, as real ones do), and every 25 s one of them ends and another begins. The same at every run. Nobody in here exists."""
+world.py HOME SECONDS [N,N]: makes their transcripts and what herdr says of them, then writes on for so long: a step every 16 s for each one at work
+(6 to 7 kB, as real ones do), and every 25 s one of them ends and another begins. The same at every run. Those whose numbers
+are named after it stay as they are: nobody of them ends or begins. Nobody in here exists."""
 import json, os, random, sys, time
 
 home, lasts = sys.argv[1], float(sys.argv[2])
+stays = {int(n) for n in sys.argv[3].split(",")} if len(sys.argv) > 3 else set()
 dice = random.Random(7)
 began = time.time()
 teams = ["home", "studio", "river"]
@@ -76,7 +78,7 @@ while (now := time.time() - began) < lasts:
                 s.next += dice.expovariate(1 / 16)
     if turn < now:
         turn += 25
-        a, b = dice.choice([s for s in all if s.status == "working"]), dice.choice([s for s in all if s.status in ("idle", "done")])
+        a, b = dice.choice([s for s in all if s.status == "working" and s.n not in stays]), dice.choice([s for s in all if s.status in ("idle", "done") and s.n not in stays])
         a.status, b.status, b.next = "done", "working", now + 3
         b.write(b.asks(time.time()))
         tell(all)

@@ -228,6 +228,8 @@ import OracleCore
     case PurrError.notWhole: return L("ไฟล์ไปไม่ถึงเครื่องนั้น ยังไม่ได้ส่งอะไร ลองส่งอีกครั้ง", "The file did not get to that computer, and nothing was sent. Try it again.")
     case PurrError.noPicture: return L("Claude Code ไม่ได้รับรูป ข้อความอาจค้างอยู่ในช่องพิมพ์ของเทอร์มินัล ดูหน้าจอก่อนส่งซ้ำ", "Claude Code did not take the picture. Your words may still stand in the terminal's field: look at its screen before you send them again.")
     case PurrError.asks: return L("มันกำลังถามคุณอยู่ ตอบคำถามก่อน แล้วค่อยส่ง", "It is asking you something. Answer that first, then send this.")
+    case PurrError.halfWritten: return L("มีข้อความพิมพ์ค้างอยู่ในเทอร์มินัลของมัน และพักไว้ก่อนไม่ได้ ยังไม่ได้ส่งอะไร ส่งหรือลบข้อความที่ค้างก่อน", "Half-written words stand in its terminal, and they cannot be put aside. Nothing was sent: send or clear those first.")
+    case PurrError.noField: return L("เทอร์มินัลของมันเปิดรายการหรือหน้าต่างอื่นอยู่ ไม่มีช่องให้พิมพ์ ยังไม่ได้ส่งอะไร ปิดหน้านั้นก่อน", "Its terminal shows a list or a dialog instead of its text field. Nothing was sent: close that first.")
     case PurrError.sleeps: return L("มันหลับอยู่ ปลุกก่อน แล้วค่อยส่งรูปหรือไฟล์", "It sleeps. Wake it first, then send a picture or a file.")
     case "it sleeps": return L("มันหลับอยู่", "It sleeps.")
     case PurrError.trust: return L("มันถามก่อนว่าเชื่อถือโฟลเดอร์นี้ไหม กดปลุกเพื่อตอบ", "It asks first whether it may trust its folder. Press Wake to answer.")
@@ -245,7 +247,8 @@ import OracleCore
     case PurrError.unpaired: return L("purrbot ไม่รู้จักเครื่องนี้ สั่ง purrbot pair บนคอมที่มันทำงานอยู่ แล้วจับคู่ใหม่", "purrbot does not know this device. Run purrbot pair on its computer and pair again.")
     case PurrError.unreadable.message: return L("อ่านไฟล์นั้นไม่ได้ ลองเลือกใหม่", "That file could not be read. Try choosing it again.")
     case PurrError.tooMany.message: return L("ข้อความหนึ่งแนบได้ไม่เกิน 10 ไฟล์ ที่เหลือส่งในข้อความถัดไป", "One message takes up to 10 files. Send the rest with the next one.")
-    case PurrError.tooLarge.message where Boot.shared?.reach != nil: return L("ไฟล์นั้นใหญ่เกินไป ส่งได้ไม่เกิน 20 MB", "That file is too large. One may have up to 20 MB.")
+    case PurrError.tooLarge.message where Boot.shared?.reach != nil: return L("ไฟล์นั้นใหญ่เกินไป ส่งได้ไม่เกิน 2 GB", "That file is too large. One may have up to 2 GB.")
+    case PurrError.noRoom: return L("ดิสก์ของ Mac เกือบเต็ม ลบบางอย่างก่อนแล้วลองอีกครั้ง", "The disk of the Mac is nearly full. Make room there and try again.")
     case PurrError.tooLarge.message: return L("ไฟล์นั้นใหญ่เกินไป purrbot รับได้ไม่เกิน 20 MB", "That file is too large. purrbot takes up to 20 MB.")
     case PurrError.late.message, "it does not ask any more": return L("ตอบไปแล้ว หรือรอนานเกินไป คำตอบนี้ไม่มีผลอะไร", "It was answered already, or it waited too long. This answer changed nothing.")
     case PurrError.another.message: return L("จอถามเรื่องอื่นแล้ว คำตอบนี้ยังไม่ได้ส่ง อ่านคำถามใหม่ก่อน", "It asks something else by now. Your answer was not sent. Read the new question first.")
@@ -256,6 +259,12 @@ import OracleCore
     case "its shell did not start": return L("สร้างโฟลเดอร์แล้ว แต่เทอร์มินัลไม่ตอบ ดูที่ herdr บนเครื่องนั้น", "Its folder is there, but its terminal does not answer. Look at herdr on that computer.")
     case "its folder is not there any more": return L("โฟลเดอร์ของงานนี้ไม่อยู่แล้ว", "The folder of this work is not there any more.")
     case PurrError.noPlace: return L("ทีมนี้ปิดไปแล้วบนเครื่องนั้น เลือกใหม่", "That team is not open there any more. Pick another one.")
+    case PurrError.atWork: return L("มันทำงานอยู่ ลองอีกครั้งเมื่อจบรอบนี้", "It is at work. Try again when it is through.")
+    case PurrError.noList: return L("เปลี่ยนไม่ได้: หน้าเลือกโมเดลของ Claude Code ไม่ขึ้นตามที่คาด", "Nothing was changed: Claude Code's list of models did not come up as expected.")
+    case PurrError.noEffort: return L("โมเดลนั้นไม่มี effort ระดับนี้", "That model does not have this level of effort.")
+    case PurrError.apart: return L("อยู่คนละ session ของ herdr นั่งด้วยกันไม่ได้", "They are in different sessions of herdr and cannot sit together.")
+    case PurrError.unmoved: return L("ยังไม่ได้ย้ายตัวไหน ลองอีกครั้ง", "Nobody was moved. Try again.")
+    case PurrError.notAll: return L("มีบางตัวย้ายไม่ได้ ตัวที่เหลืออยู่ในห้องแล้ว", "Not everybody could be moved. The others sit in the room.")
     case PurrError.oldMac: return L("Oracle One บน Mac เก่าเกินไปสำหรับเรื่องนี้ อัปเดตที่ Mac ก่อน", "Oracle One on the Mac is too old for this. Update it there first.")
     case "the question did not take the answer": return L("เทอร์มินัลไม่รับคำตอบ ไปตอบที่เทอร์มินัลนั้นแทน", "The terminal did not take the answer. Answer it there.")
     case "no folder": return L("ยังไม่รู้ว่า oracle นี้อยู่โฟลเดอร์ไหน", "The folder of this oracle is not known")
@@ -268,6 +277,15 @@ import OracleCore
     let n = String(format: "%.1f", bytes / 1e9)
     return L("แชทนี้ยาว \(n) GB ยาวเกินกว่าที่ purrbot จะอ่านไหว เริ่มหัวข้อใหม่ หรือเริ่มแชทใหม่ที่คอม", "This chat has grown to \(n) GB, too long for purrbot to read. Start a new topic, or a new session at the computer.")
   }
+
+  /// how much a file or a folder holds, as the Finder counts
+  public static func size(_ b: Double) -> String {
+    if b < 1000 { return L("\(Int(b)) ไบต์", b == 1 ? "1 byte" : "\(Int(b)) bytes") }
+    let (n, unit) = b < 999_500 ? (b / 1e3, "KB") : b < 999_500_000 ? (b / 1e6, "MB") : (b / 1e9, "GB")
+    return String(format: n < 9.95 ? "%.1f " : "%.0f ", n) + unit
+  }
+  /// "data · 12 files, 4.2 MB"
+  public static func thing(_ t: Ignored.Thing) -> String { t.path + " · " + (t.files == 1 ? "" : L("\(t.files) ไฟล์ ", "\(t.files) files, ")) + size(t.bytes) }
 
   // ── when there is no answer ──
   public enum Fix: Sendable { case retry, model, none }

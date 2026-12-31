@@ -22,6 +22,10 @@ public struct PurrError: Error, Equatable, Sendable, LocalizedError {
   public static let asks = "it asks something"
   /// what the scripts of Reach say when a file did not get to a computer, or a picture not into Claude Code
   public static let notWhole = "the file did not arrive whole", noPicture = "the picture did not arrive"
+  /// somebody has begun to write in its terminal, and those words cannot be put aside; it shows a list or a dialog there, and no field
+  public static let halfWritten = "half-written words stand in its field", noField = "its field is not there"
+  /// what is over when that person sends their words, or closes the dialog. Nobody tells of it: a message that waits for it is tried again (OracleStore.pump)
+  static let passing: Set<String> = [halfWritten, noField]
   /// a file for a chat that sleeps
   public static let sleeps = "it sleeps, files wait"
   /// what `message` says when purrbot wants this device to be paired (again)
@@ -157,6 +161,7 @@ public final class HTTPPurr: PurrAPI, @unchecked Sendable {
   private func plain(_ r: URLRequest) async throws -> (Data, HTTPURLResponse) {
     do {
       let (d, resp) = try await quick.data(for: r)
+      Traffic.shared.counts(1, d.count + (r.httpBody?.count ?? 0))
       let h = resp as! HTTPURLResponse
       guard (200..<300).contains(h.statusCode) || h.statusCode == 304 else { throw Self.refusal(h.statusCode, d) }
       return (d, h)
@@ -215,6 +220,7 @@ public final class HTTPPurr: PurrAPI, @unchecked Sendable {
           var line = Data()
           for try await b in bytes {
             if b != 10 { line.append(b); continue }
+            Traffic.shared.counts(0, line.count + 1)
             if let e = try? JSONDecoder().decode(T.self, from: line) { c.yield(e) }
             line.removeAll(keepingCapacity: true)
           }
