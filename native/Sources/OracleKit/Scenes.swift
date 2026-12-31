@@ -84,6 +84,8 @@ extension Stage {
   static func step(_ name: String, _ v: String, _ boot: Boot) async -> Bool {
     let nav = boot.nav, store = boot.store
     switch name {
+    // how often a picture was fetched from the disk of a made-up computer
+    case "asked": print("ASKED \(DemoShell.fetched)")
     case "open":
       // the list may still be on its way
       for _ in 0..<200 where named(v, store) == nil { try? await Task.sleep(for: .seconds(0.1)) }
