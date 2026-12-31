@@ -128,7 +128,7 @@ import SwiftUI
     let was = others[p.id], soul = session?.soul
     var o = was ?? Other(session: p), isNew = was == nil
     do {
-      if let got = try await reach.transcript(p.id, etag: o.etag) { (o.etag, o.talk, isNew) = (got.etag, await Self.messages(got.messages), true) }
+      if let got = try await reach.transcript(p.id, etag: o.etag) { (o.etag, o.talk, isNew) = (got.etag, await Self.messages(got.messages), true); Minds.shared.reads(p.id, got.messages) }
       o.trouble = nil
     } catch { o.trouble = (error as? PurrError)?.message ?? error.localizedDescription }
     // (somebody else is looked at by now, or that place itself)
@@ -176,6 +176,7 @@ import SwiftUI
       if let old = session, old.soul == s.soul { if isRead { others[old.id] = Other(session: old, talk: talk, etag: mark.of == old.id ? mark.etag : nil, trouble: trouble) }; others[s.id] = nil } else { others = [:] }
       (draft, problem, answering, ticked, terminal) = (Self.drafts[Self.seat(s)] ?? "", nil, nil, [], nil)
       (talk, asks, isRead, trouble, mark, shown) = ([], nil, false, nil, ("", nil), Self.some)
+      mindTrouble = nil
       if let known, !known.talk.isEmpty { (talk, isRead, mark) = (known.talk, true, (s.id, known.etag)) }
     }
     session = s
@@ -237,6 +238,7 @@ import SwiftUI
     if mark.of != s.id { mark = (s.id, nil) }
     guard let r = try await reach.transcript(s.id, etag: mark.etag), session?.id == s.id else { return }
     let all = await Self.messages(r.messages)
+    if let id = session?.id { Minds.shared.reads(id, r.messages) }
     guard session?.id == s.id else { return }
     mark.etag = r.etag
     if isRead, stand != .open, let now = Self.last(all), now != Self.last(talk) { news += 1; word = Transcript.oneLine(Transcript.plain(now), 90) }
@@ -351,6 +353,9 @@ import SwiftUI
   private static var drafts: [String: String] = [:]
   /// The next words go apart from this chat, into an issue and a worktree of their own (Desk.splitsOff), until they went or the person thinks better of it. It goes with the draft: whoever comes back finds both
   var isApart = false
+  /// another model is on its way, and why that did not work (MindLine.swift)
+  var isThinking = false
+  var mindTrouble: String?
   private static var aparts: Set<String> = []
   private func putsAway(_ s: Session) { let seat = Self.seat(s); (Self.drafts[seat], Self.keptBags[seat]) = (draft, bags); if isApart { Self.aparts.insert(seat) } else { Self.aparts.remove(seat) } }
   /// words that went out and do not stand in the transcript yet. known: messages of the same words that stood there before
@@ -1345,6 +1350,7 @@ private struct WriteBack: View {
       if let p = w.problem { HStack(alignment: .firstTextBaseline, spacing: 7) { Image(systemName: "exclamationmark.circle.fill").font(.system(size: 13)).foregroundStyle(T.danger); Txt(p, .small, T.danger).fixedSize(horizontal: false, vertical: true) }.padding(.horizontal, 6) }
       if let h = w.every { EveryWay(desk: desk, w: w, h: h, spots: spots) }
       BoxOf(desk: desk, w: w, s: s, name: name)
+      MindLine(desk: desk, w: w, s: s).padding(.vertical, -4)
       SlashList(desk: desk, accounts: [s.account], slash: w.slash, focus: w.focus, words: $w.draft)
       if !w.bags.isEmpty { ScrollView(.horizontal) { HStack(spacing: 8) { ForEach(w.bags) { BagView(w: w, b: $0) } }.padding(.horizontal, 4).thinScrollers() }.scrollIndicators(.hidden).fixedSize(horizontal: false, vertical: true) }
       HStack(alignment: .bottom, spacing: 8) {

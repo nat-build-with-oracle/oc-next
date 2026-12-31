@@ -20,6 +20,8 @@ public protocol Reaching: PurrAPI {
   /// a room is made of these, under this name; and everybody of a room goes to a space of their own again (Gather.swift)
   func gather(_ ids: [String], called name: String) async throws
   func part(_ ids: [String]) async throws
+  /// another model for this one alone, and how hard it thinks (Minds.swift). It has to be through with what it does
+  func think(_ s: String, model: String, effort: String?) async throws -> Mind
   /// A file on its way to the Mac, also a large one (BigFile.swift). chat: for whom it is, so that it goes on to that computer at once. tells: how much of it is there, 0 to 1
   func upload(_ file: URL, name: String, for chat: String?, tells: @escaping @Sendable (Double) -> Void) async throws -> WireUpload
   /// what stands in an issue, by "owner/repo#12"

@@ -7,7 +7,7 @@ m() { cat > $f.new <<J
 J
 mv $f.new $f; }
 m "Run the house on the sun" "Forecast the sun" now
-OC_NEXT_DATA=$d "$E" --lang ${lang:-en} --size 1000x1250 --limit 60 --clerk /usr/bin/false --do "watch=Solis;wait=2.5;mission;wait=1;note=one;wait=3.5;tree=$o/s1.tree;press=By time;wait=.6;tree=$o/s2.tree;note=two;wait=4;press=Plan;wait=.5;tree=$o/s3.tree;press=The one before;wait=.6;tree=$o/s4.tree;press=The next one;wait=.4;press=Start a new one;wait=.5;field" > $o/log 2>&1 & p=$!
+OC_NEXT_DATA=$d "$E" --lang ${lang:-en} --size 1000x1250 --limit 60 --clerk /usr/bin/false --do "watch=Solis;wait=.5;mission;appears=Run the house on the sun;note=one;press=By time;appears=the app saw it;tree=$o/s2.tree;note=two;appears=Watch the machine;press=Plan;appears=In the chat at that time;tree=$o/s3.tree;press=The one before;appears=Mission 1 of 2;tree=$o/s4.tree;press=The next one;wait=.4;press=Start a new one;wait=.5;field" > $o/log 2>&1 & p=$!
 # (a little longer than the 60 seconds the app may take: one that ended without a word is not waited for)
 for _ in $(seq 650); do /usr/bin/grep -q 'NOTE one' $o/log && break; sleep .1; done; m "Run the house on the sun" "Forecast the sun" "done"
 for _ in $(seq 650); do /usr/bin/grep -q 'NOTE two' $o/log && break; sleep .1; done; m "Wash when the sun is out" "Watch the machine" now
