@@ -260,6 +260,7 @@ import OracleCore
     case "its folder is not there any more": return L("โฟลเดอร์ของงานนี้ไม่อยู่แล้ว", "The folder of this work is not there any more.")
     case PurrError.noPlace: return L("ทีมนี้ปิดไปแล้วบนเครื่องนั้น เลือกใหม่", "That team is not open there any more. Pick another one.")
     case PurrError.atWork: return L("มันทำงานอยู่ ลองอีกครั้งเมื่อจบรอบนี้", "It is at work. Try again when it is through.")
+    case PurrError.noEar: return L("ยังไม่มีใครแปลงเสียงเป็นข้อความบน Mac เครื่องนั้น", "Nobody on that Mac turns sound into words yet.")
     case PurrError.noList: return L("เปลี่ยนไม่ได้: หน้าเลือกโมเดลของ Claude Code ไม่ขึ้นตามที่คาด", "Nothing was changed: Claude Code's list of models did not come up as expected.")
     case PurrError.noEffort: return L("โมเดลนั้นไม่มี effort ระดับนี้", "That model does not have this level of effort.")
     case PurrError.apart: return L("อยู่คนละ session ของ herdr นั่งด้วยกันไม่ได้", "They are in different sessions of herdr and cannot sit together.")

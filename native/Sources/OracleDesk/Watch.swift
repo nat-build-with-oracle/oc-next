@@ -176,7 +176,7 @@ import SwiftUI
       if let old = session, old.soul == s.soul { if isRead { others[old.id] = Other(session: old, talk: talk, etag: mark.of == old.id ? mark.etag : nil, trouble: trouble) }; others[s.id] = nil } else { others = [:] }
       (draft, problem, answering, ticked, terminal) = (Self.drafts[Self.seat(s)] ?? "", nil, nil, [], nil)
       (talk, asks, isRead, trouble, mark, shown) = ([], nil, false, nil, ("", nil), Self.some)
-      mindTrouble = nil
+      (mindTrouble, recall, recallTrouble) = (nil, nil, nil)
       if let known, !known.talk.isEmpty { (talk, isRead, mark) = (known.talk, true, (s.id, known.etag)) }
     }
     session = s
@@ -341,6 +341,12 @@ import SwiftUI
   private static var drafts: [String: String] = [:]
   /// The next words go apart from this chat, into an issue and a worktree of their own (Desk.splitsOff), until they went or the person thinks better of it. It goes with the draft: whoever comes back finds both
   var isApart = false
+  /// the microphone of its field (VoiceIn.swift)
+  let voice = Voice()
+  /// what was found in what was talked about, without waking it (Recalled.swift)
+  var recall: Recall?
+  var isRecalling = false
+  var recallTrouble: String?
   /// another model is on its way, and why that did not work (MindLine.swift)
   var isThinking = false
   var mindTrouble: String?
@@ -889,9 +895,9 @@ private struct WatchCard: View {
       if all.count > 1, !isTight { places(all) }
       Group {
         if w.isScreen, !s.isAsleep { WatchScreen(desk: desk, w: w, s: s, held: torn.map { ($0.talk == $0.base ? $0.base : $0.full) - 24 }, hides: torn?.hides == true) } else if w.isMission { MissionView(desk: desk, w: w, s: s, name: name).frame(maxWidth: column).frame(width: torn?.talk).opacity(torn?.hides == true ? 0 : 1).frame(minWidth: 0, maxWidth: .infinity) } else if w.isCanvas, let of = canvas { WatchCanvas(desk: desk, w: w, s: s, of: of, width: isBar ? wide : nil, name: name) { w.isCanvas = false; if w.draft.isEmpty { w.draft = Watch.draws }; w.focus.take() } } else { WatchTalk(desk: desk, w: w, s: s).frame(maxWidth: column).frame(width: torn?.talk).opacity(torn?.hides == true ? 0 : 1).frame(minWidth: 0, maxWidth: .infinity) }
-      }.modifier(Slides(w: w))
+      }.modifier(Slides(w: w)).overlay { if let r = w.recall, s.isAsleep { RecallView(w: w, name: name, r: r).frame(maxWidth: column) } }
       Rectangle().fill(T.line).frame(height: 1)
-      if s.isAsleep || Resting.shared.stands[s.id] != nil { WakeStrip(desk: desk, s: s) }
+      if s.isAsleep || Resting.shared.stands[s.id] != nil { WakeStrip(desk: desk, w: w, s: s) }
       WriteBack(desk: desk, w: w, s: s, name: name, most: isTight || Hand.hasTouch ? lines(all.count > 1 && !isTight) : 6).frame(maxWidth: column)
     }
     .takesFiles(over: $dropping) { w.attach($0, desk.reach); w.focus.take() }
@@ -1326,16 +1332,19 @@ private struct WriteBack: View {
   let desk: Desk, w: Watch, s: Session, name: String
   /// so many lines it grows to, then it scrolls
   var most: CGFloat = 6
+  /// (of this field alone. Whoever goes to another chat stops speaking to this one)
+  private var v: Voice { w.voice }
   var body: some View {
     @Bindable var w = w
     let size = Role.chat.size, line = ComposerField.line(size), isEmpty = w.draft.allSatisfy(\.isWhitespace) && w.bags.isEmpty, tall: CGFloat = 44, hit: CGFloat = desk.isPhone ? 44 : 34, low: CGFloat = desk.isPhone ? 0 : 5
     // (with all its places on the page one has to see which of them hears it)
     let spots = desk.spots(of: s).filter { !$0.session.isAsleep }, isMany = spots.count > 1, to = isMany ? spots.first { $0.id == s.id } : nil
-    let hint = w.asks == nil ? to.map { L("ถึง \($0.what) ที่ \($0.at)", "To \($0.what) at \($0.at)") } ?? (s.isAsleep ? L("พิมพ์เพื่อปลุก \(name)", "Write, and \(name) wakes") : L("ถึง \(name)", "Message \(name)")) : w.asks?.options.contains { $0.text == true } == true ? L("ตอบด้วยคำของคุณเอง", "Answer in your own words") : L("แตะเลือกคำตอบด้านบน", "Choose an answer above")
-    let isAll = desk.goesToAll(w, s), apart = desk.goesApart(w, s), go = { desk.sends(w) }
+    let hint = w.asks == nil ? to.map { L("ถึง \($0.what) ที่ \($0.at)", "To \($0.what) at \($0.at)") } ?? (s.isAsleep ? L("พิมพ์เพื่อปลุก หรือค้นโดยไม่ปลุก", "Write to wake it, or to search") : L("ถึง \(name)", "Message \(name)")) : w.asks?.options.contains { $0.text == true } == true ? L("ตอบด้วยคำของคุณเอง", "Answer in your own words") : L("แตะเลือกคำตอบด้านบน", "Choose an answer above")
+    let isAll = desk.goesToAll(w, s), apart = desk.goesApart(w, s), go = { desk.sends(w) }, speaks = v.step != .rests
     var keys: ComposerKeys { var k = ComposerKeys { go() }; k.escape = { desk.fold(w); return true }; Slash.into(&k, desk, [s.account], w.slash, $w.draft); return k }
     VStack(alignment: .leading, spacing: 8) {
       if let p = w.problem { HStack(alignment: .firstTextBaseline, spacing: 7) { Image(systemName: "exclamationmark.circle.fill").font(.system(size: 13)).foregroundStyle(T.danger); Txt(p, .small, T.danger).fixedSize(horizontal: false, vertical: true) }.padding(.horizontal, 6) }
+      if let t = v.trouble { HStack(alignment: .firstTextBaseline, spacing: 7) { Image(systemName: "mic.slash").font(.system(size: 12.5)).foregroundStyle(T.text2); Txt(t, .small, T.text2).fixedSize(horizontal: false, vertical: true) }.padding(.horizontal, 6).task(id: t) { try? await Task.sleep(for: .seconds(6)); if !Task.isCancelled { v.trouble = nil } } }
       if let h = w.every { EveryWay(desk: desk, w: w, h: h, spots: spots) }
       BoxOf(desk: desk, w: w, s: s, name: name)
       MindLine(desk: desk, w: w, s: s).padding(.vertical, -4)
@@ -1343,23 +1352,45 @@ private struct WriteBack: View {
       if !w.bags.isEmpty { ScrollView(.horizontal) { HStack(spacing: 8) { ForEach(w.bags) { BagView(w: w, b: $0) } }.padding(.horizontal, 4).thinScrollers() }.scrollIndicators(.hidden).fixedSize(horizontal: false, vertical: true) }
       HStack(alignment: .bottom, spacing: 8) {
         HStack(alignment: .bottom, spacing: desk.isPhone ? 0 : 4) {
+          if speaks {
+            Button { v.drops() } label: { Image(systemName: "xmark").font(.system(size: 13, weight: .semibold)).foregroundStyle(T.text2).frame(width: 34, height: 34).frame(width: hit, height: hit).contentShape(Circle()) }.buttonStyle(.plain).hand().padding(.bottom, low).help(L("ทิ้งที่พูด", "Throw it away")).accessibilityLabel(L("ทิ้งที่พูด", "Throw it away"))
+            Listening(v: v)
+          } else {
           plus.padding(.bottom, low).disabled(w.asks != nil && !apart || isAll).opacity((w.asks == nil || apart) && !isAll ? 1 : 0.35)
           ComposerField(text: $w.draft, focus: w.focus, placeholder: apart ? L("ให้ทำอะไรใน worktree ใหม่", "What to do in a new worktree") : isAll ? L("ถึงทั้ง \(spots.count) ที่", "To all \(spots.count) places") : hint, size: size, color: T.text, hint: T.text3, maxHeight: line * most, keys: keys, onFiles: { w.attach($0, desk.reach) }).padding(.vertical, (tall - line) / 2)
-          if apart {
+          }
+          if speaks {} else if !isEmpty, v.hasSpoken { mic(hit).padding(.bottom, low) } else if apart {
             Button { w.isApart = false; w.focus.take() } label: { Image(systemName: "xmark").font(.system(size: 12, weight: .semibold)).foregroundStyle(T.text2).frame(width: 34, height: 34).frame(width: hit, height: hit).contentShape(Circle()) }
               .buttonStyle(.plain).hand().padding(.bottom, low).help(L("ไม่แยก ส่งในแชทนี้", "Not apart: send it in this chat")).accessibilityLabel(L("ไม่แยก ส่งในแชทนี้", "Not apart: send it in this chat"))
           } else if isMany, w.asks == nil, !w.isScreen {
             Button { w.toChat(); w.turn(all: !w.isAll); w.focus.call() } label: { Image(systemName: isAll ? "xmark" : "megaphone").font(.system(size: isAll ? 12 : 14, weight: .semibold)).foregroundStyle(isAll ? T.worksText : T.text2).frame(width: 34, height: 34).frame(width: hit, height: hit).contentShape(Circle()) }
               .buttonStyle(.plain).hand().disabled(!w.bags.isEmpty).opacity(w.bags.isEmpty ? 1 : 0.35).padding(.bottom, low).help(isAll ? L("ส่งที่เดียว", "Send to one") : L("ส่งถึงทุกที่", "Send to all places")).accessibilityLabel(isAll ? L("ส่งที่เดียว", "Send to one place") : L("ส่งถึงทั้ง \(spots.count) ที่", "Send to all \(spots.count) places"))
           }
+          if speaks || isEmpty && desk.hasEar { ear(hit).padding(.bottom, low) } else {
           Button { go() } label: { Image(systemName: apart ? "arrow.triangle.branch" : isAll ? "megaphone.fill" : "arrow.up").font(.system(size: isAll || apart ? 14 : 15, weight: .bold)).foregroundStyle(isEmpty ? T.text3 : T.onText).frame(width: 34, height: 34).background(isEmpty ? T.ink(0.1) : apart ? T.done : isAll ? T.works : T.text, in: .circle).frame(width: hit, height: hit).contentShape(Circle()) }
             .holdable().hand(!isEmpty).disabled(isEmpty).accessibilityLabel(apart ? L("เริ่มใน worktree ใหม่", "Begin it in a worktree of its own") : L("ส่ง", "Send")).modifier(SendMoons(desk: desk, w: w, s: s, isOn: !isEmpty && w.asks == nil && !apart, isMany: isMany && w.bags.isEmpty && !isAll)).padding(.bottom, low).help(L("ส่ง · กดค้างเพื่อเก็บไว้ก่อน", "Send. Hold it to keep the words for later"))
-        }.padding(.leading, low).padding(.trailing, low).frame(minHeight: tall).fixedSize(horizontal: false, vertical: true).background(T.ink(0.06), in: .rect(cornerRadius: tall / 2, style: .continuous)).overlay(PillRim(apart ? T.done : isAll ? T.works : T.ink(0.14), lineWidth: isAll || apart ? 1.5 : 1, corner: tall / 2))
+          }
+        }.padding(.leading, low).padding(.trailing, low).frame(minHeight: tall).fixedSize(horizontal: false, vertical: true).background(T.ink(0.06), in: .rect(cornerRadius: tall / 2, style: .continuous)).overlay(PillRim(speaks ? T.danger : apart ? T.done : isAll ? T.works : T.ink(0.14), lineWidth: speaks || isAll || apart ? 1.5 : 1, corner: tall / 2))
       }
     }.padding(.horizontal, 12).padding(.vertical, 11).moves(.easeOut(duration: 0.18), w.bags.count)
+      .onChange(of: s.id) { v.drops(); v.hasSpoken = false }.onChange(of: w.draft.isEmpty) { if w.draft.isEmpty { v.hasSpoken = false } }.onDisappear { v.drops() }
+      .sensoryFeedback(.impact(weight: .medium), trigger: speaks)
       #if os(iOS)
       .modifier(FieldMoons(desk: desk, w: w, s: s))
       #endif
+  }
+  /// what is said goes behind what stands there already, and waits to be read
+  private func says(_ t: String) { w.draft = w.draft.trimmingCharacters(in: .whitespaces).isEmpty ? t : w.draft.trimmingCharacters(in: .whitespaces) + " " + t }
+  /// in the place of the arrow: with nothing written there is nothing to send. While it listens, the end of it
+  private func ear(_ hit: CGFloat) -> some View {
+    let on = v.step == .listens, words = on ? L("หยุด แล้วแปลงเป็นข้อความ", "Stop, and turn it into words") : L("พูดแทนการพิมพ์", "Speak instead of typing")
+    return Button { on ? v.ends(desk.reach, says) : v.begins(desk.reach, says) } label: {
+      Image(systemName: on ? "stop.fill" : "mic.fill").font(.system(size: on ? 13 : 15, weight: .semibold)).foregroundStyle(on ? .white : T.text).frame(width: 34, height: 34).background(on ? T.danger : T.ink(0.1), in: .circle).frame(width: hit, height: hit).contentShape(Circle())
+    }.buttonStyle(.plain).hand().disabled(v.step == .reads).opacity(v.step == .reads ? 0.4 : 1).help(words).accessibilityLabel(words)
+  }
+  /// a little more, behind words that came by voice
+  private func mic(_ hit: CGFloat) -> some View {
+    Button { v.begins(desk.reach, says) } label: { Image(systemName: "mic").font(.system(size: 15, weight: .medium)).foregroundStyle(T.text2).frame(width: 34, height: 34).frame(width: hit, height: hit).contentShape(Circle()) }.buttonStyle(.plain).hand().help(L("พูดต่อ", "Say more")).accessibilityLabel(L("พูดต่อ", "Say more"))
   }
   /// a picture or a file: camera, photos and files on an iPad, a file on a Mac. Pasting one into the field, or dropping it on the card, does the same
   private var plus: some View {

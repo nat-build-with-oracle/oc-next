@@ -236,6 +236,15 @@ public final class DemoShell: Shell, @unchecked Sendable {
       return Data(["@@AGENT " + Self.text(["result": ["agent": ["agent_status": isAsking ? "blocked" : a.status, "workspace_id": w]]]), "@@PROC " + Self.text(["result": ["process_info": ["foreground_processes": [["argv": argv(a), "argv0": "claude", "cwd": a.cwd, "pid": 4711] as [String: Any]]]]]),
         "@@SPACE " + Self.text(["result": ["workspace": ["label": spaces[w] ?? (a.cwd as NSString).lastPathComponent.replacingOccurrences(of: "-oracle", with: ""), "number": 2] as [String: Any]]]), "@@LAYOUT " + lies(w), "@@TALK", "@@SCREEN", Self.field].joined(separator: "\n").utf8)
     }
+    if script.contains(Scripts.recalls), let m = script.firstMatch(of: /' ([0-9a-f-]{36}) \d+ ([0-9a-f ]+)\n$/) {
+      let words = m.2.split(separator: " ").map { h in String(decoding: stride(from: 0, to: h.count, by: 2).compactMap { i in UInt8(h.dropFirst(i).prefix(2), radix: 16) }, as: UTF8.self) }
+      guard let all = talks[String(m.1)] else { return Data("@@NONE\n".utf8) }
+      let found = all.reversed().compactMap { l -> String? in
+        guard let w = Reading.message(Data(l.utf8)), let t = w.blocks.first(where: { $0.type == "text" })?.text, words.contains(where: { t.localizedCaseInsensitiveContains($0) }) else { return nil }
+        return "@@RECALL " + Self.text(["id": w.uuid ?? t, "role": w.role, "when": Self.iso(Date(timeIntervalSince1970: (w.at ?? 0) / 1000)), "text": t, "here": 1])
+      }
+      return Data((found.prefix(8) + ["@@RECALLED 3 \(all.count)"]).joined(separator: "\n").utf8)
+    }
     if script.contains("@@MIND"), let f = script.firstMatch(of: /\n\s*F='([A-Za-z]+)'; E='([a-z]*)'; P=(\S+)\n/) {
       guard let a = agents.first(where: { script.contains("\"\($0.sid)\"") && $0.pane == f.3 && $0.at == at }) else { throw PurrError(status: 9, message: "it is not in that pane any more") }
       if a.status == "working" { throw PurrError(status: 8, message: PurrError.atWork) }

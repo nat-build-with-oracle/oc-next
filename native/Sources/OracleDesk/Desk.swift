@@ -153,6 +153,8 @@ enum Level: String, CaseIterable {
   @ObservationIgnored private let wasPutAway: Bool
   /// some of a computer or a team shall sleep (Sleep.swift)
   var many: Many?
+  /// the field of a chat has a microphone: where the app can say what it is for, or only pretends to
+  let hasEar = Boot.shared.isStage || Bundle.main.object(forInfoDictionaryKey: "NSMicrophoneUsageDescription") != nil
   /// a room that is being made (RoomMaker.swift), and one that is being parted just now, by its name
   var plan: RoomPlan?
   var parting: String?

@@ -70,6 +70,7 @@ import SwiftUI
     return time - spoke.withLock { $0 }
   }
   private func opens(isNew: Bool) {
+    Ear.open?.gives()
     do {
       #if os(iOS)
       try AVAudioSession.sharedInstance().setCategory(.record, mode: .measurement); try AVAudioSession.sharedInstance().setActive(true)

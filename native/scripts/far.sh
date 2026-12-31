@@ -66,6 +66,8 @@ ask /one/done '{"issues":{"issues":[],"at":9},"reader":"demo-co/solis-oracle"}' 
 # (the Desk in the place of a device, when it was built beside Oracle One)
 desk="$(dirname "$exe")/OracleDesk"; [ ! -x "$desk" ] || OC_NEXT_DATA="$out/deskpad" "$desk" --lang en --size 1000x1100 --limit 30 --far "$url" --do "watch=Solis;wait=3;mission;wait=1;tree=$out/mission.tree" > "$out/mission.txt" 2>&1
 check "pins put in another order on a device stand so on the Mac" order '^\["p3","p1","p2"\]$'
+ask /one/recall "{\"id\":\"$(s 4)\",\"words\":\"camera\"}" | jq -c '[(.talks > 0), (.found | type)]' > "$out/recall"
+check "a device looks for words in what was said" recall '^\[true,"array"\]$'
 ask /one/think "{\"id\":\"$(s 4)\",\"model\":\"Fable\",\"effort\":\"low\"}" | jq -c '[.name, .effort, (.at > 0)]' > "$out/mind"; say mindless "$(code ask /one/think "{\"id\":\"$(s 4)\",\"model\":\"x; id\"}")"
 check "a device gives somebody another model" mind '^\["Fable 5.2","low",true\]$' && check "  one of those there are, and nothing else" codes '^mindless 400'
 ask /one/tokens "{\"id\":\"$(s 4)\"}" | jq -c '[.current, (.all | length), (.all[] | select(.name == "blue") | .week)]' > "$out/tokens"

@@ -249,6 +249,17 @@ A picture goes to the Mac at once. What has more than 20 megabytes, a film from 
 - For an oracle on another computer it is carried on from the Mac as soon as it is there, while the words are still being written.
 - `scripts/big.sh` proves it over a line that is cut four times.
 
+## Speaking instead of typing
+
+Where the field of a chat is empty, its button is a microphone (`VoiceIn.swift`). Pressed, the field shows how loud it is and how long. Pressed again, or five seconds after the last word, what was said stands in the field.
+
+- **Nothing is sent by it.** The words are there to be read and mended, and the arrow is back in its place. Beside it stays a small microphone, for those who want to say more.
+- **Who turns it into words**: the Mac first, when `voice.json` in the folder of the apps names somebody who listens there (`{"url": "http://…/v1/audio/transcriptions", "name": "…", "words": {"ดีพลอย": "deploy"}}`; anything that answers as OpenAI's does). Where there is nobody, the device does it by itself, with the dictation of the system. Whoever did it is named beside the field for a moment.
+- **English words said in Thai** are written as English (`Spelling` in `OracleCore/Hearing.swift`). The person's own stand in `voice.json`.
+- **No sound is kept**: it is in memory while it is needed, on no disk, on the way or at the end. Longer than two minutes it does not listen.
+- **There is one microphone.** The field, the voice orb and a recording for a chat end each other.
+- `scripts/voicein.sh` proves it with a small stand-in who listens, and opens no microphone.
+
 ## Voice
 
 An orb of dark glass that moves with the voice (`VoicePage.swift`; `Orb.swift` and `OrbEar.swift` in OracleKit). The first step is the orb alone: nothing is understood, and no oracle hears of it.
@@ -272,6 +283,16 @@ Over the field of a chat stands, small, with which model it thinks and how hard:
 - **How it is done** (`OracleCore/Reach/Minds.swift`): the list that `/model` brings up is walked through as a person would, looked at after every step, and left with Esc when anything is not as expected. `/model NAME` and `/effort LEVEL` would be shorter, but they change the choice for every new session of that account.
 - What somebody has half written in that terminal is put aside and stands there again afterwards.
 - `scripts/minds.sh` proves it with the real Claude Code. Run it after each update of Claude Code: that list is its own, and may change.
+
+## Asking one who sleeps
+
+Somebody who sleeps need not wake for every question. With words in the field, *Search, let it sleep* stands beside *Wake* (`Recalled.swift`, `OracleCore/Reach/Recalling.swift`).
+
+- **It looks where they were said**: in this conversation and in the earlier ones in the same folder, on the computer where they lie. No model reads them, so it takes no tokens, and about a second.
+- **What fits best stands first**: a word that is seldom counts more than one that is everywhere, and of two that say the same the newer one comes first. The parts that were looked for are marked, a long answer unfolds.
+- **Only what was said**: by the person and by the oracle. Not what a tool wrote, nor other agents.
+- The words stay in the field. Whoever wants an answer made for them sends them, and it wakes.
+- `scripts/recall.sh` proves it on conversations written for it, and that nobody woke and nothing was changed.
 
 ## Begun apart
 

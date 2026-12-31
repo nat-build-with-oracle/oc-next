@@ -88,6 +88,9 @@ public final class Reach: Reaching, @unchecked Sendable {
   let book: NapBook
   /// where those who sit in a room that was made here have come from (Gather.swift)
   let homes: Booklet<Home>
+  /// who turns sound into words on this Mac, if anybody does (Hearing.swift). Read each time: it is asked for seldom, and somebody may have written it just now
+  private let voiceFile: URL?
+  var voice: VoicePlace? { voiceFile.flatMap { try? Data(contentsOf: $0) }.flatMap { try? JSONDecoder().decode(VoicePlace.self, from: $0) } }
   var rising: [String: Task<Woken, Error>] = [:]
   /// how many messages wait for one to wake, and what is written into its field after them
   var words: [String: Int] = [:], due: [String: String] = [:]
@@ -127,6 +130,7 @@ public final class Reach: Reaching, @unchecked Sendable {
     sent = Self.folder(file == nil)
     book = NapBook(notes ?? file?.deletingLastPathComponent(), "sleeping.json")
     homes = Booklet(notes ?? file?.deletingLastPathComponent(), "homes.json")
+    voiceFile = (notes ?? file?.deletingLastPathComponent())?.appending(path: "voice.json")
     _every = every
     self.panesOnly = panesOnly
     self.connect = connect
