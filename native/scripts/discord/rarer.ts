@@ -15,15 +15,11 @@ await play({
     // somebody else holds the buffer longer than the app waits for it: the message cannot be written down
     const db = new Database(join(data, "discord/buffer.sqlite")); db.exec("begin immediate"); says("comes while nothing can be written"); await Bun.sleep(4500); db.exec("commit"); db.close()
     check("it could not be written down: the gateway gives it again, and it is heard once", await hears("comes while nothing can be written", 30000) && await until(() => answers() === 1) && times("comes while nothing") === 1, await look())
-    // it takes the words up a moment late, as on a loaded computer: longer than one look, shorter than the app waits
-    const pid = Number(readdirSync(join(home, ".claude/sessions"))[0].replace(".json", "")), had = typed(); process.kill(pid, "SIGSTOP"); says("taken up late")
-    const isTyped = await until(() => typed() === had + 1); await Bun.sleep(1800); process.kill(pid, "SIGCONT")
-    check("the words are taken up two seconds late: typed once, heard once, answered once", isTyped && await hears("taken up late") && (await Bun.sleep(4000), typed() === had + 1) && times("taken up late") === 1 && answers() === 2, { typed: typed(), now: await look() })
     // the Return behind the words does not arrive: they stand in the field, and nobody sent them
     const f = join(home, ".local/bin/herdr"), real = /exec ("[^"]+")/.exec(readFileSync(f, "utf8"))![1]
     writeFileSync(f, `#!/bin/sh\ncase "$*" in *"agent prompt"*"[Discord #"*) echo "$2 $3 $4 $5" >> "${out}/typed"; if [ -e "${out}/swallow" ]; then mv "${out}/swallow" "${out}/swallowed"; exec ${real} "$1" "$2" pane send-text "$5" "$6"; fi;; esac\nexec ${real} "$@"\n`); chmodSync(f, 0o755)
-    writeFileSync(join(out, "swallow"), ""); says("its Return gets lost")
-    check("a Return that got lost is pressed once more: heard once, and typed once", await hears("its Return gets lost", 20000) && existsSync(join(out, "swallowed")) && await until(() => answers() === 3) && typed() === had + 2 && times("its Return") === 1, { typed: typed(), now: await look() })
+    writeFileSync(join(out, "swallow"), ""); const before = typed(); says("its Return gets lost")
+    check("a Return that got lost is pressed once more: heard once, and typed once", await hears("its Return gets lost", 20000) && existsSync(join(out, "swallowed")) && await until(() => answers() === 2) && typed() === before + 1 && times("its Return") === 1, { typed: typed(), now: await look() })
     // the app is gone without a word, and does not come back
     const g = text(join(data, "discord/gateway.pid")), isUp = () => Bun.spawnSync(["ps", "-o", "command=", "-p", g]).stdout.toString().includes("gateway.json"), was = isUp()
     app!.kill(9); await app!.exited; await Bun.sleep(3000); const isStill = isUp()

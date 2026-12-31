@@ -227,9 +227,9 @@ struct Lane: Identifiable, Equatable { var bot: Bot; var name: String; var face:
       if way.holder[b.id] != who { way.holder[b.id] = who; try? buffer.holds(b.id, who) }
       wakes[b.id] = nil
       show()
-      do { try await way.reach.type(Letter.words(mails, piece: n, command: command), into: x.id) } catch let e as PurrError where [8, 9, 404, 409].contains(e.status) {
-        // it asks something, or is not in that pane any more: nothing went in
-        try buffer.back(n, at: Self.now); next(b.id, Self.now + 2); return
+      do { try await way.reach.type(Letter.words(mails, piece: n, command: command), into: x.id) } catch let e as PurrError where [8, 9, 404, 409].contains(e.status) || e.message.contains("agent_not_ready") {
+        // It asks something, or is not in that pane any more: nothing went in. Or herdr takes no words for it, and the core has tried that for twenty seconds: then not again at once
+        try buffer.back(n, at: Self.now); next(b.id, Self.now + (e.message.contains("agent_not_ready") ? 60 : 2)); return
       } catch {
         // it may be there all the same: `follow` looks
       }

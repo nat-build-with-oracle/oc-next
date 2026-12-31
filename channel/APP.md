@@ -59,8 +59,9 @@ They stand in this order; the first one that says "wait" gives the reason. Each 
 not count.
 
 **Nothing asks in a circle.** The gateway pushes. While something waits for one that works, herdr tells when that ends (`herdr agent wait`), and nobody asks meanwhile. Only for what herdr does not know, words in the field
-and somebody who signs in, the app looks again at that one terminal, every 12 and 60 seconds. Who is there at all it asks once a minute, once in ten when nothing waits and nobody sees the window, and only on this
-computer: the command an oracle answers with is here.
+and somebody who signs in, the app looks again at that one terminal: every 12 seconds at first, then more and more seldom, up to five minutes. Who is there at all it asks once a minute, once in ten when nothing waits and nobody sees the
+window, and only on this computer: the command an oracle answers with is here. Measured over a minute with two bots, against the stand-ins: the app took 0.01 seconds of the processor while nothing waited, and 0.05 while five
+messages waited for one at work.
 
 **Where two live in one folder**, the one that had the last piece goes on having them.
 
@@ -116,17 +117,17 @@ Oracle Desk would ask for later.
 |---|---|---|---|
 | `OracleDiscord rules` | at once, without anything | everything | each rule by itself, and that a terminal is read rightly from what one looked like |
 | `OracleDiscord vault` | at once, in a keychain of its own | nothing | the way of a token through a real keychain and the pipe |
-| `native/scripts/discord.sh` | about two minutes | Discord, Claude Code, the token | the real app, the unchanged gateway and the real herdr: every row of the tables above that can be made to happen |
+| `native/scripts/discord.sh` | three or four minutes | Discord, Claude Code, the token | the real app, the unchanged gateway and the real herdr: every row of the tables above that can be made to happen |
 | `native/scripts/discord-real.sh`, by hand | about a minute, after every update of Claude Code | Discord, the model | that the real Claude Code does what its stand-in pretends |
 
 ## Proven, and not
 
 | proven, with stand-ins for Discord and for the model | not proven |
 |---|---|
-| Five and ten messages at once for one who works: they wait, and come when it is through, once each and in order, also when the app or the gateway is killed in between, and when another bot is registered meanwhile | Anything with the real Discord: it was never contacted, and no real token was ever in the app |
+| Five and ten messages at once for one who works: they wait, and come when it is through, once each and in order, also when the app or the gateway is killed in between, when nothing can be written down for a moment, and when another bot is registered meanwhile | Anything with the real Discord: it was never contacted, and no real token was ever in the app |
 | Nothing goes into a turn, over a question or into half-written words. That is counted at herdr itself, not taken from the app's word | A day of real use, a Mac that sleeps and wakes, two weeks of messages in the database |
 | The same with the real Claude Code (2.1.358), without an account: an empty field with its grey proposal, words, a turn, questions, a shell in the background, `/clear`, `/compact`, a letter of thirty lines | A real oracle with a real model: whether it answers with the command every time |
-| One who sleeps is woken once, in its own conversation, and gets back what the person had begun to write | That a Return which got lost is pressed again: only the recognising of such words is checked |
+| One who sleeps is woken once, in its own conversation, and gets back what the person had begun to write | That a Return which got lost is pressed again in the real Claude Code. With the stand-in it is; how such words look in the real one is checked |
 | A limit, also with a date; nobody signed in; the question of trust; a message that is given up, held, taken out, sent again | An oracle that is not Claude Code, or in another account or on another computer: it cannot have a bot here |
 | An answer counts once, `` `…` `` and `$(…)` in it are not run, and one given while the app is closed goes out later | The pages under a real hand: they were looked at in both languages and looks, and pressed by a check, not by a person |
 | A token goes through a real keychain and a pipe, and is in no file, log or conversation | |
@@ -135,6 +136,7 @@ Oracle Desk would ask for later.
 
 1. **Which bot is first**, and that its old plugin is switched off
 2. **Asleep: wait, or wake it?** Waiting is set at first. Waking answers sooner and uses its limit
-3. **When the app is quit**: today all bots go offline with it, and closing the window alone does not quit it. Shall the gateway go on by itself, and shall the app open at login?
+3. **When the app is quit**: today all bots go offline with it, and closing the window alone does not quit it. When it is gone without a word (it crashed) its gateway follows after two minutes, or the bots would look online with
+   nobody there. Shall the gateway go on by itself instead, and shall the app open at login?
 4. **Shall the people on Discord see** that a message waits, and why? Today they see a sign only when it is given up
 5. How the app gets its switch for the real Discord. There is none in it now, on purpose
