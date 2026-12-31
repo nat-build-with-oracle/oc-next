@@ -81,39 +81,42 @@ extension PurrError {
   public static let paneStays = "it sleeps, and its pane stays"
 }
 
-/// Those who sleep, in the folder of the apps: every app of this Mac reads and writes the same. nil: a run on made-up computers, which keeps them to itself
-final class NapBook: @unchecked Sendable {
+/// What is known of each conversation, in the folder of the apps: every app of this Mac reads and writes the same. nil: a run on made-up computers, which keeps it to itself
+final class Booklet<V: Codable & Equatable & Sendable>: @unchecked Sendable {
   private let file: URL?
   private let lock = NSLock()
-  private var all: [String: Nap] = [:]
+  private var kept: [String: V] = [:]
   private var seen: Date?
-  init(_ folder: URL?) { file = folder?.appending(path: "sleeping.json") }
-  var naps: [String: Nap] { lock.withLock { read(); return all } }
+  init(_ folder: URL?, _ name: String) { file = folder?.appending(path: name) }
+  var all: [String: V] { lock.withLock { read(); return kept } }
   private func read() {
     guard let file else { return }
     let now = (try? FileManager.default.attributesOfItem(atPath: file.path))?[.modificationDate] as? Date
     guard now != seen else { return }
     seen = now
-    if let d = try? Data(contentsOf: file), let a = try? JSONDecoder().decode([String: Nap].self, from: d) { all = a } else if now == nil { all = [:] }
+    if let d = try? Data(contentsOf: file), let a = try? JSONDecoder().decode([String: V].self, from: d) { kept = a } else if now == nil { kept = [:] }
   }
   /// read, changed and written back, with the other apps kept out meanwhile (as Files does it)
-  func change(_ then: (inout [String: Nap]) -> Void) {
+  func change(_ then: (inout [String: V]) -> Void) {
     lock.withLock {
       let hold = file.map { open($0.deletingLastPathComponent().appending(path: "state.lock").path, O_CREAT | O_RDWR, 0o600) } ?? -1
       if hold >= 0 { flock(hold, LOCK_EX) }
       defer { if hold >= 0 { flock(hold, LOCK_UN); close(hold) } }
       read()
-      let was = all
-      then(&all)
-      guard all != was, let file else { return }
+      let was = kept
+      then(&kept)
+      guard kept != was, let file else { return }
       let e = JSONEncoder()
       e.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
-      try? e.encode(all).write(to: file, options: .atomic)
+      try? e.encode(kept).write(to: file, options: .atomic)
       try? FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: file.path)
       seen = (try? FileManager.default.attributesOfItem(atPath: file.path))?[.modificationDate] as? Date
     }
   }
 }
+/// those who sleep
+typealias NapBook = Booklet<Nap>
+extension Booklet where V == Nap { var naps: [String: Nap] { all } }
 
 extension Reach {
   private static var now: Double { Date.now.timeIntervalSince1970 * 1000 }
