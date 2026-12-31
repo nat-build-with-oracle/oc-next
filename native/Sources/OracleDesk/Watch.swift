@@ -314,8 +314,6 @@ import SwiftUI
     guard session != nil else { return }
     // (an answer takes words alone)
     guard asks == nil else { problem = Say.problem(PurrError.asks); return }
-    // (the beginning that the empty canvas puts there says nothing yet)
-    guard draft.trimmingCharacters(in: .whitespaces) != Self.draws.trimmingCharacters(in: .whitespaces) || !bags.isEmpty else { problem = L("พิมพ์ต่อว่าอยากให้วาดอะไร", "Say what it shall draw"); return }
     guard bags.count < 10 else { problem = Say.problem(PurrError.tooMany.message); return }
     problem = nil
     bags.append(Bag(name, local, reach, fetch))
@@ -394,12 +392,13 @@ import SwiftUI
     }
   }
   func send(_ reach: any Reaching) {
-    let text = draft.trimmingCharacters(in: .whitespacesAndNewlines), with = bags
+    var text = draft.trimmingCharacters(in: .whitespacesAndNewlines), with = bags
     guard !text.isEmpty || !with.isEmpty, let s = session else { return }
     if let q = asks {
       guard !text.isEmpty, !q.takesSeveral, let own = q.options.first(where: { $0.text == true }) else { problem = Say.problem(PurrError.asks); return }
       return answer(own.n, text, reach)
     }
+    text = Self.whole(text, alone: with.isEmpty, s)
     (draft, problem, bags) = ("", nil, [])
     let seat = Self.seat(s)
     var m = Message(id: "mine-\(UUID().uuidString)", author: .me, text: text, at: .now)
@@ -488,7 +487,19 @@ import SwiftUI
     s.split(separator: "\n", omittingEmptySubsequences: false).map { String($0.reversed().drop { " \u{a0}".contains($0) }.reversed()) }.filter { !($0.count > 8 && Set($0).isSubset(of: "─━═ ")) }
       .joined(separator: "\n").replacingOccurrences(of: #"\n{3,}"#, with: "\n\n", options: .regularExpression).trimmingCharacters(in: .newlines)
   }
-  static var draws: String { L("ช่วยวาดลงกระดาน (desk canvas) ให้ดูหน่อย: ", "Please draw this on your canvas: ") }
+  /// what the empty canvas begins in the field
+  static var draws: String { L("ช่วยวาดลงกระดานของคุณให้ดูหน่อย: ", "Please draw this on your canvas: ") }
+  /// It goes out whole. Sent as it is, "this" is what was talked about last: the oracle got half a sentence, and asked back (31 Dec 2026). And how a picture gets there stands behind it, for not everybody knows
+  private static func whole(_ text: String, alone: Bool, _ s: Session) -> String {
+    let start = draws.trimmingCharacters(in: .whitespaces)
+    guard text.hasPrefix(start) else { return text }
+    return (text == start && alone ? L("ช่วยวาดเรื่องที่เราเพิ่งคุยกันลงบนกระดานของคุณ หนึ่งภาพที่ดูแล้วเข้าใจ", "Please put what we just talked about on your canvas: one picture that one understands at a glance") : text) + " (\(canvasHelp(s)))"
+  }
+  /// away from the Mac of this app there may be no `desk`: then a folder does it (SlateWords.swift)
+  static func canvasHelp(_ s: Session) -> String {
+    let f = "~/.config/oc-next/canvas/" + (Slate.folder(of: s.soul) ?? L("ชื่อรีโปของคุณ", "YOUR-REPO"))
+    return s.account.isHere ? "desk canvas help" : L("desk canvas help ถ้าไม่มีคำสั่งนี้ วางรูปไว้ใน \(f)/ชื่ออะไรก็ได้/", "desk canvas help; without that command the picture goes into \(f)/ANY-NAME/")
+  }
   /// what it does at this moment: the last thing it began
   static func doing(_ all: [Message]) -> String {
     guard let last = all.last, last.author == .oracle, let step = last.steps.last(where: { $0.kind == .tool }) else { return L("กำลังทำ", "At work") }
