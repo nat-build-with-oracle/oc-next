@@ -245,7 +245,7 @@ enum Level: String, CaseIterable {
   /// The same, but none moves under the pointer. Not before everybody has answered for the first time: the window may open under the pointer,
   /// and the order would stay as they happened to come in
   func rows(under pointer: Bool) -> [Machine] {
-    let all = machines, asks = all.flatMap(\.accounts).contains { $0.answer == .asking }
+    let all = machines, asks = reach.board.isAsking
     defer { asked = asks }
     return steady.order(all, still: pointer && !asks && !asked)
   }
@@ -341,7 +341,7 @@ enum Level: String, CaseIterable {
     _ = passed
     let now = busy
     // (whoever is there when a computer answers for the first time was there before)
-    let all = inFront.stand(now, still: still, asks: reach.board.accounts.isEmpty || reach.board.accounts.contains { $0.answer == .asking }, isMet: { met.contains($0.first.account) }, began: began) { id in self.once(self.machines.flatMap { m in m.sessions.filter { self.soul($0) == id }.map { Placed(session: $0, machine: m) } }.sorted { self.said($0.session) > self.said($1.session) }).first { $0.id == id } }
+    let all = inFront.stand(now, still: still, asks: reach.board.isAsking, isMet: { met.contains($0.first.account) }, began: began) { id in self.once(self.machines.flatMap { m in m.sessions.filter { self.soul($0) == id }.map { Placed(session: $0, machine: m) } }.sorted { self.said($0.session) > self.said($1.session) }).first { $0.id == id } }
     met.formUnion(reach.board.accounts.filter { $0.answer == .ok }.map(\.account))
     // (one who has stopped goes after a moment, and nobody has to say anything for that)
     if let s = inFront.next, waker == nil { waker = Task { try? await Task.sleep(for: .seconds(s + 0.1)); waker = nil; passed += 1 } }

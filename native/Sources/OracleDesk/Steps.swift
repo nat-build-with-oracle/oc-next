@@ -37,7 +37,9 @@ extension Desk {
     case "screen": corner.isScreen = v != "off"
     // the ones that rest, in the order in which they stand behind those at work
     // until every computer has answered, or has not: what stands on the page moves until then, and on a busy Mac that takes longer
-    case "settled": for _ in 0..<150 where reach.board.accounts.isEmpty || reach.board.accounts.contains(where: { $0.answer == .asking }) { try? await Task.sleep(for: .milliseconds(100)) }; try? await Task.sleep(for: .milliseconds(500))
+    // busy=SECONDS: the app hears and draws nothing for so long, as on a Mac that has too much to do
+    case "busy": usleep(UInt32((Double(v) ?? 0) * 1_000_000))
+    case "settled": for _ in 0..<150 where reach.board.isAsking { try? await Task.sleep(for: .milliseconds(100)) }; try? await Task.sleep(for: .milliseconds(500))
     // the line of those at work, as it stands, and what each does; and the finder with these words in it (seek=), with the first eight it finds
     case "line": print("LINE " + line(still: false).map { "\(names[$0.first.id] ?? "?") \(Mood($0.first))" }.joined(separator: ", "))
     // tear=POINTS (so far apart are the hands now), snap=POINTS A SECOND (they let go)

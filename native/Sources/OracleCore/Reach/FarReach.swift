@@ -210,6 +210,8 @@ public final class FarReach: Reaching, @unchecked Sendable {
       hear(n)
       board.take(souls)
       if let a = n.accounts, board.accounts != a { board.accounts = a }
+      // (that Mac tells of all of them at once)
+      if n.accounts != nil, !board.knowsAll { board.knowsAll = true }
       if n.missions != nil || n.isAll == true, board.missions != n.missions ?? [:] { board.missions = n.missions ?? [:] }
       if n.oldMissions != nil || n.isAll == true, board.oldMissions != n.oldMissions ?? [:] { board.oldMissions = n.oldMissions ?? [:] }
       if let p = n.apps, board.plugins != p { board.plugins = p }
