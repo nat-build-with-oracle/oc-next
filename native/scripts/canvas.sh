@@ -69,6 +69,12 @@ lang=th go thai "canvas=Pigment;wait=1;tree=$out/thai.tree;press=เอา B;wai
 size=520x900 go narrow "canvas=Pigment;wait=1;tree=$out/narrow.tree"
 go hush "hush=attic;wait=14;canvas=Pigment;wait=.5;takes=k3f7b;wait=1;tree=$out/hush.tree;slates;hush=;wait=24;note=back;slates"
 go draw "drawn=posterA:$out/sun.png;drawn=posterB:$out/leaves.png;drawn=posterC:$out/nine.png;drawn=posterB2:$out/leaves2.png;drawn=gate:$out/gate.png"
+# (an empty canvas in a card: what its button begins goes out whole, with words behind it, with a picture, or as it is)
+# (in Thai: in English the button beside a face without a picture begins with the same words. Beacon is on another computer, which may have no `desk`)
+lang=th go askbare "watch=Lantern;wait=1.5;press=กระดาน;wait=.8;press=ขอให้วาด;wait=.5;field;key=return;wait=3;sent"
+lang=th go askwords "watch=Lantern;wait=1.5;press=กระดาน;wait=.8;press=ขอให้วาด;wait=.5;type=ทางขึ้นเขา;wait=.2;key=return;wait=3;sent"
+lang=th go askshot "watch=Lantern;wait=1.5;press=กระดาน;wait=.8;press=ขอให้วาด;wait=.5;bag=$out/sun.png;wait=.8;key=return;wait=4;tree=$out/askshot.tree;sent"
+lang=th go askfar "watch=Beacon;wait=1.5;press=กระดาน;wait=.8;press=ขอให้วาด;wait=.5;key=return;wait=3;sent"
 go keys "level=teams;key=cmd+6;wait=.4;tree=$out/keys.tree;turn;wait=.4;desk"
 wait
 part page seen; part takes other; part down back; part hush back
@@ -252,6 +258,10 @@ check "only https" no-http 'https address' 'rc=0'; check "and nobody's name in i
 check "invisible signs are gone" odd '"ok":true' && grep -c $'\xe2\x80\xae\|\xe2\x81\xa6' "$data/canvases.json" > "$out/signs"; check "from the book, too" signs '^0$'; grep -rl hunter2 "$data/canvas-pictures" "$data/canvases.json" > "$out/secrets" 2>&1; echo "$?" >> "$out/secrets"; check "what stood in a file does not go on" secrets '^1$' '/'
 check "a folder that is nobody's" no-one 'who are you' 'rc=0'; check "not on another's canvas" notmine 'nothing on your canvas' 'rc=0'; check "nor off it" notmine2 'nothing of yours|which one' 'rc=0'; check "but one may look" of "\"row\":\"$row\""; check "at somebody who has one" nobody 'nobody called Nobody' 'rc=0'; check "of what was refused nothing stays" lies2 "^$row\$" '^\.[a-z0-9]{4}$'
 check "a folder that a shell made" hand1 'by-hand - .*by-handa 1600x1200 “The light at nine” [|] by-handb 1200x1600' 'pigment-oracle (links|up|pipe) ' && check "what lies deeper than the window is still new" hand1 'The gate NEW' && check "a title from there is cut" hand1 'ask2 y{59}…' && check "nothing behind a link, above it, or out of a pipe" hand.tree 'light at nine' 'STAGE' && check "the same name again: another version" hand2 'by-handb 1600x1200 v2' && check "the folder is gone: taken down" hand3 'pigment-oracle' 'by-hand'
+check "the button of an empty canvas begins a sentence" askbare '^FIELD "ช่วยวาดลงกระดานของคุณให้ดูหน่อย: "' && check "  sent as it is, it asks for what was talked about last, and says how" askbare 'SENT .* ช่วยวาดเรื่องที่เราเพิ่งคุยกันลงบนกระดานของคุณ .*[(]desk canvas help' 'SENT .*ช่วยวาดลงกระดาน'
+check "  with words behind it they go along" askwords 'SENT .* ช่วยวาดลงกระดานของคุณให้ดูหน่อย: ทางขึ้นเขา [(]desk canvas help'
+check "  and a picture, which nobody refuses" askshot.tree 'Button "ดูรูป sun[.]png"' 'พิมพ์ต่อว่าอยากให้วาดอะไร' && check "  with its words" askshot 'SENT .* ช่วยวาดลงกระดานของคุณให้ดูหน่อย: [(]desk canvas help'
+check "  on another computer it says how that goes without desk" askfar 'SENT .*ช่วยวาดเรื่องที่เราเพิ่งคุยกัน.*canvas/beacon-oracle/'
 check "one thing is taken down" offone '"said":"taken down' && check "the whole row" off '"said":"taken down' && check "and its folder" lies3 'ask2' "^$row\$"
 python3 -I - "$out" <<'P' > "$out/count" 2>&1
 import json, sys
