@@ -66,6 +66,7 @@ private struct SharedNote: View {
   @State private var code = ""
   @State private var trouble: String?
   @State private var isBusy = false
+  @Environment(\.scenePhase) private var phase
   var body: some View {
     let waiting = s.free == nil ? s.words : []
     NoteBox(waits: s.isWaiting) {
@@ -73,6 +74,8 @@ private struct SharedNote: View {
         HStack(spacing: 10) {
           NoteSign(s.stand == .knocks ? "figure.wave" : "person.fill", s.stand == .knocks ? T.needs : T.text2)
           NoteWords(s.said, more: way)
+          // (after two hours without a person it rests by itself)
+          if s.stand == .rests { Button(L("แชร์ต่อ", "Go on")) { does(.goesOn) }.buttonStyle(NoteButton.main) }
           if s.stand == .over { Button(L("ปิด", "Close")) { does(.forgets) }.buttonStyle(NoteButton.usual) } else { Button(L("หยุดแชร์", "Stop sharing")) { does(.stops) }.buttonStyle(NoteButton.usual).accessibilityLabel(L("หยุดแชร์กับ\(s.gap)\(s.friend)", "Stop sharing with \(s.friend)")) }
         }
         if s.stand == .knocks {
@@ -91,6 +94,10 @@ private struct SharedNote: View {
         if let trouble { NoteWords(trouble, ink: T.danger).padding(.leading, 28) }
       }
     }.onChange(of: s.stand) { trouble = nil }
+    // Whoever has this chat before their eyes has the sign, too: that is said now and then, or it rests after two hours
+    .task(id: phase == .active && (s.stand == .here || s.stand == .away)) {
+      while phase == .active, s.stand == .here || s.stand == .away, !Task.isCancelled { try? await Task.sleep(for: .seconds(300)); if !Task.isCancelled { try? await Here.sharing?.does(ShareDeed(.sees, s.id)) } }
+    }
   }
   private var way: String? {
     if s.isCutOff == true { return L("ต่อตัวกลางไม่ได้", "no line to the server") }

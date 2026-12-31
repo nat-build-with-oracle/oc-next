@@ -113,14 +113,14 @@ struct ShareStrip: View {
     let of = w == nil && !name.isEmpty ? L("แชทกับ \(name) · ", "Your chat with \(name) · ") : ""
     if w == nil, sh.stand != .rests, let first = sh.words.first(where: { $0.isGoing != true }) { return says(L(around("", f, "เสนอข้อความให้ \(name)"), "\(f) suggests something for \(name)"), "“\(Transcript.oneLine(first.text, 90))”", T.needsText) }
     switch sh.stand {
-    case .waits: return says(L(around("รอ", f), "Waiting for \(f)"), of + (desk.copiedLink == sh.id ? L(around("คัดลอกแล้ว ส่งให้", f, "ได้เลย"), "Copied. Now send it to \(f)") : sh.until.map { L("ลิงก์ใช้ได้ถึง\(Say.until(Date(timeIntervalSince1970: $0)))", "The link is good until \(Say.until(Date(timeIntervalSince1970: $0)))") } ?? ""))
+    case .waits: return says(L(around("รอ", f), "Waiting for \(f)"), of + (desk.copiedLink == sh.id ? L(around("คัดลอกแล้ว ส่งให้", f, "ได้เลย"), "Copied. Now send it to \(f)") : sh.until.map { L("ลิงก์ใช้ได้ถึง\(Say.until(Date(timeIntervalSince1970: $0))) ถ้าไม่ปิดแอป", "The link is good until \(Say.until(Date(timeIntervalSince1970: $0))), while \(Inviting.app) is open") } ?? ""))
     case .knocks: return says(L(around("", f, "อยู่หน้าประตู"), "\(f) is at the door"), isWrong ? L("เลขไม่ตรง ถามอีกครั้ง", "That is not the number. Ask again") : of + (isOpening ? L("กำลังเปิดประตู", "Opening the door") : L(around("พิมพ์เลขหกตัวที่", f, "บอกคุณ"), "Type the six figures \(f) tells you")), T.needsText, isWrong)
     case .here:
       let way = sh.isDirect == true ? L("ต่อตรง", "direct") : L("ผ่านตัวกลาง อ่านไม่ได้", "through a server that cannot read it")
       return says(w == nil ? L(around("", f, "อยู่ในแชทกับ \(name)"), "\(f) is in your chat with \(name)") : L(around("", f, "อยู่ในแชทนี้"), "\(f) is in this chat"), sh.types == true ? L("กำลังพิมพ์", "is writing") : begins(name) ?? free + way)
     // (the number was right, and their app has to come back to the front first)
     case .away where sh.left == nil: return says(L(around("", f, "กำลังเข้ามา"), "\(f) is coming in"), of + L("เลขถูกแล้ว", "The number was right"))
-    case .away: return says(L(around("", f, "ไม่อยู่ตั้งแต่ \(hour(sh.left))"), "\(f) is away since \(hour(sh.left))"), of + (begins(name) ?? free + L("กลับมาแล้วเข้าได้เลย", "Free to come back")))
+    case .away: return says(L(around("", f, "ไม่อยู่ตั้งแต่ \(hour(sh.left))"), "\(f) is away since \(hour(sh.left))"), of + (begins(name) ?? free + L("กลับมาได้ ถ้ายังไม่ปิดแอป", "Free to come back while \(Inviting.app) is open")))
     case .rests: return says(L(around("", f, "ไม่เห็นอะไรใหม่"), "\(f) sees nothing new"), of + L("พักตั้งแต่ \(hour(sh.rested))", "Paused since \(hour(sh.rested))"))
     case .over: return says(over, of + seen)
     }
@@ -376,10 +376,11 @@ extension Desk {
 struct ShareWatch: View {
   let desk: Desk
   var body: some View {
-    let all = desk.shares, eyes = desk.eyesNow, isOn = all.contains { $0.stand != .over }, waits = all.reduce(0) { $0 + ($1.stand == .knocks ? 1 : 0) + $1.words.count }
+    let all = desk.shares, eyes = desk.eyesNow, isOn = all.contains { $0.stand != .over }, isLive = all.contains { $0.stand == .here || $0.stand == .knocks || $0.opens == true }, waits = all.reduce(0) { $0 + ($1.stand == .knocks ? 1 : 0) + $1.words.count }
     Color.clear.frame(width: 0, height: 0).accessibilityHidden(true)
       .onChange(of: eyes, initial: true) { if desk.eyes != eyes { desk.eyes = eyes } }
-      .onChange(of: isOn, initial: true) { if desk.isShared != isOn { desk.isShared = isOn } }
+      // (a link that nobody has opened, a pause and a friend who is away are no reason to ask all computers every four seconds)
+      .onChange(of: isLive, initial: true) { if desk.isShared != isLive { desk.isShared = isLive } }
       .onChange(of: waits) { was, now in if now > was { calls() } }
       // Whoever reads along at this Mac has the sign before their eyes: that is said now and then. Else a share rests by itself after two hours, and it shall, when nobody is there
       .task(id: isOn) {

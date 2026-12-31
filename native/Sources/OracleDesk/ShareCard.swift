@@ -108,6 +108,8 @@ func around(_ before: String, _ name: String, _ after: String = "") -> String {
     } catch { trouble = Desk.words(of: error) }
     return made
   }
+  /// a share lives in an app, and ends with it: here in this one, on a device in the one of its Mac
+  static var app: String { Hand.hasTouch ? "Oracle One" : L("แอปนี้", "this app") }
   /// What is sent to the friend: who asks them in to what, and until when; then the link on a line of its own. The app finds it in there, whatever is copied along
   static func letter(_ sh: ShareNow, from host: String, to chat: String) -> String {
     let until = sh.until.map { Say.date(Date(timeIntervalSince1970: $0)) } ?? L("พรุ่งนี้", "tomorrow")
@@ -182,7 +184,7 @@ private struct InviteCard: View {
         round("qrcode", i.showsCode ? L("ซ่อน QR", "Hide the QR code") : L("โชว์ QR ให้เพื่อนที่อยู่ตรงนี้", "A QR code, for a friend beside you"), isOn: i.showsCode) { if i.showsCode { i.showsCode = false } else if await i.link() != nil { cursor = nil; i.showsCode = true } }
       }.disabled(!i.hasName || i.isBusy)
       VStack(spacing: 3) {
-        Txt(L("ใช้ได้คนเดียว หนึ่งวัน และคุณเป็นคนเปิดประตูเอง", "For one person, for one day. You open the door yourself"), .small, T.text2)
+        Txt(L("ใช้ได้คนเดียว หนึ่งวัน ถ้าไม่ปิดแอป และคุณเป็นคนเปิดประตูเอง", "For one person and one day, while \(Inviting.app) is open. You open the door yourself"), .small, T.text2)
         // (once in the life of the app: after the first link the person knows)
         if i.isFirst { Txt(L("เพื่อนเห็นที่อยู่อินเทอร์เน็ตของคุณได้", "Your friend can see your internet address"), .small, T.text2) }
       }.multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity)

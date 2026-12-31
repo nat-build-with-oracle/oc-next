@@ -88,8 +88,8 @@ struct ShareRoom: View {
     let who = Who(v)
     ZStack {
       switch v.stand {
-      // (its day is over: nobody has to knock to hear that)
-      case .invited: if let u = v.card?.until, u < Date.now.timeIntervalSince1970 { OverPage(v: v, who: who, why: .used, hasOwn: hasOwn) } else { invited(who) }
+      // (also when its day seems to be over: the clock of this device may be wrong, and the server knows)
+      case .invited: invited(who)
       case .door(let code): DoorPage(v: v, who: who, code: code)
       case .inside: TalkPage(v: v, who: who, hasOwn: hasOwn)
       case .over(let why): OverPage(v: v, who: who, why: why, hasOwn: hasOwn)
@@ -383,7 +383,7 @@ private struct LineOf: View, @MainActor Equatable {
     case .oracle:
       VStack(alignment: .leading, spacing: 8) {
         by(who.oracle, who.c, steps: r.did)
-        words { w in if Cut.isTooWide(w) { Txt(w, .chat, T.text).textSelection(.enabled).fixedSize(horizontal: false, vertical: true) } else { MarkdownView(w, style: T.markdown).frame(maxWidth: .infinity, alignment: .leading) } }
+        words { w in if Cut.isTooWide(w) { Txt(w, .chat, T.text).textSelection(.enabled).fixedSize(horizontal: false, vertical: true) } else { MarkdownView(w, style: T.markdown, ofStranger: true).frame(maxWidth: .infinity, alignment: .leading) } }
       }
     case .guest:
       VStack(alignment: .trailing, spacing: 5) {

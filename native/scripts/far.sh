@@ -243,7 +243,7 @@ if [ ! -x "$friend" ] || [ ! -x "$bun" ]; then echo "NOT   a chat for two: it ne
   now > "$out/asked"; echo "Mind the boats" >&7; does pad "says=Mind the boats" "does=sends"; sees pad2 '^DID (NOT )?sends'; sees kim ' ROW guest: Mind the boats'
   sleep 3; echo "Empty the logs" >&7; does pad "says=Empty the logs" "does=drops" "wait=2" "shares"; sees pad2 '^DID (NOT )?drops'
   # a pause: what is said in it stays at home, also afterwards
-  sleep 2; does pad "does=rests" "stands=rests"; sees pad2 'rests at'; at2 ask /one/say "{\"id\":\"$river\",\"text\":\"Between us two\"}" > /dev/null; sleep 4; does pad "does=goesOn"; sees kim ' ROW gap: '; at2 ask /one/say "{\"id\":\"$river\",\"text\":\"Back again\"}" > /dev/null; sees kim ' ROW host: Back again'; sleep 3
+  sleep 2; does pad "does=rests" "stands=rests" "open=$river" "wait=1" "tree=$out/rests.tree"; sees pad2 'rests at'; for _ in $(seq 50); do [ -s "$out/rests.tree" ] && break; sleep .1; done; at2 ask /one/say "{\"id\":\"$river\",\"text\":\"Between us two\"}" > /dev/null; sleep 4; does pad "does=goesOn"; sees kim ' ROW gap: '; at2 ask /one/say "{\"id\":\"$river\",\"text\":\"Back again\"}" > /dev/null; sees kim ' ROW host: Back again'; sleep 3
   # for a while without a press; and then not any more
   does pad "does=frees 60"; sees pad2 '^DID (NOT )?frees'; echo "By itself" >&7; sees kim ' ROW guest: By itself'; sleep 3; does pad "does=frees 0" "note=with a press"; sees pad2 '^NOTE with a press'; echo "And not by itself" >&7; does pad "says=And not by itself"; sees pad2 'And not by itself at'; sleep 1.5
   # an old device beside it, which knows nothing of all this
@@ -275,6 +275,7 @@ if [ ! -x "$friend" ] || [ ! -x "$bun" ]; then echo "NOT   a chat for two: it ne
   check "the friend reads from the person's last words on" kim ' ROW host: Is the water rising[?]$' && check "  with the answer" kim ' ROW oracle: Up 4 cm in one hour' && check "  and what is said from then on" kim ' ROW host: And tonight[?]$' && check "  without the names of our computers" kim ' ROW oracle: Got it[.] I am at ▒name▒' 'attic|studio|garden|/home/kim|demo-co|00000000-'
   check "what the friend would like to say waits on the device" pad2 '^SEEN Mind the boats' && check "  a press sends it" pad2 '^DID sends' && check "  and the friend reads it in the chat" kim ' ROW guest: Mind the boats$' && check "a no is a no" pad2 '^DID drops' && check "  it waits no longer" pad2 '^SHARE Kim here .* words \[\]$' && check "  and never stood there" kim ' ROW ' ' ROW .*Empty the logs'
   check "a pause: nothing of what is said in it goes out" kim ' ROW gap: ' 'Between us two' && check "  and then it goes on" kim ' ROW host: Back again$'
+  check "  Oracle One offers to go on" rests.tree 'Button "(Go on|แชร์ต่อ)"'
   check "for a while without a press" kim ' ROW guest: By itself$' && check "  and with one again" pad2 '^SEEN And not by itself' && check "  (it was not sent)" kim ' ROW ' 'guest: And not'
   check "the device ends it, and the friend hears so" kim ' OVER stopped$' && check "  and the device" pad2 '^SHARE Kim over .* why stopped'
   check "a name keeps its letters alone" named '"friend":"Kim your ownerx"' && check "  so does a title, and who shares is called as on this Mac" card '"c":"evil"' '\\u202|"h":""|"h":"Friend"' && check "four at once, and no more" many '^200 200 200 409$'

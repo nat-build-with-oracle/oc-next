@@ -30,10 +30,10 @@ import OracleKit
   static func stillWaits(_ h: String?) -> String { h.map { L("\($0) ยังไม่ได้พิมพ์เลข ลองส่งไปอีกครั้ง", "\($0) has not typed it yet. Send it once more") } ?? L("เพื่อนยังไม่ได้พิมพ์เลข ลองส่งไปอีกครั้ง", "Your friend has not typed it yet. Send it once more") }
   static var stays: String { L("ออกไปแอปอื่นแล้วกลับมาได้ เลขไม่เปลี่ยน", "You can go to another app and come back. The number stays") }
   static func looksFor(_ h: String?) -> String { h.map { L("กำลังหา Mac ของ \($0)", "Looking for \($0)'s Mac") } ?? L("กำลังหา Mac ของเพื่อน", "Looking for your friend's Mac") }
-  static func asleep(_ h: String?) -> String { h.map { L("Mac ของ \($0) ปิดหรือหลับอยู่", "\($0)'s Mac is off or asleep") } ?? L("Mac ของเพื่อนปิดหรือหลับอยู่", "Your friend's Mac is off or asleep") }
+  static func asleep(_ h: String?) -> String { h.map { L("ยังไม่มีใครตอบจาก Mac ของ \($0)", "\($0)'s Mac does not answer") } ?? L("ยังไม่มีใครตอบจาก Mac ของเพื่อน", "Your friend's Mac does not answer") }
   static func asleepMore(_ until: Date?) -> String {
     let by = until.map(when)
-    return L("พอ Mac ตื่น เลขจะขึ้นตรงนี้เอง จะปิดแอปไปก่อนก็ได้ ลิงก์เดิมใช้ได้" + (by.map { "ถึง\($0)" } ?? "อีก"), "The number comes up here by itself when it is awake. You may also close the app: the same link is good " + (by.map { "until \($0)" } ?? "later, too"))
+    return L("Mac อาจหลับอยู่ พอตื่นเลขจะขึ้นตรงนี้เอง ลิงก์ใช้ได้" + (by.map { "ถึง\($0)" } ?? "หนึ่งวัน") + " แต่ถ้าเพื่อนปิดแอปไปแล้ว ต้องขอลิงก์ใหม่", "It may be asleep: the number comes up here by itself when it wakes. The link is good " + (by.map { "until \($0)" } ?? "for a day") + ", but if the app there was closed, you need a new one")
   }
   static func wakeWord() -> String { L("ฉันอยู่หน้าประตูแล้ว เปิด Mac ให้หน่อย", "I am at the door. Please wake your Mac") }
   static func sendWord(_ h: String?) -> String { h.map { L("ทักไปบอก \($0)…", "Send \($0) a word…") } ?? L("ทักไปบอกเพื่อน…", "Send your friend a word…") }
