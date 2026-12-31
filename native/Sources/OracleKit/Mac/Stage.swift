@@ -89,7 +89,8 @@ import SwiftUI
       case "url": if let u = URL(string: v) { NSApp.delegate?.application?(NSApp, open: [u]) }
       case "press": let ok = press(v); print(ok ? "PRESSED \(v)" : "NOT FOUND \(v)")
       // Reduce Motion, for this app alone, and told to it as macOS tells it: the setting of this Mac is the person's
-      case "motion": Motion.pretended = v == "less"; switched = .now
+      // (less and full are ours. on and off are for the plugins that draw by themselves, OracleDesk/Guests.swift)
+      case "motion" where ["less", "full"].contains(v): Motion.pretended = v == "less"; switched = .now
       case "rings": await rings(v)
       case "tree": let t = tree(w); if v.isEmpty { print(t) } else { try? t.write(toFile: v, atomically: true, encoding: .utf8) }
       case "shot": try? await Task.sleep(for: .seconds(0.45)); shoot(v)
