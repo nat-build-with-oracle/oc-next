@@ -68,6 +68,7 @@ import Observation
   private struct Line { let way: any ShareWay; var voice: ShareVoice }
   @ObservationIgnored private var lines: [ObjectIdentifier: Line] = [:]
   @ObservationIgnored private weak var speaks: (any ShareWay)?
+  /// Said last, and not answered yet. (The Mac may come back while one is on its way, and then it is said again: the answer to the one before is none to this)
   @ObservationIgnored private var entering: (way: any ShareWay, root: SymmetricKey)?
   @ObservationIgnored public var onIce: ((Int, String) -> Void)?
   /// a new way through the server: with the ticket nobody has to be asked again
@@ -82,9 +83,15 @@ import Observation
   public func opened(_ way: any ShareWay, try k: Int) {
     guard state == .inside, let keys else { return way.close() }
     lines[ObjectIdentifier(way)] = Line(way: way, voice: ShareVoice(out: keys.seal("guest", "direct \(k)"), into: keys.seal("host", "direct \(k)"), most: ShareVoice.mostOut))
-    speaks = way; here()
+    speaks = way; heardAt = .now; here()
   }
   public var isFront = true { didSet { if isFront != oldValue { here() } } }
+  /// when the Mac was heard last. (A line that is dead says nothing of it)
+  @ObservationIgnored private(set) var heardAt = Date.distantPast
+  /// "are you there?" It always answers
+  func asksAgain() { if let w = speaks { say(ShareAsked(here: .init(rev: rev, front: isFront)), on: w) } }
+  /// It did not answer: this way counts as broken.
+  func givesUp() { guard let w = speaks else { return }; broke(w); if w.isDirect { w.close() } }
   private func here() {
     guard let w = speaks else { return }
     (isAway, isDirect) = (false, w.isDirect); say(ShareAsked(here: .init(rev: rev, front: isFront)), on: w)
@@ -107,18 +114,21 @@ import Observation
   public func types() { if let w = speaks { say(ShareAsked(types: true), on: w) } }
   public func older() { if hasOlder, let w = speaks, let n = rows.first?.n { say(ShareAsked(more: n), on: w) } }
   public func ice(_ k: Int, _ sdp: String) { if let w = speaks { say(ShareAsked(ice: .init(k: k, sdp: sdp)), on: w) } }
-  public func leaves() { if let w = speaks { say(ShareAsked(bye: true), on: w) }; ends("left") }
-  private func ends(_ why: String) { state = .over(why); for l in lines.values { l.way.close() }; (lines, speaks, ticket, keys, isAway) = ([:], nil, nil, nil, true) }
+  /// (whoever has the lines closes them a moment later: the goodbye has to get through)
+  public func leaves() { if let w = speaks { say(ShareAsked(bye: true), on: w) }; ends("left", cuts: false) }
+  private func ends(_ why: String, cuts: Bool = true) { state = .over(why); if cuts { for l in lines.values { l.way.close() } }; (lines, speaks, ticket, keys, isAway, entering) = ([:], nil, nil, nil, true, nil) }
 
   public func heard(_ piece: Data, on way: any ShareWay) {
-    if let e = entering, e.way === way, piece.first == 2, piece.count == 33 {
-      let k = ShareKeys(e.root, salt: Data(piece.dropFirst())); (keys, entering) = (k, nil)
+    if let e = entering, e.way === way {
+      let k = ShareKeys(e.root, salt: Data(piece.dropFirst().prefix(32))); var yes = k.seal("host", "hello")
+      guard piece.first == 2, piece.count == 49, (try? yes.open(Data(piece.suffix(16)))) != nil else { return }
+      (keys, entering) = (k, nil)
       lines[ObjectIdentifier(way)] = Line(way: way, voice: ShareVoice(out: k.seal("guest", "relay"), into: k.seal("host", "relay"), most: ShareVoice.mostOut))
-      speaks = way; return here()
+      speaks = way; heardAt = .now; return here()
     }
     guard var l = lines[ObjectIdentifier(way)] else { return }
     do {
-      let whole = try l.voice.hears(piece); lines[ObjectIdentifier(way)] = l
+      let whole = try l.voice.hears(piece); lines[ObjectIdentifier(way)] = l; heardAt = .now
       guard let whole else { return }
       try ShareVoice.isFlat(whole, 4)
       guard let s = try? JSONDecoder().decode(ShareSaid.self, from: whole) else { return }
@@ -130,7 +140,7 @@ import Observation
     if let h = s.hello { (chat, letters, colour, host, me, suggests) = (ShareWords.short(h.chat), ShareWords.short(h.letters, 3), h.colour.wholeMatch(of: /#[0-9A-Fa-f]{6}/) != nil ? h.colour : "#5B6472", ShareWords.short(h.host), ShareWords.short(h.you), h.suggests) }
     if let p = s.put {
       var all = p.fresh == true ? [:] : Dictionary(rows.map { ($0.n, $0) }, uniquingKeysWith: { $1 })
-      for r in p.rows.prefix(2000) where r.n > 0 && r.text.utf8.count <= 100_000 { all[r.n] = r }
+      for var r in p.rows.prefix(2000) where r.n > 0 && r.text.utf8.count <= 100_000 { r.text = ShareWords.flat(r.text); all[r.n] = r }
       rows = all.values.sorted { $0.n < $1.n }.suffix(4000)
       if p.older != nil { hasOlder = p.older == true }
       rev = max(p.fresh == true ? 0 : rev, p.rev)

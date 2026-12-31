@@ -14,7 +14,7 @@
   <key>NSMicrophoneUsageDescription</key><string>When you press the microphone: turn what you say into words, record it for a chat, or let the voice orb move with it.</string>
   <key>NSFaceIDUsageDescription</key><string>Say yes to an app that waits on your Mac: only your face signs it.</string>
   <key>NSCameraUsageDescription</key><string>Scan the pairing code on your computer, and take photos for a chat.</string>
-  <key>NSLocalNetworkUsageDescription</key><string>Reach your computer when it is in the same network.</string>
+  <key>NSLocalNetworkUsageDescription</key><string>Reach your computer when it is in the same network, and a friend's device when you share a chat with them.</string>
   <key>UIApplicationSceneManifest</key><dict><key>UIApplicationSupportsMultipleScenes</key><true/></dict>
   <key>UILaunchScreen</key><dict><key>UIColorName</key><string>Launch</string></dict>
   <key>UISupportedInterfaceOrientations</key>

@@ -24,6 +24,8 @@ public struct ShareNow: Codable, Equatable, Identifiable, Sendable {
   public var came: Int?
   /// since when the friend is in, and until when the link is good; seconds
   public var since: Double?, until: Double?
+  /// It begins, or goes on, only when the oracle rests: until then nothing that is said here goes out, also not the words that the person writes now
+  public var opens: Bool?
   public var suggests = true
   /// until then the friend's words go to the oracle without a press
   public var free: Double?
@@ -55,6 +57,8 @@ public struct ShareDeed: Codable, Sendable {
   func does(_ d: ShareDeed) async throws
 }
 extension PurrError {
+  /// what is set as one's own server (shareSite) is no address
+  public static let oddServer = PurrError(status: 400, message: "no such server")
   /// the figures belong to nobody who stands at the door; and a chat that cannot be shared
   public static let noFigures = PurrError(status: 422, message: "no such figures"), noShare = PurrError(status: 404, message: "no such share"), manyShares = PurrError(status: 409, message: "enough shares")
 }

@@ -11,8 +11,10 @@ public struct ShareCard: Codable, Equatable, Sendable {
   public var host: String, chat: String, you: String
   /// until when the link is good, in seconds
   public var until: Double?
-  private enum CodingKeys: String, CodingKey { case host = "h", chat = "c", you = "y", until = "u" }
-  public init(host: String, chat: String, you: String, until: Double? = nil) { (self.host, self.chat, self.you, self.until) = (host, chat, you, until) }
+  /// where the two meet, when whoever shares runs a server of their own. nil: the usual one
+  public var site: String?
+  private enum CodingKeys: String, CodingKey { case host = "h", chat = "c", you = "y", until = "u", site = "s" }
+  public init(host: String, chat: String, you: String, until: Double? = nil, site: String? = nil) { (self.host, self.chat, self.you, self.until, self.site) = (host, chat, you, until, site) }
 }
 
 /// What the link holds: the open half of a key that was made for this share alone, and that is told to nobody but the friend. Who has it can knock, and only the Mac that made it can answer
@@ -21,16 +23,20 @@ public struct ShareLink: Equatable, Sendable {
   init(_ k: Curve25519.KeyAgreement.PublicKey, card: ShareCard? = nil) { (key, self.card) = (k.rawRepresentation, card) }
   /// Out of whatever was opened or pasted: the address of the page, the app's own address, or the key alone. v1.KEY, or v1.KEY.CARD
   public init?(_ said: String) {
-    guard let m = said.firstMatch(of: /(?:^|[#\s])v1\.([A-Za-z0-9_\-]{43})(?:\.([A-Za-z0-9_\-]{4,600}))?(?![A-Za-z0-9_\-])/), let d = Self.data(String(m.1)), d.count == 32 else { return nil }
+    guard let m = said.firstMatch(of: /(?:^|[#\s])v1\.([A-Za-z0-9_\-]{43})(?:\.([A-Za-z0-9_\-]{4,2000}))?(?![A-Za-z0-9_\-])/), let d = Self.data(String(m.1)), d.count == 32 else { return nil }
     key = d
-    // (whoever made it up may have written anything: short, and nothing that turns a line round)
-    card = m.2.flatMap { Self.data(String($0)) }.flatMap { try? JSONDecoder().decode(ShareCard.self, from: $0) }.map { c in ShareCard(host: ShareWords.short(c.host), chat: ShareWords.short(c.chat), you: ShareWords.short(c.you), until: c.until.flatMap { $0.isFinite ? $0 : nil }) }
+    // (whoever made it up may have written anything: short, nothing that turns a line round, and a site that is one or none at all)
+    card = m.2.flatMap { Self.data(String($0)) }.flatMap { try? JSONDecoder().decode(ShareCard.self, from: $0) }.map { c in ShareCard(host: ShareWords.short(c.host), chat: ShareWords.short(c.chat), you: ShareWords.short(c.you), until: c.until.flatMap { $0.isFinite ? $0 : nil }, site: c.site.flatMap(ShareLines.place)) }
   }
   private static func data(_ s: String) -> Data? { Data(base64Encoded: s.replacing("-", with: "+").replacing("_", with: "/") + String(repeating: "=", count: (4 - s.count % 4) % 4)) }
   private static func text(_ d: Data) -> String { d.base64EncodedString().replacing("+", with: "-").replacing("/", with: "_").replacing("=", with: "") }
-  public var fragment: String { "v1." + Self.text(key) + (card.flatMap { try? JSONEncoder().encode($0) }.map { "." + Self.text($0) } ?? "") }
+  /// (in one order: by itself the encoder puts the same card down now this way and now that, and the link would change under the eyes of whoever copies it)
+  private static let writes = { let e = JSONEncoder(); e.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]; return e }()
+  public var fragment: String { "v1." + Self.text(key) + (card.flatMap { try? Self.writes.encode($0) }.map { "." + Self.text($0) } ?? "") }
+  /// The server of this link: its page, and the two rooms. Both sides go by the link, so a friend has nothing to set
+  public var site: String { card?.site ?? ShareLines.home }
   /// as it is sent to the friend
-  @MainActor public var address: String { "\(ShareLines.site)/join/#\(fragment)" }
+  @MainActor public var address: String { "\(site)/join/#\(fragment)" }
   /// what the server knows it by. Nobody finds the key from it
   public var room: String { Self.hex(HKDF<SHA256>.deriveKey(inputKeyMaterial: SymmetricKey(data: key), info: Data("oc-next share 1 room".utf8), outputByteCount: 16)) }
   var info: Data { Data("oc-next share 1 \(room)".utf8) }

@@ -6,13 +6,29 @@ import Observation
 struct ShareBook {
   private(set) var rows: [ShareRow] = [], rev = 0
   private var revs: [Int] = [], at: [String: Int] = [:]
+  func has(_ id: String) -> Bool { at[id] != nil }
   mutating func take(_ now: [(id: String, row: ShareRow)]) {
     for (id, row) in now {
-      var r = row
+      var r = row; r.text = Self.fits(r.text)
       if let i = at[id] { r.n = i + 1; r.s = r.s ?? rows[i].s; if rows[i] != r { rev += 1; (rows[i], revs[i]) = (r, rev) } } else { rev += 1; r.n = rows.count + 1; at[id] = rows.count; rows.append(r); revs.append(rev) }
     }
   }
-  func since(_ r: Int) -> [ShareRow] { zip(rows, revs).filter { $0.1 > r }.map(\.0) }
+  /// What came after that, in portions that fit into one message each. A portion says how far one is with it, and with nothing more: if the line breaks after it, the rest is still to come
+  func since(_ r: Int, most: Int = 48_000) -> [ShareSaid.Put] {
+    var out: [ShareSaid.Put] = [], left = 0
+    for (row, v) in zip(rows, revs).filter({ $0.1 > r }).sorted(by: { $0.1 < $1.1 }) {
+      let n = row.text.utf8.count + 80
+      if out.isEmpty || left < n { out.append(.init(rev: v, rows: [])); left = most }
+      left -= n; out[out.count - 1].rows.append(row); out[out.count - 1].rev = v
+    }
+    return out
+  }
+  /// A single one that would fill a message by itself is cut, and says so. (Without control letters: each of them takes six on its way)
+  private static func fits(_ t: String, most: Int = 40_000) -> String {
+    let t = t.unicodeScalars.contains { $0.value < 32 && $0 != "\n" && $0 != "\t" } ? String(String.UnicodeScalarView(t.unicodeScalars.filter { $0.value >= 32 || $0 == "\n" || $0 == "\t" })) : t
+    guard t.utf8.count > most else { return t }
+    var n = 0; return String(t.prefix { n += $0.utf8.count; return n <= most }) + " …"
+  }
   /// the last ones before this number that fit into one message
   func before(_ n: Int, most: Int = 48_000) -> [ShareRow] {
     var left = most, out: [ShareRow] = []
@@ -40,6 +56,9 @@ struct ShareBook {
   public private(set) var isThere = false
   public private(set) var isDirect = false
   public let friend: String, suggests: Bool
+  /// the friend's app says every half minute that it is there. So long without a word, and the person does not read that they are: their device sleeps, or was ended
+  private static let silence = 80.0
+  @ObservationIgnored private var heardAt = Date.distantPast
   /// when the friend last wrote something there
   public private(set) var typed: Date?
   @ObservationIgnored public private(set) var told = (rows: 0, bytes: 0)
@@ -48,11 +67,15 @@ struct ShareBook {
   /// since when the friend is let in
   public private(set) var began: Date?
   @ObservationIgnored private var seen: Date
-  public var link: ShareLink { ShareLink(key.publicKey, card: ShareCard(host: me, chat: chat, you: friend, until: (made + limits.link).timeIntervalSince1970.rounded())) }
+  /// It is made once: where the two meet stays as it was when it was sent, whatever is set here afterwards
+  public let link: ShareLink
 
   public init(chat: String, letters: String, colour: String, host: String, friend: String, suggests: Bool = true, limits: Limits = Limits(), world: World) {
-    (self.chat, self.letters, self.colour, me, self.friend, self.suggests, self.limits, self.world) = (chat, letters, colour, host, ShareWords.name(friend), suggests, limits, world)
+    (self.chat, self.letters, self.colour, me, self.friend, self.suggests, self.limits, self.world) = (ShareWords.short(chat), ShareWords.short(letters, 3), colour, ShareWords.short(host), ShareWords.name(friend), suggests, limits, world)
     (made, seen) = (world.now(), world.now())
+    let site = ShareLines.mine
+    link = ShareLink(key.publicKey, card: ShareCard(host: me, chat: self.chat, you: self.friend, until: (made + limits.link).timeIntervalSince1970.rounded(), site: site == ShareLines.home ? nil : site))
+    if site == nil { state = .over("site") }
   }
 
   // ── at the door ──
@@ -140,7 +163,8 @@ struct ShareBook {
     let salt = ShareCode.word(), k = ShareKeys(root, salt: salt)
     (keys, tries, speaks) = (k, 0, nil)
     lines = [ObjectIdentifier(way): Line(way: way, voice: ShareVoice(out: k.seal("host", "relay"), into: k.seal("guest", "relay"), most: ShareVoice.mostIn))]
-    way.send(Data([2]) + salt)
+    // (which entry this answers is under the seal: the friend may have said it twice)
+    var yes = k.seal("host", "hello"); way.send(Data([2]) + salt + ((try? yes.seal(Data())) ?? Data()))
     return true
   }
   /// a line from one to the other, whose description went over the server under our seal
@@ -162,6 +186,7 @@ struct ShareBook {
   }
   public func heard(_ piece: Data, on way: any ShareWay) {
     guard isOpen, var l = lines[ObjectIdentifier(way)] else { return }
+    heardAt = world.now()
     do {
       let whole = try l.voice.hears(piece)
       lines[ObjectIdentifier(way)] = l
@@ -171,20 +196,20 @@ struct ShareBook {
   }
   private func did(_ a: ShareAsked, _ way: any ShareWay) throws {
     if let h = a.here {
-      let isNew = speaks !== way
       (speaks, isThere, isDirect) = (way, h.front, way.isDirect)
       if h.rev <= 0 || h.rev > book.rev {
         say(ShareSaid(hello: .init(chat: chat, letters: letters, colour: colour, host: me, you: friend, suggests: suggests)), on: way)
         if state == .shared || !book.rows.isEmpty { let r = book.before(book.rows.count + 1); told.rows += r.count; say(ShareSaid(put: .init(rev: book.rev, rows: r, fresh: true, older: (r.first?.n ?? 1) > 1)), on: way) }
-      } else if h.rev < book.rev { let r = book.since(h.rev); told.rows += r.count; say(ShareSaid(put: .init(rev: book.rev, rows: r)), on: way) }
+      } else { tells(book.since(h.rev), on: way) }
       rev = book.rev
-      if isNew || h.rev <= 0 { now = nil }
-      tellsNow()
+      // (always an answer: on a quiet line the friend asks only whether somebody is there)
+      now = nil; tellsNow()
     } else if let s = a.say { suggested(s, way) } else if let n = a.more {
       let r = book.before(n); told.rows += r.count
       say(ShareSaid(put: .init(rev: rev, rows: r, older: (r.first?.n ?? 1) > 1)), on: way)
     } else if let i = a.ice { if i.k == tries { onIce?(i.k, i.sdp) } } else if a.types != nil { typed = world.now() } else if a.bye != nil { stop("left") }
   }
+  private func tells(_ all: [ShareSaid.Put], on way: any ShareWay) { for p in all { told.rows += p.rows.count; say(ShareSaid(put: p), on: way) } }
   private func suggested(_ s: ShareAsked.Say, _ way: any ShareWay) {
     func fate(_ f: String) { if fates.count < 2000 { fates[s.s] = f }; say(ShareSaid(fate: .init(s: s.s, is: f)), on: way) }
     guard s.s.wholeMatch(of: /[0-9a-f\-]{8,40}/) != nil else { return }
@@ -210,13 +235,13 @@ struct ShareBook {
     book.take(got.rows.map { id, row in
       var row = row
       // the person has sent what the friend suggested: the transcript says so, and nobody else has to
-      if row.by == .guest, let i = suggestions.firstIndex(where: { Self.same($0.text, row.text) }) { row.s = suggestions[i].id; let s = suggestions.remove(at: i); fates[s.id] = "sent"; if let w = speaks { say(ShareSaid(fate: .init(s: s.id, is: "sent")), on: w) } }
+      // (a new one alone: they may say "yes" twice, and the first yes stands there already)
+      if row.by == .guest, !book.has(id), let i = suggestions.firstIndex(where: { Self.same($0.text, row.text) }) { row.s = suggestions[i].id; let s = suggestions.remove(at: i); fates[s.id] = "sent"; if let w = speaks { say(ShareSaid(fate: .init(s: s.id, is: "sent")), on: w) } }
       return (id, row)
     })
     mood = got.mood
     guard let w = speaks else { return }
-    let new = book.since(rev)
-    if !new.isEmpty { told.rows += new.count; say(ShareSaid(put: .init(rev: book.rev, rows: new)), on: w); rev = book.rev }
+    tells(book.since(rev), on: w); rev = book.rev
     tellsNow()
   }
   /// (the terminal and the transcript cut spaces at the end of a line)
@@ -248,6 +273,7 @@ struct ShareBook {
   public func tick() {
     let t = world.now()
     if state == .waits, t.timeIntervalSince(made) > limits.link { return stop("late") }
+    if isThere, t.timeIntervalSince(heardAt) > Self.silence { isThere = false }
     if isOpen, let began, t.timeIntervalSince(began) > limits.share { return stop("time") }
     if state == .shared, t.timeIntervalSince(seen) > limits.unseen { state = .rests; tellsNow() }
   }

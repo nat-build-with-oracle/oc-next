@@ -14,24 +14,27 @@ import Observation
   @ObservationIgnored private var isRoomThere = false
   @ObservationIgnored private var tries = 0
   @ObservationIgnored private var hit: (seat: Int?, word: Data)?
+  /// when a line between the two that had stood broke soon after
+  @ObservationIgnored private var broken: [Date] = []
   public init(_ h: ShareHost) { host = h; opensDoor() }
+  private var isOver: Bool { if case .over = host.state { true } else { false } }
 
   // ── the door ──
   private func opensDoor() {
     guard door == nil, host.state == .waits || hit != nil else { return }
-    let d = ShareRelay("/meet/\(host.link.room)", isHost: true, me: me)
+    let d = ShareRelay("/meet/\(host.link.room)", at: host.link.site, isHost: true, me: me)
     door = d
     d.hears = { [weak self, weak d] p in guard let self, let seat = p.first, let r = host.knock(Data(p.dropFirst()), seat: Int(seat)) else { return }; d?.send(Data([seat]) + r) }
-    d.told = { [weak self] t, n in guard let self else { return }; if t == "room" { (isCutOff, tries) = (false, 0) } else if t == "went" { host.leaves(seat: n) } }
+    d.told = { [weak self] t, n, _ in guard let self else { return }; if t == "room" { (isCutOff, tries) = (false, 0) } else if t == "went" { host.leaves(seat: n) } }
     d.gone = { [weak self] status in
       guard let self else { return }
       door = nil; host.leavesAll()
       // (its time is over at the server, too)
       if status == 410 || status == 403 { if host.state == .waits { host.stop(status == 403 ? "key" : "late") }; return }
-      isCutOff = true; again { $0.opensDoor() }
+      isCutOff = !host.isDirect; again { $0.opensDoor() }
     }
   }
-  private func closesDoor() { hit = nil; guard let d = door else { return }; door = nil; d.gone = nil; d.endsRoom = true; d.close() }
+  private func closesDoor() { hit = nil; guard let d = door else { return }; door = nil; d.gone = nil; d.endsRoom = { true }; d.close() }
   /// The figures that the friend reads out. false: nobody at the door has them
   public func types(_ code: String) async -> Bool {
     guard let h = host.types(code) else { return false }
@@ -46,16 +49,21 @@ import Observation
   // ── the line ──
   private func opensLine() {
     guard line == nil, let room = host.room else { return }
-    let l = ShareRelay("/line/\(room)", isHost: true, me: me)
-    line = l; l.endsRoom = true
-    // (whoever comes in begins with an entry, and everything after it is under its seal)
-    var isNew = true
-    l.told = { [weak self] t, _ in guard let self else { return }; if t == "room" { (isRoomThere, isCutOff, tries) = (true, false, 0) }; if t == "came" || t == "went" { isNew = true } }
+    let l = ShareRelay("/line/\(room)", at: host.link.site, isHost: true, me: me)
+    line = l; l.endsRoom = { [weak self] in self?.isOver != false }
+    l.told = { [weak self, weak l] t, _, _ in
+      guard let self, let l else { return }
+      if t == "room" { (isRoomThere, isCutOff, tries) = (true, false, 0) }
+      // Nobody speaks there any more, and the person must not read that the friend is here. (With a line of their own the friend lets this one go by themselves.) It stays open for their return
+      if t == "went", !host.isDirect { host.broke(l) }
+    }
     l.hears = { [weak self, weak l] p in
       guard let self, let l else { return }
-      guard isNew else { return host.heard(p, on: l) }
-      isNew = false
-      if host.enters(p, on: l) { closesDoor(); goesStraight() }
+      // (whoever comes in, or comes back, says so with an entry; everything after it is under its seal)
+      if p.first == 5, p.count == 49, host.enters(p, on: l) { closesDoor(); goesStraight(); return }
+      host.heard(p, on: l)
+      // (something that nobody can open: this line is closed, and another one takes its place)
+      if l.isGone, line === l { (line, isRoomThere) = (nil, false); again { $0.opensLine() } }
     }
     l.gone = { [weak self, weak l] status in
       guard let self else { return }
@@ -67,13 +75,21 @@ import Observation
   }
   /// After every entry over the server a line straight to the other device is tried. Until it is there, and where there can be none, the words go over the server, sealed
   private func goesStraight() {
-    direct?.close()
-    guard let d = ShareLines.straight?() else { direct = nil; return }
+    direct?.close(); direct = nil
+    // (between some networks one opens, and breaks after half a minute, again and again: then the server has them for a while)
+    broken = broken.filter { $0.timeIntervalSinceNow > -600 * ShareLines.pace }
+    guard broken.count < 3, let d = ShareLines.straight?() else { return }
     let k = host.nextTry()
+    var since: Date?
     direct = d
     d.hears = { [weak self, weak d] p in if let d { self?.host.heard(p, on: d) } }
-    d.gone = { [weak self, weak d] in guard let self, let d else { return }; host.broke(d); if direct === d { direct = nil } }
-    d.opens = { [weak self, weak d] in if let d { self?.host.opened(d, try: k) } }
+    d.gone = { [weak self, weak d] in
+      guard let self, let d else { return }
+      if let since, since.timeIntervalSinceNow > -60 * ShareLines.pace { broken.append(.now) }
+      host.broke(d); if direct === d { direct = nil }
+      if line == nil || !isRoomThere { isCutOff = true }
+    }
+    d.opens = { [weak self, weak d] in if let d { since = .now; self?.host.opened(d, try: k) } }
     host.onIce = { [weak d] n, theirs in if n == k { Task { await d?.accept(theirs) } } }
     Task { [weak self, weak d] in
       guard let mine = await d?.offer(ShareLines.stun) else { d?.close(); return }
@@ -83,12 +99,12 @@ import Observation
   private func again(_ go: @escaping (ShareHosting) -> Void) {
     tries += 1
     let s = min(30, 0.5 * pow(2, Double(min(tries, 7))))
-    Task { [weak self] in try? await Task.sleep(for: .seconds(s)); guard let self else { return }; if case .over = host.state { return }; go(self) }
+    Task { [weak self] in await ShareLines.sleep(s); guard let self, !isOver else { return }; go(self) }
   }
   /// From this moment on nobody hears anything any more
   public func stop(_ why: String = "stopped") {
     host.stop(why)
-    if let d = door { door = nil; d.gone = nil; d.endsRoom = true; d.close() }
+    if let d = door { door = nil; d.gone = nil; d.endsRoom = { true }; d.close() }
     if let l = line { line = nil; l.gone = nil; l.close() }
     direct?.close(); direct = nil
   }
