@@ -8,7 +8,7 @@ import OracleKit
 
 /// what a check or a picture asks for with `--do`, the same on the Mac and on an iPad:
 ///   pin=ORACLE  unpin=ORACLE  spots=ORACLE (prints where it is)  watch=ORACLE[/N]  beside=ORACLE[/N] (opens it beside)  two (prints who is open, and where)  stand=open|small|away  side=left|right  faces (prints those at the sides)  pins=aside|bar  reply=WORDS  screen[=off]  rested (prints who rests)  settled (waits for every computer)  pick=N (an answer to its question)  call=COMPUTER[/TEAM]|work:OWNER|oracle:NAME (the megaphone)  shout=WORDS (through it)  slash=/WO (prints the skills)  hush=COMPUTER (a made-up one falls silent)  crowd=N (so many oracles)  hold=ORACLE[/N][/finger|/card] (its menu)  lines (prints it)  over=ID  take[=ID]  talk (prints the card)  level=computers|teams|sessions|works|tasks|canvas  every (all places of whoever is looked at)  unfold=NAME (a computer, or COMPUTER/TEAM)  new[=COMPUTER[/TEAM]]  computer=NAME  crew=NAME  oracle=NAME  first=WORDS  go
-///   doze=WHO (lets it sleep, a second time after its question), rouse=WHO[/WORDS] (wakes it; with words: by writing to it), naps (prints who sleeps), many=COMPUTER[/TEAM] (the sheet), ticks=WHO, sleeps (its button), dozes=WHO (a press on the line of who sleeps: a key), wakes=SECONDS, taken=WHY (a made-up one that cannot be woken), undo
+///   doze=WHO (lets it sleep, a second time after its question), rouse=WHO[/WORDS] (wakes it; with words: by writing to it), naps (prints who sleeps), many=COMPUTER[/TEAM] (the sheet), ticks=WHO, sleeps (its button), dozes=WHO (a press on the line of who sleeps: a key), wakes=SECONDS, taken=WHY (a made-up one that cannot be woken), servers[=PORT,PORT] (ticks them in the question that stands there, and says what it names), clings (a made-up one that does not end), asleep (waits until nobody is on the way to sleep), undo
 ///   tasks (prints what there is to do)  jot=WORDS (writes a note; `note` only prints)  turn (the next level, as the button for the left thumb)  idea=on|off|WORDS (the small field over a page, and words in it)  sorts=on|off (does an AI read it)  reader=ORACLE|  answer=WORDS (to the first question)  approve  keep  (the first proposal)  finish=WORDS, undone=WORDS, unmake=WORDS, visit=WORDS (the line or note with these words)
 ///   filter=all|tasks|issues  shows=WORDS (its own words)  give=WORDS/ORACLE (waits until it has it, or something asks)  trusts=yes|no  stuck=WORDS/trust|asks|half (a made-up terminal that asks: no made-up computer does)  doubt=WORDS (GitHub is silent)  work=on|off (the line of those at work)
 ///   board=on|off  whose=ORACLE|  card=WORDS| (its details)  drop=WORDS/ORACLE (a card let go over an oracle)  share[=off]  privates=on|off  still=PATH (the page as a file)  cards (prints the board)
@@ -197,10 +197,12 @@ extension Desk {
       if !second { letSleep(s) }
       for _ in 0..<40 where asksSleep?.isReady == false { try? await Task.sleep(for: .milliseconds(50)) }
       if let why = (try? await reach.stirs([s.id]))?[s.id], !why.isEmpty, let a = asksSleep, a.why.isEmpty { a.why = why }
+      for _ in 0..<400 where asksSleep != nil && Resting.shared.serves[s.id] == nil { try? await Task.sleep(for: .milliseconds(50)) }
+      if !second, Resting.shared.hasServers(s.id) { print("SERVES \(names[s.id] ?? "?") \(serving(Resting.shared.serves[s.id]))") }
       if let a = asksSleep, !second, !a.why.isEmpty { print("DOZE \(names[s.id] ?? "?") asks: \(Resting.question(a.why)) in 0.0 s"); return true }
       if let a = asksSleep { sleeps(a) }
       try? await Task.sleep(for: .milliseconds(50))
-      for _ in 0..<600 where Resting.shared.going.contains(s.id) { try? await Task.sleep(for: .milliseconds(50)) }
+      for _ in 0..<1400 where Resting.shared.going.contains(s.id) { try? await Task.sleep(for: .milliseconds(50)) }
       let took = Date.now.timeIntervalSince(from)
       try? await Task.sleep(for: .milliseconds(150))
       print("DOZE \(names[s.id] ?? "?") " + (asksSleep.map { "asks: \(Resting.question($0.why))" } ?? Resting.shared.trouble[s.id].map { "trouble: \($0)" } ?? "sleeps") + " in \(String(format: "%.1f", took)) s")
@@ -237,6 +239,19 @@ extension Desk {
     case "sleeps": if let many { go(many) }
     case "dozes": if !turned.contains("asleep:" + v) { turn("asleep:" + v) }
     case "wakes": DemoShell.wakes = Double(v) ?? 1.5
+    case "clings": DemoShell.clings = true
+    // (until nobody is on their way to sleep any more: how long that takes is the computer's affair)
+    case "asleep": for _ in 0..<1200 where !Resting.shared.going.isEmpty { try? await Task.sleep(for: .milliseconds(50)) }
+    case "servers":
+      let ports = Set(v.split(separator: ",").compactMap { Int($0) })
+      if let a = asksSleep {
+        for _ in 0..<400 where Resting.shared.serves[a.s.id] == nil { try? await Task.sleep(for: .milliseconds(50)) }
+        for x in Resting.shared.serves[a.s.id]?.all ?? [] where !ports.isDisjoint(with: x.ports) { Resting.shared.tick(a.s.id, x) }
+        print("SERVERS \(names[a.s.id] ?? "?") \(serving(Resting.shared.serves[a.s.id]))")
+      } else if let many {
+        for s in many.all { for x in many.serves[s.id]?.all ?? [] where !ports.isDisjoint(with: x.ports) { many.tick(s.id, x) } }
+        print("SERVERS " + many.goers.filter { many.servers($0) != nil }.map { "\(names[$0.id] ?? "?") \(serving(many.servers($0)))" }.joined(separator: " | "))
+      } else { print("STAGE nobody is asked about") }
     case "taken": DemoShell.trouble = v.isEmpty ? nil : v
     case "undo": told?.undo?(); told = nil
     case "tasks", "jot", "idea", "turn", "sorts", "reader", "answer", "approve", "keep", "finish", "undone", "unmake", "visit", "filter", "shows", "give", "trusts", "stuck", "doubt", "work", "board", "whose", "card", "drop", "share", "privates", "still", "cards": await taskStep(name, v)
@@ -352,6 +367,8 @@ extension Desk {
       for j in jobs { print("  \(j.isIssue ? "ISSUE \(j.name!)" : "TASK") \(j.title)" + (j.origins.isEmpty ? "" : " FROM \(j.origins.count)") + (j.given.map { _ in " GIVEN \(holder(j).map { "\(names[$0.id] ?? "?")@\(at($0)) \($0.worktree ?? "-") \(Mood($0))" } ?? "gone")" } ?? "") + (j.notes.compactMap(\.wish).first.map { " WISH \($0)" } ?? "") + (pad.gone[j.id] == nil ? "" : " GONE")) }
     }
   }
+  /// "4795 bun, +5173 node": a plus where it shall end, too
+  private func serving(_ s: Resting.Serves?) -> String { (s?.all ?? []).map { (s!.ends.contains($0.id) ? "+" : "") + $0.ports.map(String.init).joined(separator: "/") + " " + $0.name }.joined(separator: ", ") }
   private func settled(_ id: String) async { for _ in 0..<600 where pad.givings[id]?.isBusy == true { try? await Task.sleep(for: .milliseconds(100)) } }
 }
 

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # Stands in for Claude Code in scripts/sleep.sh: a prompt between two rules, a transcript, and what the real one (2.1.358) does when one leaves it or comes back. Nobody's
 # account, no model. What it hears goes into ~/heard.
-#   LONG works until Esc · BACK leaves something running in the background · ASK asks something · STUBBORN does not go
+#   LONG works until Esc · BACK leaves something running in the background · ASK asks something · STUBBORN does not go · SERVE NAME [deaf] [inside|tool] starts server.py
 # In its folder: .trust (it asks whether it may trust the files there), .long (it offers a summary when it is resumed); ~/slow: so many seconds until its prompt is there
 import json, os, select, subprocess, sys, termios, time, tty, uuid, signal
 home, args = os.path.expanduser("~"), sys.argv[1:]
@@ -59,6 +59,11 @@ def go(words):
     if "LONG" in words: state = "working"; return
     if "BACK" in words: behind = 1
     if "STUBBORN" in words: stubborn = True
+    if words.startswith("SERVE "):
+        # (as an agent does it: through a shell, that is gone at once, or stays with it for as long as it is a task in the background. tool: as Claude Code starts its own tools, without one)
+        what, env = [sys.executable, home + "/server.py"] + words.split()[1:], {**os.environ, "SERVER_KEY": "sk-ant-secret"}
+        how = [] if "tool" in words else ["/bin/bash", "-c", '"$0" "$@"; true' if "inside" in words else 'nohup "$0" "$@" > /dev/null 2>&1 &']
+        subprocess.Popen(how + what, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True, env=env)
     if "ASK" in words: return ask(["Which colour do you like?"], ["Red", "Green"], lambda n: write("assistant", "You like " + ["Red", "Green"][n]) if n is not None else None, "↑/↓ to navigate · enter to select · esc to cancel", numbers=True)
     write("assistant", "I heard: " + words)
 def begin():

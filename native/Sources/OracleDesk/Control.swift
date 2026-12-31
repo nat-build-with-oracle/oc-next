@@ -147,10 +147,10 @@ extension Desk {
         for _ in 0..<600 {
           try? await Task.sleep(for: .milliseconds(500))
           guard let self, let s = self.machines.flatMap(\.sessions).first(where: { $0.id == p.id }) else { return }
-          if Mood(s) != .works { Resting.shared.ask(s.id, [.works]); self.letSleep(s, sure: true); return }
+          if Mood(s) != .works { Resting.shared.ask(s.id, [.works]); Resting.shared.knows(s.id, Resting.Serves([])); self.letSleep(s, sure: true); return }
         }
       }
-      return .fine("good night: \(address(p)) sleeps when this turn is over. Whoever writes to you wakes you, in the same conversation")
+      return .fine("good night: \(address(p)) sleeps when this turn is over. Whoever writes to you wakes you, in the same conversation. A server that you have started goes on: end it before, if nobody needs it")
     }
     ask(Told(face: by?.face(reach.board) ?? Face(emoji: "AI", color: "#4E6470", image: nil), who: by?.name ?? "AI", what: L("อยากให้ \(names[p.id] ?? "") ที่ \(p.machine.id) หลับ", "wants \(names[p.id] ?? "") on \(p.machine.id) to sleep"), undo: nil, yes: (Resting.sleep, { [weak self] in self?.letSleep(p.session, sure: true) }), seconds: 60, waits: true))
     NSApp.requestUserAttention(.informationalRequest)

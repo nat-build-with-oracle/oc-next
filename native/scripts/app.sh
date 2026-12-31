@@ -1,5 +1,6 @@
 #!/bin/bash
 # Builds a real .app: scripts/app.sh maus|grok|open|one|desk|all  →  dist/Oracle Maus.app
+# discord: Oracle Discord, a prototype and not among "all" (../channel/APP.md)  →  dist/Oracle Discord.app
 # desk-lab: a second Oracle Desk beside the first, to try what is new (Lab.swift)  →  dist/Oracle Desk Lab.app
 # Signed with the Apple Development identity when there is one (macOS then remembers what you allowed), else ad hoc.
 set -euo pipefail
@@ -56,6 +57,8 @@ PLIST
   fi
   # the command `desk`, for a terminal and for an AI (Tell.swift)
   if [ "$app" = desk ]; then printf '%s\n' '#!/bin/sh' '# asks the Oracle Desk that is open on this Mac: desk help' 'me="$0"; [ ! -L "$me" ] || me="$(readlink "$me")"' 'exec "$(cd "$(dirname "$me")" && pwd)/../MacOS/OracleDesk" tell "$@"' > "$to/Resources/desk"; chmod +x "$to/Resources/desk"; fi
+  # the gateway it runs, as it is
+  if [ "$app" = discord ]; then mkdir -p "$to/Resources/gateway"; cp ../channel/gateway/*.ts "$to/Resources/gateway/"; cp ../channel/NOTICE ../channel/LICENSE-APACHE-2.0 "$to/Resources/gateway/"; fi
   # programs of oracles may draw in it (docs/plan-guests.md)
   [ "$app" != desk ] || scripts/guest-point.sh "dist/$name.app"
   # (--options runtime: no variable of whoever starts it can put other code into it, and no debugger holds on to it. Oracle One's item in the Keychain is open to whatever runs in there)

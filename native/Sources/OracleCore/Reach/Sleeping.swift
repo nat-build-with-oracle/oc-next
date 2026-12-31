@@ -27,6 +27,8 @@ public struct Nap: Codable, Equatable, Sendable {
   public var without: [String]?
   /// typed into its field, and not sent
   public var draft: String?
+  /// the last lines of an empty shell beside it that went with it (Beside.swift)
+  public var stood: [String]?
   public var title: String
   /// since when, ms
   public var at: Double
@@ -144,17 +146,18 @@ extension Reach {
     // (first of all it is written down: whatever happens to this app on the way, its conversation is found again)
     book.change { $0[b.session] = nap }
     let d: Data
-    do { d = try await shell.run(Scripts.doze(b, l.pid, anyway: anyway), in: b.account, wait: 60) } catch let e as PurrError {
+    do { d = try await shell.run(Scripts.doze(b, l.pid, l.space, anyway: anyway), in: b.account, wait: 60) } catch let e as PurrError {
       // (it is as it was. Any other end, a line that broke among them: the next looks tell whether it sleeps)
       if [7, 8, 9].contains(e.status) { book.change { $0[b.session] = nil } }
       throw e
     }
-    let draft = Reading.draft(d)
-    book.change { $0[b.session]?.draft = draft; $0[b.session]?.isGoing = nil; $0[b.session]?.at = Self.now }
+    let draft = Reading.draft(d), beside = Reading.beside(d)
+    book.change { $0[b.session]?.draft = draft; $0[b.session]?.stood = beside.stood; $0[b.session]?.isGoing = nil; $0[b.session]?.at = Self.now }
     forget(b)
     publish()
     Task { await look(b.account) }
     if Reading.leavesPane(d) { throw PurrError(status: 5, message: PurrError.paneStays) }
+    if let names = beside.stays { throw PurrError(status: 5, message: PurrError.beside(names)) }
   }
 
   // ── awake again ──
@@ -272,7 +275,7 @@ extension Scripts {
   }
   /// Esc until it stands still, what was typed is told and its field emptied, "/exit" as a person would type it, and when its process is gone its pane is closed. What it
   /// asks on the way out is answered only when the person knows of it (anyway); else it stays as it was
-  static func doze(_ b: Body, _ pid: Int, anyway: Bool) -> String {
+  static func doze(_ b: Body, _ pid: Int, _ space: String, anyway: Bool) -> String {
     let h = herdr(b), p = b.pane
     return still(b) + #"""
     h() { \#(h) "$@" </dev/null; }
@@ -307,7 +310,8 @@ extension Scripts {
         [ \#(anyway ? 1 : 0) = 1 ] || { h pane send-keys \#(p) Escape >/dev/null; sleep 0.3; back; echo '\#(Stir.words([.works]))' >&2; exit 8; }
         printf '%s' "$s" | grep -F 'Exit and stop' | grep -qF '❯' && h pane send-keys \#(p) Enter >/dev/null
       elif [ $((i % 12)) -eq 0 ] && printf '%s' "$s" | grep -qE '^❯.?/exit'; then h pane send-keys \#(p) Enter >/dev/null; fi
-      [ $i -gt 120 ] && { printf '%s' "$s" | grep -q 'esc to cancel' && h pane send-keys \#(p) Escape >/dev/null; h pane send-keys \#(p) ctrl+u >/dev/null; back; echo '\#(PurrError.stays)' >&2; exit 7; }
+      # (by the clock, too: on a busy computer each look takes long, and the app waits a minute. Without an answer it would take one that is awake for asleep)
+      { [ $i -gt 120 ] || [ $SECONDS -gt 40 ]; } && { printf '%s' "$s" | grep -q 'esc to cancel' && h pane send-keys \#(p) Escape >/dev/null; h pane send-keys \#(p) ctrl+u >/dev/null; back; echo '\#(PurrError.stays)' >&2; exit 7; }
       sleep 0.2
     done
     \#(tell(b.session, #"{"sleep":"adhoc"}"#, only: true))
@@ -328,6 +332,7 @@ extension Scripts {
       sleep 0.3
     done
     [ -z "$X" ] || echo '@@PANE stays'
+    \#(beside(space))
     printf '@@SLEPT\n%s\n' "$T"
     """# + "\n"
   }
@@ -463,7 +468,7 @@ extension Reading {
     }
     return (kept, without)
   }
-  private static func hasKey(_ name: String, _ all: String) -> Bool {
+  static func hasKey(_ name: String, _ all: String) -> Bool {
     if name.range(of: "token|secret|password|api-?key|credential", options: [.regularExpression, .caseInsensitive]) != nil { return true }
     return all.range(of: #"\bsk-|\bghp_|\bxox|bearer |(token|secret|password|api[-_]?key|authorization|credential)[A-Za-z0-9_-]*["']?\s*[:=]"#, options: [.regularExpression, .caseInsensitive]) != nil
   }
