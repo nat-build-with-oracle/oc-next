@@ -13,10 +13,10 @@ extension Hand {
   #endif
 }
 
-/// (a view of its own: the page and everything over it never ask whether a menu is open)
+/// (a view of its own: the page and everything over it never ask whether a menu is open. The card in which a friend is asked in comes out of the menu, and lies in this layer, too: the window of a Mac and that of an iPad both have it)
 struct MenuLayer: View {
   let desk: Desk
-  var body: some View { ZStack { if let o = desk.menu.open { MenuOver(desk: desk, o: o).id(o.id).transition(.opacity) } } }
+  var body: some View { ZStack { ShareAlert(desk: desk); if let o = desk.menu.open { MenuOver(desk: desk, o: o).id(o.id).transition(.opacity) } } }
 }
 
 private struct MenuOver: View {

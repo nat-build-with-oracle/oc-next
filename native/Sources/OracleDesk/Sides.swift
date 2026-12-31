@@ -309,6 +309,7 @@ private struct SideFace: View {
       .overlay { if desk.lastAway === w { Circle().strokeBorder(T.text, lineWidth: 3).padding(-3).allowsHitTesting(false).transition(.opacity) } }
       // (the same number as over the page, on the side of the face that is in sight also when it is put away. Above it stands how much is new)
       .overlay(alignment: left ? .bottomTrailing : .bottomLeading) { if let heat = desk.heat(s) { HeatBadge(heat: heat, ground: T.page).offset(x: left ? 4 : -4, y: -6).allowsHitTesting(false) } }
+      .overlay(alignment: .bottom) { if let e = desk.eyes[s.id] { EyeBadge(eye: e).offset(y: -1).allowsHitTesting(false) } }
       .overlay(alignment: left ? .trailing : .leading) { if !isHeld { said(name, left) } }
       .moves(.easeOut(duration: 0.22), w.word)
       .accessibilityLabel((away ? L("\(name) ซ่อนอยู่ที่ขอบ กดเพื่อเปิด", "\(name), put away at the edge. Open") : L("\(name) ย่อไว้ กดเพื่อเปิด", "\(name), made small. Open")) + (desk.heat(s).map { $0.rank <= 3 ? ", " + $0.spoken : "" } ?? ""))
