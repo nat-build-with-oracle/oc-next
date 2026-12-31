@@ -102,12 +102,17 @@ extension Reach {
   public func rouse(room ids: [String]) async throws -> [String: Woken] {
     let naps = ids.compactMap { book.naps[$0] }, den = naps.lazy.compactMap(\.den).first
     var out: [String: Woken] = [:], wrong: Error?
+    let tells = ProcessInfo.processInfo.environment["OC_NEXT_TURN"] != nil
+    if tells { print("TURN \(ids.count) ids, \(naps.count) notes, den \(den?.seats.count ?? 0)") }
     await inTurn(ids, most: 4) { s -> (String, Result<Woken, Error>) in
+      if tells { print("TURN begins \(s.prefix(8))") }
       do { return (s, .success(try await self.rouse(s))) } catch { return (s, .failure(error)) }
     } each: { s, r in
+      if tells { print("TURN through \(s.prefix(8)) \({ if case .failure(let e) = r { "\(e)" } else { "fine" } }())") }
       switch r { case .success(let w): out[s] = w; case .failure(let e): wrong = wrong ?? e }
       return true
     }
+    if tells { print("TURN all: \(out.count) up, wrong: \(wrong.map { "\($0)" } ?? "nothing")") }
     if let den, let f = naps.first { await sits(den, f) }
     if out.isEmpty, let wrong { throw wrong }
     return out

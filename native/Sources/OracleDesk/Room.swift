@@ -53,7 +53,8 @@ extension Desk {
       var seen: Set<String> = []
       let own = by[k]!.filter { seen.insert($0.session).inserted }, all = own.filter { !$0.isAsleep }.sorted(by: SharedRoom.before) + own.filter(\.isAsleep)
       guard all.count > 1, let f = all.first else { return nil }
-      return SharedRoom(id: k, name: f.isAsleep ? called[k] ?? f.soul : f.name ?? names[f.id] ?? f.soul, host: f.host, all: all)
+      // (as herdr called the space, where one of them has written that down: else the room changed its name whenever the first one went to sleep)
+      return SharedRoom(id: k, name: called[k] ?? f.name ?? names[f.id] ?? f.soul, host: f.host, all: all)
     }
   }
   static let wakesRooms = ProcessInfo.processInfo.environment["OC_NEXT_WAKEROOM"] != nil

@@ -24,7 +24,7 @@ trap quit EXIT
 (cd "$out" && nohup herdr --session fern server > "$out/herdr.log" 2>&1 &)
 for _ in $(seq 60); do h pane list > /dev/null 2>&1 && break; sleep 0.1; done
 check() { if grep -Eq -- "$3" "$out/$2" 2> /dev/null && { [ -z "${4:-}" ] || ! grep -Eq -- "$4" "$out/$2"; }; then echo "ok    $1"; else echo "FAIL  $1"; tail -4 "$out/$2" | cut -c1-220; n=$((n + 1)); fi; }
-desk() { local f="$1"; OC_NEXT_DATA="$data" OC_NEXT_CONTACTS="$out/none" "$exe" --live --lang en --size 1000x820 --limit 80 --do "settled;$2" > "$out/$f" 2>&1; }
+desk() { local f="$1"; OC_NEXT_TURN=1 OC_NEXT_DATA="$data" OC_NEXT_CONTACTS="$out/none" "$exe" --live --lang en --size 1000x820 --limit 80 --do "settled;$2" > "$out/$f" 2>&1; }
 
 # ── the room: one at the left over another, and at the right three under each other, the first of them as high as both others ──
 begin() { mkdir -p "$r/$1-oracle"; h agent start "$1" --kind claude --pane "$2" --timeout 30000 -- --dangerously-skip-permissions | field result.agent.agent_session.value > "$out/$1.id"; [ -s "$out/$1.id" ] || echo "$1 did not start" >&2; }
