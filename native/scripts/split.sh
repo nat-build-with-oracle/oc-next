@@ -46,9 +46,9 @@ go off "split=One;split=Two;split=Three;wait=4;watch=Solis;wait=1;bag=$out/shed.
 go aside "watch=Solis;wait=1;aside=Count the tiles;wait=.3;goes;tree=$out/aside1.tree;push;wait=1;goes;wait=5;splits;aside=Only a word;wait=.2;press=Not apart;wait=.3;goes;push;wait=2;splits;sent" 90 &
 go bare "watch=Solis;wait=1;bag=$out/shed.png;wait=.6;splitoff;wait=1;splits;tree=$out/bare.tree" &
 # nothing red is merged
-echo 1 > "$out/red/prs"; echo FAILURE > "$out/red/checks"; go red "split=Mend the pump;wait=9;splits;tree=$out/red.tree" &
+echo 1 > "$out/red/prs"; echo FAILURE > "$out/red/checks"; go red "split=Mend the pump;reviewed;wait=.6;splits;tree=$out/red.tree" &
 # new code that came after the page was looked at does not go along: the press is for what stood there
-( echo 1 > "$out/newer/prs"; go newer "split=Oil the hinge;wait=9;splits;press=Merge;wait=1.5;press=Yes, merge;wait=1.5;splits;tree=$out/newer.tree" ) &
+( echo 1 > "$out/newer/prs"; go newer "split=Oil the hinge;reviewed;wait=.6;splits;press=Merge;wait=1.5;press=Yes, merge;wait=1.5;splits;tree=$out/newer.tree" ) &
 ( for i in $(seq 300); do /usr/bin/grep -q 'PRESSED Merge' "$out/newer.log" 2>/dev/null && { echo 1 > "$out/newer/pushed"; break; }; sleep .05; done ) &
 wait
 [ "${1:-}" = show ] && { for n in all line open red newer; do echo "== $n"; /usr/bin/grep SPLIT "$out/$n.log"; done; }

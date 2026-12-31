@@ -73,6 +73,8 @@ extension Desk {
     case "goes": print("GOES \(corner.session.map { goesApart(corner, $0) ? "worktree" : goesToAll(corner, $0) ? "all" : "chat" } ?? "none") \(corner.draft.isEmpty ? "empty" : corner.draft)")
     case "push": sends(corner)
     case "split": pad.isSplit = true; if !v.isEmpty { pad.splitWords = v; split() }
+    // (until gh has told of a pull request, or why there is none: when that is, is the computer's affair)
+    case "reviewed": for _ in 0..<800 where !splits.contains(where: { $0.split.pr != nil || $0.split.why != nil }) { try? await Task.sleep(for: .milliseconds(50)) }
     case "splits": for x in splits { print("SPLIT \(x.note.issue ?? "-") \(x.split.step) round \(x.split.round) pr \(x.split.pr ?? 0) \(x.split.isOut == true ? "out" : "away") \(x.split.folder ?? "-") \(x.split.why ?? "")"); for t in x.split.stays?.things ?? [] { print("LEFT \(x.split.folder ?? "-") \(Say.thing(t))") } }; print("SPLITS \(splits.count)")
     #if os(macOS)
     // ignored=FOLDER,MAIN: what the real script finds in a worktree of this account that git ignores
