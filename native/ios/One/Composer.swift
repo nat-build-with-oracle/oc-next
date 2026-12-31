@@ -28,6 +28,7 @@ struct Composer: View {
       // (words for several say nothing of this one's model)
       if nav.page != .all, !to.isWide, let b = Here.board.body(chat.id), MindLine.shows(b) { MindLine(b: b, c: c).padding(.trailing, 6).transition(.opacity) }
       VStack(spacing: 0) {
+        SharedNotes(nav: nav, chat: chat.id)
         if to.scope != nil { SendBar(nav: nav, to: to); Hair() }
         // one reason at a time: without a connection every other trouble is only its echo
         if let trouble { LineNote(symbol: trouble.symbol, words: trouble.words, color: T.needs, button: trouble.button, run: trouble.run); Hair() }

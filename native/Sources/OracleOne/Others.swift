@@ -7,7 +7,7 @@ import SwiftUI
 struct OtherLine: View {
   let nav: Nav, id: String, by: Hand, words: String, at: Date?, find: String, isHit: Bool
   var body: some View {
-    let open = isHit || nav.openSteps.contains(id), (symbol, name, place) = head
+    let open = isHit || nav.openSteps.contains(id) != isFriend, (symbol, name, place) = head
     VStack(alignment: .leading, spacing: 0) {
       Button { nav.openSteps.formSymmetricDifference([id]) } label: {
         HStack(spacing: 6) {
@@ -26,11 +26,14 @@ struct OtherLine: View {
     .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(isHit ? T.accent : T.ink(0.1), lineWidth: isHit ? 1.5 : 1).allowsHitTesting(false))
     .contextMenu { Button { Mac.copy(words) } label: { Label(L("คัดลอก", "Copy"), systemImage: "doc.on.doc") } }
   }
+  /// a friend in this chat is a person: their words are read, and not folded away like a report
+  private var isFriend: Bool { if case .guest = by { true } else { false } }
   private var head: (String, String, String) {
     switch by {
     case .oracle(let name, let at): ("arrow.turn.down.right", name, at)
     case .pane(let name, let code): (code == 0 ? "checkmark" : "exclamationmark", name.isEmpty ? L("เทอร์มินัล", "Terminal") : name, code == 0 ? "" : "rc=\(code)")
     case .skill(let name): ("sparkles", "/" + name, "")
+    case .guest(let name): ("person.fill", name, L("เพื่อน", "a friend"))
     case .person: ("person", "", "")
     }
   }

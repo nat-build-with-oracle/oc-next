@@ -14,6 +14,7 @@ import OracleKit
 ///   board=on|off  whose=ORACLE|  card=WORDS| (its details)  drop=WORDS/ORACLE (a card let go over an oracle)  share[=off]  privates=on|off  still=PATH (the page as a file)  cards (prints the board)
 ///   canvas=ORACLE| (its page; without a name: one's own)  easel (whoever is looked at: canvas in the sidebar)  item=small|wide|round (on the usual page)  near=THING| (over the page)  takes=THING  none=WORDS  says=THING/WORDS[/X,Y]  puts=PATH (a picture of the person's)  downs=ROW  drawn=NAME:PATH (a made-up picture as a file)  looked=off|on (nobody sees the window)  slates (prints all canvases)
 ///   breaks=before|after|picture| (the line of made-up computers, while words are sent)  slow=SECONDS (so long that takes)  twin (a second oracle of the same name)  sent (prints what got into their chats)  hears=ROW[/SESSION] (which chat the choice goes into)  again=ROW[/no] (what nobody knows of is told once more)
+///   invite=ORACLE[/N] (the card that asks a friend in)  inviting=next|last|watches|writes|as:NAME (its choices, and the friend)  invited (its button: prints the link)  figures=FILE (waits for them there, and types them: on a phone nobody types from outside)  shares (prints who is asked in, and how far it is)  strip=pause|on|asks|hour|enough|stop|away (what its menu and its buttons do)  quits (as ⌘Q)
 ///   yes, no (to the question about the folder)  leave  desk (prints what there is)
 extension Desk {
   private var heldFor: Int {
@@ -155,6 +156,7 @@ extension Desk {
       for r in rooms { print("ROOM \(r.name) on \(r.host): " + r.all.map { "\(names[$0.id] ?? $0.soul) \($0.isAsleep ? "asleep" : "\(Mood($0))")" }.joined(separator: ", ")) }
       if rooms.isEmpty { print("ROOM none") }
       if let t = seats { print("SEATS \(t.name): " + t.all.map { w in "\(called(w))\(w.session?.isAsleep == true ? " asleep" : "")\(w.isRead ? " read \(w.lines.count)" : " unread")\(w.asks == nil ? "" : " asks")" }.joined(separator: ", ") + " | hear it: " + t.hears.map(called).joined(separator: ", ") + (t.both.isAsked ? " | asked" : "")) }
+    case "invite", "inviting", "invited", "figures", "shares", "strip", "quits": await shareStep(name, v)
     // ranks: who stands where, as the page has it. ranksby=turns|time, ranksback=DAYS
     case "ranks":
       for _ in 0..<100 where ranks.shown == nil && ranks.trouble == nil { try? await Task.sleep(for: .milliseconds(50)) }
@@ -359,6 +361,46 @@ extension Desk {
       #endif
     }
     return true
+  }
+  private func shareStep(_ name: String, _ v: String) async {
+    let p = v.split(separator: "/").map(String.init)
+    switch name {
+    case "invite":
+      guard let s = machines.flatMap(\.sessions).first(where: { names[$0.id]?.lowercased() == p.first?.lowercased() }) else { print("STAGE nobody called \(v)"); return }
+      let all = spots(of: s), n = p.count > 1 ? Int(p[1]) ?? 1 : 1
+      invites(p.count > 1 && all.indices.contains(n - 1) ? all[n - 1].session : s)
+      for _ in 0..<100 where inviting.map({ $0.start == nil && $0.trouble == nil }) ?? false { try? await Task.sleep(for: .milliseconds(50)) }
+      print("INVITE \(inviting.map { i in "\(i.name)@\(at(i.s)) as \(i.host): " + (i.start.map { "\($0.text) +\($0.more)" } ?? i.trouble ?? "-") } ?? "none")")
+    // (a menu of the system cannot be opened unseen)
+    case "inviting": switch v { case "next", "last": inviting?.isNext = v == "next"; case "watches", "writes": inviting?.writes = v == "writes"; case _ where v.hasPrefix("as:"): inviting?.friend = String(v.dropFirst(3)); default: print("STAGE no choice \(v)") }
+    case "invited": if let i = inviting, let sh = await i.link() { print("LINK \(sh.link)"); inviting = nil; read(i.s) } else { print("STAGE no link") }
+    case "figures":
+      for _ in 0..<600 where !FileManager.default.fileExists(atPath: v) { try? await Task.sleep(for: .milliseconds(100)) }
+      if let sh = shares.first, let said = try? String(contentsOfFile: v, encoding: .utf8) { print("FIGURES \(await does(.types, sh, said))") }
+    case "strip":
+      guard let sh = shares.first else { print("STAGE nothing is shared"); return }
+      switch v {
+      case "pause": await does(.rests, sh)
+      case "on": await does(.goesOn, sh)
+      case "asks": asksHour = sh.id
+      case "hour": asksHour = nil; await does(.frees, sh, "3600")
+      case "enough": await does(.frees, sh, "0")
+      case "stop": await does(.stops, sh)
+      case "away": await does(.forgets, sh)
+      default: print("STAGE no deed \(v)")
+      }
+    #if os(macOS)
+    case "quits": NSApp.terminate(nil)
+    #endif
+    default:
+      for sh in shares {
+        var said = ["SHARE \(sh.friend) \(session(of: sh).map { "\(names[$0.id] ?? $0.soul)@\(at($0))" } ?? "?") \(sh.stand)"]
+        if sh.isDirect == true { said.append("direct") }; if sh.isCutOff == true { said.append("cut") }; if sh.types == true { said.append("types") }; if let n = sh.came { said.append("came \(n)") }; if sh.free != nil { said.append("free") }
+        if sh.left != nil { said.append("left") }; if sh.rested != nil { said.append("rested") }; if let n = sh.seen { said.append("seen \(n)") }; if let w = sh.why { said.append("why \(w)") }; if let e = sh.eyes { said.append("eyes \(e.map { $0.sees ? "on" : "off" }.joined(separator: ","))") }
+        print(said.joined(separator: " ") + sh.words.map { " | \($0.isGoing == true ? "GOES " : "")\(Transcript.oneLine($0.text, 60))\($0.trouble.map { " TROUBLE \($0)" } ?? "")" }.joined())
+      }
+      print("SHARES \(shares.count) apart \(sharesApart.count) eyes \(eyes.values.map { "\($0)" }.sorted().joined(separator: ","))\(isShared ? " every \(Int((reach as? Reach)?.every ?? 0))" : "")")
+    }
   }
   private func slateStep(_ name: String, _ v: String) async {
     let p = v.split(separator: "/", omittingEmptySubsequences: false).map(String.init), all = files.slates.values.filter(\.isShown).sorted { $0.key < $1.key }

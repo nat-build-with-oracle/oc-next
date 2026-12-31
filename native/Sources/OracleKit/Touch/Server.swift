@@ -76,7 +76,7 @@ public struct Server: Equatable, Sendable {
 
 /// the first screen's work: find purrbot at an address and see whether it takes this device
 @MainActor @Observable public final class Connector {
-  public enum Problem: Equatable { case notAnAddress, noAnswer, notPurrbot, notPaired, shut, noTailnet }
+  public enum Problem: Equatable { case invitation, notAnAddress, noAnswer, notPurrbot, notPaired, shut, noTailnet }
   public var words = "" { didSet { if words != oldValue { problem = nil } } }
   public private(set) var isBusy = false
   public private(set) var problem: Problem?
@@ -89,6 +89,8 @@ public struct Server: Equatable, Sendable {
   public func connect(_ said: String? = nil) {
     if let said { words = said }
     guard !isBusy else { return }
+    // (first: an invitation to a chat reads like the address of a Mac, and nobody would answer there. Only Oracle Desk can show one)
+    if Visits.reads(words) != nil { if Boot.shared.hasChats { problem = .invitation } else { Visits.shared.opens(words); words = "" }; return }
     guard let s = Server.read(words) else { problem = .notAnAddress; return }
     isBusy = true
     problem = nil
@@ -123,8 +125,10 @@ public struct Server: Equatable, Sendable {
   }
   public static func words(_ p: Problem) -> String {
     let device = UIDevice.current.model
+    if p == .invitation { return L("นี่คือคำเชิญเข้าแชทของเพื่อน เปิดใน Oracle Desk", "This is an invitation to a friend's chat. Open it in Oracle Desk") }
     if Boot.shared.places {
       switch p {
+      case .invitation: return ""
       case .shut: return L("Oracle One ปิดอยู่บน Mac เปิดไว้แล้วลองใหม่", "Oracle One is not open on the Mac. Open it there and try again")
       case .noTailnet: return L("Tailscale ปิดอยู่บน \(device) นี้ เปิดแล้วลองใหม่", "Tailscale is off on this \(device). Turn it on and try again")
       case .notAnAddress: return L("อ่านเป็นที่อยู่ไม่ได้ ใช้ลิงก์จาก Oracle One บน Mac", "That is not an address. Use the link from Oracle One on your Mac")
@@ -134,6 +138,7 @@ public struct Server: Equatable, Sendable {
       }
     }
     return switch p {
+    case .invitation: ""
     case .notAnAddress: L("อ่านเป็นที่อยู่ไม่ได้ ใช้ลิงก์จาก purrbot pair หรือชื่อเครื่องใน Tailscale", "That is not an address. Use the link from purrbot pair, or the computer's Tailscale name")
     case .noAnswer, .shut, .noTailnet: L("ไม่มีใครตอบ ดูว่าคอมเปิดอยู่ และ Tailscale เปิดอยู่ทั้งสองเครื่อง", "Nobody answers. Check that the computer is on, and that Tailscale is on here and there")
     case .notPurrbot: L("มีคนตอบ แต่ไม่ใช่ purrbot", "Something answers there, but it is not purrbot")

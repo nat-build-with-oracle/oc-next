@@ -38,6 +38,8 @@ struct Overview<Top: View>: View {
               // (both as wide as on every other page, also over a canvas or a board that takes the whole window: nothing of them moves when one goes there)
               VStack(alignment: .leading, spacing: 0) {
                 Summary(desk: desk, machines: all, width: width).headText(desk.isPhone ? .xxLarge : .accessibility5).padding(.top, pins.isEmpty ? 0 : 12)
+                // (on every page, because whoever forgot it is at something else; and over those at work: on a phone nobody would see it under them)
+                ForEach(desk.sharesApart) { ShareStrip(desk: desk, sh: $0).background(T.well, in: .rect(cornerRadius: 18, style: .continuous)).padding(.horizontal, narrow ? 12 : 24).padding(.bottom, 16) }
                 if desk.list != nil, desk.list != .canvas, desk.list?.isApp != true { Working(desk: desk, width: min(1100, width)).headText(desk.isPhone ? .xLarge : .accessibility5) }
                 if isList { if desk.showsRooms { RoomsLine(desk: desk) }; SoundingLine(desk: desk); SmartLine(desk: desk) }
               }.frame(maxWidth: 1100).frame(maxWidth: .infinity)
@@ -538,7 +540,7 @@ private struct Tile: View {
             .overlay { if mood == .works { SpinArc(mood.ink, width: 2, part: 0.35, seconds: 1.6).padding(-4) } }
             .overlay(alignment: .bottomTrailing) { if mood != .works { Circle().fill(mood.ink).frame(width: 9, height: 9).padding(2).background(fresh ? T.picked : T.tile, in: .circle).offset(x: 3, y: 3) } }
           VStack(alignment: .leading, spacing: 0) {
-            HStack(spacing: 5) { Txt(name, .row, T.text).lineLimit(1).truncationMode(.middle); if desk.isPinned(s) { Image(systemName: "pin.fill").font(.system(size: 9)).foregroundStyle(T.text2).accessibilityLabel(L("ปักหมุดไว้", "Pinned")) } }
+            HStack(spacing: 5) { Txt(name, .row, T.text).lineLimit(1).truncationMode(.middle); if desk.isPinned(s) { Image(systemName: "pin.fill").font(.system(size: 9)).foregroundStyle(T.text2).accessibilityLabel(L("ปักหมุดไว้", "Pinned")) }; if let e = desk.eyes[s.id] { EyeSign(eye: e) } }
             // (the colour says what it does: its words stand here only where there is nothing better to tell, or where somebody has to come)
             Txt(mood == .needs || about.isEmpty ? mood.words : about, .small.weight(mood == .needs ? .semibold : .regular), mood == .needs ? T.needsText : mood == .works ? T.worksText : T.text2).lineLimit(1)
           }
@@ -547,7 +549,7 @@ private struct Tile: View {
           else if [.done, .free].contains(mood), case let h = desk.heard(s), h > 0 { Txt(Resting.since(h), .small, T.text3).monospacedDigit().lineLimit(1).fixedSize() }
         }.padding(.horizontal, 12).frame(maxWidth: .infinity, minHeight: Hand.tile, alignment: .leading).background(fresh ? T.picked : T.tile, in: .rect(cornerRadius: 13, style: .continuous))
           .overlay(RoundedRectangle(cornerRadius: 13, style: .continuous).fill(T.ink(over ? 0.05 : 0)).strokeBorder(T.ink(looked ? 0.3 : 0), lineWidth: 1.5)).contentShape(.rect(cornerRadius: 13, style: .continuous))
-      }.holdable().hand().holds(desk, s).help("\(s.place) · \(s.pane)\n\(s.title)\n\(s.cwd)").accessibilityLabel([name, mood.words, about, at ?? ""].filter { !$0.isEmpty }.joined(separator: ", "))
+      }.holdable().hand().holds(desk, s).help("\(s.place) · \(s.pane)\n\(s.title)\n\(s.cwd)").accessibilityLabel([name, mood.words, about, at ?? "", desk.eyes[s.id]?.words ?? ""].filter { !$0.isEmpty }.joined(separator: ", "))
     }
   }
 }

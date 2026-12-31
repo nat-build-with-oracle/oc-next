@@ -214,9 +214,9 @@ struct PageKeys: View {
   let desk: Desk
   var body: some View {
     let bar = desk.bar
-    ForEach(bar.ways + bar.others) { p in if let page = p.page { Button(p.name) { desk.show(page) }.keyboardShortcut(KeyEquivalent(Character(p.level?.key ?? "7"))) } }
-    Button(L("แอปทั้งหมด", "All Apps")) { if desk.page == .apps { find() } else { desk.show(.apps) } }.keyboardShortcut("0")
+    ForEach(bar.ways + bar.others) { p in if let page = p.page { Button(p.name) { Visits.shared.stepsAside(); desk.show(page) }.keyboardShortcut(KeyEquivalent(Character(p.level?.key ?? "7"))) } }
+    Button(L("แอปทั้งหมด", "All Apps")) { let was = Visits.shared.isShown; Visits.shared.stepsAside(); if desk.page == .apps, !was { find() } else { desk.show(.apps) } }.keyboardShortcut("0")
     Button(L("หาแอป…", "Find an App…"), action: find).keyboardShortcut("f")
   }
-  private func find() { desk.show(.apps); AppFind.one.isOpen = true; AppFind.one.wantsKeys = true }
+  private func find() { Visits.shared.stepsAside(); desk.show(.apps); AppFind.one.isOpen = true; AppFind.one.wantsKeys = true }
 }

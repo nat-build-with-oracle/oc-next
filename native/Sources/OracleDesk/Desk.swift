@@ -216,6 +216,7 @@ enum Level: String, CaseIterable {
     waiting = remembers ? Self.savedFaces() : []
     (workTurned, wasPutAway) = remembers ? (UserDefaults.standard.dictionary(forKey: "workOn") as? [String: Bool] ?? [:], UserDefaults.standard.object(forKey: "work") as? Bool == false) : ([:], false)
     hushed = remembers ? UserDefaults.standard.double(forKey: "smartSleepHushed") : 0
+    (hostKept, toldAddress) = (remembers ? UserDefaults.standard.string(forKey: "shareName") : nil, remembers && UserDefaults.standard.bool(forKey: "shareAddress"))
     turned = remembers ? Set((UserDefaults.standard.stringArray(forKey: "turned") ?? []).filter(Self.isAside)) : []
     // (it comes up folded: every computer with its sessions, and nobody by name. Nat, 31 Dec 2026)
     fold = remembers ? .teams : nil
@@ -391,6 +392,28 @@ enum Level: String, CaseIterable {
   @ObservationIgnored var actsSpent = false
   /// a worktree that is being made (Sprout.swift)
   var sprout: Sprout?
+  // ── a chat that is open to a friend (ShareCard.swift, ShareStrip.swift) ──
+  /// the card in which a friend is asked in
+  var inviting: Inviting?
+  /// The person's name as a friend reads it. nil: a guess (hostName)
+  var hostKept: String? { didSet { if remembers { UserDefaults.standard.set(hostKept, forKey: "shareName") } } }
+  /// that a friend can see one's internet address was said, and one link was made after that
+  var toldAddress: Bool { didSet { if remembers { UserDefaults.standard.set(toldAddress, forKey: "shareAddress") } } }
+  /// whose chat it is, by the id of the share, as it was seen last: a /clear takes the session away, and not the place
+  @ObservationIgnored var sharedAt: [String: Session] = [:]
+  /// why the last press did not work, by the id of the share or of the friend's words
+  var shareTrouble: [String: String] = [:]
+  /// the share whose link was copied a moment ago; and the one about which it asks whether the friend may send for an hour
+  var copiedLink: String?
+  var asksHour: String?
+  /// the sign at a tile and a face, by the id of the session
+  var eyes: [String: Eye] = [:]
+  /// some chat is open to a friend: this app goes on looking at the computers, also when nobody sees its window
+  var isShared = false
+  #if os(iOS)
+  /// (in a check the made-up computers are on the device itself, and so is whoever shares their chats)
+  @ObservationIgnored lazy var madeUpSharing: ShareKeeper? = Boot.shared.isStage ? (reach as? Reach).map { ShareKeeper($0) } : nil
+  #endif
   let both = Both()
   /// the room that is open (Room.swift)
   var seats: Seats?

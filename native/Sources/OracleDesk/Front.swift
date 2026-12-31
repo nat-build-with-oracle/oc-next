@@ -255,7 +255,7 @@ private struct OrbitFace: View {
           if spots.count > 1 { Dots(spots: spots, r: size / 2 - 1.5) }
         }.frame(width: size, height: size).overlay(alignment: .topTrailing) { if mood == .needs { Image(systemName: "exclamationmark.circle.fill").font(.system(size: 19)).symbolRenderingMode(.palette).foregroundStyle(.white, T.needs).background(T.page, in: .circle) } else if let bell { Bell(isDue: bell.remind.isDue).offset(x: 3, y: -3) } }.overlay(alignment: .topLeading) { if let heat { HeatBadge(heat: heat, ground: T.page).offset(x: -5, y: -2) } }
           .scaleEffect(over ? 1.04 : 1).animation(.easeOut(duration: 0.14), value: over)
-        Txt(name, .row.weight(.semibold), T.text).lineLimit(1).truncationMode(.middle).padding(.top, 8)
+        HStack(spacing: 5) { Txt(name, .row.weight(.semibold), T.text).lineLimit(1).truncationMode(.middle); if let e = spots.lazy.compactMap({ desk.eyes[$0.id] }).first { EyeSign(eye: e) } }.padding(.top, 8)
         // (several places tell all of that themselves, under it)
         if many == 1 {
           if let stopped, !isDue { Txt(Self.ago(stopped), .small, T.text2).lineLimit(1).fixedSize() } else {
@@ -263,7 +263,7 @@ private struct OrbitFace: View {
           if isDue { Txt(L("ที่ขอให้เตือน", "you asked for it"), .small, T.accentText).lineLimit(1).padding(.top, 1) } else { HStack(spacing: 4) { Image(systemName: b.all[0].machine.symbol).font(.system(size: 10.5)).foregroundStyle(T.text3); Txt(b.hosts, .small, T.text2).lineLimit(1) }.padding(.top, 1) }
         }
       }.frame(maxWidth: .infinity).contentShape(Rectangle())
-    }.holdable().hand().onHover { over = $0 }.holds(desk, s, from: .face).help("\(s.place) · \(s.pane)\n\(s.title)").accessibilityLabel([name, b.hosts, mood.words, about, isDue ? L("ที่ขอให้เตือน", "you asked for it") : bell == nil ? "" : L("ตั้งเตือนไว้", "a reminder is set"), heat?.spoken ?? ""].filter { !$0.isEmpty }.joined(separator: ", "))
+    }.holdable().hand().onHover { over = $0 }.holds(desk, s, from: .face).help("\(s.place) · \(s.pane)\n\(s.title)").accessibilityLabel([name, b.hosts, mood.words, about, isDue ? L("ที่ขอให้เตือน", "you asked for it") : bell == nil ? "" : L("ตั้งเตือนไว้", "a reminder is set"), heat?.spoken ?? "", spots.lazy.compactMap({ desk.eyes[$0.id] }).first?.words ?? ""].filter { !$0.isEmpty }.joined(separator: ", "))
   }
 }
 

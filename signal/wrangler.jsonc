@@ -1,0 +1,22 @@
+{
+  // "npx wrangler deploy" in this folder puts it on the internet: the owner says so first (README.md). For a check on this computer: npx wrangler dev
+  "name": "oracle-desk-signal",
+  "main": "signal.ts",
+  "compatibility_date": "2026-04-01",
+  "workers_dev": false,
+  "preview_urls": false,
+  // Two ways of the house where the page of the link lives. That house is another Worker's (site/door, a custom domain), and on the same name a route comes before a custom domain:
+  // https://developers.cloudflare.com/workers/configuration/routing/routes/ ("Routes can fetch() Custom Domains and take precedence if configured on the same hostname").
+  // So /meet/ and /line/ come here, everything else goes on as before, and the name and its certificate are there already
+  "routes": [
+    { "pattern": "desk.buildwithoracle.com/meet/*", "zone_name": "buildwithoracle.com" },
+    { "pattern": "desk.buildwithoracle.com/line/*", "zone_name": "buildwithoracle.com" }
+  ],
+  // nothing is written down: neither here nor by Cloudflare for us
+  "observability": { "enabled": false },
+  "logpush": false,
+  "send_metrics": false,
+  "durable_objects": { "bindings": [{ "name": "ROOM", "class_name": "Room" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Room"] }],
+  "ratelimits": [{ "name": "KNOCK", "namespace_id": "1001", "simple": { "limit": 60, "period": 60 } }]
+}

@@ -1,4 +1,5 @@
 import Foundation
+import Observation
 
 /// Every place at once, seen from an iPad or an iPhone: the Oracle One of a Mac goes there, and this one asks it (Door). What the list shows
 /// comes by itself, over one line that stays open; a chat is read, and words are sent, when somebody asks for it.
@@ -34,6 +35,8 @@ public final class FarReach: Reaching, @unchecked Sendable {
   /// the same for what was done on a canvas
   private var takesDeeds = false, isTelling = false
   private var wants: [String: Int] = [:]
+  /// the chats that the Mac has open to friends
+  private let told = FarShares()
   /// this app shows plugins, and the Mac tells it when something of them is another one
   private let showsPlugins: Bool
   @MainActor private weak var store: OracleStore?
@@ -247,6 +250,7 @@ public final class FarReach: Reaching, @unchecked Sendable {
       if n.missions != nil || n.isAll == true, board.missions != n.missions ?? [:] { board.missions = n.missions ?? [:] }
       if n.oldMissions != nil || n.isAll == true, board.oldMissions != n.oldMissions ?? [:] { board.oldMissions = n.oldMissions ?? [:] }
       if let p = n.apps, board.plugins != p { board.plugins = p }
+      if n.shares != nil || n.isAll == true { told.take(n.shares) }
       board.hearsSilence()
     }
     if n.faces != nil || n.pictures != nil { await show(); Task { await fetchPictures() } }
@@ -296,6 +300,19 @@ public final class FarReach: Reaching, @unchecked Sendable {
     let f = try await upload(file, name: file.lastPathComponent, mediaType: "image/jpeg")
     try await known { _ = try await line.post("/one/canvas/put", DoorPicture(of: of, file: f.path, thai: thai), wait: 40) }
   }
+
+  // ── a chat for a friend ──
+  // The Mac does it: it is the one that reads the chat, and it goes on when this device sleeps. What becomes of it comes with the news, and nobody asks
+  @MainActor public var canShare: Bool { told.all != nil }
+  @MainActor public var shares: [ShareNow] { told.all ?? [] }
+  @MainActor public func start(of chat: String) async throws -> ShareStart { try await known { try await line.get("/one/share/start?id=\(line.esc(chat))", wait: 50) } }
+  @MainActor public func share(_ a: ShareAsk) async throws -> ShareNow {
+    let n = try await known { try JSONDecoder().decode(ShareNow.self, from: await line.post("/one/share", a, wait: 50)) }
+    if !shares.contains(where: { $0.id == n.id }) { told.take(shares + [n]) }
+    return n
+  }
+  /// (words for the oracle may take as long as any others: they go to its computer)
+  @MainActor public func does(_ d: ShareDeed) async throws { told.take(try await known { try JSONDecoder().decode([ShareNow].self, from: await line.post("/one/share/do", d, wait: 40)) }) }
 
   // ── what the store asks ──
   private func body(_ s: String) -> Body? { lock.withLock { herd.all[s] } }
@@ -446,4 +463,11 @@ public final class FarReach: Reaching, @unchecked Sendable {
       c.onTermination = { _ in run.cancel() }
     }
   }
+}
+extension FarReach: Sharing {}
+/// What the Mac said last of the chats that are open to friends. nil: nothing at all, because its app is older than that
+@MainActor @Observable private final class FarShares {
+  private(set) var all: [ShareNow]?
+  nonisolated init() {}
+  func take(_ now: [ShareNow]?) { if all != now { all = now } }
 }

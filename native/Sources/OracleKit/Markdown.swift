@@ -16,10 +16,12 @@ public indirect enum Block: Equatable, Sendable {
 @MainActor public enum Markdown {
   private static let cache = NSCache<NSString, Box>()
   private final class Box { let blocks: [Block]; init(_ b: [Block]) { blocks = b } }
-  public static func blocks(_ s: String) -> [Block] {
-    if let hit = cache.object(forKey: s as NSString) { return hit.blocks }
-    let out = parse(s.replacingOccurrences(of: "\r\n", with: "\n").components(separatedBy: "\n"))
-    cache.setObject(Box(out), forKey: s as NSString)
+  /// stranger: somebody else's words, out of a chat that was shared with this device. A table of theirs is cut where one of one's own never is
+  public static func blocks(_ s: String, ofStranger stranger: Bool = false) -> [Block] {
+    let key = (stranger ? "\u{1}" + s : s) as NSString
+    if let hit = cache.object(forKey: key) { return hit.blocks }
+    let out = parse(s.replacingOccurrences(of: "\r\n", with: "\n").components(separatedBy: "\n"), 0, stranger ? (60, 3000) : (2000, 200_000))
+    cache.setObject(Box(out), forKey: key)
     return out
   }
 
@@ -37,7 +39,20 @@ public indirect enum Block: Equatable, Sendable {
   }
   private static func isDivider(_ l: String) -> Bool { l.contains("-") && l.contains("|") && l.wholeMatch(of: /[ \t|:\-]+/) != nil }
 
-  static func parse(_ lines: [String]) -> [Block] {
+  /// So deep lists and quotes lie in each other; what lies deeper stays as it was written. (Each level takes a piece of the stack: three thousand signs in one line ended the app, and whose words these are nobody knows)
+  private static let deepest = 6
+  /// "## Words ##": how deep, and the words. By hand, letter by letter: a pattern tries every place where the words may end, and a line of twelve thousand signs took it four seconds
+  private static func heading(_ t: String) -> (Int, String)? {
+    let n = t.prefix { $0 == "#" }.count, rest = t.dropFirst(n)
+    guard (1...6).contains(n), rest.first?.isWhitespace == true else { return nil }
+    let words = rest.drop(while: \.isWhitespace)
+    guard !words.isEmpty else { return nil }
+    let end = words.lastIndex { $0 != "#" }.map { words[...$0] }, said = end?.lastIndex { !$0.isWhitespace }.map { words[...$0] }
+    return (n, String(said ?? words.prefix(1)))
+  }
+
+  /// most: so many columns and cells a table has; what follows is read as words. (A line that lacks some is filled up: a wide head over many short lines were eighteen million of them)
+  static func parse(_ lines: [String], _ deep: Int = 0, _ most: (columns: Int, cells: Int) = (2000, 200_000)) -> [Block] {
     var out: [Block] = []
     var words: [String] = []
     func close() { if !words.isEmpty { out.append(.text(words.joined(separator: "\n").trimmingCharacters(in: .whitespacesAndNewlines))); words = [] } }
@@ -58,9 +73,9 @@ public indirect enum Block: Equatable, Sendable {
         out.append(.code(body.joined(separator: "\n"), lang.isEmpty ? nil : lang.split(separator: " ").first.map(String.init)))
         continue
       }
-      if t.hasPrefix("#"), let h = t.firstMatch(of: /^(#{1,6})\s+(.+?)\s*#*$/) { close(); out.append(.heading(h.1.count, String(h.2))); i += 1; continue }
+      if t.hasPrefix("#"), let (n, words) = heading(t) { close(); out.append(.heading(n, words)); i += 1; continue }
       if "*-_".contains(t.first!), t.wholeMatch(of: /(\*\s*){3,}|(-\s*){3,}|(_\s*){3,}/) != nil { close(); out.append(.rule); i += 1; continue }
-      if t.hasPrefix(">") {
+      if deep < deepest, t.hasPrefix(">") {
         close()
         var inner: [String] = []
         while i < lines.count, lines[i].trimmingCharacters(in: .whitespaces).hasPrefix(">") {
@@ -68,16 +83,16 @@ public indirect enum Block: Equatable, Sendable {
           inner.append(String(q.hasPrefix(" ") ? q.dropFirst() : q))
           i += 1
         }
-        out.append(.quote(parse(inner)))
+        out.append(.quote(parse(inner, deep + 1, most)))
         continue
       }
       if t.contains("|"), i + 1 < lines.count, isDivider(lines[i + 1]) {
         close()
-        let head = cells(l)
+        let head = Array(cells(l).prefix(most.columns))
         let align: [Block.Align] = cells(lines[i + 1]).map { $0.hasSuffix(":") ? ($0.hasPrefix(":") ? .center : .right) : .left }
         var rows: [[String]] = []
         i += 2
-        while i < lines.count, lines[i].contains("|"), !lines[i].trimmingCharacters(in: .whitespaces).isEmpty {
+        while i < lines.count, (rows.count + 2) * head.count <= most.cells, lines[i].contains("|"), !lines[i].trimmingCharacters(in: .whitespaces).isEmpty {
           var r = cells(lines[i])
           while r.count < head.count { r.append("") }
           rows.append(Array(r.prefix(head.count)))
@@ -86,7 +101,7 @@ public indirect enum Block: Equatable, Sendable {
         out.append(.table(head: head, align: head.indices.map { $0 < align.count ? align[$0] : .left }, rows: rows))
         continue
       }
-      if let first = marker(l) {
+      if deep < deepest, let first = marker(l) {
         close()
         var items: [Block.Item] = []
         while i < lines.count, let m = marker(lines[i]), m.indent < first.indent + 2, m.indent + 2 > first.indent {
@@ -106,7 +121,7 @@ public indirect enum Block: Equatable, Sendable {
           }
           var done: Bool?
           if inner[0].hasPrefix("["), let c = inner[0].firstMatch(of: /^\[([ xX])\]\s+/) { done = c.1 != " "; inner[0] = String(inner[0].dropFirst(c.0.count)) }
-          items.append(Block.Item(marker: m.marker.first?.isNumber == true ? m.marker : "•", done: done, blocks: parse(inner)))
+          items.append(Block.Item(marker: m.marker.first?.isNumber == true ? m.marker : "•", done: done, blocks: parse(inner, deep + 1, most)))
           // one blank line between items keeps the list together
           if i < lines.count, lines[i].trimmingCharacters(in: .whitespaces).isEmpty, i + 1 < lines.count, let n = marker(lines[i + 1]), n.indent < first.indent + 2, (n.marker.first?.isNumber == true) == (first.marker.first?.isNumber == true) { i += 1 }
         }
@@ -131,7 +146,8 @@ public indirect enum Block: Equatable, Sendable {
   private static let names: Set<String> = ["com", "net", "org", "app", "dev", "info", "biz", "xyz", "gov", "edu", "shop", "online", "site", "store", "cloud", "tech", "page", "link", "live"]
   /// the place a link goes to, when its own words name another one: "mybank.com" that opens somewhere else
   private static func elsewhere(_ words: String, _ u: URL) -> String? {
-    let t = words.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+    // (an address that shall deceive somebody stands at the front, where it is read: in more than that nobody searches for one, it took three seconds)
+    let t = String(words.trimmingCharacters(in: .whitespacesAndNewlines).prefix(300)).lowercased()
     if u.scheme?.lowercased() == "mailto" {
       let to = u.absoluteString.dropFirst(7).prefix { $0 != "?" }
       return t.contains("@") && t != to.lowercased() ? String(to) : nil

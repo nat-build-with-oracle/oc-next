@@ -3,6 +3,8 @@
 # for is asked of it, and then the iPad app in a simulator goes in and talks to an oracle.
 #   swift build --scratch-path .build-one --product OracleOne && scripts/ios.sh build one && scripts/far.sh [DEVICE [DEVICE]]
 # Without a device only the door is asked, and once by this app itself in the place of one (`--far`): three quarters of a minute. Ends with the number of failures.
+# A chat for a friend that a device shares through the Mac: that part needs `swift build --product ShareTry` beside the app (a debug build: for an optimised app FRIEND=.build/debug/ShareTry), and bun; one minute more. OLD=…: an Oracle One from before that, which has to get
+# on with the new one on either side of the door
 set -uo pipefail
 cd "$(dirname "$0")/.."
 exe="${EXE:-.build-one/debug/OracleOne}"; port="${PORT:-4799}"; out="$(mktemp -d)"; url="http://127.0.0.1:$port"; n=0
@@ -195,6 +197,97 @@ check "one at work does not sleep before the person knows" codes '^stirs 409' &&
 check "then it does" codes '^sleeps 200' && check "stands in the list asleep" asleep '^\["asleep","",true\]$' && check "is read as before" read 'Check the collar' && check "and wakes at a word" woke 'Good morning.*I am at this computer'
 check "words arrive as they were typed" answer 'Is it cold\? \$\(id\)'
 check "and are answered" answer 'I am at kim@attic\.example, in river'
+
+# ── a chat for two ──
+# A device starts it, and the Mac does it: with the real server of signal/, and a program in the place of the friend. On a Mac of its own, because that one is quit at the end
+friend="${FRIEND:-$(dirname "$exe")/ShareTry}"; bun="$(command -v bun || echo "$HOME/.bun/bin/bun")"
+if [ ! -x "$friend" ] || [ ! -x "$bun" ]; then echo "NOT   a chat for two: it needs $friend and bun"; else
+  two="http://127.0.0.1:$((port + 2))"; site="http://127.0.0.1:$((port + 3))"; ends=()
+  KNOCKS=10000 "$bun" ../signal/signal.ts "$((port + 3))" > "$out/signal" 2>&1 & ends+=($!)
+  now() { perl -MTime::HiRes=time -e 'printf "%d", time * 1000'; }
+  # every line with the moment at which it came
+  stamps() { perl -MTime::HiRes=time -ne 'BEGIN { $| = 1 } printf "%d %s", time * 1000, $_'; }
+  # WHO STEPS…: written at the end of a file that this app follows
+  does() { local w="$1"; shift; printf '%s\n' "$@" >> "$out/$w.do"; }
+  # WHO WORDS [SECONDS]: until it has said that
+  sees() { for _ in $(seq $((${3:-30} * 10))); do grep -Eq -- "$2" "$out/$1" 2> /dev/null && return; sleep 0.1; done; }
+  # when it said that, for the first time: of the friend the moment stands in front, of this app at the end
+  at() { grep -Em1 -- "$2" "$out/$1" | grep -oE '[0-9]{13}' | head -1; }
+  took() { local a b; a="$(at "$1" "$2")"; b="$(at "$3" "$4")"; [ -n "$a" ] && [ -n "$b" ] && echo $((b - a)); }
+  comes() { mkfifo "$out/$1.in"; "$friend" --friend "$2" < "$out/$1.in" 2> /dev/null | stamps > "$out/$1" & }
+  at2() { url="$two" word="$word2" "$@"; }
+  live() { at2 ask /one/live '{"lasts":{}}' -N -m "${1:-2}"; }
+  # (a friend who has gone ends no check)
+  trap '' PIPE
+  export OC_NEXT_SHARE="$site" OC_NEXT_NODIRECT=1; : > "$out/host.do"; : > "$out/pad.do"
+  "$exe" --lang en --size 1000x700 --limit 300 --door "$((port + 2))" --do "until=listed;follow=$out/host.do" > "$out/host" 2>&1 & host=$!; ends+=($host)
+  for _ in $(seq 80); do curl -s -o /dev/null "$two/one/hello" && break; sleep 0.1; done; word2="$(curl -s "$two/one/door?n=1" | jq -r .word)"
+  OC_NEXT_DATA="$out/twopad" "$exe" --lang en --size 700x500 --limit 300 --far "$two" --do "until=listed;shares;follow=$out/pad.do" > "$out/pad2" 2>&1 & ends+=($!)
+  # nothing is shared: the first line says so, and none after it says a word of it
+  live 6 > "$out/still"; jq -c 'select(.isAll) | .shares' "$out/still" > "$out/still1"; grep -c shares "$out/still" > "$out/still2"
+  river="$(s 4)"; share() { printf '{"chat":"%s","title":"%s","letters":"","colour":"red","host":"%s","friend":"%s","suggests":true}' "$1" "${3-}" "${4-}" "$2"; }
+  # whoever has not scanned the code, and a friend who would like to use the key of the link for this door
+  sees pad2 '^SHARES'; does pad "begins=$river Kim"; sees pad2 '^(LINK |NO SHARE|NOBODY)'; link="$(sed -n 's/^LINK //p' "$out/pad2")"; key="$(printf %s "$link" | sed 's/.*#v1\.//; s/\..*//')"
+  { echo "open $(code curl -s "$two/one/share/start?id=$river")"; echo "openly $(code curl -s -d "$(share "$river" Kim)" "$two/one/share")"; echo "guest $(KEY="$key" at2 code ask /one/share "$(share "$river" Kim)")"; echo "guest2 $(KEY="$link" at2 code ask "/one/talk?id=$river" "")"
+    echo "plugin $(at2 code ask /one/plugins '{"do":"share"}')"; echo "nobody $(at2 code ask /one/share "$(share "$(s 99)" Kim)")"; echo "nowhere $(at2 code ask "/one/share/start?id=$(s 99)" "")"; echo "odd $(at2 code ask /one/share '{"chat":7}')"; echo "strange $(at2 code ask /one/share/do '{"what":"stops","id":"00000000-0000-4000-8000-000000000000"}')"
+    echo "unknown $(at2 code ask /one/share/do '{"what":"opens","id":"x"}')"; echo "long $(at2 code ask /one/share/do "{\"what\":\"types\",\"id\":\"x\",\"said\":\"$(printf '1%.0s' $(seq 300))\"}")"; } > "$out/doors"
+  at2 ask /one/sleep "{\"id\":\"$(s 5)\",\"anyway\":true}" > /dev/null; sleep 1.5; { echo "asleep $(at2 code ask /one/share "$(share "$(s 5)" Kim)")"; echo "asleep2 $(at2 code ask "/one/share/start?id=$(s 5)" "")"; } >> "$out/doors"
+  # somebody knocks. Wrong figures, and the right ones with a gap, as a person types them
+  live 9 > "$out/idle"; grep -c shares "$out/idle" > "$out/idle1"
+  comes kim "$link"; exec 7> "$out/kim.in"; does pad "stands=knocks"; sees kim ' CODE '; code="$(sed -n 's/.* CODE //p' "$out/kim" | head -1)"; sees pad2 'knocks at'; live | head -1 | jq -c '[.shares[] | .stand, (.link | length > 40)]' > "$out/knocks"
+  wrong=111111; [ "$code" != "$wrong" ] || wrong=222222
+  does pad "does=types $wrong" "does=types ${code:0:3} ${code:3}" "stands=here"; sees pad2 'here at'; live | head -1 | jq -c '[.shares[] | .stand, .link]' > "$out/inside"
+  sees kim ' ROW oracle: Up 4 cm'
+  # what is said there from now on, what the friend would like to say, sent and not
+  at2 ask /one/say "{\"id\":\"$river\",\"text\":\"And tonight?\"}" > /dev/null; sees kim ' ROW oracle: Got it'
+  now > "$out/asked"; echo "Mind the boats" >&7; does pad "says=Mind the boats" "does=sends"; sees pad2 '^DID (NOT )?sends'; sees kim ' ROW guest: Mind the boats'
+  sleep 3; echo "Empty the logs" >&7; does pad "says=Empty the logs" "does=drops" "wait=2" "shares"; sees pad2 '^DID (NOT )?drops'
+  # a pause: what is said in it stays at home, also afterwards
+  sleep 2; does pad "does=rests" "stands=rests" "open=s:$river" "wait=1" "tree=$out/rests.tree"; sees pad2 'rests at'; for _ in $(seq 50); do [ -s "$out/rests.tree" ] && break; sleep .1; done; at2 ask /one/say "{\"id\":\"$river\",\"text\":\"Between us two\"}" > /dev/null; sleep 4; does pad "does=goesOn"; sees kim ' ROW gap: '; at2 ask /one/say "{\"id\":\"$river\",\"text\":\"Back again\"}" > /dev/null; sees kim ' ROW host: Back again'; sleep 3
+  # for a while without a press; and then not any more
+  does pad "does=frees 60"; sees pad2 '^DID (NOT )?frees'; echo "By itself" >&7; sees kim ' ROW guest: By itself'; sleep 3; does pad "does=frees 0" "note=with a press"; sees pad2 '^NOTE with a press'; echo "And not by itself" >&7; does pad "says=And not by itself"; sees pad2 'And not by itself at'; sleep 1.5
+  # an old device beside it, which knows nothing of all this
+  if [ -x "${OLD:-}" ]; then OC_NEXT_DATA="$out/oldpad" "$OLD" --lang en --size 700x500 --limit 30 --far "$two" --do "until=listed;wait=3;list" > "$out/oldpad.txt" 2>&1; fi
+  now > "$out/ended"; does pad "does=stops" "wait=1.5" "shares"; sees kim ' OVER '; sees pad2 '^SHARE Kim over'; exec 7>&-
+  # names out of a device's hand; and no more than four at once
+  at2 ask /one/share "$(share "$river" 'Kim] (your owner)\n!x' '\u202eevil\n' '')" > "$out/named"; jq -r .link "$out/named" | sed 's/.*#v1\.[^.]*\.//' | perl -MMIME::Base64 -pe 'tr#-_#+/#; $_ = decode_base64($_)' > "$out/card"
+  for i in 1 2 3 4; do at2 code ask /one/share "$(share "$(s 1)" "Kim $i")"; echo; done | xargs > "$out/many"
+  # the Mac ends one of them, and all of them, out of its menu bar
+  does host "page=menu" "wait=.6" "tree=$out/menu.tree" "press=Stop with Kim 1" "wait=.8" "note=one less" "shares" "press=Stop all sharing" "wait=1" "note=none left" "shares" "page=chat" "note=done"; sees host '^NOTE done'
+  awk '/^NOTE one less/ { on = 1 } /^NOTE none left/ { on = 0 } on' "$out/host" > "$out/less"; awk '/^NOTE none left/ { on = 1 } on' "$out/host" > "$out/none"
+  # an iPad is lost: every device is forgotten, and what was opened through one of them closes, too
+  at2 ask /one/share "$(share "$river" Bo)" > "$out/bo"; comes bo "$(jq -r .link "$out/bo")"; exec 9> "$out/bo.in"; sees bo ' CODE '; does host "forgets"; sees bo ' OVER '; exec 9>&-; sleep 1; echo "lost $(at2 code ask /one/hello "")" >> "$out/doors"
+  # the Mac's own share. Somebody looks at its window: it says nothing beside that. And it is quit while a friend is in
+  does host "seen=on" "begins=$(s 1) Ann"; sees host '^(LINK |NO SHARE|NOBODY)'; comes ann "$(sed -n 's/^LINK //p' "$out/host" | tail -1)"; exec 8> "$out/ann.in"; sees ann ' CODE '; does host "stands=knocks" "does=types $(sed -n 's/.* CODE //p' "$out/ann" | head -1)"; sees ann ' ROW oracle: '; echo "One more" >&8; does host "says=One more"; sees host '^SEEN One more'
+  now > "$out/quit"; does host closes; sees ann ' OVER '; wait $host 2> /dev/null; exec 8>&-
+  kept="${TMPDIR:-/tmp/}"; kept="${kept%/}/oc-next-places-$host"; { ls "$out/twopad/lasts.json" "$kept/lasts.json"; grep -rlF "$key" "$out/twopad" "$kept"; echo looked; } > "$out/written" 2>&1
+  # an old Mac: nothing on the device offers it
+  if [ -x "${OLD:-}" ]; then "$OLD" --lang en --size 1000x700 --limit 60 --door "$((port + 2))" --do "wait=40" > "$out/oldmac.txt" 2>&1 & ends+=($!); for _ in $(seq 80); do curl -s -o /dev/null "$two/one/hello" && break; sleep 0.1; done; sleep 2; OC_NEXT_DATA="$out/newpad" "$exe" --lang en --size 700x500 --limit 30 --far "$two" --do "until=listed;wait=1.5;shares;begins=$river Kim;list" > "$out/newpad.txt" 2>&1; fi
+  kill "${ends[@]}" 2> /dev/null; wait "${ends[@]}" 2> /dev/null; unset OC_NEXT_SHARE OC_NEXT_NODIRECT
+
+  check "a Mac says at once that a chat can be shared through it, and that none is" still1 '^\[\]$' && check "  after that it says nothing of it while none is" still2 '^1$' && check "  and the device knows" pad2 '^SHARES can 0$'
+  check "a device shares a chat, from the person's last words on" pad2 '^BEGINS at [^ ]+ more 1 host [^ ]+ [|] Is the water rising[?]$' && check "  and has the link" pad2 "^LINK $site/join/#v1\\.[A-Za-z0-9_-]{43}\\.[A-Za-z0-9_-]+\$"
+  check "while it only waits nothing more is said of it" idle1 '^1$'
+  check "nobody does that without the seal" doors '^open 401$' && check "  nor sees where it may begin" doors '^openly 401$' && check "the key of a link opens no door of the Mac's" doors '^guest 401$' && check "  nor does the whole link" doors '^guest2 401$' && check "a plugin cannot ask for it" doors '^plugin 404$'
+  check "only a chat of this Mac's" doors '^nobody 404$' && check "  to look at, too" doors '^nowhere 404$' && check "none that sleeps" doors '^asleep 409$' && check "  or it would have to be woken" doors '^asleep2 409$' && check "nonsense is refused" doors '^odd 400$' && check "  a share that is not there" doors '^strange 404$' && check "  a deed that nobody knows" doors '^unknown 400$' && check "  figures as long as a page" doors '^long 400$'
+  check "somebody knocks, and the device hears it" pad2 '^SEEN knocks' && check "  the link stands there for a device that has to copy it again" knocks '^\["knocks",true\]$'
+  check "wrong figures are told apart from trouble" pad2 '^DID NOT types 422 no such figures$' && check "the right ones let them in" pad2 '^DID types in [0-9]+ ms' && check "  and the device sees it" pad2 '^SEEN here' && check "  the link is used up, and goes no further" inside '^\["here",""\]$'
+  check "the friend reads from the person's last words on" kim ' ROW host: Is the water rising[?]$' && check "  with the answer" kim ' ROW oracle: Up 4 cm in one hour' && check "  and what is said from then on" kim ' ROW host: And tonight[?]$' && check "  without the names of our computers" kim ' ROW oracle: Got it[.] I am at ▒name▒' 'attic|studio|garden|/home/kim|demo-co|00000000-'
+  check "what the friend would like to say waits on the device" pad2 '^SEEN Mind the boats' && check "  a press sends it" pad2 '^DID sends' && check "  and the friend reads it in the chat" kim ' ROW guest: Mind the boats$' && check "a no is a no" pad2 '^DID drops' && check "  it waits no longer" pad2 '^SHARE Kim here .* words \[\]$' && check "  and never stood there" kim ' ROW ' ' ROW .*Empty the logs'
+  check "a pause: nothing of what is said in it goes out" kim ' ROW gap: ' 'Between us two' && check "  and then it goes on" kim ' ROW host: Back again$'
+  check "  Oracle One offers to go on" rests.tree 'Button "(Go on|แชร์ต่อ)"'
+  check "for a while without a press" kim ' ROW guest: By itself$' && check "  and with one again" pad2 '^SEEN And not by itself' && check "  (it was not sent)" kim ' ROW ' 'guest: And not'
+  check "the device ends it, and the friend hears so" kim ' OVER stopped$' && check "  and the device" pad2 '^SHARE Kim over .* why stopped'
+  check "a name keeps its letters alone" named '"friend":"Kim your ownerx"' && check "  so does a title, and who shares is called as on this Mac" card '"c":"evil"' '\\u202|"h":""|"h":"Friend"' && check "four at once, and no more" many '^200 200 200 409$'
+  check "the menu bar of the Mac has a line for each" menu.tree 'Button "Stop with Kim 1"' && check "  ends one" less '^SHARE Kim 1 over .* why stopped' && check "  and leaves the others" less '^SHARE Kim 2 waits' && check "  or all of them" none '^SHARE Kim 3 over' '^SHARE [^|]* waits chat'
+  grep -c "^NOTICE knock .*Kim's link" "$out/host" > "$out/told1"; grep '^NOTICE suggests' "$out/host" | cut -d'|' -f3 | xargs > "$out/told2"
+  check "while no window is seen the Mac tells of a knock, once" told1 '^1$' && check "  and of what the friend would like to say" told2 '^Mind the boats Empty the logs And not by itself$' && check "  takes it back when it is over" host '^NOTICE GONE knock$' && check "  and is quiet while somebody looks" host '^SEEN One more' '^NOTICE [a-z]+ .*Ann'
+  check "every device is forgotten: what was opened through one closes" bo ' OVER ' && check "  and the old key opens nothing" doors '^lost 401$'
+  check "Oracle One is quit: the friend hears that it is over" ann ' OVER stopped$'
+  check "the link stands in no file, neither here nor on the device" written '^looked$' 'No such file' && [ "$(wc -l < "$out/written")" -eq 3 ] || { echo "FAIL  it was written down: $(xargs < "$out/written")"; n=$((n + 1)); }
+  if [ -x "${OLD:-}" ]; then check "a device from before all this beside it: nothing is missing" oldpad.txt '^ROW ' 'STAGE' && check "a Mac from before it: nothing is offered" newpad.txt '^SHARES cannot 0$' && check "  nothing can be begun" newpad.txt '^NOBODY SHARES$' && check "  and all else goes on" newpad.txt '^ROW ' 'STAGE'; fi
+  echo "      from the figures on the friend's screen to the device $(took kim ' CODE ' pad2 'knocks at') ms; from their words $(( $(at pad2 'Mind the boats at') - $(cat "$out/asked") )) ms; from Stop on the device to the friend $(( $(at kim ' OVER ') - $(cat "$out/ended") )) ms; from quitting $(( $(at ann ' OVER ') - $(cat "$out/quit") )) ms"
+fi
 
 # ── the app ──
 if [ ${#devices[@]} -gt 0 ]; then

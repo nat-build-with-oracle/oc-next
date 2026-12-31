@@ -24,6 +24,7 @@ struct MenuBarPanel: View {
               if q.asks.count > 4 { more(q.asks.count - 4) { show(nil) } }
             }
           }
+          MenuBarShares { show($0) }
           part(L("กำลังทำงาน", "Working now"), q.working, .working, 5)
           part(L("ยังไม่ได้อ่าน", "Not read yet"), q.unread, .unread, 4)
           if q.count == 0, q.working.isEmpty, q.unread.isEmpty { DetailsEmpty("checkmark", L("ไม่มีอะไรรอคุณ", "Nothing waits for you"), nav.store.chats.isEmpty ? L("ยังไม่มี oracle", "No oracles yet") : L("ทุก oracle ว่างอยู่", "All your oracles are idle")).frame(maxWidth: .infinity) }

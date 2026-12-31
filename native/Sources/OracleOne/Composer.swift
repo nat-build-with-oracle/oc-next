@@ -23,6 +23,7 @@ struct Composer: View {
   var body: some View {
     VStack(alignment: .leading, spacing: 8) {
       if nav.focus.mention != nil, !nav.mentions.isEmpty { MentionList(nav: nav) }
+      SharedNotes(nav: nav, chat: chat.id)
       if offline { notice("wifi.slash", L("ออฟไลน์อยู่ พิมพ์ไว้ได้ ข้อความไม่หาย", "Offline. Keep typing, nothing is lost."), T.needs) }
       // one reason at a time: without a connection every other trouble is only its echo
       if Here.board.body(chat.id)?.isTwin == true { notice("rectangle.on.rectangle", L("แชทเดียวกันนี้เปิดอยู่สองที่ พิมพ์ที่เดียวพอ อีกที่จะไม่รู้เรื่อง", "This same chat is open in two places. Write in one only: the other does not hear of it."), T.needs) }
