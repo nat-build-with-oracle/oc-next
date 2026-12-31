@@ -14,8 +14,8 @@ s7="s:00000000-0000-4000-8000-000000000007"
 go "$one" shots en "open=$s7;wait=1.5;steps;wait=.4;press=Read sketch.png;press=Ran render --draft 2;wait=1.4;tree=$out/shots1.tree;asked;press=Ran render --draft 2;wait=.4;press=Ran render --draft 2;wait=.15;tree=$out/shots2.tree;wait=1;asked"
 wait
 check "nobody asked for it: there is no line" on '^SPEEDLINE off$' && check "  and none on the page" off.tree '^' 'fps'
-check "switched on it says pictures a second, processor, memory and network" on '^SPEEDLINE [0-9]+/[0-9]+ fps.* [|] CPU [0-9.]+% [|] [1-9][0-9]* MB [|] net [0-9]+× ' && check "  over the page" on.tree 'fps, CPU'
-check "  off again it is gone" again.tree '^' 'fps, CPU'
+check "switched on it says pictures a second, processor, memory and network" on '^SPEEDLINE [0-9]+/[0-9]+ fps.* [|] CPU [0-9.]+% [|] [1-9][0-9]* MB [|] net [0-9]+× ' && check "  over the page" on.tree ' fps.*, CPU [0-9]'
+check "  off again it is gone" again.tree '^' ' fps.*, CPU [0-9]'
 check "in Thai, too" thai '^SPEEDLINE .*fps.*เน็ต [0-9]+ ครั้ง'
 check "a sideways swipe leads where the person says" swipe '^SWIPE tabs$' && check "  or nowhere" swipe '^SWIPE off$' && check "  and to the next worktree" swipe '^SWIPE places$'
 check "a picture on a disk is fetched once" shots '^ASKED 1$' 'ASKED [2-9]' && check "  and stands there" shots1.tree 'Look at two.png'
