@@ -94,6 +94,13 @@ extension Desk {
       for r in rooms { print("ROOM \(r.name) on \(r.host): " + r.all.map { "\(names[$0.id] ?? $0.soul) \($0.isAsleep ? "asleep" : "\(Mood($0))")" }.joined(separator: ", ")) }
       if rooms.isEmpty { print("ROOM none") }
       if let t = seats { print("SEATS \(t.name): " + t.all.map { w in "\(called(w))\(w.session?.isAsleep == true ? " asleep" : "")\(w.isRead ? " read \(w.lines.count)" : " unread")\(w.asks == nil ? "" : " asks")" }.joined(separator: ", ") + " | hear it: " + t.hears.map(called).joined(separator: ", ") + (t.both.isAsked ? " | asked" : "")) }
+    // ranks: who stands where, as the page has it. ranksby=turns|time, ranksback=DAYS
+    case "ranks":
+      for _ in 0..<100 where ranks.shown == nil && ranks.trouble == nil { try? await Task.sleep(for: .milliseconds(50)) }
+      print("RANKS \(Ranks.words(ranks.back)) by \(ranks.by)" + (ranks.shown.map { $0.silent.isEmpty ? "" : " silent \($0.silent.joined(separator: ", "))" } ?? " unread"))
+      for r in ranked { print("RANK \(r.rank) \(r.soul.name) \(r.turns) turns \(Int(r.ms / 60_000)) min\(r.isLive ? " live" : "") on \(r.hosts): \(r.say.prefix(60))") }
+    case "ranksby": if let b = Ranks.By(rawValue: v) { ranks.by = b } else { print("STAGE no such order \(v)") }
+    case "ranksback": ranks.back = max(0, min(Ranks.most - 1, Int(v) ?? 0))
     case "pass": passesOn(v); print("PASS to " + found(seek!).prefix(8).map(\.name).joined(separator: ", "))
     case "takes1": if let k = seek, let f = found(k).first { take(f); print("PASSED to \(f.name): \(lands(f)?.draft ?? "nobody")") }
     case "seek": seeks(v); print("FOUND " + found(v).prefix(8).map(\.name).joined(separator: ", ") + " | \(found(v).count)")

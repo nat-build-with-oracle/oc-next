@@ -209,7 +209,7 @@ struct Veil: View {
   var body: some View { ZStack { Rectangle().fill(.ultraThinMaterial); Rectangle().fill(T.dim) }.ignoresSafeArea().contentShape(Rectangle()).onTapGesture(perform: then).accessibilityHidden(true).transition(.opacity) }
 }
 
-/// ⌘1 to ⌘4 are the ways to group the list, ⌘5 is Tasks, ⌘6 Canvas, ⌘7 the app that is kept in the bar, ⌘0 Apps, and there once more, or ⌘F, the field to find one
+/// ⌘1 to ⌘4 are the ways to group the list, ⌘5 is Tasks, ⌘6 Canvas, ⌘7 the app that is kept in the bar (⌘8 when that is Leaderboard), ⌘0 Apps, and there once more, or ⌘F, the field to find one
 struct PageKeys: View {
   let desk: Desk
   var body: some View {

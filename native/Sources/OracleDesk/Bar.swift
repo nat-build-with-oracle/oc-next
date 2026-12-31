@@ -109,7 +109,7 @@ private struct Ways: View {
   }
 }
 extension Level {
-  /// ⌘1 to ⌘6
+  /// ⌘1 to ⌘8
   var key: String { "\(1 + (Level.allCases.firstIndex(of: self) ?? 0))" }
 }
 

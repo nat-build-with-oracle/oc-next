@@ -336,6 +336,27 @@ public final class DemoShell: Shell, @unchecked Sendable {
       "ask": ["words": T("พรุ่งนี้มีเมฆ เลื่อนซักผ้าไปวันศุกร์ไหม", "Clouds tomorrow. Wash on Friday?"), "choices": [T("เลื่อนเลย", "Yes, Friday"), T("ไม่ต้อง", "No, tomorrow")]]]
     return (try? JSONSerialization.data(withJSONObject: j)) ?? Data()
   }
+  /// Turns of a day, always the same for the same one: the first of them have the most. One at work has a turn that is not over
+  private func turned(_ script: String) -> String? {
+    guard script.contains(Scripts.hasTurns), let m = script.firstMatch(of: /' (\d+) (\d+) ([0-9a-f -]*)\n$/), let from = Int(m.1), let to = Int(m.2) else { return nil }
+    let isToday = to > Int(Date.now.timeIntervalSince1970), day = isToday ? 0 : from / 86_400 % 5 + 1
+    let rows = m.3.split(separator: " ").compactMap { id -> String? in
+      guard let a = agents.first(where: { $0.sid == id }), let n = Int(id.suffix(12)), (n + day) % 4 != 0 else { return nil }
+      let k = (n * 7 + day * 5) % 23, turns = 1 + k, ms = Double(turns) * Double(2 + (n * 5 + day) % 9) * 60_000
+      let said = talks[a.sid]?.last { $0.contains(#""type":"assistant""#) && $0.contains(#""type":"text""#) }.flatMap { try? JSONDecoder().decode(WireLine.self, from: Data($0.utf8)) }?.said
+      var row: [String: Any] = ["id": a.sid, "turns": turns, "ms": ms, "longest": ms / Double(turns) * 2, "at": Double((isToday ? Int(Date.now.timeIntervalSince1970) : to) - n * 60) * 1000]
+      if let said { row["say"] = said }
+      if isToday, a.status == "working" { row["open"] = (Date.now.timeIntervalSince1970 - Double(n % 7 + 1) * 60) * 1000 }
+      return (try? JSONSerialization.data(withJSONObject: row)).map { "@@TURNS " + String(decoding: $0, as: UTF8.self) }
+    }
+    return (rows + ["@@TURNED"]).joined(separator: "\n")
+  }
+  private struct WireLine: Decodable {
+    struct Part: Decodable { var type: String?, text: String? }
+    struct Said: Decodable { var content: [Part]? }
+    var message: Said?
+    var said: String? { message?.content?.compactMap(\.text).joined(separator: "\n") }
+  }
   private func really(_ script: String, in account: Account, wait: Double, feed: Data?) async throws -> Data {
     if script == Scripts.machines { return Data("[]".utf8) }
     // two oracles of this account gave themselves a picture, one of them lives somewhere else
@@ -364,6 +385,7 @@ public final class DemoShell: Shell, @unchecked Sendable {
     if script.contains("workspace create") || script.contains("worktree create") { try? await Task.sleep(for: .seconds(script.contains("@@AWAKE") ? Self.wakes : 1)) }
     return try lock.withLock {
       if Scripts.isLook(script) { return Data(look(account).utf8) }
+      if let t = turned(script) { return Data(t.utf8) }
       if let d = try rest(script, account.target) { return d }
       if let d = try start(script, account.target) { return d }
       // the last line of every other script names what it is about

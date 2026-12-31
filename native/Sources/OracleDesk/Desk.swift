@@ -96,11 +96,11 @@ struct Work: Identifiable {
 /// Our own pages. How far everything is unfolded; or all of it by what one works on, across the computers; or what there is to do (Tasks.swift); or
 /// what the oracles lay on their canvases (SlatePage.swift)
 enum Level: String, CaseIterable {
-  case computers, teams, sessions, works, tasks, canvas, rooms
-  @MainActor var words: String { switch self { case .computers: L("เครื่อง", "Computers"); case .teams: L("ทีม", "Teams"); case .sessions: L("Session", "Sessions"); case .works: L("งาน", "Projects"); case .tasks: L("สิ่งที่ต้องทำ", "Tasks"); case .canvas: L("กระดาน", "Canvas"); case .rooms: L("ห้อง", "Rooms") } }
-  var symbol: String { switch self { case .computers: "desktopcomputer"; case .teams: "person.2"; case .sessions: "square.grid.2x2"; case .works: "briefcase"; case .tasks: "checklist"; case .canvas: "rectangle.3.group"; case .rooms: "rectangle.split.2x2" } }
+  case computers, teams, sessions, works, tasks, canvas, rooms, ranks
+  @MainActor var words: String { switch self { case .computers: L("เครื่อง", "Computers"); case .teams: L("ทีม", "Teams"); case .sessions: L("Session", "Sessions"); case .works: L("งาน", "Projects"); case .tasks: L("สิ่งที่ต้องทำ", "Tasks"); case .canvas: L("กระดาน", "Canvas"); case .rooms: L("ห้อง", "Rooms"); case .ranks: L("อันดับ", "Leaderboard") } }
+  var symbol: String { switch self { case .computers: "desktopcomputer"; case .teams: "person.2"; case .sessions: "square.grid.2x2"; case .works: "briefcase"; case .tasks: "checklist"; case .canvas: "rectangle.3.group"; case .rooms: "rectangle.split.2x2"; case .ranks: "trophy" } }
   /// computers, teams and whoever sits there. The others are about one thing
-  var isList: Bool { self != .tasks && self != .canvas && self != .rooms }
+  var isList: Bool { ![.tasks, .canvas, .rooms, .ranks].contains(self) }
 }
 
 /// what the window shows. Everything about the computers comes out of the core's board; here is only what is unfolded, and the session being opened
@@ -164,6 +164,8 @@ enum Level: String, CaseIterable {
   let pad: TaskPad
   /// what stands on the page of canvases
   let slate = SlatePad()
+  /// who works most (RanksPage.swift)
+  let ranks = Ranks()
   /// what plugins show here (Shelf.swift)
   let shelf: PluginShelf
   /// Where a finger that goes sideways over a chat leads: to the next place in the row above it, to the next tab, or nowhere. (It was the tab alone, and one landed on another page without meaning to: Nat, 31 Dec 2026)
