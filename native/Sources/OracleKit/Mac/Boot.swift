@@ -82,7 +82,9 @@ import SwiftUI
       if isMadeUp { try? FileManager.default.removeItem(at: made) }
       let folder = !isMadeUp ? nil : (given("--clerk") ?? given("--plugins")) != nil && data != nil ? data : made
       let f = folder.map { Files(app: app, folder: $0) } ?? Files(app: app)
-      let r = isMadeUp ? Reach(shell: DemoShell(english: p.lang == .en, crowd: !chats), file: data?.appending(path: "places.json"), notes: f.folder, places: DemoShell.places, every: 1) : Reach(shell: RealShell(), file: f.folder.appending(path: "places.json"), panesOnly: !chats)
+      let people = isMadeUp ? DemoShell(english: p.lang == .en, crowd: !chats) : nil
+      if let people, !chats { f.seed(people) }
+      let r = isMadeUp ? Reach(shell: people!, file: data?.appending(path: "places.json"), notes: f.folder, places: DemoShell.places, every: 1) : Reach(shell: RealShell(), file: f.folder.appending(path: "places.json"), panesOnly: !chats)
       reach = r
       let s = OracleStore(api: r, files: f, demo: isMadeUp, contacts: [], readsRows: true)
       store = s

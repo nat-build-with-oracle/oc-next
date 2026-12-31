@@ -85,6 +85,7 @@
 		735120B97EA2C4685DAAA198 /* RowSwipe.swift in Sources */ = {isa = PBXBuildFile; fileRef = 33142F9F55952E47D2B804EE /* RowSwipe.swift */; };
 		73669C24DC815701B576F7CB /* DeskLab.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = E8C26B107F4EAA6B0BF90F14 /* DeskLab.xcassets */; };
 		73769C4036BC2F6D3E053EF5 /* OracleMenuView.swift in Sources */ = {isa = PBXBuildFile; fileRef = FBEA649B43D052B20D585324 /* OracleMenuView.swift */; };
+		76883DB5502286C0D8BFBA51 /* UnreadPage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6296406F55EF477E10901708 /* UnreadPage.swift */; };
 		77EDCDA2AF4ED9DA06989B38 /* OracleKit in Frameworks */ = {isa = PBXBuildFile; productRef = F60CB96F3832651D6FE47F5F /* OracleKit */; };
 		780C9ED6D48A4778C7C50FF6 /* Open.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 10A4330254FAD5FC41665F78 /* Open.xcassets */; };
 		785B688F870FBB37B42BBBAD /* Opener.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2A1A8E3AAFA129EB3E463D9E /* Opener.swift */; };
@@ -144,6 +145,7 @@
 		C5A512D76906D83653CDD5C3 /* Board.swift in Sources */ = {isa = PBXBuildFile; fileRef = DD1F4012B6103A521BEED792 /* Board.swift */; };
 		C61EDF25BC0E244F7FE38268 /* OracleCore in Frameworks */ = {isa = PBXBuildFile; productRef = 9435E823D4405B3C7F6F6E06 /* OracleCore */; };
 		C6796AA44A0DB69F7432FA85 /* Plugins.swift in Sources */ = {isa = PBXBuildFile; fileRef = 577D725130B910031D454A7B /* Plugins.swift */; };
+		C6E6D0F96D1D774324FBB5F1 /* UnreadPage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6296406F55EF477E10901708 /* UnreadPage.swift */; };
 		C755D46F53D97B4F900C4CED /* Watch.swift in Sources */ = {isa = PBXBuildFile; fileRef = 95365D7EF2187DCA4DE3C8B2 /* Watch.swift */; };
 		C80BA5BD83CF801ED1EDB52E /* OracleMenu.swift in Sources */ = {isa = PBXBuildFile; fileRef = FC6E7E2EC85F58ABFBB79C4D /* OracleMenu.swift */; };
 		C9362E95FC6A94EFC3E13E9A /* Tear.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2CDD155205D4DCC22417FFC0 /* Tear.swift */; };
@@ -241,6 +243,7 @@
 		5E1871F30CFF1B0312482C41 /* OracleMaus.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = OracleMaus.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		5F431D1C2D29F633FAC8909A /* Horn.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Horn.swift; sourceTree = "<group>"; };
 		61A3415D5B4F28D27EBEB507 /* Front.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Front.swift; sourceTree = "<group>"; };
+		6296406F55EF477E10901708 /* UnreadPage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UnreadPage.swift; sourceTree = "<group>"; };
 		64122E0B70F69687375E31D2 /* MenuApps.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MenuApps.swift; sourceTree = "<group>"; };
 		6D37C45D69E39D2B97BEF6BA /* Meter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Meter.swift; sourceTree = "<group>"; };
 		6EF7C99EE4DE93C81C367BA4 /* MoonRing.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MoonRing.swift; sourceTree = "<group>"; };
@@ -544,6 +547,7 @@
 				524E675D6E7881E5B8E73291 /* TokenCard.swift */,
 				F9F37FBB79C763055B2D10BB /* Two.swift */,
 				11474FCC7B9527B4BEAAE262 /* TwoZones.swift */,
+				6296406F55EF477E10901708 /* UnreadPage.swift */,
 				EBC67AEF808B597EEA313456 /* VoiceIn.swift */,
 				86CF0E6B6D0BA43043709DF8 /* VoicePage.swift */,
 				95365D7EF2187DCA4DE3C8B2 /* Watch.swift */,
@@ -972,6 +976,7 @@
 				647A14757033F15291232995 /* TokenCard.swift in Sources */,
 				9E019F62938784D340D9DBBB /* Two.swift in Sources */,
 				B9AB0E00F430E9293328EEEB /* TwoZones.swift in Sources */,
+				C6E6D0F96D1D774324FBB5F1 /* UnreadPage.swift in Sources */,
 				EE9E1DA3E0010D0A2258FA86 /* VoiceIn.swift in Sources */,
 				0060F94D0FBE54AD73FD8965 /* VoicePage.swift in Sources */,
 				C755D46F53D97B4F900C4CED /* Watch.swift in Sources */,
@@ -1103,6 +1108,7 @@
 				2FE197D01C3E0116E144B16C /* TokenCard.swift in Sources */,
 				F7561578BE1F074D989D1249 /* Two.swift in Sources */,
 				2046D591FD9763A75DD89CCA /* TwoZones.swift in Sources */,
+				76883DB5502286C0D8BFBA51 /* UnreadPage.swift in Sources */,
 				A13BE291F73C5895EE0C6DD8 /* VoiceIn.swift in Sources */,
 				5A2FA9CE83D7C67731FBC34B /* VoicePage.swift in Sources */,
 				879AA229436E26379441D304 /* Watch.swift in Sources */,

@@ -61,8 +61,7 @@ extension OracleStore {
       if let l = c.last, l.author != .me, let mark = s.marks[c.id] { c.unread = mark != l.id && !c.state.isWorking }
       // agents talk to each other all day: news is only what answers the person
       if c.unread, isRow, readsRows, let l = c.session.flatMap({ lasts[$0] }), let mark = s.marks[c.id] {
-        let ids = l.ids ?? [], read = ids.lastIndex { mark.hasPrefix($0) }, reply = l.reply.flatMap { r in ids.lastIndex(of: r) }
-        c.unread = reply.map { $0 > read ?? -1 || ($0 == read && $0 == ids.count - 1) } ?? false
+        c.unread = l.answers(after: mark)
       }
       if c.unread {
         let ids = c.session.flatMap { lasts[$0]?.ids } ?? []
@@ -216,6 +215,7 @@ extension OracleStore {
     if teams != self.teams { self.teams = teams }
     firstMarks()
     if moveIn() { return rebuild() }
+    seesNews()
     if isListed, !hasOwnList, Set(chats.values.filter { $0.kind != .session }.compactMap(\.session)) != onDisk { keepLists() }
   }
   /// The session of a row has a chat now, and nobody looks at the row any more: what was written there goes along, how far it was

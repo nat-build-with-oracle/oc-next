@@ -357,8 +357,8 @@ import Observation
     if guests == 0, let a = awake { ProcessInfo.processInfo.endActivity(a); awake = nil }
   }
   private func snapshot() -> DoorNews {
-    // (another app of this Mac may have pinned somebody meanwhile)
-    store.files.reload()
+    // (another app of this Mac may have pinned somebody meanwhile, or read a chat: then the dot here goes, too)
+    if store.files.reload() { store.setNeedsRebuild() }
     let (herd, rest, asks) = reach.told(), ids = Set(herd.all.keys), state = store.files.state
     var n = DoorNews()
     n.bodies = herd.all.values.sorted { $0.id < $1.id }
@@ -373,7 +373,7 @@ import Observation
     n.asks = asks.sorted { $0.id < $1.id }
     n.lasts = store.lasts.filter { ids.contains($0.key) }
     n.works = Dictionary(uniqueKeysWithValues: store.states.values.filter { $0.state == "work" }.map { ($0.session, DoorWork(doing: store.doing[$0.session], since: store.since[$0.session].flatMap { $0 == .distantPast ? nil : $0.timeIntervalSince1970 * 1000 })) })
-    n.marks = state.marks.filter { $0.key.hasPrefix("s:") && ids.contains(String($0.key.dropFirst(2))) }
+    n.marks = state.marks.filter { $0.key.hasPrefix("s:") && ids.contains(String($0.key.dropFirst(2))) || $0.key == SharedState.start }
     n.pins = state.pinned
     n.talked = store.files.talked
     n.titles = store.files.titles

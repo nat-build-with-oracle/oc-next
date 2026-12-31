@@ -109,6 +109,41 @@ public final class DemoShell: Shell, @unchecked Sendable {
     agents.append(Agent(sid: Self.sid(7), at: "kim@attic.example", session: "studio", pane: "w5:p2", name: nil, title: T("แบบโปสเตอร์", "Poster drafts"), status: "idle", cwd: "\(r)/pigment-oracle"))
     if crowd { self.crowd(r) }
   }
+  /// what those who have finished were asked, and what they answered: bills, photos and timber, five of each
+  private static func handed(_ n: Int) -> (asked: String, told: String) {
+    func T(_ th: String, _ en: String) -> String { DemoData.T(th, en) }
+    let bills = [
+      (T("บิลเดือนนี้ครบไหม", "Are this month's bills complete?"), T("ครบ 6 ใบ ยอดตรงกันหมด ค่าน้ำแพงขึ้น 90 บาท เพราะก๊อกหลังบ้านรั่วอยู่สองวัน", "All 6 are there, and the sums are right. Water cost 90 baht more: the tap behind the house dripped for two days.")),
+      (T("ค่าเน็ตทำไมแพง", "Why does the internet cost so much?"), T("หมดโปรไปเมื่อวันที่ 12 โทรขอโปรเดิมได้ เบอร์อยู่ท้ายบิล", "The offer ended on the 12th. One call brings it back, the number is on the bill.")),
+      (T("ใบไหนยังไม่จ่าย", "Which one is still open?"), T("เหลือค่าไฟใบเดียว 1,240 บาท ครบกำหนดวันศุกร์นี้", "Only the electricity: 1,240 baht, due this Friday.")),
+      (T("สรุปทั้งเดือนให้หน่อย", "What was it for the whole month?"), T("เดือนนี้จ่ายไป 8,430 บาท น้อยกว่าเดือนก่อน 610 บาท", "8,430 baht this month, 610 less than the last.")),
+      (T("เก็บใบเสร็จให้ด้วย", "File the receipts, too"), T("เก็บครบแล้ว อยู่ในโฟลเดอร์ ธ.ค. มีหนึ่งใบถ่ายไม่ชัด ช่วยถ่ายใหม่ให้ที", "All of them are filed under December. One photo is blurred, please take it again.")),
+    ], photos = [
+      (T("เลือกรูปไว้ทำอัลบั้มหน่อย", "Choose some for an album"), T("เลือกไว้ 60 จาก 412 รูป มีอีก 5 รูปที่ยังไม่แน่ใจ วางแยกไว้ให้เลือก", "60 of 412 are chosen. Five I am not sure about: they lie apart for you.")),
+      (T("มีรูปคุณยายไหม", "Is grandmother in any of them?"), T("มี 14 รูป ชัดที่สุดคือตอนตัดเค้ก ตั้งเป็นรูปแรกของอัลบั้มแล้ว", "In 14. The best is when she cuts the cake: it opens the album now.")),
+      (T("ลบรูปซ้ำได้เลย", "You may delete the doubles"), T("เจอรูปซ้ำ 38 คู่ ย้ายไปถังขยะแล้ว ยังไม่ได้ลบจริง", "38 pairs were the same. The copies are in the trash, nothing is gone for good.")),
+      (T("ส่งให้น้าได้หรือยัง", "Can I send them to my aunt?"), T("ทำลิงก์ไว้แล้ว เปิดดูได้โดยไม่ต้องมีบัญชี ส่งต่อได้เลย", "The link is ready. It opens without an account, so you can pass it on.")),
+      (T("เรียงตามเวลาให้ด้วย", "Put them in order"), T("เรียงครบแล้ว กล้องตัวหนึ่งตั้งเวลาผิดไปหนึ่งชั่วโมง แก้ให้ตรงกันแล้ว", "They stand by the clock now. One camera was an hour off, and is set right.")),
+    ], timber = [
+      (T("ไม้สนขึ้นอีกไหม", "Did pine go up again?"), T("สัปดาห์นี้ลงมา 4% อยู่ที่ 310 บาทต่อแผ่น ถ้ารอถึงสัปดาห์หน้าอาจได้ถูกกว่านี้อีกนิด", "It fell by 4%, to 310 baht a board. Next week it may be a little cheaper still.")),
+      (T("ร้านไหนถูกสุด", "Which shop is the cheapest?"), T("ร้านริมคลองถูกสุด แต่ค่าส่ง 400 บาท ถ้าซื้อไม่ถึง 10 แผ่น ร้านใกล้บ้านคุ้มกว่า", "The one by the canal, but delivery is 400 baht. Under 10 boards the one near you costs less.")),
+      (T("สั่งไว้เลยไหม", "Is it ordered?"), T("ยังไม่ได้สั่ง รอคุณเลือกก่อนว่าจะเอาหนา 18 หรือ 20 มิล", "Not yet. You choose first: 18 or 20 millimetres?")),
+      (T("ทำตารางราคาให้หน่อย", "Make a table of the prices"), T("ทำตารางย้อนหลัง 8 สัปดาห์แล้ว ไม้อัดนิ่งมาตลอด มีแต่ไม้สนที่ขึ้นลง", "It goes back eight weeks. Plywood hardly moved, only pine goes up and down.")),
+      (T("เหลือไม้เก่าเท่าไหร่", "How much old timber is left?"), T("เหลือ 7 แผ่น พอทำชั้นวางของหนึ่งชั้น ไม่ต้องซื้อเพิ่ม", "Seven boards. That is enough for one shelf, no need to buy more.")),
+    ]
+    let some = [0: bills, 3: photos][n % 6] ?? timber
+    return some[n / 6 % some.count]
+  }
+  /// As an Oracle One on this made-up Mac would have noted them (lasts.json): Oracle Desk reads no chat for what it shows of all of them
+  func lasts() -> [String: SavedLast] {
+    lock.withLock { talks }.compactMapValues { lines in
+      let all = Transcript.messages(lines.compactMap { Reading.message(Data($0.utf8))?.lean })
+      guard let l = Transcript.last(all) else { return nil }
+      var now = SavedLast(modified: 0, last: l, ids: all.filter { $0.author == .oracle }.map(\.id))
+      now.hears(all, was: nil)
+      return now
+    }
+  }
   private static let others = ["kettle", "lantern", "harbor", "ledger", "orchard", "compass", "beacon", "almanac", "mosaic", "tide", "ember", "atlas"]
   private func crowd(_ r: String) {
     let does = [(T("ตรวจบิลเดือนนี้", "Checking this month's bills"), "done"), (T("แผนที่เส้นทางเดินป่า", "Map of the forest path"), "idle"), (T("แปลคู่มือเตาอบ", "Translating the oven's manual"), "working"), (T("จัดรูปงานวันเกิด", "Sorting the birthday photos"), "done"), (T("ราคาไม้ของสัปดาห์", "Timber prices of the week"), "done"), (T("ตารางรดน้ำสวน", "Watering plan for the garden"), "idle")]
@@ -117,7 +152,8 @@ public final class DemoShell: Shell, @unchecked Sendable {
       for _ in 0..<many {
         let d = does[n % does.count]
         agents.append(Agent(sid: Self.sid(n), at: at, session: session, pane: "w\(n):p1", name: nil, title: d.0, status: d.1, cwd: "\([9, 10].contains(n % 12) ? r.replacingOccurrences(of: "demo-co", with: "harbour-works") : r)/\(Self.others[n % Self.others.count])-oracle"))
-        talks[Self.sid(n)] = [Self.line("assistant", "\(n)-0", d.0, Date.now.addingTimeInterval(-600 * Double(n)))]
+        let at = Date.now.addingTimeInterval(-600 * Double(n)), said = d.1 == "done" ? Self.handed(n) : nil
+        talks[Self.sid(n)] = said.map { [Self.line("user", "\(n)-0", $0.asked, at - 180), Self.line("assistant", "\(n)-1", $0.told, at)] } ?? [Self.line("assistant", "\(n)-0", d.0, at)]
         n += 1
       }
     }
@@ -539,7 +575,7 @@ public final class DemoShell: Shell, @unchecked Sendable {
         #endif
         answer(sid, said.contains("แดดแรง") || said.lowercased().contains("sunny")
           ? T("แดดแรงครับ ช่วง 11 โมงถึงบ่าย 2 แรงที่สุด น่าจะผลิตไฟได้ราว 31 kWh", "Sunny, most of all from 11 to 2. About 31 kWh, I think.")
-          : ProcessInfo.processInfo.environment["OC_NEXT_SAYS"] ?? own)
+          : ProcessInfo.processInfo.environment["OC_NEXT_SAYS"] ?? own, isSeen: !said.contains("read it later"))
       }
       return Data()
     }
@@ -548,12 +584,13 @@ public final class DemoShell: Shell, @unchecked Sendable {
   /// said by the made-up ones of a phone or an iPad themselves (on a Mac the checks ask who answered, and from where)
   private static var madeUp: String { DemoData.T("นี่เป็นคำตอบตัวอย่าง เมื่อต่อกับ Mac ของคุณ เอเจนต์ของคุณจะเป็นคนตอบตรงนี้", "This answer is made up. With your Mac, your own agent answers here.") }
   #endif
-  private func answer(_ sid: String, _ words: String) {
+  /// isSeen: its pane stands open in herdr, and so it is "idle" when it has finished; else "done" until somebody goes there
+  private func answer(_ sid: String, _ words: String, isSeen: Bool = true) {
     Task {
       try? await Task.sleep(for: .seconds(1.6))
       lock.withLock {
         talks[sid, default: []].append(Self.line("assistant", UUID().uuidString, words, .now))
-        for i in agents.indices where agents[i].sid == sid { agents[i].status = "idle" }
+        for i in agents.indices where agents[i].sid == sid { agents[i].status = isSeen ? "idle" : "done" }
       }
     }
   }
@@ -577,4 +614,8 @@ public final class DemoShell: Shell, @unchecked Sendable {
     }
     return out.joined(separator: "\n") + "\n"
   }
+}
+
+extension Files {
+  public func seed(_ made: DemoShell) { if lasts().isEmpty { save(made.lasts()) } }
 }
