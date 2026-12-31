@@ -132,8 +132,9 @@ struct Working: View {
           if !open { let who = (all.isEmpty ? late : all).map(\.first); ViewThatFits(in: .horizontal) { ForEach([Faces.most, 4, 2, 1], id: \.self) { Faces(desk: desk, sessions: who, ground: T.page, most: $0) }; Color.clear.frame(width: 0, height: 1) }.layoutPriority(1) }
           Chevron(open: open).padding(.leading, 4)
           // (as high as with the small faces in it)
-        }.frame(height: Hand.tiny + 3).contentShape(Rectangle())
-      }.buttonStyle(.plain).hand().accessibilityValue(open ? L("กางอยู่", "unfolded") : "").padding(.horizontal, side).zIndex(1)
+        // (for a finger it reaches over its edge, and nothing on the page moves for that)
+        }.frame(height: Hand.tiny + 3).padding(.vertical, Hand.hasTouch ? 7.5 : 0).contentShape(Rectangle())
+      }.buttonStyle(.plain).hand().accessibilityValue(open ? L("กางอยู่", "unfolded") : "").padding(.vertical, Hand.hasTouch ? -7.5 : 0).padding(.horizontal, side).zIndex(1)
       if open {
         VStack(alignment: .leading, spacing: 20) {
           ForEach(Array(rows.enumerated()), id: \.offset) { _, row in cellsRow(row, one, gap, after.first?.id, !shown.isEmpty).padding(.horizontal, side) }
@@ -172,7 +173,8 @@ extension Hand {
   #if os(macOS)
   static let small: CGFloat = 13, line: CGFloat = 21
   #else
-  static let small: CGFloat = 15, line: CGFloat = 27
+  /// (44 with the gap under it: a finger has to get the right one of three. Nat, 31 Dec 2026)
+  static let small: CGFloat = 17, line: CGFloat = 44
   #endif
 }
 
@@ -214,7 +216,16 @@ private struct NamedMoon: View {
       HStack(spacing: 6) {
         ZStack { if on { Circle().fill(mood.ink).padding(4) }; if mood == .works { SpinArc(mood.ink, width: 2, part: 0.65, seconds: 1.6) } else { Circle().strokeBorder(mood.ink, lineWidth: 2) } }.frame(width: size, height: size)
         Txt(name, .small.weight(on ? .bold : .medium), over || on ? T.text : mood == .needs ? T.needsText : T.worksText).lineLimit(1)
-      }.frame(height: Hand.line).contentShape(Rectangle())
+        #if os(iOS)
+        // (as it is a button for a finger it looks like one)
+        Spacer(minLength: 0)
+        #endif
+      }
+      #if os(iOS)
+      .padding(.horizontal, 9).frame(height: Hand.line - 5).background(T.ink(on ? 0.14 : 0.07), in: .capsule).padding(.vertical, 2.5).contentShape(Rectangle())
+      #else
+      .frame(height: Hand.line).contentShape(Rectangle())
+      #endif
     }.holdable().hand().onHover { over = $0 }.holds(desk, p.session, alone: true).help("\(p.words)\n\(p.about)").accessibilityLabel("\(p.words), \(p.about)").accessibilityAddTraits(on ? .isSelected : [])
   }
 }
@@ -261,16 +272,38 @@ private struct Bell: View {
   }
 }
 
-/// all the places of an oracle as small moons on the ring round its face, always in the same order
+/// All the places of an oracle on the ring round its face, always in the same order: a worktree is a little tree, its own folder on a computer a little screen, each in the colour of what goes on there.
+/// (They were round dots, all alike, and seven of them looked like ticks on a dog: Nat, 31 Dec 2026)
 private struct Dots: View {
   let spots: [Spot], r: CGFloat
   /// in a bow below the face, from the right to the left
   private static func angles(_ n: Int) -> [Double] { let step = n > 1 ? min(46, 196 / Double(n - 1)) : 0; return (0..<n).map { 90 - step * Double(n - 1) / 2 + step * Double($0) } }
+  /// Leaves are green where something is done: in the blue of the ring nobody saw the tree (Nat, the same day)
+  private static let leaf = Color(light: "#2E9E4F", dark: "#57D977"), trunk = Color(light: "#7A4B22", dark: "#C08A54")
+  /// One picture for all of them: one layer over the face, however many places there are
   var body: some View {
-    let all = Self.angles(spots.count), apart = all.count > 1 ? 2 * r * CGFloat(sin((all[1] - all[0]) * .pi / 360)) : 99, size = max(5, min(12, r * 0.29, apart - 4))
-    ForEach(Array(zip(spots, all)), id: \.0.id) { p, a in
-      Circle().fill(Mood(p.session).ink).frame(width: size, height: size).padding(2.5).background(T.page, in: .circle).offset(x: r * CGFloat(cos(a * .pi / 180)), y: r * CGFloat(sin(a * .pi / 180)))
-    }.accessibilityHidden(true)
+    let all = Self.angles(spots.count), apart = all.count > 1 ? 2 * r * CGFloat(sin((all[1] - all[0]) * .pi / 360)) : 99, size = max(8, min(18, r * 0.54, apart - 1)), side = 2 * (r + size)
+    Canvas { g, z in
+      for (p, a) in zip(spots, all) {
+        let mood = Mood(p.session), at = CGPoint(x: z.width / 2 + r * CGFloat(cos(a * .pi / 180)), y: z.height / 2 + r * CGFloat(sin(a * .pi / 180)))
+        var g = g
+        g.translateBy(x: at.x, y: at.y)
+        let size = p.isJob ? size : size * 0.84, gap = size * 0.66
+        g.fill(Path(ellipseIn: CGRect(x: -gap, y: -gap, width: gap * 2, height: gap * 2)), with: .color(T.page))
+        if p.isJob {
+          var crown = Path()
+          for (x, y, q) in [(0.0, -0.24, 0.27), (-0.25, -0.02, 0.24), (0.25, -0.02, 0.24), (0.0, -0.02, 0.24)] { crown.addEllipse(in: CGRect(x: (x - q) * size, y: (y - q) * size, width: 2 * q * size, height: 2 * q * size)) }
+          g.fill(Path(roundedRect: CGRect(x: -0.08 * size, y: 0.1 * size, width: 0.16 * size, height: 0.46 * size), cornerRadius: 0.05 * size), with: .color(mood == .free ? T.text3 : Self.trunk))
+          g.fill(crown, with: .color(mood == .done ? Self.leaf : mood.ink))
+        } else {
+          let glass = Path(roundedRect: CGRect(x: -0.42 * size, y: -0.4 * size, width: 0.84 * size, height: 0.58 * size), cornerRadius: 0.12 * size, style: .continuous)
+          let line = mood == .free ? T.text2 : T.text
+          g.fill(glass, with: .color(mood.ink)); g.stroke(glass, with: .color(line), lineWidth: max(1, size * 0.09))
+          g.fill(Path(roundedRect: CGRect(x: -0.24 * size, y: 0.32 * size, width: 0.48 * size, height: max(1.5, 0.11 * size)), cornerRadius: 1), with: .color(line))
+        }
+      }
+    // (it takes no room: the ring beside it is as large as whatever stands here)
+    }.frame(width: side, height: side).frame(width: 0, height: 0).allowsHitTesting(false).accessibilityHidden(true)
   }
 }
 
@@ -290,7 +323,7 @@ struct ToldBar: View {
           if let yes = t.yes { Button(yes.words) { desk.told = nil; yes.then() }.buttonStyle(Pill(kind: .primary, height: 32)).padding(.leading, 6) }
           if let undo = t.undo { Button(L("ย้อน", "Undo")) { undo(); desk.told = nil }.buttonStyle(Pill(height: 32)).padding(.leading, 6) }
           Button { desk.told = nil } label: { Image(systemName: "xmark").font(.system(size: 11, weight: .bold)).foregroundStyle(T.text2).frame(width: 30, height: 32).contentShape(Rectangle()) }.buttonStyle(.plain).hand().accessibilityLabel(L("ปิด", "Close"))
-        }.padding(.leading, 12).padding(.trailing, 8).padding(.vertical, 9).background(T.bar, in: .capsule).overlay(Capsule().strokeBorder(T.ink(0.12), lineWidth: 0.5)).shadow(color: .black.opacity(0.25), radius: 18, y: 6)
+        }.padding(.leading, 12).padding(.trailing, 8).padding(.vertical, 9).background(T.bar, in: .capsule).overlay(PillRim(T.ink(0.12), lineWidth: 0.5)).shadow(color: .black.opacity(0.25), radius: 18, y: 6)
           .padding(.horizontal, 20).padding(top ? .top : .bottom, top ? 12 : desk.showsIdea ? 82 : 22).transition(.move(edge: top ? .top : .bottom).combined(with: .opacity)).id(t.id)
           .task(id: t.id) { try? await Task.sleep(for: .seconds(t.seconds)); if !Task.isCancelled, desk.told?.id == t.id { desk.told = nil } }
       }

@@ -9,10 +9,10 @@ import SwiftUI
     switch status {
     case "blocked": L("รอคุณตอบ", "waiting for you")
     case "working": L("กำลังทำ", "working")
-    case "done": L("เสร็จแล้ว", "finished")
+    case "done": L("เสร็จ ยังไม่ได้อ่าน", "done, unread")
     case "asleep": L("หลับ", "asleep")
     case "waking": Resting.waking
-    default: L("ว่าง", "free")
+    default: L("พร้อม", "ready")
     }
   }
 }

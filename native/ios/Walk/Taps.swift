@@ -18,11 +18,30 @@ import XCTest
 ///   has=WORDS   on=NAME                    says whether they can be seen; whether a control is there and works
 ///   wait=SECONDS   see=FILE.png            a picture
 ///   tree=FILE                              everything VoiceOver could find, with places
+///   small[=44]                             every control on the screen that is smaller than so many points. (Apple's own check lets one of 38 pass)
 ///   audit[=contrast,clipped,size,words,target,traits]   Apple's own check of the screen as it is now
 final class Taps: XCTestCase {
   private var app: XCUIApplication!
   private func say(_ s: String) { print("TAPS \(s)") }
 
+  /// Only the outer one counts where a button has parts. What lies under the edge of the window is not on the screen
+  @MainActor private func small(_ least: Double) {
+    guard let all = try? app.snapshot() else { return say("SMALL cannot be asked") }
+    let room = app.frame
+    var n = 0
+    func look(_ e: any XCUIElementSnapshot) {
+      if [.button, .switch, .popUpButton, .menuButton].contains(e.elementType) {
+        let f = e.frame
+        // (half a point is the edge of a letter)
+        if min(f.width, f.height) < least - 0.5, f.width > 0, f.height > 0, room.insetBy(dx: 1, dy: 1).contains(CGPoint(x: f.midX, y: f.midY)) { n += 1; say("SMALL \(Int(f.width))x\(Int(f.height)) at \(Int(f.minX)),\(Int(f.minY)) \(e.label)") }
+        return
+      }
+      if e.elementType == .keyboard { return }
+      for c in e.children { look(c) }
+    }
+    look(all)
+    say("SMALL \(n) found")
+  }
   @MainActor private func find(_ name: String) -> XCUIElement? {
     // (counted, not waited for: asking whether the first match exists takes half a minute on a busy computer, counting them half a second)
     let marked = app.descendants(matching: .any).matching(NSPredicate(format: "identifier == %@", name)), end = Date.now + 1.5
@@ -177,6 +196,7 @@ final class Taps: XCTestCase {
         say("SEE \(v)")
       case "tree": try? app.debugDescription.write(toFile: v, atomically: true, encoding: .utf8); say("TREE \(v)")
       case "audit": audit(v)
+      case "small": small(Double(v) ?? 44)
       default: say("UNKNOWN STEP \(name)")
       }
     }

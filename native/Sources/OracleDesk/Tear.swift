@@ -39,6 +39,9 @@ extension Desk {
     guard full - base > 60 else { return nil }
     // (the page is there at once, it does not fade in under the hands)
     still { self.tear = Tear(w, base: base, full: full, isFull: isFull) }
+    #if os(iOS)
+    Beats.shared.begins(w.isScreen ? "screen" : w.isMission ? "mission" : w.isCanvas ? "canvas" : "chat") { [weak self] in self?.tear != nil }
+    #endif
     return tear?.p
   }
   /// so many points the hands are farther apart than at the beginning
@@ -56,9 +59,16 @@ extension Desk {
     withAnimation(Motion.isLess ? nil : .easeOut(duration: 0.16)) { t.hides = false }
   }
   /// They let go. push: how fast they went apart, points a second. grew: how many times as far apart as at the beginning. (Two fingers that came down close together go no long way)
-  func letsGo(_ push: CGFloat, grew: CGFloat = 1) {
+  /// The button in its head, and Esc: the same way as in two hands, so its words keep their width on the way and are set once
+  func opens(_ w: Watch) {
+    let to: CGFloat = filled === w ? 0 : 1
+    guard !Motion.isLess, tears(w) != nil else { return fills(w) }
+    letsGo(0, to: to)
+    if w.focus.hasCursor { w.focus.call() }
+  }
+  func letsGo(_ push: CGFloat, grew: CGFloat = 1, to end: CGFloat? = nil) {
     guard let t = tear else { return }
-    let far = t.p + push * 0.16 / t.span, to: CGFloat = t.from == 0 ? far > 0.2 || grew > 1.5 && push > -100 ? 1 : 0 : far < 0.8 || grew < 0.66 && push < 100 ? 0 : 1, rest = to - t.p, turn = t.turn
+    let far = t.p + push * 0.16 / t.span, to: CGFloat = end ?? (t.from == 0 ? far > 0.2 || grew > 1.5 && push > -100 ? 1 : 0 : far < 0.8 || grew < 0.66 && push < 100 ? 0 : 1), rest = to - t.p, turn = t.turn
     // (as fast as the hands were, it goes on)
     let speed = abs(rest) < 0.02 ? 0 : max(-4, min(18, push / t.span / rest))
     // It snaps first, and nothing else is done meanwhile. At rest its words get their new width, once, and then the page may go
@@ -80,7 +90,7 @@ extension Desk {
       guard let self, ours() else { return }
       still { t.p = to; t.talk = t.column(to); t.hides = false; self.filling = to == 1 ? t.w : nil; self.tear = nil }
     }
-    if Motion.isLess { t.p = to; rests() } else { withAnimation(.interpolatingSpring(duration: 0.24, bounce: 0.14, initialVelocity: speed), completionCriteria: .logicallyComplete) { t.p = to } completion: { rests() } }
+    if Motion.isLess { t.p = to; rests() } else { withAnimation(.interpolatingSpring(duration: end == nil ? 0.24 : 0.32, bounce: end == nil ? 0.14 : 0.06, initialVelocity: speed), completionCriteria: .logicallyComplete) { t.p = to } completion: { rests() } }
   }
 }
 
@@ -96,6 +106,8 @@ struct Stands: ViewModifier {
     let tall = here.tall.map { $0 + ((full.tall ?? $0) - $0) * p }
     return content.frame(width: max(0, at(\.wide)), height: tall.map { max(0, $0) }).frame(maxHeight: tall == nil ? .infinity : nil)
       .padding(.top, at(\.top)).padding(.bottom, at(\.foot)).padding(.horizontal, at(\.side)).padding(left ? .leading : .trailing, at(\.inner))
+      // (drawn out from the edge of the screen: so much of it is still outside)
+      .offset(x: desk.pull.flatMap { $0.w === w ? (here.wide + here.side + 6 - $0.x) * ($0.side == .left ? -1 : 1) : nil } ?? 0)
   }
 }
 /// the page steps back as far as the card has come over it
@@ -190,6 +202,28 @@ private struct TwoFingers: UIViewRepresentable {
       default: if isOurs { isOurs = false; ends(0, 1) }
       }
     }
+  }
+}
+#endif
+
+#if os(iOS)
+/// How smooth it was: while a card changes its size, and only then, it counts the frames that came too late. The last twenty stand in the app's settings ("beats"), for
+/// whoever looks for what jerks on the real device: "tab frames late longest(ms)"
+@MainActor final class Beats: NSObject {
+  static let shared = Beats()
+  private var link: CADisplayLink?, last: CFTimeInterval = 0, frames = 0, late = 0, longest: CFTimeInterval = 0, what = "", goesOn: () -> Bool = { false }
+  func begins(_ what: String, _ goesOn: @escaping () -> Bool) {
+    guard link == nil else { return }
+    (self.what, self.goesOn, last, frames, late, longest) = (what, goesOn, 0, 0, 0, 0)
+    link = CADisplayLink(target: self, selector: #selector(beat)); link?.add(to: .main, forMode: .common)
+  }
+  @objc private func beat(_ l: CADisplayLink) {
+    if last > 0 { let d = l.timestamp - last; frames += 1; longest = max(longest, d); if d > l.duration * 1.6 { late += 1 } }
+    last = l.timestamp
+    guard !goesOn() else { return }
+    l.invalidate(); link = nil
+    let all = UserDefaults.standard.stringArray(forKey: "beats") ?? []
+    UserDefaults.standard.set(Array((all + ["\(what) \(frames) \(late) \(Int(longest * 1000))"]).suffix(20)), forKey: "beats")
   }
 }
 #endif

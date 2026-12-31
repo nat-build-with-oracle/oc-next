@@ -65,11 +65,13 @@ struct PackSwitch: View {
   /// The list has one sign. A press goes back to it as it was; and while one is there it says in which ways it can be grouped
   private func list(_ p: Pack, _ ways: [Pack], _ on: Bool) -> some View {
     let face = sign(p.symbol, p.name, on, 0, false, p.colour, plan.words == .none ? 0 : plan.word, isList: true), hint = on ? L("จัดกลุ่มแบบอื่น", "Group it in another way") : L("กลับไปที่รายการ", "Back to the list")
+    // (a menu is taken no farther than its frame: on a phone that is 44 points high, and what one sees of it stays as it is)
+    let more: CGFloat = desk.isPhone ? (44 - Hand.level) / 2 : 0
     return Hover { over in
       Group {
-        if on { Menu { Ways(desk: desk, all: ways) } label: { face }.menuIndicator(.hidden).menuStyle(.button).buttonStyle(Whole()).transition(.identity) }
-        else { Button { desk.back() } label: { face }.buttonStyle(.plain).contextMenu { Ways(desk: desk, all: ways) }.transition(.identity) }
-      }.background { ground(on, over, p.colour, plan.words != .none) }.hand().help(hint).accessibilityLabel(p.name).accessibilityHint(hint).accessibilityAddTraits(on ? .isSelected : [])
+        if on { Menu { Ways(desk: desk, all: ways) } label: { face.padding(.vertical, more).contentShape(Rectangle()) }.menuIndicator(.hidden).menuStyle(.button).buttonStyle(Whole()).transition(.identity) }
+        else { Button { desk.back() } label: { face.padding(.vertical, more).contentShape(Rectangle()) }.buttonStyle(.plain).contextMenu { Ways(desk: desk, all: ways) }.transition(.identity) }
+      }.background { ground(on, over, p.colour, plan.words != .none).padding(.vertical, more) }.hand().help(hint).accessibilityLabel(p.name).accessibilityHint(hint).accessibilityAddTraits(on ? .isSelected : []).padding(.vertical, -more)
     }
   }
   private func one(_ symbol: String, _ name: String, _ page: Page, _ on: Bool, _ n: Int, _ isNew: Bool, _ colour: PackColour?) -> some View {
@@ -316,7 +318,7 @@ struct FindField: View {
       if !find.words.isEmpty || narrow {
         Button { find.close(); on = false } label: { Image(systemName: "xmark.circle.fill").font(.system(size: 14)).foregroundStyle(T.text2).frame(width: 26, height: 26).contentShape(Rectangle().inset(by: -9)) }.buttonStyle(.plain).hand().keyboardShortcut(.cancelAction).accessibilityLabel(L("ล้างคำค้น", "Clear"))
       }
-    }.padding(.leading, 12).padding(.trailing, 5).frame(height: Hand.level + 4).background(T.ink(0.07), in: .capsule).overlay(Capsule().strokeBorder(T.ink(on ? 0.28 : 0), lineWidth: 1.5)).contentShape(Capsule()).onTapGesture { on = true }
+    }.padding(.leading, 12).padding(.trailing, 5).frame(height: Hand.level + 4).background(T.ink(0.07), in: .capsule).overlay(PillRim(T.ink(on ? 0.28 : 0), lineWidth: 1.5)).contentShape(Capsule()).onTapGesture { on = true }
       .onChange(of: find.wantsKeys, initial: true) { if find.wantsKeys { on = true; find.wantsKeys = false } }
   }
 }

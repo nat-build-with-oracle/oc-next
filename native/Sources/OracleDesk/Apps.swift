@@ -84,7 +84,7 @@ private struct AppLine<Icon: View, Button: View>: View {
 /// On a device the yes is said on the Mac. A press says so and where: a line that waits for somebody is never dead under the finger
 private struct LookThere: View {
   let desk: Desk, p: Pack
-  var body: some View { Button(L("ดู", "Look")) { desk.shelf.elsewhere = p.id }.buttonStyle(Pill(height: Hand.act)).accessibilityLabel(L("ดู\(p.name)", "Look at \(p.name)")) }
+  var body: some View { Button(FarMark.shared.isBound ? L("เปิดใช้", "Activate") : L("ดู", "Look")) { desk.shelf.elsewhere = p.id }.buttonStyle(Pill(height: Hand.act)).accessibilityLabel(FarMark.shared.isBound ? L("เปิดใช้\(p.name)", "Activate \(p.name)") : L("ดู\(p.name)", "Look at \(p.name)")) }
 }
 private extension View {
   @ViewBuilder func leadsThere(_ desk: Desk, _ p: Pack, if isIt: Bool = true) -> some View {
@@ -97,7 +97,7 @@ private struct Waiting: View {
   @State private var spot = PressedAt()
   var body: some View {
     let s = p.plugin!, by = desk.soul(s.maker)?.name, new = s.state == .waits ? nil : s.next
-    AppLine(title: p.name, beside: new.map { L("รุ่น \($0) รอคุณ", "version \($0) waits for you") } ?? (Hand.hasCard ? L("รอคุณเปิดใช้", "waits for you") : L("เปิดใช้ที่ \(desk.home)", "say yes on \(desk.home)")),
+    AppLine(title: p.name, beside: new.map { L("รุ่น \($0) รอคุณ", "version \($0) waits for you") } ?? (Hand.hasCard || FarMark.shared.isBound ? L("รอคุณเปิดใช้", "waits for you") : L("เปิดใช้ที่ \(desk.home)", "say yes on \(desk.home)")),
       words: new == nil ? p.about + (by.map { L(" · \($0) ทำ", "\(p.about.last.map { ".!?".contains($0) } ?? true ? "" : ".") \($0) made it") } ?? "") : [by.map { L("จาก \($0)", "From \($0)") }, s.state != .on ? L("ตอนนี้ไม่ได้ใช้อยู่", "it is switched off") : s.version.map { L("รุ่น \($0) ยังทำงานอยู่", "version \($0) goes on until then") }].compactMap { $0 }.joined(separator: " · "), least: 88) {
       PackIcon(p.symbol, p.colour, size: 60, state: new == nil ? .waits : .newer, corner: desk.corner(p), ground: T.well).marks(spot)
     } button: {

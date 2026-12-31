@@ -1,3 +1,6 @@
+#if os(macOS)
+import AppKit
+#endif
 import CoreGraphics
 import Foundation
 import OracleCore
@@ -29,7 +32,7 @@ extension Desk {
       let who = p.first ?? "", n = p.count > 1 ? Int(p[1]) ?? 1 : 1
       if let s = machines.flatMap(\.sessions).first(where: { names[$0.id]?.lowercased() == who.lowercased() }) { let all = spots(of: s); let to = p.count > 1 && all.indices.contains(n - 1) ? all[n - 1].session : s; if name == "watch" { read(to, beside: false) } else { beside(to) } } else { print("STAGE nobody called \(who)") }
       for _ in 0..<80 where !corner.isRead { try? await Task.sleep(for: .milliseconds(100)) }
-    case "reply": corner.draft = v; corner.send(reach)
+    case "reply": corner.draft = v; sends(corner)
     // its terminal in the place of the messages, and back: screen, screen=off
     case "screen": corner.isScreen = v != "off"
     // the ones that rest, in the order in which they stand behind those at work
@@ -38,13 +41,30 @@ extension Desk {
     // the line of those at work, as it stands, and what each does; and the finder with these words in it (seek=), with the first eight it finds
     case "line": print("LINE " + line(still: false).map { "\(names[$0.first.id] ?? "?") \(Mood($0.first))" }.joined(separator: ", "))
     // tear=POINTS (so far apart are the hands now), snap=POINTS A SECOND (they let go)
+    // box (prints what waits for whoever is looked at), byitself=on|off (it goes when that one is free)
+    case "box": print("BOX " + (corner.session.map { box($0).map { "\($0.text)\($0.kept?.whenFree == true ? " auto" : "")\($0.kept?.why.map { " WHY " + $0 } ?? "")" }.joined(separator: " | ") } ?? "nobody"))
+    case "byitself": if let s = corner.session { goByThemselves(box(s), v != "off") }
+    // docked=ID (that app in the Dock, or out of it again)
+    case "docked": keepInDock(v, places.docked?.contains(v) != true); print("DOCKED " + dockApps.map(\.id).joined(separator: ", "))
+    // so long the main thread works on each frame while a card grows from its bar to the whole screen, in N frames
+    #if os(macOS)
+    case "strain":
+      if let w = active, let was = tears(w), let t = tear, let view = NSApp.windows.first(where: { $0.isVisible && $0.contentView != nil })?.contentView {
+        let n = Int(v) ?? 40, before = Self.worked(); var took: [Double] = [], wides = Set<Int>()
+        for i in 1...n { let a = Self.worked(); tears(by: t.span * CGFloat(i) / CGFloat(n) * 0.98, since: was); try? await Task.sleep(for: .milliseconds(4)); view.needsLayout = true; view.layoutSubtreeIfNeeded(); view.needsDisplay = true; view.displayIfNeeded(); CATransaction.flush(); try? await Task.sleep(for: .milliseconds(8)); wides.insert(Int(Self.widest(view, w.isScreen))); took.append(Self.worked() - a) }
+        took.sort(); print(String(format: "STRAIN %d frames, %.0f ms in all, middle %.1f ms, 9 of 10 under %.1f ms, longest %.1f ms, %d over 8 ms", n, Self.worked() - before, took[n / 2], took[n * 9 / 10], took[n - 1], took.filter { $0 > 8 }.count) + ", the scrolling part had \(wides.count) widths"); letsGo(0)
+      } else { print("STRAIN nobody") }
+    #endif
     case "tear": if let w = active, let was = tear?.p ?? tears(w) { tears(by: CGFloat(Double(v) ?? 0), since: tear?.from ?? was); print("TEAR \(String(format: "%.2f", tear?.p ?? -1)) of \(Int(tear?.base ?? 0))..\(Int(tear?.full ?? 0)) PAGE \(ground(width).isFull ? "none" : "there")") }
     case "snap": letsGo(CGFloat(Double(v) ?? 0)); for _ in 0..<60 where tear != nil { try? await Task.sleep(for: .milliseconds(50)) }; print("SNAPPED \(filled == nil ? "back" : "open")\(tear == nil ? "" : ", still in the hands")")
     #if os(macOS)
     // board=ZOOM,RIGHT,DOWN (the endless canvas, as two fingers would leave it)
-    case "board": let q = v.split(separator: ",").compactMap { Double($0) }; if q.count == 3 { BoardStage.moves(q[0], q[1], q[2]) }; try? await Task.sleep(for: .milliseconds(450)); print("BOARD \(BoardStage.words)")
+    case "board": let q = v.split(separator: ",").compactMap { Double($0) }; if q.count == 3 { BoardStage.moves(q[0], q[1], q[2]) } else { pad.isBoard = v != "off" }; try? await Task.sleep(for: .milliseconds(450)); print("BOARD \(BoardStage.words)")
     #endif
     // sprout=WORDS (in the card of a new worktree, and Start); sprouted (prints how far it is)
+    // split=WORDS: a piece of work on the page for them; splits: what stands there
+    case "split": pad.isSplit = true; if !v.isEmpty { pad.splitWords = v; split() }
+    case "splits": for x in splits { print("SPLIT \(x.note.issue ?? "-") \(x.split.step) round \(x.split.round) pr \(x.split.pr ?? 0) \(x.split.isOut == true ? "out" : "away") \(x.split.folder ?? "-") \(x.split.why ?? "")") }; print("SPLITS \(splits.count)")
     case "sprout": if let sprout { sprout.words = v; print("SPROUT \(sprout.folder ?? "a name of its own")"); sprout.make() } else { print("STAGE no worktree is asked for") }
     case "sprouted": for _ in 0..<100 where sprout?.isBusy == true { try? await Task.sleep(for: .milliseconds(50)) }; print("SPROUTED \(sprout.map { "\($0.step)" } ?? "gone, open: \(corner.session.map { names[$0.id] ?? $0.soul } ?? "none") \(corner.session?.worktree ?? "")")")
     case "both": both.draft = v; tellBoth()
@@ -69,6 +89,7 @@ extension Desk {
       } + (horn.map { [(hornEdge, "MEGAPHONE \(called($0))\($0.focus.hasCursor ? "*" : "")")] } ?? [])
       print("TWO " + all.sorted { a, _ in a.0 == .left }.map { "\($0.0) \($0.1)" }.joined(separator: " | ") + " PAGE \(g.isFull ? "none" : "\(Int(g.left))..\(Int(width - g.right))")\(g.hasFoot ? " foot" : "") NEXT \(side)")
     case "pins": pinsAside = v == "aside"
+    case "dock": docks = v != "off"; dockAway = v == "away"
     // the menu of somebody, out of the middle of the page, as if a mouse had pressed there; hold=NAME/N its Nth place, hold=NAME/N/finger under a finger, /card out of its card
     case "hold":
       let who = p.first ?? "", all = machines.flatMap(\.sessions).first(where: { names[$0.id]?.lowercased() == who.lowercased() }).map { s in ((p.count > 1 ? Int(p[1]) : nil).flatMap { n in let all = spots(of: s); return all.indices.contains(n - 1) ? all[n - 1].session : nil }) ?? s }
@@ -106,6 +127,9 @@ extension Desk {
       for _ in 0..<600 where w.unread(places) > 0 || !w.isRead { try? await Task.sleep(for: .milliseconds(100)) }
       let read = Date.now.timeIntervalSince(from), began = Date.now, all = w.join(), took = Date.now.timeIntervalSince(began) * 1000
       print("EVERY \(all.count) messages of \(Set(all.map(\.from.id)).count) of \(places.count) places, \(zip(all, all.dropFirst()).allSatisfy { $0.at <= $1.at } ? "by the clock" : "MIXED"), read in \(String(format: "%.1f", read)) s, joined in \(String(format: "%.1f", took)) ms, unread \(w.unread(places)), silent \(places.count { w.trouble(at: $0) != nil })")
+    // diary=FILE (a report as MetricKit writes it, into a folder of its own; prints what was read)
+    case "diary": let d = Diary.shared; d.folder = FileManager.default.temporaryDirectory.appending(path: "diary-\(getpid())"); d.open(); if let x = try? Data(contentsOf: URL(fileURLWithPath: v)) { d.take(x) }; for e in d.entries { print("DIARY \(e.kind.rawValue) \(e.build) \(e.words)") }; if let n = d.day { print("DAY cpu \(Int(n.cpu)) gpu \(Int(n.gpu)) open \(Int(n.open)) killed \(n.killed)") }
+    case "meter": PageMeter.shared.settle(); for (p, r) in PageMeter.shared.all { print("METER \(p) \(String(format: "%.1f", r.percent)) % cpu \(String(format: "%.2f", r.cpu)) s wall \(Int(r.wall)) s \(r.times)x") }
     case "talk":
       let w = corner, last = w.talk.last { !$0.text.isEmpty }
       print("WATCH " + (w.session.map { "\(names[$0.id] ?? "?")@\(at($0)) \(w.stand) \(w.talk.count) messages, last: \(Transcript.oneLine(last?.text ?? "-", 70))" } ?? "nobody") + (w.isAll ? " ALL" : "") + " SIDE \(w.side) SCROLL \(w.scroller.numbers) shown \(min(w.shown, w.lines.count)) of \(w.lines.count)\(w.hasOlder ? " and more" : "")" + (w.problem.map { " PROBLEM \($0)" } ?? "") + (w.asks.map { " ASKS \($0.options.map(\.label).joined(separator: " / "))" } ?? "") + (menu.isOpen ? " MENU" : ""))
@@ -310,3 +334,11 @@ extension Desk {
   }
   private func settled(_ id: String) async { for _ in 0..<600 where pad.givings[id]?.isBusy == true { try? await Task.sleep(for: .milliseconds(100)) } }
 }
+
+#if os(macOS)
+private extension Desk {
+  /// so long the main thread has worked until now, in milliseconds
+  static func widest(_ v: NSView, _ isScreen: Bool) -> CGFloat { ([v is NSScrollView ? v.frame.width : 0] + v.subviews.map { widest($0, isScreen) }).max() ?? 0 }
+  static func worked() -> Double { Double(clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID)) / 1_000_000 }
+}
+#endif

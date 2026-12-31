@@ -266,6 +266,10 @@ extension PluginHost {
         var r = await press(id, q.place ?? .tile, size: q.size, q.press ?? "", q.value ?? "", lang: lang)
         r.seen = r.seen.map { handed($0, id, q.place ?? .tile, atDoor) }
         return try e.encode(r)
+      case "bind", "bound", "offer", "say":
+        // (an agent on this Mac has no business here: its socket does not know these)
+        guard atDoor else { throw PluginRefused("I know list, add, call, pack, off and remove") }
+        return try hand(q, lang: lang)
       default: throw PluginRefused("I know list, add, call, pack, off and remove")
       }
     } catch { return no(error, id) }

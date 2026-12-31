@@ -22,6 +22,10 @@ import SwiftUI
   public let door: Door?
   /// what notes wish for, the open issues, and a word to the reader: Oracle One's work alone. In a check only with `--clerk FILE`, a stand-in for gh
   public let clerk: Clerk?
+  /// pieces of work with a worktree of their own: Oracle One's, too, and in a check beside the clerk
+  public private(set) var splitter: Splitter?
+  /// what waits in a box and may go by itself
+  public private(set) var post: BoxPost?
   /// gh for a card command (Oracle Desk). nil: these computers are made up, and nothing goes to GitHub
   public var gh: Clerk.Run? { if let i = arguments.firstIndex(of: "--clerk"), i + 1 < arguments.count, store.isDemo { Clerk.gh(arguments[i + 1]) } else if isStage || store.isDemo { nil } else { Clerk.gh() } }
   /// false: an app that only looks at the places (Oracle Desk). Its store never starts, nobody comes in through it, and it tells nothing by itself
@@ -112,8 +116,14 @@ import SwiftUI
     door?.hello = { [nav, reach] in
       DoorHello(app: "one", machine: reach?.board.accounts.first { $0.account.isHere }?.host ?? "", version: Bundle.main.object(forInfoDictionaryKey: "CalVer") as? String, lang: p.lang.rawValue, tree: nav.asTree, jobs: nav.showsJobs)
     }
+    reach?.gh = gh
+    if clerk != nil, let r = reach, let run = gh { splitter = Splitter(files: store.files, reach: r, run: run, pace: store.isDemo ? .check : .usual) { L($0, $1) } }
+    // (in a check beside the clerk, too)
+    if chats || clerk != nil && store.isDemo, let r = reach { post = BoxPost(files: store.files, reach: r, look: store.isDemo ? 0.3 : 3, calm: store.isDemo ? 1 : 8) { L($0, $1) } }
     if chats { store.start() }
     clerk?.start()
+    splitter?.start()
+    post?.start()
   }
 
   /// A made-up run has a folder and a socket of its own, or it does not begin: it would write over what the person has, and press buttons that count

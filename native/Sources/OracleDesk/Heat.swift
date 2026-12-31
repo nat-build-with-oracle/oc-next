@@ -39,8 +39,9 @@ extension Desk {
 /// "1st", on the rim of a face or in the chip of a pin. The first three alone
 struct HeatBadge: View {
   let heat: Heat, ground: Color
+  var most = 3
   var body: some View {
-    if heat.rank <= 3 {
+    if heat.rank <= most {
       Text(heat.place).font(.system(size: 11.5, weight: .bold)).foregroundStyle(.white).lineLimit(1).fixedSize().padding(.horizontal, 6).frame(height: 19).background(heat.ink, in: .capsule).padding(2).background(ground, in: .capsule).accessibilityHidden(true)
     }
   }

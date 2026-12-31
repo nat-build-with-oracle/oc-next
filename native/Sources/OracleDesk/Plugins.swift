@@ -201,6 +201,10 @@ struct PackMenu: View {
       if p.plugin != nil, p.page != nil, p.isPlaced {
         let isKept = desk.places.kept == id
         Button(isKept ? L("เอาออกจากแถบบน", "Take out of the bar") : L("ปักไว้ที่แถบบน", "Keep in the bar"), systemImage: isKept ? "pin.slash" : "pin") { desk.keepInBar(id, !isKept) }
+        if desk.hasDock {
+          let isDocked = desk.places.docked?.contains(id) == true
+          Button(isDocked ? L("เอาออกจาก Dock", "Take out of the Dock") : L("ใส่ไว้ใน Dock", "Keep in the Dock"), systemImage: isDocked ? "minus.circle" : "dock.rectangle") { desk.keepInDock(id, !isDocked) }
+        }
       }
       if p.plugin != nil { Button(L("เกี่ยวกับ\(p.name)…", "About \(p.name)…"), systemImage: "info.circle") { desk.shelf.open(id, at: at()) } }
       // (what waits for the person cannot be put away: it goes with the yes or the no)

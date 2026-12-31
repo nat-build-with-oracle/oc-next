@@ -119,6 +119,8 @@ enum Level: String, CaseIterable {
   /// how the person has put the apps on this device
   var places: PackPlaces { didSet { if remembers, places != oldValue { UserDefaults.standard.set(try? JSONEncoder().encode(places), forKey: "packs") } } }
   /// computers and teams that somebody opened or closed by hand, other than the level has them
+  /// so far everything is unfolded, whatever way of grouping it is. nil: as that one has it
+  private(set) var fold: Level?
   private(set) var turned: Set<String> { didSet { if remembers { UserDefaults.standard.set(turned.sorted(), forKey: "turned") } } }
   /// when the line about who may sleep was put away (Smart.swift), seconds
   var hushed: Double = 0 { didSet { if remembers { UserDefaults.standard.set(hushed, forKey: "smartSleepHushed") } } }
@@ -132,10 +134,12 @@ enum Level: String, CaseIterable {
   #endif
   /// Those at work stand large on the first page, and in one line on every other one: there one is about something else. What the person turned by hand stays so, for each page by itself
   var showsWork: Bool {
-    get { workTurned[isFirst ? "first" : page.id] ?? (isFirst && !wasPutAway) }
-    set { workTurned[isFirst ? "first" : page.id] = newValue }
+    get { workTurned[turnedKey] ?? (isFirst && !wasPutAway) }
+    set { workTurned[turnedKey] = newValue }
   }
   var isFirst: Bool { list == chosen }
+  /// (where the Dock stands those at work are one line, until somebody unfolds them there: what was remembered of these pages before is not asked)
+  private var turnedKey: String { isFirst ? "first" : (hasDock ? "dock " : "") + page.id }
   /// whoever comes to the first page finds those at work unfolded, also if they were folded there the last time
   func comesHome() { if workTurned["first"] != true { workTurned["first"] = true } }
   /// counts every way home: the page goes to its top
@@ -172,8 +176,10 @@ enum Level: String, CaseIterable {
     func saved(_ key: String) -> String? { remembers ? UserDefaults.standard.string(forKey: key) : nil }
     // (an older app had Tasks and Canvas for a level, too, and it may have gone to another list since)
     let was = saved("level").flatMap(Level.init).flatMap { $0.isList ? $0 : nil } ?? .teams
-    (level, chosen) = (was, saved("chosen").flatMap(Level.init) ?? was)
-    page = saved("page").flatMap(Page.init).flatMap { $0.isList ? nil : $0 } ?? .level(was)
+    // It begins on the first page, wherever one was when it ended: that is where one sees what goes on (Nat, 31 Dec 2026: it had come up with the canvas)
+    let first = saved("chosen").flatMap(Level.init).flatMap { $0.isList ? $0 : nil } ?? was
+    (level, chosen) = (first, first)
+    page = .level(first)
     places = (remembers ? UserDefaults.standard.data(forKey: "packs") : nil).flatMap { try? JSONDecoder().decode(PackPlaces.self, from: $0) } ?? PackPlaces()
     #if os(macOS)
     // (in a check this Mac may be a device: scripts/plugins/door.sh)
@@ -185,11 +191,15 @@ enum Level: String, CaseIterable {
     let last = (remembers ? UserDefaults.standard.string(forKey: "side") : nil).flatMap(Watch.Side.init) ?? .right
     (side, corner) = (last, Watch(last))
     waitingTwo = remembers ? Self.savedTwo() : []
+    lastPlace = remembers ? UserDefaults.standard.dictionary(forKey: "lastPlace") as? [String: String] ?? [:] : [:]
+    docks = remembers && UserDefaults.standard.object(forKey: "docks") as? Bool ?? true || ProcessInfo.processInfo.environment["OC_NEXT_DOCK"] == "1"
     pinsAside = remembers && UserDefaults.standard.bool(forKey: "pinsAside")
     waiting = remembers ? Self.savedFaces() : []
     (workTurned, wasPutAway) = remembers ? (UserDefaults.standard.dictionary(forKey: "workOn") as? [String: Bool] ?? [:], UserDefaults.standard.object(forKey: "work") as? Bool == false) : ([:], false)
     hushed = remembers ? UserDefaults.standard.double(forKey: "smartSleepHushed") : 0
-    turned = remembers ? Set(UserDefaults.standard.stringArray(forKey: "turned") ?? []) : []
+    turned = remembers ? Set((UserDefaults.standard.stringArray(forKey: "turned") ?? []).filter(Self.isAside)) : []
+    // (it comes up folded: every computer with its sessions, and nobody by name. Nat, 31 Dec 2026)
+    fold = remembers ? .teams : nil
     DemoTasks.seed(files)
     DemoSlates.seed(files)
     if let far = reach as? FarReach { slate.fetcher = SlateFetcher(line: { [files] in files.slateLine }) { await far.slatePicture($0, large: $1) } }
@@ -268,8 +278,11 @@ enum Level: String, CaseIterable {
   /// "library", or "library ada" where it is somebody else's account
   func called(_ c: Crew) -> (name: String, user: String?) { (c.session, c.user == me ? nil : c.user) }
 
-  func isOpen(_ m: Machine) -> Bool { if let c = m.only { return isOpen(c) }; return (level != .computers) != turned.contains(m.id) }
-  func isOpen(_ c: Crew) -> Bool { (level == .sessions) != turned.contains(c.id) }
+  func isOpen(_ m: Machine) -> Bool { if let c = m.only { return isOpen(c) }; return ((fold ?? level) != .computers) != turned.contains(m.id) }
+  func isOpen(_ c: Crew) -> Bool { ((fold ?? level) == .sessions) != turned.contains(c.id) }
+  /// all of them folded as far as the sessions of each computer, or all unfolded: what somebody opened or closed by hand begins anew. A line of those asleep, or a work, is no part of it
+  func folds(_ to: Level) { withAnimation(Motion.isLess ? nil : .easeOut(duration: 0.2)) { fold = to; turned = turned.filter(Self.isAside) } }
+  static func isAside(_ id: String) -> Bool { id.contains("asleep:") || id.hasPrefix("work") }
   func turn(_ id: String) { turned.formSymmetricDifference([id]) }
 
   // ── one team on several computers ──
@@ -290,7 +303,7 @@ enum Level: String, CaseIterable {
     if l == .canvas { slate.whose = toSee }
     page = .level(l)
     guard l.isList else { return }
-    (level, self.turned) = (l, turned)
+    (level, self.turned, fold) = (l, turned, nil)
     if !walks { chosen = l }
   }
   /// (the list stays as it was unfolded, when one comes back to it from another page)
@@ -404,7 +417,7 @@ enum Level: String, CaseIterable {
   /// one of this oracle's places is open
   func isLooked(_ b: Busy) -> Bool { looked(b) != nil }
   func isLooked(_ s: Session) -> Bool { looked(s) != nil }
-  func look(_ b: Busy, beside: Bool = Desk.isAside) { if let w = looked(b), horn == nil || w !== corner { again(w, beside: beside) } else { readAll(b.first, beside: beside) } }
+  func look(_ b: Busy, beside: Bool = Desk.isAside) { if let w = looked(b), horn == nil || w !== corner { again(w, beside: beside) } else { readMain(b.first, beside: beside) } }
   /// The same pins as in Oracle One, on this Mac and on every device that asks it
   var files: Files { Boot.shared.store.files }
   var pins: [Placed] {
@@ -449,12 +462,26 @@ enum Level: String, CaseIterable {
   /// the row of the list that is drawn aside (RowSwipe.swift)
   var swiped: String?
   /// the card that became a face last, until somebody is opened
-  weak var lastAway: Watch?
+  weak var lastAway: Watch? { didSet { if lastAway != nil { lastShut = nil } } }
+  /// a card on its way in, under a finger from outside of the screen (EdgePull.swift)
+  var pull: Inward?
+  /// who was closed last, and at which side: a pull from that edge brings it back (EdgePull.swift)
+  @ObservationIgnored var lastShut: (s: Session, edge: Watch.Side)?
   /// how wide the button for the left thumb is: something may stand beside it (Idea.swift)
   var thumbWide: CGFloat = 0
   /// at which side the next one opens, and the megaphone, when nobody is open: where the last card stood that was alone
   var side: Watch.Side { didSet { if remembers { UserDefaults.standard.set(side.rawValue, forKey: "side") } } }
   /// the pinned ones stand at the sides instead of in the bar
+  /// since when the two of the last time are waited for (Two.swift)
+  @ObservationIgnored var triesTwo: Date?
+  /// which place of an oracle was read last on this device
+  @ObservationIgnored var lastPlace: [String: String] { didSet { if remembers { UserDefaults.standard.set(lastPlace, forKey: "lastPlace") } } }
+  /// the four one talks to most stand at the foot of every page but the first (Dock.swift)
+  var docks: Bool { didSet { if remembers { UserDefaults.standard.set(docks, forKey: "docks") } } }
+  /// one reads down the page, and it has stepped out of sight
+  var dockAway = false
+  /// where on the page the finger last turned round
+  @ObservationIgnored var dockTurn: CGFloat = 0
   var pinsAside: Bool { didSet { if remembers { UserDefaults.standard.set(pinsAside, forKey: "pinsAside") }; setPins() } }
   /// one message to many is being written: it stands where the sidebar is
   var horn: Horn?
@@ -492,17 +519,51 @@ enum Level: String, CaseIterable {
       }
   }
   /// a click on somebody: they come into the sidebar. Once more on the same one: a face at the side
-  func look(_ s: Session, beside: Bool = Desk.isAside) { if let w = looked(s), horn == nil || w !== corner { again(w, beside: beside) } else { readAll(s, beside: beside) } }
+  func look(_ s: Session, beside: Bool = Desk.isAside) { if let w = looked(s), horn == nil || w !== corner { again(w, beside: beside) } else { read(s, beside: beside) } }
   /// into the sidebar, in the place of whatever stands there, or beside it: this one place
   func read(_ s: Session, beside: Bool = Desk.isAside) { reads(s, beside, all: false) }
+  /// An oracle, and nobody has said which of its places: the one that was read last on this device, and nobody was yet: its main chat, of several the one where something happened last. All of
+  /// them at once are a press away. (It came up with all of them at first, and nobody could tell where the words went)
+  func readMain(_ s: Session, beside: Bool = Desk.isAside) { read(main(of: s), beside: beside) }
+  func main(of s: Session) -> Session {
+    let all = spots(of: s).map(\.session).filter { !$0.isAsleep }
+    if let k = lastPlace[soul(s)], let there = all.first(where: { $0.spot == k }) { return there }
+    let mains = all.filter { $0.worktree == nil }
+    func last(_ x: Session) -> Double { Mood(x) == .works ? .infinity : said(x) }
+    return (mains.isEmpty ? all : mains).reduce(nil as Session?) { a, b in a.map { last(b) > last($0) ? b : $0 } ?? b } ?? s
+  }
+  /// The megaphone at the head of its places is one thing with the one in the field: pressed, all of them are read together and all of them hear what is written, until a place is pressed, or the cross in the field.
+  /// (For some hours they were two, and with the megaphone on there was still an arrow that spoke to one place only. Nat, 31 Dec 2026)
+  func goesToAll(_ w: Watch, _ s: Session) -> Bool { w.isAll && !w.isScreen && w.asks == nil && w.bags.isEmpty && spots(of: s).count { !$0.session.isAsleep } > 1 }
+  func sends(_ w: Watch) { if let s = w.session, goesToAll(w, s) { tellsAll(w, s) } else { w.send(reach) } }
+  /// What stands in the field of its card goes to every place it is in: as ⌘L does it in herdr. A command wants a second one, so it goes the way of the megaphone
+  func tellsAll(_ w: Watch, _ s: Session) {
+    let text = w.draft.trimmingCharacters(in: .whitespacesAndNewlines)
+    guard !text.isEmpty, !Horn.isCommand(text) else { callAll(s); horn?.draft = text; w.draft = ""; return }
+    let h = Horn(soul(s), in: spots(of: s).map(\.session).filter { !$0.isAsleep })
+    (h.draft, w.draft, w.every) = (text, "", h)
+    h.send(self)
+    Task { @MainActor in
+      while h.isGoing { try? await Task.sleep(for: .milliseconds(200)) }
+      w.scroller.jump()
+      try? await Task.sleep(for: .seconds(6))
+      if w.every === h, !h.ways.values.contains(where: { if case .failed = $0 { true } else { false } }) { w.every = nil }
+    }
+  }
   /// the same, but somebody who is in several places comes up with all of them at once. Words written there go to this one
   func readAll(_ s: Session, beside: Bool = Desk.isAside) { reads(s, beside, all: spots(of: s).count > 1) }
-  private func reads(_ s: Session, _ beside: Bool, all: Bool) { (horn, lastAway) = (nil, nil); hears(s); let w = card(for: s, beside: beside); w.look(s); w.turn(all: false); if all { w.turn(all: true) }; evens() }
+  /// a press on one of its places while the megaphone is on: from now on that one alone is read and hears what is written. What stands in the field stays there
+  func aims(_ w: Watch, at s: Session) {
+    let words = w.draft
+    w.draft = ""; read(s)
+    if let now = looked(s), now.draft.isEmpty { now.draft = words }
+  }
+  private func reads(_ s: Session, _ beside: Bool, all: Bool) { (horn, lastAway, lastShut) = (nil, nil, nil); hears(s); if lastPlace[soul(s)] != s.spot { lastPlace[soul(s)] = s.spot }; let w = card(for: s, beside: beside); w.look(s); w.turn(all: false); if all { w.turn(all: true) }; evens() }
   /// Oracle One sends somebody here: their card, as soon as their computer has answered
   func shows(_ chat: ChatID) {
     Task {
       for _ in 0..<150 {
-        if let s = machines.flatMap({ $0.sessions + $0.asleep }).first(where: { $0.chat == chat }) { return s.isAsleep ? read(s) : readAll(s) }
+        if let s = machines.flatMap({ $0.sessions + $0.asleep }).first(where: { $0.chat == chat }) { return read(s) }
         try? await Task.sleep(for: .milliseconds(200))
       }
     }
@@ -542,7 +603,7 @@ enum Level: String, CaseIterable {
     if level == .works { if let w = works.first(where: { $0.sessions.contains { $0.id == b.id } }) { turned.insert(w.id) } }
     if let m = machines.first(where: { $0.id == b.host }), !isOpen(m) { turn(m) }
     // (a herdr session that was empty until now stands in the list with the next look)
-    if (level == .sessions) == turned.contains(b.place) { turn(b.place) }
+    if ((fold ?? level) == .sessions) == turned.contains(b.place) { turn(b.place) }
     fresh = b.id
     Task { try? await Task.sleep(for: .seconds(6)); if fresh == b.id { fresh = nil } }
   }

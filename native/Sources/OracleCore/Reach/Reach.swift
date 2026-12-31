@@ -74,6 +74,8 @@ public struct Places: Codable, Equatable, Sendable {
 public final class Reach: Reaching, @unchecked Sendable {
   public let board = ReachBoard()
   let shell: Shell
+  /// GitHub's own command, for what stands in an issue (IssueText.swift). Set once, before anybody asks
+  public nonisolated(unsafe) var gh: (@Sendable (_ words: [String]) async throws -> Data)?
   private let file: URL?
   /// nothing but the panes counts (Oracle Desk): no purrbot is asked, and which computers there are is read anew from time to time,
   /// because another app changes it
@@ -338,7 +340,11 @@ public final class Reach: Reaching, @unchecked Sendable {
       if lock.withLock({ kinds[a] == nil }) {
         lock.withLock { kinds[a] = .some(nil) }
         Task {
-          guard let d = try? await shell.run(Scripts.kind, in: a, wait: 15) else { return lock.withLock { kinds[a] = nil } }
+          guard let d = try? await shell.run(Scripts.kind, in: a, wait: 15) else {
+            // (asked again, but not with every look: where the first one got stuck the next ones do, too)
+            try? await Task.sleep(for: .seconds(600))
+            return lock.withLock { kinds[a] = nil }
+          }
           lock.withLock { kinds[a] = .some(Reading.kind(d)); answers[a]?.kind = Reading.kind(d) }
           publish()
         }

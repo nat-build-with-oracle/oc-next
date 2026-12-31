@@ -75,6 +75,8 @@ import OracleCore
     public var carded: @MainActor () -> String? = { nil }, went: @MainActor () -> String? = { nil }
     /// how whoever put one in is called, for a file that goes to somebody else: its name, never where it lives
     public var name: @MainActor (_ by: String) -> String = { _ in "" }
+    /// a device asks to be one that may say yes: show the person its card. What a wish means, in our words. And one was agreed to from a device
+    public var binds: @MainActor () -> Void = {}, means: @MainActor (_ w: Want, _ passes: Bool, _ lang: String) -> String = { w, _, _ in w.rawValue }, agreed: @MainActor (_ id: String) -> Void = { _ in }
     public init(sight: @escaping @MainActor () -> PluginSight, lang: @escaping @MainActor () -> String, maker: @escaping @MainActor (String?) -> String, note: @escaping @MainActor (String, String) -> Note,
       notes: @escaping @MainActor (String) -> Int, hasIcon: @escaping @Sendable (String) -> Bool, discard: @escaping (URL) -> Void) { (self.sight, self.lang, self.maker, self.note, self.notes, self.hasIcon, self.discard) = (sight, lang, maker, note, notes, hasIcon, discard) }
   }
@@ -96,6 +98,11 @@ import OracleCore
   public private(set) var isShut = false
   public static let most = 30, badInARow = 3
   @ObservationIgnored public var outside: Outside
+  /// the devices that may say yes, and the one that asks to be one (PluginHands.swift)
+  public internal(set) var hands: [FarHand] = []
+  public internal(set) var binding: Binding?
+  @ObservationIgnored var words: [String: Word] = [:]
+  @ObservationIgnored var quietUntil = Date.distantPast
   @ObservationIgnored var live: [String: Live] = [:]
   @ObservationIgnored private(set) var salt = ""
   /// the names of oracles and notes for each plugin (own); and what ours look like before the yes (sampled)
@@ -175,9 +182,9 @@ import OracleCore
   private func stored(_ id: String) -> PluginStore { (try? JSONDecoder().decode(PluginStore.self, from: Data(contentsOf: store(id)))) ?? PluginStore() }
   /// Would what it keeps be emptied, if it were allowed only this from now on? The card says so before the press
   public func empties(_ id: String, allowed: Set<Want>) -> Bool { let s = live[id]?.kept ?? stored(id); return s.store != nil && s.allowed(allowed) != s }
-  private func save() {
+  func save() {
     guard isStarted, !isShut else { return }
-    let e = JSONEncoder(), book = SealBook(mayAdd: mayAdd, plugins: plugins.mapValues(SealBook.sum))
+    let e = JSONEncoder(), book = SealBook(mayAdd: mayAdd, plugins: plugins.mapValues(SealBook.sum), hands: hands.isEmpty ? nil : hands)
     e.outputFormatting = [.sortedKeys, .withoutEscapingSlashes, .prettyPrinted]
     // (what it said beside the face stands there for a moment, and is kept nowhere)
     if let d = try? e.encode(State(mayAdd: mayAdd, salt: salt, plugins: plugins.mapValues { var k = $0; k.fed?.say = nil; return k })) { write(d, folder.appending(path: "state.json")) }
@@ -207,7 +214,7 @@ import OracleCore
     // (nothing of it could be read: it is written anew, and what was there stays beside it)
     if was != nil, s == nil { let old = folder.appending(path: "state.json.old"); try? FileManager.default.removeItem(at: old); try? FileManager.default.moveItem(at: file, to: old) }
     let book: SealBook? = if case .there(let d) = read { try? JSONDecoder().decode(SealBook.self, from: d) } else { nil }
-    (sealed, salt, mayAdd) = (book, s?.salt ?? "", book?.mayAdd ?? s?.mayAdd ?? true)
+    (sealed, salt, mayAdd, hands) = (book, s?.salt ?? "", book?.mayAdd ?? s?.mayAdd ?? true, book?.hands ?? [])
     if salt.isEmpty { salt = Data((0..<16).map { _ in UInt8.random(in: 0...255) }).base64EncodedString() }
     number = Int(Date.now.timeIntervalSince1970)
     plugins = (s?.plugins ?? [:]).mapValues { var k = $0; k.tidy(number); return k }

@@ -20,8 +20,8 @@ struct TasksPage: View {
   var body: some View {
     let side: CGFloat = narrow ? 16 : 40
     VStack(alignment: .leading, spacing: desk.pad.isBoard ? 14 : 26) {
-      VStack(alignment: .leading, spacing: 14) { TasksHead(desk: desk); if !desk.pad.isBoard { JotField(desk: desk).id("jot") } }.padding(.horizontal, side)
-      if desk.pad.isBoard { BoardPage(desk: desk, side: side) } else {
+      VStack(alignment: .leading, spacing: 14) { TasksHead(desk: desk); if !desk.pad.isBoard, !desk.pad.isSplit { JotField(desk: desk).id("jot") } }.padding(.horizontal, side)
+      if desk.pad.isSplit { SplitPage(desk: desk, side: side) } else if desk.pad.isBoard { BoardPage(desk: desk, side: side) } else {
         Group {
           JustWritten(desk: desk)
           OpenJobs(desk: desk)
@@ -80,36 +80,56 @@ struct JotField: View {
   let desk: Desk
   /// it lies over a page, was asked for, and takes the cursor at once (Idea.swift)
   var isAsked = false
+  #if os(iOS)
+  // (our own field, as in a chat: that of SwiftUI said nothing of words that were dictated until one pressed somewhere, and the first press on the + did nothing)
+  @State private var field = ComposerFocus()
+  private var on: Bool { field.isOn }
+  private func writes() { field.call() }
+  #else
   @FocusState private var on: Bool
+  private func writes() { on = true }
+  #endif
   @Environment(\.isNarrow) private var narrow
   var body: some View {
     @Bindable var pad = desk.pad
-    let isEmpty = pad.draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     VStack(spacing: 0) {
       HStack(alignment: .bottom, spacing: 8) {
-        TextField(pad.gives != nil ? L("ให้ทำอะไร", "What shall it do?") : narrow ? L("จดอะไรก็ได้", "Write something down") : L("จดอะไรก็ได้ แล้วกด Return", "Write something down, then Return"), text: $pad.draft, axis: .vertical).textFieldStyle(.plain).font(Role.machine.weight(.regular).font).lineLimit(1...6).focused($on)
-          .onSubmit(add)
+        Group {
+          let hint = pad.gives != nil ? L("ให้ทำอะไร", "What shall it do?") : narrow ? L("จดอะไรก็ได้", "Write something down") : L("จดอะไรก็ได้ แล้วกด Return", "Write something down, then Return")
+          #if os(iOS)
+          ComposerField(text: $pad.draft, focus: field, placeholder: hint, size: Role.machine.size, color: T.text, hint: T.text3, maxHeight: ComposerField.line(Role.machine.size) * 6, keys: ComposerKeys { add() }, onFiles: { _ in })
+          #else
+          TextField(hint, text: $pad.draft, axis: .vertical).textFieldStyle(.plain).font(Role.machine.weight(.regular).font).lineLimit(1...6).focused($on).onSubmit(add)
+          #endif
+        }
           // (on an iPad a Return is a new line in such a field. One that was typed is meant as a Return; those in a text that was pasted stay)
           .onChange(of: pad.draft) { was, now in if now.count == was.count + 1, let at = Self.typedReturn(was, now) { pad.draft.remove(at: at); add() } }
           .padding(.vertical, 11).accessibilityLabel(L("จดสิ่งที่ต้องทำ", "Write a note"))
-        Button { if isEmpty { on = true } else { add() } } label: {
+        Button { add() } label: {
           Image(systemName: "plus").font(.system(size: 19, weight: .bold)).foregroundStyle(T.onText).frame(width: 46, height: 46).background(T.text, in: .circle).contentShape(Circle())
         }.buttonStyle(.plain).hand().help(L("เพิ่ม (↩)", "Add (↩)")).accessibilityLabel(L("เพิ่มโน้ต", "Add the note"))
-      }.padding(.leading, 20).padding(.trailing, 8).padding(.vertical, 8).contentShape(Rectangle()).onTapGesture { on = true }
+      }.padding(.leading, 20).padding(.trailing, 8).padding(.vertical, 8).contentShape(Rectangle()).onTapGesture { writes() }
       // (a task for somebody goes there as it is: nobody sorts it)
       if pad.gives == nil { Rectangle().fill(T.line).frame(height: 1).padding(.horizontal, 20)
       HStack(spacing: 10) {
         Toggle(isOn: $pad.sorts) { Txt(L("ให้ AI จัดให้", "AI sorts it"), .body, T.text).fixedSize() }.toggleStyle(.switch).controlSize(.small).fixedSize().accessibilityLabel(L("ให้ AI จัดให้", "AI sorts it"))
         Txt(pad.sorts ? L("เป็น issue หรือสิ่งที่ต้องทำ", "into an issue or a task") : L("เป็นสิ่งที่ต้องทำทันที", "it is a task at once"), .small, T.text2).lineLimit(1)
         Spacer(minLength: 0)
-      }.padding(.horizontal, 20).frame(minHeight: Hand.press + 4) }
+      }.padding(.horizontal, 20).frame(minHeight: desk.isPhone ? 44 : Hand.press + 4)
+        // (the switch itself is 28 points high: on a phone its whole line turns it)
+        .contentShape(Rectangle()).onTapGesture { if desk.isPhone { pad.sorts.toggle() } } }
     }.background(T.card, in: .rect(cornerRadius: 18, style: .continuous)).overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(T.ink(on ? 0.28 : 0), lineWidth: 1.5))
       .onChange(of: on) { if !isAsked { desk.pad.isJotting = on } }
-      .task { if isAsked { try? await Task.sleep(for: .milliseconds(120)); on = true } }
+      .task { if isAsked { try? await Task.sleep(for: .milliseconds(120)); writes() } }
       // (the page never takes the cursor by itself: one that blinks keeps a whole screen at work)
-      .background { Button("") { on = true }.keyboardShortcut("n", modifiers: [.command, .shift]).buttonStyle(.plain).opacity(0).frame(width: 0, height: 0).accessibilityHidden(true) }
+      .background { Button("") { writes() }.keyboardShortcut("n", modifiers: [.command, .shift]).buttonStyle(.plain).opacity(0).frame(width: 0, height: 0).accessibilityHidden(true) }
   }
-  private func add() { withAnimation(Motion.isLess ? nil : .easeOut(duration: 0.15)) { desk.jotDraft() }; on = true }
+  private func add() {
+    #if os(iOS)
+    if let now = field.commits(), now != desk.pad.draft { desk.pad.draft = now }
+    #endif
+    withAnimation(Motion.isLess ? nil : .easeOut(duration: 0.15)) { desk.jotDraft() }; writes()
+  }
   static func typedReturn(_ was: String, _ now: String) -> String.Index? {
     let at = zip(was.indices, now.indices).first { was[$0] != now[$1] }?.1 ?? now.index(before: now.endIndex)
     guard now[at].isNewline else { return nil }
@@ -221,7 +241,7 @@ struct NewNote: View {
       HStack(spacing: 6) {
         TextField(L("ตอบเอง", "In your own words"), text: own).textFieldStyle(.plain).font(Role.body.font).onSubmit { desk.answer(n, own.wrappedValue) }.accessibilityLabel(L("ตอบเอง: \(n.question ?? "")", "Your own answer: \(n.question ?? "")"))
         Button { desk.answer(n, own.wrappedValue) } label: { Image(systemName: "arrow.up").font(.system(size: 13, weight: .bold)).foregroundStyle(own.wrappedValue.isEmpty ? T.text2 : T.text).frame(width: Hand.press, height: Hand.press).contentShape(Rectangle()) }.buttonStyle(.plain).hand().disabled(own.wrappedValue.isEmpty).accessibilityLabel(L("ส่งคำตอบ", "Send the answer"))
-      }.padding(.leading, 14).frame(height: Hand.press + 2).background(T.tile, in: Capsule(style: .circular)).overlay(Capsule(style: .circular).strokeBorder(T.line, lineWidth: 1)).frame(maxWidth: 420)
+      }.padding(.leading, 14).frame(height: Hand.press + 2).background(T.tile, in: Capsule(style: .circular)).overlay(PillRim(T.line, lineWidth: 1)).frame(maxWidth: 420)
     }
   }
   /// (what an AI wrote may be longer than a pill: then it goes on in the next line)

@@ -40,6 +40,8 @@ import UIKit
   func pressReturn() { (view as? PasteTextView)?.owner?.parent.keys.send() }
   /// the on-screen keyboard goes away
   public func drop() { wanted = nil; view?.resignFirstResponder() }
+  /// What stands in the field at this moment, also words that a dictation or a keyboard still holds as not yet settled: a press on "send" means all of them
+  public func commits() -> String? { guard let v = view else { return nil }; if v.markedTextRange != nil { v.unmarkText() }; return v.text }
   public func pastes() { call(); Task { @MainActor in self.view?.paste(nil) } }
   func settle() {
     guard let since = wanted, let v = view, v.window != nil else { return }

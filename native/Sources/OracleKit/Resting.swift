@@ -68,8 +68,8 @@ import SwiftUI
     let all = why.map { w in switch w { case .works: L("กำลังทำงานอยู่", "It is at work"); case .asks: L("กำลังรอคุณตอบ", "It asks you something"); case .bot: L("บอทของมันจะออฟไลน์", "Its bot goes offline") } }
     return (all.count > 1 ? L(all.joined(separator: " และ"), all[0] + ", and " + all.dropFirst().map { $0.prefix(1).lowercased() + $0.dropFirst() }.joined(separator: ", and ")) : all.first ?? "") + L(" ให้หลับเลยไหม", ". Let it sleep anyway?")
   }
-  /// what an idle Claude Code holds, more or less: 0.45 GB
-  public static func room(_ n: Int) -> String { let g = Double(n) * 0.45; return g < 0.95 ? L("ราว \(Int((g * 10).rounded()) * 100) MB", "about \(Int((g * 10).rounded()) * 100) MB") : L("ราว \(Int(g.rounded())) GB", "about \(Int(g.rounded())) GB") }
+  /// what an idle Claude Code holds, more or less: 0.37 GB (43 of them on one Mac, 31 Dec 2026). The sheet itself measures (Weigh.swift)
+  public static func room(_ n: Int) -> String { let g = Double(n) * 0.37; return g < 0.95 ? L("ราว \(Int((g * 10).rounded()) * 100) MB", "about \(Int((g * 10).rounded()) * 100) MB") : L("ราว \(Int(g.rounded())) GB", "about \(Int(g.rounded())) GB") }
   /// "3 ชม."
   public static func since(_ ms: Double) -> String {
     let s = Date.now.timeIntervalSince1970 - ms / 1000

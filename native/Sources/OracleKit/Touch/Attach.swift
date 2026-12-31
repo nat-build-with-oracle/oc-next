@@ -1,4 +1,5 @@
 #if os(iOS)
+import AVFoundation
 import OracleCore
 import PhotosUI
 import SwiftUI
@@ -40,6 +41,35 @@ enum Attacher {
     guard name.hasSuffix(".png"), d.count < 8_000_000 else { return UIImage(data: d).flatMap { small($0, name) } }
     let to = room().appending(path: name)
     return (try? d.write(to: to)) == nil ? nil : to
+  }
+  /// A video, or a recording of the screen: as it is when it is light enough to be sent (20 MB), else made smaller, as little as it takes. Where it was taken stays with the person
+  @concurrent static func video(_ p: PhotosPickerItem, _ name: String) async -> URL? {
+    guard let m = try? await p.loadTransferable(type: Movie.self) else { return nil }
+    defer { try? FileManager.default.removeItem(at: m.at) }
+    let film = AVURLAsset(url: m.at), most = 19 << 20
+    func size(_ u: URL) -> Int { (try? u.resourceValues(forKeys: [.fileSizeKey]))?.fileSize ?? .max }
+    var last: URL?
+    for way in [AVAssetExportPresetPassthrough, AVAssetExportPreset1920x1080, AVAssetExportPreset1280x720, AVAssetExportPreset960x540, AVAssetExportPresetLowQuality] {
+      if way == AVAssetExportPresetPassthrough, size(m.at) > most { continue }
+      guard let out = AVAssetExportSession(asset: film, presetName: way) else { continue }
+      let to = room().appending(path: name)
+      (out.shouldOptimizeForNetworkUse, out.metadataItemFilter) = (true, .forSharing())
+      guard (try? await out.export(to: to, as: .mp4)) != nil else { continue }
+      if size(to) <= most { return to }
+      last = to
+    }
+    // (longer than what fits: the message says so)
+    return last
+  }
+  private struct Movie: Transferable {
+    let at: URL
+    static var transferRepresentation: some TransferRepresentation {
+      FileRepresentation(importedContentType: .movie) { r in
+        let to = Attacher.room().appending(path: r.file.lastPathComponent)
+        try FileManager.default.copyItem(at: r.file, to: to)
+        return Movie(at: to)
+      }
+    }
   }
   @concurrent static func file(_ f: URL) async -> URL? {
     let open = f.startAccessingSecurityScopedResource()
@@ -95,17 +125,18 @@ public struct AttachMenu<Mark: View>: View {
   public var body: some View {
     Menu {
       if UIImagePickerController.isSourceTypeAvailable(.camera) { Button(L("ถ่ายรูป", "Take a photo"), systemImage: "camera") { camera = true } }
-      Button(L("รูปในเครื่อง", "Photos"), systemImage: "photo.on.rectangle") { photos = true }
+      Button(L("รูปและวิดีโอ", "Photos and videos"), systemImage: "photo.on.rectangle") { photos = true }
       Button(L("ไฟล์", "Files"), systemImage: "folder") { files = true }
       Button(L("อัดเสียง", "Record your voice"), systemImage: "mic") { records = true }
     } label: { mark }
     .mark(OracleKit.Mark.attach).accessibilityLabel(L("แนบรูปหรือไฟล์", "Attach a picture or a file"))
-    .photosPicker(isPresented: $photos, selection: $picked, maxSelectionCount: 10, matching: .images, preferredItemEncoding: .compatible)
+    .photosPicker(isPresented: $photos, selection: $picked, maxSelectionCount: 10, matching: .any(of: [.images, .videos]), preferredItemEncoding: .compatible)
     .onChange(of: picked) {
       let all = picked
       guard !all.isEmpty else { return }
       picked = []
       for (n, p) in all.enumerated() {
+        if p.supportedContentTypes.contains(where: { $0.conforms(to: .movie) }) { let name = Attacher.name("video", "mp4", n); add(name) { await Attacher.video(p, name) }; continue }
         // a screenshot stays as it is: letters in a JPEG get ragged
         let name = p.supportedContentTypes.contains(.png) ? Attacher.name("picture", "png", n) : Attacher.name("photo", "jpg", n)
         add(name) { await Attacher.photo(p, name) }

@@ -5,9 +5,15 @@ import QuartzCore
 /// most of what such a page costs. So each is drawn once, as a finished picture, and only turned after that; it asks for no more frames than a slow turn needs, and it
 /// stands still when the device saves power or the person asked for less motion.
 @MainActor enum Rings {
-  static var isStill: Bool { Motion.isLess || ProcessInfo.processInfo.isLowPowerModeEnabled }
+  static var isStill: Bool { Motion.isLess || ProcessInfo.processInfo.isLowPowerModeEnabled || Calm.shared.isStill }
   /// (a screen that can go slower does so when nobody asks for more)
+  // (On an iPad it is what costs most, in the system and not in the app: docs/heat.md. Who wants it smooth has it smooth, and who wants to save says so. An iPad Pro can show 120, 60, 40, 30 or 24 pictures a
+  // second, and no more than 60 when it is warm: 60 and 30 go evenly into both, and anything between them would come unevenly there)
+  #if os(iOS)
+  static var pace: CAFrameRateRange { Calm.shared.turning == .smooth ? CAFrameRateRange(minimum: 30, maximum: 60, preferred: 60) : CAFrameRateRange(minimum: 15, maximum: 30, preferred: 30) }
+  #else
   static let pace = CAFrameRateRange(minimum: 8, maximum: 30, preferred: 20)
+  #endif
 
   private static let kept: NSCache<NSString, CGImage> = { let c = NSCache<NSString, CGImage>(); c.countLimit = 60; return c }()
   /// a part of a ring, with round ends
@@ -36,6 +42,16 @@ import QuartzCore
           to[at + 3] = UInt8((a * 255).rounded())
         }
       }
+    }
+  }
+  /// a light round about a box with round corners, and nothing in it: finished once, like the rings
+  static func glow(_ box: CGSize, corner: CGFloat, reach: CGFloat, color: CGColor, scale: CGFloat) -> CGImage? {
+    picture("glow \(corner) \(reach)", CGSize(width: box.width + 2 * reach, height: box.height + 2 * reach), color, scale) { c, r in
+      let way = CGPath(roundedRect: r.insetBy(dx: reach, dy: reach), cornerWidth: corner, cornerHeight: corner, transform: nil)
+      // (a shadow is not scaled with the rest)
+      c.setShadow(offset: .zero, blur: reach * 0.95 * scale, color: color); c.setFillColor(color)
+      for _ in 0..<2 { c.addPath(way); c.fillPath() }
+      c.setShadow(offset: .zero, blur: 0, color: nil); c.setBlendMode(.clear); c.addPath(way); c.fillPath()
     }
   }
   private static func picture(_ what: String, _ box: CGSize, _ color: CGColor, _ scale: CGFloat, _ draw: (CGContext, CGRect) -> Void) -> CGImage? {

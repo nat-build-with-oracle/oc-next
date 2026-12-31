@@ -102,7 +102,7 @@ extension Desk {
     defer { if let carries, let w = lands(f) { w.draft = w.draft.isEmpty ? carries : w.draft + "\n\n" + carries; w.toChat(); w.focus.take() } }
     switch f.what {
     case .asleep(let s): read(s, beside: beside)
-    case .oracle(let b): if horn == nil, let w = looked(b) { w.focus.call() } else { readAll(b.first, beside: beside) }
+    case .oracle(let b): if horn == nil, let w = looked(b) { w.focus.call() } else { readMain(b.first, beside: beside) }
     case .app(let p): if let page = p.page { show(page) } else { shelf.open(p.id, at: nil) }
     }
   }

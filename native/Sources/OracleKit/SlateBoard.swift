@@ -17,12 +17,24 @@ enum BoardSize {
   /// (not with every frame: a few steps on the way, and where it rests)
   func moves(_ r: CGRect, rests: Bool = false) { if rests ? r != rect : abs(r.midX - rect.midX) + abs(r.midY - rect.midY) > 60 || abs(r.width - rect.width) > 60 { rect = r } }
   static let space = "slate board"
+  /// where each of them lies: a press beside all of them is one on the ground
+  @ObservationIgnored fileprivate(set) var lies: [String: CGRect] = [:]
+  func isBare(_ p: CGPoint) -> Bool { !lies.values.contains { $0.insetBy(dx: -6, dy: -6).contains(p) } }
 }
 extension EnvironmentValues {
   /// nil: it lies in an ordinary scroll view
   @Entry var slateSight: SlateSight? = nil
   /// so many times as large as it was laid out: pictures are read that much sharper
   @Entry var slateZoom: CGFloat = 1
+}
+
+/// says where a row lies, on the endless canvas only
+struct Lies: ViewModifier {
+  let id: String
+  @Environment(\.slateSight) private var sight
+  func body(content: Content) -> some View {
+    if let sight { content.onGeometryChange(for: CGRect.self) { $0.frame(in: .named(SlateSight.space)) } action: { sight.lies[id] = $0 }.onDisappear { sight.lies[id] = nil } } else { content }
+  }
 }
 
 extension EnvironmentValues { fileprivate func on(_ z: CGFloat, _ s: SlateSight) -> Self { var e = self; (e.slateZoom, e.slateSight) = (z, s); return e } }
@@ -39,7 +51,7 @@ public struct SlateBoard: View {
   @State private var sight = SlateSight()
   public var body: some View {
     let g = BoardSize.ground, ink = SlateDots.ink(face)
-    BoardScroll(width: width, home: home, sight: sight, zoom: $zoom, isAway: $isAway) { high in
+    BoardScroll(width: width, home: home, sight: sight, ground: does.ground, zoom: $zoom, isAway: $isAway) { high in
       AnyView(SlateView(rows, width: width, look: look, face: face, pad: pad, low: 40, corner: 0, hasGround: false, does: does).fixedSize(horizontal: false, vertical: true)
         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { high($0) }
         .padding(g).background { SlateDots(ink: ink) }
@@ -50,7 +62,7 @@ public struct SlateBoard: View {
       if isAway {
         Button { home += 1 } label: {
           HStack(spacing: 7) { Image(systemName: "arrow.left.and.right").font(.system(size: 12, weight: .bold)); Text("\(Int((zoom * 100).rounded())) %").font(.system(size: 13, weight: .semibold)).monospacedDigit() }
-            .foregroundStyle(look.text).padding(.horizontal, 14).frame(height: 38).background(look.tile, in: .capsule).overlay(Capsule().strokeBorder(look.ink(0.16), lineWidth: 1)).contentShape(Capsule())
+            .foregroundStyle(look.text).padding(.horizontal, 14).frame(height: 38).background(look.tile, in: .capsule).overlay(PillRim(look.ink(0.16), lineWidth: 1)).contentShape(Capsule())
         }.buttonStyle(.plain).hand().help(L("กลับไปพอดีความกว้าง", "Back to the width")).accessibilityLabel(L("ขนาด \(Int((zoom * 100).rounded())) เปอร์เซ็นต์ กลับไปพอดีความกว้าง", "\(Int((zoom * 100).rounded())) percent. Back to the width")).padding(12).transition(.opacity)
       }
     }.animation(Motion.isLess ? nil : .easeOut(duration: 0.16), value: isAway)
@@ -64,20 +76,20 @@ public final class BoardView: UIScrollView { public internal(set) var hides: (_ 
 #if os(iOS)
 import UIKit
 private struct BoardScroll: UIViewControllerRepresentable {
-  let width: CGFloat, home: Int, sight: SlateSight
+  let width: CGFloat, home: Int, sight: SlateSight, ground: ((CGPoint) -> Void)?
   @Binding var zoom: CGFloat
   @Binding var isAway: Bool
   let content: (_ high: @escaping (CGFloat) -> Void) -> AnyView
   func makeUIViewController(context: Context) -> Table { Table() }
   func updateUIViewController(_ t: Table, context: Context) {
-    t.sight = sight
+    (t.sight, t.ground) = (sight, ground)
     t.tells = { z, away in Task { @MainActor in if zoom != z { zoom = z }; if isAway != away { isAway = away } } }
     t.lays(content { [weak t] in t?.grows($0) }, width: width)
     if t.home != home { t.home = home; t.goesHome(true) }
   }
   final class Table: UIViewController, UIScrollViewDelegate {
     weak var sight: SlateSight?
-    var home = 0, tells: (CGFloat, Bool) -> Void = { _, _ in }
+    var home = 0, ground: ((CGPoint) -> Void)?, tells: (CGFloat, Bool) -> Void = { _, _ in }
     private let scroll = BoardView(), host = UIHostingController(rootView: AnyView(EmptyView()))
     private var width: CGFloat = 0, high: CGFloat = 0, seen = CGSize.zero, isMet = false
     private var g: CGFloat { BoardSize.ground }
@@ -94,7 +106,10 @@ private struct BoardScroll: UIViewControllerRepresentable {
       scroll.frame = view.bounds; scroll.autoresizingMask = [.flexibleWidth, .flexibleHeight]
       addChild(host); scroll.addSubview(host.view); view.addSubview(scroll); host.didMove(toParent: self)
       let twice = UITapGestureRecognizer(target: self, action: #selector(taps)); twice.numberOfTapsRequired = 2; twice.cancelsTouchesInView = false; scroll.addGestureRecognizer(twice)
+      let once = UITapGestureRecognizer(target: self, action: #selector(presses)); once.cancelsTouchesInView = false; once.require(toFail: twice); scroll.addGestureRecognizer(once)
     }
+    /// where nothing lies
+    @objc private func presses(_ t: UITapGestureRecognizer) { if let ground, sight?.isBare(t.location(in: host.view)) == true { ground(t.location(in: nil)) } }
     func lays(_ v: AnyView, width w: CGFloat) { loadViewIfNeeded(); host.rootView = v; if w != width { width = w; sizes() } }
     func grows(_ h: CGFloat) { if abs(h - high) > 0.5 { high = h; sizes() } }
     private func sizes() {
@@ -154,20 +169,20 @@ private struct BoardScroll: UIViewControllerRepresentable {
 #else
 import AppKit
 private struct BoardScroll: NSViewRepresentable {
-  let width: CGFloat, home: Int, sight: SlateSight
+  let width: CGFloat, home: Int, sight: SlateSight, ground: ((CGPoint) -> Void)?
   @Binding var zoom: CGFloat
   @Binding var isAway: Bool
   let content: (_ high: @escaping (CGFloat) -> Void) -> AnyView
   func makeNSView(context: Context) -> Table { let t = Table(); Table.last = t; return t }
   func updateNSView(_ t: Table, context: Context) {
-    t.sight = sight
+    (t.sight, t.ground) = (sight, ground)
     t.tells = { z, away in Task { @MainActor in if zoom != z { zoom = z }; if isAway != away { isAway = away } } }
     t.lays(content { [weak t] in t?.grows($0) }, width: width)
     if t.home != home { t.home = home; t.goesHome(true) }
   }
   final class Table: NSScrollView {
     weak var sight: SlateSight?
-    var home = 0, tells: (CGFloat, Bool) -> Void = { _, _ in }
+    var home = 0, ground: ((CGPoint) -> Void)?, tells: (CGFloat, Bool) -> Void = { _, _ in }
     private let host = NSHostingView(rootView: AnyView(EmptyView())), floor = Floor()
     private var width: CGFloat = 0, high: CGFloat = 0, seen = CGSize.zero, isMet = false, isMoving = false
     private var g: CGFloat { BoardSize.ground }
@@ -181,6 +196,24 @@ private struct BoardScroll: NSViewRepresentable {
       for n in [NSScrollView.didEndLiveMagnifyNotification, NSScrollView.didEndLiveScrollNotification] { NotificationCenter.default.addObserver(self, selector: #selector(ended), name: n, object: self) }
     }
     required init?(coder: NSCoder) { nil }
+    /// where nothing lies
+    private func presses(_ e: NSEvent) {
+      guard let ground, sight?.isBare(floor.convert(e.locationInWindow, from: nil)) == true, let all = window?.contentView else { return }
+      ground(CGPoint(x: e.locationInWindow.x, y: all.bounds.height - e.locationInWindow.y))
+    }
+    /// (the card round it holds every press back until it knows that it is not taken along, and then nothing in here hears of it: so it listens at the window)
+    private var ear: Any?, down: NSPoint?
+    override func viewDidMoveToWindow() {
+      super.viewDidMoveToWindow()
+      if let ear { NSEvent.removeMonitor(ear) }
+      ear = window == nil ? nil : NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .leftMouseUp]) { [weak self] e in self?.hears(e); return e }
+    }
+    private func hears(_ e: NSEvent) {
+      guard ground != nil, let w = window, e.window === w else { return }
+      if e.type == .leftMouseDown { down = e.clickCount == 1 && w.contentView?.hitTest(e.locationInWindow)?.isDescendant(of: self) == true ? e.locationInWindow : nil; return }
+      if let d = down, hypot(d.x - e.locationInWindow.x, d.y - e.locationInWindow.y) < 4 { presses(e) }
+      down = nil
+    }
     func lays(_ v: AnyView, width w: CGFloat) { host.rootView = v; if w != width { width = w; sizes() } }
     func grows(_ h: CGFloat) { if abs(h - high) > 0.5 { high = h; sizes() } }
     private func sizes() {

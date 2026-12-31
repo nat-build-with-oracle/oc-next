@@ -15,7 +15,8 @@ extension Desk {
   /// so much of the page's end lies under a card or a face: the page scrolls that much further, and nothing stays out of reach
   func covers(_ ground: Ground) -> CGFloat {
     // (the button at its foot is always there: Idea.swift)
-    max(ground.isOver && corner.isBeside ? Hand.card.height : 60, faces.contains { $0.stand == .small && $0.high > 0.8 } ? Hand.bubble + 56 : 0)
+    if isPhone { return 88 }
+    return max(ground.isOver && corner.isBeside ? Hand.card.height : 60, faces.contains { $0.stand == .small && $0.high > 0.8 } ? Hand.bubble + 56 : 0)
   }
 
   /// Three faces, and no more: whoever was looked at longest ago gives up the place. Pins do not count, somebody put them there
@@ -52,16 +53,12 @@ extension Desk {
     goes(w) { w.stand = .away }
     lastAway = w
   }
-  /// so much the page steps aside for whole faces at its edges, where it is as wide as the window: its last buttons would lie under them
-  func gutters(_ room: CGFloat) -> (left: CGFloat, right: CGFloat) {
-    func one(_ side: Watch.Side) -> CGFloat { faces.contains { $0.stand == .away && $0.side == side } ? max(0, Sides.seat - 26 - max(0, (room - 1100) / 2)) : 0 }
-    return room < 480 ? (0, 0) : (one(.left), one(.right))
-  }
   /// The card is closed. Somebody who is pinned and stands at the sides goes back there
   func shut(_ w: Watch) {
     guard !w.isPin, let s = w.session else { goes(w) { if w.isPin { w.stand = w.rest } else { leave(w) } }; if w.isPin { lastAway = w }; return }
     let edge = w.edge, all = w.isAll
     goes(w) { leave(w) }
+    lastShut = (s, edge)
     // (closed by mistake, one wants it back at once, at the side where it was. What was being written there is kept anyway)
     told = Told(face: face(s), who: names[s.id] ?? s.soul, what: L("ปิดแล้ว", "is closed"), undo: nil, yes: (L("เปิดกลับ", "Open again"), { [weak self] in guard let self else { return }; if fitsTwo { opens(s, at: edge, alone: !all) } else if all { readAll(s) } else { read(s) } }), seconds: 12)
   }
@@ -81,7 +78,7 @@ extension Desk {
     }
     leave(w)
   }
-  private func leave(_ w: Watch) { w.close(); (w.isKept, w.isPin, w.rest, w.high) = (false, false, .small, 1); kept.removeAll { $0 === w } }
+  func leave(_ w: Watch) { w.close(); (w.isKept, w.isPin, w.rest, w.high) = (false, false, .small, 1); kept.removeAll { $0 === w } }
 
   // ── the pins ──
   /// At the sides, or in the bar. New ones stand at the right from the top on, half behind the edge, where they cover nothing
@@ -162,18 +159,22 @@ struct Sides: View {
   static func high(_ y: CGFloat, _ height: CGFloat) -> CGFloat { let s = span(CGRect(x: 0, y: 0, width: 100, height: height)); return min(1, max(0, (y - s.lowerBound) / max(1, s.upperBound - s.lowerBound))) }
   /// where the middle of a face may stand, from the top of the page to its foot
   private static func span(_ room: CGRect) -> ClosedRange<CGFloat> { let top = room.minY + 58 + full / 2; return top...max(top, room.maxY - Hand.corner - full / 2) }
-  private static func rest(_ side: Watch.Side, _ away: Bool, _ room: CGRect) -> CGFloat {
+  /// half: whoever was put away last, and only that one, is half behind the edge and as large as a face is elsewhere: something to take hold of, and to draw out again
+  private static func rest(_ side: Watch.Side, _ away: Bool, half: Bool = false, _ room: CGRect) -> CGFloat {
+    if half { return side == .left ? room.minX : room.maxX }
     let edge = side == .left ? room.minX : room.maxX, inset: CGFloat = away ? full * tucked / 2 + 5 : (room.width < 600 ? 10 : Hand.corner) + full / 2
     return side == .left ? edge + inset : edge - inset
   }
   /// Each where one left it. Two that would lie over each other make room: the upper one goes up, and where all of a side is full they close up
-  static func places(_ all: [Watch], _ room: CGRect) -> [UUID: CGPoint] {
+  static func places(_ all: [Watch], last: Watch? = nil, _ room: CGRect) -> [UUID: CGPoint] {
     let span = span(room), step = full + 6
     var out: [UUID: CGPoint] = [:]
     for side in [Watch.Side.left, .right] {
-      let own = all.filter { $0.side == side }.sorted { ($1.high, $0.came) < ($0.high, $1.came) }
+      // (whoever was put away last stands under all the others, wherever they are: a thumb finds it there without looking)
+      let low = all.first { $0 === last && $0.side == side && $0.stand == .away }, rest = all.filter { $0.side == side && $0 !== low }.sorted { ($1.high, $0.came) < ($0.high, $1.came) }, own = (low.map { [$0] } ?? []) + rest
       var ys: [CGFloat] = [], under = CGFloat.infinity
-      for w in own { let y = min(span.lowerBound + w.high * (span.upperBound - span.lowerBound), under - step); ys.append(y); under = y }
+      if let low { ys = [min(span.upperBound, max(span.lowerBound + low.high * (span.upperBound - span.lowerBound), (rest.first.map { span.lowerBound + $0.high * (span.upperBound - span.lowerBound) + step } ?? 0)))]; under = ys[0] }
+      for w in own.dropFirst(ys.count) { let y = min(span.lowerBound + w.high * (span.upperBound - span.lowerBound), under - step); ys.append(y); under = y }
       if let top = ys.last, top < span.lowerBound {
         // from the top down again, and only as close as it has to be
         let pitch = min(step, (span.upperBound - span.lowerBound) / CGFloat(max(1, ys.count - 1)))
@@ -181,14 +182,15 @@ struct Sides: View {
         for i in ys.indices.reversed() { ys[i] = max(ys[i], over + pitch); over = ys[i] }
         if let foot = ys.first, foot > span.upperBound { for i in ys.indices { ys[i] = span.upperBound - CGFloat(i) * pitch } }
       }
-      for (w, y) in zip(own, ys) { out[w.id] = CGPoint(x: rest(side, w.rest == .away, room), y: y) }
+      for (w, y) in zip(own, ys) { out[w.id] = CGPoint(x: Self.rest(side, w.rest == .away, half: w === last && w.stand == .away, room), y: y) }
     }
     return out
   }
   var body: some View {
     GeometryReader { g in
-      let ground = desk.ground(g.size.width), room = CGRect(x: ground.left, y: 0, width: g.size.width - ground.taken, height: g.size.height)
-      let all = desk.faces, places = Self.places(desk.placed, room), cross = CGPoint(x: room.midX, y: room.maxY - 76)
+      let ground = desk.rests(g.size.width), room = CGRect(x: ground.left, y: 0, width: g.size.width - ground.taken, height: g.size.height)
+      // (on a phone they stand in the Dock)
+      let all = desk.isPhone ? [] : desk.faces, places = Self.places(desk.placed, last: desk.lastAway, room), cross = CGPoint(x: room.midX, y: room.maxY - 76)
       ZStack(alignment: .topLeading) {
         Color.clear.allowsHitTesting(false)
         if let c = carried {
@@ -204,7 +206,7 @@ struct Sides: View {
         }
       }
       .coordinateSpace(.named(Self.space)).opacity(ground.isFull ? 0 : 1).allowsHitTesting(!ground.isFull).accessibilityHidden(ground.isFull)
-      .moves(.spring(duration: 0.42, bounce: 0.3), "\(carried?.id.uuidString ?? "") \(carried?.over == true) \(ground) " + all.map { "\($0.id)\($0.side)\($0.stand)\($0.high)" }.joined(separator: " "))
+      .moves(.spring(duration: 0.42, bounce: 0.3), "\(carried?.id.uuidString ?? "") \(carried?.over == true) \(ground) \(desk.lastAway?.id.uuidString ?? "") " + all.map { "\($0.id)\($0.side)\($0.stand)\($0.high)" }.joined(separator: " "))
     }
     .onChange(of: desk.reach.board.looked, initial: true) { desk.meets() }.onChange(of: desk.reach.board.souls) { desk.meets() }
     .onChange(of: desk.pins.map(\.id)) { desk.setPins() }
@@ -295,15 +297,16 @@ private struct SideFace: View {
     Button { desk.open(w) } label: {
       FaceView(desk.face(s), size: size).opacity(s.isAsleep ? 0.5 : 1).padding(10)
         // (the shadow is the disc's alone: over the whole it would be blurred anew in every frame, because the ring in it turns)
-        .background { Circle().fill(T.float).shadow(color: .black.opacity(isHeld ? 0.45 : 0.28), radius: isHeld ? 28 : 14, y: isHeld ? 14 : 5) }
+        // (and at rest it is painted: the system would make it anew for whatever moves anywhere near)
+        .background { if isHeld { Circle().fill(T.float).shadow(color: .black.opacity(0.45), radius: 28, y: 14) } else { Circle().fill(T.float).background { PaintedShadow(.round, radius: 14, dark: 0.28, y: 5) } } }
         .overlay { if mood == .works { Comet(T.works, width: 3.5).padding(2) } else { Circle().strokeBorder(mood == .free ? T.ink(0.18) : mood.ink, lineWidth: mood == .needs ? 3.5 : 2.5).padding(2) } }.contentShape(Circle())
     // (an ordinary button keeps the mouse from the moment it is pressed, and nobody could be carried)
-    }.holdable().hand().holds(desk, s, from: .face, atSide: true).scaleEffect(isHeld ? 1.12 : away ? Sides.tucked : 1)
+    }.holdable().hand().holds(desk, s, from: .face, atSide: true).scaleEffect(isHeld ? 1.12 : away && desk.lastAway !== w ? Sides.tucked : 1)
       .overlay(alignment: left ? .topTrailing : .topLeading) {
-        if w.news > 0 { Text("\(w.news)").font(.system(size: 14, weight: .bold)).foregroundStyle(.white).padding(.horizontal, 7).frame(minWidth: 26, minHeight: 26).background(T.accent, in: .capsule).overlay(Capsule().strokeBorder(T.page, lineWidth: 2.5)).allowsHitTesting(false) }
+        if w.news > 0 { Text("\(w.news)").font(.system(size: 14, weight: .bold)).foregroundStyle(.white).padding(.horizontal, 7).frame(minWidth: 26, minHeight: 26).background(T.accent, in: .capsule).overlay(PillRim(T.page, lineWidth: 2.5)).allowsHitTesting(false) }
       }
       // (whoever was put away last has a bright ring, so that one finds it again without reading: the hand that sent it there by mistake goes right back)
-      .overlay { if desk.lastAway === w { Circle().strokeBorder(T.text, lineWidth: 3).padding(away ? (size + 20) * (1 - Sides.tucked) / 2 - 3 : -3).allowsHitTesting(false).transition(.opacity) } }
+      .overlay { if desk.lastAway === w { Circle().strokeBorder(T.text, lineWidth: 3).padding(-3).allowsHitTesting(false).transition(.opacity) } }
       // (the same number as over the page, on the side of the face that is in sight also when it is put away. Above it stands how much is new)
       .overlay(alignment: left ? .bottomTrailing : .bottomLeading) { if let heat = desk.heat(s) { HeatBadge(heat: heat, ground: T.page).offset(x: left ? 4 : -4, y: -6).allowsHitTesting(false) } }
       .overlay(alignment: left ? .trailing : .leading) { if !isHeld { said(name, left) } }
