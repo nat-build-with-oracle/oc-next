@@ -285,11 +285,13 @@ import SwiftUI
     private(set) var size: Int?
     /// why it did not get there
     private(set) var trouble: String?
+    /// its name on the Mac, of one that was sent before
+    let sent: String?
     @ObservationIgnored private let go: (Bag) async throws -> String
     @ObservationIgnored private var way: Task<String, Error>?
     /// sent: it is on the Mac already, under this name, and is not brought there again
     init(_ name: String, _ local: URL?, _ reach: any Reaching, sent: String? = nil, size: Int = 0, for chat: String? = nil, _ fetch: @escaping @Sendable () async -> URL?) {
-      (self.name, self.local, self.size) = (name, local, size >= 1_000_000 ? size : nil)
+      (self.name, self.local, self.size, self.sent) = (name, local, size >= 1_000_000 ? size : nil, sent)
       go = { bag in
         // (a film that lies on the Mac is not brought here only to be named)
         if let sent, !bag.file.isImage { return sent }
@@ -339,6 +341,8 @@ import SwiftUI
     problem = nil
     bags.append(Bag(p.title, nil, reach, sent: p.name, size: p.bytes) { await Boot.shared.store.shown(p.file(small: false)) })
   }
+  /// those of them that wait in some field here, whoever's it is: they are not to be deleted
+  var sentAgain: Set<String> { Set((bags + Self.keptBags.values.flatMap { $0 }).compactMap(\.sent)) }
   /// the pictures that were sent stand over the page, to choose from
   var showsSent = false
   func drop(_ b: Bag) { b.stops(); bags.removeAll { $0.id == b.id } }

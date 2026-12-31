@@ -39,7 +39,7 @@ has() { [ -e "$1/sent/20261201000000-abcde-$2" ] && echo yes || echo no; }
 shot() { [ -z "${SHOTS:-}" ] || printf ';wait=1;shot=%s/%s.png' "$SHOTS" "$1"; }
 desk() { local d="$1" f="$2"; shift 3; OC_NEXT_SENT="$d/sent" OC_NEXT_DATA="$d/data" "$bin/OracleDesk" --lang "${lang:-en}" --look "${look:-dark}" --size 1000x900 --limit 60 --clerk /usr/bin/false "$@" --do "settled;$do" > "$out/$f" 2>&1; }
 steps() { echo "watch=Solis/1;wait=1;history;wait=1.5;tree=$out/$1.tree$(shot "$1-page");press=Choose p002.png;wait=.2;press=Choose new.mov;wait=.2;press=Attach 2;wait=1.2;tree=$out/$1-bag.tree;reply=This one again;wait=4;talk;sent"; }
-clears() { echo "watch=Solis/1;wait=1;history=100;wait=1.5;press=Look, then delete;wait=1;tree=$out/$1-asks.tree$(shot "$1-asks");press=Keep them;wait=.5;tree=$out/$1-kept.tree;press=Look, then delete;wait=.6;press=Delete 31;wait=1.5;tree=$out/$1-after.tree$(shot "$1-after")"; }
+clears() { echo "watch=Solis/1;wait=1;history=100;wait=1.5;press=Look, then delete;wait=1;tree=$out/$1-asks.tree$(shot "$1-asks");press=Keep them;wait=.5;tree=$out/$1-kept.tree;history=off;wait=.4;bag=sent:p100.png;wait=1;history;wait=1.2;press=Look, then delete;wait=.8;tree=$out/$1-field.tree;press=Keep them;wait=.3;history=off;wait=.4;press=Remove p100.png;wait=.3;history;wait=1.2;press=Look, then delete;wait=.6;press=Delete 31;wait=1.5;tree=$out/$1-after.tree$(shot "$1-after")"; }
 
 fill "$out/mac"; fill "$out/far"; fill "$out/bare"; mkdir -p "$out/dev/data" "$out/dev/sent"
 OC_NEXT_SENT="$out/far/sent" OC_NEXT_DATA="$out/far/data" "$bin/OracleOne" --lang en --size 700x600 --limit 58 --clerk /usr/bin/false --door "$port" --do "wait=55" > "$out/one" 2>&1 & door=$!
@@ -64,6 +64,7 @@ for w in mac far; do
   is "$t: and no second copy of it is made" "$(cat "$out/$w.n1")" 130
   check "$t: what is old is shown by its name" $w-asks.tree 'p10[1-9].png' 'p12[789].png|part-'
   check "$t: with its number and size" $w-asks.tree 'Delete 31 files · 5.[0-9] MB'
+  check "$t: one that lies in the field is not among them" $w-field.tree 'Delete 30 files' 'p100.png'
   check "$t: Keep them deletes nothing" $w-kept.tree '134 files'
   is "$t: after the yes the last 100 are left (97 of them pictures), and three pictures that are still used" "$(count "$out/$w")" 100
   is "$t: an old film that was sent just now is not old" "$(ls "$out/$w/sent" | grep -c justnow.mp4)" 1

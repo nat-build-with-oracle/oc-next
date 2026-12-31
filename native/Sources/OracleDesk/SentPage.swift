@@ -60,7 +60,7 @@ struct SentPage: View {
     HStack(spacing: 10) {
       VStack(alignment: .leading, spacing: 1) {
         Txt(Self.sum(s.all), .small, T.text2).lineLimit(1)
-        if !s.old.isEmpty { Button { leaving = s.old } label: { Txt(L("เก่า ", "Old: ") + Self.sum(s.old) + L(" · ดูก่อนลบ", " · Look, then delete"), .small.weight(.medium), T.accentText).lineLimit(1).frame(minHeight: 32).contentShape(Rectangle()) }.buttonStyle(.plain).hand() }
+        if !old(s).isEmpty { Button { leaving = old(s) } label: { Txt(L("เก่า ", "Old: ") + Self.sum(old(s)) + L(" · ดูก่อนลบ", " · Look, then delete"), .small.weight(.medium), T.accentText).lineLimit(1).frame(minHeight: 32).contentShape(Rectangle()) }.buttonStyle(.plain).hand() }
       }
       Spacer(minLength: 8)
       Menu {
@@ -95,6 +95,8 @@ struct SentPage: View {
     }
   }
   private static func sum(_ all: [SentPicture]) -> String { L("\(all.count) ไฟล์", all.count == 1 ? "1 file" : "\(all.count) files") + " · " + Say.size(Double(all.reduce(0) { $0 + $1.bytes })) }
+  /// (nor one that lies in a field and was not sent yet)
+  private func old(_ s: SentShelf) -> [SentPicture] { let again = w.sentAgain; return s.old.filter { !again.contains($0.name) } }
   private static func words(_ n: Int) -> String { n == 0 ? L("เก็บทั้งหมด", "Keep all") : L("เก็บ \(n) ไฟล์ล่าสุด", "Keep the last \(n)") }
   private func note(_ t: String, again: Bool) -> some View {
     VStack(spacing: 14) { Txt(t, .body, T.text2).multilineTextAlignment(.center); if again { Button(L("ลองอีกครั้ง", "Try again")) { Task { await reads() } }.buttonStyle(Pill(height: 40)) } }.padding(32).frame(maxWidth: .infinity, maxHeight: .infinity)
