@@ -18,11 +18,19 @@ enum Scripts {
   for s in $(herdr session list </dev/null | awk '$2=="running"{print $1}'); do
     printf '@@IN %s\n' "$s"
     herdr --session "$s" agent list </dev/null; echo
+    printf '@@SPACES '; herdr --session "$s" workspace list </dev/null 2>/dev/null; echo
   done | perl -e '
   """# + codex + #"""
   # what herdr says goes on as it is, and names the transcripts. All in one program: to start one for each small thing took longer than the rest
   my (%k, @all) = map { split /=/ } split / /, $ENV{KNOWN} // "";
-  while (<STDIN>) { print; push @all, /"value":"([0-9a-f-]{36})"/g } print "\@\@FILES\n";
+  # (what the spaces are called goes along only where two or more sit in one)
+  my $company = 0;
+  while (<STDIN>) {
+    if (/^\@\@SPACES /) { print if $company; next } $company = 0 if /^\@\@IN /;
+    if (/"pane_id"/) { my %n; $company = grep { $_ > 1 } map { ++$n{$_} } /"pane_id":"([^":]+):/g }
+    print; push @all, /"value":"([0-9a-f-]{36})"/g
+  }
+  print "\@\@FILES\n";
   for my $s (@all) { my $f = $k{$s} && "$ENV{HOME}/.claude/projects/$k{$s}/$s.jsonl"; ($f) = sort { (stat $b)[9] <=> (stat $a)[9] } glob("$ENV{HOME}/.claude/projects/*/$s.jsonl") unless $f && -e $f; $f = codex($s) unless $f; next unless $f; my @a = stat $f; my ($d) = $f =~ m{/projects/([^/ =]+)/}; print "$s $a[7] $a[9]", $d ? " $d" : "", "\n" }
   for my $p (glob("$ENV{HOME}/.config/oc-next/avatars/*.{png,jpg,jpeg,webp}")) { my ($n) = $p =~ m{/([A-Za-z0-9._-]+)$} or next; my @a = stat $p; print "\@\@OWN $a[7] $a[9] $n\n" if $a[7] && $a[7] < 5e6 }
   for my $p (glob("$ENV{HOME}/.config/oc-next/missions/*.json")) { my ($n) = $p =~ m{/([A-Za-z0-9._-]+)$} or next; my @a = stat $p; print "\@\@OWN $a[7] $a[9] $n\n" if $a[7] && $a[7] <= 32000 }

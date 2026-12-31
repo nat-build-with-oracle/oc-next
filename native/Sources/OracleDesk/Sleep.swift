@@ -82,32 +82,33 @@ extension Desk {
     let who = m.goers, clears = m.sweeps ? m.places(who) : [:], folders = who.reduce(into: [String: Set<String>]()) { if let f = m.weights[$1.id]?.folder { $0[f, default: []].insert($1.id) } }, names = Dictionary(who.map { ($0.id, called($0)) }) { a, _ in a }
     many = nil
     Task {
-      var done: [Session] = [], bar: UUID?, back = false
+      let b = Bedtime()
       // (from the first one on they can be had back; one that takes long holds up nobody)
       @MainActor func tell(_ left: Int = 0) {
-        guard !back, !done.isEmpty else { return }
-        let ids = done.map(\.session), undo: () -> Void = { [weak self] in back = true; for id in ids { self?.wakeUp(id) } }
-        let t = Told(face: face(done[0]), who: names[done[0].id] ?? "", what: Self.sleeps(done.count) + (left > 0 ? L(". อีก \(left) ตัวยังตื่นอยู่", ". \(left) stay awake, they are at work by now") : "") + self.left(done), undo: undo, seconds: 10 + Double(who.count) / 2)
-        if bar != nil, told?.id == bar { told?.what = t.what; told?.undo = undo } else if bar == nil || left > 0 { told = t; bar = t.id }
+        guard !b.back, !b.done.isEmpty else { return }
+        let ids = b.done.map(\.session), undo: () -> Void = { [weak self] in b.back = true; for id in ids { self?.wakeUp(id) } }
+        let t = Told(face: face(b.done[0]), who: names[b.done[0].id] ?? "", what: Self.sleeps(b.done.count) + (left > 0 ? L(". อีก \(left) ตัวยังตื่นอยู่", ". \(left) stay awake, they are at work by now") : "") + self.left(b.done), undo: undo, seconds: 10 + Double(who.count) / 2)
+        if b.bar != nil, told?.id == b.bar { told?.what = t.what; told?.undo = undo } else if b.bar == nil || left > 0 { told = t; b.bar = t.id }
       }
       // (each looks for itself once more: somebody may have begun to work meanwhile, and nobody said yes to that)
-      await inTurn(who, most: 3) { @MainActor s -> Session? in
+      await inTurn(who, most: 3) { @MainActor s in
         if let why = m.stirs[s.id], !why.isEmpty { Resting.shared.ask(s.id, why) }
         Resting.shared.knows(s.id, m.serves[s.id] ?? Resting.Serves([]))
-        return await Resting.shared.sleep(s.id, self.reach, sure: true) ? s : nil
-      } each: { s in
-        if let s { done.append(s); if back { wakeUp(s.session) } else { tell() } }
-        return !back
+        if await Resting.shared.sleep(s.id, self.reach, sure: true) { b.done.append(s); if b.back { self.wakeUp(s.session) } else { tell() } }
+        return !b.back
       }
       // (what they built: only where all of them sleep now, and nobody was taken back. The computer itself looks once more whether anything runs there)
-      let sleep = Set(done.map(\.id)); var freed = 0.0
-      for f in clears.keys.sorted() where !back && folders[f]?.isSubset(of: sleep) == true { freed += (try? await reach.sweep(f)) ?? 0 }
-      if freed > 0, bar != nil, told?.id == bar { told?.what += L(" ล้างดิสก์ \(Claim.words(freed))", ". \(Claim.words(freed)) of disk cleared") }
-      if done.isEmpty { told = who.first.map { Told(face: face($0), who: called($0), what: L("ยังตื่นอยู่", "is still awake"), undo: nil) } } else if who.count > done.count { tell(who.count - done.count) }
+      let sleep = Set(b.done.map(\.id)); var freed = 0.0
+      for f in clears.keys.sorted() where !b.back && folders[f]?.isSubset(of: sleep) == true { freed += (try? await reach.sweep(f)) ?? 0 }
+      if freed > 0, b.bar != nil, told?.id == b.bar { told?.what += L(" ล้างดิสก์ \(Claim.words(freed))", ". \(Claim.words(freed)) of disk cleared") }
+      if b.done.isEmpty { told = who.first.map { Told(face: face($0), who: called($0), what: L("ยังตื่นอยู่", "is still awake"), undo: nil) } } else if who.count > b.done.count { tell(who.count - b.done.count) }
     }
   }
   private static func sleeps(_ n: Int) -> String { n == 1 ? L("หลับแล้ว", "sleeps") : L("และอีก \(n - 1) ตัวหลับแล้ว", "and \(n - 1) more sleep") }
 }
+
+/// who sleeps by now of several that were sent to bed together, the line that says so, and whether the person took it back
+@MainActor private final class Bedtime { var done: [Session] = [], bar: UUID?, back = false }
 
 /// a computer or a team of which some shall sleep: who is there, and who of them would stop with something
 @MainActor @Observable final class Many: Identifiable {

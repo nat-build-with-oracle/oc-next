@@ -168,16 +168,46 @@ public final class FarReach: Reaching, @unchecked Sendable {
             let all: AsyncThrowingStream<DoorNews, Error> = line.lines("/one/live", known, silence: 35)
             var isOver = true
             for try await n in all {
+              heard()
               for e in await take(n) { c.yield(e) }
               // back in a wireless network, or out of it: the Mac is told anew how often
               if Thrift.shared.pace != pace { isOver = false; break }
             }
             if isOver { break }
           }
+          ends()
           c.finish()
-        } catch { c.finish(throwing: Self.why(error, line.base)) }
+        } catch {
+          ends()
+          c.finish(throwing: Self.why(error, line.base))
+        }
       }
       c.onTermination = { _ in run.cancel() }
+    }
+  }
+  /// when the Mac said something last, and what waits to call it silent
+  private var heardAt = Date.now, hush: Task<Void, Never>?
+  private func heard() { lock.withLock { heardAt = .now }; stopsWaiting() }
+  /// The line has come to its end: broken, or closed by ourselves. (Asked before the stream is finished: that cancels its task, and then both look the same)
+  private func ends() { if Task.isCancelled { stopsWaiting() } else { fallsSilent() } }
+  /// (also when nobody looks and the line was closed by ourselves: whoever comes back shall not see everybody grey for the second until the Mac answers)
+  private func stopsWaiting() { lock.withLock { hush?.cancel(); hush = nil } }
+  /// The line has ended. When the Mac is not back within AccountState.grace nobody knows any more who works there, so every computer counts as silent, by the rule that is there for a single one: it is shown as
+  /// it was, dimmed, and nobody in it turns. (Else the rings turned on for as long as the app was open, at the full price: docs/heat.md.) The first whole news takes it back
+  private func fallsSilent() {
+    lock.withLock {
+      guard hush == nil else { return }
+      let end = Date.now
+      hush = Task { [weak self] in
+        try? await Task.sleep(for: .seconds(AccountState.grace))
+        guard let self, !Task.isCancelled else { return }
+        let last = lock.withLock { min(heardAt, end) }.timeIntervalSince1970 * 1000
+        await MainActor.run {
+          guard !Task.isCancelled else { return }
+          board.accounts = board.accounts.map { a in var a = a; if a.silent == nil, a.answer == .ok { a.silent = last }; return a }
+          board.hearsSilence()
+        }
+      }
     }
   }
   /// While something waits for the person its terminal is looked at again now and then: another question may stand there by now, and herdr says "blocked" of both
@@ -235,7 +265,10 @@ public final class FarReach: Reaching, @unchecked Sendable {
     let missing = lock.withLock { pictures.map { ($0.key, file($0.key, $0.value)) } }.filter { !FileManager.default.fileExists(atPath: $0.1.path) }
     guard !missing.isEmpty else { return }
     // a few at a time: the Mac has only so many places at its door
-    await inTurn(missing, most: 4) { [line] (soul, to) in if let d = try? await line.fetch("/one/face?id=\(line.esc(soul))") { try? d.write(to: to, options: .atomic) } }
+    await inTurn(missing, most: 4) { [line] one in
+      if let d = try? await line.fetch("/one/face?id=\(line.esc(one.0))") { try? d.write(to: one.1, options: .atomic) }
+      return true
+    }
     await show()
   }
 
@@ -362,11 +395,11 @@ public final class FarReach: Reaching, @unchecked Sendable {
     let d = try await line.post("/one/wake", DoorWords(id: s), wait: 240)
     return try JSONDecoder().decode(Woken.self, from: d)
   }
-  public func rouse(room ids: [String]) async throws -> [String: Woken] {
-    do { return try JSONDecoder().decode([String: Woken].self, from: await line.post("/one/room", DoorIDs(ids: ids), wait: 240)) } catch let e as PurrError where e.status == 404 {
+  public func rouse(room ids: [String]) async throws -> Risen {
+    do { return try JSONDecoder().decode(Risen.self, from: await line.post("/one/room", DoorIDs(ids: ids), wait: 240)) } catch let e as PurrError where e.status == 404 {
       // (an older Mac knows no rooms: one after the other, each to a place of its own)
-      var out: [String: Woken] = [:]
-      for s in ids { out[s] = try await rouse(s) }
+      var out = Risen()
+      for s in ids { do { out.up[s] = try await rouse(s) } catch { out.wrong[s] = (error as? PurrError)?.message ?? error.localizedDescription } }
       return out
     }
   }

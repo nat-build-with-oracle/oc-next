@@ -16,7 +16,7 @@ public protocol Reaching: PurrAPI {
   func sleep(_ s: String, anyway: Bool) async throws
   func rouse(_ s: String) async throws -> Woken
   /// several who sat in one room: together, and to their old places. What only a person may answer stands with the one it is about
-  func rouse(room ids: [String]) async throws -> [String: Woken]
+  func rouse(room ids: [String]) async throws -> Risen
   /// what stands in an issue, by "owner/repo#12"
   func issueText(_ id: String) async throws -> IssueText
   /// which token this one runs on, by its name, and what is left of each (Tokens.swift)

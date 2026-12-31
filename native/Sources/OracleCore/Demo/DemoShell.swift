@@ -129,9 +129,9 @@ public final class DemoShell: Shell, @unchecked Sendable {
       T("แปลคู่มือไปแล้ว 18 จาก 24 หน้า กำลังทำหน้าเรื่องความปลอดภัย", "18 of 24 pages are translated. I am at the ones about safety."),
       T("คัดรูปวันเกิดเหลือ 60 รูปแล้วครับ\n\nที่ยังไม่แน่ใจมี 5 รูป วางไว้ให้เลือกแล้ว", "The birthday pictures are down to 60.\n\nI am not sure about five of them. They lie there for you to choose."),
     ]
+    spaces["w70"] = "evening-table"
     for (i, k) in agents.indices.filter({ agents[$0].at.isEmpty && agents[$0].session == "workshop" }).prefix(4).enumerated() {
       (agents[k].pane, agents[k].status) = ("w70:p\(i + 1)", ["done", "done", "working", "idle"][i])
-      if i == 0 { agents[k].name = "evening-table" }
       talks[agents[k].sid] = [Self.line("user", "r\(i)-0", T("สรุปงานวันนี้หน่อย", "How far are you today?"), Date.now.addingTimeInterval(-900)), Self.line("assistant", "r\(i)-1", says[i], Date.now.addingTimeInterval(-840 + 30 * Double(i)))]
     }
   }
@@ -140,6 +140,8 @@ public final class DemoShell: Shell, @unchecked Sendable {
   /// one that was opened here: its pane, and whether Claude Code still asks about its folder
   private struct Room { var at: String; var session: String; var pane: String; var name: String?; var cwd: String; var asks: Bool }
   private var rooms: [Room] = []
+  /// what a space of herdr is called
+  private var spaces: [String: String] = [:]
   /// herdr sessions with nobody in them
   private static let empty = ["ada@garden.example": ["spare"]]
   private func folders() -> String {
@@ -217,10 +219,12 @@ public final class DemoShell: Shell, @unchecked Sendable {
       let a = agents[try mine()], w = String(a.pane.prefix { $0 != ":" })
       let isAsking = boxes[a.sid] != nil || clocks[a.sid] != nil || trusts.contains(a.sid)
       return Data(["@@AGENT " + Self.text(["result": ["agent": ["agent_status": isAsking ? "blocked" : a.status, "workspace_id": w]]]), "@@PROC " + Self.text(["result": ["process_info": ["foreground_processes": [["argv": argv(a), "argv0": "claude", "cwd": a.cwd, "pid": 4711] as [String: Any]]]]]),
-        "@@SPACE " + Self.text(["result": ["workspace": ["label": w == "w70" ? "evening-table" : (a.cwd as NSString).lastPathComponent.replacingOccurrences(of: "-oracle", with: ""), "number": 2] as [String: Any]]]), "@@LAYOUT " + lies(w), "@@TALK", "@@SCREEN", Self.field].joined(separator: "\n").utf8)
+        "@@SPACE " + Self.text(["result": ["workspace": ["label": spaces[w] ?? (a.cwd as NSString).lastPathComponent.replacingOccurrences(of: "-oracle", with: ""), "number": 2] as [String: Any]]]), "@@LAYOUT " + lies(w), "@@TALK", "@@SCREEN", Self.field].joined(separator: "\n").utf8)
     }
     if script.contains("@@SITS"), let p = script.firstMatch(of: /P=\(([^)]*)\)/) {
       let all = p.1.split(separator: " ").map(String.init), w = "w\(400 + agents.count)"
+      // (they come into the space of the first, which was opened under the old name)
+      spaces[w] = all.first.flatMap { spaces[String($0.prefix { $0 != ":" })] }
       for (i, x) in all.enumerated() { if let k = agents.firstIndex(where: { $0.at == at && $0.pane == x }) { agents[k].pane = "\(w):p\(i + 1)" } }
       return Data("@@SITS \(all.indices.map { "\(w):p\($0 + 1)" }.joined(separator: " "))\n".utf8)
     }
@@ -231,6 +235,7 @@ public final class DemoShell: Shell, @unchecked Sendable {
       guard let i = dozing.firstIndex(where: { $0.sid == s.1 }) else { throw PurrError(status: 4, message: PurrError.lost) }
       var a = dozing.remove(at: i)
       (a.pane, a.status) = ("w\(300 + agents.count):p1", "idle")
+      if let l = script.firstMatch(of: /L="\$\(printf %s '([A-Za-z0-9+\/=]*)'/), let d = Data(base64Encoded: String(l.1)) { spaces["w\(300 + agents.count)"] = String(decoding: d, as: UTF8.self) }
       agents.append(a)
       let name = script.firstMatch(of: /N='([^']*)'/).map { String($0.1) } ?? "x"
       return Data("@@PANE \(a.pane.split(separator: ":")[0]) \(a.pane) \(name)\n".utf8)
@@ -467,6 +472,8 @@ public final class DemoShell: Shell, @unchecked Sendable {
     var out = ["@@WHO \(user) \(host)"]
     for (s, all) in Dictionary(grouping: these.filter { $0.at == a.target }, by: \.session).sorted(by: { $0.key < $1.key }) {
       out += ["@@IN \(s)", Self.text(["result": ["agents": all.map { ["pane_id": $0.pane, "agent": "claude", "agent_status": $0.status, "cwd": Self.hasTwin ? $0.cwd.replacing("demo-co/petkeeper-oracle", with: "zeta-co/pigment-oracle") : $0.cwd, "terminal_title_stripped": $0.title, "agent_session": ["kind": "id", "value": $0.sid]] as [String: Any] }.enumerated().map { i, a in all[i].pane.hasPrefix("w70:") ? a.merging(["name": all[i].name ?? all[i].pane]) { $1 } : a }]])]
+      let many = Dictionary(grouping: all) { String($0.pane.prefix { $0 != ":" }) }.filter { $0.value.count > 1 }.keys.sorted()
+      if !many.isEmpty { out.append("@@SPACES " + Self.text(["result": ["workspaces": many.map { ["workspace_id": $0, "label": spaces[$0] ?? ""] }]])) }
     }
     out += (Self.empty[a.target] ?? []).flatMap { ["@@IN \($0)", #"{"result":{"agents":[]}}"#] }
     out.append("@@FILES")

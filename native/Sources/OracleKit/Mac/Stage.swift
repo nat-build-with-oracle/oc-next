@@ -27,6 +27,8 @@ import SwiftUI
     NSApp.setActivationPolicy(.accessory)
     for _ in 0..<800 where window == nil { try? await Task.sleep(for: .seconds(0.01)) }
     guard let w = window else { print("STAGE no window"); exit(2) }
+    // (the size of a check is not the person's. AppKit keeps the last one for the next start, and run with the installed app each check changed how large Oracle Desk came back)
+    w.setFrameAutosaveName("")
     w.alphaValue = 0
     try? await Task.sleep(for: .seconds(0.2))
     let size = (boot.argument("size") ?? "").split(separator: "x").compactMap { Double($0) }

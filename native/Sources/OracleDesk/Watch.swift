@@ -112,7 +112,8 @@ import SwiftUI
         g.addTask { @MainActor in
           var last = Date.distantPast, fine = true
           while !Task.isCancelled {
-            if isSeen(), let p = places().first(where: { $0.id == id }), Date.now.timeIntervalSince(last) > Thrift.shared.wait(!fine ? 20 : Mood(p) == .works ? 1.5 : 12) {
+            if isSeen(), let p = places().first(where: { $0.id == id }), Date.now.timeIntervalSince(last) > Thrift.shared.wait(!fine ? 20 : Mood(p) == .works ? 1.5 : 12), !fine || self.others[id] == nil || self.isDue(p, reach) {
+              self.asks(for: p, reach)
               fine = await self.readOther(p, reach)
               last = .now
             }
@@ -187,10 +188,32 @@ import SwiftUI
   /// what the board says of it by now. It stays as it was last seen when it is there no more
   func meets(_ all: [Session]) { if let s = session, let now = all.first(where: { $0.id == s.id }) ?? all.first(where: { Self.seat($0) == Self.seat(s) }), now != s { session = now } }
 
+  /// What the open line said of a chat when it was asked for last, and when that was
+  private struct Heard { var size = 0.0, changed = 0.0, status = "", at = Date.distantPast }
+  @ObservationIgnored private var heard: [String: Heard] = [:]
+  /// On a device: is there a reason to ask for this chat? The line that is open anyway tells when one that is read here has grown, and each question more keeps the radio awake for seconds. So only when it has
+  /// grown or does something else than before, and once in five minutes, because the Mac tells of a chat's growth for ten minutes after it was read. On the Mac itself: always, at the pace it had
+  private func isDue(_ s: Session, _ reach: any Reaching, every: Double = 300) -> Bool {
+    guard reach is FarReach, let was = heard[s.id] else { return true }
+    let now = reach.board.sizes[s.id]
+    return now?.size ?? 0 != was.size || now?.changed ?? 0 != was.changed || s.status != was.status || -was.at.timeIntervalSinceNow > every
+  }
+  /// (written down before it is asked: what comes meanwhile is a reason again)
+  private func asks(for s: Session, _ reach: any Reaching) { let now = reach.board.sizes[s.id]; heard[s.id] = Heard(size: now?.size ?? 0, changed: now?.changed ?? 0, status: s.status, at: .now) }
+  /// How often the open chat is asked for whether or not the line said something. In sight and at work every two seconds, because one reads along, but not on a phone's line; a question that waits every 20,
+  /// because another one may stand there by now; and while something is on its way or did not work, as always
+  private var most: Double {
+    if trouble != nil || isSending || !mine.isEmpty { return 0 }
+    guard let s = session, stand == .open else { return 300 }
+    if Mood(s) == .needs { return 20 }
+    return Mood(s) == .works && !isScreen && !isCanvas && !isMission && !Thrift.shared.saves ? 0 : 300
+  }
+
   /// reads it again and again, for as long as somebody looks: often while it works, seldom while only its face is there
   func follow(_ reach: any Reaching, isSeen: @escaping () -> Bool) async {
     while !Task.isCancelled {
-      if let s = session, isSeen() {
+      if let s = session, isSeen(), !isRead || mark.of != s.id || isDue(s, reach, every: most) {
+        asks(for: s, reach)
         do {
           try await read(s, reach)
           // hours of work and hardly a word in them: once further up by itself, so that there is something to read
@@ -205,7 +228,8 @@ import SwiftUI
         }
       }
       let pause = session?.isAsleep == true && !isSending ? 30.0 : stand != .open ? 8.0 : session.map(Mood.init) == .works ? 2 : 4
-      try? await Task.sleep(for: .seconds(Thrift.shared.wait(pause)))
+      // (a device only looks here whether there is a reason: that wakes no radio. Where something is wrong it asks as seldom as it did)
+      try? await Task.sleep(for: .seconds(reach is FarReach && trouble == nil && most > 0 ? 2 : Thrift.shared.wait(pause)))
     }
   }
   private func read(_ s: Session, _ reach: any Reaching) async throws {
