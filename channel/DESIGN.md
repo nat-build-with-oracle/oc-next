@@ -71,19 +71,24 @@ later press changes nothing. If Discord is away the question stands at the compu
 | proves | the gateway and the plugin: every row above except "its plugin has stopped" and "refuses the token"; who gets in; no token in log, book or conversation | that Claude Code really does what the stand-in pretends: it takes the messages, the hook gives the receipt also in the middle of a turn, a yes from Discord lets a command run, and a message wakes it in the same conversation |
 | does **not** prove | anything about Claude Code itself | breaks of the lines, two at once, or an answer by a real model |
 
-**Neither proves** the real Discord, or waking through `desk wake`: both checks wake with a small script of their own.
+**Neither proves** the real Discord, or a real oracle woken through `desk wake`: both checks wake with a small script of their own.
 
 Without an account the real Claude Code says "Channels are not currently available": it fetches that switch from Anthropic for people who are signed in. So the first check needs a stand-in.
 `check-real.sh` was right with Claude Code 2.1.358; run it after every update.
 
-## The open one: a question at every start
+## The question at every start
 
 A channel that is not on Anthropic's list starts only with `--dangerously-load-development-channels`, and then Claude Code asks "I am using this for local development" **every time, also
-when it is woken**. `check-real.sh` presses it for its own session. With a real oracle nobody may be there to press it, and the message waits. Ways out, for a person to choose:
+when it is woken**. Nobody may be there to press it, and the message would wait. So Oracle Desk and Oracle One press it when they wake somebody, on these conditions (`Sleeping.swift`, `asksForOurChannel`):
 
-1. an organisation on a Team, Enterprise or Console plan puts the plugin on its own list (`allowedChannelPlugins`): no question any more
-2. the person allows Oracle Desk, once and for this plugin alone, to press it when it wakes somebody
-3. it stays, and the person presses it
+- the question names `plugin:gateway@oc-next` and nothing else
+- the oracle was started with exactly that before it went to sleep
+
+About every other channel, and at the first start by hand, the person is asked. `native/scripts/sleep.sh` tries all three with a stand-in for Claude Code. The plugin has to come from the marketplace of this
+repository, called `oc-next`: `claude plugin marketplace add`, `claude plugin install gateway@oc-next`. An organisation on a Team, Enterprise or Console plan can put it on its own list
+(`allowedChannelPlugins`) instead, and there is no question at all.
+
+Oracle Desk still says "its bot goes offline" when it lets such an oracle sleep. With this gateway that is not so; to be changed when the first real bot has moved.
 
 ## What our bots use today
 

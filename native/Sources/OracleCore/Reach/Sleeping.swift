@@ -190,7 +190,7 @@ extension Reach {
       r = p
       remember(p)
     }
-    var picked = 0
+    var picked = 0, pressed = 0
     for n in 0..<200 {
       await look(a)
       let s = String(decoding: try await shell.run(Scripts.glance(r), in: a, wait: 10), as: UTF8.self)
@@ -205,6 +205,8 @@ extension Reach {
       }
       // a long talk of some days ago: Claude Code offers a summary in its place. It is the same talk or none
       if s.contains(Scripts.whole), picked < 3 { picked += 1; _ = try? await shell.run(Scripts.take(r, Scripts.whole), in: a, wait: 15); continue }
+      // (at every start Claude Code asks about a channel that is not on Anthropic's list. For the one of our gateway the person has said yes, once; for any other it is theirs)
+      if nap.flags.contains(Reading.ourChannel), Reading.asksForOurChannel(s), pressed < 3 { pressed += 1; _ = try? await shell.run(Scripts.take(r, Reading.channelYes), in: a, wait: 15); continue }
       if Reading.asksForTrust(s) { return stands(nap, r, .trust) }
       if n > 12, Reading.waits(s) { return stands(nap, r, .asks(s)) }
       try await Task.sleep(for: .milliseconds(n < 20 ? 250 : 600))
@@ -425,6 +427,14 @@ extension Reading {
     let l = screen.split(separator: "\n", omittingEmptySubsequences: true).map { $0.trimmingCharacters(in: .whitespaces) }, rules = l.indices.filter { l[$0].hasPrefix(String(repeating: "─", count: 20)) }
     guard rules.count > 1, menu(screen) == nil else { return false }
     return l[(rules[rules.count - 2] + 1)..<rules[rules.count - 1]].contains { $0.hasPrefix("❯") || $0.hasPrefix("!") }
+  }
+  /// The channel of channel/gateway, and the question about it: that one and no other stands in its list
+  static let ourChannel = "plugin:gateway@oc-next", channelYes = "I am using this for local development"
+  static func asksForOurChannel(_ screen: String) -> Bool {
+    let l = screen.split(separator: "\n").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }, at = l.indices.filter { l[$0].hasPrefix("Channels:") }
+    // (right under it stand the choices: a list that goes on in a second line holds more than this one)
+    guard at.count == 1, l[at[0]] == "Channels: " + ourChannel, at[0] + 1 < l.count else { return false }
+    return l[at[0] + 1].hasSuffix(channelYes)
   }
   static func isAwake(_ d: Data) -> Bool { String(decoding: d, as: UTF8.self).split(separator: "\n").contains("@@AWAKE") }
 
