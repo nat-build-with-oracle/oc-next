@@ -41,6 +41,10 @@ public struct PurrError: Error, Equatable, Sendable, LocalizedError {
 extension PurrAPI {
   /// a question with boxes: made-up data has none
   public func choose(_ session: String, several: [Int], text: String?) async throws { throw PurrError(status: 501, message: "not here") }
+  /// (a purrbot takes no question along)
+  public func choose(_ session: String, option: Int?, several: [Int]?, text: String?, cancel: Bool, of q: WireMenu) async throws {
+    if let several, !cancel { try await choose(session, several: several, text: text) } else { try await choose(session, option: option, text: text, cancel: cancel) }
+  }
   /// a pane takes only words: the files are named by where they lie
   public func type(_ text: String, files: [String], into session: String) async throws {
     try await type(text + (files.isEmpty ? "" : (text.isEmpty ? "" : "\n\n") + "(attached: \(files.joined(separator: ", ")))"), into: session)
@@ -65,6 +69,8 @@ public protocol PurrAPI: Sendable {
   func approve(_ id: String, allow: Bool, always: Bool, reason: String?) async throws
   func choose(_ session: String, option: Int?, text: String?, cancel: Bool) async throws
   func choose(_ session: String, several: [Int], text: String?) async throws
+  /// the same, and only for this question: another one may stand there when the answer gets there
+  func choose(_ session: String, option: Int?, several: [Int]?, text: String?, cancel: Bool, of q: WireMenu) async throws
   func rename(_ session: String, to title: String) async throws
   func wake(_ session: String) async throws
   func sleep(_ session: String) async throws

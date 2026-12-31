@@ -126,7 +126,7 @@ struct Working: View {
       Button { withAnimation(Motion.isLess ? nil : .easeOut(duration: 0.2)) { desk.showsWork.toggle() } } label: {
         HStack(spacing: 8) {
           Txt(moods.isEmpty ? due > 0 ? L("ที่ขอให้เตือน", "You asked for it") : L("เพิ่งเสร็จ", "Just finished") : L("กำลังทำงาน", "At work"), .crew, T.text).fixedSize()
-          if works > 0 { Txt("\(works)", .crew.weight(.regular), T.text2).monospacedDigit() }
+          if works > 0 { Txt("\(works)", .crew.weight(.regular), T.text2).monospacedDigit().fixedSize() }
           // (large, whoever waits says so)
           if needs > 0, !open { Txt(L("รอคุณตอบ \(needs)", "\(needs) waiting for you"), .small.weight(.semibold), T.needsText).lineLimit(1).fixedSize().padding(.leading, 4) }
           if due > 0 { HStack(spacing: 4) { Image(systemName: "bell.fill").font(.system(size: 10.5)).foregroundStyle(T.accentText); Txt(L("เตือน \(due)", due == 1 ? "1 reminder" : "\(due) reminders"), .small.weight(.semibold), T.accentText).fixedSize() }.padding(.leading, 6) }

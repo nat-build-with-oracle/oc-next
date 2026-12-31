@@ -1,4 +1,5 @@
 import Foundation
+import Observation
 
 // Which model somebody thinks with, and how hard; and another one for it (Nat, 31 Dec 2026: "show current model / effort and change switch"). Claude Code writes both beside everything it says, so nobody
 // has to be asked. To change them there is only the list that `/model` brings up in its terminal: `/model NAME` and `/effort LEVEL` would make it the choice for every new session of that account. In
@@ -26,6 +27,20 @@ public struct Mind: Codable, Equatable, Sendable {
     if let m = id.firstMatch(of: /^claude-(\d+)(?:-(\d{1,2}))?-([a-z]+)/) { return m.3.prefix(1).uppercased() + m.3.dropFirst() + " \(m.1)" + (m.2.map { ".\($0)" } ?? "") }
     return id
   }
+}
+/// With which model each of them thinks, by the id of its session: as far as its chat was read here, and what was chosen for it since
+@MainActor @Observable public final class Minds {
+  public static let shared = Minds()
+  public private(set) var of: [String: Mind] = [:]
+  /// since when each is so, ms. Apart from the rest: a chat is drawn anew when there is something else to show, and not with everything it says
+  @ObservationIgnored private var since: [String: Double] = [:]
+  /// what the conversation says. What was chosen since is newer, until it has said something with that
+  public func reads(_ id: String, _ all: [WireMessage]) {
+    guard let m = Mind(all), (m.at ?? 0) >= (since[id] ?? 0) else { return }
+    since[id] = m.at
+    if of[id]?.name != m.name || of[id]?.effort != m.effort { of[id] = m }
+  }
+  public func chose(_ id: String, _ m: Mind) { (of[id], since[id]) = (m, m.at) }
 }
 struct DoorMind: Codable, Sendable { var id: String, model: String; var effort: String? }
 
@@ -61,6 +76,8 @@ extension Scripts {
       case $L in *'Switch model?'*) [ -n "$Y" ] || { printf '%s\n' "$L" | grep -qE '❯ 1\. Yes' || leave '\#(PurrError.noList)'; Y=1; h pane send-keys $P Enter >/dev/null; }; continue;; esac
       T=$(printf '%s\n' "$L" | grep -E 'Set model to .* for this session|Kept model as' | tail -n 1); [ -n "$T" ] && break
     done
+    # (for a moment herdr still sees the list, calls it blocked, and would refuse the person's next words)
+    for i in $(seq 40); do case "$(h pane get $P)" in *'"agent_status":"blocked"'*) sleep 0.1;; *) break;; esac; done
     [ -z "$K" ] || back
     [ -n "$T" ] || { echo '\#(PurrError.noList)' >&2; exit 8; }
     echo "@@MIND $H|$T"

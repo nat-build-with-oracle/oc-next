@@ -689,9 +689,12 @@ public final class Reach: Reaching, @unchecked Sendable {
     }) { await look(b.account) }
     return m
   }
-  // Every key is seen on the screen before the next one, and the one that decides is pressed only when the pane shows what was chosen, under the same question: nobody
+  // Every key is seen on the screen before the next one, and each is pressed only while the pane shows the question that was answered, as it was seen there (Scripts.alone): nobody
   // says what they did not choose. (A question that counts down does not hear a Return that comes 100 ms after an arrow, either)
-  private func press(_ b: Body, _ keys: [String]) async throws { if !keys.isEmpty { _ = try await shell.run(Scripts.keys(b, keys), in: b.account, wait: 10) } }
+  private func press(_ b: Body, _ keys: [String], at m: Reading.Menu) async throws { if !keys.isEmpty { try await goes(Scripts.keys(b, keys, at: m), b, wait: 10) } }
+  private func goes(_ script: String, _ b: Body, wait: Double) async throws {
+    do { _ = try await shell.run(script, in: b.account, wait: wait) } catch let e as PurrError where e.message == PurrError.another.message { throw PurrError.another }
+  }
   /// the menu as it stands, once it is as it should be
   private func seen(_ s: String, _ was: Reading.Menu, _ fits: (Reading.Menu) -> Bool) async throws -> Reading.Menu {
     for i in 0..<12 {
@@ -706,46 +709,59 @@ public final class Reach: Reaching, @unchecked Sendable {
   /// the cursor onto line n; the line that sends is one after the last choice
   private func go(_ s: String, _ b: Body, _ m: Reading.Menu, to n: Int) async throws -> Reading.Menu {
     guard m.cursor != n else { return m }
-    try await press(b, Reading.way(m.cursor, n))
+    try await press(b, Reading.way(m.cursor, n), at: m)
     let now = try await seen(s, m) { $0.cursor == n }
     try await Task.sleep(for: .milliseconds(200))
     return now
   }
-  public func choose(_ s: String, option: Int?, text: String?, cancel: Bool) async throws {
-    let b = try pane(s)
-    if cancel { try await press(b, ["esc"]) } else {
-      guard let m = Reading.menu(try await screen(s)), let n = option, let o = m.wire.options.first(where: { $0.n == n }) else { throw PurrError(status: 409, message: "it does not ask any more") }
+  /// The question as it stands there now. q: the one that is answered, and no other. Whoever answers has looked a moment ago, an iPad through the network: meanwhile somebody else may have answered it,
+  /// and their first choice would go to a question that they have never seen
+  private func asked(_ s: String, _ q: WireMenu?) async throws -> Reading.Menu {
+    guard let m = Reading.menu(try await screen(s)) else { throw PurrError(status: 409, message: "it does not ask any more") }
+    guard q == nil || m.wire.asks(q) else { throw PurrError.another }
+    return m
+  }
+  public func choose(_ s: String, option: Int?, text: String?, cancel: Bool) async throws { try await choose(s, option: option, text: text, cancel: cancel, of: nil) }
+  public func choose(_ s: String, several: [Int], text: String?) async throws { try await choose(s, several: several, text: text, of: nil) }
+  public func choose(_ s: String, option: Int?, several: [Int]?, text: String?, cancel: Bool, of q: WireMenu) async throws {
+    if let several, !cancel { try await choose(s, several: several, text: text, of: q) } else { try await choose(s, option: option, text: text, cancel: cancel, of: q) }
+  }
+  private func choose(_ s: String, option: Int?, text: String?, cancel: Bool, of q: WireMenu?) async throws {
+    let b = try pane(s), m = try await asked(s, q)
+    // (an Esc that comes too late would stop its work)
+    if cancel { try await press(b, ["esc"], at: m) } else {
+      guard let n = option, let o = m.wire.options.first(where: { $0.n == n }) else { throw PurrError(status: 409, message: "it does not ask any more") }
       // of several this one alone
-      if m.sends { return try await choose(s, several: [n], text: text) }
-      _ = try await go(s, b, m, to: n)
-      if o.text == true, let text, !text.isEmpty { _ = try await shell.run(Scripts.words(b, Self.line(text)), in: b.account, wait: 20) } else { try await press(b, ["Enter"]) }
+      if m.sends { return try await choose(s, several: [n], text: text, of: m.wire) }
+      let at = try await go(s, b, m, to: n)
+      if o.text == true, let text, !text.isEmpty { try await goes(Scripts.words(b, Self.line(text), at: at), b, wait: 20) } else { try await press(b, ["Enter"], at: at) }
     }
     Task { await look(b.account) }
   }
   /// the boxes as they are wanted, words of one's own into theirs, and then the line that sends all of it
-  public func choose(_ s: String, several: [Int], text: String?) async throws {
-    let b = try pane(s), wanted = Set(several), words = Self.line(text ?? "")
-    guard let m = Reading.menu(try await screen(s)), m.sends, let own = m.wire.options.last?.n else { throw PurrError(status: 409, message: "it does not ask any more") }
+  private func choose(_ s: String, several: [Int], text: String?, of q: WireMenu?) async throws {
+    let b = try pane(s), wanted = Set(several), words = Self.line(text ?? ""), m = try await asked(s, q)
+    guard m.sends, let own = m.wire.options.last?.n else { throw PurrError(status: 409, message: "it does not ask any more") }
     func right(_ m: Reading.Menu) -> Bool { m.wire.options.allSatisfy { $0.n == own || $0.on == wanted.contains($0.n) } }
     // (that box is ticked for as long as words are in it)
     func isOwn(_ m: Reading.Menu) -> Bool { m.wire.options.last?.on == true }
     var at = m
     let (keys, end) = Reading.ticks(m, wanted)
-    if !keys.isEmpty { try await press(b, keys); at = try await seen(s, m) { $0.cursor == end && right($0) } }
+    if !keys.isEmpty { try await press(b, keys, at: m); at = try await seen(s, m) { $0.cursor == end && right($0) } }
     let writes = wanted.contains(own) && !words.isEmpty
     if writes || (isOwn(at) && !wanted.contains(own)) {
       at = try await go(s, b, at, to: own)
       // what somebody had typed there before goes first
-      if isOwn(at) { try await press(b, Reading.wipe(at.wire.options.last?.label ?? "")); at = try await seen(s, m) { !isOwn($0) } }
+      if isOwn(at) { try await press(b, Reading.wipe(at.wire.options.last?.label ?? ""), at: at); at = try await seen(s, m) { !isOwn($0) } }
       if writes {
-        _ = try await shell.run(Scripts.type(b, words), in: b.account, wait: 20)
+        try await goes(Scripts.type(b, words, at: at), b, wait: 20)
         // (in a small terminal they can push the question off it: out with them again)
-        do { at = try await seen(s, m, isOwn) } catch { try? await press(b, Reading.wipe(words)); throw error }
+        do { at = try await seen(s, m, isOwn) } catch { _ = try? await shell.run(Scripts.keys(b, Reading.wipe(words)), in: b.account, wait: 10); throw error }
       }
     }
     at = try await go(s, b, at, to: own + 1)
     guard right(at), isOwn(at) == wanted.contains(own) else { throw PurrError.another }
-    try await press(b, ["Enter"])
+    try await press(b, ["Enter"], at: at)
     Task { await look(b.account) }
   }
   /// a line break would send the words before they are all there

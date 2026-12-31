@@ -8,7 +8,7 @@ extension Desk {
   func goesHome() {
     opener?.leave()
     menu.close()
-    (seek, asksSleep, slate.near, pad.hasIdea) = (nil, nil, nil, false)
+    (seek, asksSleep, slate.near, pad.hasIdea, pile) = (nil, nil, nil, false, nil)
     if ground(width).isFull { if let w = filled { fills(w) }; if ground(width).isFull { horn = nil; for w in opened { fold(w) } } }
     if !isFirst { if level == chosen { back() } else { show(chosen) } }
     comesHome()

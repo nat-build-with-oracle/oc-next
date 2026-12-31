@@ -24,7 +24,7 @@ struct Overview<Top: View>: View {
   @State private var over = false
   @State private var heal: CGFloat = 0
   var body: some View {
-    let all = desk.rows(under: over || Boot.shared.nav.hovered == "page"), pins = desk.pinsAside ? [] : desk.pins, isList = desk.page.isList
+    let all = desk.rows(under: over || Boot.shared.nav.hovered == "page"), pins = desk.pinsAside ? [] : desk.pins, isList = desk.page.isList && desk.pile == nil
     GeometryReader { g in
       // whoever is looked at stands beside the page, not on it
       let ground = desk.under(g.size.width), isGone = desk.ground(g.size.width).isFull, width = g.size.width - ground.taken, narrow = width < 600, slim = width < 480 || g.size.height < 420
@@ -39,17 +39,18 @@ struct Overview<Top: View>: View {
               VStack(alignment: .leading, spacing: 0) {
                 Summary(desk: desk, machines: all, width: width).headText(desk.isPhone ? .xxLarge : .accessibility5).padding(.top, pins.isEmpty ? 0 : 12)
                 if desk.list != nil, desk.list != .canvas, desk.list?.isApp != true { Working(desk: desk, width: min(1100, width)).headText(desk.isPhone ? .xLarge : .accessibility5) }
-                if desk.page.isList { if desk.showsRooms { RoomsLine(desk: desk) }; SoundingLine(desk: desk); SmartLine(desk: desk) }
+                if isList { if desk.showsRooms { RoomsLine(desk: desk) }; SoundingLine(desk: desk); SmartLine(desk: desk) }
               }.frame(maxWidth: 1100).frame(maxWidth: .infinity)
               // (what the person has put there, on the first page alone. All of them live in Apps)
-              if desk.isFirst { PluginTiles(desk: desk, width: width) }
+              if desk.isFirst, desk.pile == nil { PluginTiles(desk: desk, width: width) }
+              if let p = desk.pile { UnreadPage(desk: desk, pile: p) }
               #if os(macOS)
               let lacks = isList ? Missing(all) : nil, rows = lacks == .herdr ? all.filter { !$0.isHere } : all
               if let lacks { MissingCard(what: lacks) }
               #else
               let rows = all
               #endif
-              VStack(spacing: 0) { if desk.list == .works { ForEach(desk.works) { WorkRow(desk: desk, w: $0) } } else if isList { if !rows.isEmpty { FoldKeys(desk: desk) }; ForEach(rows) { MachineRow(desk: desk, m: $0) } } }.headText(desk.isPhone ? .xLarge : .accessibility5).padding(.horizontal, narrow ? 8 : 24).onHover { over = $0 }
+              VStack(spacing: 0) { if isList, desk.list == .works { ForEach(desk.works) { WorkRow(desk: desk, w: $0) } } else if isList { if !rows.isEmpty { FoldKeys(desk: desk) }; ForEach(rows) { MachineRow(desk: desk, m: $0) } } }.headText(desk.isPhone ? .xLarge : .accessibility5).padding(.horizontal, narrow ? 8 : 24).onHover { over = $0 }
               if desk.list == .tasks { TasksPage(desk: desk) }
               if desk.list == .canvas { SlatePage(desk: desk, wide: min(1680, width), tall: max(360, g.size.height - (slim ? 170 : pins.isEmpty ? 276 : 340))) }
               if desk.list == .rooms { RoomsPage(desk: desk, width: min(1100, width)) }
@@ -74,6 +75,7 @@ struct Overview<Top: View>: View {
           // (the page does not move for a keyboard, and on a phone that one lies over the field)
           .onChange(of: desk.pad.isJotting) { if desk.pad.isJotting, narrow, Hand.hasTouch { withAnimation(Motion.isLess ? nil : .easeOut(duration: 0.25)) { to.scrollTo("jot", anchor: UnitPoint(x: 0.5, y: 0.03)) } } }
           .onChange(of: desk.isFirst, initial: true) { if desk.isFirst { desk.comesHome() } }
+          .onChange(of: desk.pile == nil) { to.scrollTo("top", anchor: .top) }.onAppear { desk.watchesReading() }
           .onChange(of: desk.metered, initial: true) { _, now in PageMeter.shared.remembers = desk.remembers; PageMeter.shared.shows(now) }
           .onChange(of: desk.homes) { withAnimation(Motion.isLess ? nil : .easeOut(duration: 0.25)) { to.scrollTo("top", anchor: .top) } }
           .onChange(of: desk.packs.filter(\.isPlaced).map(\.id), initial: true) { desk.settle() }
@@ -99,7 +101,7 @@ struct Overview<Top: View>: View {
     }
   }
   private func foot(_ narrow: Bool) -> some View {
-    let isList = desk.page.isList
+    let isList = desk.page.isList && desk.pile == nil
     return HStack { if isList { Txt(L("หนึ่งขีด = หนึ่ง session", "One tick = one session"), .small, T.text2) }; Spacer(minLength: 12); if let v = Bundle.main.object(forInfoDictionaryKey: "CalVer") as? String, !v.isEmpty { Txt(v, .small, T.text2).textSelection(.enabled) }; if !narrow { Spacer(minLength: 12) }; if !narrow, isList { Txt(L("กดเครื่องหรือทีมเพื่อกาง กดค้างเพื่อส่งถึงทุกคน", Hand.hasTouch ? "Tap a computer or a team to open it, hold it to message everybody" : "Click a computer or a team to open it, hold it to message everybody"), .small, T.text2) } }
       .padding(.horizontal, narrow ? 24 : 40).padding(.top, 22).padding(.bottom, 26)
   }
@@ -135,11 +137,11 @@ private struct Summary: View {
         else if !desk.isPhone { PageDeeds(desk: desk).padding(.bottom, narrow ? 2 : 8) }
       }.accessibilityElement(children: .contain)
       if narrow {
-        if isCanvas { SlateFaces(desk: desk) } else if !isApps { MoodLine(all: all, lost: lost, isShort: app != nil) }
+        if isCanvas { SlateFaces(desk: desk) } else if !isApps { MoodLine(desk: desk, all: all, lost: lost, isShort: app != nil) }
         if isApps, AppFind.one.isOpen { FindField(desk: desk) } else if !all.isEmpty { PackSwitch(desk: desk, plan: plan) }
       } else {
         // (in Apps the field stands where the moods are, on the page of canvases the faces, and as high: so the bar never goes up or down)
-        let moods = MoodLine(all: all, lost: lost).opacity(isApps || isCanvas ? 0 : 1).accessibilityHidden(isApps || isCanvas).frame(width: plan.isBelow ? nil : max(0, plan.beside), alignment: .leading).frame(maxWidth: plan.isBelow ? .infinity : nil, alignment: .leading)
+        let moods = MoodLine(desk: desk, all: all, lost: lost).opacity(isApps || isCanvas ? 0 : 1).allowsHitTesting(!isApps && !isCanvas).accessibilityHidden(isApps || isCanvas).frame(width: plan.isBelow ? nil : max(0, plan.beside), alignment: .leading).frame(maxWidth: plan.isBelow ? .infinity : nil, alignment: .leading)
           .overlay(alignment: .leading) { if isApps { FindField(desk: desk).frame(maxWidth: 440) } else if isCanvas { SlateFaces(desk: desk).padding(.trailing, plan.isBelow ? 0 : 8) } }
         if plan.isBelow { moods; if !all.isEmpty { PackSwitch(desk: desk, plan: plan) } }
         else { HStack(alignment: .center, spacing: 0) { moods; Spacer(minLength: 0); if !all.isEmpty { PackSwitch(desk: desk, plan: plan) } } }

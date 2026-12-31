@@ -82,6 +82,7 @@ extension OracleStore {
         if !first, !missed, same { for m in messages.suffix(20) where m.at == nil && c.seen[m.id] == nil && !c.all.contains(where: { $0.id == m.id }) { c.seen[m.id] = .now } }
         c.etag = got.etag
         c.all = messages
+        Minds.shared.reads(ses, got.messages)
         c.grew = first ? nil : .now
       }
       c.phase = .ready
@@ -236,13 +237,13 @@ extension OracleStore {
           if running[place(id)] == nil { if chat(id)?.session == ses { c.expecting = .now }; readsOn(id); await loadStates() }
           return true
         }
-        // purrbot presses on whatever stands on the pane's screen when the answer comes, and names no question: so look first
-        let now = try await menu(of: ses)
-        if now?.id != ask.id { answered.remove(ask.id); show(now, on: ses); throw now == nil ? PurrError.late : .another }
+        // purrbot presses on whatever stands on the pane's screen when the answer comes, and names no question: so look first. (Reach looks once more, and takes the question along for that)
+        let m = try await api.menu(ses), now = m.map { card($0, of: ses) }
+        guard let m, now?.id == ask.id else { show(now, on: ses); throw now == nil ? PurrError.late : .another }
         switch a {
-        case .choose(let n, let text): try await api.choose(ses, option: n, text: text, cancel: false)
-        case .several(let all, let text): try await api.choose(ses, several: all, text: text)
-        default: try await api.choose(ses, option: nil, text: nil, cancel: true)
+        case .choose(let n, let text): try await api.choose(ses, option: n, several: nil, text: text, cancel: false, of: m)
+        case .several(let all, let text): try await api.choose(ses, option: nil, several: all, text: text, cancel: false, of: m)
+        default: try await api.choose(ses, option: nil, several: nil, text: nil, cancel: true, of: m)
         }
         wrote(ses)
         // it goes on at once: say so now, purrbot sees it about a second later
@@ -255,9 +256,11 @@ extension OracleStore {
         // question, after that they are a new one.
         Task { try? await Task.sleep(for: .seconds(3)); answered.remove(ask.id); await loadStates() }
         return true
-      } catch let e as PurrError where e == .another { c.problem = e.message } catch let e as PurrError where e == .late || e.status == 404 || e.status == 409 {
-        // answered elsewhere, or it had waited too long: whoever pressed Allow must not believe that it runs
-        c.problem = PurrError.late.message
+      } catch let e as PurrError where e == .another || e == .late || e.status == 404 || e.status == 409 {
+        // answered elsewhere, or it had waited too long, or it asks something else by now: whoever pressed Allow must not believe that it runs
+        c.problem = e == .another ? e.message : PurrError.late.message
+        // (a terminal may ask the very same again, and it has to stand there then: this answer did not go in. A request comes only once)
+        if ask.request == nil { answered.remove(ask.id) }
         await loadStates()
       } catch {
         // it did not arrive: the question is back at once, also while there is no connection

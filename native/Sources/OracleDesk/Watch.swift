@@ -36,7 +36,7 @@ import SwiftUI
   /// it stands open, and has its own place in a window with room for it
   var isBeside: Bool { session != nil && stand == .open }
   private(set) var session: Session? { didSet { if oldValue?.id != session?.id { version += 1 } } }
-  var stand = Stand.open { didSet { if stand == .open { news = 0; word = nil } else { Self.count += 1; used = Self.count; if !isKept { came = Self.count }; (isKept, rest, stays) = (true, stand, false) } } }
+  var stand = Stand.open { didSet { if stand == .open { news = 0; word = nil; Boot.shared.store.seesNews() } else { Self.count += 1; used = Self.count; if !isKept { came = Self.count }; (isKept, rest, stays) = (true, stand, false) } } }
   private static var count = 0
   private(set) var talk: [Message] = [] { didSet { version += 1 } }
 
@@ -62,6 +62,10 @@ import SwiftUI
   @ObservationIgnored var turning = 0
   /// what lies on its canvas, in the place of what was said
   var isCanvas = false { didSet { if isCanvas { (isScreen, isMission) = (false, false) } } }
+  /// How far each chat was read on this screen, for Oracle One may note it later (Unread.swift). One is read here while its words stand open, and not its canvas or its mission in their place
+  static var readTo: [String: String] = [:]
+  func shows(_ id: String) -> Bool { stand == .open && !isCanvas && !isMission && (session?.id == id || isAll && others[id] != nil) }
+  private func reads(_ id: String, _ all: [Message]) { if shows(id), Boot.shared.store.isFront { Self.readTo[id] = Transcript.mark(all) } }
   func turn(all: Bool) {
     guard all != isAll else { return }
     (isAll, shown) = (all, Self.some)
@@ -133,7 +137,7 @@ import SwiftUI
     } catch { o.trouble = (error as? PurrError)?.message ?? error.localizedDescription }
     // (somebody else is looked at by now, or that place itself)
     guard !Task.isCancelled, let s = session, s.soul == soul, s.id != p.id else { return true }
-    if isNew || o.trouble != was?.trouble { others[p.id] = o }
+    if isNew || o.trouble != was?.trouble { others[p.id] = o; reads(p.id, o.talk) }
     return o.trouble == nil
   }
   private static func isRead(_ m: Message) -> Bool {
@@ -177,7 +181,7 @@ import SwiftUI
       if let old = session, old.soul == s.soul { if isRead { others[old.id] = Other(session: old, talk: talk, etag: mark.of == old.id ? mark.etag : nil, trouble: trouble) }; others[s.id] = nil } else { others = [:] }
       (draft, problem, answering, ticked, terminal) = (Self.drafts[Self.seat(s)] ?? "", nil, nil, [], nil)
       (talk, asks, isRead, trouble, mark, shown) = ([], nil, false, nil, ("", nil), Self.some)
-      (mindTrouble, recall, recallTrouble) = (nil, nil, nil)
+      (mindTurn.trouble, recall, recallTrouble) = (nil, nil, nil)
       (isAloud, heardTo) = (Self.aloud.contains(Self.seat(s)), nil)
       if let known, !known.talk.isEmpty { (talk, isRead, mark) = (known.talk, true, (s.id, known.etag)) }
     }
@@ -245,6 +249,7 @@ import SwiftUI
     mark.etag = r.etag
     if isRead, stand != .open, let now = Self.last(all), now != Self.last(talk) { news += 1; word = Transcript.oneLine(Transcript.plain(now), 90) }
     talk = all
+    reads(s.id, all)
     // words that went out from here are in the transcript by now
     mine.removeAll { m in
       guard m.seat == Self.seat(s) || m.session == s.session, let there = all.first(where: { $0.author == .me && !m.known.contains($0.id) && Self.same($0.text, m.message.text) && $0.files.isEmpty == m.message.files.isEmpty }) else { return false }
@@ -369,8 +374,7 @@ import SwiftUI
   var isRecalling = false
   var recallTrouble: String?
   /// another model is on its way, and why that did not work (MindLine.swift)
-  var isThinking = false
-  var mindTrouble: String?
+  let mindTurn = MindTurn()
   private static var aparts: Set<String> = []
   private func putsAway(_ s: Session) { let seat = Self.seat(s); (Self.drafts[seat], Self.keptBags[seat]) = (draft, bags); if isApart { Self.aparts.insert(seat) } else { Self.aparts.remove(seat) } }
   /// words that went out and do not stand in the transcript yet. known: messages of the same words that stood there before
@@ -475,22 +479,21 @@ import SwiftUI
       }
     }
   }
-  func answer(_ n: Int, _ text: String? = nil, _ reach: any Reaching) { reply(n, reach, ownWords: text != nil) { try await reach.choose($0.id, option: n, text: text, cancel: false) } }
+  func answer(_ n: Int, _ text: String? = nil, _ reach: any Reaching) { reply(n, reach, ownWords: text != nil) { try await reach.choose($0.id, option: n, several: nil, text: text, cancel: false, of: $1) } }
   /// all that is ticked; words of one's own come from the field
   func answerTicked(_ reach: any Reaching) {
     let all = ticked.sorted(), own = asks?.options.first { $0.text == true }?.n, text = own.map(ticked.contains) == true ? draft.trimmingCharacters(in: .whitespacesAndNewlines) : nil
     guard !all.isEmpty, text != "" else { if text == "" { focus.call() }; return }
-    reply(0, reach, ownWords: text != nil) { try await reach.choose($0.id, several: all, text: text) }
+    reply(0, reach, ownWords: text != nil) { try await reach.choose($0.id, option: nil, several: all, text: text, cancel: false, of: $1) }
   }
-  private func reply(_ n: Int, _ reach: any Reaching, ownWords: Bool, _ go: @escaping (Session) async throws -> Void) {
+  private func reply(_ n: Int, _ reach: any Reaching, ownWords: Bool, _ go: @escaping (Session, WireMenu) async throws -> Void) {
     // nobody can have read a question that came just now: that click was meant for something else
     guard answering == nil, asked.timeIntervalSinceNow < -0.6, let s = session, let q = asks else { return }
     (answering, problem) = (n, nil)
     Task {
       do {
-        // whatever its terminal asks takes the answer: so it is looked at once more
-        guard q.asks(try await reach.menu(s.id)) else { throw PurrError.another }
-        try await go(s)
+        // (whatever its terminal asks takes the answer. So this question goes along, and there it is looked at whether it still stands: Reach.choose)
+        try await go(s, q)
         Boot.shared.store.files.wrote(to: s)
         done = (q, .now)
         if session?.id == s.id { asks = nil; if ownWords { draft = "" }; scroller.jump() }
