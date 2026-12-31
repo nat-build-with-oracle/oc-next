@@ -166,12 +166,12 @@ check "desk list says who sleeps" list '"asleep":[0-9]+'
 check "a press gives the yes" cmd 'NAPS .*Solis@'
 
 # ── a herdr that sees late that somebody has gone ──
-# On a busy computer herdr still names an agent for a moment after it has ended. Here it always does so once: the answer before is given again when the first one without it is due
+# On a busy computer herdr still names an agent for a moment after it has ended. Here it always does so once: either by itself, or the answer before is given again when the first one without it is due
 rm "$HOME/.local/bin/herdr"; cat > "$HOME/.local/bin/herdr" <<W
 #!/bin/bash
 case "\$*" in
   *"agent get"*) [ -e "$HOME/late" ] && { o="\$("$herdr" "\$@" 2>&1)"; c=\$?; f="$out/seen.\${!#}"
-    case "\$o" in *'"agent_session":{'*) printf '%s\n' "\$o" > "\$f";; *) [ -s "\$f" ] && { cat "\$f"; rm "\$f"; echo "\${!#}" >> "$out/stale"; exit 0; };; esac; printf '%s\n' "\$o"; exit \$c; };;
+    case "\$o" in *'"agent_session":{'*) printf '%s\n' "\$o" > "\$f"; i="\$(printf %s "\$o" | sed -E 's/.*"agent_session":[{][^}]*"value":"([^"]*)".*/\1/')"; grep -qsF "END \$i" "$HOME/heard" && echo "\${!#}" >> "$out/stale";; *) [ -s "\$f" ] && { cat "\$f"; rm "\$f"; echo "\${!#}" >> "$out/stale"; exit 0; };; esac; printf '%s\n' "\$o"; exit \$c; };;
   *"pane close"*) [ -e "$HOME/stuck" ] && { echo '{"error":{"code":"busy","message":"not now"}}'; exit 1; };;
 esac
 exec "$herdr" "\$@"
