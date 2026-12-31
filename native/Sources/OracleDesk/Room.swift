@@ -62,9 +62,18 @@ extension Desk {
     guard !text.isEmpty, !to.isEmpty else { return }
     if Horn.isCommand(text), to.count > 1, !t.both.isAsked { t.both.isAsked = true; return }
     // (words say who else hears them: so nobody answers as if it were the only one)
-    let words = Horn.isCommand(text) || to.count == 1 ? text : "[⌘J from Oracle Desk → room \(t.name): \(to.map(called).joined(separator: " + "))] \(text)"
+    let all = to.map(called).joined(separator: " + "), whom = "room \(t.name)" + (all.count + t.name.count < 52 ? ": " + all : ", \(to.count) oracles")
+    let words = Horn.isCommand(text) || to.count == 1 ? text : "[⌘J from Oracle Desk → \(whom)] \(text)"
     t.both.draft = ""
     for w in to { w.says(words, reach) }
+  }
+}
+
+extension Desk {
+  /// "room lamp: Solis + River", "m5", "session": as it stands before the words (Transcript.scope), in words for the person
+  static func heard(by to: String) -> String {
+    if let m = to.wholeMatch(of: /room ([^:,]+)([:,].*)?/) { return L("ถึงทั้งห้อง \(m.1)", "to the room \(m.1)") }
+    return to == "all computers" ? L("ถึงทุกเครื่อง", "to all computers") : L("ถึง \(to)", "to \(to)")
   }
 }
 
