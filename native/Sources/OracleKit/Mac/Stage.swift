@@ -16,7 +16,7 @@ import SwiftUI
 ///   mark=WORD (as a Japanese keyboard holds it before it is chosen)  field (what the text field shows)
 ///   hover=ID (the pointer over a Hover with that id: a chat, a message)
 ///   follow=FILE (every line that somebody writes at the end of this file is a step, until `quit`: for a check that does something from outside in between)
-///   motion=less|full (Reduce Motion, for this app alone)  rings (prints how many marks move)
+///   motion=less|full (Reduce Motion, for this app alone)  rings[=still|=turn] (prints how many of the marks for work move, and with a word it waits for that)
 ///   tree=FILE (every control: role, name, place, size)  shot=FILE.png
 @MainActor enum Stage {
   /// a stage never outlives its script: a loop or a hang ends here, with its number
@@ -88,9 +88,9 @@ import SwiftUI
       // as macOS hands an address to the app: url=oracle-one://chat/ID
       case "url": if let u = URL(string: v) { NSApp.delegate?.application?(NSApp, open: [u]) }
       case "press": let ok = press(v); print(ok ? "PRESSED \(v)" : "NOT FOUND \(v)")
-      // Reduce Motion, for this app alone and told to it as macOS tells it: motion=less|full. rings (prints how many of the marks for work move, looked at for a third of a second, and how many stand)
-      case "motion": Motion.pretended = v == "less"
-      case "rings": await rings()
+      // Reduce Motion, for this app alone, and told to it as macOS tells it: the setting of this Mac is the person's
+      case "motion": Motion.pretended = v == "less"; switched = .now
+      case "rings": await rings(v)
       case "tree": let t = tree(w); if v.isEmpty { print(t) } else { try? t.write(toFile: v, atomically: true, encoding: .utf8) }
       case "shot": try? await Task.sleep(for: .seconds(0.45)); shoot(v)
       // for proving the real client: do what a button does, and print what the store holds
@@ -107,17 +107,30 @@ import SwiftUI
   }
 
   private static var window: NSWindow? { NSApp.windows.filter { $0.isVisible && $0.frame.width > 200 && $0.styleMask.contains(.titled) }.max { $0.frame.width < $1.frame.width } }
-  /// (where each of them is, as the window server has it, and not what it was told to do)
-  private static func rings() async {
+  private static var switched = ContinuousClock.now, seen = Set<CALayer>()
+  /// Looks at the marks of those at work for a third of a second: how many have moved, how many have an order to, how many stood, and how many are other ones than in the last look. (Where Core Animation has
+  /// each of them at that moment, and not only what it was told.) until: still or turn, and it looks again until it is so, ten times at most
+  private static func rings(_ until: String) async {
     func all(_ v: NSView) -> [Moving] { ((v as? Moving).map { [$0] } ?? []) + v.subviews.flatMap(all) }
     func now() -> [CALayer: String] {
       let marks = NSApp.windows.filter(\.isVisible).compactMap(\.contentView).flatMap(all).flatMap { $0.layer?.sublayers ?? [] }
       return Dictionary(marks.map { l in let p = l.presentation() ?? l; return (l, "\(p.transform.m11) \(p.transform.m12) \(p.transform.m42) \(p.opacity)") }) { a, _ in a }
     }
-    let first = now()
-    var moved = Set<CALayer>()
-    for _ in 0..<6 { try? await Task.sleep(for: .milliseconds(50)); for (l, at) in now() where first[l] != nil && first[l] != at { moved.insert(l) } }
-    print("RINGS \(moved.count) move, \(first.count - moved.count) stand")
+    for look in 1...10 {
+      let since = Int((ContinuousClock.now - switched) / .milliseconds(1)), first = now()
+      var moved = Set<CALayer>(), isSame = true
+      for _ in 0..<6 {
+        try? await Task.sleep(for: .milliseconds(50))
+        let at = now()
+        isSame = isSame && Set(at.keys) == Set(first.keys)
+        for (l, place) in at where first[l] != nil && first[l] != place { moved.insert(l) }
+      }
+      // (one in which some of them were made anew says nothing)
+      guard look == 10 || isSame && (until.isEmpty || moved.isEmpty == (until == "still")) else { continue }
+      print("RINGS \(moved.count) move, \(first.keys.count { $0.animationKeys()?.isEmpty == false }) told to, \(first.count - moved.count) stand, \(first.keys.count { !seen.contains($0) }) new, \(since) ms after the switch")
+      seen = Set(first.keys)
+      return
+    }
   }
   /// [NAME] or [NAME|37] in a step: where the first button stands whose name begins with that, its middle, or so many points under its upper edge. So a check presses what it means, and not where that stood once
   private static func named(_ v: String, _ w: NSWindow) -> String {
