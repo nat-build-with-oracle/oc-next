@@ -130,7 +130,7 @@ import Observation
     if let h = s.hello { (chat, letters, colour, host, me, suggests) = (ShareWords.short(h.chat), ShareWords.short(h.letters, 3), h.colour.wholeMatch(of: /#[0-9A-Fa-f]{6}/) != nil ? h.colour : "#5B6472", ShareWords.short(h.host), ShareWords.short(h.you), h.suggests) }
     if let p = s.put {
       var all = p.fresh == true ? [:] : Dictionary(rows.map { ($0.n, $0) }, uniquingKeysWith: { $1 })
-      for r in p.rows.prefix(2000) where r.n > 0 && r.text.utf8.count <= 100_000 { all[r.n] = r }
+      for var r in p.rows.prefix(2000) where r.n > 0 && r.text.utf8.count <= 100_000 { r.text = ShareWords.flat(r.text); all[r.n] = r }
       rows = all.values.sorted { $0.n < $1.n }.suffix(4000)
       if p.older != nil { hasOlder = p.older == true }
       rev = max(p.fresh == true ? 0 : rev, p.rev)

@@ -30,7 +30,7 @@ import Observation
   // ── at the door ──
   private func knocks() {
     guard case .door = stand, door == nil, !isBehind else { return }
-    let d = ShareRelay("/meet/\(link.room)", isHost: false, me: me)
+    let d = ShareRelay("/meet/\(link.room)", at: link.site, isHost: false, me: me)
     door = d
     d.told = { [weak self, weak d] t, _ in
       guard let self, let d else { return }
@@ -71,7 +71,7 @@ import Observation
   /// In over the server, with what the friend got at the door. When nobody speaks any more, again: after half a second, one, two and so on, until the server says that it is over
   private func enters() {
     guard stand == .inside, line == nil, !isBehind, friend.isAway, let room = friend.room else { return }
-    let l = ShareRelay("/line/\(room)", isHost: false, me: me)
+    let l = ShareRelay("/line/\(room)", at: link.site, isHost: false, me: me)
     line = l
     l.told = { [weak self, weak l] t, _ in
       guard let self, let l else { return }

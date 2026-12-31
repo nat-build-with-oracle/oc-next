@@ -7,11 +7,21 @@ public enum ShareWords {
   static func isHidden(_ u: Unicode.Scalar) -> Bool {
     switch u.value { case 0x0A: false; case 0..<0x20, 0x7F..<0xA0, 0xAD, 0x061C, 0x180E, 0x200B, 0x200E, 0x200F, 0x2028...0x202E, 0x2060...0x206F, 0xFEFF, 0xFFF9...0xFFFB, 0xE0000...0xE01EF: true; default: false }
   }
+  /// A letter carries four marks at most (Thai has two): with hundreds of them it becomes a tower that is drawn over everything above it
+  public static func flat(_ t: String) -> String {
+    var n = 0
+    return String(String.UnicodeScalarView(t.unicodeScalars.filter { u in
+      // (nearly every letter that is written is none: these need no look into the tables)
+      if u.value < 0x300 { n = 0; return true }
+      switch u.properties.generalCategory { case .nonspacingMark, .enclosingMark: n += 1; default: n = 0 }
+      return n <= 4
+    }))
+  }
   /// without what cannot be seen. nil: nothing is left, or it is too long
   public static func clean(_ words: String) -> String? {
     var t = words
     for end in ["\r\n", "\r", "\u{85}", "\u{2028}", "\u{2029}"] { t = t.replacing(end, with: "\n") }
-    t = String(String.UnicodeScalarView(t.unicodeScalars.compactMap { $0 == "\t" ? " " : isHidden($0) ? nil : $0 })).trimmingCharacters(in: .whitespacesAndNewlines)
+    t = flat(String(String.UnicodeScalarView(t.unicodeScalars.compactMap { $0 == "\t" ? " " : isHidden($0) ? nil : $0 }))).trimmingCharacters(in: .whitespacesAndNewlines)
     return t.isEmpty || t.unicodeScalars.count > most ? nil : t
   }
   /// a name out of a stranger's hand, for the eyes
@@ -29,5 +39,5 @@ public enum ShareWords {
     return (String(m.1), lines.map { $0.hasPrefix("> ") ? $0.dropFirst(2) : $0.dropFirst() }.joined(separator: "\n"))
   }
   /// whoever shares writes it. Letters, figures and spaces
-  public static func name(_ s: String) -> String { let t = String(s.filter { $0.isLetter || $0.isNumber || $0 == " " }.prefix(24)).trimmingCharacters(in: .whitespaces); return t.isEmpty ? "Friend" : t }
+  public static func name(_ s: String) -> String { let t = String(flat(s).filter { $0.isLetter || $0.isNumber || $0 == " " }.prefix(24)).trimmingCharacters(in: .whitespaces); return t.isEmpty ? "Friend" : t }
 }

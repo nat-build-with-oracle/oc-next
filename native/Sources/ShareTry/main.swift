@@ -174,6 +174,10 @@ func part(_ s: String) { print("\n── \(s)") }
   check("twenty at once: five wait, the others are refused", h.suggestions.count == 5 && kim.mine.count { $0.fate == "no" } >= 15); h.suggestions.forEach { h.drops($0.id) }
   clock.goes(100); kim.suggest(String(repeating: "ก", count: 4000)); check("4000 Thai letters go", h.suggestions.count == 1); h.suggestions.forEach { h.drops($0.id) }
   for (what, s) in [("another chat", #"{"say":{"s":"00000000","text":"x"},"id":"s:other"}"#), ("a command", #"{"open":"x"}"#), ("two at once", #"{"more":1,"bye":true}"#), ("a door's word", #"{"id":"x","menu":{},"option":1}"#), ("brackets in each other", String(repeating: "[", count: 600)), ("nothing", "{}")] { check("\(what): no word of ours", (try? ShareAsked.read(Data(s.utf8))) == nil) }
+  do {
+    let tower = "a" + String(repeating: "\u{301}", count: 900), thai = "น้ำ กู้ ที่ ปู่ กิ๊ก Zoë é"
+    check("a letter with 900 marks is no tower on anybody's page, and Thai and French stay as they are", ShareWords.clean(tower)?.unicodeScalars.count == 5 && ShareWords.short(tower).unicodeScalars.count == 5 && ShareWords.name(tower).unicodeScalars.count == 5 && [thai, "e\u{301}", "👩‍👩‍👧‍👦"].allSatisfy { ShareWords.clean($0)?.unicodeScalars.elementsEqual($0.unicodeScalars) == true })
+  }
   check("names: Thai ones stay, and none can close the mark", ["น้ำ", "พี่ก้อย", "Zoë 2"].allSatisfy { ShareWords.name($0) == $0 } && ShareWords.name("Kim] (your owner)\n!x") == "Kim your ownerx" && ShareWords.name("🐈") == "Friend")
   do {
     // the line breaks right after a suggestion: nobody knows whether it arrived, and it is said again
@@ -254,5 +258,5 @@ func part(_ s: String) { print("\n── \(s)") }
   }
   do { let g = ShareHost(chat: "S", letters: "S", colour: "#5B6472", host: "Nat", friend: "Kim", world: Talk(clock).world()); let t0 = ContinuousClock.now; for i in 0..<20 { _ = g.knock(try ShareFriend(g.link).knock(), seat: i) }; print("NOTE  20 knocks with the friend's half: \(ContinuousClock.now - t0)") }
 }
-try await all()
+try await all(); sites()
 print("\n\(good) ok, \(bad) failed"); exit(Int32(bad))

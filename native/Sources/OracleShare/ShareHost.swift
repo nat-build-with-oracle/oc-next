@@ -48,11 +48,15 @@ struct ShareBook {
   /// since when the friend is let in
   public private(set) var began: Date?
   @ObservationIgnored private var seen: Date
-  public var link: ShareLink { ShareLink(key.publicKey, card: ShareCard(host: me, chat: chat, you: friend, until: (made + limits.link).timeIntervalSince1970.rounded())) }
+  /// It is made once: where the two meet stays as it was when it was sent, whatever is set here afterwards
+  public let link: ShareLink
 
   public init(chat: String, letters: String, colour: String, host: String, friend: String, suggests: Bool = true, limits: Limits = Limits(), world: World) {
-    (self.chat, self.letters, self.colour, me, self.friend, self.suggests, self.limits, self.world) = (chat, letters, colour, host, ShareWords.name(friend), suggests, limits, world)
+    (self.chat, self.letters, self.colour, me, self.friend, self.suggests, self.limits, self.world) = (ShareWords.short(chat), ShareWords.short(letters, 3), colour, ShareWords.short(host), ShareWords.name(friend), suggests, limits, world)
     (made, seen) = (world.now(), world.now())
+    let site = ShareLines.mine
+    link = ShareLink(key.publicKey, card: ShareCard(host: me, chat: self.chat, you: self.friend, until: (made + limits.link).timeIntervalSince1970.rounded(), site: site == ShareLines.home ? nil : site))
+    if site == nil { state = .over("site") }
   }
 
   // ── at the door ──

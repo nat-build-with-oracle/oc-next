@@ -19,7 +19,7 @@ import Observation
   // ── the door ──
   private func opensDoor() {
     guard door == nil, host.state == .waits || hit != nil else { return }
-    let d = ShareRelay("/meet/\(host.link.room)", isHost: true, me: me)
+    let d = ShareRelay("/meet/\(host.link.room)", at: host.link.site, isHost: true, me: me)
     door = d
     d.hears = { [weak self, weak d] p in guard let self, let seat = p.first, let r = host.knock(Data(p.dropFirst()), seat: Int(seat)) else { return }; d?.send(Data([seat]) + r) }
     d.told = { [weak self] t, n in guard let self else { return }; if t == "room" { (isCutOff, tries) = (false, 0) } else if t == "went" { host.leaves(seat: n) } }
@@ -46,7 +46,7 @@ import Observation
   // ── the line ──
   private func opensLine() {
     guard line == nil, let room = host.room else { return }
-    let l = ShareRelay("/line/\(room)", isHost: true, me: me)
+    let l = ShareRelay("/line/\(room)", at: host.link.site, isHost: true, me: me)
     line = l; l.endsRoom = true
     // (whoever comes in begins with an entry, and everything after it is under its seal)
     var isNew = true
