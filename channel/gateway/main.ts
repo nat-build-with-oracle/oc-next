@@ -4,13 +4,13 @@
 //   bun channel/gateway/main.ts CONFIG.json
 // { "state": "/folder", "discord": "http://127.0.0.1:4599/api/v10", "wake": ["desk", "wake", "{name}"], "bots": { "fern": { "folder": "/where/fern/lives", "token": "/file/with/token", "access": "/access.json" } } }
 // The real Discord is refused unless GATEWAY_REAL_DISCORD=on stands in the environment.
-import { chmodSync, existsSync, mkdirSync, readFileSync, realpathSync, renameSync, statSync, writeFileSync } from "fs"
-import { join } from "path"
+import { chmodSync, copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from "fs"
+import { basename, isAbsolute, join, sep } from "path"
 import { timingSafeEqual } from "crypto"
 import type { ServerWebSocket } from "bun"
 import { Away, Discord, Refused } from "./discord"
 import { Book, type Mail } from "./book"
-import { access, closed, mayDecide, mayWrite, type Room } from "./gate"
+import { access, closed, mayDecide, mayWrite, mentions, policy, type Access, type Room } from "./gate"
 
 type Config = { state: string; discord?: string; port?: number; wake?: string[]; wakeSeconds?: number; bots: Record<string, { folder: string; token: string; access: string; name?: string }> }
 const config = JSON.parse(readFileSync(process.argv[2] ?? "", "utf8")) as Config
@@ -20,6 +20,8 @@ const isHere = (u: string) => ["127.0.0.1", "[::1]"].includes(new URL(u).hostnam
 const allows = (u: string) => isHere(u) || (real && /^(https|wss):\/\/([a-z0-9-]+\.)*discord\.(com|gg)([:/]|$)/.test(u))
 if (!allows(api)) { console.error("the real Discord is switched off (GATEWAY_REAL_DISCORD=on switches it on)"); process.exit(2) }
 mkdirSync(config.state, { recursive: true, mode: 0o700 }); chmodSync(config.state, 0o700)
+const kept = { out: join(config.state, "out"), in: join(config.state, "in") }
+for (const d of Object.values(kept)) mkdirSync(d, { recursive: true, mode: 0o700 })
 const book = new Book(join(config.state, "book.sqlite"))
 const log = (...a: unknown[]) => console.log(new Date().toISOString().slice(11, 23), ...a)
 
@@ -49,7 +51,7 @@ function began(pid: number): string | null {
 const isAlive = (life: string) => { const [pid, ...at] = life.split("|"); return began(Number(pid)) === at.join("|") }
 
 // ── in: from Discord to the book ──
-function room(b: Bot, m: any): Room { const r = book.room(b.name, m.channel_id); return { parent: r?.parent, guild: m.guild_id ?? r?.guild, with: r?.with } }
+function room(b: Bot, m: any): Room { const r = book.room(b.name, m.channel_id); return { parent: r?.parent, guild: m.guild_id ?? r?.guild, with: r?.with, joined: r?.joined, threads: r?.threads } }
 function note(b: Bot, list: any[] | undefined, guild?: string) {
   for (const c of list ?? []) if (c?.id) {
     book.setRoom(b.name, c.id, { guild: c.guild_id ?? guild, name: c.name, parent: [10, 11, 12].includes(c.type) ? c.parent_id : null })
@@ -61,17 +63,54 @@ function take(b: Bot, m: any, me: string) {
   if (!m?.id || !m.channel_id) return
   if (!m.guild_id && m.author && m.author.id !== me && !book.room(b.name, m.channel_id)?.guild) book.setRoom(b.name, m.channel_id, { with: m.author.id })
   else if (m.guild_id) book.setRoom(b.name, m.channel_id, { guild: m.guild_id })
-  const a = access(b.accessFile), r = room(b, m), why = closed(m, a, r, me)
+  const a = access(b.accessFile), r = room(b, m)
   book.setLast(b.name, m.channel_id, m.id)
-  if (why) return
+  if (ears(b, m, a, r, me) || isDeaf(b, m.channel_id, r) || closed(m, a, r, me)) return
   const yes = /^\s*(y|yes|n|no)\s+([a-km-z]{5})\s*$/i.exec(m.content ?? "")
   if (yes && mayDecide(m.author.id, a) && book.asked(b.name, yes[2].toLowerCase())) return void decide(b, yes[2].toLowerCase(), yes[1][0].toLowerCase() === "y")
-  const known = book.room(b.name, m.channel_id), names = (m.attachments ?? []).map((x: any) => `${String(x.filename).replace(/[\[\]\r\n;]/g, "_")} (${x.content_type ?? "?"}, ${x.size})`)
+  const chat = thread(b, m, a, r, me)
+  if (!chat) return
+  const known = book.room(b.name, chat), names = (m.attachments ?? []).map((x: any) => `${String(x.filename).replace(/[\[\]\r\n;]/g, "_")} (${x.content_type ?? "?"}, ${x.size})`)
   // (message_id is the first one: the receipt looks for it at the beginning, where no words of a person can stand)
-  const meta: Record<string, string> = { message_id: m.id, chat_id: m.channel_id, user: m.author.username ?? "", user_id: m.author.id, ts: m.timestamp ?? "" }
+  const meta: Record<string, string> = { message_id: m.id, chat_id: chat, user: m.author.username ?? "", user_id: m.author.id, ts: m.timestamp ?? "" }
   if (known?.name) meta.channel = known.name
   if (names.length) { meta.attachment_count = String(names.length); meta.attachments = names.join("; ") }
-  if (book.add(b.name, m.id, m.channel_id, m.content || (names.length ? "(attachment)" : ""), meta)) log(b.name, "message", m.id)
+  if (chat !== m.channel_id) meta.opened_thread = "true"
+  if (book.add(b.name, m.id, chat, m.content || (names.length ? "(attachment)" : ""), meta)) log(b.name, "message", m.id)
+}
+// ── what a person can say to the bot itself, in a room (they never reach the oracle) ──
+const bare = (m: any) => String(m.content ?? "").replace(/<@[!&]?\d+>/g, " ").replace(/\s+/g, " ").trim()
+const sign = (b: Bot, m: any, emoji: string) => void out(b, "PUT", `/channels/${m.channel_id}/messages/${m.id}/reactions/${encodeURIComponent(emoji)}/@me`, null)
+const isDeaf = (b: Bot, chat: string, r: Room) => book.isDeaf(b.name, chat) || (!!r.parent && book.isDeaf(b.name, r.parent))
+/** `!ears off` and `!ears on`: only somebody on the bot's own list, and only less than access.json allows, never more. Whoever is addressed does it; without a name, off is for those
+ *  who would have heard it, on for those who are deaf there. It comes before the gate, or a deaf one would never hear "on" */
+function ears(b: Bot, m: any, a: Access, r: Room, me: string): boolean {
+  const word = /^!ears (on|off)$/i.exec(bare(m))?.[1].toLowerCase()
+  if (!word || !r.guild) return false
+  if (m.author?.bot || !mayDecide(m.author?.id, a)) return true
+  const deaf = isDeaf(b, m.channel_id, r), named = !!m.mentions?.length || !!m.mention_roles?.length
+  if (named ? !mentions(m, me, a) : word === "on" ? !deaf : deaf || !!closed(m, a, r, me)) return true
+  if (!policy(a, m.channel_id, r)) return true
+  if (word === "off") book.mark(b.name, m.channel_id, "deaf", 1)
+  // (in a thread it opens the room of the thread, too: that is what has closed it)
+  else for (const id of [m.channel_id, r.parent]) if (id && book.isDeaf(b.name, id)) book.mark(b.name, id, "deaf", null)
+  sign(b, m, word === "off" ? "🙉" : "👂")
+  return true
+}
+/** Where the message goes on: in its room, or in a thread that is opened on it. null: it was a word for the bot alone.
+ *  A thread on a message has the number of that message. So two bots that are addressed in one message meet in one thread, and nobody has to wait for Discord's answer */
+function thread(b: Bot, m: any, a: Access, r: Room, me: string): string | null {
+  if (!r.guild) return m.channel_id
+  const said = bare(m), own = mayDecide(m.author.id, a), named = /^!thread(?: (.+))?$/i.exec(said)
+  if (own && r.parent && /^!leave$/i.test(said)) { book.mark(b.name, m.channel_id, "joined", null); sign(b, m, "👋"); return null }
+  if (own && !r.parent && named && /^(on|off)$/i.test(named[1] ?? "")) { const on = named[1].toLowerCase() === "on"; book.mark(b.name, m.channel_id, "threads", on ? 1 : 0); sign(b, m, on ? "🧵" : "💬"); return null }
+  if (r.parent) { if (!r.joined && own && mentions(m, me, a)) book.mark(b.name, m.channel_id, "joined", 1); return m.channel_id }
+  const always = r.threads ?? (policy(a, m.channel_id, r)?.threadOnMention ? 1 : 0)
+  if (!named && !(always && mentions(m, me, a))) return m.channel_id
+  const name = [...(named ? named[1] ?? "" : said).replace(/\s+/g, " ").trim()].slice(0, 90).join("") || "new thread"
+  book.setRoom(b.name, m.id, { parent: m.channel_id, guild: r.guild, name }); book.mark(b.name, m.id, "joined", 1)
+  out(b, "POST", `/channels/${m.channel_id}/messages/${m.id}/threads`, { name, auto_archive_duration: 1440 })
+  return m.id
 }
 function event(b: Bot, type: string, d: any, me: string) {
   switch (type) {
@@ -136,7 +175,7 @@ function wake(b: Bot) {
     if (b.came !== came) return pump(b)
     // it stays in the book. The person sees a sign on their message, and it is tried again now and then
     b.woke = Date.now() + 60_000; setTimeout(() => pump(b), 60_100).unref()
-    for (const m of book.waiting(b.name)) if (!b.signs.has(m.id)) { b.signs.add(m.id); out(b, "PUT", `/channels/${m.chat}/messages/${m.id}/reactions/${encodeURIComponent("💤")}/@me`, null) }
+    for (const m of book.waiting(b.name)) if (!b.signs.has(m.id)) { b.signs.add(m.id); out(b, "PUT", `/channels/${where(b, m.chat, m.id)}/messages/${m.id}/reactions/${encodeURIComponent("💤")}/@me`, null) }
   })()
 }
 
@@ -150,18 +189,59 @@ async function send(b: Bot) {
   let pause = 500
   for (let o; (o = book.next(b.name));) {
     try {
-      const r = await b.discord.call(o.method, o.path, o.method === "POST" && o.path.endsWith("/messages") ? { ...o.body, nonce: `oc${o.n}`, enforce_nonce: true } : o.body ?? undefined)
-      book.sent(o.n, "sent"); pause = 500
+      // (a thread that could not be opened: what was meant for it goes into its room)
+      const to = /^\/channels\/(\d+)\//.exec(o.path)?.[1], path = to && book.instead(b.name, to) ? o.path.replace(to, book.instead(b.name, to)!) : o.path
+      const { files, ...body } = o.body ?? {}, r = await b.discord.call(o.method, path, o.method === "POST" && path.endsWith("/messages") ? { ...body, nonce: `oc${o.n}`, enforce_nonce: true } : o.body ?? undefined, files)
+      book.sent(o.n, "sent"); pause = 500; for (const f of files ?? []) rmSync(f.at, { force: true })
       answers.get(o.n)?.({ ok: true, text: r?.id ? `sent (id: ${r.id})` : "done" }); answers.delete(o.n)
     } catch (e) {
-      if (e instanceof Refused) { book.sent(o.n, "refused"); log(b.name, e.message); answers.get(o.n)?.({ ok: false, text: e.message }); answers.delete(o.n); continue }
+      const opens = /^\/channels\/(\d+)\/messages\/(\d+)\/threads$/.exec(o.path)
+      // (another bot has opened it on the same message already: that is the one we mean)
+      if (e instanceof Refused && opens && e.code === 160004) { book.sent(o.n, "sent"); continue }
+      if (e instanceof Refused && opens) book.mark(b.name, opens[2], "instead", opens[1])
+      if (e instanceof Refused) { book.sent(o.n, "refused"); for (const f of o.body?.files ?? []) rmSync(f.at, { force: true }); log(b.name, e.message); answers.get(o.n)?.({ ok: false, text: e.message }); answers.delete(o.n); continue }
       answers.get(o.n)?.({ ok: true, text: "Discord does not answer now. It is written down and goes out as soon as it does; do not send it again" }); answers.delete(o.n)
       await Bun.sleep(e instanceof Away && e.wait ? Math.min(e.wait, 60_000) : pause); pause = Math.min(pause * 2, 30_000)
     }
   }
   b.sending = false
 }
+/** the message on which a thread was opened stands in the room, not in the thread */
+const where = (b: Bot, chat: string, id: unknown) => String(id) === chat ? book.room(b.name, chat)?.parent ?? chat : chat
 const cut = (s: string) => { const all: string[] = []; let rest = [...s].length ? s : ""; while (rest.length > 2000) { const nl = rest.lastIndexOf("\n", 2000); let at = nl > 1000 ? nl : 2000; if (/[\ud800-\udbff]/.test(rest[at - 1])) at--; all.push(rest.slice(0, at)); rest = rest.slice(at).replace(/^\n/, "") } if (rest) all.push(rest); return all }
+// ── files ──
+const largest = 20 * 1024 * 1024
+/** A copy is kept until Discord has it: the oracle may tidy up behind itself. Never anything of the gateway's own, and no token, whatever way leads there */
+function keep(all: unknown): { name: string; at: string }[] {
+  if (all === undefined) return []
+  if (!Array.isArray(all) || all.length > 10) throw new Error("files is a list of at most 10 paths")
+  const own = realpathSync(config.state), tokens = Object.values(config.bots).map(c => { try { return realpathSync(c.token) } catch { return c.token } })
+  const real = all.map(f => {
+    if (typeof f !== "string" || !isAbsolute(f)) throw new Error(`${f} is not an absolute path`)
+    let at = ""; try { at = realpathSync(f) } catch { throw new Error(`${f} is not there`) }
+    const isTaken = at.startsWith(join(own, "in") + sep)
+    if ((at.startsWith(own + sep) && !isTaken) || tokens.includes(at) || Object.values(config.bots).some(c => c.access === at)) throw new Error(`${f} belongs to the gateway and is not sent`)
+    const s = statSync(at)
+    if (!s.isFile()) throw new Error(`${f} is not a file`)
+    if (s.size > largest) throw new Error(`${f} is larger than 20 MB`)
+    return { name: basename(f), from: at }
+  })
+  return real.map(({ name, from }) => { const at = join(kept.out, crypto.randomUUID()); copyFileSync(from, at); chmodSync(at, 0o600); return { name, at } })
+}
+/** The files of a message. It is asked for anew, because the addresses of files run out: an oracle that slept may come days later */
+async function fetchFiles(b: Bot, chat: string, id: string): Promise<string> {
+  const m = await b.discord.call("GET", `/channels/${where(b, chat, id)}/messages/${id}`), said: string[] = []
+  for (const x of m.attachments ?? []) {
+    const u = new URL(x.url), name = String(x.filename ?? "file").replace(/[^\p{L}\p{N}._-]/gu, "_").replace(/^\.+/, "").slice(-80) || "file"
+    if (!(isHere(x.url) && isHere(api)) && !(u.protocol === "https:" && ["cdn.discordapp.com", "media.discordapp.net"].includes(u.hostname))) { said.push(`${name}: not from Discord, not fetched`); continue }
+    if (Number(x.size) > 25 * 1024 * 1024) { said.push(`${name}: larger than 25 MB, not fetched`); continue }
+    const r = await fetch(u, { redirect: "error", signal: AbortSignal.timeout(60_000) })
+    if (!r.ok) { said.push(`${name}: Discord says ${r.status}`); continue }
+    const at = join(kept.in, `${x.id}-${name}`)
+    writeFileSync(at, Buffer.from(await r.arrayBuffer()), { mode: 0o600 }); said.push(at)
+  }
+  return said.join("\n") || "this message has no files"
+}
 async function tool(b: Bot, name: string, a: any): Promise<{ ok: boolean; text: string }> {
   const chat = String(a?.chat_id ?? ""), no = (text: string) => ({ ok: false, text })
   if (!/^\d+$/.test(chat) || !mayWrite(chat, access(b.accessFile), book.room(b.name, chat))) return no(`this bot may not write in ${chat || "(no chat_id)"}`)
@@ -170,11 +250,20 @@ async function tool(b: Bot, name: string, a: any): Promise<{ ok: boolean; text: 
   switch (name) {
     case "reply": {
       const parts = cut(String(a.text ?? ""))
+      let files: { name: string; at: string }[] = []
+      try { files = keep(a.files) } catch (e: any) { return no(e.message) }
+      if (!parts.length && files.length) parts.push("")
       if (!parts.length) return no("there is no text")
-      const all = await Promise.all(parts.map((content, i) => done(out(b, "POST", `/channels/${chat}/messages`, { content, allowed_mentions: { parse: ["users"] }, ...(i === 0 && a.reply_to ? { message_reference: { message_id: String(a.reply_to), fail_if_not_exists: false } } : {}) }))))
+      const all = await Promise.all(parts.map((content, i) => done(out(b, "POST", `/channels/${chat}/messages`, { content, allowed_mentions: { parse: ["users"] }, ...(i === 0 && a.reply_to && String(a.reply_to) !== chat ? { message_reference: { message_id: String(a.reply_to), fail_if_not_exists: false } } : {}), ...(i === 0 && files.length ? { files } : {}) }))))
       return all.find(x => !x.ok) ?? all[all.length - 1]
     }
-    case "react": return done(out(b, "PUT", `/channels/${chat}/messages/${a.message_id}/reactions/${encodeURIComponent(String(a.emoji ?? ""))}/@me`, null))
+    case "download_attachment": if (!a.message_id) return no("message_id is missing"); try { return { ok: true, text: await fetchFiles(b, chat, String(a.message_id)) } } catch (e: any) { return no(e.message) }
+    case "rename_thread": {
+      if (!book.room(b.name, chat)?.parent) return no("this is not a thread")
+      const name = [...String(a.name ?? "").trim()].slice(0, 100).join("")
+      return name ? done(out(b, "PATCH", `/channels/${chat}`, { name })) : no("there is no name")
+    }
+    case "react": return done(out(b, "PUT", `/channels/${where(b, chat, a.message_id)}/messages/${a.message_id}/reactions/${encodeURIComponent(String(a.emoji ?? ""))}/@me`, null))
     case "edit_message": return done(out(b, "PATCH", `/channels/${chat}/messages/${a.message_id}`, { content: String(a.text ?? "").slice(0, 2000) }))
     case "fetch_messages": try {
       const all = (await b.discord.call("GET", `/channels/${chat}/messages?limit=${Math.min(100, Math.max(1, Number(a.limit) || 20))}`)) as any[]
@@ -285,7 +374,8 @@ for (const [name, c] of Object.entries(config.bots)) {
 for (const b of bots.values()) b.woke = early + 3000
 setTimeout(() => { for (const b of bots.values()) { recall(b); pump(b) } }, 3100)
 setInterval(() => { for (const b of bots.values()) { recall(b); pump(b) } }, 15_000).unref()
-setInterval(() => book.tidy(), 3_600_000).unref(); book.tidy()
+const tidy = () => { book.tidy(); for (const f of readdirSync(kept.in)) if (Date.now() - statSync(join(kept.in, f)).mtimeMs > 7 * 86_400_000) rmSync(join(kept.in, f)) }
+setInterval(tidy, 3_600_000).unref(); tidy()
 const end = () => { for (const b of bots.values()) b.discord.close(); server.stop(true); book.close(); process.exit(0) }
 process.on("SIGTERM", end); process.on("SIGINT", end)
 log("listens", server.port)

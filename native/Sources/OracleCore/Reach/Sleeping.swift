@@ -35,6 +35,8 @@ public struct Nap: Codable, Equatable, Sendable {
   public var isBlank: Bool?
   /// a purrbot kept it as a long run (minutes until it lets it sleep by itself; 0: never), and gets it back so
   public var keeps: Int?
+  /// who sat with it in its space, and where: so they come back together (Dens.swift)
+  var den: Den?
   /// conversations in the same folder that were awake beside it. A new one of its name there is itself, woken by somebody else
   var beside: [String] = []
   /// until then nobody looks for that: we are opening one in this folder ourselves, ms
@@ -48,6 +50,7 @@ public struct Nap: Codable, Equatable, Sendable {
   var body: Body {
     var b = Body(id: session, session: session, account: account, user: user, host: host, hsession: hsession, pane: "", name: name, title: title, agent: "claude", status: "asleep", cwd: cwd)
     (b.size, b.changed, b.slept) = (size, changed, at)
+    b.den = den.map { d in DenMark(id: "\(b.place) \(d.space)", name: d.label, seat: d.seats.firstIndex { $0.session == session } ?? 0) }
     return b
   }
 }
@@ -116,13 +119,12 @@ extension Reach {
   // ── to sleep ──
   /// What would stop with each of these. One that cannot sleep, or does not answer, is not in it
   public func stirs(_ all: [String]) async throws -> [String: [Stir]] {
-    await withTaskGroup(of: (String, [Stir])?.self) { g in
-      var rest = all.makeIterator(), out: [String: [Stir]] = [:]
-      func next() { if let s = rest.next() { g.addTask { guard let b = try? self.pane(s), b.agent == "claude", let l = try? await self.peep(b) else { return nil }; return (s, l.stirs) } } }
-      for _ in 0..<4 { next() }
-      for await r in g { if let r { out[r.0] = r.1 }; next() }
-      return out
-    }
+    var out: [String: [Stir]] = [:]
+    await inTurn(all, most: 4) { s -> (String, [Stir])? in
+      guard let b = try? self.pane(s), b.agent == "claude", let l = try? await self.peep(b) else { return nil }
+      return (s, l.stirs)
+    } each: { r in if let r { out[r.0] = r.1 }; return true }
+    return out
   }
   private func peep(_ b: Body) async throws -> Reading.Peep {
     guard let l = Reading.peep(try await shell.run(Scripts.peep(b), in: b.account, wait: 15), b) else { throw PurrError(status: 502, message: "no answer") }
@@ -137,6 +139,7 @@ extension Reach {
     if !anyway, !l.stirs.isEmpty { throw PurrError(status: 409, message: Stir.words(l.stirs)) }
     var nap = Nap(account: b.account, user: b.user, host: b.host, session: b.session, cwd: b.cwd, folder: l.folder, hsession: b.hsession, space: l.space, label: l.label, number: l.number, isTree: l.isTree ? true : nil, name: b.name, flags: l.flags, without: l.without.isEmpty ? nil : l.without, title: b.title, at: Self.now)
     (nap.size, nap.changed, nap.isBlank, nap.keeps, nap.isGoing) = (b.size, b.changed, l.hasTalk ? nil : true, l.keeps, true)
+    nap.den = den(of: b, l)
     nap.beside = awake(b.account).filter { $0.cwd == b.cwd && $0.session != b.session }.map(\.session)
     // (first of all it is written down: whatever happens to this app on the way, its conversation is found again)
     book.change { $0[b.session] = nap }
@@ -187,7 +190,7 @@ extension Reach {
       r = p
       remember(p)
     }
-    var picked = 0
+    var picked = 0, pressed = 0
     for n in 0..<200 {
       await look(a)
       let s = String(decoding: try await shell.run(Scripts.glance(r), in: a, wait: 10), as: UTF8.self)
@@ -202,6 +205,8 @@ extension Reach {
       }
       // a long talk of some days ago: Claude Code offers a summary in its place. It is the same talk or none
       if s.contains(Scripts.whole), picked < 3 { picked += 1; _ = try? await shell.run(Scripts.take(r, Scripts.whole), in: a, wait: 15); continue }
+      // (at every start Claude Code asks about a channel that is not on Anthropic's list. For the one of our gateway the person has said yes, once; for any other it is theirs)
+      if nap.flags.contains(Reading.ourChannel), Reading.asksForOurChannel(s), pressed < 3 { pressed += 1; _ = try? await shell.run(Scripts.take(r, Reading.channelYes), in: a, wait: 15); continue }
       if Reading.asksForTrust(s) { return stands(nap, r, .trust) }
       if n > 12, Reading.waits(s) { return stands(nap, r, .asks(s)) }
       try await Task.sleep(for: .milliseconds(n < 20 ? 250 : 600))
@@ -222,6 +227,9 @@ extension Reach {
   /// An account has said who is awake there. Whoever sleeps in the notes and is among them was woken by somebody else (maw, a hand): its note goes. `maw herdr wake`
   /// begins a new conversation in the folder, under the old name: that is it, too
   func meets(_ a: Account, _ here: [Body]) {
+    // (the conversation of one that sleeps elsewhere is awake here: it has moved, and woken there it would be a second one of the same)
+    let awake = Set(here.filter { !$0.pane.isEmpty }.map(\.session)), moved = book.naps.values.filter { $0.account != a && $0.isGoing != true && awake.contains($0.session) }.map(\.session)
+    if !moved.isEmpty { book.change { all in for s in moved { all[s] = nil } } }
     let naps = book.naps.values.filter { $0.account == a }
     guard !naps.isEmpty else { return }
     let own = Set(naps.map(\.session)), up = Set(here.map(\.session)), now = Self.now
@@ -255,6 +263,7 @@ extension Scripts {
     echo "@@PROC $(\#(herdr(b)) pane process-info --pane \#(b.pane) </dev/null)"
     W=$(printf '%s' "$g" | grep -oE '"workspace_id":"[^"]+"' | head -n 1 | cut -d'"' -f4)
     echo "@@SPACE $(\#(herdr(b)) workspace get "$W" </dev/null)"
+    echo "@@LAYOUT $(\#(herdr(b)) pane layout --pane \#(b.pane) </dev/null 2>/dev/null)"
     d=$(cd \#(quoted(b.cwd)) 2>/dev/null && pwd -P); echo "@@REAL $d"
     for f in "$HOME"/.claude/projects/*/\#(b.session).jsonl; do [ -f "$f" ] && echo '@@TALK'; done
     perl -0777 -ne 'if (/"\#(b.session)"\s*:\s*\{([^{}]*)/) { my $k = $1; if ($k =~ /"sleep"\s*:\s*"longrun"/) { print "\@\@KEEP ", $k =~ /"quietMin"\s*:\s*(\d+)/ ? $1 : 0, "\n" } }' "$HOME/.config/purrbot/keep.json" 2>/dev/null
@@ -390,7 +399,7 @@ extension Scripts {
 }
 
 extension Reading {
-  struct Peep: Equatable { var stirs: [Stir], pid: Int, folder: String, space: String, label: String, number: Int?, isTree: Bool, flags: [String], without: [String], hasTalk: Bool, keeps: Int? }
+  struct Peep { var stirs: [Stir], pid: Int, folder: String, space: String, label: String, number: Int?, isTree: Bool, flags: [String], without: [String], hasTalk: Bool, keeps: Int?, lies: [(pane: String, x: Int, y: Int, width: Int, height: Int)] = [] }
   private struct Agent: Decodable { var result: R; struct R: Decodable { var agent: A }; struct A: Decodable { var agent_status: String?; var workspace_id: String? } }
   private struct Procs: Decodable { var result: R; struct R: Decodable { var process_info: I }; struct I: Decodable { var foreground_process_group_id: Int?; var foreground_processes: [P] }; struct P: Decodable { var argv: [String]?; var argv0: String?; var name: String?; var cwd: String?; var pid: Int } }
   private struct Space: Decodable { var result: R; struct R: Decodable { var workspace: W }; struct W: Decodable { var label: String?; var number: Int?; var worktree: T? }; struct T: Decodable { var is_linked_worktree: Bool? } }
@@ -409,7 +418,7 @@ extension Reading {
     if a.result.agent.agent_status == "blocked" || menu(screen) != nil { stirs.append(.asks) } else if a.result.agent.agent_status == "working" || runsBehind(screen) { stirs.append(.works) }
     if how.kept.contains(where: { $0.hasPrefix("--channels") || $0.hasPrefix("--dangerously-load-development-channels") }) { stirs.append(.bot) }
     return Peep(stirs: stirs, pid: me.pid, folder: me.cwd.flatMap { c in head.contains("@@REAL " + c) ? nil : c } ?? b.cwd, space: a.result.agent.workspace_id ?? "", label: s?.result.workspace.label ?? "", number: s?.result.workspace.number, isTree: s?.result.workspace.worktree?.is_linked_worktree == true,
-      flags: how.kept, without: how.without, hasTalk: head.contains("@@TALK"), keeps: head.first { $0.hasPrefix("@@KEEP ") }.flatMap { Int($0.dropFirst(7)) })
+      flags: how.kept, without: how.without, hasTalk: head.contains("@@TALK"), keeps: head.first { $0.hasPrefix("@@KEEP ") }.flatMap { Int($0.dropFirst(7)) }, lies: lies(head))
   }
   /// under its field stands how many things of it run in the background: "1 shell · ↓ to manage"
   static func runsBehind(_ screen: String) -> Bool { screen.split(separator: "\n").suffix(4).contains { $0.contains("↓ to manage") } }
@@ -418,6 +427,14 @@ extension Reading {
     let l = screen.split(separator: "\n", omittingEmptySubsequences: true).map { $0.trimmingCharacters(in: .whitespaces) }, rules = l.indices.filter { l[$0].hasPrefix(String(repeating: "─", count: 20)) }
     guard rules.count > 1, menu(screen) == nil else { return false }
     return l[(rules[rules.count - 2] + 1)..<rules[rules.count - 1]].contains { $0.hasPrefix("❯") || $0.hasPrefix("!") }
+  }
+  /// The channel of channel/gateway, and the question about it: that one and no other stands in its list
+  static let ourChannel = "plugin:gateway@oc-next", channelYes = "I am using this for local development"
+  static func asksForOurChannel(_ screen: String) -> Bool {
+    let l = screen.split(separator: "\n").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }, at = l.indices.filter { l[$0].hasPrefix("Channels:") }
+    // (right under it stand the choices: a list that goes on in a second line holds more than this one)
+    guard at.count == 1, l[at[0]] == "Channels: " + ourChannel, at[0] + 1 < l.count else { return false }
+    return l[at[0] + 1].hasSuffix(channelYes)
   }
   static func isAwake(_ d: Data) -> Bool { String(decoding: d, as: UTF8.self).split(separator: "\n").contains("@@AWAKE") }
 
