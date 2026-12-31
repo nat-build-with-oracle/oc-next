@@ -254,5 +254,6 @@ func part(_ s: String) { print("\n── \(s)") }
   }
   do { let g = ShareHost(chat: "S", letters: "S", colour: "#5B6472", host: "Nat", friend: "Kim", world: Talk(clock).world()); let t0 = ContinuousClock.now; for i in 0..<20 { _ = g.knock(try ShareFriend(g.link).knock(), seat: i) }; print("NOTE  20 knocks with the friend's half: \(ContinuousClock.now - t0)") }
 }
+if let i = CommandLine.arguments.firstIndex(of: "--friend"), i + 1 < CommandLine.arguments.count { await Friend.comes(CommandLine.arguments[i + 1]) }
 try await all()
 print("\n\(good) ok, \(bad) failed"); exit(Int32(bad))

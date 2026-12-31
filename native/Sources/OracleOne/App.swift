@@ -13,6 +13,7 @@ struct OracleOneApp: App {
     Boot.begin("one", places: true)
     Notifier.shared.place = { Here.spot($0) }
     Plugins.begin()
+    Shares.begin()
     if !Boot.shared.isStage { Keeper.watchesOver() }
     // https before it may be gone since the last time (another account in Tailscale)
     if !Boot.shared.isStage, let d = Boot.shared.door, d.isOn { Task { try? await Tailnet.serve(d.outside, to: d.port) } }
