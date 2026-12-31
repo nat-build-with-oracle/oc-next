@@ -30,8 +30,8 @@ struct Pack: Identifiable {
   /// one of our own: a way to group the list, Tasks or Canvas
   var level: Level? { if case .own(let l) = kind { l } else { nil } }
   var isList: Bool { level?.isList ?? false }
-  /// what a plugin brings, and Rooms: it stands in the bar, or in the Dock, only when the person keeps it there
-  var isApp: Bool { plugin != nil || level == .rooms }
+  /// what a plugin brings, Rooms and Voice: it stands in the bar, or in the Dock, only when the person keeps it there
+  var isApp: Bool { plugin != nil || level?.isApp == true }
   /// what a press on its icon opens; nil: it has no page, and the press brings its card
   var page: Page? { switch kind { case .own(let l): .level(l); case .plugin(let p): p.state == .on && p.places.contains(.page) ? .pack(p.id) : nil } }
 
@@ -50,7 +50,7 @@ struct Pack: Identifiable {
   }
 }
 extension Level {
-  var colour: PackColour { switch self { case .computers: .blue; case .teams: .purple; case .sessions: .teal; case .works: .copper; case .tasks: .green; case .canvas: .pink; case .rooms: .gold } }
+  var colour: PackColour { switch self { case .computers: .blue; case .teams: .purple; case .sessions: .teal; case .works: .copper; case .tasks: .green; case .canvas: .pink; case .rooms: .gold; case .voice: .slate } }
   @MainActor var about: String {
     switch self {
     case .computers: L("ทุกเครื่องของคุณ", "All your computers")
@@ -60,6 +60,7 @@ extension Level {
     case .tasks: L("สิ่งที่ต้องทำ และ issue ที่เปิดอยู่", "What there is to do, and the open issues")
     case .canvas: L("สิ่งที่ oracle วางให้คุณดู", "What the oracles lay out for you to see")
     case .rooms: L("ใครนั่งด้วยกัน เห็นทุกแชทพร้อมกัน", "Who sits together, all their chats at once")
+    case .voice: L("ลูกแก้วที่ขยับตามเสียงของคุณ", "An orb that moves with your voice")
     }
   }
 }

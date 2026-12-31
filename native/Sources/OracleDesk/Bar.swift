@@ -109,8 +109,8 @@ private struct Ways: View {
   }
 }
 extension Level {
-  /// ⌘1 to ⌘6
-  var key: String { "\(1 + (Level.allCases.firstIndex(of: self) ?? 0))" }
+  /// ⌘1 to ⌘6, and ⌘7 for the one app that is kept in the bar
+  var key: String { isApp ? "7" : "\(1 + (Level.allCases.firstIndex(of: self) ?? 0))" }
 }
 
 /// How many work, are through, are free, and wait: the same line on every page, beside the bar. On the page of an app in a narrow window only what presses
