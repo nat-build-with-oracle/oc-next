@@ -273,6 +273,29 @@ A small loudspeaker stands over the field of a chat, at the left (`Aloud.swift`,
 - **One mouth, one ear**: whoever presses a microphone ends it at once. While it reads, the loudspeaker is the way to stop it.
 - `scripts/aloud.sh` proves it without a sound: what would be said is written down.
 
+## A chat for two
+
+**One chat can be opened to one friend** (*Share with a friend…* in the menu of the head of its card, of a face or a tile; on a phone behind its `…`), for a Claude Code chat that is awake. The friend uses this app, too, and sees the words of
+this chat from one message on: the person, the oracle and themselves, steps and pictures only as a number, and nothing else of any computer. `OracleShare` speaks with the friend, `ShareKeeper` knows both sides, and the views
+(`ShareCard.swift`, `ShareStrip.swift`) know the protocol `Sharing` alone, so an iPad asks its Mac for the same things.
+
+- **The card** has one field, the friend's name: without it there is no link, and the friend is not asked for it. *Sees the chat* shows the person's own last words and how many messages the friend gets after them, or it begins with the
+  next words. *Writes*: yes, and I send it on, or only watches. *You are* is a guess from the computer; whoever changes it there has it kept. *Copy the link* copies a whole sentence with the link behind it; beside it the system's sheet,
+  and a QR code for a friend in the same room. The first time, a line says that a friend can see one's internet address.
+- **The strip under the head** is there in every tab. While the card is not open it stands on the page, over those at work, and where no page is to be seen in the card that is: the sign is never out of sight. A small eye stands at the
+  tile and the face; it is orange only when the friend waits for the person.
+  - *At the door*: six boxes, and no button. The sixth figure does it, also in Thai figures, pasted, or typed with the Thai keyboard still on (there the key with the 4 is a ภ). A wrong number says so, and the boxes are empty again.
+    Whoever is in the middle of a sentence to the oracle keeps the cursor. When more than one has come with the link it says how many.
+  - *Here*: by which way (straight, or through a server that cannot read it), whether they are writing, *Stop*, and a menu with *Pause* and *Let Ann send for an hour*, which asks first in one sentence.
+  - *Away since*, *paused since*, *this Mac does not reach the server*, and the end: why, how many messages the friend saw, and that this cannot be taken back.
+- **In the chat** a thin line says where the friend's eyes begin, and where they end for a pause. The empty field says *To Solis. Ann sees it, too*.
+- **What the friend would like to say** stands over the field, the oldest first, with a line under web addresses, paths and commands (it marks what looks like one, and is no wall). *Send* is the person's press alone: no key does it, and in
+  the first 0.6 s no press either. A long one has to be unfolded before it can be sent. *Edit* takes the words into one's own field, and then they are one's own. While Claude Code asks something, or during a pause, nothing goes in.
+- **It ends** with *Stop*, with a `/clear`, after twelve hours, and when the app is closed: that takes 0.3 s longer, so that the friend hears of it. After two hours without the person it pauses by itself; whoever is at this Mac with the
+  window in front is there. While a chat is shared the computers are looked at as if somebody saw the window. While none is, nothing of all this runs.
+
+`scripts/shareviews.sh` proves it with the real server of `signal/` and two processes; `ShareTry --friend LINK` is a friend without a page, for any check.
+
 ## Speaking instead of typing
 
 Where the field of a chat is empty, its button is a microphone (`VoiceIn.swift`). Pressed, the field shows how loud it is and how long. Pressed again, or five seconds after the last word, what was said stands in the field.

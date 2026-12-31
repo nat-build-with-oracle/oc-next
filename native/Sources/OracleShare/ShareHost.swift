@@ -43,6 +43,10 @@ struct ShareBook {
   /// when the friend last wrote something there
   public private(set) var typed: Date?
   @ObservationIgnored public private(set) var told = (rows: 0, bytes: 0)
+  /// How many messages of the chat the friend was shown. (told counts every time one goes out: an answer that grows goes out again and again)
+  public var shown: Int { out.count }
+  @ObservationIgnored private var out: Set<Int> = []
+  private func counts(_ r: [ShareRow]) { told.rows += r.count; out.formUnion(r.lazy.filter { $0.by != .gap && $0.by != .other }.map(\.n)) }
   private let world: World, limits: Limits, key = Curve25519.KeyAgreement.PrivateKey(), chat: String, letters: String, colour: String, me: String
   private let made: Date
   /// since when the friend is let in
@@ -175,13 +179,13 @@ struct ShareBook {
       (speaks, isThere, isDirect) = (way, h.front, way.isDirect)
       if h.rev <= 0 || h.rev > book.rev {
         say(ShareSaid(hello: .init(chat: chat, letters: letters, colour: colour, host: me, you: friend, suggests: suggests)), on: way)
-        if state == .shared || !book.rows.isEmpty { let r = book.before(book.rows.count + 1); told.rows += r.count; say(ShareSaid(put: .init(rev: book.rev, rows: r, fresh: true, older: (r.first?.n ?? 1) > 1)), on: way) }
-      } else if h.rev < book.rev { let r = book.since(h.rev); told.rows += r.count; say(ShareSaid(put: .init(rev: book.rev, rows: r)), on: way) }
+        if state == .shared || !book.rows.isEmpty { let r = book.before(book.rows.count + 1); counts(r); say(ShareSaid(put: .init(rev: book.rev, rows: r, fresh: true, older: (r.first?.n ?? 1) > 1)), on: way) }
+      } else if h.rev < book.rev { let r = book.since(h.rev); counts(r); say(ShareSaid(put: .init(rev: book.rev, rows: r)), on: way) }
       rev = book.rev
       if isNew || h.rev <= 0 { now = nil }
       tellsNow()
     } else if let s = a.say { suggested(s, way) } else if let n = a.more {
-      let r = book.before(n); told.rows += r.count
+      let r = book.before(n); counts(r)
       say(ShareSaid(put: .init(rev: rev, rows: r, older: (r.first?.n ?? 1) > 1)), on: way)
     } else if let i = a.ice { if i.k == tries { onIce?(i.k, i.sdp) } } else if a.types != nil { typed = world.now() } else if a.bye != nil { stop("left") }
   }
@@ -200,9 +204,13 @@ struct ShareBook {
   /// The person does not want to send it
   public func drops(_ id: String) { guard suggestions.contains(where: { $0.id == id }) else { return }; suggestions.removeAll { $0.id == id }; fates[id] = "no"; if let w = speaks { say(ShareSaid(fate: .init(s: id, is: "no")), on: w) } }
 
+  /// It was sent, and the chat never showed it as one of theirs: it rests just then, or the terminal has written it down in another way. Nobody waits for it any more
+  public func went(_ id: String) { guard suggestions.contains(where: { $0.id == id }) else { return }; suggestions.removeAll { $0.id == id }; fates[id] = "sent"; if let w = speaks { say(ShareSaid(fate: .init(s: id, is: "sent")), on: w) } }
+
   /// Looks at the chat, and tells what is new. Called by the clock of the app while it is shared and the friend is there, and never by a word of the friend's
   public func look() async {
-    guard state == .shared, isThere else { return }
+    // (nobody is there, and nothing of theirs waits for its place in the chat: then nothing is read)
+    guard state == .shared, isThere || !suggestions.isEmpty else { return }
     let got = await world.page()
     // (it may have been stopped or paused while that was read: nothing of it goes out then)
     guard state == .shared else { return }
@@ -216,7 +224,7 @@ struct ShareBook {
     mood = got.mood
     guard let w = speaks else { return }
     let new = book.since(rev)
-    if !new.isEmpty { told.rows += new.count; say(ShareSaid(put: .init(rev: book.rev, rows: new)), on: w); rev = book.rev }
+    if !new.isEmpty { counts(new); say(ShareSaid(put: .init(rev: book.rev, rows: new)), on: w); rev = book.rev }
     tellsNow()
   }
   /// (the terminal and the transcript cut spaces at the end of a line)

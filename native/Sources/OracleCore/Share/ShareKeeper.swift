@@ -21,6 +21,8 @@ import OracleShare
     /// it begins (again) with the next words, as soon as the chat rests. since: the pause before it
     var opens = false, rested: Date?
     var going: [String: Date] = [:], troubles: [String: String] = [:], free: Date?, ended: Date?
+    /// the friend was in, and since when they are away
+    var wasIn = false, left: Date?
     init(_ a: ShareAsk, _ r: Reach) {
       (chat, friend, reach) = (a.chat, ShareWords.name(a.friend), r)
       let b = r.board.accounts
@@ -44,7 +46,9 @@ import OracleShare
   // ── the beginning ──
   public func start(of chat: String) async throws -> ShareStart {
     guard let r = try await reach.read(chat, etag: nil, bytes: Reach.usual), let i = r.messages.lastIndex(where: ShareTail.isSaid), let id = r.messages[i].uuid, let m = Transcript.messages([r.messages[i]]).first else { return ShareStart(at: nil, text: "", more: 0) }
-    let more = Transcript.messages(Array(r.messages[(i + 1)...])).count { $0.author != .note && !$0.text.isEmpty }
+    // (counted as the friend gets them: what other oracles write there, and the answers to them, never go out)
+    var t = ShareTail(); _ = t.begins(at: id, in: r.messages)
+    let more = max(0, t.rows(ShareScrub()).count { $0.row.by != .other && !$0.row.text.isEmpty } - 1)
     return ShareStart(at: id, text: String(Transcript.hand(m.text).words.prefix(300)), more: more)
   }
   public func share(_ a: ShareAsk) async throws -> ShareNow {
@@ -87,7 +91,7 @@ import OracleShare
       if let e = o.ended, e.timeIntervalSinceNow < (why == "stopped" ? -20 : -3600) { all.removeAll { $0 === o } }
       return
     }
-    if h.state == .rests, o.rested == nil { o.rested = .now }
+    if h.state == .rests, o.rested == nil { o.rested = .now; o.tail.rests(in: o.last) }
     // (one look in which it is missing says nothing)
     guard let b = o.body else { o.missing += 1; if o.missing > 12 { o.hosting.stop("moved") }; return }
     (o.missing, o.mood) = (0, Self.mood(b))
@@ -97,7 +101,9 @@ import OracleShare
     }
     if let f = o.free, f < .now || !h.isThere && o.looked.timeIntervalSinceNow < -60 { o.free = nil; h.isFree = false }
     if o.free != nil { for s in h.suggestions where o.going[s.id] == nil && o.troubles[s.id] == nil { try? await sends(s.id, o) } }
-    guard h.isThere else { return }
+    for (id, at) in o.going where at.timeIntervalSinceNow < -60 { h.went(id); o.going[id] = nil }
+    // (what the person has sent of the friend's is looked for in the chat also when the friend has gone meanwhile: until it is found, it stands there as on its way)
+    guard h.isThere || !o.going.isEmpty else { return }
     // At rest it is read when it has grown; while the oracle works, every two seconds
     let mark = "\(b.size) \(b.changed) \(b.status) \(b.slept ?? 0)"
     guard mark != o.mark || o.looked.timeIntervalSinceNow < (o.mood == .works || !o.going.isEmpty ? -2 : -30) else { return }
@@ -118,9 +124,12 @@ import OracleShare
     n.types = h.typed.map { $0.timeIntervalSinceNow > -5 } == true ? true : nil
     n.came = h.cameByLink > 1 ? h.cameByLink : nil
     n.since = h.began?.timeIntervalSince1970; n.until = h.state == .waits ? h.link.card?.until : nil
+    if h.isThere { (o.wasIn, o.left) = (true, nil) } else if o.wasIn, o.left == nil { o.left = .now }
+    n.left = n.stand == .away ? o.left?.timeIntervalSince1970 : nil; n.rested = n.stand == .rests ? o.rested?.timeIntervalSince1970 : nil
+    n.eyes = n.stand == .over || o.tail.eyes.isEmpty ? nil : o.tail.eyes
     n.suggests = h.suggests; n.free = o.free?.timeIntervalSince1970
     n.words = h.suggestions.map { s in ShareNow.Words(id: s.id, text: s.text, at: s.at.timeIntervalSince1970, isGoing: o.going[s.id] == nil ? nil : true, trouble: o.troubles[s.id]) }
-    n.seen = h.told.rows
+    n.seen = h.shown
     return n
   }
   private func tells() { let now = all.map(told); if now != shares { shares = now } }
@@ -135,11 +144,12 @@ import OracleShare
     case .types: guard await o.hosting.types(d.said ?? "") else { throw PurrError.noFigures }
     case .sends: o.troubles[d.said ?? ""] = nil; try await sends(d.said ?? "", o)
     case .drops: h.drops(d.said ?? ""); o.troubles[d.said ?? ""] = nil
-    case .rests: h.pause(); o.rested = .now
+    case .rests: h.pause(); o.rested = .now; o.tail.rests(in: o.last)
     case .goesOn: o.opens = true; o.calm = ShareCalm(); h.goesOn()
     case .frees: o.free = d.said.flatMap(Double.init).flatMap { $0 > 0 ? Date.now + min($0, 4 * 3600) : nil }; h.isFree = o.free != nil
     case .stops: o.hosting.stop(); o.ended = .now
     case .forgets: if case .over = h.state { all.removeAll { $0 === o } }
+    case .sees: break
     }
   }
   /// A friend's words go to the oracle: with their name, by the person's press, or because the person has said so for a while

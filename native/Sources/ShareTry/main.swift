@@ -121,6 +121,7 @@ func part(_ s: String) { print("\n── \(s)") }
   check("a question comes, and that something is done for it", kim.rows.map(\.by) == [.host, .oracle] && kim.rows.last?.did == 1 && kim.rows.last?.text == "")
   t.say("assistant", "19 kWh. (From studio, /Users/kim/sun, sk-ant-" + String(repeating: "x1", count: 20) + ", 192.168.1.20)"); t.mood = .free; await h.look()
   check("the answer comes into the same place, without key, host, address or account", kim.rows.count == 2 && kim.rows[1].text == "19 kWh. (From ▒name▒, ~/sun, ▒key▒, ▒address▒)", kim.rows[1].text)
+  check("  it went out twice, and is one message all the same", h.told.rows == 3 && h.shown == 2)
   for (r, s) in [("[garden: Homekeeper Oracle, w4:p1] ANOTHER-ORACLE", "user"), ("Base directory for this skill: /x/y\nSKILL-TEXT", "user"), ("<system-reminder>\nREMINDER\n</system-reminder>", "user")] { t.say(s, r) }
   await h.look(); check("words of another oracle, a skill, a reminder: none of them", kim.rows.count == 2)
   t.say("assistant", "FOR-HOMEKEEPER: what you asked for"); await h.look(); check("nor the answer to another oracle: only that it did something else", kim.rows.count == 3 && kim.rows.last?.by == .other && kim.rows.last?.text == "")
@@ -188,6 +189,15 @@ func part(_ s: String) { print("\n── \(s)") }
     k.types(); check("that somebody writes there is told, and not what", g.typed != nil)
     g.isFree = true; let free = k.isFree; g.isFree = false; check("and the friend hears when their words go on without a press, and when not any more", free && !k.isFree)
   }
+  do {
+    // the friend goes right after a suggestion, and the person sends it only then
+    let x = Talk(clock); x.say("user", "a"); x.tail.begins(after: x.wire); let g = ShareHost(chat: "S", letters: "S", colour: "#5B6472", host: "Nat", friend: "Kim", world: x.world()), k = ShareFriend(g.link)
+    _ = k.answered(g.types(try meet(g, k))!.word); var (p, q) = try join(g, k); clock.goes(100)
+    k.suggest("and the wind?"); q.close(); g.broke(p); let was = x.reads; await g.look(); x.say("user", ShareWords.marked("and the wind?", by: "Kim")!); await g.look()
+    let isSent = g.suggestions.isEmpty && x.reads == was + 2; await g.look(); let rests = x.reads == was + 2; (p, q) = try join(g, k)
+    check("sent when the friend has gone already: it waits no longer, and they find it when they come back", isSent && k.mine.isEmpty && k.rows.last?.by == .guest)
+    check("  and then nothing is read for nobody", rests); _ = (p, q)
+  }
 
   part("a host who is a stranger")
   do {
@@ -228,6 +238,11 @@ func part(_ s: String) { print("\n── \(s)") }
     check("the place is lost: it says so, and shows nothing", x.takes([m("user", "9", "PRIVATE", 0)]) == false)
     var y = ShareTail(); check("from a message on, that the person points at", y.begins(at: "3", in: old + [m("user", "3", "hello", 0), m("assistant", "4", "yes", 1)]) && y.rows(ShareScrub()).map(\.row.text) == ["hello", "yes"])
     check("  and not from the middle of an answer", ShareTail().isShut && { var z = ShareTail(); return !z.begins(at: "2", in: old) }())
+    // what the person sees of it in the chat: a line where the friend's eyes begin, one where they end for a while, one where they begin again
+    var e = ShareTail(); let w = old + [m("user", "3", "hello", 0), m("assistant", "4", "yes", 1)], work = w + [m("user", "5", "and this", 2), WireMessage(role: "assistant", uuid: "6", at: 3, blocks: [WireBlock(type: "tool_use", id: "t", name: "x")])]
+    _ = e.begins(at: "3", in: w); _ = e.takes(work); e.rests(in: work); e.rests(in: work)
+    let late = work + [m("assistant", "7", "PAUSED", 4), m("user", "8", "PAUSED", 5)]; e.begins(after: late, gap: (3, 0)); let shut = e.eyes.count; _ = e.takes(late + [m("user", "9", "back", 6)])
+    check("the person sees in the chat where the friend's eyes begin, where they end and where they begin again", e.eyes == [ShareEye(at: "3", sees: true), ShareEye(at: "5", sees: false), ShareEye(at: "9", sees: true)] && shut == 2, "\(e.eyes.map { "\($0.at) \($0.sees)" })")
   }
   part("words that were typed before, and are written down after (a transcript of the real Claude Code 2.1.358, made-up words)")
   if let f = CommandLine.arguments.dropFirst().first, let d = try? Data(contentsOf: URL(fileURLWithPath: f)) {
@@ -254,5 +269,6 @@ func part(_ s: String) { print("\n── \(s)") }
   }
   do { let g = ShareHost(chat: "S", letters: "S", colour: "#5B6472", host: "Nat", friend: "Kim", world: Talk(clock).world()); let t0 = ContinuousClock.now; for i in 0..<20 { _ = g.knock(try ShareFriend(g.link).knock(), seat: i) }; print("NOTE  20 knocks with the friend's half: \(ContinuousClock.now - t0)") }
 }
+if let i = CommandLine.arguments.firstIndex(of: "--friend"), i + 1 < CommandLine.arguments.count { await Friend.comes(CommandLine.arguments[i + 1]) }
 try await all()
 print("\n\(good) ok, \(bad) failed"); exit(Int32(bad))

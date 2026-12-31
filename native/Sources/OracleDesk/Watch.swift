@@ -600,7 +600,7 @@ struct Corner: View {
       .moves(.spring(duration: 0.34, bounce: 0.12), "\(ground) \(desk.filled == nil) \(desk.cards.map { "\($0.slot) \($0.edge)" }) \(desk.horn == nil) \(desk.hornEdge)")
       .onChange(of: g.size.width, initial: true) { desk.width = g.size.width }
     }
-    .background { ForEach(desk.opened) { Reads(desk: desk, w: $0) } }
+    .background { ForEach(desk.opened) { Reads(desk: desk, w: $0) }; ShareWatch(desk: desk) }
   }
   private func wide(_ ground: Ground, _ all: CGSize) -> CGFloat { desk.wide(ground, all.width, alone: desk.laidFull != nil) }
   private static func side(_ all: CGSize) -> CGFloat { all.width < 600 ? 12 : Hand.corner }
@@ -914,6 +914,7 @@ private struct WatchCard: View {
       }.contentShape(Rectangle()).holds(desk, s, from: .card)
       }
       if all.count > 1, !isTight { places(all) }
+      friends
       Group {
         if w.isScreen, !s.isAsleep { WatchScreen(desk: desk, w: w, s: s, held: torn.map { ($0.talk == $0.base ? $0.base : $0.full) - 24 }, hides: torn?.hides == true) } else if w.isMission { MissionView(desk: desk, w: w, s: s, name: name).frame(maxWidth: column).frame(width: torn?.talk).opacity(torn?.hides == true ? 0 : 1).frame(minWidth: 0, maxWidth: .infinity) } else if w.isCanvas, let of = canvas { WatchCanvas(desk: desk, w: w, s: s, of: of, width: isBar ? wide : nil, name: name) { w.isCanvas = false; if w.draft.isEmpty { w.draft = Watch.draws }; w.focus.take() } } else { WatchTalk(desk: desk, w: w, s: s).frame(maxWidth: column).frame(width: torn?.talk).opacity(torn?.hides == true ? 0 : 1).frame(minWidth: 0, maxWidth: .infinity) }
       }.modifier(Slides(w: w)).overlay { if let r = w.recall, s.isAsleep { RecallView(w: w, name: name, r: r).frame(maxWidth: column) } }
@@ -930,7 +931,17 @@ private struct WatchCard: View {
     .background { RoundedRectangle(cornerRadius: 34, style: .continuous).fill(T.float).background { PaintedShadow(.box(corner: 34), radius: isBar ? 14 : 36, dark: isBar ? 0.18 : 0.45, y: isBar ? 4 : 16) } }
     .drawnAway(w.edge, now: { w.edge }, desk, turns: turns(all.count > 1 && !isTight, all), wide: isFilled ? nil : wide, crosses: { desk.joined = nil; desk.shift(w) }, card: s, close: { desk.circles(w, at: $0) }) { if isFilled { desk.opens(w) } else if desk.inner(w.edge, desk.ground(desk.width)) != nil { desk.joined = nil } else { desk.tuck(w) } }
     .tornOpen(desk, w, isAlone: !two || isFilled, head: w.isCanvas && !w.isScreen && !w.isMission ? head + (all.count > 1 && !isTight ? 68 : 0) : nil, isOff: desk.menu.open != nil || desk.slate.near != nil || desk.seek != nil)
-    .background { if desk.slate.near == nil, desk.seek == nil, desk.active === w { Button("") { if !desk.menuKey(.escape) { if isFilled { desk.opens(w) } else { desk.fold(w) } } }.keyboardShortcut(.cancelAction).opacity(0).accessibilityHidden(true); Button("") { w.isScreen.toggle() }.keyboardShortcut("i", modifiers: [.command, .shift]).opacity(0).accessibilityHidden(true) } }
+    .background { if desk.slate.near == nil, desk.seek == nil, desk.inviting == nil, desk.active === w { Button("") { if !desk.menuKey(.escape) { if isFilled { desk.opens(w) } else { desk.fold(w) } } }.keyboardShortcut(.cancelAction).opacity(0).accessibilityHidden(true); Button("") { w.isScreen.toggle() }.keyboardShortcut("i", modifiers: [.command, .shift]).opacity(0).accessibilityHidden(true) } }
+  }
+  /// who else sees this chat: in every tab, so that no other page of it hides that
+  @ViewBuilder private var friends: some View {
+    let own = desk.shares(on: w), others = desk.sharesBeside(w)
+    if !own.isEmpty || !others.isEmpty {
+      VStack(spacing: 0) {
+        ForEach(own) { sh in ShareStrip(desk: desk, sh: sh, w: desk.session(of: sh)?.id == s.id ? w : nil, isLow: isTight) }
+        ForEach(others) { ShareStrip(desk: desk, sh: $0, isLow: isTight) }
+      }.frame(maxWidth: column).frame(maxWidth: .infinity).background { Rectangle().fill(T.ink(0.04)) }.overlay(alignment: .top) { Rectangle().fill(T.line).frame(height: 1) }.overlay(alignment: .bottom) { Rectangle().fill(T.line).frame(height: 1) }
+    }
   }
   /// everybody has one; where nothing lies yet it says how something gets there
   private var canvas: String? { desk.folder(of: s) }
@@ -1030,6 +1041,7 @@ private struct WatchCard: View {
     if desk.canSleep(s) { Button { desk.letSleep(s) } label: { Label(desk.place(of: s).map { L("ให้ \($0) หลับ", "Let \($0) sleep") } ?? Resting.sleep, systemImage: Resting.moon) } }
     Button { desk.opens(w) } label: { Label(isFilled ? L("ย่อกลับ", "Leave full screen") : L("เต็มจอ", "Full screen"), systemImage: isFilled ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right") }
     Button { desk.pin(s, !desk.isPinned(s)) } label: { Label(desk.isPinned(s) ? L("เลิกปักหมุด", "Unpin") : L("ปักหมุดไว้ด้านบน", "Pin to the top"), systemImage: desk.isPinned(s) ? "pin.slash" : "pin") }
+    if desk.canShare(s) { let f = desk.shared(s)?.friend; Button { desk.invites(s) } label: { Label(f.map { L(around("แชร์กับ", $0, "อยู่"), "Shared with \($0)") } ?? L("แชร์ให้เพื่อน…", "Share with a friend…"), systemImage: f == nil ? "person.badge.plus" : "eye") } }
     if desk.face(s).image == nil, !s.isAsleep, w.asks == nil, !w.hasAskedForFace { Button { w.asksForFace(desk.reach) } label: { Label(L("ขอรูปประจำตัว", "Ask for a picture"), systemImage: "person.crop.circle.badge.plus") } }
     if Sister.one.canOpen { Button { Sister.one.open(s.chat) } label: { Label(L("เปิดแชทใน Oracle One", "Open its chat in Oracle One"), systemImage: "arrow.up.right") } }
   }
@@ -1153,7 +1165,7 @@ struct WatchTalk: View {
   var body: some View {
     // (somebody who is in one place only has nothing to be put together)
     let spots = w.isAll ? desk.spots(of: s) : [], mood = Mood(s), all = (w.isAll ? w.everywhere : w.lines.map { Watch.Line(message: $0, from: s, at: $0.said ?? $0.at ?? .distantPast) }).suffix(w.shown), older = w.hasOlder
-    let days = Dictionary(zip(all.dropFirst(), all).map { ($0.id, !Calendar.current.isDate($0.at, inSameDayAs: $1.at)) }, uniquingKeysWith: { a, _ in a })
+    let days = Dictionary(zip(all.dropFirst(), all).map { ($0.id, !Calendar.current.isDate($0.at, inSameDayAs: $1.at)) }, uniquingKeysWith: { a, _ in a }), eyes = desk.eyeLines(w)
     ChatScroll(w.scroller, hasOlder: older, short: .top, fills: false, loadOlder: { w.older(desk.reach) }) {
       VStack(alignment: .leading, spacing: 14) {
         if !w.isRead { wait(L("กำลังอ่าน", "Reading")) }
@@ -1167,10 +1179,12 @@ struct WatchTalk: View {
         else { Txt(L("จุดเริ่มต้นของแชท", "The start of this chat"), .small, T.text3).frame(maxWidth: .infinity) }
         ForEach(all) { l in
           VStack(alignment: .leading, spacing: 5) {
+            if let f = eyes.from[l.id] { EyeLine(friend: f, sees: true) }
             // the first one, and the first of every day, say the day too
             let p = spots.first { $0.id == l.from.id }
             if l.message.author != .note, l.at > .distantPast { when(l, days[l.id] ?? true, p) }
             row(l.message, l.from, p)
+            if let f = eyes.to[l.id] { EyeLine(friend: f, sees: false) }
           }.message(l.id)
         }
         if w.isAll { let n = w.unread(spots.map(\.session)); if n > 0 { wait(L("กำลังอ่านอีก \(n) ที่", "Reading \(n) more")) } }
@@ -1366,13 +1380,15 @@ private struct WriteBack: View {
     let size = Role.chat.size, line = ComposerField.line(size), isEmpty = w.draft.allSatisfy(\.isWhitespace) && w.bags.isEmpty, tall: CGFloat = 44, hit: CGFloat = desk.isPhone ? 44 : 34, low: CGFloat = desk.isPhone ? 0 : 5
     // (with all its places on the page one has to see which of them hears it)
     let spots = desk.spots(of: s).filter { !$0.session.isAsleep }, isMany = spots.count > 1, to = isMany ? spots.first { $0.id == s.id } : nil
-    let hint = w.asks == nil ? to.map { L("ถึง \($0.what) ที่ \($0.at)", "To \($0.what) at \($0.at)") } ?? (s.isAsleep ? L("พิมพ์เพื่อปลุก หรือค้นโดยไม่ปลุก", "Write to wake it, or to search") : L("ถึง \(name)", "Message \(name)")) : w.asks?.options.contains { $0.text == true } == true ? L("ตอบด้วยคำของคุณเอง", "Answer in your own words") : L("แตะเลือกคำตอบด้านบน", "Choose an answer above")
-    let isAll = desk.goesToAll(w, s), apart = desk.goesApart(w, s), go = { desk.sends(w) }, speaks = v.step != .rests
+    let isAll = desk.goesToAll(w, s), too = desk.seenToo(s, isAll ? spots : [])
+    let hint = w.asks == nil ? too.flatMap { s.isAsleep ? nil : L("ถึง \(name) · \($0)", "To \(name). \($0)") } ?? to.map { L("ถึง \($0.what) ที่ \($0.at)", "To \($0.what) at \($0.at)") } ?? (s.isAsleep ? L("พิมพ์เพื่อปลุก หรือค้นโดยไม่ปลุก", "Write to wake it, or to search") : L("ถึง \(name)", "Message \(name)")) : w.asks?.options.contains { $0.text == true } == true ? L("ตอบด้วยคำของคุณเอง", "Answer in your own words") : L("แตะเลือกคำตอบด้านบน", "Choose an answer above")
+    let apart = desk.goesApart(w, s), go = { desk.sends(w) }, speaks = v.step != .rests
     var keys: ComposerKeys { var k = ComposerKeys { go() }; k.escape = { desk.fold(w); return true }; Slash.into(&k, desk, [s.account], w.slash, $w.draft); return k }
     VStack(alignment: .leading, spacing: 8) {
       if let p = w.problem { HStack(alignment: .firstTextBaseline, spacing: 7) { Image(systemName: "exclamationmark.circle.fill").font(.system(size: 13)).foregroundStyle(T.danger); Txt(p, .small, T.danger).fixedSize(horizontal: false, vertical: true) }.padding(.horizontal, 6) }
       if let t = v.trouble { HStack(alignment: .firstTextBaseline, spacing: 7) { Image(systemName: "mic.slash").font(.system(size: 12.5)).foregroundStyle(T.text2); Txt(t, .small, T.text2).fixedSize(horizontal: false, vertical: true) }.padding(.horizontal, 6).task(id: t) { try? await Task.sleep(for: .seconds(6)); if !Task.isCancelled { v.trouble = nil } } }
       if let h = w.every { EveryWay(desk: desk, w: w, h: h, spots: spots) }
+      Suggested(desk: desk, w: w, s: s, name: name)
       BoxOf(desk: desk, w: w, s: s, name: name)
       MindLine(desk: desk, w: w, s: s).padding(.vertical, -4)
       SlashList(desk: desk, accounts: [s.account], slash: w.slash, focus: w.focus, words: $w.draft)
@@ -1384,7 +1400,7 @@ private struct WriteBack: View {
             Listening(v: v)
           } else {
           plus.padding(.bottom, low).disabled(w.asks != nil && !apart || isAll).opacity((w.asks == nil || apart) && !isAll ? 1 : 0.35)
-          ComposerField(text: $w.draft, focus: w.focus, placeholder: apart ? L("ให้ทำอะไรใน worktree ใหม่", "What to do in a new worktree") : isAll ? L("ถึงทั้ง \(spots.count) ที่", "To all \(spots.count) places") : hint, size: size, color: T.text, hint: T.text3, maxHeight: line * most, keys: keys, onFiles: { w.attach($0, desk.reach) }).padding(.vertical, (tall - line) / 2)
+          ComposerField(text: $w.draft, focus: w.focus, placeholder: apart ? L("ให้ทำอะไรใน worktree ใหม่", "What to do in a new worktree") : isAll ? L("ถึงทั้ง \(spots.count) ที่", "To all \(spots.count) places") + (too.map { L(" · ", ". ") + $0 } ?? "") : hint, size: size, color: T.text, hint: T.text3, maxHeight: line * most, keys: keys, onFiles: { w.attach($0, desk.reach) }).padding(.vertical, (tall - line) / 2)
           }
           if speaks {} else if !isEmpty, v.hasSpoken { mic(hit).padding(.bottom, low) } else if apart {
             Button { w.isApart = false; w.focus.take() } label: { Image(systemName: "xmark").font(.system(size: 12, weight: .semibold)).foregroundStyle(T.text2).frame(width: 34, height: 34).frame(width: hit, height: hit).contentShape(Circle()) }

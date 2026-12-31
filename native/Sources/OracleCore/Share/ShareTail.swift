@@ -10,6 +10,8 @@ struct ShareTail {
   private var last: String?, wire: [WireMessage] = [], gaps = 0
   /// Waits for the next words of a person. An answer that comes before them belongs to something that was said without the friend
   private(set) var isShut = true
+  /// for the person, who reads the same chat: where the friend's eyes begin, and where they end for a while
+  private(set) var eyes: [ShareEye] = []
   init() {}
 
   private static func stripped(_ m: WireMessage) -> WireMessage {
@@ -40,9 +42,14 @@ struct ShareTail {
   /// From this message on, that the person has pointed at. false: it is not there
   mutating func begins(at id: String, in all: [WireMessage]) -> Bool {
     guard let i = all.lastIndex(where: { $0.uuid == id }), Self.isSaid(all[i]) else { return false }
-    (last, isShut) = (all.last { $0.uuid != nil }?.uuid, false)
+    (last, isShut, eyes) = (all.last { $0.uuid != nil }?.uuid, false, [ShareEye(at: id, sees: true)])
     wire += all[i...].map(Self.stripped)
     return true
+  }
+  /// It rests. all: as it was read last. (An answer that is not written yet is not for the friend any more, so the line stands before it)
+  mutating func rests(in all: [WireMessage]) {
+    guard !isShut, eyes.last?.sees != false, let last, let i = all.lastIndex(where: { $0.uuid == last }), let m = Transcript.messages(Array(all[...i])).last(where: { $0.author != .oracle || !$0.text.isEmpty }) else { return }
+    eyes.append(ShareEye(at: m.id, sees: false))
   }
   /// What came since. false: the place is not there any more, and nobody can say what is new
   mutating func takes(_ all: [WireMessage]) -> Bool {
@@ -51,7 +58,7 @@ struct ShareTail {
     var new = all[(i + 1)...]
     guard let end = new.last(where: { $0.uuid != nil })?.uuid else { return true }
     self.last = end
-    if isShut { guard let f = new.firstIndex(where: Self.isSaid) else { return true }; new = new[f...]; isShut = false }
+    if isShut { guard let f = new.firstIndex(where: Self.isSaid) else { return true }; new = new[f...]; isShut = false; if let at = new[f].uuid { eyes.append(ShareEye(at: at, sees: true)) } }
     wire += new.map(Self.stripped)
     return true
   }
