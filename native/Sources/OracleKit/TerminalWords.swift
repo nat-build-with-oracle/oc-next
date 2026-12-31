@@ -1,7 +1,7 @@
 import OracleCore
 import SwiftUI
 
-/// What a pane shows right now, asked for every two seconds while it can be seen. As large as reads well, and smaller for a wide terminal; one far too wide scrolls to
+/// What a pane shows right now, asked for every two seconds while it can be seen, and every five once it stands still. As large as reads well, and smaller for a wide terminal; one far too wide scrolls to
 /// the side, or, where there is little room, goes on in the next line
 public struct TerminalWords: View {
   let id: String, least: CGFloat, most: CGFloat, edge: CGFloat, wraps: Bool, isSeen: Bool, held: CGFloat?, ink: Color, danger: Color
@@ -37,13 +37,15 @@ public struct TerminalWords: View {
     }
     .task(id: id) { (words, why) = (nil, nil) }
     .task(id: "\(id) \(looks)") {
+      // (nothing tells when a screen changes, so it is asked for; seldomer once it has stood still, and on a phone's line)
+      var same = 0
       while looks || words == nil, !Task.isCancelled {
         do {
           let s = try await read(id), new = s.replacingOccurrences(of: #"\n{3,}"#, with: "\n\n", options: .regularExpression).trimmingCharacters(in: .newlines)
           // (most of the time nothing has changed there: then nothing is drawn)
-          if words != new { words = new }; if why != nil { why = nil }
-        } catch { if !Task.isCancelled { why = error.localizedDescription } }
-        try? await Task.sleep(for: .seconds(2))
+          if words != new { words = new; same = 0 } else { same += 1 }; if why != nil { why = nil }
+        } catch { same += 1; if !Task.isCancelled { why = error.localizedDescription } }
+        try? await Task.sleep(for: .seconds(Thrift.shared.wait(same < 3 ? 2 : 5)))
       }
     }
   }

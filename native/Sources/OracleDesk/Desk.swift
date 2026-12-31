@@ -516,7 +516,8 @@ enum Level: String, CaseIterable {
   /// Every computer and worktree an oracle is on. Always in the same order, so that a finger learns where each one stands: by computer, and there its own
   /// folder before the worktrees
   func spots(of s: Session) -> [Spot] {
-    let me = me, all = (reach.board.soul(of: s.chat)?.bodies ?? []).filter { !$0.pane.isEmpty && !$0.isWaking }
+    // (on a computer that is silent nobody is known to work: here as in the list of computers)
+    let me = me, mute = Set(reach.board.accounts.filter { $0.quiet != nil }.map(\.account)), all = (reach.board.soul(of: s.chat)?.bodies ?? []).filter { !$0.pane.isEmpty && !$0.isWaking }.map { b in var b = b; if b.status == "working", mute.contains(b.account) { b.status = "idle" }; return b }
     return all.map { x in Spot(session: x, symbol: symbol(of: x), at: at(x), what: x.job(me) ?? x.says(me) ?? L("แชทหลัก", "main chat"), isJob: x.worktree != nil, about: [Mood(x).words, x.worktree == nil ? nil : x.says(me)].compactMap { $0 }.joined(separator: " · ")) }
       .sorted { a, b in
         a.at != b.at ? a.at.localizedStandardCompare(b.at) == .orderedAscending : a.isJob != b.isJob ? !a.isJob : a.isJob && a.what != b.what ? a.what.localizedStandardCompare(b.what) == .orderedAscending : a.session.pane.localizedStandardCompare(b.session.pane) == .orderedAscending

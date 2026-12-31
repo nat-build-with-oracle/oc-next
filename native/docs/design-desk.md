@@ -96,6 +96,7 @@ There may be as many as one likes, left and right (`Sides.swift`). Each is an or
   places, and it goes when there is none for a minute.
 
 It is read every two seconds while it works, every four while it rests, every eight while only the face is there, and not at all when nobody sees the window.
+On a device the line that is open anyway tells when a chat has grown, and it is asked for only then; the open one at work keeps its two seconds, but not on a phone's line, nor behind its terminal, canvas or mission. `scripts/quiet.sh` counts it.
 The other places are read only while all of them are looked at: one at work every two seconds, the rest every twelve, each by itself, so that a computer that takes long holds up nobody
 (`Watch.swift`).
 
@@ -332,6 +333,8 @@ of them moves, the screen is put together anew in every frame, however still the
 - **In Low Power Mode and with Reduce Motion the rings stand still**, from the moment it is switched on (`scripts/rings.sh` on a Mac). Bright in front and fading behind them they say the same.
 - **On a phone's line and in Low Power Mode news comes in bundles** (`Thrift.swift`): the device tells the Mac that it wants to hear something every four seconds, not every second, and
   asks half as often itself. The radio stays awake for seconds after every bit that comes.
+
+- **Without its Mac a device does not know who works**, so 45 seconds after the line is lost every computer counts as silent and no ring turns; with the first news they turn again (`scripts/lost.sh`).
 
 `scripts/ios.sh idle desk DEVICE …` tells what the app takes while nobody does anything, and what the system draws for it. With nine at work that was 10 to 12 % of a core, and is 3 to 5.
 
