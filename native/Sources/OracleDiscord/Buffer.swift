@@ -2,14 +2,15 @@ import Foundation
 import SQLite3
 
 /// where a message stands on its way (channel/APP.md)
-enum Stand: String, Codable, Sendable { case waits, given, heard, answered, givenUp }
+/// dropped: a person took it out, or put it away
+enum Stand: String, Codable, Sendable { case waits, given, heard, answered, givenUp, dropped }
 
 /// one message from Discord, as it lies in the buffer
 struct Mail: Identifiable, Equatable, Sendable {
   var bot: String, id: String, chat: String, text: String, who: String, room: String
   var stand = Stand.waits
-  /// the piece it went out in, "K3F7Q2": what the oracle names when it answers
-  var piece: String?
+  /// the piece it went out in, "K3F7Q2": what the oracle names when it answers. was: the one before, when it had to go out again
+  var piece: String?, was: String?
   /// a person said: now
   var isNow = false
   /// its turn ended and no answer came
@@ -30,8 +31,9 @@ final class Buffer: @unchecked Sendable {
     guard sqlite3_open(file.path, &db) == SQLITE_OK else { throw Trouble(words: "the buffer cannot be opened") }
     try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: file.path)
     try run("pragma journal_mode = wal"); try run("pragma busy_timeout = 3000")
-    try run("create table if not exists mail (bot text, id text, chat text, text text, who text, room text, stand text, piece text, now integer, quiet integer, at real, moved real, primary key (bot, id))")
-    try run("create table if not exists bot (id text primary key, title text, folder text, at real)")
+    try run("create table if not exists mail (bot text, id text, chat text, text text, who text, room text, stand text, piece text, was text, now integer, quiet integer, at real, moved real, primary key (bot, id))")
+    try run("create index if not exists mail_stand on mail (stand, moved)")
+    try run("create table if not exists bot (id text primary key, title text, folder text, at real, held integer, holder text)")
     try run("create table if not exists rule (bot text primary key, json text)")
   }
   deinit { sqlite3_close(db) }
@@ -78,36 +80,56 @@ final class Buffer: @unchecked Sendable {
   // ── messages ──
   /// One that is there already stays as it is: the gateway gives a message again when the receipt did not reach it
   func add(_ m: Mail) throws {
-    try run("insert or ignore into mail values (?, ?, ?, ?, ?, ?, 'waits', null, 0, 0, ?, ?)", [m.bot, m.id, m.chat, m.text, m.who, m.room, m.at, m.moved])
+    try run("insert or ignore into mail values (?, ?, ?, ?, ?, ?, 'waits', null, null, 0, 0, ?, ?)", [m.bot, m.id, m.chat, m.text, m.who, m.room, m.at, m.moved])
   }
   /// in the order in which they were written (numbers of 64 bits, as words: the longer one is the larger one)
   func mails(_ bot: String, _ stands: [Stand]) throws -> [Mail] {
     try run("select * from mail where bot = ? and stand in (\(stands.map { "'\($0.rawValue)'" }.joined(separator: ","))) order by length(id), id", [bot]).map(Self.mail)
   }
-  func piece(_ p: String) throws -> [Mail] { try run("select * from mail where piece = ? order by length(id), id", [p]).map(Self.mail) }
+  /// by its number, or by the one it had before: the oracle may answer the first one it heard
+  func piece(_ p: String) throws -> [Mail] { try run("select * from mail where piece = ?1 or was = ?1 order by length(id), id", [p]).map(Self.mail) }
   func count(_ s: Stand, since: Double) throws -> Int { Int(try run("select count(*) as n from mail where stand = ? and moved >= ?", [s.rawValue, since]).first?["n"] as? Double ?? 0) }
   /// written down before the words go out: whoever finds it later looks whether they arrived
-  func give(_ all: [Mail], as piece: String, at now: Double) throws {
-    try together { for m in all { try run("update mail set stand = 'given', piece = ?, now = 0, quiet = 0, moved = ? where bot = ? and id = ? and stand = 'waits'", [piece, now, m.bot, m.id]) } }
+  /// Gives back which of them it was in the end: a person may have taken one out in this moment
+  func give(_ all: [Mail], as piece: String, at now: Double) throws -> [Mail] {
+    try together { for m in all { try run("update mail set stand = 'given', piece = ?, quiet = 0, moved = ? where bot = ? and id = ? and stand = 'waits'", [piece, now, m.bot, m.id]) } }
+    return try mails(all.first?.bot ?? "", [.given]).filter { $0.piece == piece }
   }
-  func move(_ piece: String, to s: Stand, quiet: Bool = false, at now: Double) throws { try run("update mail set stand = ?, quiet = ?, moved = ? where piece = ?", [s.rawValue, quiet, now, piece]) }
-  /// the words never arrived: it waits again, in its old place
-  func back(_ piece: String, at now: Double) throws { try run("update mail set stand = 'waits', piece = null, moved = ? where piece = ? and stand = 'given'", [now, piece]) }
+  /// (an answer may come while somebody looks whether the words were heard: what is answered stays so)
+  func move(_ piece: String, to s: Stand, quiet: Bool = false, at now: Double) throws { try run("update mail set stand = ?1, quiet = ?2, now = 0, moved = ?3 where (piece = ?4 or was = ?4) and (?1 = 'answered' or stand in ('given', 'heard'))", [s.rawValue, quiet, now, piece]) }
+  /// the words never arrived, or its usage limit came before it could answer: it waits again, in its old place
+  func back(_ piece: String, at now: Double) throws { try run("update mail set stand = 'waits', was = piece, piece = null, quiet = 0, moved = ? where piece = ? and stand in ('given', 'heard')", [now, piece]) }
   func giveUp(_ m: Mail, at now: Double) throws { try run("update mail set stand = 'givenUp', now = 0, moved = ? where bot = ? and id = ? and stand = 'waits'", [now, m.bot, m.id]) }
-  /// a person wants it sent again. It counts as new, or it would be given up at once
-  func again(_ bot: String, _ id: String, at now: Double) throws { try run("update mail set stand = 'waits', piece = null, quiet = 0, at = ?, moved = ? where bot = ? and id = ? and (stand = 'givenUp' or stand = 'given' or quiet = 1)", [now, now, bot, id]) }
+  /// a person wants it sent again, and with it what went out in the same piece. It counts as new, or it would be given up at once
+  func again(_ bot: String, _ id: String, at now: Double) throws {
+    try run("update mail set stand = 'waits', was = coalesce(piece, was), piece = null, quiet = 0, now = 0, at = ?1, moved = ?1 where bot = ?2 and (id = ?3 or piece in (select piece from mail where bot = ?2 and id = ?3 and piece is not null)) and (stand in ('givenUp', 'given') or quiet = 1)", [now, bot, id])
+  }
+  /// a person takes it out, or puts away one that got no answer. (An answer that comes all the same still finds its way)
+  func drop(_ bot: String, _ id: String, at now: Double) throws { try run("update mail set stand = 'dropped', quiet = 0, now = 0, moved = ? where bot = ? and id = ? and stand != 'answered'", [now, bot, id]) }
   func hurry(_ bot: String) throws { try run("update mail set now = 1 where bot = ? and stand = 'waits'", [bot]) }
   /// what is through goes after a week
-  func tidy(_ now: Double) throws { try run("delete from mail where stand in ('answered', 'givenUp', 'heard') and moved < ?", [now - 7 * 86400]) }
+  func tidy(_ now: Double) throws { try run("delete from mail where stand in ('answered', 'givenUp', 'heard', 'dropped') and moved < ?", [now - 7 * 86400]) }
   private static func mail(_ r: [String: Any]) -> Mail {
     func s(_ k: String) -> String { r[k] as? String ?? "" }
     func d(_ k: String) -> Double { r[k] as? Double ?? 0 }
-    return Mail(bot: s("bot"), id: s("id"), chat: s("chat"), text: s("text"), who: s("who"), room: s("room"), stand: Stand(rawValue: s("stand")) ?? .waits, piece: r["piece"] as? String, isNow: d("now") == 1, isQuiet: d("quiet") == 1, at: d("at"), moved: d("moved"))
+    return Mail(bot: s("bot"), id: s("id"), chat: s("chat"), text: s("text"), who: s("who"), room: s("room"), stand: Stand(rawValue: s("stand")) ?? .waits, piece: r["piece"] as? String, was: r["was"] as? String, isNow: d("now") == 1, isQuiet: d("quiet") == 1, at: d("at"), moved: d("moved"))
   }
 
   // ── bots and rules ──
   func bots() throws -> [Bot] { try run("select * from bot order by at").map { Bot(id: $0["id"] as? String ?? "", title: $0["title"] as? String ?? "", folder: $0["folder"] as? String ?? "") } }
-  func register(_ b: Bot, at now: Double) throws { try run("insert into bot values (?, ?, ?, ?) on conflict do update set title = excluded.title, folder = excluded.folder", [b.id, b.title, b.folder, now]) }
+  func register(_ b: Bot, at now: Double) throws { try run("insert into bot (id, title, folder, at) values (?, ?, ?, ?) on conflict do update set title = excluded.title, folder = excluded.folder", [b.id, b.title, b.folder, now]) }
+  /// a name for a new bot: that of its folder, and with its owner where another one has it already
+  func name(for folder: String) throws -> String {
+    let parts = folder.split(separator: "/").suffix(2).map { String($0).replacingOccurrences(of: "[^A-Za-z0-9_-]", with: "-", options: .regularExpression) }
+    let had = Set(try bots().filter { $0.folder != folder }.map(\.id)), last = parts.last ?? "bot"
+    let all: [String] = [last, parts.joined(separator: "-")] + (2...99).map { "\(last.prefix(36))-\($0)" }
+    return all.map { String($0.prefix(40)) }.first { !had.contains($0) } ?? UUID().uuidString
+  }
+  func hold(_ bot: String, _ on: Bool) throws { try run("update bot set held = ? where id = ?", [on, bot]) }
+  func held() throws -> Set<String> { Set(try run("select id from bot where held = 1").compactMap { $0["id"] as? String }) }
+  /// who had its last piece (Way.body)
+  func holds(_ bot: String, _ who: String) throws { try run("update bot set holder = ? where id = ?", [who, bot]) }
+  func holders() throws -> [String: String] { try run("select id, holder from bot where holder is not null").reduce(into: [:]) { all, r in if let k = r["id"] as? String { all[k] = r["holder"] as? String } } }
   /// "": the rule for everybody
   func rules() throws -> [String: Rule] {
     try run("select * from rule").reduce(into: [:]) { all, r in if let k = r["bot"] as? String, let j = r["json"] as? String { all[k] = try? JSONDecoder().decode(Rule.self, from: Data(j.utf8)) } }

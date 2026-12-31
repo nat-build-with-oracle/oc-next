@@ -6,17 +6,28 @@ protocol Vault: Sendable { func token(_ bot: String) -> String?; func keep(_ tok
 
 struct Keychain: Vault {
   private static let service = "com.buildwithoracle.ocnext.discord.token"
-  private func item(_ bot: String) -> [CFString: Any] { [kSecClass: kSecClassGenericPassword, kSecAttrService: Self.service, kSecAttrAccount: bot] }
+  /// nil: the person's own. Another one is for a check (`OracleDiscord vault`)
+  nonisolated(unsafe) var place: SecKeychain?
+  private func item(_ bot: String) -> [CFString: Any] {
+    var q: [CFString: Any] = [kSecClass: kSecClassGenericPassword, kSecAttrService: Self.service, kSecAttrAccount: bot]
+    if let place { q[kSecMatchSearchList] = [place] as CFArray }
+    return q
+  }
+  func forget(_ bot: String) throws {
+    let s = SecItemDelete(item(bot) as CFDictionary)
+    if s != errSecSuccess, s != errSecItemNotFound { throw Buffer.Trouble(words: "the Keychain says \(s)") }
+  }
   func token(_ bot: String) -> String? {
     var q = item(bot), out: CFTypeRef?
     q[kSecReturnData] = true
     return SecItemCopyMatching(q as CFDictionary, &out) == errSecSuccess ? (out as? Data).map { String(decoding: $0, as: UTF8.self) } : nil
   }
+  /// Always a new item, and never a new value in an old one: an item keeps the list of who may read it, and another program may have made one of this name before
   func keep(_ token: String, for bot: String) throws {
-    let d = Data(token.utf8), s = SecItemUpdate(item(bot) as CFDictionary, [kSecValueData: d] as CFDictionary)
-    guard s == errSecItemNotFound else { if s != errSecSuccess { throw Buffer.Trouble(words: "the Keychain says \(s)") }; return }
+    try forget(bot)
     var q = item(bot)
-    (q[kSecValueData], q[kSecAttrAccessible], q[kSecAttrLabel]) = (d, kSecAttrAccessibleWhenUnlockedThisDeviceOnly, "Oracle Discord: \(bot)")
+    (q[kSecValueData], q[kSecAttrLabel]) = (Data(token.utf8), "Oracle Discord: \(bot)")
+    if let place { q[kSecMatchSearchList] = nil; q[kSecUseKeychain] = place }
     let a = SecItemAdd(q as CFDictionary, nil)
     if a != errSecSuccess { throw Buffer.Trouble(words: "the Keychain says \(a)") }
   }
@@ -45,5 +56,35 @@ enum NamedPipe {
         usleep(20_000)
       }
     }
+  }
+}
+
+/// `OracleDiscord vault`: the way through a real keychain and the pipe, with a made-up token. The keychain is a file of its own that nobody else uses, and is taken away again: the person's is not touched
+enum VaultCheck {
+  static func run() -> Int32 {
+    var failed: Int32 = 0
+    func check(_ what: String, _ ok: Bool, _ more: Any = "") { print("\(ok ? "ok   " : "FAIL ") \(what)\(ok ? "" : "   \(more)")"); if !ok { failed += 1 } }
+    let path = NSTemporaryDirectory() + "oc-dc-vault-\(getpid())", word = UUID().uuidString, other = "made-up.\(UUID().uuidString)", made = "made-up.\(UUID().uuidString)"
+    var own: SecKeychain?
+    let s = SecKeychainCreate(path + ".keychain", UInt32(word.utf8.count), word, false, nil, &own)
+    guard s == errSecSuccess, let own else { print("FAIL  no keychain of its own: \(s)\n1 failed"); return 1 }
+    defer { SecKeychainDelete(own) }
+    var k = Keychain()
+    k.place = own
+    do {
+      check("nothing is there at first", k.token("fern") == nil)
+      try k.keep(other, for: "fern"); try k.keep(made, for: "fern")
+      check("the last one counts, and another bot does not see it", k.token("fern") == made && k.token("otter") == nil)
+      check("and it is not in the person's own", Keychain().token("fern") != made)
+      check("a pipe that only this account can open", NamedPipe.make(path) && ((try? FileManager.default.attributesOfItem(atPath: path))?[.posixPermissions] as? Int) == 0o600)
+      NamedPipe.pass(k.token("fern") ?? "", by: path)
+      check("the token comes out at the other end", (try? FileHandle(forReadingAtPath: path)?.readToEnd()).flatMap { $0 } == Data((made + "\n").utf8))
+      usleep(200_000)
+      check("and the pipe is gone", !FileManager.default.fileExists(atPath: path))
+      try k.forget("fern")
+      check("taken away again", k.token("fern") == nil)
+    } catch { check("the keychain takes it", false, error) }
+    print("\(failed) failed")
+    return failed
   }
 }

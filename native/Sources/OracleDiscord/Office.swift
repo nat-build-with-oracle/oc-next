@@ -1,6 +1,7 @@
 import Foundation
 import Observation
 import OracleCore
+import OracleKit
 
 /// What the pages ask for, and all they know. A package of Oracle Desk would ask for the same
 @MainActor protocol PostOffice: AnyObject, Observable {
@@ -18,14 +19,20 @@ import OracleCore
   func others(in folder: String) async -> Int
   /// oracles of this account that a bot can belong to
   var homes: [(name: String, folder: String)] { get }
+  /// what an oracle answers with: the path of a small program of ours
+  var command: String { get }
 }
 enum Deed: Sendable {
-  case register(Bot, token: String, people: [String]), token(String, String)
-  case hold(String, Bool), now(String), again(String, String), takeOut(String, String), rule(String, Rule?)
+  /// register: a bot without an id gets one from its folder. retry: the same tokens once more, after something was put right on Discord's page
+  case register(Bot, token: String, people: [String]), token(String, String), retry
+  case hold(String, Bool), now(String), again(String, String), rule(String, Rule?)
+  /// takeOut: one that waits, or one that got no answer: it does not stand anywhere any more. look: this oracle's chat in Oracle One, where its question can be answered
+  case takeOut(String, String), look(String)
 }
-struct BotNow: Identifiable, Equatable { var bot: Bot; var name: String; var line: Gateway.Line; var doing: Doing; var waits: Int; var id: String { bot.id } }
+struct BotNow: Identifiable, Equatable { var bot: Bot; var name: String; var face: Face? = nil; var line: Gateway.Line; var doing: Doing; var waits: Int; var id: String { bot.id } }
 /// one oracle, and what waits for it
-struct Lane: Identifiable, Equatable { var bot: Bot; var name: String; var doing: Doing; var why: Why?; var waits: [Mail]; var open: [Mail]; var isHeld: Bool; var id: String { bot.id } }
+/// goesTogether: all that wait will go in one piece
+struct Lane: Identifiable, Equatable { var bot: Bot; var name: String; var face: Face? = nil; var goesTogether = true; var doing: Doing; var why: Why?; var waits: [Mail]; var open: [Mail]; var isHeld: Bool; var id: String { bot.id } }
 
 /// The office: seat → buffer → dispatcher → oracle, and the answer back
 @MainActor @Observable final class Office: PostOffice {
@@ -41,21 +48,42 @@ struct Lane: Identifiable, Equatable { var bot: Bot; var name: String; var doing
   @ObservationIgnored private let gateway: Gateway
   @ObservationIgnored private let vault: Vault
   @ObservationIgnored private let folder: URL
+  /// the pictures the person, or an oracle itself, has chosen: the other apps show the same
+  @ObservationIgnored private let pictures: URL?
+  @ObservationIgnored private var tidied = 0.0
   @ObservationIgnored private let pace: Pace
   @ObservationIgnored private var all: [Bot] = []
   @ObservationIgnored private var seats: [String: Seat] = [:]
   /// for whom something goes on just now, and who is to be looked at once more after it
   @ObservationIgnored private var busy: Set<String> = []
   @ObservationIgnored private var again: Set<String> = []
+  /// the one next moment at which something is due, for each
   @ObservationIgnored private var timers: [String: Task<Void, Never>] = [:]
+  @ObservationIgnored private var nexts: [String: Double] = [:]
+  @ObservationIgnored private var waiters: [String: Waiter] = [:]
+  @ObservationIgnored private var held: Set<String> = []
+  /// pieces for which a lost Return was pressed, and those whose answer is on its way at this moment
+  @ObservationIgnored private var pressed: Set<String> = []
+  @ObservationIgnored private var answering: Set<String> = []
+  /// since when nobody is seen there, and since when a bot is online and its messages do not come in
+  @ObservationIgnored private var gone: [String: Double] = [:]
+  @ObservationIgnored private var deaf: [String: Double] = [:]
+  /// since when something holds it up that herdr does not know of: words in its field, a question on its screen
+  @ObservationIgnored private var unseen: [String: Double] = [:]
+  /// (while something is on its way macOS shall not put this app aside because nobody looks at it)
+  @ObservationIgnored private var activity: NSObjectProtocol?
   @ObservationIgnored private var rising: Set<String> = []
   @ObservationIgnored private var wakes: [String: (tries: Int, at: Double)] = [:]
   @ObservationIgnored private var whys: [String: Why] = [:]
-  @ObservationIgnored private var looker: Task<Void, Never>?
+  /// what went wrong here (what went wrong at the gateway it says itself)
+  @ObservationIgnored private var broke: String?
+  /// somebody can see the window
+  @ObservationIgnored var isSeen = true { didSet { if isSeen, !oldValue { Task { await way.look(); tickAll() } }; rests() } }
   @ObservationIgnored let command: String
   private static var now: Double { Date.now.timeIntervalSince1970 }
 
-  init(folder: URL, reach: Reach, vault: Vault, script: URL?, api: String?, pace: Pace) throws {
+  init(folder: URL, reach: Reach, vault: Vault, script: URL?, api: String?, pace: Pace, pictures: URL? = nil) throws {
+    self.pictures = pictures
     try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
     buffer = try Buffer(folder.appending(path: "buffer.sqlite"))
     gateway = Gateway(folder: folder, script: script, api: api, vault: vault)
@@ -65,14 +93,16 @@ struct Lane: Identifiable, Equatable { var bot: Bot; var name: String; var doing
   func start() {
     // the command an oracle answers with. It names this app where it lies now
     let me = Bundle.main.executablePath ?? CommandLine.arguments[0]
-    let words = "#!/bin/sh\n# answers a message from Discord by way of Oracle Discord\nOC_NEXT_DISCORD_SOCK='\(folder.path)/answer.sock' exec '\(me)' tell \"$@\"\n"
+    let words = "#!/bin/sh\n# answers a message from Discord by way of Oracle Discord\nOC_NEXT_DISCORD_SOCK=\(Self.quoted(folder.path + "/answer.sock")) exec \(Self.quoted(me)) tell \"$@\"\n"
     try? words.write(toFile: command, atomically: true, encoding: .utf8)
     try? FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: command)
-    try? buffer.tidy(Self.now)
     rules = (try? buffer.rules()) ?? [:]
     all = (try? buffer.bots()) ?? []
+    held = (try? buffer.held()) ?? []
+    way.holder = (try? buffer.holders()) ?? [:]
     gateway.changed = { [weak self] in self?.show() }
-    for b in all { sit(b) }
+    // (a seat is taken when the gateway is there, and nobody knocks at a door that is not)
+    gateway.isUp = { [weak self] in guard let self else { return }; for b in self.all { self.sit(b) } }
     Task { await gateway.start(all) }
     Task { [weak self] in
       guard let events = self?.way.reach.events() else { return }
@@ -80,122 +110,226 @@ struct Lane: Identifiable, Equatable { var bot: Bot; var name: String; var doing
     }
     show(); tickAll()
   }
-  func stop() { for s in seats.values { s.close() }; gateway.drop() }
+  private static func quoted(_ s: String) -> String { "'" + s.replacingOccurrences(of: "'", with: "'\\''") + "'" }
+  func stop() { for s in seats.values { s.close() }; for w in waiters.values { w.end() }; gateway.drop() }
 
   private func sit(_ b: Bot) {
     seats[b.id]?.close()
     let s = Seat(b, door: { [weak self] in self?.gateway.door }) { [weak self] m in
-      guard let self, (try? self.buffer.add(m)) != nil else { return false }
+      guard let self else { return false }
+      do { try self.buffer.add(m) } catch { self.broke = (error as? Buffer.Trouble)?.words ?? "\(error)"; self.show(); return false }
       self.tick(b.id); return true
     }
-    s.changed = { [weak self] in self?.show() }
+    s.changed = { [weak self] in self?.show(); self?.late() }
     seats[b.id] = s; s.open()
   }
-  func rule(_ bot: String) -> Rule { rules[bot] ?? rules[""] ?? Rule() }
+  func rule(_ bot: String) -> Rule { var r = rules[bot] ?? rules[""] ?? Rule(); r.isHeld = held.contains(bot); return r }
 
   // ── the dispatcher at work: one thing at a time for each oracle ──
-  private func tickAll() { for b in all { tick(b.id) }; show() }
+  private func tickAll() {
+    if Self.now - tidied > 43_200 { tidied = Self.now; try? buffer.tidy(tidied) }
+    for b in all { tick(b.id) }
+    show()
+  }
+  private func face(_ b: Bot) -> Face? {
+    let key = Soul.key(b.folder), f = way.reach.board.faces[key], name = (key as NSString).lastPathComponent.lowercased()
+    let own = pictures.flatMap { p in ["png", "jpg", "jpeg", "webp"].map { p.appending(path: "\(name).\($0)") }.first { FileManager.default.fileExists(atPath: $0.path) } }
+    return own.map { Face(emoji: f?.emoji ?? "", color: f?.color ?? OracleStore.colour(key), image: $0) } ?? f
+  }
   private func tick(_ id: String) {
     guard let b = all.first(where: { $0.id == id }) else { return }
     guard busy.insert(id).inserted else { again.insert(id); return }
     Task {
       repeat { again.remove(id); await turn(b) } while again.contains(id)
-      busy.remove(id); show(); looks()
+      busy.remove(id); show(); rests()
     }
   }
-  private func after(_ id: String, until t: Double) {
-    timers[id]?.cancel()
-    timers[id] = Task { try? await Task.sleep(for: .seconds(max(0.05, t - Self.now + 0.05))); if !Task.isCancelled { tick(id) } }
+  /// something is due then. Of several moments the first one counts, and after it everything is looked at anew
+  private func next(_ id: String, _ t: Double) { nexts[id] = min(nexts[id] ?? .infinity, t) }
+  private func setClock(_ id: String) {
+    timers[id]?.cancel(); timers[id] = nil
+    guard let t = nexts[id], t.isFinite else { return }
+    timers[id] = Task { try? await Task.sleep(for: .seconds(min(max(0.05, t - Self.now + 0.05), 86_400))); if !Task.isCancelled { tick(id) } }
   }
+  private func open(_ b: Bot) throws -> [Mail] { try buffer.mails(b.id, [.given, .heard]).filter { !$0.isQuiet } }
   private func turn(_ b: Bot) async {
+    nexts[b.id] = nil
+    defer { setClock(b.id) }
     do {
-      await follow(b)
-      let r = rule(b.id), now = Self.now
-      for m in Dispatcher.expired(try buffer.mails(b.id, [.waits]), r, now: now) {
-        try buffer.giveUp(m, at: now)
+      let r = rule(b.id)
+      for m in Dispatcher.expired(try buffer.mails(b.id, [.waits]), r, now: Self.now) {
+        try buffer.giveUp(m, at: Self.now)
         // (the sign stands on the message in Discord: whoever wrote it sees that nobody took it)
-        _ = await seats[b.id]?.call("react", ["chat_id": m.chat, "message_id": m.id, "emoji": "⌛"])
+        let seat = seats[b.id]
+        Task { _ = await seat?.call("react", ["chat_id": m.chat, "message_id": m.id, "emoji": "⌛"]) }
       }
-      let waiting = try buffer.mails(b.id, [.waits])
-      if !waiting.isEmpty { await way.reads(b.folder, now: now) }
-      let isOpen = try !buffer.mails(b.id, [.given, .heard]).filter { !$0.isQuiet }.isEmpty
-      let doing = rising.contains(b.id) ? Doing.waking : way.doing(b.folder, now: now)
-      whys[b.id] = nil
-      switch Dispatcher.decide(waiting, isOpen: isOpen, doing, r, now: now, wakeAt: wakes[b.id]?.at, pace: pace) {
-      case .nothing: break
-      case .wait(let why, let until): whys[b.id] = why; if let until { after(b.id, until: until) }
-      case .wake: whys[b.id] = .waking; wake(b)
-      case .go(let piece): await give(piece, to: b)
+      let old = try buffer.mails(b.id, [.waits])
+      guard try !old.isEmpty || !open(b).isEmpty else { whys[b.id] = nil; waiters[b.id]?.end(); return }
+      if let first = old.map(\.at).min() { next(b.id, first + r.hours * 3600 + 1) }
+      if rising.contains(b.id) { whys[b.id] = .waking; return }
+      // its own terminal is looked at now: what is known of it from before may be a minute old
+      let s = await way.sight(b)
+      guard way.knows else { next(b.id, Self.now + 5); return }
+      await follow(b, s)
+      // (read now, when nobody has to be waited for any more: the person may have taken one out meanwhile, or held them all)
+      let waiting = try buffer.mails(b.id, [.waits]), isOpen = try !open(b).isEmpty
+      switch Dispatcher.decide(waiting, isOpen: isOpen, s.doing, rule(b.id), now: Self.now, wakeAt: wakes[b.id]?.at, pace: pace) {
+      case .nothing: whys[b.id] = nil
+      case .wait(let why, let until): whys[b.id] = why; if let until { next(b.id, until) }
+      case .wake(let piece): if let x = s.body { whys[b.id] = .waking; wake(b, x, with: piece); return }
+      case .go(let piece): whys[b.id] = nil; if let x = s.body { await give(piece, to: b, x); return }
       }
-    } catch { trouble = (error as? Buffer.Trouble)?.words ?? "\(error)" }
+      watch(b, s)
+      broke = nil
+    } catch { broke = (error as? Buffer.Trouble)?.words ?? "\(error)" }
   }
-  private func give(_ mails: [Mail], to b: Bot) async {
-    guard let body = way.body(b.folder) else { return }
+  /// herdr tells when it does something else. A question on the screen and words in the field it does not know of: for these one looks again now and then, at this one terminal
+  private func watch(_ b: Bot, _ s: Way.Sight) {
+    let w = waiters[b.id] ?? { let w = Waiter(); waiters[b.id] = w; return w }()
+    guard let x = s.body, let g = s.glance else {
+      w.end()
+      // (its terminal is there and says nothing)
+      if s.body?.pane.isEmpty == false { next(b.id, Self.now + 20) }
+      return
+    }
+    switch s.doing {
+    case .works, .asks, .typing:
+      // (words may stand in a field for days: the longer something goes on that herdr does not know of, the more seldom one looks, up to five minutes)
+      let isTold = g.status == "working" || g.status == "blocked", since = isTold ? nil : unseen[b.id] ?? Self.now
+      unseen[b.id] = since
+      w.wait(x, from: g.status, atMost: since.map { min(300, max(pace.field, (Self.now - $0) / 8)) } ?? 60) { [weak self] in self?.tick(b.id) }
+    default: unseen[b.id] = nil; w.end()
+    }
+  }
+  private func give(_ mails: [Mail], to b: Bot, _ x: Body) async {
     let n = Letter.number()
     do {
-      try buffer.give(mails, as: n, at: Self.now)
-      way.forgets(b.folder); wakes[b.id] = nil
+      // (written down before the words go out: whoever finds it later looks whether they arrived)
+      let mails = try buffer.give(mails, as: n, at: Self.now), who = "\(x.hsession) \(x.pane) \(x.session)"
+      guard !mails.isEmpty else { next(b.id, Self.now); return }
+      if way.holder[b.id] != who { way.holder[b.id] = who; try buffer.holds(b.id, who) }
+      wakes[b.id] = nil
       show()
-      do { try await way.reach.type(Letter.words(mails, piece: n, command: command), into: body.id) } catch let e as PurrError where e.status == 409 || e.status == 404 {
+      do { try await way.reach.type(Letter.words(mails, piece: n, command: command), into: x.id) } catch let e as PurrError where [8, 9, 404, 409].contains(e.status) {
         // it asks something, or is not in that pane any more: nothing went in
-        try buffer.back(n, at: Self.now)
+        try buffer.back(n, at: Self.now); next(b.id, Self.now + 2); return
       } catch {
         // it may be there all the same: `follow` looks
       }
-      after(b.id, until: Self.now + 0.3)
-    } catch { trouble = (error as? Buffer.Trouble)?.words ?? "\(error)" }
+      // (from now on one waits for it: to type it in may have taken long)
+      try buffer.move(n, to: .given, at: Self.now)
+      next(b.id, Self.now + 0.3)
+    } catch { broke = (error as? Buffer.Trouble)?.words ?? "\(error)" }
   }
   /// what became of the pieces that went out
-  private func follow(_ b: Bot) async {
-    let now = Self.now
-    for (n, mails) in Dictionary(grouping: (try? buffer.mails(b.id, [.given, .heard])) ?? [], by: { $0.piece ?? "" }) where !n.isEmpty {
-      guard let m = mails.first, !m.isQuiet else { continue }
-      let doing = way.doing(b.folder, now: now)
+  private func follow(_ b: Bot, _ s: Way.Sight) async {
+    let all = Dictionary(grouping: (try? open(b)) ?? [], by: { $0.piece ?? "" }).filter { !$0.key.isEmpty }
+    // (one look may miss it: only who stays away is gone)
+    if s.doing == .away || s.doing == .asleep { gone[b.id] = gone[b.id] ?? Self.now } else { gone[b.id] = nil }
+    let given = all.filter { $0.value[0].stand == .given }.map(\.key)
+    let heard = given.isEmpty ? [] : await way.hears(given, b)
+    for (n, mails) in all.sorted(by: { $0.value[0].moved < $1.value[0].moved }) {
+      let m = mails[0], now = Self.now
       if m.stand == .given {
-        switch await way.sees(n, b.folder) {
-        case .there: try? buffer.move(n, to: .heard, at: now); again.insert(b.id)
-        case .not:
-          guard case .free = doing, now - m.moved > pace.lost else { after(b.id, until: max(now + 0.5, m.moved + pace.lost)); continue }
-          try? buffer.back(n, at: now)
-        case .unknown: break
+        guard let heard else { next(b.id, now + 10); continue }
+        if heard.contains(n) { try? buffer.move(n, to: .heard, at: now); next(b.id, now + 0.2); continue }
+        guard now - m.moved > pace.lost else { next(b.id, min(m.moved + pace.lost + 0.1, now + max(0.4, now - m.moved))); continue }
+        switch s.doing {
+        // (it may stand in its line: that is seen when its turn is over)
+        case .works, .asks, .waking: break
+        case .typing:
+          // our own words, and nobody sent them: a Return got lost. Pressed once, and only while it is these words that stand there
+          if case .words(let w) = s.glance?.field, w.hasPrefix(Letter.mark(n)), let x = s.body, pressed.insert(n).inserted { await way.enter(x); next(b.id, now + 1) }
+        default: try? buffer.back(n, at: now); next(b.id, now + 0.2)
         }
-      } else if case .free(let since) = doing {
+        continue
+      }
+      switch s.doing {
+      case .works, .asks, .waking: break
+      // it could not even begin: these words wait until it can
+      case .limit, .signedOut: try? buffer.back(n, at: now); next(b.id, now + 0.2)
+      case .free, .typing, .asleep, .away:
         // its turn is over
-        let end = max(since, m.moved) + pace.quiet
-        if now >= end { try? buffer.move(n, to: .heard, quiet: true, at: now) } else { after(b.id, until: end) }
-      } else if doing == .asleep || doing == .away { try? buffer.move(n, to: .heard, quiet: true, at: now) }
+        let end = max(s.glance?.said ?? gone[b.id] ?? now, m.moved) + pace.quiet
+        if now >= end { try? buffer.move(n, to: .heard, quiet: true, at: now); next(b.id, now + 0.2) } else { next(b.id, end) }
+      }
     }
   }
-  private func wake(_ b: Bot) {
-    guard let body = way.body(b.folder), rising.insert(b.id).inserted else { return }
+  /// The words themselves wake it: the core puts them in when its prompt is there, and what the person had begun to write there comes back after them
+  private func wake(_ b: Bot, _ x: Body, with mails: [Mail]) {
+    guard rising.insert(b.id).inserted else { return }
     Task {
-      var isUp = false
-      do { if case .ready = try await way.reach.rouse(body.id).opened { isUp = true } } catch {}
+      let n = Letter.number()
+      var isIn = false
+      do {
+        let mails = try buffer.give(mails, as: n, at: Self.now)
+        if mails.isEmpty { rising.remove(b.id); tick(b.id); return }
+        show()
+        do { try await way.reach.type(Letter.words(mails, piece: n, command: command), into: x.id); isIn = true } catch let e as PurrError where e.status == 0 {
+          // (nobody knows: `follow` looks whether they are there)
+          isIn = true
+        } catch {}
+        if isIn { try buffer.move(n, to: .given, at: Self.now) } else { try buffer.back(n, at: Self.now) }
+      } catch { broke = (error as? Buffer.Trouble)?.words ?? "\(error)" }
+      await way.look()
+      if isIn, let y = way.body(b), !y.pane.isEmpty { let who = "\(y.hsession) \(y.pane) \(y.session)"; way.holder[b.id] = who; try? buffer.holds(b.id, who) }
       rising.remove(b.id)
-      if isUp { wakes[b.id] = nil } else {
-        let n = wakes[b.id]?.tries ?? 0
-        wakes[b.id] = (n + 1, n < pace.wakes.count ? Self.now + pace.wakes[n] : .greatestFiniteMagnitude)
+      // (somebody else may have woken it in the same moment, or it stands there and asks something: then it does not sleep any more, and that is seen at the next look)
+      if isIn || way.body(b)?.pane.isEmpty == false { wakes[b.id] = nil } else {
+        let k = wakes[b.id]?.tries ?? 0
+        wakes[b.id] = (k + 1, k < pace.wakes.count ? Self.now + pace.wakes[k] : .infinity)
       }
       tick(b.id)
     }
   }
-  /// While something is on its way the oracles are looked at every few seconds, and else once a minute: herdr says nothing by itself
-  private func looks() {
-    let isOpen = lanes.contains { l in !l.open.isEmpty || l.why.map { [.works, .before, .asks, .waking].contains($0) } ?? false }
-    guard isOpen else { looker?.cancel(); looker = nil; return }
-    guard looker == nil else { return }
-    let every = pace.settle < 2 ? 0.5 : 4.0
-    looker = Task { [weak self] in while !Task.isCancelled { self?.way.look(); try? await Task.sleep(for: .seconds(every)); self?.tickAll() } }
+  /// who is there is looked up once a minute while that matters to somebody, and else hardly ever
+  private func rests() {
+    way.rests(!isSeen && lanes.isEmpty)
+    if lanes.isEmpty { activity.map(ProcessInfo.processInfo.endActivity); activity = nil } else if activity == nil { activity = ProcessInfo.processInfo.beginActivity(options: .userInitiatedAllowingIdleSystemSleep, reason: "messages are on their way") }
   }
 
   // ── the answer ──
-  func answer(_ piece: String, _ words: String) async -> Seat.Said {
-    let all = (try? buffer.piece(piece.uppercased())) ?? []
-    guard let last = all.last, let seat = seats[last.bot] else { return .init(ok: false, text: "there is no message #\(piece)") }
+  /// four messages in Discord
+  private static let longest = 8000
+  /// more: it is answered already, and the oracle has something to add
+  func answer(_ piece: String, _ words: String, more: Bool = false) async -> Seat.Said {
+    let n = piece.uppercased(), all = (try? buffer.piece(n)) ?? []
+    guard let last = all.last else { return .init(ok: false, text: "there is no message #\(n)") }
     guard !words.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return .init(ok: false, text: "there are no words") }
+    guard words.utf16.count <= Self.longest else { return .init(ok: false, text: "that is too long for Discord (\(words.utf16.count) letters, at most \(Self.longest)). Nothing was sent: say it shorter") }
+    // (once: an oracle that is not sure whether its answer went out says it again, and it would stand there twice)
+    if !more, all.allSatisfy({ $0.stand == .answered }) { return .init(ok: false, text: "#\(n) is answered already, and nothing was sent. If you have something to add: \(command) more \(n) \"your words\"") }
+    guard answering.insert(n).inserted else { return .init(ok: false, text: "an answer to #\(n) is on its way at this moment; nothing was sent now") }
+    defer { answering.remove(n) }
+    // (the gateway starts anew when a bot is registered: a moment, and it is there again)
+    for _ in 0..<60 where seats[last.bot]?.isThere != true { try? await Task.sleep(for: .milliseconds(250)) }
+    guard let seat = seats[last.bot], seat.isThere else { return .init(ok: false, text: "the gateway is not there. Nothing was sent: try again in some minutes") }
     let r = await seat.call("reply", ["chat_id": last.chat, "text": words, "reply_to": last.id])
-    if r.ok { try? buffer.move(piece.uppercased(), to: .answered, at: Self.now); tick(last.bot); show() }
+    // (r.isIn: the gateway has it in its book, and what becomes of it there is its own work)
+    if r.ok || r.isIn { try? buffer.move(n, to: .answered, at: Self.now); tick(last.bot); show() }
     return r
+  }
+  /// The files that came with a piece: the gateway fetches them, and the oracle is told where they lie. Only from Discord, and only those of this piece
+  func files(_ piece: String) async -> Seat.Said {
+    let n = piece.uppercased(), all = ((try? buffer.piece(n)) ?? []).filter { Letter.hasFiles($0) }
+    guard let bot = all.last?.bot else { return .init(ok: false, text: "no files came with #\(n)") }
+    guard let seat = seats[bot], seat.isThere else { return .init(ok: false, text: "the gateway is not there: try again in some minutes") }
+    var said: [String] = [], isOk = true
+    for m in all {
+      let r = await seat.call("download_attachment", ["chat_id": m.chat, "message_id": m.id], within: 45, late: .init(ok: false, text: "it takes too long: try again"))
+      said.append(r.text); isOk = isOk && r.ok
+    }
+    return .init(ok: isOk, text: said.joined(separator: "\n"))
+  }
+  /// what oracles answered while this app was closed: `discord answer` left it in a folder (Tell.keep). It goes out when the seat is there again
+  private func late() {
+    let f = folder.appending(path: "answers")
+    for u in ((try? FileManager.default.contentsOfDirectory(at: f, includingPropertiesForKeys: nil)) ?? []).filter({ $0.pathExtension == "json" }).sorted(by: { $0.lastPathComponent < $1.lastPathComponent }) {
+      guard let w = (try? Data(contentsOf: u)).flatMap({ try? JSONDecoder().decode(Wish.self, from: $0) }) else { continue }
+      guard let bot = (try? buffer.piece(w.piece.uppercased()))?.last?.bot else { try? FileManager.default.removeItem(at: u); continue }
+      guard seats[bot]?.isThere == true, !answering.contains(w.piece.uppercased()) else { continue }
+      Task { let r = await answer(w.piece, w.words, more: w.does == "more"); if r.ok || r.text.contains("answered already") { try? FileManager.default.removeItem(at: u) } }
+    }
   }
 
   // ── what a person does ──
@@ -203,32 +337,52 @@ struct Lane: Identifiable, Equatable { var bot: Bot; var name: String; var doing
     do {
       switch d {
       case .register(var b, let token, let people):
-        guard b.id.range(of: "^[A-Za-z0-9_-]{1,40}$", options: .regularExpression) != nil else { return "name" }
         guard let real = realpath(b.folder, nil) else { return "folder" }
         b.folder = String(cString: real); free(real)
-        if all.contains(where: { $0.folder == b.folder && $0.id != b.id }) { return "taken" }
+        // (two oracles may have folders of the same name)
+        if b.id.isEmpty { b.id = try all.first { $0.folder == b.folder }?.id ?? buffer.name(for: b.folder) }
+        guard b.id.range(of: "^[A-Za-z0-9_-]{1,40}$", options: .regularExpression) != nil else { return "name" }
+        if all.contains(where: { ($0.folder == b.folder) != ($0.id == b.id) }) { return "taken" }
         guard !people.isEmpty, people.allSatisfy({ $0.range(of: "^[0-9]{1,20}$", options: .regularExpression) != nil }) else { return "people" }
         let t = token.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !t.isEmpty, !t.contains(where: \.isWhitespace) else { return "token" }
+        if let no = refuses(t, for: b.id) { return no }
         try vault.keep(t, for: b.id)
         try Gateway.allow(people, for: b.id, in: folder)
         try buffer.register(b, at: Self.now)
         all = try buffer.bots()
-        await gateway.start(all); sit(b)
-      case .token(let id, let t): try vault.keep(t.trimmingCharacters(in: .whitespacesAndNewlines), for: id); await gateway.start(all)
-      case .hold(let id, let on): var r = rule(id); r.isHeld = on; try buffer.set(r, for: id)
+        await way.look()
+        await gateway.start(all)
+      case .token(let id, let token):
+        let t = token.trimmingCharacters(in: .whitespacesAndNewlines)
+        if let no = refuses(t, for: id) { return no }
+        try vault.keep(t, for: id); await gateway.start(all)
+      case .retry: await gateway.start(all)
+      case .hold(let id, let on): try buffer.hold(id, on); held = try buffer.held()
       case .now(let id): try buffer.hurry(id); wakes[id] = nil
       case .again(let bot, let id): try buffer.again(bot, id, at: Self.now)
-      case .takeOut(let bot, let id): if let m = try buffer.mails(bot, [.waits]).first(where: { $0.id == id }) { try buffer.giveUp(m, at: Self.now) }
+      case .takeOut(let bot, let id): try buffer.drop(bot, id, at: Self.now)
+      case .look(let id): if let b = all.first(where: { $0.id == id }), let x = way.body(b) { Sister.one.open(x.chat) }
       case .rule(let id, let r): try buffer.set(r, for: id)
       }
       rules = try buffer.rules()
       tickAll()
       return nil
-    } catch { return (error as? Buffer.Trouble)?.words ?? "\(error)" }
+    } catch {
+      let words = (error as? Buffer.Trouble)?.words ?? "\(error)"
+      broke = words; show()
+      return words
+    }
+  }
+  /// A letter nobody sees, copied along with a token, would be told in an error and stand in a log: so only what a token is made of. And no token twice: both oracles would hear everything, and answer
+  private func refuses(_ t: String, for id: String) -> String? {
+    guard t.range(of: "^[A-Za-z0-9._-]{1,200}$", options: .regularExpression) != nil else { return "token" }
+    // (what stands before the first dot is the bot, also when its token was made anew)
+    func bot(_ t: String) -> Substring { t.prefix { $0 != "." } }
+    return all.contains { $0.id != id && vault.token($0.id).map(bot) == bot(t) } ? "twice" : nil
   }
   func others(in folder: String) async -> Int {
-    let script = "for p in $(ps -axww -o pid=,command= | grep 'plugin:discord' | grep -v grep | awk '{print $1}'); do lsof -a -p \"$p\" -d cwd -Fn 2>/dev/null | sed -n 's/^n//p'; done"
+    // (the plugin stands in a folder of its own, and it signs in whenever it finds a token, also in a Claude Code that was started without --channels: so whose it is says the folder of its parent)
+    let script = "ps -axww -o pid=,ppid=,command= | grep -E '/plugins/cache/[^ ]*/discord/|plugin:discord' | grep -v grep | while read -r p pp c; do for x in $p $pp; do lsof -a -p $x -d cwd -Fn 2>/dev/null | sed -n 's/^n//p'; done; done"
     let said = await Task.detached { () -> String in
       let p = Process(), out = Pipe()
       (p.executableURL, p.arguments, p.standardOutput, p.standardError) = (URL(fileURLWithPath: "/bin/bash"), ["-c", script], out, FileHandle.nullDevice)
@@ -236,7 +390,8 @@ struct Lane: Identifiable, Equatable { var bot: Bot; var name: String; var doing
       let d = (try? out.fileHandleForReading.readToEnd()) ?? Data(); p.waitUntilExit()
       return String(decoding: d, as: UTF8.self)
     }.value
-    return said.split(separator: "\n").filter { $0 == folder }.count
+    // (one in a worktree below it has the same token as a rule)
+    return said.split(separator: "\n").filter { $0 == folder || $0.hasPrefix(folder + "/") }.count
   }
   var homes: [(name: String, folder: String)] {
     let had = Set(all.map(\.folder))
@@ -245,14 +400,22 @@ struct Lane: Identifiable, Equatable { var bot: Bot; var name: String; var doing
 
   // ── what the pages see ──
   private func show() {
-    let now = Self.now, day = Calendar.current.startOfDay(for: .now).timeIntervalSince1970
+    let day = Calendar.current.startOfDay(for: .now).timeIntervalSince1970
     var bs: [BotNow] = [], ls: [Lane] = [], ends: [Mail] = []
     for b in all {
       let waits = (try? buffer.mails(b.id, [.waits])) ?? [], out = (try? buffer.mails(b.id, [.given, .heard, .givenUp])) ?? []
-      let doing = rising.contains(b.id) ? Doing.waking : way.doing(b.folder, now: now), name = way.reach.board.souls.first { $0.id == Soul.key(b.folder) }?.name ?? OracleStore.title((b.folder as NSString).lastPathComponent)
+      let doing = rising.contains(b.id) ? Doing.waking : way.doing(b), name = way.reach.board.souls.first { $0.id == Soul.key(b.folder) }?.name ?? OracleStore.title((b.folder as NSString).lastPathComponent)
       let open = out.filter { $0.stand != .givenUp && !$0.isQuiet }
-      bs.append(BotNow(bot: b, name: name, line: gateway.lines[b.id] ?? .away, doing: doing, waits: waits.count))
-      if !waits.isEmpty || !open.isEmpty { ls.append(Lane(bot: b, name: name, doing: doing, why: whys[b.id], waits: waits, open: open, isHeld: rule(b.id).isHeld)) }
+      var line = gateway.lines[b.id] ?? .away
+      // (online, and nothing comes in here: a green light would say too much)
+      if line == .live, seats[b.id]?.isThere != true {
+        let t = deaf[b.id] ?? Self.now
+        if deaf[b.id] == nil { deaf[b.id] = t; Task { try? await Task.sleep(for: .seconds(21)); show() } }
+        line = Self.now - t > 20 ? .deaf : .connecting
+      } else { deaf[b.id] = nil }
+      let face = face(b), r = rule(b.id)
+      bs.append(BotNow(bot: b, name: name, face: face, line: line, doing: doing, waits: waits.count))
+      if !waits.isEmpty || !open.isEmpty { ls.append(Lane(bot: b, name: name, face: face, goesTogether: r.together && Set(waits.map(\.chat)).count == 1 && waits.count <= Dispatcher.most, doing: doing, why: whys[b.id], waits: waits, open: open, isHeld: rule(b.id).isHeld)) }
       ends += out.filter { $0.stand == .givenUp || $0.isQuiet }
     }
     if bots != bs { bots = bs }
@@ -260,7 +423,8 @@ struct Lane: Identifiable, Equatable { var bot: Bot; var name: String; var doing
     if left != ends { left = ends }
     let n = (try? buffer.count(.answered, since: day)) ?? 0
     if answered != n { answered = n }
-    if trouble != gateway.trouble { trouble = gateway.trouble }
+    let t = broke ?? gateway.trouble
+    if trouble != t { trouble = t }
   }
   /// for a check: every message and where it stands, a line for each
   func told() -> [String] { all.flatMap { b in ((try? buffer.mails(b.id, [.waits, .given, .heard, .answered, .givenUp])) ?? []).map { "MAIL \(b.id) \($0.stand.rawValue)\($0.isQuiet ? " quiet" : "") \($0.id) \(whys[b.id].map { "\($0)" } ?? "-")" } } + bots.map { "BOT \($0.id) \($0.line) \($0.doing)" } }
