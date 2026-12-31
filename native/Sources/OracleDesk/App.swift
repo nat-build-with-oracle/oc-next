@@ -22,7 +22,7 @@ struct OracleDeskApp: App {
     // (a run for a picture or a check has one only when it is told where)
     let asked = ProcessInfo.processInfo.environment["OC_NEXT_DESK_SOCK"] != nil
     control = !asked && (boot.isStage || boot.store.isDemo) ? nil : Control.desk(Control.path) { await desk.answer($0) }
-    boot.ownStep = { n, v in if n == "thumb" { ThumbSpots.show(v); return true }; if n == "speed" { Self.time(desk, v); return true }; return await desk.step(n, v) }
+    boot.ownStep = { n, v in if n == "thumb" { ThumbSpots.show(v); return true }; if n == "speed" { Self.time(desk, v); return true }; if await ShareSteps.step(n, v) { return true }; return await desk.step(n, v) }
     boot.ownChat = { desk.shows($0) }
   }
   /// speed=apps: goes there, or speed=menu/Solis: brings out that menu, and prints how long it took until all of it was laid out and drawn: by the clock, and of this processor's time (a busy Mac changes only the first)
@@ -44,11 +44,17 @@ struct OracleDeskApp: App {
   }
   var body: some Scene {
     Window(Lab.isOn ? "Oracle Desk Lab" : "Oracle Desk", id: "main") {
-      Root(desk: desk, reach: reach).takesPacks(desk).frame(minWidth: 420, minHeight: 480).trafficLights(x: 20, y: 26)
+      // (whoever has nobody of their own on the page has nothing to go to meanwhile)
+      Root(desk: desk, reach: reach).takesPacks(desk).under(visit: desk.machines.contains { !$0.sessions.isEmpty || !$0.asleep.isEmpty }).frame(minWidth: 420, minHeight: 480).trafficLights(x: 20, y: 26)
     }
     .windowStyle(.hiddenTitleBar).defaultSize(width: 760, height: 820)
     .commands {
-      CommandGroup(replacing: .newItem) { Button(L("เปิด session…", "New session…")) { if desk.opener == nil { desk.start() } }.keyboardShortcut("n"); Button(L("หา oracle…", "Find an Oracle…")) { if desk.seek == nil { desk.seeks() } else { desk.seek = nil } }.keyboardShortcut("k") }
+      CommandGroup(replacing: .newItem) {
+        Button(L("เปิด session…", "New session…")) { Visits.shared.stepsAside(); if desk.opener == nil { desk.start() } }.keyboardShortcut("n")
+        Button(L("หา oracle…", "Find an Oracle…")) { Visits.shared.stepsAside(); if desk.seek == nil { desk.seeks() } else { desk.seek = nil } }.keyboardShortcut("k")
+        Divider()
+        Button(L("เข้าแชทจากลิงก์ที่คัดลอกไว้", "Join a Chat from the Copied Link")) { Visits.shared.opensCopied() }
+      }
       CommandGroup(replacing: .toolbar) {
         PageKeys(desk: desk)
       }
@@ -89,7 +95,7 @@ struct Root: View {
     }.onAppear { Speed.shared.wakes() }
     .coordinateSpace(.named(Desk.space)).moves(.easeOut(duration: 0.12), desk.seek == nil).moves(.easeOut(duration: 0.12), desk.many == nil).moves(.easeOut(duration: 0.18), desk.seats?.key).moves(.easeOut(duration: 0.24), desk.shelf.card == nil)
     .moves(.easeOut(duration: 0.16), desk.opener == nil)
-    .background(T.page).background { Seen { reach.every = $0 ? 4 : 60; desk.isSeen = $0 } }
+    .background(T.page).background { Seen { reach.every = $0 ? 4 : 60; desk.isSeen = $0; if !Boot.shared.isStage { Visits.shared.isSeen = $0 } } }
     .ignoresSafeArea()
     .task { if !Boot.shared.isStage { Signs.shared.show() } }
     .task { await desk.watch() }

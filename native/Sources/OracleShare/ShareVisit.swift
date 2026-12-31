@@ -32,8 +32,10 @@ import Observation
     guard case .door = stand, door == nil, !isBehind else { return }
     let d = ShareRelay("/meet/\(link.room)", isHost: false, me: me)
     door = d
-    d.told = { [weak self, weak d] t, _ in
+    d.told = { [weak self, weak d] t, n in
       guard let self, let d else { return }
+      // (the server answers: so there is internet. Who is missing is the other side)
+      if t == "room" { quiet = n == 0 ? .away(sinceAway) : nil }
       switch t {
       // (a room without its host, or one that has just come back to it: they hear a knock when they are there)
       case "room", "came": tries = 0; if let k = try? friend.knock() { d.send(k) }
@@ -46,6 +48,8 @@ import Observation
       quiet = nil
       if let r = friend.answered(p) { d.send(r) }
       switch friend.state {
+      // (somebody between the two tried other figures: those on the screen are worth nothing any more)
+      case .knocks: stand = .door(nil); if let k = try? friend.knock() { d.send(k) }
       case .code(let c): stand = .door(c)
       case .inside: door = nil; d.gone = nil; d.close(); stand = .inside; enters()
       default: break
@@ -73,8 +77,9 @@ import Observation
     guard stand == .inside, line == nil, !isBehind, friend.isAway, let room = friend.room else { return }
     let l = ShareRelay("/line/\(room)", isHost: false, me: me)
     line = l
-    l.told = { [weak self, weak l] t, _ in
+    l.told = { [weak self, weak l] t, n in
       guard let self, let l else { return }
+      if t == "room", n == 0 { quiet = .away(sinceAway) }
       if t == "room" || t == "came" { tries = 0; try? friend.enters(l) }
       if t == "went", !friend.isDirect { friend.broke(l); quiet = .away(.now) }
     }
@@ -82,6 +87,7 @@ import Observation
     l.gone = { [weak self, weak l] status in
       guard let self else { return }
       line = nil
+      guard stand == .inside else { return }
       if status == 410 || status == 404 && tries > 6 { friend.isOver(); return ends(.stopped) }
       if let l { friend.broke(l) }
       if friend.isAway { quiet = status == 0 ? .noNet : .away(sinceAway); again(most: 30) { $0.enters() } }

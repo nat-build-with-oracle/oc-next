@@ -9,6 +9,8 @@ struct ShareBook {
   mutating func take(_ now: [(id: String, row: ShareRow)]) {
     for (id, row) in now {
       var r = row
+      // (the other side takes no more than that of one thing that was said, and a longer one would end the line each time anew)
+      if r.text.utf8.count > 90_000 { r.text = String(r.text.unicodeScalars.prefix(30_000)) + "…" }
       if let i = at[id] { r.n = i + 1; r.s = r.s ?? rows[i].s; if rows[i] != r { rev += 1; (rows[i], revs[i]) = (r, rev) } } else { rev += 1; r.n = rows.count + 1; at[id] = rows.count; rows.append(r); revs.append(rev) }
     }
   }
@@ -160,6 +162,12 @@ struct ShareBook {
     lines[ObjectIdentifier(way)] = l
     for p in all { told.bytes += p.count; way.send(p) }
   }
+  /// What is new, in messages of a size that the other side takes: after a long break it may be much, and one that is too large ends the line, and is sent again when it is back. How far one is with it says only the last
+  private func put(_ all: [ShareRow], on way: any ShareWay) {
+    var part: [ShareRow] = [], size = 0
+    for r in all { let n = r.text.utf8.count + 80; if !part.isEmpty, size + n > 48_000 { say(ShareSaid(put: .init(rev: 0, rows: part)), on: way); (part, size) = ([], 0) }; part.append(r); size += n }
+    told.rows += all.count; say(ShareSaid(put: .init(rev: book.rev, rows: part)), on: way)
+  }
   public func heard(_ piece: Data, on way: any ShareWay) {
     guard isOpen, var l = lines[ObjectIdentifier(way)] else { return }
     do {
@@ -176,7 +184,7 @@ struct ShareBook {
       if h.rev <= 0 || h.rev > book.rev {
         say(ShareSaid(hello: .init(chat: chat, letters: letters, colour: colour, host: me, you: friend, suggests: suggests)), on: way)
         if state == .shared || !book.rows.isEmpty { let r = book.before(book.rows.count + 1); told.rows += r.count; say(ShareSaid(put: .init(rev: book.rev, rows: r, fresh: true, older: (r.first?.n ?? 1) > 1)), on: way) }
-      } else if h.rev < book.rev { let r = book.since(h.rev); told.rows += r.count; say(ShareSaid(put: .init(rev: book.rev, rows: r)), on: way) }
+      } else if h.rev < book.rev { put(book.since(h.rev), on: way) }
       rev = book.rev
       if isNew || h.rev <= 0 { now = nil }
       tellsNow()
@@ -216,7 +224,7 @@ struct ShareBook {
     mood = got.mood
     guard let w = speaks else { return }
     let new = book.since(rev)
-    if !new.isEmpty { told.rows += new.count; say(ShareSaid(put: .init(rev: book.rev, rows: new)), on: w); rev = book.rev }
+    if !new.isEmpty { put(new, on: w); rev = book.rev }
     tellsNow()
   }
   /// (the terminal and the transcript cut spaces at the end of a line)

@@ -15,12 +15,13 @@ import SwiftUI
 
 /// One line of what was found: an oracle with all its places, or a page or an app. hit: where in its name the typed letters stand
 struct Found: Identifiable {
-  enum What { case oracle(Busy), asleep(Session), app(Pack) }
+  /// visit: an invitation to somebody else's chat was pasted
+  enum What { case oracle(Busy), asleep(Session), app(Pack), visit(Visits.Read) }
   let what: What, name: String
   var hit: Range<String.Index>?
   /// on top while nothing is typed: who is at work, who said something within a day, everybody else, and who sleeps
   var part = 0
-  var id: String { switch what { case .oracle(let b): "oracle " + b.id; case .asleep(let s): "asleep " + s.id; case .app(let p): "app " + p.id } }
+  var id: String { switch what { case .oracle(let b): "oracle " + b.id; case .asleep(let s): "asleep " + s.id; case .app(let p): "app " + p.id; case .visit: "visit" } }
 }
 
 /// Letters as one compares them: small, without the marks over and under them, without spaces and signs. In Thai the marks of tone go; a vowel is a letter, wherever it stands
@@ -56,7 +57,7 @@ extension Desk {
   /// what was said here is to go to somebody else: to whom?
   func passesOn(_ words: String) { guard opener == nil else { return }; menu.close(); pad.hasIdea = false; seek = Seek(carries: words) }
   /// (words do not go to an app)
-  func found(_ s: Seek) -> [Found] { let all = found(s.words); return s.carries == nil ? all : all.filter { if case .app = $0.what { false } else { true } } }
+  func found(_ s: Seek) -> [Found] { let all = found(s.words); if case .visit? = all.first?.what, s.carries != nil { return [] }; return s.carries == nil ? all : all.filter { if case .app = $0.what { false } else { true } } }
 
   /// Everybody once: those at work as they stand in their line, then who said something within a day, the last first, then the others by name
   private func everybody() -> [(Busy, Int)] {
@@ -66,6 +67,8 @@ extension Desk {
   }
   /// what fits best stands on top. By its name; then by its repository, a worktree, and what it is called in herdr; then by its computer and account
   func found(_ words: String) -> [Found] {
+    // (a link has letters that fit somebody by chance: it is one line, and nothing beside it)
+    if let r = Visits.reads(words) { return [Found(what: .visit(r), name: { switch r { case .good(let l): ShareSays.invites(l.card?.host, l.card?.chat); case .odd(let o): ShareSays.odd(o).title } }())] }
     let q = Letters(words), some = words.split(separator: " ").map { Letters(String($0)) }.filter { !$0.isEmpty }, names = names, me = me
     let all = everybody().map { b, part in (b, part, names[b.first.id] ?? b.first.soul) }
     let asleep = machines.flatMap(\.asleep).map { ($0, names[$0.id] ?? $0.soul) }.sorted { ($0.1.lowercased(), $0.0.id) < ($1.1.lowercased(), $1.0.id) }
@@ -104,13 +107,14 @@ extension Desk {
     case .asleep(let s): read(s, beside: beside)
     case .oracle(let b): if horn == nil, let w = looked(b) { w.focus.call() } else { readMain(b.first, beside: beside) }
     case .app(let p): if let page = p.page { show(page) } else { shelf.open(p.id, at: nil) }
+    case .visit(let r): Visits.shared.shows(r)
     }
   }
 }
 
 extension Desk {
   /// the card of the one that was chosen
-  func lands(_ f: Found) -> Watch? { switch f.what { case .oracle(let b): looked(b); case .asleep(let s): looked(s); case .app: nil } }
+  func lands(_ f: Found) -> Watch? { switch f.what { case .oracle(let b): looked(b); case .asleep(let s): looked(s); case .app, .visit: nil } }
 }
 
 /// over the page, near its top: a field, and under it everybody who fits
@@ -207,6 +211,10 @@ private struct FoundRow: View {
           VStack(alignment: .leading, spacing: 1) { name.opacity(0.7); Txt(Resting.shared.trouble[s.id] ?? (s.isWaking ? Resting.waking : L("หลับ", "asleep") + (s.slept.map { " · " + Resting.since($0) } ?? "") + (s.about(desk.me).isEmpty ? "" : " · " + s.about(desk.me))), .small, Resting.shared.trouble[s.id] != nil ? T.danger : s.isWaking ? T.worksText : T.text3).lineLimit(1) }.layoutPriority(1)
           Spacer(minLength: 8)
           Txt(desk.at(s), .small, T.text3).lineLimit(1).padding(.trailing, Hand.level + 8)
+        case .visit(let r):
+          Image(systemName: "link").font(.system(size: 16, weight: .semibold)).foregroundStyle(T.text).frame(width: 34, height: 34).background(T.ink(0.1), in: .circle).frame(width: 40)
+          VStack(alignment: .leading, spacing: 1) { name; Txt({ switch r { case .good: ShareSays.opensPage; case .odd(let o): ShareSays.odd(o).more } }(), .small, T.text2).lineLimit(1) }
+          Spacer(minLength: 8)
         case .app(let p):
           PackIcon(p.symbol, p.colour, size: 34).frame(width: 40)
           VStack(alignment: .leading, spacing: 1) { name; Txt(p.about, .small, T.text2).lineLimit(1) }

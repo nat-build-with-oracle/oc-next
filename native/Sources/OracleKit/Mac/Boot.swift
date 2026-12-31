@@ -145,6 +145,8 @@ import SwiftUI
     if isStage { NSApp.setActivationPolicy(.accessory); p.look = Look(rawValue: argument("look") ?? "") ?? .light; Task { await Stage.run(self, Stage.steps(argument("scene")) + (argument("do") ?? "")) }; return }
     NSApp.setActivationPolicy(.regular)
     p.apply()
+    // (a friend's chat: a line that a sleep has cut says nothing. So it is let go before, and there again at once after)
+    if !hasChats { for (n, wakes) in [(NSWorkspace.willSleepNotification, false), (NSWorkspace.didWakeNotification, true)] { NSWorkspace.shared.notificationCenter.addObserver(forName: n, object: nil, queue: .main) { _ in MainActor.assumeIsolated { wakes ? Visits.shared.comesBack() : Visits.shared.goesBehind() } } } }
     guard hasChats else { return }
     nav.start()
     Notifier.shared.start(store) { [nav] in nav.go($0); Self.showMain() }
@@ -160,7 +162,7 @@ import SwiftUI
     // (an invitation to somebody else's chat: Oracle Desk shows it. Nothing happens by itself)
     if !hasChats, Visits.shared.opens(u.absoluteString) { return }
     guard u.host() == "chat", let id = u.path(percentEncoded: true).dropFirst().removingPercentEncoding, !id.isEmpty else { return }
-    if !hasChats { ownChat?(id); return }
+    if !hasChats { Visits.shared.stepsAside(); ownChat?(id); return }
     Task {
       for _ in 0..<150 where store.chat(id) == nil { try? await Task.sleep(for: .milliseconds(200)) }
       if store.chat(id) != nil { nav.go(id); nav.cameFrom = Self.back(u) }
@@ -180,6 +182,14 @@ public final class KitDelegate: NSObject, NSApplicationDelegate {
   public func application(_ a: NSApplication, open urls: [URL]) { MainActor.assumeIsolated { urls.forEach(Boot.shared.open) } }
   public func applicationDidBecomeActive(_ n: Notification) { MainActor.assumeIsolated { Boot.shared.store.isFront = true; if !Boot.shared.isStage, Boot.shared.hasChats { Notifier.shared.cameToFront() } } }
   public func applicationDidResignActive(_ n: Notification) { MainActor.assumeIsolated { if !Boot.shared.isStage { Boot.shared.store.isFront = false } } }
+  /// Nobody comes back into a friend's chat after this app was closed, for nothing of it is kept: so it says goodbye, and that takes a moment
+  public func applicationShouldTerminate(_ a: NSApplication) -> NSApplication.TerminateReply {
+    MainActor.assumeIsolated {
+      guard Visits.shared.isInside else { return .terminateNow }
+      Visits.shared.leaves(); Task { try? await Task.sleep(for: .milliseconds(300)); a.reply(toApplicationShouldTerminate: true) }
+      return .terminateLater
+    }
+  }
   /// the menu bar item keeps working when the window is closed; an app without one is over then
   public func applicationShouldTerminateAfterLastWindowClosed(_ a: NSApplication) -> Bool { MainActor.assumeIsolated { !Boot.shared.hasChats && !Boot.shared.isStage } }
   public func applicationShouldHandleReopen(_ a: NSApplication, hasVisibleWindows: Bool) -> Bool { true }

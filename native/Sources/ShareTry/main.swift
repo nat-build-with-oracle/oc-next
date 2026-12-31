@@ -6,6 +6,7 @@ setvbuf(stdout, nil, _IOLBF, 0)
 nonisolated(unsafe) var bad = 0, good = 0
 func check(_ what: String, _ ok: Bool, _ more: String = "") { print("\(ok ? "ok   " : "FAIL ") \(what)\(more.isEmpty ? "" : "  [\(more)]")"); if ok { good += 1 } else { bad += 1 } }
 func part(_ s: String) { print("\n── \(s)") }
+if CommandLine.arguments.contains("--host") { await Host.run() }
 
 /// one end of a way in memory. `cut`: it breaks. `peeks`: whoever carries it sees this
 @MainActor final class Pipe: ShareWay {
@@ -187,6 +188,17 @@ func part(_ s: String) { print("\n── \(s)") }
     check("  once, however often the line breaks, and never again after a no", once == 1 && g.suggestions.isEmpty && k.mine.map(\.fate) == ["no"]); _ = p
     k.types(); check("that somebody writes there is told, and not what", g.typed != nil)
     g.isFree = true; let free = k.isFree; g.isFree = false; check("and the friend hears when their words go on without a press, and when not any more", free && !k.isFree)
+  }
+
+  part("much at once")
+  do {
+    let x = Talk(clock); x.say("user", "a"); x.tail.begins(after: x.wire); let g = ShareHost(chat: "S", letters: "S", colour: "#5B6472", host: "Nat", friend: "Kim", world: x.world()), k = ShareFriend(g.link)
+    _ = k.answered(g.types(try meet(g, k))!.word); var (p, q) = try join(g, k); x.say("user", "one"); await g.look(); q.close()
+    k.suggest("written without a line"); check("words written while there is no line wait", k.mine.map(\.fate) == ["going"] && g.suggestions.isEmpty)
+    for i in 0..<400 { x.say(i % 2 == 0 ? "user" : "assistant", String(repeating: "\"คำ\"\n", count: 180)) }; x.say("user", String(repeating: "ก", count: 200_000))
+    (p, q) = try join(g, k); await g.look()
+    check("a megabyte that was said meanwhile comes, and does not end the line", !k.isAway && k.rows.count == 402 && k.rows.last?.text.count == 30_001, "\(k.rows.count) rows")
+    check("  and the words that waited go", g.suggestions.map(\.text) == ["written without a line"]); _ = p
   }
 
   part("a host who is a stranger")

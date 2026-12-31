@@ -100,15 +100,16 @@ import Observation
     guard var l = lines[ObjectIdentifier(way)], let d = try? JSONEncoder().encode(a), let all = try? l.voice.pieces(d) else { return }
     lines[ObjectIdentifier(way)] = l; all.forEach(way.send)
   }
-  /// false: nobody hears it now, and the words stay where they were written
-  @discardableResult public func suggest(_ text: String) -> Bool { guard let w = speaks, let t = ShareWords.clean(text) else { return false }; let s = UUID().uuidString.lowercased(); mine.append(Mine(id: s, text: t, fate: "going")); say(ShareAsked(say: .init(s: s, text: t)), on: w); return true }
+  /// While the line is gone the words wait here, and go by themselves when there is one again (`here`). false: nothing is in them, or they are too long, and they stay where they were written
+  @discardableResult public func suggest(_ text: String) -> Bool { guard state == .inside, let t = ShareWords.clean(text) else { return false }; let s = UUID().uuidString.lowercased(); mine.append(Mine(id: s, text: t, fate: "going")); if let w = speaks { say(ShareAsked(say: .init(s: s, text: t)), on: w) }; return true }
   /// one that did not go on: out of the way
   public func forgets(_ id: String) { mine.removeAll { $0.id == id } }
   public func types() { if let w = speaks { say(ShareAsked(types: true), on: w) } }
   public func older() { if hasOlder, let w = speaks, let n = rows.first?.n { say(ShareAsked(more: n), on: w) } }
   public func ice(_ k: Int, _ sdp: String) { if let w = speaks { say(ShareAsked(ice: .init(k: k, sdp: sdp)), on: w) } }
-  public func leaves() { if let w = speaks { say(ShareAsked(bye: true), on: w) }; ends("left") }
-  private func ends(_ why: String) { state = .over(why); for l in lines.values { l.way.close() }; (lines, speaks, ticket, keys, isAway) = ([:], nil, nil, nil, true) }
+  /// (the ways are left open for a moment, by whoever has them: a line that is closed right behind a word takes that word along)
+  public func leaves() { if let w = speaks { say(ShareAsked(bye: true), on: w) }; ends("left", closes: false) }
+  private func ends(_ why: String, closes: Bool = true) { state = .over(why); if closes { for l in lines.values { l.way.close() } }; (lines, speaks, ticket, keys, isAway) = ([:], nil, nil, nil, true) }
 
   public func heard(_ piece: Data, on way: any ShareWay) {
     if let e = entering, e.way === way, piece.first == 2, piece.count == 33 {
@@ -131,7 +132,9 @@ import Observation
     if let p = s.put {
       var all = p.fresh == true ? [:] : Dictionary(rows.map { ($0.n, $0) }, uniquingKeysWith: { $1 })
       for r in p.rows.prefix(2000) where r.n > 0 && r.text.utf8.count <= 100_000 { all[r.n] = r }
-      rows = all.values.sorted { $0.n < $1.n }.suffix(4000)
+      // (a host may send without an end: the last 4,000, and no more than 16 MB of them)
+      var left = 16_000_000; let last = all.values.sorted { $0.n > $1.n }.prefix(4000).prefix { left -= $0.text.utf8.count; return left >= 0 }
+      rows = last.reversed()
       if p.older != nil { hasOlder = p.older == true }
       rev = max(p.fresh == true ? 0 : rev, p.rev)
       mine.removeAll { m in rows.contains { $0.s == m.id } }

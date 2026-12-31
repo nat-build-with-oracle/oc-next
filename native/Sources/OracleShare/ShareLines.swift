@@ -31,7 +31,7 @@ import Foundation
   let isDirect = false
   private let task: URLSessionWebSocketTask
   private var isGone = false, lives: Task<Void, Never>?
-  /// told: what the server itself says, "room", "came" or "went", and which seat. gone: once, with the number of its no: 404 nobody waits there, 409 full, 410 over, 0 the line is broken
+  /// told: what the server itself says, "room" (1: the other side is there, too), "came" or "went", and which seat. gone: once, with the number of its no: 404 nobody waits there, 409 full, 410 over, 0 the line is broken
   var hears: ((Data) -> Void)?, told: ((_ t: String, _ n: Int) -> Void)?, gone: ((_ status: Int) -> Void)?
   init(_ path: String, isHost: Bool, me: String) {
     var words = ["oc-share.1", "me.\(me)"]
@@ -54,7 +54,7 @@ import Foundation
       guard let self, !isGone else { return }
       switch r {
       case .success(.data(let d)): hears?(d)
-      case .success(.string(let s)): if let o = try? JSONSerialization.jsonObject(with: Data(s.utf8)) as? [String: Any], let t = o["t"] as? String { told?(t, o["n"] as? Int ?? 0) }
+      case .success(.string(let s)): if let o = try? JSONSerialization.jsonObject(with: Data(s.utf8)) as? [String: Any], let t = o["t"] as? String { told?(t, o["n"] as? Int ?? (o["peer"] as? Bool == true ? 1 : 0)) }
       // (4004: its time is over, or whoever shared has ended it)
       case .failure: return ends(task.closeCode.rawValue == 4004 ? 410 : (task.response as? HTTPURLResponse).map(\.statusCode).flatMap { $0 >= 300 ? $0 : nil } ?? 0)
       @unknown default: break
