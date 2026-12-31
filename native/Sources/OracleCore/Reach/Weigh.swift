@@ -13,7 +13,7 @@ public struct Weight: Codable, Equatable, Sendable {
 extension Scripts {
   /// Names under which build tools keep what they can make again. Only these, only where git itself ignores them, never through a link, and never the `wt` of a repository: those are worktrees of others
   private static let built = #"""
-  my %b = map { $_ => 1 } qw(node_modules .build .build-release .build-ios .next .turbo DerivedData);
+  my %b = map { $_ => 1 } qw(\#(anew));
   sub top { my ($d) = @_; my $t = ""; if (open my $g, "-|", "git", "-C", $d, "rev-parse", "--show-toplevel") { $t = <$g> // ""; chomp $t; close $g } return $t =~ m{/github\.com/[^/]+/[^/]+} ? $t : "" }
   sub hits { my ($t) = @_; my @h; my @q = ([$t, 0]);
     while (my $x = shift @q) { my ($d, $n) = @$x; opendir my $o, $d or next;

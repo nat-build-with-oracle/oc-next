@@ -64,7 +64,11 @@ extension Desk {
     // sprout=WORDS (in the card of a new worktree, and Start); sprouted (prints how far it is)
     // split=WORDS: a piece of work on the page for them; splits: what stands there
     case "split": pad.isSplit = true; if !v.isEmpty { pad.splitWords = v; split() }
-    case "splits": for x in splits { print("SPLIT \(x.note.issue ?? "-") \(x.split.step) round \(x.split.round) pr \(x.split.pr ?? 0) \(x.split.isOut == true ? "out" : "away") \(x.split.folder ?? "-") \(x.split.why ?? "")") }; print("SPLITS \(splits.count)")
+    case "splits": for x in splits { print("SPLIT \(x.note.issue ?? "-") \(x.split.step) round \(x.split.round) pr \(x.split.pr ?? 0) \(x.split.isOut == true ? "out" : "away") \(x.split.folder ?? "-") \(x.split.why ?? "")"); for t in x.split.stays?.things ?? [] { print("LEFT \(x.split.folder ?? "-") \(Say.thing(t))") } }; print("SPLITS \(splits.count)")
+    #if os(macOS)
+    // ignored=FOLDER,MAIN: what the real script finds in a worktree of this account that git ignores
+    case "ignored": let q = v.split(separator: ",", maxSplits: 1).map(String.init); for l in await ignoredHere(q[0], of: q.count > 1 ? q[1] : "") { print(l) }
+    #endif
     case "sprout": if let sprout { sprout.words = v; print("SPROUT \(sprout.folder ?? "a name of its own")"); sprout.make() } else { print("STAGE no worktree is asked for") }
     case "sprouted": for _ in 0..<100 where sprout?.isBusy == true { try? await Task.sleep(for: .milliseconds(50)) }; print("SPROUTED \(sprout.map { "\($0.step)" } ?? "gone, open: \(corner.session.map { names[$0.id] ?? $0.soul } ?? "none") \(corner.session?.worktree ?? "")")")
     case "both": both.draft = v; tellBoth()

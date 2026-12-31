@@ -27,7 +27,7 @@ import SwiftUI
   /// what waits in a box and may go by itself
   public private(set) var post: BoxPost?
   /// gh for a card command (Oracle Desk). nil: these computers are made up, and nothing goes to GitHub
-  public var gh: Clerk.Run? { if let i = arguments.firstIndex(of: "--clerk"), i + 1 < arguments.count, store.isDemo { Clerk.gh(arguments[i + 1]) } else if isStage || store.isDemo { nil } else { Clerk.gh() } }
+  public var gh: Clerk.Run? { if let i = arguments.firstIndex(of: "--clerk"), i + 1 < arguments.count, store.isDemo || isStage && clerk != nil { Clerk.gh(arguments[i + 1]) } else if isStage || store.isDemo { nil } else { Clerk.gh() } }
   /// false: an app that only looks at the places (Oracle Desk). Its store never starts, nobody comes in through it, and it tells nothing by itself
   public let hasChats: Bool
   /// steps of a stage that only this look has (Scenes.swift). false: not one of them
@@ -92,7 +92,9 @@ import SwiftUI
       // scripts/battery.sh: the real scripts in a home of its own, whose folder has a key of its own
       let own = isStage && !isMadeUp && data != nil ? args.firstIndex(of: "--door").flatMap { $0 + 1 < args.count ? UInt16(args[$0 + 1]) : nil } : nil
       door = (asked ?? own).map { Door(store: s, reach: r, port: $0, outside: $0) } ?? (isMadeUp || isStage || !chats ? nil : Door(store: s, reach: r))
-      clerk = given("--clerk").map { Clerk(files: f, reach: r, run: Clerk.gh($0), pace: .check) { L($0, $1) } } ?? (isMadeUp || isStage || !chats ? nil : Clerk(files: f, reach: r, run: Clerk.gh()) { L($0, $1) })
+      // (scripts/ignored.sh: the real scripts in a home of its own, with a stand-in for gh)
+      let stand = isStage && !isMadeUp && data.map { !RealFolder.holds($0.path) } == true ? args.firstIndex(of: "--clerk").flatMap { $0 + 1 < args.count ? args[$0 + 1] : nil } : nil
+      clerk = (given("--clerk") ?? stand).map { Clerk(files: f, reach: r, run: Clerk.gh($0), pace: .check) { L($0, $1) } } ?? (isMadeUp || isStage || !chats ? nil : Clerk(files: f, reach: r, run: Clerk.gh()) { L($0, $1) })
     } else if isMadeUp {
       (reach, door, clerk) = (nil, nil, nil)
       let d = DemoPurr(Stage.options(scene))
@@ -117,7 +119,7 @@ import SwiftUI
       DoorHello(app: "one", machine: reach?.board.accounts.first { $0.account.isHere }?.host ?? "", version: Bundle.main.object(forInfoDictionaryKey: "CalVer") as? String, lang: p.lang.rawValue, tree: nav.asTree, jobs: nav.showsJobs)
     }
     reach?.gh = gh
-    if clerk != nil, let r = reach, let run = gh { splitter = Splitter(files: store.files, reach: r, run: run, pace: store.isDemo ? .check : .usual) { L($0, $1) } }
+    if clerk != nil, let r = reach, let run = gh { splitter = Splitter(files: store.files, reach: r, run: run, pace: store.isDemo || isStage ? .check : .usual) { L($0, $1) } }
     // (in a check beside the clerk, too)
     if chats || clerk != nil && store.isDemo, let r = reach { post = BoxPost(files: store.files, reach: r, look: store.isDemo ? 0.3 : 3, calm: store.isDemo ? 1 : 8) { L($0, $1) } }
     if chats { store.start() }

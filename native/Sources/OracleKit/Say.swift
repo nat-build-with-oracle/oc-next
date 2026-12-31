@@ -268,6 +268,15 @@ import OracleCore
     return L("แชทนี้ยาว \(n) GB ยาวเกินกว่าที่ purrbot จะอ่านไหว เริ่มหัวข้อใหม่ หรือเริ่มแชทใหม่ที่คอม", "This chat has grown to \(n) GB, too long for purrbot to read. Start a new topic, or a new session at the computer.")
   }
 
+  /// how much a file or a folder holds, as the Finder counts
+  public static func size(_ b: Double) -> String {
+    if b < 1000 { return L("\(Int(b)) ไบต์", b == 1 ? "1 byte" : "\(Int(b)) bytes") }
+    let (n, unit) = b < 999_500 ? (b / 1e3, "KB") : b < 999_500_000 ? (b / 1e6, "MB") : (b / 1e9, "GB")
+    return String(format: n < 9.95 ? "%.1f " : "%.0f ", n) + unit
+  }
+  /// "data · 12 files, 4.2 MB"
+  public static func thing(_ t: Ignored.Thing) -> String { t.path + " · " + (t.files == 1 ? "" : L("\(t.files) ไฟล์ ", "\(t.files) files, ")) + size(t.bytes) }
+
   // ── when there is no answer ──
   public enum Fix: Sendable { case retry, model, none }
   public struct Trouble { public var title: String; public var why: String; public var fix: Fix; public var symbol: String }
