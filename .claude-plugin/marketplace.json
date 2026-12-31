@@ -1,0 +1,5 @@
+{
+  "name": "oc-next",
+  "owner": { "name": "oc-next", "url": "https://github.com/nat-build-with-oracle/oc-next" },
+  "plugins": [{ "name": "gateway", "source": "./channel/plugin", "description": "Discord through one gateway on this computer, so that an oracle may sleep while its bot is online (a prototype)" }]
+}

@@ -188,6 +188,12 @@ private struct Orbit: View {
   var isFaint = false
   /// so many lines have room under a name
   private static let most = 3
+  #if os(macOS)
+  private static let inset: CGFloat = 6, reach: CGFloat = 5
+  #else
+  /// (there each line is a button with an edge of its own, and the gap is smaller on a phone)
+  private static let inset: CGFloat = 5, reach: CGFloat = 3
+  #endif
   var body: some View {
     let spots = desk.spots(of: b.first), at = Set(b.all.map(\.id)), named = b.all.count > 1 ? spots.filter { at.contains($0.id) } : [], rest = named.count - Self.most
     VStack(spacing: 0) {
@@ -199,10 +205,11 @@ private struct Orbit: View {
             NamedMoon(desk: desk, p: p, name: p.isJob || named.count(where: { !$0.isJob && $0.at == p.at }) > 1 ? p.what : p.at)
           }
           if rest > 1 { Txt(L("อีก \(rest) ที่", "\(rest) more"), .small, T.text2).padding(.leading, Hand.small + 6).frame(height: Hand.line) }
-        }.padding(.top, 3).padding(.horizontal, 2)
+        }.padding(.top, 3).padding(.horizontal, Self.inset)
       }
     }
-    .frame(width: one).padding(.vertical, 6).background { if desk.isLooked(b) { RoundedRectangle(cornerRadius: 20, style: .continuous).fill(T.ink(0.08)).overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(T.ink(0.22), lineWidth: 1)) } }.padding(.vertical, -6)
+    // (the box round the one that is looked at reaches into the gap to the next one, so that its lines have air on both sides and lose none of their words for it)
+    .frame(width: one).padding(.vertical, 10).background { if desk.isLooked(b) { RoundedRectangle(cornerRadius: 22, style: .continuous).fill(T.ink(0.08)).overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(T.ink(0.22), lineWidth: 1)).padding(.horizontal, -Self.reach) } }.padding(.vertical, -10)
   }
 }
 

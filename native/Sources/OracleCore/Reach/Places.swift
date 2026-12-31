@@ -48,6 +48,8 @@ public struct Body: Codable, Identifiable, Equatable, Sendable {
   public var changed: Double = 0
   /// it sleeps since then, ms: we let it sleep and know how it is woken (Sleeping.swift)
   public var slept: Double?
+  /// the room it sat in when it went to sleep
+  public var den: DenMark?
   /// the same conversation is open in another pane as well: two writers of one transcript
   public var isTwin = false
   public var chat: ChatID { "s:" + id }
