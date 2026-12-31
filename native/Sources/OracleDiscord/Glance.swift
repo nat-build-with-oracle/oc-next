@@ -11,7 +11,8 @@ struct Glance: Sendable {
   var field = Field.none
   /// something is asked there, or a list stands open
   var asks = false
-  /// its turn goes on ("esc to interrupt" stands there), and: the turn is over and only something in the background goes on, then it takes words
+  /// its turn goes on ("esc to interrupt" stands there. In a narrow terminal that is cut off, and then herdr calls it idle: so the row over the field counts as well, "Warping…", which reads "Cooked
+  /// for 3s" when the turn is over), and: the turn is over and only something in the background goes on, then it takes words
   var isBusy = false, isBehind = false
   /// when its conversation was written to last, seconds since 1970. 0: nothing was ever said
   var said = 0.0
@@ -36,7 +37,7 @@ struct Glance: Sendable {
     var g = Glance()
     if let m = a.firstMatch(of: /"agent_status"\s*:\s*"([a-z]+)"/) { g.status = String(m.1) }
     g.asks = ["esc to cancel", "enter to select", "enter to confirm", "space to toggle", "to navigate"].contains { foot.contains($0) }
-    g.isBusy = foot.contains("esc to interrupt")
+    g.isBusy = foot.contains("esc to interrupt") || head.contains("@@TURN")
     g.isBehind = foot.contains("to manage") && !g.isBusy
     // (its first line says how wide the field is. No such line: there is none)
     let rows = rest[0].components(separatedBy: "\n")
@@ -83,6 +84,9 @@ struct Glance: Sendable {
       printf '@@LAST %s\n' "$(tail -c 300000 "$f" | LC_ALL=C grep -aE '"type":"(user|assistant)"' | tail -n 1 | LC_ALL=C cut -c1-3000)"
     fi
     s=$(h pane read \#(b.pane) --source visible --format ansi)
+    # (the last row with a mark of its own at the very left, before anything that was said)
+    printf '%s\n' "$s" | perl -CS -0777 -ne 's/\e\[[0-9;]*m//g; s/\r//g; my @l = split /\n/; my @at = grep { $l[$_] =~ /^\x{2500}{10,}/ } 0 .. $#l; exit if @at < 2 || !$at[-2];
+      for (reverse @l[0 .. $at[-2] - 1]) { last if /^[\x{276f}\x{23fa}]/; next unless /^[\x{b7}*\x{2722}\x{2733}\x{2736}\x{273b}\x{273d}] /; print "\@\@TURN\n" if /\x{2026}/ && !/^. \S+ for \d/; last }'
     echo '@@FIELD'
     printf '%s\n' "$s" | perl -CS -0777 -ne '
       my @l = map { s/\r//gr } split /\n/; my @at = grep { (my $x = $l[$_]) =~ s/\e\[[0-9;]*m//g; $x =~ /^\x{2500}{10,}/ } 0 .. $#l; exit if @at < 2;
