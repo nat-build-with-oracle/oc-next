@@ -161,7 +161,7 @@ enum Reading {
       return WireMessage(role: "user", uuid: id, at: at, blocks: blocks(p))
     }
     guard let role = o["type"] as? String, role == "user" || role == "assistant", let m = o["message"] as? [String: Any], let c = m["content"] else { return nil }
-    return WireMessage(role: role, uuid: id, model: m["model"] as? String, at: at, blocks: blocks(c))
+    return WireMessage(role: role, uuid: id, model: m["model"] as? String, effort: o["effort"] as? String, at: at, blocks: blocks(c))
   }
   /// one line of Codex's, told the way Claude Code tells it: who said it, what it ran, and what came back
   private static func codex(_ p: [String: Any], _ at: Double?) -> WireMessage? {

@@ -54,8 +54,8 @@ public enum Spelling {
   ]
   public static func mend(_ text: String, own: [String: String] = [:]) -> String {
     var t = text.precomposedStringWithCanonicalMapping
-    // (the person's own first, and the longer ones before the shorter)
-    for (from, to) in own.sorted(by: { $0.key.count > $1.key.count }) where !from.isEmpty { t = t.replacingOccurrences(of: from, with: to, options: .caseInsensitive) }
+    // (the person's own first, and the longer ones before the shorter. An English word stands apart from Thai ones)
+    for (from, to) in own.sorted(by: { $0.key.count > $1.key.count }) where !from.isEmpty { t = t.replacingOccurrences(of: from, with: to.allSatisfy(\.isASCII) ? " \(to) " : to, options: .caseInsensitive) }
     for (to, how) in known { t = t.replacingOccurrences(of: how, with: " \(to) ", options: [.regularExpression, .caseInsensitive]) }
     return t.replacingOccurrences(of: #"[ \t]{2,}"#, with: " ", options: .regularExpression).replacingOccurrences(of: #" +([,.!?])"#, with: "$1", options: .regularExpression).trimmingCharacters(in: .whitespacesAndNewlines)
   }

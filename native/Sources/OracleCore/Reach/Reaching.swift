@@ -22,6 +22,10 @@ public protocol Reaching: PurrAPI {
   func part(_ ids: [String]) async throws
   /// what was said becomes words (Hearing.swift). wav: 16 bit, one channel, 16 kHz
   func hear(_ wav: Data) async throws -> Heard
+  /// another model for this one alone, and how hard it thinks (Minds.swift). It has to be through with what it does
+  func think(_ s: String, model: String, effort: String?) async throws -> Mind
+  /// A file on its way to the Mac, also a large one (BigFile.swift). chat: for whom it is, so that it goes on to that computer at once. tells: how much of it is there, 0 to 1
+  func upload(_ file: URL, name: String, for chat: String?, tells: @escaping @Sendable (Double) -> Void) async throws -> WireUpload
   /// what stands in an issue, by "owner/repo#12"
   func issueText(_ id: String) async throws -> IssueText
   /// which token this one runs on, by its name, and what is left of each (Tokens.swift)

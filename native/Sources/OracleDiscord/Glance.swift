@@ -11,8 +11,8 @@ struct Glance: Sendable {
   var field = Field.none
   /// something is asked there, or a list stands open
   var asks = false
-  /// its turn goes on ("esc to interrupt" stands there. In a narrow terminal that is cut off, and then herdr calls it idle: so the row over the field counts as well, "Warping…", which reads "Cooked
-  /// for 3s" when the turn is over), and: the turn is over and only something in the background goes on, then it takes words
+  /// its turn goes on ("esc to interrupt" stands there. In a narrow terminal that is cut off, and herdr, which looks every 300 ms, does not know yet of a turn that has just begun: so the row over
+  /// the field counts as well, "Warping…", which reads "Cooked for 3s" when the turn is over), and: the turn is over and only something in the background goes on, then it takes words
   var isBusy = false, isBehind = false
   /// when its conversation was written to last, seconds since 1970. 0: nothing was ever said
   var said = 0.0

@@ -14,6 +14,8 @@ import UIKit
   let ear = Ear()
   private(set) var step = Step.rests
   var trouble: String?
+  /// who turned it into words, for a moment: whoever does that work is named
+  var by: String?
   /// the words in the field came by voice: there one can go on speaking
   var hasSpoken = false
   @ObservationIgnored private var job: Task<Void, Never>?
@@ -22,7 +24,7 @@ import UIKit
   func begins(_ reach: any Reaching, _ gives: @escaping (String) -> Void) {
     guard step == .rests else { return }
     number += 1; let mine = number
-    (step, trouble) = (.listens, nil)
+    (step, trouble, by) = (.listens, nil, nil)
     ear.goesOff = { [weak self] hasSaid in if hasSaid { self?.ends(reach, gives) } else { self?.drops(); self?.trouble = L("ไม่ได้ยินเสียงพูด", "Nobody was heard") } }
     Task {
       await ear.begin()
@@ -40,17 +42,17 @@ import UIKit
       let words = await Self.words(pcm, reach)
       guard mine == number, !Task.isCancelled else { return }
       step = .rests
-      if let words, !words.isEmpty { hasSpoken = true; gives(words) } else { trouble = words == nil ? L("แปลงเสียงเป็นข้อความไม่ได้ตอนนี้", "It could not be turned into words now") : L("ฟังไม่ออก ลองอีกครั้ง", "It was not understood. Try again") }
+      if let words, !words.text.isEmpty { hasSpoken = true; by = words.by; gives(words.text) } else { trouble = words == nil ? L("แปลงเสียงเป็นข้อความไม่ได้ตอนนี้", "It could not be turned into words now") : L("ฟังไม่ออก ลองอีกครั้ง", "It was not understood. Try again") }
     }
   }
-  func pretends() { drops(); (step, trouble) = (.listens, nil); ear.pretends() }
+  func pretends() { drops(); (step, trouble, by) = (.listens, nil, nil); ear.pretends() }
   /// thrown away: what was said is gone
   func drops() { number += 1; job?.cancel(); ear.drop(); step = .rests }
 
   /// the Mac first; where nobody listens there, or it is out of reach, this device by itself. nil: neither could
-  private static func words(_ pcm: Data, _ reach: any Reaching) async -> String? {
-    if let h = try? await reach.hear(Hearing.wav(pcm)) { return h.text }
-    do { return try await AppleEar.words(pcm, in: tongue).text } catch AppleEar.No.empty { return "" } catch { return nil }
+  private static func words(_ pcm: Data, _ reach: any Reaching) async -> Heard? {
+    if let h = try? await reach.hear(Hearing.wav(pcm)) { return h }
+    do { return try await AppleEar.words(pcm, in: tongue) } catch AppleEar.No.empty { return Heard(text: "", by: "") } catch { return nil }
   }
   /// The language that is spoken is not always the one the app is in: whoever has a Thai keyboard speaks Thai
   static var tongue: Locale {

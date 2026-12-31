@@ -16,6 +16,8 @@ import OracleCore
   /// so long it may be quiet after something was said; and so long before anything was
   static let pause = 5.0, first = 10.0
   @ObservationIgnored private var engine: AVAudioEngine?
+  /// there is one microphone: whoever begins to listen ends the others
+  @ObservationIgnored private(set) static weak var open: Ear?
   @ObservationIgnored private var tape = Tape()
   @ObservationIgnored private var clock: Task<Void, Never>?
   /// it has gone off by itself: hasSaid is no when nobody has spoken
@@ -24,6 +26,9 @@ import OracleCore
 
   public func begin() async {
     guard state != .hears, state != .asks else { return }
+    // (without the sentence that says what it is for, the system ends the app that asks: a program outside of its bundle has none)
+    guard Bundle.main.object(forInfoDictionaryKey: "NSMicrophoneUsageDescription") != nil else { state = .failed; return }
+    OrbEar.open?.ends(); Ear.open?.gives(); Ear.open = self
     (state, seconds, levels) = (.asks, 0, [])
     guard await AVAudioApplication.requestRecordPermission() else { state = .refused; return }
     // (put away while the question stood there)
@@ -57,6 +62,8 @@ import OracleCore
   }
   /// (outside the main actor: what is given to the engine is called on a thread of its own)
   private nonisolated static func taps(_ n: AVAudioInputNode, _ f: AVAudioFormat, _ t: Tape) { n.installTap(onBus: 0, bufferSize: 2048, format: f) { b, _ in t.hears(b) } }
+  /// somebody else needs the microphone: what was said until now becomes words
+  func gives() { if state == .hears { goesOff?(true) } else if state == .asks { drop() } }
   /// what was said, as `Hearing` wants it. nil: nothing to speak of
   public func ends() -> Data? {
     let d = state == .hears ? tape.all : nil

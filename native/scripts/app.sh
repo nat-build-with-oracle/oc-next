@@ -44,6 +44,12 @@ for app in "$@"; do
   <key>NSAppTransportSecurity</key><dict><key>NSAllowsLocalNetworking</key><true/></dict>
 </dict></plist>
 PLIST
+  # the field of a chat and the voice orb hear the microphone after a press (VoiceIn.swift, VoicePage.swift). The hardened runtime wants to be told so, and macOS shows the sentence when it asks
+  rights=()
+  if [ "$app" = desk ]; then
+    plutil -insert NSMicrophoneUsageDescription -string "When you press the microphone: what you say becomes words in the field of a chat, for you to read first, or the voice orb moves with it. No recording is kept. พูดแล้วกลายเป็นข้อความในช่องแชทให้อ่านก่อนส่ง หรือให้ลูกแก้วขยับตาม ไม่เก็บเสียงไว้" "$to/Info.plist"
+    rights=(--entitlements scripts/desk.entitlements)
+  fi
   # a locked key chain (a terminal without a login) gives no certificate: ad hoc then, and macOS asks once more for what it had allowed
   # an address of its own: Oracle Desk asks Oracle One for a chat with it, and that one leads back (Boot.open)
   case "$app" in one|desk) plutil -insert CFBundleURLTypes -json "[{\"CFBundleURLName\":\"com.buildwithoracle.ocnext.$id\",\"CFBundleURLSchemes\":[\"$scheme\"]}]" "$to/Info.plist" ;; esac
@@ -62,6 +68,6 @@ PLIST
   # programs of oracles may draw in it (docs/plan-guests.md)
   [ "$app" != desk ] || scripts/guest-point.sh "dist/$name.app"
   # (--options runtime: no variable of whoever starts it can put other code into it, and no debugger holds on to it. Oracle One's item in the Keychain is open to whatever runs in there)
-  codesign --force --options runtime --sign "${sign:--}" "dist/$name.app" || { echo "signed ad hoc: the key chain gave no certificate" >&2; codesign --force --options runtime --sign - "dist/$name.app"; }
+  codesign --force --options runtime ${rights[@]+"${rights[@]}"} --sign "${sign:--}" "dist/$name.app" || { echo "signed ad hoc: the key chain gave no certificate" >&2; codesign --force --options runtime --sign - "dist/$name.app"; }
   echo "dist/$name.app"
 done

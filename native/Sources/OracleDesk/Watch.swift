@@ -128,7 +128,7 @@ import SwiftUI
     let was = others[p.id], soul = session?.soul
     var o = was ?? Other(session: p), isNew = was == nil
     do {
-      if let got = try await reach.transcript(p.id, etag: o.etag) { (o.etag, o.talk, isNew) = (got.etag, await Self.messages(got.messages), true) }
+      if let got = try await reach.transcript(p.id, etag: o.etag) { (o.etag, o.talk, isNew) = (got.etag, await Self.messages(got.messages), true); Minds.shared.reads(p.id, got.messages) }
       o.trouble = nil
     } catch { o.trouble = (error as? PurrError)?.message ?? error.localizedDescription }
     // (somebody else is looked at by now, or that place itself)
@@ -176,6 +176,7 @@ import SwiftUI
       if let old = session, old.soul == s.soul { if isRead { others[old.id] = Other(session: old, talk: talk, etag: mark.of == old.id ? mark.etag : nil, trouble: trouble) }; others[s.id] = nil } else { others = [:] }
       (draft, problem, answering, ticked, terminal) = (Self.drafts[Self.seat(s)] ?? "", nil, nil, [], nil)
       (talk, asks, isRead, trouble, mark, shown) = ([], nil, false, nil, ("", nil), Self.some)
+      mindTrouble = nil
       if let known, !known.talk.isEmpty { (talk, isRead, mark) = (known.talk, true, (s.id, known.etag)) }
     }
     session = s
@@ -237,6 +238,7 @@ import SwiftUI
     if mark.of != s.id { mark = (s.id, nil) }
     guard let r = try await reach.transcript(s.id, etag: mark.etag), session?.id == s.id else { return }
     let all = await Self.messages(r.messages)
+    if let id = session?.id { Minds.shared.reads(id, r.messages) }
     guard session?.id == s.id else { return }
     mark.etag = r.etag
     if isRead, stand != .open, let now = Self.last(all), now != Self.last(talk) { news += 1; word = Transcript.oneLine(Transcript.plain(now), 90) }
@@ -278,11 +280,14 @@ import SwiftUI
     private(set) var name: String
     private(set) var local: URL?
     private(set) var isUp = false
+    /// how much of a large one is there, 0 to 1. And how large it is, when that is worth a word
+    private(set) var part: Double?
+    private(set) var size: Int?
     /// why it did not get there
     private(set) var trouble: String?
     @ObservationIgnored private let go: (Bag) async throws -> String
     @ObservationIgnored private var way: Task<String, Error>?
-    init(_ name: String, _ local: URL?, _ reach: any Reaching, _ fetch: @escaping @Sendable () async -> URL?) {
+    init(_ name: String, _ local: URL?, _ reach: any Reaching, for chat: String? = nil, _ fetch: @escaping @Sendable () async -> URL?) {
       (self.name, self.local) = (name, local)
       go = { bag in
         if bag.local == nil || !bag.isHere {
@@ -291,11 +296,14 @@ import SwiftUI
           for side in [Bag.side, Shots.large.width] { await Pictures.prepare(u, max: side) }
           (bag.local, bag.name, bag.isHere) = (u, u.lastPathComponent, true)
         }
-        return try await reach.upload(bag.local!, name: bag.name, mediaType: Transcript.mediaType(bag.name)).path
+        let n = (try? FileManager.default.attributesOfItem(atPath: bag.local!.path))?[.size] as? Int ?? 0
+        if n >= 1_000_000 { bag.size = n }
+        return try await reach.upload(bag.local!, name: bag.name, for: chat) { p in Task { @MainActor [weak bag] in if n > 20 << 20, bag?.isUp == false { bag?.part = p } } }.path
       }
       start()
     }
     static let side: CGFloat = 64
+    var isFilm: Bool { ["mp4", "mov", "m4v"].contains((name as NSString).pathExtension.lowercased()) }
     private var isHere = false
     var file: Attachment { Attachment(id: id, name: name, path: "", mediaType: Transcript.mediaType(name), local: local) }
     func start() {
@@ -304,6 +312,8 @@ import SwiftUI
         do { let path = try await go(self); isUp = true; return path } catch { trouble = Say.problem((error as? PurrError)?.message ?? error.localizedDescription); throw error }
       }
     }
+    /// taken out of the field: it need not go on. (One that is there stays there)
+    func stops() { if !isUp { way?.cancel() } }
     /// what the message calls it. One that did not get there is tried once more
     func arrives() async throws -> String { if trouble != nil || way == nil { start() }; return try await way!.value }
   }
@@ -317,9 +327,9 @@ import SwiftUI
     guard asks == nil else { problem = Say.problem(PurrError.asks); return }
     guard bags.count < 10 else { problem = Say.problem(PurrError.tooMany.message); return }
     problem = nil
-    bags.append(Bag(name, local, reach, fetch))
+    bags.append(Bag(name, local, reach, for: session?.id, fetch))
   }
-  func drop(_ b: Bag) { bags.removeAll { $0.id == b.id } }
+  func drop(_ b: Bag) { b.stops(); bags.removeAll { $0.id == b.id } }
   /// what was sent from here is shown as it was picked: out of the transcript it would have to be fetched again
   private var sentFiles: [String: [Attachment]] = [:]
   func files(of m: Message) -> [Attachment] { sentFiles[m.id].flatMap { $0.count == m.files.count ? $0 : nil } ?? m.files }
@@ -333,6 +343,9 @@ import SwiftUI
   var isApart = false
   /// the microphone of its field (VoiceIn.swift)
   let voice = Voice()
+  /// another model is on its way, and why that did not work (MindLine.swift)
+  var isThinking = false
+  var mindTrouble: String?
   private static var aparts: Set<String> = []
   private func putsAway(_ s: Session) { let seat = Self.seat(s); (Self.drafts[seat], Self.keptBags[seat]) = (draft, bags); if isApart { Self.aparts.insert(seat) } else { Self.aparts.remove(seat) } }
   /// words that went out and do not stand in the transcript yet. known: messages of the same words that stood there before
@@ -1283,10 +1296,10 @@ private struct BagView: View {
     let side = Watch.Bag.side, waits = !b.isUp && b.trouble == nil
     Group {
       if b.file.isImage { ZStack { RoundedRectangle(cornerRadius: 14, style: .continuous).fill(T.ink(0.08)); if b.local != nil { Picture(b.file, width: side, height: side, radius: 14).allowsHitTesting(false) } }.frame(width: side, height: side) } else {
-        VStack(alignment: .leading, spacing: 4) { Image(systemName: "doc").font(.system(size: 15, weight: .medium)).foregroundStyle(T.text2); Txt(b.name, .small, T.text).lineLimit(2).truncationMode(.middle) }.padding(8).frame(width: 112, height: side, alignment: .topLeading).background(T.ink(0.08), in: .rect(cornerRadius: 14, style: .continuous))
+        VStack(alignment: .leading, spacing: 4) { HStack(spacing: 5) { Image(systemName: b.isFilm ? "film" : "doc").font(.system(size: 14, weight: .medium)).foregroundStyle(T.text2); if let n = b.size { Txt(Say.size(Double(n)), .small, T.text2).lineLimit(1) } }; Txt(b.name, .small, T.text).lineLimit(2).truncationMode(.middle) }.padding(8).frame(width: 112, height: side, alignment: .topLeading).background(T.ink(0.08), in: .rect(cornerRadius: 14, style: .continuous))
       }
     }
-    .overlay { if waits { RoundedRectangle(cornerRadius: 14, style: .continuous).fill(.black.opacity(0.35)); SpinArc(.white, width: 2.2).frame(width: 20, height: 20) } else if b.trouble != nil { RoundedRectangle(cornerRadius: 14, style: .continuous).fill(.black.opacity(0.5)); Image(systemName: "arrow.clockwise").font(.system(size: 17, weight: .bold)).foregroundStyle(.white) } }
+    .overlay { if waits { RoundedRectangle(cornerRadius: 14, style: .continuous).fill(.black.opacity(0.35)); if let p = b.part { VStack(spacing: 4) { ZStack { Circle().stroke(.white.opacity(0.3), lineWidth: 2.5); Circle().trim(from: 0, to: max(0.02, p)).stroke(.white, style: .init(lineWidth: 2.5, lineCap: .round)).rotationEffect(.degrees(-90)) }.frame(width: 20, height: 20); Text("\(Int(p * 100)) %").font(.system(size: 11, weight: .semibold)).monospacedDigit().foregroundStyle(.white) } } else { SpinArc(.white, width: 2.2).frame(width: 20, height: 20) } } else if b.trouble != nil { RoundedRectangle(cornerRadius: 14, style: .continuous).fill(.black.opacity(0.5)); Image(systemName: "arrow.clockwise").font(.system(size: 17, weight: .bold)).foregroundStyle(.white) } }
     .contentShape(Rectangle()).onTapGesture { if b.trouble != nil { b.start() } }
     .accessibilityElement(children: .ignore).accessibilityLabel(b.trouble != nil ? L("\(b.name) ยังไปไม่ถึง แตะเพื่อลองอีกครั้ง", "\(b.name) did not get there. Try again") : waits ? L("กำลังอัปโหลด \(b.name)", "Uploading \(b.name)") : b.name).accessibilityAddTraits(b.trouble != nil ? .isButton : [])
     .overlay(alignment: .topTrailing) {
@@ -1330,6 +1343,7 @@ private struct WriteBack: View {
       if let t = v.trouble { HStack(alignment: .firstTextBaseline, spacing: 7) { Image(systemName: "mic.slash").font(.system(size: 12.5)).foregroundStyle(T.text2); Txt(t, .small, T.text2).fixedSize(horizontal: false, vertical: true) }.padding(.horizontal, 6).task(id: t) { try? await Task.sleep(for: .seconds(6)); if !Task.isCancelled { v.trouble = nil } } }
       if let h = w.every { EveryWay(desk: desk, w: w, h: h, spots: spots) }
       BoxOf(desk: desk, w: w, s: s, name: name)
+      MindLine(desk: desk, w: w, s: s).padding(.vertical, -4)
       SlashList(desk: desk, accounts: [s.account], slash: w.slash, focus: w.focus, words: $w.draft)
       if !w.bags.isEmpty { ScrollView(.horizontal) { HStack(spacing: 8) { ForEach(w.bags) { BagView(w: w, b: $0) } }.padding(.horizontal, 4).thinScrollers() }.scrollIndicators(.hidden).fixedSize(horizontal: false, vertical: true) }
       HStack(alignment: .bottom, spacing: 8) {
