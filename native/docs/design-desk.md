@@ -224,6 +224,26 @@ deeds wait on the device's disk, in their order; a Mac's app from before canvase
   phone that lies has all of it at the right.
 - **The camera** at the right foot puts a photo, a picture or a file onto the canvas one looks at.
 
+## Rooms
+
+Whoever sits together in one space of herdr sits together here, too (`Room.swift`, `RoomsPage.swift`): all their chats side by side, one field for all of them.
+
+- **An app of ours**, as Tasks and Canvas are, and yet with the menu of a plugin: it stands in Apps, in the bar (⌘7) or in the Dock only when the person keeps it there. Put away, its page is gone and its line on the first page as
+  well. It is built in and no plugin of its own, because a plugin draws in a box without a line to the chats.
+- **Its page** has a card for each room: who sits there and what each is at. One in which somebody waits for the person has an orange rim; none of them changes its place for that. The moon lets everybody sleep who is free, and asks before; the sun wakes whoever sleeps. Below stands
+  the bucket: those who were quiet for long, from every computer.
+- A room is made in herdr, by putting panes into one space. The app makes none yet.
+
+## Begun apart
+
+A chat can send its next words away: they become an issue, a worktree and somebody in it, and the chat goes on with what it does (`Desk.splitsOff`, `SplitPage.swift`).
+
+- **From the held send button** (`SendMoons`): *Worktree*, beside *Keep* and *Tell all*. What stands in the field begins at once, also when three are at it already.
+- **From the empty field, held** (`FieldMoons`, on an iPad and an iPhone): *Worktree* switches the field, as the megaphone does. A blue rim, another hint, another sign on its button, a cross to think better of it. The next words
+  begin one, then the field speaks to the chat again. The mode goes with the draft: whoever looks at somebody else meanwhile finds both again.
+- Pictures go to whoever is in the worktree, and never into the issue: others may read that.
+- **A sideways swipe** goes to the next worktree along the row over the chat; in the settings to the next tab, or nowhere.
+
 ## Two buttons at the foot
 
 **+ Idea** (⇧⌘N) is in the middle of the foot on every page but *Tasks*, where the field stands on top anyway. A small field comes up over the page, takes the cursor, and stays for the next

@@ -30,6 +30,8 @@ struct Pack: Identifiable {
   /// one of our own: a way to group the list, Tasks or Canvas
   var level: Level? { if case .own(let l) = kind { l } else { nil } }
   var isList: Bool { level?.isList ?? false }
+  /// what a plugin brings, and Rooms: it stands in the bar, or in the Dock, only when the person keeps it there
+  var isApp: Bool { plugin != nil || level == .rooms }
   /// what a press on its icon opens; nil: it has no page, and the press brings its card
   var page: Page? { switch kind { case .own(let l): .level(l); case .plugin(let p): p.state == .on && p.places.contains(.page) ? .pack(p.id) : nil } }
 
@@ -48,7 +50,7 @@ struct Pack: Identifiable {
   }
 }
 extension Level {
-  var colour: PackColour { switch self { case .computers: .blue; case .teams: .purple; case .sessions: .teal; case .works: .copper; case .tasks: .green; case .canvas: .pink } }
+  var colour: PackColour { switch self { case .computers: .blue; case .teams: .purple; case .sessions: .teal; case .works: .copper; case .tasks: .green; case .canvas: .pink; case .rooms: .gold } }
   @MainActor var about: String {
     switch self {
     case .computers: L("ทุกเครื่องของคุณ", "All your computers")
@@ -57,6 +59,7 @@ extension Level {
     case .works: L("แยกตามงาน ข้ามทุกเครื่อง", "By what one works on, across all computers")
     case .tasks: L("สิ่งที่ต้องทำ และ issue ที่เปิดอยู่", "What there is to do, and the open issues")
     case .canvas: L("สิ่งที่ oracle วางให้คุณดู", "What the oracles lay out for you to see")
+    case .rooms: L("ใครนั่งด้วยกัน เห็นทุกแชทพร้อมกัน", "Who sits together, all their chats at once")
     }
   }
 }
@@ -99,7 +102,7 @@ struct PackBar {
   init(_ all: [Pack], by level: Level, kept: String?) {
     let there = all.filter { $0.isPlaced && $0.page != nil }
     (list, ways) = (all.first { $0.level == level }, there.filter(\.isList))
-    others = there.filter { $0.plugin == nil && !$0.isList } + there.filter { $0.plugin != nil && $0.id == kept }
+    others = there.filter { !$0.isApp && !$0.isList } + there.filter { $0.isApp && $0.id == kept }
     asks = all.count(where: \.waits)
   }
   /// which sign is lit while a page is open. nil: the nine dots, the way to every page that has no sign of its own
@@ -142,6 +145,7 @@ extension Desk {
     p.isPlaced = places.placed[p.id] ?? true
     switch l {
     case .tasks: p.badge = notesForMe
+    case .rooms: p.badge = roomsForMe
     case .canvas:
       (p.badge, p.isNew, p.hasTile, p.sizes) = (slatesForMe, hasNewSlates, files.slateHeads.contains { !$0.key.isEmpty }, [.small, .wide, .round])
     default: break
@@ -170,5 +174,5 @@ extension Desk {
   /// one app in the bar, before the dots. The next one takes its place
   func keepInBar(_ id: String, _ on: Bool) { if on { places.kept = id } else if places.kept == id { places.kept = nil } }
   /// For the button of the left thumb: the ways to group the list one after the other, Tasks, and round. (To the canvases one goes when something lies there)
-  var nextPage: Page { let all = packs.filter { $0.isPlaced && $0.plugin == nil && $0.id != Level.canvas.rawValue }.compactMap(\.page); return all.isEmpty ? page : all[((all.firstIndex(of: page) ?? -1) + 1) % all.count] }
+  var nextPage: Page { let all = packs.filter { $0.isPlaced && !$0.isApp && $0.id != Level.canvas.rawValue }.compactMap(\.page); return all.isEmpty ? page : all[((all.firstIndex(of: page) ?? -1) + 1) % all.count] }
 }

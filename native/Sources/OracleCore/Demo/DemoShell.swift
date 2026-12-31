@@ -134,6 +134,12 @@ public final class DemoShell: Shell, @unchecked Sendable {
       (agents[k].pane, agents[k].status) = ("w70:p\(i + 1)", ["done", "done", "working", "idle"][i])
       talks[agents[k].sid] = [Self.line("user", "r\(i)-0", T("สรุปงานวันนี้หน่อย", "How far are you today?"), Date.now.addingTimeInterval(-900)), Self.line("assistant", "r\(i)-1", says[i], Date.now.addingTimeInterval(-840 + 30 * Double(i)))]
     }
+    // (and two more for the page of the rooms: OC_NEXT_ROOM=3)
+    guard ProcessInfo.processInfo.environment["OC_NEXT_ROOM"] == "3" else { return }
+    for (space, name, session, many) in [("w71", "harvest", "library", 7), ("w72", "night-watch", "river", 3)] {
+      spaces[space] = name
+      for (i, k) in agents.indices.filter({ agents[$0].at == "kim@attic.example" && agents[$0].session == session && agents[$0].pane.hasSuffix(":p1") && agents[$0].sid >= Self.sid(20) }).prefix(many).enumerated() { agents[k].pane = "\(space):p\(i + 1)" }
+    }
   }
 
   // ── a new session ──
