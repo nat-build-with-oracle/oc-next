@@ -1,7 +1,7 @@
 // Stands in for Claude Code's side of a channel, without an account: it starts the plugin as Claude Code does, runs its hook, and answers with its tool. How the real one does these
 // things was looked at first (2.1.358): a message is dropped without a word when the channel was not asked for; the hook runs for each message when it is taken up; what comes in the
 // middle of a turn is taken up together after it. That the real one still does so is what check-real.sh is for, not this.
-//   bun test/claude.ts FOLDER TALK --dangerously-load-development-channels plugin:gateway@inline [--resume]
+//   bun test/claude.ts FOLDER TALK --dangerously-load-development-channels plugin:gateway@oc-next [--resume]
 // In a message: SLOW takes two seconds, ASK wants to run something and asks first. TALK is its conversation, kept in a file.
 import { appendFileSync, readFileSync } from "fs"
 import { join } from "path"
