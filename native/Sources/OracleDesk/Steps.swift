@@ -106,7 +106,7 @@ extension Desk {
     case "holdtime": print("HOLD \(heldFor) ms")
     case "over": menu.hover(v)
     case "take": if let id = v.isEmpty ? menu.over : v { chooses(id) }
-    case "call": if v.hasPrefix("oracle:") { let who = v.dropFirst(7).lowercased(); if let s = machines.flatMap(\.sessions).first(where: { names[$0.id]?.lowercased() == who }) { callAll(s) } else { print("STAGE nobody called \(who)") } } else if v.hasPrefix("work:") { if let w = works.first(where: { $0.id == v }) { call(w) } else { print("STAGE no work \(v)") } } else if let m { call(m, c) } else { print("STAGE no computer \(v)") }
+    case "call": if v == "everybody" { callEverybody() } else if v.hasPrefix("oracle:") { let who = v.dropFirst(7).lowercased(); if let s = machines.flatMap(\.sessions).first(where: { names[$0.id]?.lowercased() == who }) { callAll(s) } else { print("STAGE nobody called \(who)") } } else if v.hasPrefix("work:") { if let w = works.first(where: { $0.id == v }) { call(w) } else { print("STAGE no work \(v)") } } else if let m { call(m, c) } else { print("STAGE no computer \(v)") }
     case "shout", "slash":
       guard let h = horn else { print("STAGE nobody is called"); return true }
       h.draft = v

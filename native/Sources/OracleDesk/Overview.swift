@@ -113,11 +113,7 @@ private struct Summary: View {
       if narrow, let app { AppSign(desk: desk, id: app).padding(.bottom, -8) }
       HStack(alignment: .bottom, spacing: narrow ? 12 : 16) {
         if desk.list == .tasks { TaskFigures(desk: desk) } else if isCanvas { SlateFigures(desk: desk) } else if desk.list == nil { PageFigures(desk: desk, room: inside - (narrow || app == nil ? 0 : AppSign.width(desk.pack(app!), app!) + 16)) } else {
-        Text(known ? "\(all.count)" : "…").tracking(narrow ? -3 : -4).foregroundStyle(T.text).figures(role).contentTransition(.numericText()).moves(.easeOut(duration: 0.25), all.count)
-        VStack(alignment: .leading, spacing: 0) {
-          Txt(all.count == 1 ? "session" : L("session", "sessions"), .beside, T.text).lineLimit(1).minimumScaleFactor(0.7)
-          Txt(machines.isEmpty ? L("กำลังถาม", "asking") : L("บน \(machines.count) เครื่อง", machines.count == 1 ? "on 1 computer" : "on \(machines.count) computers"), .beside.weight(.regular), T.text2).lineLimit(1).minimumScaleFactor(0.7)
-        }.padding(.bottom, narrow ? 2 : 8)
+        Everybody(desk: desk, count: all.count, computers: machines.count, isKnown: known, role: role)
         }
         Spacer(minLength: 8)
           // (it stands with the pins; where there are none, here. On a phone that is at home already there is no room for it)
@@ -140,6 +136,27 @@ private struct Summary: View {
         else { HStack(alignment: .center, spacing: 0) { moods; Spacer(minLength: 0); if !all.isEmpty { PackSwitch(desk: desk, plan: plan) } } }
       }
     }.padding(.horizontal, BarPlan.side(narrow)).padding(.bottom, narrow ? 18 : 26)
+  }
+}
+/// How many there are, and on how many computers. Pressed it is the megaphone for all of them, as a computer that is held is for its own
+private struct Everybody: View {
+  let desk: Desk, count: Int, computers: Int, isKnown: Bool, role: Role
+  @Environment(\.isNarrow) private var narrow
+  var body: some View {
+    let on = L("บน \(computers) เครื่อง", computers == 1 ? "on 1 computer" : "on \(computers) computers")
+    Button { desk.callEverybody() } label: {
+      HStack(alignment: .bottom, spacing: narrow ? 12 : 16) {
+        Text(isKnown ? "\(count)" : "…").tracking(narrow ? -3 : -4).foregroundStyle(T.text).figures(role).contentTransition(.numericText()).moves(.easeOut(duration: 0.25), count)
+        VStack(alignment: .leading, spacing: 0) {
+          HStack(spacing: 7) {
+            Txt(count == 1 ? "session" : L("session", "sessions"), .beside, T.text).lineLimit(1).minimumScaleFactor(0.7)
+            if count > 0 { Image(systemName: "megaphone.fill").font(.system(size: narrow ? 13 : 15, weight: .medium)).foregroundStyle(T.text2) }
+          }
+          Txt(computers == 0 ? L("กำลังถาม", "asking") : on, .beside.weight(.regular), T.text2).lineLimit(1).minimumScaleFactor(0.7)
+        }.padding(.bottom, narrow ? 2 : 8)
+      }
+    }.holdable().disabled(count == 0).hand().calls(desk).help(L("ส่งข้อความเดียวถึงทุกตัว ทุกเครื่อง", "One message to all of them, on every computer"))
+      .accessibilityLabel("\(count) \(count == 1 ? "session" : "sessions") \(on)").accessibilityHint(L("ส่งข้อความเดียวถึงทุกตัว ทุกเครื่อง", "One message to all of them, on every computer"))
   }
 }
 /// find somebody, and open a new one; on the page of the apps the same for these

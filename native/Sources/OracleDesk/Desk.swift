@@ -487,6 +487,8 @@ enum Level: String, CaseIterable {
   var horn: Horn?
   func call(_ m: Machine, _ c: Crew? = nil) { horn = Horn(m, c); horn?.focus.take() }
   func call(_ w: Work) { horn = Horn(w); horn?.focus.take() }
+  func callEverybody() { horn = Horn(everybody: machines.flatMap(\.sessions)); horn?.focus.take() }
+  static var everywhere: String { L("ทุกเครื่อง", "all computers") }
   /// one message to this oracle in every place it is
   func callAll(_ s: Session) { horn = Horn(soul(s), in: spots(of: s).map(\.session)); horn?.focus.take() }
   /// Something of the person's own is on its way: from a sidebar, to many at once, a session that is being opened. An iPad lets it go before it sleeps
