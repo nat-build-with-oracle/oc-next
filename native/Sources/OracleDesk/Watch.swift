@@ -177,7 +177,7 @@ import SwiftUI
       if let old = session, old.soul == s.soul { if isRead { others[old.id] = Other(session: old, talk: talk, etag: mark.of == old.id ? mark.etag : nil, trouble: trouble) }; others[s.id] = nil } else { others = [:] }
       (draft, problem, answering, ticked, terminal) = (Self.drafts[Self.seat(s)] ?? "", nil, nil, [], nil)
       (talk, asks, isRead, trouble, mark, shown) = ([], nil, false, nil, ("", nil), Self.some)
-      (mindTrouble, recall, recallTrouble) = (nil, nil, nil)
+      (mindTurn.trouble, recall, recallTrouble) = (nil, nil, nil)
       (isAloud, heardTo) = (Self.aloud.contains(Self.seat(s)), nil)
       if let known, !known.talk.isEmpty { (talk, isRead, mark) = (known.talk, true, (s.id, known.etag)) }
     }
@@ -369,8 +369,7 @@ import SwiftUI
   var isRecalling = false
   var recallTrouble: String?
   /// another model is on its way, and why that did not work (MindLine.swift)
-  var isThinking = false
-  var mindTrouble: String?
+  let mindTurn = MindTurn()
   private static var aparts: Set<String> = []
   private func putsAway(_ s: Session) { let seat = Self.seat(s); (Self.drafts[seat], Self.keptBags[seat]) = (draft, bags); if isApart { Self.aparts.insert(seat) } else { Self.aparts.remove(seat) } }
   /// words that went out and do not stand in the transcript yet. known: messages of the same words that stood there before

@@ -32,6 +32,8 @@ struct Composer: View {
       if !offline, let p = c.problem { notice("exclamationmark.triangle", Say.problem(p), T.danger) { c.problem = nil } }
       if let cast = Casts.shared.last, !Casts.shared.isShut, to.scope == nil || to.scope == .all && !cast.failed.isEmpty { CastNote(nav: nav, cast: cast) }
       if to.scope != nil { SendBar(nav: nav, to: to) }
+      // (words for several say nothing of this one's model)
+      if nav.page != .all, !to.isWide, let b = Here.board.body(chat.id), MindLine.shows(b) { MindLine(b: b, c: c) }
       VStack(spacing: -14) {
         if !c.queue.isEmpty { WaitingTray(nav: nav, c: c).padding(.horizontal, 12) }
         shell

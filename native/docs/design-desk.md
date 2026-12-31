@@ -299,13 +299,14 @@ An orb of dark glass that moves with the voice (`VoicePage.swift`; `Orb.swift` a
 
 ## Another model
 
-Over the field of a chat stands, small, with which model it thinks and how hard: *Opus 5.6 · medium* (`MindLine.swift`). Claude Code writes both beside everything it says, so nobody is asked and nothing is read twice.
+Over the field of a chat stands, small, with which model it thinks and how hard: *Opus 5.6 · medium* (`MindLine.swift`). Claude Code writes both beside everything it says, so nobody is asked and nothing is read twice. [Oracle One](design-one.md#another-model) has the same menu, out of the kit.
 
 - **Pressed, another one is chosen**: Opus, Fable, Sonnet or Haiku, and how hard, from low to max. It holds for this one alone. What new sessions begin with stays as it was.
 - **Another model costs once.** Its next answer reads the whole conversation anew, so the app asks first. How hard it thinks changes without a question.
 - **Not while it works**: the choices are grey until it is through.
 - **How it is done** (`OracleCore/Reach/Minds.swift`): the list that `/model` brings up is walked through as a person would, looked at after every step, and left with Esc when anything is not as expected. `/model NAME` and `/effort LEVEL` would be shorter, but they change the choice for every new session of that account.
 - What somebody has half written in that terminal is put aside and stands there again afterwards.
+- It is done only when herdr takes words there again: for a moment after the list has gone it still calls the terminal blocked, and would refuse the next message.
 - `scripts/minds.sh` proves it with the real Claude Code. Run it after each update of Claude Code: that list is its own, and may change.
 
 ## Asking one who sleeps

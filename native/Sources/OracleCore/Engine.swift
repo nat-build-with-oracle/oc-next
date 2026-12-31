@@ -82,6 +82,7 @@ extension OracleStore {
         if !first, !missed, same { for m in messages.suffix(20) where m.at == nil && c.seen[m.id] == nil && !c.all.contains(where: { $0.id == m.id }) { c.seen[m.id] = .now } }
         c.etag = got.etag
         c.all = messages
+        Minds.shared.reads(ses, got.messages)
         c.grew = first ? nil : .now
       }
       c.phase = .ready

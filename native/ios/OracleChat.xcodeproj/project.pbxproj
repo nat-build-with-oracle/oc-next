@@ -70,6 +70,7 @@
 		61D5BF9EC756B150C28AA9E5 /* Horn.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5F431D1C2D29F633FAC8909A /* Horn.swift */; };
 		61F7389C31CF678A2E9D6796 /* BoardPage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1AE631769F6CE7AC533C389E /* BoardPage.swift */; };
 		61FD4D17CCFFD67B8108E7D1 /* Sleep.swift in Sources */ = {isa = PBXBuildFile; fileRef = 78A155996254EBA2E7879011 /* Sleep.swift */; };
+		622FDA2095637C73FB874321 /* MindLine.swift in Sources */ = {isa = PBXBuildFile; fileRef = E6CA36F8D6D3EC8B8E5FECE5 /* MindLine.swift */; };
 		6243424544402E1CB81D47F4 /* Paper.swift in Sources */ = {isa = PBXBuildFile; fileRef = F34C49DF940F27DB2BA8C1C3 /* Paper.swift */; };
 		62A45C335B02DE865869BE68 /* Opener.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2A1A8E3AAFA129EB3E463D9E /* Opener.swift */; };
 		62E9471638DE4070737B8472 /* Holding.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9FD3969A39B4A001873A02E0 /* Holding.swift */; };
@@ -290,6 +291,7 @@
 		E1EBA6C3FE05AB5F38A38A80 /* Everywhere.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Everywhere.swift; sourceTree = "<group>"; };
 		E2B094696F94AD3F4D98DAB5 /* OracleDesk.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = OracleDesk.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		E2F4E65574C7B0073ABAB413 /* Dock.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Dock.swift; sourceTree = "<group>"; };
+		E6CA36F8D6D3EC8B8E5FECE5 /* MindLine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MindLine.swift; sourceTree = "<group>"; };
 		E8C26B107F4EAA6B0BF90F14 /* DeskLab.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = DeskLab.xcassets; sourceTree = "<group>"; };
 		E9B9D7B1AEBFC37262E92F6E /* DeskSigns.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = DeskSigns.xcassets; sourceTree = "<group>"; };
 		EBC67AEF808B597EEA313456 /* VoiceIn.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VoiceIn.swift; sourceTree = "<group>"; };
@@ -446,6 +448,7 @@
 			children = (
 				26978D9BA11B1A0B45F86153 /* Branching.swift */,
 				E1EBA6C3FE05AB5F38A38A80 /* Everywhere.swift */,
+				E6CA36F8D6D3EC8B8E5FECE5 /* MindLine.swift */,
 				132739BB274797CCB5062986 /* SendTo.swift */,
 				84378AB58A2D73349345639E /* Souls.swift */,
 				DA4786BD9A45C42014887B86 /* Spots.swift */,
@@ -1005,6 +1008,7 @@
 				9B2EFF994C5FA3A1D99ED437 /* LiveRow.swift in Sources */,
 				20368063290C4B8A653365F5 /* MessageParts.swift in Sources */,
 				441E91B8ABE701AD94E74D41 /* MessageRow.swift in Sources */,
+				622FDA2095637C73FB874321 /* MindLine.swift in Sources */,
 				6243424544402E1CB81D47F4 /* Paper.swift in Sources */,
 				E0C1DC0E85BCFD75D06030D6 /* QueueView.swift in Sources */,
 				AC183365B2A6C679AF855BA9 /* SendTo.swift in Sources */,
