@@ -13,7 +13,8 @@ struct UnderVisit: ViewModifier {
   func body(content: Content) -> some View {
     let all = Visits.shared, on = all.isShown
     // (not drawn either: rings that turn under a page that nobody sees through would cost a device as much as those one sees)
-    content.opacity(on ? 0 : 1).allowsHitTesting(!on).accessibilityHidden(on)
+    // (said only when it is so: "not hidden" out here would bring back what the page itself hides from a screen reader)
+    content.opacity(on ? 0 : 1).allowsHitTesting(!on).accessibilityHidden(true, isEnabled: on)
       .overlay { if on { VisitPage(hasOwn: hasOwn).transition(.opacity) } }
       .overlay(alignment: .topLeading) { if !on, let v = all.now { BackToVisit(who: Who(v)) { all.isAside = false }.transition(.opacity) } }
       .moves(.easeOut(duration: 0.18), on)
@@ -50,7 +51,7 @@ private struct VisitPage: View {
       if let v = all.now {
         // (what is asked over it leaves what one was writing there, and where one was reading)
         let isUnder = all.odd != nil || all.next != nil
-        ShareRoom(v: v, hasOwn: hasOwn).id(v.id).opacity(isUnder ? 0 : 1).allowsHitTesting(!isUnder).accessibilityHidden(isUnder)
+        ShareRoom(v: v, hasOwn: hasOwn).id(v.id).opacity(isUnder ? 0 : 1).allowsHitTesting(!isUnder).accessibilityHidden(true, isEnabled: isUnder)
       }
       if let o = all.odd { odd(o) } else if let l = all.next, let v = all.now { other(Who(l), Who(v)) }
     }.frame(maxWidth: .infinity, maxHeight: .infinity).background { T.page.ignoresSafeArea() }

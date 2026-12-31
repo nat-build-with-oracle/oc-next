@@ -7,6 +7,7 @@ cd "$(dirname "$0")/.."
 exe="${EXE:-.build/debug/OracleDesk}"; try="${TRY:-$(dirname "$exe")/ShareTry}"; bun="${BUN:-bun}"; port="${PORT:-47930}"; top="${PICS:-$(mktemp -d)}"; mkdir -p "$top"; top="$(cd "$top" && pwd)"; only="${ONLY:-talk lines odd hostile bare}"
 [ -x "$try" ] && command -v "$bun" > /dev/null || { echo "ShareTry and bun are needed" >&2; exit 2; }
 KNOCKS=100000 "$bun" ../signal/signal.ts "$port" > "$top/server.log" 2>&1 & server=$!; pipes=(); trap 'kill $server $(cat "$top"/*.pipe 2>/dev/null) 2>/dev/null' EXIT; sleep 1
+kill -0 $server 2>/dev/null || { echo "the server did not start: is port $port in use?" >&2; exit 2; }
 # a cable that can be pulled out
 cat > "$top/pipe.ts" <<'T'
 const [from, to] = process.argv.slice(2).map(Number) as [number, number]
