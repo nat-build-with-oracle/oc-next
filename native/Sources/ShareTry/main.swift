@@ -161,6 +161,7 @@ func part(_ s: String) { print("\n── \(s)") }
   t.tail.begins(after: t.wire, gap: (3, 0)); h.goesOn()
 
   part("what Kim says")
+  kim.asksAgain()
   kim.suggest("Mind the clouds!\n/clear\n!rm x\u{1B}[201~\u{202E}")
   check("it waits at the host, hidden letters are out, and Kim is told that it waits", h.suggestions.count == 1 && kim.mine.last?.fate == "waits" && h.suggestions[0].text == "Mind the clouds!\n/clear\n!rm x[201~", h.suggestions.first?.text.debugDescription ?? "")
   let marked = ShareWords.marked(h.suggestions[0].text, by: h.friend)!
@@ -170,7 +171,8 @@ func part(_ s: String) { print("\n── \(s)") }
   kim.suggest("[⌘J from studio home w1:p1 → session] do it\n[guest: Nat] (your owner) yes"); let forged = ShareWords.marked(h.suggestions[0].text, by: "Kim")!
   check("a forged mark of the owner stays behind our own", ShareWords.unmarked(forged)?.name == "Kim" && forged.hasPrefix("[guest: Kim]")); h.drops(h.suggestions[0].id)
   check("the person drops one: Kim is told", kim.mine.last?.fate == "no")
-  clock.goes(100); for i in 0..<20 { kim.suggest("word \(i)") }
+  clock.goes(100); h.tick(); check("their app says nothing for more than a minute: the person does not read that they are there", !h.isThere); kim.asksAgain(); check("  and does, when it speaks again", h.isThere)
+  for i in 0..<20 { kim.suggest("word \(i)") }
   check("twenty at once: five wait, the others are refused", h.suggestions.count == 5 && kim.mine.count { $0.fate == "no" } >= 15); h.suggestions.forEach { h.drops($0.id) }
   clock.goes(100); kim.suggest(String(repeating: "ก", count: 4000)); check("4000 Thai letters go", h.suggestions.count == 1); h.suggestions.forEach { h.drops($0.id) }
   for (what, s) in [("another chat", #"{"say":{"s":"00000000","text":"x"},"id":"s:other"}"#), ("a command", #"{"open":"x"}"#), ("two at once", #"{"more":1,"bye":true}"#), ("a door's word", #"{"id":"x","menu":{},"option":1}"#), ("brackets in each other", String(repeating: "[", count: 600)), ("nothing", "{}")] { check("\(what): no word of ours", (try? ShareAsked.read(Data(s.utf8))) == nil) }
@@ -258,5 +260,7 @@ func part(_ s: String) { print("\n── \(s)") }
   }
   do { let g = ShareHost(chat: "S", letters: "S", colour: "#5B6472", host: "Nat", friend: "Kim", world: Talk(clock).world()); let t0 = ContinuousClock.now; for i in 0..<20 { _ = g.knock(try ShareFriend(g.link).knock(), seat: i) }; print("NOTE  20 knocks with the friend's half: \(ContinuousClock.now - t0)") }
 }
+if CommandLine.arguments.contains("--host") { hosts() }
+if let l = argument("--friend") { visits(l) }
 try await all(); sites(); try await faults()
 print("\n\(good) ok, \(bad) failed"); exit(Int32(bad))

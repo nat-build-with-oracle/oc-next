@@ -83,9 +83,15 @@ import Observation
   public func opened(_ way: any ShareWay, try k: Int) {
     guard state == .inside, let keys else { return way.close() }
     lines[ObjectIdentifier(way)] = Line(way: way, voice: ShareVoice(out: keys.seal("guest", "direct \(k)"), into: keys.seal("host", "direct \(k)"), most: ShareVoice.mostOut))
-    speaks = way; here()
+    speaks = way; heardAt = .now; here()
   }
   public var isFront = true { didSet { if isFront != oldValue { here() } } }
+  /// when the Mac was heard last. (A line that is dead says nothing of it)
+  @ObservationIgnored private(set) var heardAt = Date.distantPast
+  /// "are you there?" It always answers
+  func asksAgain() { if let w = speaks { say(ShareAsked(here: .init(rev: rev, front: isFront)), on: w) } }
+  /// It did not answer: this way counts as broken.
+  func givesUp() { guard let w = speaks else { return }; broke(w); if w.isDirect { w.close() } }
   private func here() {
     guard let w = speaks else { return }
     (isAway, isDirect) = (false, w.isDirect); say(ShareAsked(here: .init(rev: rev, front: isFront)), on: w)
@@ -118,11 +124,11 @@ import Observation
       guard piece.first == 2, piece.count == 49, (try? yes.open(Data(piece.suffix(16)))) != nil else { return }
       (keys, entering) = (k, nil)
       lines[ObjectIdentifier(way)] = Line(way: way, voice: ShareVoice(out: k.seal("guest", "relay"), into: k.seal("host", "relay"), most: ShareVoice.mostOut))
-      speaks = way; return here()
+      speaks = way; heardAt = .now; return here()
     }
     guard var l = lines[ObjectIdentifier(way)] else { return }
     do {
-      let whole = try l.voice.hears(piece); lines[ObjectIdentifier(way)] = l
+      let whole = try l.voice.hears(piece); lines[ObjectIdentifier(way)] = l; heardAt = .now
       guard let whole else { return }
       try ShareVoice.isFlat(whole, 4)
       guard let s = try? JSONDecoder().decode(ShareSaid.self, from: whole) else { return }

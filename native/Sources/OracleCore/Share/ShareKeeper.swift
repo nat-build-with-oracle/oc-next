@@ -10,7 +10,11 @@ import OracleShare
   @ObservationIgnored private var all: [One] = []
   @ObservationIgnored private var clock: Task<Void, Never>?
   @ObservationIgnored private var awake: NSObjectProtocol?
-  public init(_ r: Reach) { reach = r }
+  public init(_ r: Reach) {
+    reach = r
+    // The app is closed: every share ends there, too, and not only here. (A moment for the word to get out: after this the process is gone)
+    NotificationCenter.default.addObserver(forName: Notification.Name("NSApplicationWillTerminateNotification"), object: nil, queue: .main) { [weak self] _ in MainActor.assumeIsolated { if let self, self.isOn { self.stopsAll(); RunLoop.main.run(until: .now + 0.4) } } }
+  }
   /// a chat is open to somebody: this app goes on looking at it, also when its window is not seen
   public var isOn: Bool { shares.contains { $0.stand != .over } }
 
@@ -18,6 +22,8 @@ import OracleShare
     let chat: String, friend: String, scrub: ShareScrub, reach: Reach
     var hosting: ShareHosting!, tail = ShareTail(), etag: String?, last: [WireMessage] = []
     var mood = ShareMood.free, mark = "", looked = Date.distantPast, missing = 0, calm = ShareCalm()
+    /// one look at a time; and how large the transcript was when it was read last
+    var isLooking = false, size = 0.0
     /// it begins (again) with the next words, as soon as the chat rests. since: the pause before it
     var opens = false, rested: Date?
     var going: [String: Date] = [:], troubles: [String: String] = [:], free: Date?, ended: Date?
@@ -29,13 +35,20 @@ import OracleShare
     var body: Body? { reach.told().herd.all[chat].flatMap { $0.pane.isEmpty && $0.slept == nil ? nil : $0 } }
     /// the transcript as it is now. nil: it could not be read, which says nothing
     func reads() async -> [WireMessage]? {
+      size = body?.size ?? size
       guard let r = try? await reach.read(chat, etag: etag, bytes: Reach.usual) else { return etag == nil ? nil : last }
       (etag, last) = (r.etag, r.messages)
       return last
     }
+    /// What is new goes to the tail. false: the place is not there any more. (Only the end of a transcript is read, and a few pictures fill it: before anybody says that, it is looked for further up)
+    func takes(_ all: [WireMessage]) async -> Bool {
+      if tail.takes(all) { return true }
+      guard let r = try? await reach.read(chat, etag: nil, bytes: Reach.usual * 15) else { return false }
+      return tail.takes(r.messages)
+    }
     /// What the friend may see. nil: the place where it began is not there any more
     func page() async -> (rows: [(id: String, row: ShareRow)], mood: ShareMood)? {
-      if !opens, let all = await reads(), !tail.takes(all) { return nil }
+      if !opens, let all = await reads(), await !takes(all) { return nil }
       return (tail.rows(scrub), mood)
     }
   }
@@ -51,6 +64,7 @@ import OracleShare
     guard all.count(where: { $0.ended == nil }) < 4 else { throw PurrError.manyShares }
     let o = One(a, reach)
     guard let b = o.body, b.agent == "claude" else { throw PurrError.noShare }
+    guard ShareLines.mine != nil else { throw PurrError.oddServer }
     guard let wire = await o.reads() else { throw PurrError.noConnection }
     if let at = a.at { guard o.tail.begins(at: at, in: wire) else { throw PurrError.noShare } } else { o.opens = true }
     let host = ShareHost(chat: ShareWords.short(a.title), letters: a.letters, colour: a.colour, host: ShareWords.name(a.host), friend: a.friend, suggests: a.suggests, world: .init(page: { [weak o] in await o?.page() }))
@@ -68,7 +82,8 @@ import OracleShare
     awake = ProcessInfo.processInfo.beginActivity(options: .userInitiatedAllowingIdleSystemSleep, reason: "a chat is shared")
     clock = Task { [weak self] in
       while let self, !all.isEmpty {
-        for o in all { await looks(o) }
+        // (each by itself: a computer that does not answer holds nobody else up, and no Stop)
+        for o in all where !o.isLooking { o.isLooking = true; Task { await looks(o); o.isLooking = false; tells() } }
         tells()
         try? await Task.sleep(for: .milliseconds(500))
       }
@@ -97,7 +112,11 @@ import OracleShare
     }
     if let f = o.free, f < .now || !h.isThere && o.looked.timeIntervalSinceNow < -60 { o.free = nil; h.isFree = false }
     if o.free != nil { for s in h.suggestions where o.going[s.id] == nil && o.troubles[s.id] == nil { try? await sends(s.id, o) } }
-    guard h.isThere else { return }
+    guard h.isThere else {
+      // (they are away, and the oracle writes on: read now and then, so that the place stays within what is read)
+      if h.state == .shared, !o.opens, b.size - o.size > 1_000_000 { _ = await o.page() }
+      return
+    }
     // At rest it is read when it has grown; while the oracle works, every two seconds
     let mark = "\(b.size) \(b.changed) \(b.status) \(b.slept ?? 0)"
     guard mark != o.mark || o.looked.timeIntervalSinceNow < (o.mood == .works || !o.going.isEmpty ? -2 : -30) else { return }

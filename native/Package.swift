@@ -26,7 +26,7 @@ let package = Package(
     // What talks to a friend in a shared chat. It is given no other module, and that is its wall: it cannot name a session, a file or a computer of the person's
     .target(name: "OracleShare", swiftSettings: settings),
     // its checks (scripts/share.sh), in no app
-    .executableTarget(name: "ShareTry", dependencies: ["OracleCore", "OracleShare"], swiftSettings: settings),
+    .executableTarget(name: "ShareTry", dependencies: ["OracleCore", "OracleKit", "OracleShare"], swiftSettings: settings),
     .target(name: "OracleCore", dependencies: ["OracleShare"], swiftSettings: settings),
     .target(name: "OracleKit", dependencies: ["OracleCore", "OracleShare"], swiftSettings: settings),
     // runs plugins, on the Mac alone. The iPad only draws what comes out

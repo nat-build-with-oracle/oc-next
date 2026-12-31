@@ -18,7 +18,7 @@ import Foundation
   /// The same, where whoever shares here runs a server of their own (signal/README.md). It goes along in the link; a check brings its own, too
   public static var site = ProcessInfo.processInfo.environment["OC_NEXT_SHARE"] ?? UserDefaults.standard.string(forKey: "shareSite") ?? home
   /// what is set here, as we write it. nil: it is no such address, and then nothing is shared: the usual server was not asked for
-  static var mine: String? { place(site.trimmingCharacters(in: .whitespaces).replacing(/\/+$/, with: "")) }
+  public static var mine: String? { place(site.trimmingCharacters(in: .whitespaces).replacing(/\/+$/, with: "")) }
   /// Such an address as we write it: https, a host, a port if there is one, and nothing else. nil: it is none. It comes out of a stranger's link, and this app calls there: so it is put together anew out of the parts that were understood
   nonisolated static func place(_ s: String) -> String? {
     guard s.utf8.count <= 200, let c = URLComponents(string: s), let how = c.scheme?.lowercased(), let host = c.percentEncodedHost?.lowercased(), c.user == nil, c.password == nil, c.percentEncodedPath.isEmpty, c.query == nil, c.fragment == nil,

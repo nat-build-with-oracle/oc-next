@@ -25,6 +25,7 @@ import Observation
   /// the Mac stands at the other end of the server's line
   @ObservationIgnored private var hasHost = false
   @ObservationIgnored private var isIn: Date?
+  @ObservationIgnored private var beat: Task<Void, Never>?
   public init(_ l: ShareLink) { link = l; friend = ShareFriend(l); friend.onAway = { [weak self] in self?.enters() } }
 
   /// The person wants to go in
@@ -104,6 +105,20 @@ import Observation
       if friend.isAway { quiet = status == 404 || status == 409 ? .away(sinceAway) : .noNet; again(most: 30) { $0.enters() } } else if !friend.isDirect { quiet = .noNet; if let l { friend.broke(l) } }
     }
     friend.onIce = { [weak self] k, theirs in self?.goesStraight(k, theirs) }
+    beats()
+  }
+  /// Neither a socket nor WebRTC tells that the other one sleeps, or that this device did. So on a line that is quiet it is asked, twice a minute; and without an answer the server is tried
+  private func beats() {
+    guard beat == nil else { return }
+    beat = Task { [weak self] in
+      while !Task.isCancelled {
+        await ShareLines.sleep(30)
+        guard let self, !Task.isCancelled else { return }
+        guard !friend.isAway, friend.heardAt.timeIntervalSinceNow < -25 * ShareLines.pace else { continue }
+        let was = friend.heardAt; friend.asksAgain(); await ShareLines.sleep(10)
+        if !Task.isCancelled, friend.heardAt == was, !friend.isAway { quiet = .away(.now); friend.givesUp() }
+      }
+    }
   }
   /// The entry; and when nothing comes back, that Mac sleeps and the server has not noticed yet
   private func says(_ l: ShareRelay) {
@@ -135,7 +150,7 @@ import Observation
   }
   private func ends(_ why: Over) { cuts(); quiet = nil; stand = .over(why) }
   private func cuts() {
-    waits?.cancel()
+    waits?.cancel(); beat?.cancel(); beat = nil
     for l in [door, line] { l?.gone = nil; l?.close() }
     if let l = line { friend.broke(l) }
     if let d = direct { d.gone = nil; d.close(); friend.broke(d) }

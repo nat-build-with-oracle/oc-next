@@ -55,6 +55,8 @@ public struct ShareDeed: Codable, Sendable {
   func does(_ d: ShareDeed) async throws
 }
 extension PurrError {
+  /// what is set as one's own server (shareSite) is no address
+  public static let oddServer = PurrError(status: 400, message: "no such server")
   /// the figures belong to nobody who stands at the door; and a chat that cannot be shared
   public static let noFigures = PurrError(status: 422, message: "no such figures"), noShare = PurrError(status: 404, message: "no such share"), manyShares = PurrError(status: 409, message: "enough shares")
 }

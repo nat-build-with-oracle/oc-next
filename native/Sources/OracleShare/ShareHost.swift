@@ -56,6 +56,9 @@ struct ShareBook {
   public private(set) var isThere = false
   public private(set) var isDirect = false
   public let friend: String, suggests: Bool
+  /// the friend's app says every half minute that it is there. So long without a word, and the person does not read that they are: their device sleeps, or was ended
+  private static let silence = 80.0
+  @ObservationIgnored private var heardAt = Date.distantPast
   /// when the friend last wrote something there
   public private(set) var typed: Date?
   @ObservationIgnored public private(set) var told = (rows: 0, bytes: 0)
@@ -183,6 +186,7 @@ struct ShareBook {
   }
   public func heard(_ piece: Data, on way: any ShareWay) {
     guard isOpen, var l = lines[ObjectIdentifier(way)] else { return }
+    heardAt = world.now()
     do {
       let whole = try l.voice.hears(piece)
       lines[ObjectIdentifier(way)] = l
@@ -192,15 +196,14 @@ struct ShareBook {
   }
   private func did(_ a: ShareAsked, _ way: any ShareWay) throws {
     if let h = a.here {
-      let isNew = speaks !== way
       (speaks, isThere, isDirect) = (way, h.front, way.isDirect)
       if h.rev <= 0 || h.rev > book.rev {
         say(ShareSaid(hello: .init(chat: chat, letters: letters, colour: colour, host: me, you: friend, suggests: suggests)), on: way)
         if state == .shared || !book.rows.isEmpty { let r = book.before(book.rows.count + 1); told.rows += r.count; say(ShareSaid(put: .init(rev: book.rev, rows: r, fresh: true, older: (r.first?.n ?? 1) > 1)), on: way) }
       } else { tells(book.since(h.rev), on: way) }
       rev = book.rev
-      if isNew || h.rev <= 0 { now = nil }
-      tellsNow()
+      // (always an answer: on a quiet line the friend asks only whether somebody is there)
+      now = nil; tellsNow()
     } else if let s = a.say { suggested(s, way) } else if let n = a.more {
       let r = book.before(n); told.rows += r.count
       say(ShareSaid(put: .init(rev: rev, rows: r, older: (r.first?.n ?? 1) > 1)), on: way)
@@ -270,6 +273,7 @@ struct ShareBook {
   public func tick() {
     let t = world.now()
     if state == .waits, t.timeIntervalSince(made) > limits.link { return stop("late") }
+    if isThere, t.timeIntervalSince(heardAt) > Self.silence { isThere = false }
     if isOpen, let began, t.timeIntervalSince(began) > limits.share { return stop("time") }
     if state == .shared, t.timeIntervalSince(seen) > limits.unseen { state = .rests; tellsNow() }
   }
