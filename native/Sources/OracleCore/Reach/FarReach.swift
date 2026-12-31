@@ -235,12 +235,7 @@ public final class FarReach: Reaching, @unchecked Sendable {
     let missing = lock.withLock { pictures.map { ($0.key, file($0.key, $0.value)) } }.filter { !FileManager.default.fileExists(atPath: $0.1.path) }
     guard !missing.isEmpty else { return }
     // a few at a time: the Mac has only so many places at its door
-    await withTaskGroup(of: Void.self) { g in
-      var all = missing.makeIterator()
-      func next() { if let (soul, to) = all.next() { g.addTask { [line] in if let d = try? await line.fetch("/one/face?id=\(line.esc(soul))") { try? d.write(to: to, options: .atomic) } } } }
-      for _ in 0..<4 { next() }
-      for await _ in g { next() }
-    }
+    await inTurn(missing, most: 4) { [line] (soul, to) in if let d = try? await line.fetch("/one/face?id=\(line.esc(soul))") { try? d.write(to: to, options: .atomic) } }
     await show()
   }
 

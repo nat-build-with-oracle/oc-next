@@ -102,11 +102,11 @@ extension Reach {
   public func rouse(room ids: [String]) async throws -> [String: Woken] {
     let naps = ids.compactMap { book.naps[$0] }, den = naps.lazy.compactMap(\.den).first
     var out: [String: Woken] = [:], wrong: Error?
-    await withTaskGroup(of: (String, Result<Woken, Error>).self) { g in
-      var rest = ids.makeIterator()
-      func next() { if let s = rest.next() { g.addTask { do { return (s, .success(try await self.rouse(s))) } catch { return (s, .failure(error)) } } } }
-      for _ in 0..<4 { next() }
-      for await (s, r) in g { switch r { case .success(let w): out[s] = w; case .failure(let e): wrong = wrong ?? e }; next() }
+    await inTurn(ids, most: 4) { s -> (String, Result<Woken, Error>) in
+      do { return (s, .success(try await self.rouse(s))) } catch { return (s, .failure(error)) }
+    } each: { s, r in
+      switch r { case .success(let w): out[s] = w; case .failure(let e): wrong = wrong ?? e }
+      return true
     }
     if let den, let f = naps.first { await sits(den, f) }
     if out.isEmpty, let wrong { throw wrong }
