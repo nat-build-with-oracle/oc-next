@@ -215,7 +215,7 @@ enum Scripts {
   }
   /// Somebody may have begun to write in that terminal, and `herdr agent prompt` would send those words along with ours. Claude Code can put a draft aside (Ctrl+S), with its pictures, what is
   /// folded up and the place of the cursor, and brings it back when the next message has gone. It keeps one: where there is one already, or that cannot be seen, nothing is sent. K: what was put aside
-  private static func free(_ b: Body) -> String {
+  static func free(_ b: Body) -> String {
     look(b) + #"""
     stop() { echo "$1" >&2; exit 8; }
     sees() {
@@ -243,7 +243,7 @@ enum Scripts {
   }
   /// The words that were put aside stand in the field again. Claude Code sees to that when ours have gone, but not for a shell line or half a command: there the key is pressed once more. No Return
   /// is ever pressed here: that person may have sent theirs by now, and begun to write something else
-  private static func back(_ b: Body, _ seconds: Int) -> String {
+  static func back(_ b: Body, _ seconds: Int) -> String {
     #"""
     back() {
       i=0; A=12; case ${K#?} in /*|'!'*) A=1;; esac

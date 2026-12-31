@@ -69,6 +69,8 @@ public struct WireMessage: Codable, Sendable, Equatable {
   public var uuid: String?
   /// "<synthetic>": a line Claude Code wrote itself (a usage limit, a login error), not the model's answer
   public var model: String?
+  /// how hard it thought: low, medium, high, xhigh, max
+  public var effort: String?
   /// ms since epoch; purrbot does not send it yet
   public var at: Double?
   public var blocks: [WireBlock]
