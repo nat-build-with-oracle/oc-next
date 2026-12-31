@@ -2,7 +2,8 @@
 # Proves that an oracle can be let sleep and woken (Sources/OracleCore/Reach/Sleeping.swift, OracleDesk/Sleep.swift): the real Oracle Desk, the real scripts and the real herdr, in a
 # home and a herdr session made up for this, with a stand-in for Claude Code (scripts/sleep/claude.py). No oracle, no account and no pane of yours is touched, and nothing is seen.
 #   swift build -c release --scratch-path .build-release --product OracleDesk && EXE=.build-release/release/OracleDesk scripts/sleep.sh      ends with the number of failures
-# Four minutes. ONE=.../OracleOne asks the way of a device, too, and OLD=… beside it an Oracle One from before servers. KEEP=1 leaves its home there.
+# Four minutes. ONE=.../OracleOne asks the way of a device, too, and OLD=… beside it an Oracle One from before servers. KEEP=1 leaves its home there. PORT= the first port to try for its door.
+# One at a time on a computer: two of them have a herdr session of the same name and panes of the same numbers, and each then counts the servers of the other one, too.
 set -uo pipefail
 cd "$(dirname "$0")/.."
 exe="$PWD/${EXE:-.build-one/debug/OracleDesk}"; one="${ONE:-}"; [ -z "$one" ] || one="$PWD/$one"; old="${OLD:-}"; out="$(mktemp -d /tmp/oc-sleep.XXXXXX)" || exit 2; n=0; 
@@ -273,28 +274,41 @@ desk last "doze=River;naps"; herdr session stop fern > /dev/null 2>&1; sleep 0.5
 check "without its herdr session it says so" noteam '^ROUSE River trouble: The herdr of its team does not run' && check "and sleeps on" noteam '^NAPS .*River@'
 
 # ── from a device, through the door of Oracle One (on made-up computers) ──
-if [ -n "$one" ]; then
-  port="${PORT:-$(python3 -I -c 'import socket; s = socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1])')}"; "$one" --lang en --size 1000x700 --limit 90 --door "$port" --do "until=listed;wait=1;list;wait=60" > "$out/mac" 2>&1 & app=$!
-  for _ in $(seq 80); do curl -s -o /dev/null "http://127.0.0.1:$port/one/hello" && break; sleep 0.1; done; sleep 2
-  OC_NEXT_DATA="$out/pad" "$exe" --lang en --size 760x820 --limit 80 --far "http://127.0.0.1:$port" --do "settled;wait=1.5;doze=River/studio;wait=1.5;naps;level=sessions;tree=$out/pad.tree;doze=Petkeeper;doze=Petkeeper;doze=Pigment;many=studio;wait=.5;ticks=Solis;rouse=River/Is it there now?;wait=1;naps;wait=6;naps;talk;rouse=Petkeeper;wait=1.5;naps" > "$out/pad.txt" 2>&1
+# Opens Oracle One with its door: door DATA PROGRAM STEPS. Each start has a port of its own, below those that the system gives to the connections of every program (from 49152 on a Mac, 32768 on
+# Linux): one of these was somebody else's by the time Oracle One wanted it, and all that follows failed. It has to be this very program that listens there; else another port is tried
+door() { local k who; for k in 1 2 3; do
+    port="${PORT:-}"; PORT=; [ -n "$port" ] || port="$(python3 -I -c 'import random, socket
+for _ in range(200):
+    p, s = random.randrange(20000, 32000), socket.socket()
+    try: s.bind(("", p)); print(p); break
+    except OSError: pass
+    finally: s.close()')"
+    env ${1:+OC_NEXT_DATA="$1"} "$2" --lang en --size 1000x700 --limit 90 --door "$port" --do "$3" > "$out/mac" 2>&1 & app=$!
+    for _ in $(seq 100); do curl -s -m 2 -o /dev/null "http://127.0.0.1:$port/one/door?n=1" && lsof -nP -a -p "$app" -iTCP:"$port" -sTCP:LISTEN > /dev/null 2>&1 && { sleep 2; return 0; }; sleep 0.1; done
+    who="$(lsof -nP -iTCP:"$port" 2> /dev/null | awk 'NR == 2 { print $1, $2 }')"; echo "      (no door at port $port, which ${who:-nobody} has: another one)"; kill $app 2> /dev/null; wait $app 2> /dev/null
+  done; echo "FAIL  Oracle One opens its door"; n=$((n + 1)); return 1; }
+if [ -n "$one" ] && door "" "$one" "until=listed;wait=1;list;wait=60"; then
+  OC_NEXT_DATA="$out/pad" "$exe" --lang en --size 760x820 --limit 80 --far "http://127.0.0.1:$port" --do "settled;wait=1.5;doze=River/studio;wait=1.5;naps;level=sessions;tree=$out/pad.tree;doze=Petkeeper;doze=Petkeeper;doze=Pigment;many=studio;wait=.5;ticks=Solis;rouse=River/Is it there now?;wait=1;naps;wait=.5;naps;wait=.5;naps;wait=.5;naps;wait=4.5;naps;talk;rouse=Petkeeper;wait=1.5;naps" > "$out/pad.txt" 2>&1
   kill $app 2> /dev/null; wait $app 2> /dev/null
   check "a device sees the servers, too" pad.txt '^SERVES River 4795 bun, 5173 node$'
   check "a device lets one sleep through the Mac" pad.txt '^DOZE River sleeps' && check "and sees it in the line of its team" pad.tree 'Button "1 asleep"'
   check "it is asked the same short question" pad.txt '^DOZE Petkeeper asks: It is at work' && check "also about a bot" pad.txt '^DOZE Pigment asks: Its bot goes offline'
   check "it sees who of a computer is free" pad.txt '^MANY .*Solis'
+  # (what a device shows is a second or two behind the Mac: so it is looked at some times)
   check "a word from there wakes it" pad.txt '^NAPS .*River@studio/home waking' && check "goes in, and is answered" pad.txt 'I am at this computer, in home'
   check "and so does a press" pad.txt '^ROUSE Petkeeper awake'
   # the servers of one, over the door: seen, ticked, ended by the Mac; and what it did not name itself it does not end
-  mac() { rm -r "$out/far" 2> /dev/null; OC_NEXT_DATA="$out/far" "$1" --lang en --size 800x600 --limit 60 --door "$port" --do "until=listed;wait=50" > "$out/mac" 2>&1 & app=$!; for _ in $(seq 100); do curl -s -o /dev/null "http://127.0.0.1:$port/one/door?n=1" && break; sleep 0.1; done; sleep 2; }
   pad() { OC_NEXT_DATA="$out/$1" "$exe" --lang en --size 760x820 --limit 40 --far "http://127.0.0.1:$port" --do "settled;wait=1.5;$2" > "$out/$1.txt" 2>&1; }
   ask() { local word b="$(printf %s "$2" | shasum -a 256 | cut -d' ' -f1)"; word="$(curl -s "http://127.0.0.1:$port/one/door?n=1" | field word)"
     curl -s -m 20 -w ' %{http_code}\n' -H "X-Door-Body: $b" -H "Authorization: Door $word $(printf 'ask\n%s\nPOST\n%s\n%s' "$word" "$1" "$b" | openssl dgst -sha256 -hmac stage | sed 's/.* //')" --data-binary "$2" "http://127.0.0.1:$port$1"; }
-  mac "$one"; pad pad2 "level=sessions;doubts=River;servers=4795;tree=$out/pad2.tree;wait=.4;press=Let it sleep;wait=.3;asleep;wait=2;naps;rouse=River;wait=2;doubts=River;servers"
+  if door "$out/far" "$one" "until=listed;wait=50"; then
+  pad pad2 "level=sessions;doubts=River;servers=4795;tree=$out/pad2.tree;wait=.4;press=Let it sleep;wait=.3;asleep;wait=2;naps;rouse=River;wait=2;doubts=River;servers"
   { ask /one/end '{"id":"00000000-0000-4000-8000-000000000005","servers":["4711@Thu_Dec_31_09:12:44_2026"]}'; ask /one/end '{"id":"nobody","servers":["1@x"]}'; } > "$out/refused"; kill $app 2> /dev/null; wait $app 2> /dev/null
   check "a device ticks one, and the Mac ends it" pad2.txt '^SERVERS River [+]4795 bun, 5173 node$' && check "  and it sleeps" pad2.txt '^NAPS .*River@.*TOLD River.* sleeps$' && check "  and wakes again" pad2.txt '^ROUSE River awake' && check "  the next question does not name it any more" pad2.txt '^SERVERS River 5173 node$'
   is "a Mac ends nothing that it has not named itself" [ "$(grep -c 'nobody was asked about that server.* 409$' "$out/refused")" = 2 ]
-  if [ -x "$old" ]; then
-    mac "$old"; pad pad3 "doze=River/studio;wait=.5;naps"; kill $app 2> /dev/null; wait $app 2> /dev/null
+  fi
+  if [ -x "$old" ] && rm -r "$out/far" && door "$out/far" "$old" "until=listed;wait=50"; then
+    pad pad3 "doze=River/studio;wait=.5;naps"; kill $app 2> /dev/null; wait $app 2> /dev/null
     check "through an older Mac one sleeps as before, and no server is named" pad3.txt '^DOZE River sleeps' '^SERVES|trouble'
   fi
 fi
