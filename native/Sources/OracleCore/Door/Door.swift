@@ -107,6 +107,12 @@ import Observation
       case "GET /one/menu": return .json(WireAskAnswer(ask: try await reach.menu(id)))
       case "GET /one/face": guard let d = await picture(id) else { throw PurrError(status: 404, message: "no picture") }; return .data(200, d, "image/png")
       case "POST /one/file": let name = try reach.keep(a.body, a.query["name"] ?? "file"); return .json(WireUpload(path: name, mediaType: Transcript.mediaType(name)))
+      // (a large one in pieces: BigFile.swift)
+      case "GET /one/piece": return .json(DoorPiece(at: reach.had(a.query["key"] ?? "")))
+      case "POST /one/piece":
+        let p = try reach.takes(a.body, at: a.query["at"].flatMap { Int($0) } ?? -1, of: a.query["of"].flatMap { Int($0) } ?? 0, key: a.query["key"] ?? "", name: a.query["name"] ?? "file")
+        if let n = p.path, !id.isEmpty { reach.carries(n, for: id) }
+        return .json(p)
       // (a very large one gets smaller here: the line to a device may be a phone's)
       case "GET /one/shot": return .data(200, SentFile.ready(try await reach.picture("shot:\(id)/\(a.query["at"] ?? "").png"), "a.png").0, "application/octet-stream")
       case "GET /one/disk": return .data(200, SentFile.ready(try await reach.picture("disk:\(id)|\(a.query["path"] ?? "")"), "a.png").0, "application/octet-stream")
@@ -132,6 +138,9 @@ import Observation
       case "POST /one/esc": let w: DoorWords = try said(); try await reach.interrupt(w.id)
       case "POST /one/wake": let w: DoorWords = try said(); return .json(try await reach.rouse(w.id))
       case "POST /one/room": let i: DoorIDs = try said(); return .json(try await reach.rouse(room: Array(i.ids.prefix(24))))
+      case "POST /one/think": let m: DoorMind = try said(); return .json(try await reach.think(m.id, model: m.model, effort: m.effort))
+      case "POST /one/gather": let g: DoorGather = try said(); try await reach.gather(Array(g.ids.prefix(24)), called: String(g.name.prefix(80)))
+      case "POST /one/part": let i: DoorIDs = try said(); try await reach.part(Array(i.ids.prefix(24)))
       case "POST /one/sleep": let w: DoorWords = try said(); try await reach.sleep(w.id, anyway: w.anyway == true)
       case "POST /one/issue":
         // (nothing but what its board shows)
@@ -141,6 +150,9 @@ import Observation
       case "POST /one/tokens": let w: DoorWords = try said(); return .json(try await reach.tokens(w.id))
       case "POST /one/restart": let w: DoorRestart = try said(); return .json(try await reach.restart(w.id, token: w.token, words: w.words.map { String($0.prefix(2000)) }))
       case "POST /one/stirs": let i: DoorIDs = try said(); return .json(try await reach.stirs(Array(i.ids.prefix(200))))
+      case "POST /one/servers": let i: DoorIDs = try said(); return .json(try await reach.servers(Array(i.ids.prefix(200))))
+      // (only what this Mac has just named to somebody, and it looks at each of them once more itself)
+      case "POST /one/end": let e: DoorServers = try said(); return .json(try await reach.end(e.id, servers: Array(e.servers.prefix(50))))
       case "POST /one/weights": let i: DoorIDs = try said(); return .json(try await reach.weights(Array(i.ids.prefix(200))))
       case "POST /one/sweep": let w: DoorWords = try said(); return .json([try await reach.sweep(w.id)])
       case "POST /one/stop": let s: DoorStop = try said(); try await reach.stop(turn: s.turn, session: s.id)
@@ -269,7 +281,7 @@ import Observation
       (n.by, n.title, n.issue, n.joined, n.question, n.choices, n.repo, n.body, n.wish) = ("", nil, nil, nil, nil, nil, nil, nil, nil)
       if [.reading, .asking, .proposed].contains(n.state) { n.state = n.reads ? .waiting : .open }
       // (a new piece of work: from which chat, and nothing else is believed)
-      if let s = n.split { guard s.home.count <= 300 else { return nil }; var new = Split(home: s.home); new.isOpen = s.isOpen; n.split = new; n.reads = false; n.state = .open }
+      if let s = n.split { guard s.home.count <= 300 else { return nil }; var new = Split(home: s.home); new.isOpen = s.isOpen; if s.wish == .start { new.wish = .start }; new.pictures = s.pictures.map { $0.prefix(10).filter { $0.count <= 200 } }; n.split = new; n.reads = false; n.state = .open }
       if var k = n.kept {
         guard n.split == nil, k.to.count <= 300, k.files.count <= 10, k.files.allSatisfy({ $0.count <= 200 }) else { return nil }
         (k.going, k.why, n.kept, n.reads, n.state) = (nil, nil, nil, false, .dropped); n.kept = k

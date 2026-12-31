@@ -66,8 +66,8 @@ some="place=deploys;place=plan-left;$(for x in canvas deploys plan-left sun bill
 canvas=yes size=420x740 kind=many go small "$some;wait=1.2;$t/small.tree"; size=420x740 kind=many go small2 "$some;wait=1.2;press=Fold the apps;wait=.5;$t/small2.tree"
 canvas=yes kind=few go canvas-press "level=apps;wait=1;press=canvas, Which one;wait=.6;packs;$t/canvasp.tree;press=River.s canvas;wait=1.6;level=apps;wait=.4;level=canvas;wait=.6;$t/canvasq.tree"
 for w in 760 1440; do canvas=yes size="${w}x820" kind=few go "canvas$w" "wait=.2;packs;$t/canvas$w.1;level=canvas;wait=.4;$t/canvas$w.2;level=bills;wait=.4;$t/canvas$w.3"; done
-# (an oracle lays its first picture down while the page is open)
-kind=few go lays "level=apps;wait=1;packs;wait=9;packs;$t/lays.tree" & { while ! grep -q '^PACKS' "$out/lays" 2> /dev/null; do sleep 0.1; done; mkdir -p "$out/lays.data/canvas/pigment-oracle/sun1"; cp ../docs/pictures/one.jpg "$out/lays.data/canvas/pigment-oracle/sun1/a.jpg"; } & wait $!
+# (an oracle lays its first picture down while the page is open. Looked for a little longer than the 90 seconds a run may take: one that ended without a word is not waited for)
+kind=few go lays "level=apps;wait=1;packs;wait=9;packs;$t/lays.tree" & { for _ in $(seq 950); do grep -q '^PACKS' "$out/lays" 2> /dev/null && break; sleep 0.1; done; mkdir -p "$out/lays.data/canvas/pigment-oracle/sun1"; cp ../docs/pictures/one.jpg "$out/lays.data/canvas/pigment-oracle/sun1/a.jpg"; } & wait $!
 kind=few go no-canvas "packs;level=apps;wait=.5;$t/nocanvas1.tree;press=Canvas;wait=.6;packs;$t/nocanvas2.tree"
 # ── the thumb: where the icons stand is read in a first run ──
 one thumb "rclick=60,776;wait=.5;$t/thumb.tree;press=Projects;wait=.4;packs;rclick=60,776;wait=.5;key=esc;wait=.4;$t/thumb2.tree;click=60,776;wait=.4;packs;click=60,776;wait=.4;packs"
@@ -120,7 +120,7 @@ check "one that nobody fed says so" unfed.tree 'Waits for its first number' && c
 check "only what is on the screen is asked for" unfed.log '^wants timber/page$' 'wants .*page .*page'
 same "the page of one on the shelf opens, too, and the bar stays as it is" "$(place shelf.tree Apps)" "$(place bills.tree Apps)"; check "  " shelf 'bar teams tasks canvas [+] .*page deploys'
 nth gone 1; nth gone 2; check "one that is taken out has no page any more" gone.1 'page bills$' && check "  and one stands in Apps" gone.2 'page apps$'
-check "without Oracle One there are our own pages" none 'PACKS computers, teams, sessions, works, tasks 2, canvas . bar teams tasks canvas [+] 0 . page apps$' && check "  and no word about others" none.tree 'apps on your desk' 'came with it'
+check "without Oracle One there are our own pages" none 'PACKS computers, teams, sessions, works, tasks 2, canvas, rooms, voice . bar teams tasks canvas [+] 0 . page apps$' && check "  and no word about others" none.tree 'apps on your desk' 'came with it'
 nth thumb 1; nth thumb 2; nth thumb 3; check "held, the button shows all of them" thumb.tree 'Button "All apps"' && check "  a tap goes there" thumb.1 'page works$' && check "  Esc puts them away" thumb2.tree . 'Button "All apps" at [0-9]+,[4-9]' && check "a press goes to the next one" thumb.2 'page tasks$' && check "  after Tasks it begins again" thumb.3 'page computers$'
 nth canvas 1; nth canvas 2; nth canvas 3; nth canvas-press 1; nth no-canvas 1; nth no-canvas 2
 check "Canvas stands in the bar, with the number of those that ask, and the dots do not count them again" canvas.1 'tasks 2, canvas 1, .*bar teams tasks canvas [+] 1 ' && check "  and in Apps, the first of the tiles, wide" canvas1.tree 'canvas, Which one[?], 3 drafts wait for you" at 2[34],[0-9]+ size 350x168' && check "  beside the others" canvas1.tree 'Plugin · bills'

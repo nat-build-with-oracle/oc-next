@@ -96,11 +96,13 @@ struct Work: Identifiable {
 /// Our own pages. How far everything is unfolded; or all of it by what one works on, across the computers; or what there is to do (Tasks.swift); or
 /// what the oracles lay on their canvases (SlatePage.swift)
 enum Level: String, CaseIterable {
-  case computers, teams, sessions, works, tasks, canvas
-  @MainActor var words: String { switch self { case .computers: L("เครื่อง", "Computers"); case .teams: L("ทีม", "Teams"); case .sessions: L("Session", "Sessions"); case .works: L("งาน", "Projects"); case .tasks: L("สิ่งที่ต้องทำ", "Tasks"); case .canvas: L("กระดาน", "Canvas") } }
-  var symbol: String { switch self { case .computers: "desktopcomputer"; case .teams: "person.2"; case .sessions: "square.grid.2x2"; case .works: "briefcase"; case .tasks: "checklist"; case .canvas: "rectangle.3.group" } }
+  case computers, teams, sessions, works, tasks, canvas, rooms, voice
+  @MainActor var words: String { switch self { case .computers: L("เครื่อง", "Computers"); case .teams: L("ทีม", "Teams"); case .sessions: L("Session", "Sessions"); case .works: L("งาน", "Projects"); case .tasks: L("สิ่งที่ต้องทำ", "Tasks"); case .canvas: L("กระดาน", "Canvas"); case .rooms: L("ห้อง", "Rooms"); case .voice: L("เสียง", "Voice") } }
+  var symbol: String { switch self { case .computers: "desktopcomputer"; case .teams: "person.2"; case .sessions: "square.grid.2x2"; case .works: "briefcase"; case .tasks: "checklist"; case .canvas: "rectangle.3.group"; case .rooms: "rectangle.split.2x2"; case .voice: "waveform" } }
   /// computers, teams and whoever sits there. The others are about one thing
-  var isList: Bool { self != .tasks && self != .canvas }
+  var isList: Bool { self != .tasks && self != .canvas && !isApp }
+  /// it stands in Apps, and in the bar or the Dock only when the person keeps it there, as what a plugin brings
+  var isApp: Bool { self == .rooms || self == .voice }
 }
 
 /// what the window shows. Everything about the computers comes out of the core's board; here is only what is unfolded, and the session being opened
@@ -124,6 +126,8 @@ enum Level: String, CaseIterable {
   private(set) var turned: Set<String> { didSet { if remembers { UserDefaults.standard.set(turned.sorted(), forKey: "turned") } } }
   /// when the line about who may sleep was put away (Smart.swift), seconds
   var hushed: Double = 0 { didSet { if remembers { UserDefaults.standard.set(hushed, forKey: "smartSleepHushed") } } }
+  /// what the voice orb hears (VoicePage.swift). Only a real run opens a microphone
+  @ObservationIgnored let ear = OrbEar(isMadeUp: Boot.shared.isStage || Boot.shared.store.isDemo)
   /// a new session on its way; nil: everything there is
   private(set) var opener: Opener?
   /// one that was just opened, or that somebody wants to be seen: marked for a moment
@@ -149,6 +153,9 @@ enum Level: String, CaseIterable {
   @ObservationIgnored private let wasPutAway: Bool
   /// some of a computer or a team shall sleep (Sleep.swift)
   var many: Many?
+  /// a room that is being made (RoomMaker.swift), and one that is being parted just now, by its name
+  var plan: RoomPlan?
+  var parting: String?
   /// what an AI did here a moment ago, and how to take it back (Control.swift)
   var told: Told? {
     didSet {
@@ -166,6 +173,9 @@ enum Level: String, CaseIterable {
   let slate = SlatePad()
   /// what plugins show here (Shelf.swift)
   let shelf: PluginShelf
+  /// Where a finger that goes sideways over a chat leads: to the next place in the row above it, to the next tab, or nowhere. (It was the tab alone, and one landed on another page without meaning to: Nat, 31 Dec 2026)
+  enum Swipe: String, CaseIterable { case places, tabs, off }
+  var swipe = Swipe(rawValue: UserDefaults.standard.string(forKey: "swipe") ?? "") ?? .places { didSet { if remembers { UserDefaults.standard.set(swipe.rawValue, forKey: "swipe") } } }
   /// yes: what the person may press in its place, and what that says. waits: somebody else asks it, and it comes back when another word came between
   struct Told: Identifiable { let id = UUID(); var face: Face, who: String, what: String, undo: (() -> Void)?; var yes: (words: String, then: () -> Void)?; var seconds = 9.0; var waits = false; let began = Date.now }
 
@@ -245,7 +255,7 @@ enum Level: String, CaseIterable {
   /// The same, but none moves under the pointer. Not before everybody has answered for the first time: the window may open under the pointer,
   /// and the order would stay as they happened to come in
   func rows(under pointer: Bool) -> [Machine] {
-    let all = machines, asks = all.flatMap(\.accounts).contains { $0.answer == .asking }
+    let all = machines, asks = reach.board.isAsking
     defer { asked = asks }
     return steady.order(all, still: pointer && !asks && !asked)
   }
@@ -341,7 +351,7 @@ enum Level: String, CaseIterable {
     _ = passed
     let now = busy
     // (whoever is there when a computer answers for the first time was there before)
-    let all = inFront.stand(now, still: still, asks: reach.board.accounts.isEmpty || reach.board.accounts.contains { $0.answer == .asking }, isMet: { met.contains($0.first.account) }, began: began) { id in self.once(self.machines.flatMap { m in m.sessions.filter { self.soul($0) == id }.map { Placed(session: $0, machine: m) } }.sorted { self.said($0.session) > self.said($1.session) }).first { $0.id == id } }
+    let all = inFront.stand(now, still: still, asks: reach.board.isAsking, isMet: { met.contains($0.first.account) }, began: began) { id in self.once(self.machines.flatMap { m in m.sessions.filter { self.soul($0) == id }.map { Placed(session: $0, machine: m) } }.sorted { self.said($0.session) > self.said($1.session) }).first { $0.id == id } }
     met.formUnion(reach.board.accounts.filter { $0.answer == .ok }.map(\.account))
     // (one who has stopped goes after a moment, and nobody has to say anything for that)
     if let s = inFront.next, waker == nil { waker = Task { try? await Task.sleep(for: .seconds(s + 0.1)); waker = nil; passed += 1 } }
@@ -356,6 +366,7 @@ enum Level: String, CaseIterable {
     return at > 0 ? at : b.first.changed
   }
   @ObservationIgnored private let inFront = InFront()
+  var hasHeardAll: Bool { inFront.isSettled }
   /// the accounts that have answered already
   @ObservationIgnored private var met: Set<Account> = []
   @ObservationIgnored private var waker: Task<Void, Never>?
@@ -539,8 +550,10 @@ enum Level: String, CaseIterable {
   }
   /// The megaphone at the head of its places is one thing with the one in the field: pressed, all of them are read together and all of them hear what is written, until a place is pressed, or the cross in the field.
   /// (For some hours they were two, and with the megaphone on there was still an arrow that spoke to one place only. Nat, 31 Dec 2026)
-  func goesToAll(_ w: Watch, _ s: Session) -> Bool { w.isAll && !w.isScreen && w.asks == nil && w.bags.isEmpty && spots(of: s).count { !$0.session.isAsleep } > 1 }
-  func sends(_ w: Watch) { if let s = w.session, goesToAll(w, s) { tellsAll(w, s) } else { w.send(reach) } }
+  func goesToAll(_ w: Watch, _ s: Session) -> Bool { w.isAll && !w.isApart && !w.isScreen && w.asks == nil && w.bags.isEmpty && spots(of: s).count { !$0.session.isAsleep } > 1 }
+  func sends(_ w: Watch) { if let s = w.session, goesApart(w, s) { splitsOff(w) } else if let s = w.session, goesToAll(w, s) { tellsAll(w, s) } else { w.send(reach) } }
+  /// What is written in this field begins a piece of work beside this chat. (Also while its oracle asks something: these words are for somebody else)
+  func goesApart(_ w: Watch, _ s: Session) -> Bool { w.isApart && splitsFrom(s) != nil }
   /// What stands in the field of its card goes to every place it is in: as ⌘L does it in herdr. A command wants a second one, so it goes the way of the megaphone
   func tellsAll(_ w: Watch, _ s: Session) {
     let text = w.draft.trimmingCharacters(in: .whitespacesAndNewlines)

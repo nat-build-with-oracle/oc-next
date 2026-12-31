@@ -27,6 +27,10 @@ public struct Places: Codable, Equatable, Sendable {
   /// (whoever shows them hears also when one has been silent for longer: that comes with the clock, and nothing in them changes with it)
   public internal(set) var accounts: [AccountState] { get { _ = silence; return told } set { if told != newValue { told = newValue } } }
   private var told: [AccountState] = []
+  /// Every computer there is stands in `accounts`. (This one answers at once and is shown at once, before anybody has asked who else there is: until then all that are known have answered, and that is not everybody)
+  var knowsAll = false
+  /// somebody has not answered yet for the first time
+  public var isAsking: Bool { !knowsAll || told.isEmpty || told.contains { $0.answer == .asking } }
   private var silence: [String: Int] = [:]
   /// by an oracle's id: the look the person gave it in Oracle Chat, on whichever of the computers
   public internal(set) var faces: [String: Face] = [:]
@@ -82,6 +86,8 @@ public final class Reach: Reaching, @unchecked Sendable {
   private let panesOnly: Bool
   /// who sleeps (Sleeping.swift), and who is being woken just now
   let book: NapBook
+  /// where those who sit in a room that was made here have come from (Gather.swift)
+  let homes: Booklet<Home>
   var rising: [String: Task<Woken, Error>] = [:]
   /// how many messages wait for one to wake, and what is written into its field after them
   var words: [String: Int] = [:], due: [String: String] = [:]
@@ -119,7 +125,8 @@ public final class Reach: Reaching, @unchecked Sendable {
     self.shell = shell
     self.file = file
     sent = Self.folder(file == nil)
-    book = NapBook(notes ?? file?.deletingLastPathComponent())
+    book = NapBook(notes ?? file?.deletingLastPathComponent(), "sleeping.json")
+    homes = Booklet(notes ?? file?.deletingLastPathComponent(), "homes.json")
     _every = every
     self.panesOnly = panesOnly
     self.connect = connect
@@ -179,6 +186,8 @@ public final class Reach: Reaching, @unchecked Sendable {
       for a in now where lock.withLock({ (again[a] ?? .distantPast) <= .now }) { g.addTask { await self.look(a) } }
       for u in places.purrbots.compactMap({ URL(string: $0) }) where ["http", "https"].contains(u.scheme) && u.host != nil { g.addTask { await self.ask(u) } }
     }
+    // (now, and not when they were put on the list: those who answer at once may be there before a page has seen that they were asked)
+    Task { @MainActor in if !board.knowsAll { board.knowsAll = true } }
     await lookAtOwn()
     Task { @MainActor in board.looked = .now }
   }
@@ -547,7 +556,7 @@ public final class Reach: Reaching, @unchecked Sendable {
     // (another agent than Claude Code knows nothing of paths on lines of their own)
     let pictures = b.agent == "claude" && paths.contains(where: SentFile.isPicture)
     func go(_ tries: Int = 0) async throws {
-      do { _ = try await shell.run(Scripts.prompt(b, SentFile.words(text, paths, pictures: pictures), pictures: pictures), in: b.account, wait: pictures ? 50 : 25) } catch let e as PurrError where e.message.contains("agent_not_ready") && tries < 40 {
+      do { _ = try await shell.run(Scripts.prompt(b, SentFile.words(text, paths, pictures: pictures), pictures: pictures), in: b.account, wait: pictures ? 50 : 25) } catch let e as PurrError where e.message.contains("agent_not_ready") && tries < 40 || e.message == PurrError.noField && tries < 6 {
         // (it has just come up: nothing went in)
         try await Task.sleep(for: .milliseconds(500)); try await go(tries + 1)
       }
@@ -556,6 +565,8 @@ public final class Reach: Reaching, @unchecked Sendable {
       if e.message.contains("agent_blocked") { throw PurrError(status: 409, message: PurrError.asks) }
       // the words may stand in the terminal's field: a second try would put them there twice
       if e.message.contains(PurrError.noPicture) { throw PurrError(status: 0, message: PurrError.noPicture) }
+      // (nothing went in. The line keeps the message, and tries it again)
+      if PurrError.passing.contains(e.message) { throw PurrError(status: 409, message: e.message) }
       // the line broke while it was sent: it may be there all the same. Status 0 is "nobody knows", and it is not sent again by itself
       if e.status == 503 || e.status == 504 { throw PurrError.noConnection }
       throw e
@@ -565,7 +576,7 @@ public final class Reach: Reaching, @unchecked Sendable {
 
   // ── files ──
   /// What was sent from here, or came from an iPad: one copy of each, under its name. (With made-up computers nothing of it stays)
-  private let sent: URL
+  let sent: URL
   private static func folder(_ isMadeUp: Bool) -> URL {
     #if os(macOS)
     let to = isMadeUp ? FileManager.default.temporaryDirectory.appending(path: "sent-\(UUID().uuidString.prefix(8))") : FileManager.default.homeDirectoryForCurrentUser.appending(path: ".cache/oc-next/sent")
@@ -576,16 +587,16 @@ public final class Reach: Reaching, @unchecked Sendable {
     return to
   }
   /// kept here under a name of its own, until a message takes it along
-  func keep(_ d: Data, _ name: String) throws -> String {
-    guard d.count <= SentFile.most else { throw PurrError.tooLarge }
+  func keep(_ d: Data, _ name: String, isLarge: Bool = false) throws -> String {
+    guard isLarge || d.count <= SentFile.most else { throw PurrError.tooLarge }
     let (d, name) = SentFile.ready(d, name), mine = SentFile.name(name)
     try d.write(to: sent.appending(path: mine), options: .atomic)
     try? FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: sent.appending(path: mine).path)
     return mine
   }
   public func upload(_ file: URL, name: String, mediaType: String) async throws -> WireUpload {
-    guard let size = (try? FileManager.default.attributesOfItem(atPath: file.resolvingSymlinksInPath().path))?[.size] as? Int else { throw PurrError.unreadable }
-    guard size <= SentFile.most else { throw PurrError.tooLarge }
+    let size = try SentFile.size(file)
+    if size > SentFile.most { let kept = try await Task.detached { [self] in try copies(file, name, size) }.value; return WireUpload(path: kept, mediaType: Transcript.mediaType(kept)) }
     let kept = try await Task.detached { [self] in guard let d = try? Data(contentsOf: file) else { throw PurrError.unreadable }; return try keep(d, name) }.value
     return WireUpload(path: kept, mediaType: Transcript.mediaType(kept))
   }
@@ -599,6 +610,8 @@ public final class Reach: Reaching, @unchecked Sendable {
   /// where a file lies in an account. It goes there once, however many chats there get it, also at the same moment
   private var placed: [String: Task<String, Error>] = [:]
   private var carrying: [Account: Int] = [:]
+  /// A large one is on its way to the computer of this chat as soon as it is here: by the time the words are written it may be there
+  func carries(_ name: String, for s: String) { if let b = body(s), !b.account.isHere, (try? SentFile.size(sent.appending(path: name))) ?? 0 > SentFile.most { Task { _ = try? await place(name, in: b.account) } } }
   private func place(_ name: String, in a: Account) async throws -> String {
     let mine = sent.appending(path: name)
     guard SentFile.isName(name), FileManager.default.fileExists(atPath: mine.path) else { throw PurrError(status: 404, message: PurrError.unreadable.message) }
@@ -609,7 +622,8 @@ public final class Reach: Reaching, @unchecked Sendable {
         // (a large one may fill the line for longer than a look at that computer waits: its chats stay in the list meanwhile)
         lock.withLock { carrying[a, default: 0] += 1 }
         defer { lock.withLock { carrying[a, default: 1] -= 1 } }
-        let d = try Data(contentsOf: mine), out = try await shell.run(Scripts.put(name, d.count), in: a, wait: 120, feed: d)
+        // (read from the disk as it goes, however large it is. A megabyte a second at least)
+        let d = try Data(contentsOf: mine, options: .mappedIfSafe), out = try await shell.run(Scripts.put(name, d.count), in: a, wait: 120 + Double(d.count) / 1_000_000, feed: d)
         let path = String(decoding: out, as: UTF8.self).split(separator: "\n").last.map(String.init) ?? ""
         guard path.hasPrefix("/"), path.hasSuffix(name) else { throw PurrError(status: 502, message: PurrError.notWhole) }
         return path

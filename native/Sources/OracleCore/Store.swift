@@ -90,6 +90,8 @@ import Observation
   /// "b:<team>/<bot>" -> the chat that shows it
   @ObservationIgnored var alias: [ChatID: ChatID] = [:]
   @ObservationIgnored var lasts: [String: SavedLast] = [:]
+  /// copies of pictures that lie on a computer, by message and path, and since when they are here (Remote.swift)
+  @ObservationIgnored var copies: [String: (url: URL, at: Date)] = [:]
   /// goes up when somebody said something later than was known (`said`)
   var saidAnew = 0
   @ObservationIgnored var oldTopics: [WireTopic] = []

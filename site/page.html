@@ -9,7 +9,7 @@
 <link rel="canonical" href="{{home}}{{path}}">
 <link rel="alternate" hreflang="en" href="{{home}}"><link rel="alternate" hreflang="th" href="{{home}}th/">
 <meta property="og:type" content="website"><meta property="og:title" content="{{title}}"><meta property="og:description" content="{{about}}"><meta property="og:url" content="{{home}}{{path}}"><meta property="og:image" content="{{home}}a/og-{{lang}}.jpg"><meta name="twitter:card" content="summary_large_image">
-<link rel="icon" href="{{root}}a/icon.png"><link rel="stylesheet" href="{{root}}a/fonts.css"><link rel="stylesheet" href="{{root}}a/site.css">
+<link rel="icon" href="{{root}}a/icon.png"><link rel="stylesheet" href="{{root}}a/fonts.css"><link rel="stylesheet" href="{{root}}a/site.css?2">
 <link rel="preload" as="image" href="{{root}}a/side.webp"><link rel="preload" as="image" href="{{root}}a/wave.webp"><link rel="preload" as="image" href="{{root}}a/sit.webp">
 <script src="{{root}}a/site.js" defer></script>
 </head>
@@ -23,7 +23,8 @@
 <section class="hero">
   <h1>{{h1}}</h1>
   <p class="lead">{{lead}}</p>
-  <p class="acts"><a class="btn" href="https://github.com/nat-build-with-oracle/oc-next/releases">{{download}}</a><a class="btn quiet" href="#install">{{let_ai}}</a></p>
+  <p class="acts"><a class="btn" href="{{file}}">{{download}}</a><a class="btn quiet" href="#install">{{let_ai}}</a></p>
+  <p class="bring">{{bring}}</p>
   <div class="stage" data-words='{{stage_words}}'>
     <div class="crew" role="group" aria-label="{{crew}}"></div>
     <p class="count" aria-live="polite"><span><i class="w"></i><b data-n="works">4</b> {{works}}</span><span><i class="f"></i><b data-n="rests">1</b> {{rests}}</span><span class="needs"><i class="q"></i><b data-n="needs">1</b> {{needs}}</span></p>
@@ -35,6 +36,10 @@
   <div class="show first">
     <div class="says"><h2>{{f1}}</h2><p>{{f1p}}</p></div>
     <img class="pad" src="{{root}}a/home-{{lang}}.webp" width="1000" height="1451" alt="{{f1a}}">
+  </div>
+  <div class="room">
+    <div class="says"><h2>{{r}}</h2><p>{{rp}}</p></div>
+    <picture><source media="(max-width:820px)" srcset="{{root}}a/room-narrow-{{lang}}.webp" width="900" height="1080"><img loading="lazy" src="{{root}}a/room-{{lang}}.webp" width="1500" height="1140" alt="{{ra}}"></picture>
   </div>
   <div class="show flip">
     <div class="says"><h2>{{f2}}</h2><p>{{f2p}}</p></div>

@@ -53,6 +53,8 @@ struct DoorKnown: Codable, Sendable { var lasts: [String: Double]; var every: Do
 struct DoorTalk: Codable, Sendable { var same: Bool?; var etag: String?; var from: String?; var messages: [WireMessage]? }
 /// files: as `/one/file` named them. anyway: let it sleep, also when something stops with it
 struct DoorWords: Codable, Sendable { var id: String; var text: String?; var files: [String]?; var anyway: Bool? }
+/// POST /one/end: servers of this one, by the ids that `/one/servers` gave them
+struct DoorServers: Codable, Sendable { var id: String; var servers: [String] }
 /// POST /one/restart. token: the name of one, never a key
 struct DoorRestart: Codable, Sendable { var id: String; var token: String?; var words: String? }
 /// menu: the question it answers. Another one may stand there when it arrives
@@ -62,6 +64,7 @@ struct DoorOpen: Codable, Sendable { var account: String; var session: String; v
 struct DoorVerdict: Codable, Sendable { var id: String; var allow: Bool; var always: Bool; var reason: String? }
 struct DoorStop: Codable, Sendable { var turn: String; var id: String? }
 struct DoorIDs: Codable, Sendable { var ids: [String] }
+struct DoorGather: Codable, Sendable { var ids: [String], name: String }
 /// GET /one/canvas: all that lies on one, and the mark by which the news call it
 struct DoorSlate: Codable, Sendable { var mark: String; var rows: [SlateRow] }
 /// POST /one/canvas/put: a picture that `/one/file` took, onto this canvas ("": the person's own)

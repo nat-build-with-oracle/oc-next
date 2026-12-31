@@ -24,7 +24,7 @@ struct Overview<Top: View>: View {
   @State private var over = false
   @State private var heal: CGFloat = 0
   var body: some View {
-    let all = desk.rows(under: over), pins = desk.pinsAside ? [] : desk.pins, isList = desk.page.isList
+    let all = desk.rows(under: over || Boot.shared.nav.hovered == "page"), pins = desk.pinsAside ? [] : desk.pins, isList = desk.page.isList
     GeometryReader { g in
       // whoever is looked at stands beside the page, not on it
       let ground = desk.under(g.size.width), isGone = desk.ground(g.size.width).isFull, width = g.size.width - ground.taken, narrow = width < 600, slim = width < 480 || g.size.height < 420
@@ -38,14 +38,16 @@ struct Overview<Top: View>: View {
               // (both as wide as on every other page, also over a canvas or a board that takes the whole window: nothing of them moves when one goes there)
               VStack(alignment: .leading, spacing: 0) {
                 Summary(desk: desk, machines: all, width: width).headText(desk.isPhone ? .xxLarge : .accessibility5).padding(.top, pins.isEmpty ? 0 : 12)
-                if desk.list != nil, desk.list != .canvas { Working(desk: desk, width: min(1100, width)).headText(desk.isPhone ? .xLarge : .accessibility5) }
-                if desk.page.isList { RoomsLine(desk: desk); SoundingLine(desk: desk); SmartLine(desk: desk) }
+                if desk.list != nil, desk.list != .canvas, desk.list?.isApp != true { Working(desk: desk, width: min(1100, width)).headText(desk.isPhone ? .xLarge : .accessibility5) }
+                if desk.page.isList { if desk.showsRooms { RoomsLine(desk: desk) }; SoundingLine(desk: desk); SmartLine(desk: desk) }
               }.frame(maxWidth: 1100).frame(maxWidth: .infinity)
               // (what the person has put there, on the first page alone. All of them live in Apps)
               if desk.isFirst { PluginTiles(desk: desk, width: width) }
               VStack(spacing: 0) { if desk.list == .works { ForEach(desk.works) { WorkRow(desk: desk, w: $0) } } else if isList { FoldKeys(desk: desk); ForEach(all) { MachineRow(desk: desk, m: $0) } } }.headText(desk.isPhone ? .xLarge : .accessibility5).padding(.horizontal, narrow ? 8 : 24).onHover { over = $0 }
               if desk.list == .tasks { TasksPage(desk: desk) }
               if desk.list == .canvas { SlatePage(desk: desk, wide: min(1680, width), tall: max(360, g.size.height - (slim ? 170 : pins.isEmpty ? 276 : 340))) }
+              if desk.list == .rooms { RoomsPage(desk: desk, width: min(1100, width)) }
+              if desk.list == .voice { VoicePage(desk: desk, width: min(1100, width), tall: max(260, g.size.height - (slim ? 520 : 490))) }
               if desk.page == .apps { AppsPage(desk: desk, width: min(1100, width)) }
               if case .pack(let id) = desk.page { PackPage(desk: desk, id: id, width: min(1100, width)).id(id) }
               if !all.isEmpty { foot(narrow) }
@@ -168,7 +170,9 @@ struct PageDeeds: View {
     HStack(spacing: 8) {
       if desk.page == .apps { if narrow { FindButton() }; NewApp(desk: desk) } else {
         if known { SeekButton(desk: desk) }
+        if desk.list == .rooms { NewRoom(desk: desk) } else {
         Button { desk.start() } label: { HStack(spacing: 7) { Image(systemName: "plus").font(.system(size: 13, weight: .bold)); if !narrow { Text(L("เปิด session", "New session")) } } }.buttonStyle(Pill(kind: .primary, height: 44)).help("⌘N").accessibilityLabel(L("เปิด session", "New session")).disabled(!known)
+        }
       }
     }
   }

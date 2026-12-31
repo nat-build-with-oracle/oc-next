@@ -46,6 +46,8 @@ public struct Quote: Codable, Equatable, Sendable {
   @ObservationIgnored var etag: String?
   @ObservationIgnored var took: [String: TimeInterval] = [:]
   @ObservationIgnored var seen: [String: Date] = [:]
+  /// its line is not tried before that, for as long as `problem` stands there
+  @ObservationIgnored var rests = Date.distantPast
   /// typed into a pane and not answered yet: it counts as working until the pane says so itself
   @ObservationIgnored var expecting: Date?
   /// when the transcript last had something new

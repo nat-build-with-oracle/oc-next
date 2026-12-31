@@ -36,6 +36,8 @@ public struct Split: Codable, Equatable, Sendable {
   /// the person's words for the next round; and that others may see it
   public var more: String?, isOpen: Bool?
   public var began: Double?, ended: Double?
+  /// What was laid beside the words, on this Mac. Whoever is in the worktree gets it with its first words. It never goes into the issue: others may read that
+  public var pictures: [String]?
   public init(home: String) { self.home = home }
   public var isAtIt: Bool { [.issuing, .making, .working].contains(step) }
   /// so many at the same time; the others wait. (A press begins one anyway)
@@ -142,7 +144,7 @@ extension Worktree {
       case .asks(let words): change(n.id) { $0.why = words }
       case .signedOut(let b): change(n.id) { ($0.chat, $0.why) = (b.spot, T("ยังไม่มีใคร login Claude บนเครื่องนั้น", "Nobody is signed in to Claude on that computer")) }
       case .ready(let b):
-        try await reach.type(words(note, s, issue, number), into: b.id)
+        try await reach.type(words(note, s, issue, number), files: s.pictures ?? [], into: b.id)
         files.note(n.id) { n in n.given = b.spot; if var x = n.split { (x.step, x.chat, x.pane, x.more, x.why) = (.working, b.spot, nil, nil, nil); n.split = x } }
       }
     } catch { fails(n.id, error, back: now(n.id)?.pane == nil ? .queued : nil) }

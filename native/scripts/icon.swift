@@ -14,6 +14,7 @@ let looks: [String: Look] = [
   "grok": Look(top: rgb(0x2A2A2C), bottom: rgb(0x060607), bubble: rgb(0xFAFAFA), star: rgb(0x0A0A0A), rim: rgb(0xFFFFFF, 0.10)),
   "open": Look(top: rgb(0x6C9BFF), bottom: rgb(0x1F55C4), bubble: rgb(0xFFFFFF), star: rgb(0x2D6BE8), rim: rgb(0xFFFFFF, 0.18)),
   "one": Look(top: rgb(0x2FA37C), bottom: rgb(0x0B5B45), bubble: rgb(0xFFFFFF), star: rgb(0x0B6B50), rim: rgb(0xFFFFFF, 0.16)),
+  "discord": Look(top: rgb(0x7C6BE8), bottom: rgb(0x33248F), bubble: rgb(0xFFFFFF), star: rgb(0x3E2DA8), rim: rgb(0xFFFFFF, 0.18)),
   "desk-gold": Look(top: rgb(0xFFD061), bottom: rgb(0xE48A17), bubble: rgb(0xFFFFFF), star: rgb(0x7E430A), rim: rgb(0xFFFFFF, 0.22), lit: rgb(0xF2A024)),
   "desk-lab": Look(top: rgb(0x323A5C), bottom: rgb(0x0B0E1B), bubble: rgb(0xF7C45C), star: rgb(0x3A2205), rim: rgb(0xFFFFFF, 0.14), lit: rgb(0xFFFFFF)),
   // the others one can choose for Oracle Desk (Signs.swift)

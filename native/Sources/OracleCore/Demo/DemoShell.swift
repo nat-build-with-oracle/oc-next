@@ -134,6 +134,12 @@ public final class DemoShell: Shell, @unchecked Sendable {
       (agents[k].pane, agents[k].status) = ("w70:p\(i + 1)", ["done", "done", "working", "idle"][i])
       talks[agents[k].sid] = [Self.line("user", "r\(i)-0", T("สรุปงานวันนี้หน่อย", "How far are you today?"), Date.now.addingTimeInterval(-900)), Self.line("assistant", "r\(i)-1", says[i], Date.now.addingTimeInterval(-840 + 30 * Double(i)))]
     }
+    // (and two more for the page of the rooms: OC_NEXT_ROOM=3)
+    guard ProcessInfo.processInfo.environment["OC_NEXT_ROOM"] == "3" else { return }
+    for (space, name, session, many) in [("w71", "harvest", "library", 7), ("w72", "night-watch", "river", 3)] {
+      spaces[space] = name
+      for (i, k) in agents.indices.filter({ agents[$0].at == "kim@attic.example" && agents[$0].session == session && agents[$0].pane.hasSuffix(":p1") && agents[$0].sid >= Self.sid(20) }).prefix(many).enumerated() { agents[k].pane = "\(space):p\(i + 1)" }
+    }
   }
 
   // ── a new session ──
@@ -197,12 +203,29 @@ public final class DemoShell: Shell, @unchecked Sendable {
   private static let field = "\(String(repeating: "─", count: 80))\n❯ \n\(String(repeating: "─", count: 80))\n  ⏵⏵ bypass permissions on\n"
   /// Pigment carries a bot
   private func argv(_ a: Agent) -> [String] { ["claude", "--dangerously-skip-permissions"] + (a.cwd.contains("pigment") ? ["--channels=plugin:discord@demo"] : []) + ["--resume", a.sid] }
+  /// a server that does not go when it is asked to
+  public nonisolated(unsafe) static var clings = false
+  private var ended: Set<String> = []
+  /// so many spaces were opened for rooms that are made and parted
+  private var fresh = 0
+  /// River has left two behind
+  private func serves(_ script: String) -> Data? {
+    if script.contains(#"\@\@SERVES"#) {
+      guard let a = agents.first(where: { $0.cwd.contains("river-oracle") && script.contains($0.sid) }) else { return Data() }
+      return Data([("4801", "4795 0", "bun"), ("4802", "5173 1", "node")].filter { !ended.contains($0.0) }.map { p, on, name in let w = on.split(separator: " "); return "@@SERVES \(a.sid) \(p) Thu_Dec_31_09:12:44_2026 \(name) \(w[0]) \(w[1])\n" }.joined().utf8)
+    }
+    guard script.contains(#"\@\@STAYS"#) else { return nil }
+    let all = script.matches(of: /(\d+) 'Thu/).map { String($0.1) }
+    if !Self.clings { ended.formUnion(all) }
+    return Data(all.map { (Self.clings ? "@@STAYS " : "@@GONE ") + $0 + "\n" }.joined().utf8)
+  }
   /// where everybody of a space lies: two beside each other, the next two under them
   private func lies(_ w: String) -> String {
     let all = agents.filter { $0.pane.hasPrefix(w + ":") }.map(\.pane)
     return Self.text(["result": ["layout": ["panes": all.enumerated().map { i, p in ["pane_id": p, "rect": ["x": i % 2 * 100, "y": i / 2 * 30, "width": all.count == 1 ? 200 : 100, "height": all.count < 3 ? 60 : 30]] as [String: Any] }]]])
   }
   private func rest(_ script: String, _ at: String) throws -> Data? {
+    if let d = serves(script) { return d }
     func mine() throws -> Int {
       guard let s = script.firstMatch(of: /'"([0-9a-f-]{36})"'/), let p = script.firstMatch(of: /agent get (\S+) </), let i = agents.firstIndex(where: { $0.sid == s.1 && $0.pane == p.1 && $0.at == at }) else { throw PurrError(status: 9, message: "it is not in that pane any more") }
       return i
@@ -213,10 +236,35 @@ public final class DemoShell: Shell, @unchecked Sendable {
       return Data(["@@AGENT " + Self.text(["result": ["agent": ["agent_status": isAsking ? "blocked" : a.status, "workspace_id": w]]]), "@@PROC " + Self.text(["result": ["process_info": ["foreground_processes": [["argv": argv(a), "argv0": "claude", "cwd": a.cwd, "pid": 4711] as [String: Any]]]]]),
         "@@SPACE " + Self.text(["result": ["workspace": ["label": spaces[w] ?? (a.cwd as NSString).lastPathComponent.replacingOccurrences(of: "-oracle", with: ""), "number": 2] as [String: Any]]]), "@@LAYOUT " + lies(w), "@@TALK", "@@SCREEN", Self.field].joined(separator: "\n").utf8)
     }
+    if script.contains("@@MIND"), let f = script.firstMatch(of: /\n\s*F='([A-Za-z]+)'; E='([a-z]*)'; P=(\S+)\n/) {
+      guard let a = agents.first(where: { script.contains("\"\($0.sid)\"") && $0.pane == f.3 && $0.at == at }) else { throw PurrError(status: 9, message: "it is not in that pane any more") }
+      if a.status == "working" { throw PurrError(status: 8, message: PurrError.atWork) }
+      return Data("@@MIND \(f.2.isEmpty ? "medium" : f.2)|  ⎿  Set model to \(["Opus": "Opus 5.6", "Fable": "Fable 5.2", "Sonnet": "Sonnet 5.6", "Haiku": "Haiku 5.5"][String(f.1)] ?? String(f.1)) for this session only\n".utf8)
+    }
+    if script.contains("@@HOME") {
+      return Data(script.matches(of: /\nat (\d+) (\S+) ([0-9a-f-]{36})/).compactMap { m in
+        guard let a = agents.first(where: { $0.at == at && $0.pane == m.2 && $0.sid == m.3 }) else { return nil }
+        let w = String(a.pane.prefix { $0 != ":" }), isTree = a.cwd.contains("/wt/")
+        var told: [String: Any] = ["workspace_id": w, "label": spaces[w] ?? (a.cwd as NSString).lastPathComponent.replacingOccurrences(of: "-oracle", with: "")]
+        if isTree { told["worktree"] = ["checkout_path": a.cwd, "repo_root": a.cwd.components(separatedBy: "/wt/")[0]] }
+        return "@@HOME \(m.1) " + Self.text(["result": ["workspace": told]]) + "\n"
+      }.joined().utf8)
+    }
+    if script.contains("@@AWAY") {
+      var out = ""
+      for m in script.matches(of: /\naway (\S+) \S+ "\$\(printf %s '([A-Za-z0-9+\/=]*)'/) {
+        guard let k = agents.firstIndex(where: { $0.at == at && $0.pane == m.1 }) else { continue }
+        fresh += 1; let w = "w\(500 + fresh)"
+        spaces[w] = Data(base64Encoded: String(m.2)).map { String(decoding: $0, as: UTF8.self) }
+        agents[k].pane = "\(w):p1"; out += "@@AWAY \(m.1) \(w):p1\n"
+      }
+      return Data(out.utf8)
+    }
     if script.contains("@@SITS"), let p = script.firstMatch(of: /P=\(([^)]*)\)/) {
-      let all = p.1.split(separator: " ").map(String.init), w = "w\(400 + agents.count)"
-      // (they come into the space of the first, which was opened under the old name)
-      spaces[w] = all.first.flatMap { spaces[String($0.prefix { $0 != ":" })] }
+      fresh += 1
+      let all = p.1.split(separator: " ").map(String.init), w = "w\(400 + agents.count + fresh)", made = script.firstMatch(of: /\nL="\$\(printf %s '([A-Za-z0-9+\/=]*)'/).flatMap { Data(base64Encoded: String($0.1)) }.map { String(decoding: $0, as: UTF8.self) }
+      // (they come into the space of the first, which was opened under the old name; or into a new one)
+      spaces[w] = made ?? all.first.flatMap { spaces[String($0.prefix { $0 != ":" })] }
       for (i, x) in all.enumerated() { if let k = agents.firstIndex(where: { $0.at == at && $0.pane == x }) { agents[k].pane = "\(w):p\(i + 1)" } }
       return Data("@@SITS \(all.indices.map { "\(w):p\($0 + 1)" }.joined(separator: " "))\n".utf8)
     }
@@ -233,12 +281,16 @@ public final class DemoShell: Shell, @unchecked Sendable {
       return Data("@@PANE \(a.pane.split(separator: ":")[0]) \(a.pane) \(name)\n".utf8)
     }
     // (the screen of one that has just come up)
-    if !script.contains("agent get"), script.contains("pane read"), let p = script.firstMatch(of: /pane read (w3\d\d:p1) --source/), agents.contains(where: { $0.at == at && $0.pane == p.1 }) { return Data(Self.field.utf8) }
+    if !script.contains("agent get"), !script.contains("agent prompt"), script.contains("pane read"), let p = script.firstMatch(of: /pane read (w3\d\d:p1) --source/), agents.contains(where: { $0.at == at && $0.pane == p.1 }) { return Data(Self.field.utf8) }
     if script.contains("/keep\""), script.contains("\"longrun\"") { return Data() }
     return nil
   }
   /// a made-up computer that answered until now, and does not any more
   public nonisolated(unsafe) static var hushed: String?
+  /// so long the other computers take for every answer (OC_NEXT_LATE, in seconds)
+  private static let late = Duration.seconds(ProcessInfo.processInfo.environment["OC_NEXT_LATE"].flatMap(Double.init) ?? 0.04)
+  /// and so long this one does (OC_NEXT_HERE, in seconds): the pointer is on the page before anybody is
+  private static let here = Duration.seconds(ProcessInfo.processInfo.environment["OC_NEXT_HERE"].flatMap(Double.init) ?? 0.005)
   /// a line that breaks while words are sent. before: they did not get there; after: they did, and nobody hears of it; picture: the picture did not arrive. slow: so many seconds it takes
   public nonisolated(unsafe) static var breaks: String?, slow = 0.0
   /// Petkeeper is another Pigment, of somebody else
@@ -255,15 +307,17 @@ public final class DemoShell: Shell, @unchecked Sendable {
   }
   /// what got into a chat, and whose
   public nonisolated(unsafe) static var sent: [String] = []
+  /// so many pictures were fetched from the disk of a computer
+  public nonisolated(unsafe) static var fetched = 0
   public static let places: Places = { var p = Places(); p.accounts = ["kim@attic.example", "ada@garden.example", "kim@barn.example"]; p.asksHerdr = false; return p }()
 
   private static func text(_ o: Any) -> String { (try? JSONSerialization.data(withJSONObject: o, options: [.sortedKeys, .withoutEscapingSlashes])).map { String(decoding: $0, as: UTF8.self) } ?? "" }
   private static func iso(_ d: Date) -> String { let f = ISO8601DateFormatter(); f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]; return f.string(from: d) }
   private static func line(_ role: String, _ id: String, _ s: String, _ at: Date) -> String {
-    text(["type": role, "uuid": id, "timestamp": iso(at), "message": ["role": role, "model": "claude-opus-5-6", "content": role == "user" ? s as Any : [["type": "text", "text": s]]]])
+    text(["type": role, "uuid": id, "timestamp": iso(at), "effort": "medium", "message": ["role": role, "model": "claude-opus-5-6", "content": role == "user" ? s as Any : [["type": "text", "text": s]]]])
   }
   private static func step(_ id: String, _ tool: String, _ what: String, _ at: Date, done: Bool, got: Any = "ok") -> [String] {
-    let use = text(["type": "assistant", "uuid": id + "t", "timestamp": iso(at), "message": ["role": "assistant", "content": [["type": "tool_use", "id": id + "u", "name": tool, "input": tool == "Bash" ? ["command": what] : ["file_path": what]]]]])
+    let use = text(["type": "assistant", "uuid": id + "t", "timestamp": iso(at), "effort": "medium", "message": ["role": "assistant", "model": "claude-opus-5-6", "content": [["type": "tool_use", "id": id + "u", "name": tool, "input": tool == "Bash" ? ["command": what] : ["file_path": what]]]]])
     let back = text(["type": "user", "uuid": id + "r", "timestamp": iso(at), "message": ["role": "user", "content": [["type": "tool_result", "tool_use_id": id + "u", "content": got]]]])
     return done ? [use, back] : [use]
   }
@@ -330,7 +384,7 @@ public final class DemoShell: Shell, @unchecked Sendable {
       return Data("@@WAS \(was)\n".utf8)
     }
     if script == Scripts.kind { return Data((account.isHere ? "MacBook Air" : account.target.contains("attic") ? "Mac mini" : "chassis 3").utf8) }
-    try? await Task.sleep(for: .milliseconds(account.isHere ? 5 : 40))
+    try? await Task.sleep(for: account.isHere ? Self.here : Self.late)
     if let h = Self.hushed, account.target.contains(h) { throw PurrError(status: 503, message: "Connection timed out during banner exchange") }
     if account.target.contains("barn") { throw PurrError(status: 503, message: "ssh: connect to host barn port 22: Operation timed out") }
     if script.contains("@@SLEPT") { try? await Task.sleep(for: .seconds(0.8)) }
@@ -357,6 +411,7 @@ public final class DemoShell: Shell, @unchecked Sendable {
       if script.contains("MIME::Base64"), let b = script.firstMatch(of: /' ([0-9a-f-]{36}) ([A-Za-z0-9+\/=]+)\n$/), let f = Data(base64Encoded: String(b.2)) {
         let path = String(decoding: f, as: UTF8.self)
         guard talks[String(b.1)]?.contains(where: { $0.contains(path) }) == true, let d = files[account.target + path] else { throw PurrError(status: 4, message: "no picture there") }
+        Self.fetched += 1
         return Data(d.base64EncodedString().utf8)
       }
       guard let s = script.firstMatch(of: /'"([0-9a-f-]{36})"'/), let i = agents.firstIndex(where: { $0.sid == s.1 && $0.at == account.target }) else { throw PurrError(status: 9, message: "it is not in that pane any more") }
