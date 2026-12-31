@@ -587,16 +587,16 @@ public final class Reach: Reaching, @unchecked Sendable {
     return to
   }
   /// kept here under a name of its own, until a message takes it along
-  func keep(_ d: Data, _ name: String) throws -> String {
-    guard d.count <= SentFile.most else { throw PurrError.tooLarge }
+  func keep(_ d: Data, _ name: String, isLarge: Bool = false) throws -> String {
+    guard isLarge || d.count <= SentFile.most else { throw PurrError.tooLarge }
     let (d, name) = SentFile.ready(d, name), mine = SentFile.name(name)
     try d.write(to: sent.appending(path: mine), options: .atomic)
     try? FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: sent.appending(path: mine).path)
     return mine
   }
   public func upload(_ file: URL, name: String, mediaType: String) async throws -> WireUpload {
-    guard let size = (try? FileManager.default.attributesOfItem(atPath: file.resolvingSymlinksInPath().path))?[.size] as? Int else { throw PurrError.unreadable }
-    guard size <= SentFile.most else { throw PurrError.tooLarge }
+    let size = try SentFile.size(file)
+    if size > SentFile.most { let kept = try await Task.detached { [self] in try copies(file, name, size) }.value; return WireUpload(path: kept, mediaType: Transcript.mediaType(kept)) }
     let kept = try await Task.detached { [self] in guard let d = try? Data(contentsOf: file) else { throw PurrError.unreadable }; return try keep(d, name) }.value
     return WireUpload(path: kept, mediaType: Transcript.mediaType(kept))
   }
@@ -610,6 +610,8 @@ public final class Reach: Reaching, @unchecked Sendable {
   /// where a file lies in an account. It goes there once, however many chats there get it, also at the same moment
   private var placed: [String: Task<String, Error>] = [:]
   private var carrying: [Account: Int] = [:]
+  /// A large one is on its way to the computer of this chat as soon as it is here: by the time the words are written it may be there
+  func carries(_ name: String, for s: String) { if let b = body(s), !b.account.isHere, (try? SentFile.size(sent.appending(path: name))) ?? 0 > SentFile.most { Task { _ = try? await place(name, in: b.account) } } }
   private func place(_ name: String, in a: Account) async throws -> String {
     let mine = sent.appending(path: name)
     guard SentFile.isName(name), FileManager.default.fileExists(atPath: mine.path) else { throw PurrError(status: 404, message: PurrError.unreadable.message) }
@@ -620,7 +622,8 @@ public final class Reach: Reaching, @unchecked Sendable {
         // (a large one may fill the line for longer than a look at that computer waits: its chats stay in the list meanwhile)
         lock.withLock { carrying[a, default: 0] += 1 }
         defer { lock.withLock { carrying[a, default: 1] -= 1 } }
-        let d = try Data(contentsOf: mine), out = try await shell.run(Scripts.put(name, d.count), in: a, wait: 120, feed: d)
+        // (read from the disk as it goes, however large it is. A megabyte a second at least)
+        let d = try Data(contentsOf: mine, options: .mappedIfSafe), out = try await shell.run(Scripts.put(name, d.count), in: a, wait: 120 + Double(d.count) / 1_000_000, feed: d)
         let path = String(decoding: out, as: UTF8.self).split(separator: "\n").last.map(String.init) ?? ""
         guard path.hasPrefix("/"), path.hasSuffix(name) else { throw PurrError(status: 502, message: PurrError.notWhole) }
         return path
