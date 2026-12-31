@@ -95,6 +95,15 @@ extension Stage {
     case "topic": nav.newTopic()
     case "retry": if let c = nav.chat { store.retry(c) }
     case "model": if let c = nav.chat { store.setModel(v, for: c) }
+    // Oracle One: mind (with which model the open chat thinks), think=FAMILY[/EFFORT] (another one, for it alone). Oracle Desk has the same two for the card that is open
+    case "mind", "think":
+      guard let id = nav.current?.session, let reach = store.api as? any Reaching else { return await boot.ownStep?(name, v) ?? false }
+      let turn = MindTurn.of(id), p = v.split(separator: "/").map(String.init)
+      var now: String { Minds.shared.of[id].map { "\($0.name) \($0.effort ?? "-")" } ?? "none" }
+      if name == "mind" { print("MIND \(now)"); break }
+      turn.takes(id, reach, p.first ?? "", p.count > 1 ? p[1] : nil)
+      for _ in 0..<900 where turn.isGoing { try? await Task.sleep(for: .milliseconds(50)) }
+      print("THOUGHT \(now) | \(turn.trouble ?? "")")
     case "say": if let c = nav.chat { store.say(v, to: c) }
     case "draft": nav.conversation?.draft = v
     case "send": if let c = nav.chat { store.send(c) }

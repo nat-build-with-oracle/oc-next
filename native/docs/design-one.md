@@ -90,6 +90,18 @@ cannot be taken back. *See the answers* is one page with what everybody said to 
 
 Words for several do not bring twenty chats to the top of *Recent*.
 
+## Another model
+
+Over the field of an open chat, at the right, stands with which model it thinks and how hard: *Opus 5.6 · medium* (`MindLine.swift`, on the Mac, an iPad and an iPhone). The menu, the question before another
+model and all words are those of [Oracle Desk](design-desk.md#another-model): both apps have them from the kit (`OracleKit/MindMenu.swift`).
+
+- **Only for a Claude Code that is awake**, once it has said something. Not on the page of all its places, nor while words go to several: they are not for this one alone.
+- **Nothing is asked for it.** It is read from the messages that the open chat has anyway. A device gets it with them, and has the Mac change it (`POST /one/think`).
+- **It has no ground and no frame.** The chat runs behind the field, so it fades out before it comes to these words. The fade lies under everything else at the field.
+- **Why it did not work** stands beside it for eight seconds, as long as it needs to be. The field does not move for it.
+
+`scripts/minds.sh` proves it with the real Claude Code, for both apps and for a device.
+
 ## Whose words
 
 Agents write to each other through the same line (`herdr agent prompt`), and a transcript has no word for it. `Writers.swift` tells them by how
@@ -135,6 +147,10 @@ Not there yet: topics, groups and tasks (they belong to one purrbot). New sessio
 A pane that waits for an answer shows a menu; the card in the chat shows the same, and what one picks goes in as keys (`Reading.menu`, `Reach.choose`). **Nobody says what they did not choose**: the
 cursor goes to the choice first, the screen is read again, and Return is pressed only when the pane shows that choice under the same question. The menu itself is read by rules that were taken
 off screens of a real Claude Code (`scripts/real/screens`): a description that begins with "2. " or speaks of "esc to cancel" is a description.
+
+**And nobody answers for somebody else.** A Mac and an iPad may answer at the same moment, or two people. So the question travels with the answer, and each key is pressed only while that question stands
+there as it was seen, one after the other: whoever presses one is alone with that chat until its screen shows what the key did (`Scripts.alone`, in the account where the pane is). One of them is heard,
+the other one is told that nothing was sent. `scripts/both.sh` proves it: two apps, one of them through the door as an iPad comes in, and the real Claude Code.
 
 | Claude Code shows | The card |
 |---|---|

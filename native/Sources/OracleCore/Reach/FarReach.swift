@@ -387,12 +387,13 @@ public final class FarReach: Reaching, @unchecked Sendable {
     guard path.hasPrefix("shot:"), let i = path.lastIndex(of: "/") else { throw PurrError(status: 404, message: "no picture") }
     return try await line.fetch("/one/shot?id=\(line.esc(String(path[path.index(path.startIndex, offsetBy: 5)..<i])))&at=\(line.esc(String(path[path.index(after: i)...].prefix { $0 != "." })))", wait: 90)
   }
-  public func choose(_ s: String, option: Int?, text: String?, cancel: Bool) async throws { try await choose(s, option: option, several: nil, text: text, cancel: cancel) }
-  public func choose(_ s: String, several: [Int], text: String?) async throws { try await choose(s, option: nil, several: several, text: text, cancel: false) }
-  private func choose(_ s: String, option: Int?, several: [Int]?, text: String?, cancel: Bool) async throws {
-    guard let m = lock.withLock({ menus[s] }) else { throw PurrError.late }
-    try await line.post("/one/choose", DoorChoice(id: s, menu: m, option: option, several: several, text: text, cancel: cancel), wait: 28)
+  public func choose(_ s: String, option: Int?, text: String?, cancel: Bool) async throws { try await choose(s, option: option, several: nil, text: text, cancel: cancel, of: last(s)) }
+  public func choose(_ s: String, several: [Int], text: String?) async throws { try await choose(s, option: nil, several: several, text: text, cancel: false, of: last(s)) }
+  public func choose(_ s: String, option: Int?, several: [Int]?, text: String?, cancel: Bool, of q: WireMenu) async throws {
+    try await line.post("/one/choose", DoorChoice(id: s, menu: q, option: option, several: several, text: text, cancel: cancel), wait: 28)
   }
+  /// what this device saw there last
+  private func last(_ s: String) throws -> WireMenu { if let m = lock.withLock({ menus[s] }) { return m }; throw PurrError.late }
   public func approve(_ id: String, allow: Bool, always: Bool, reason: String?) async throws {
     try await line.post("/one/allow", DoorVerdict(id: id, allow: allow, always: always, reason: reason), wait: 20)
     lock.withLock { asks.removeAll { $0.id == id } }

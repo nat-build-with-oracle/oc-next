@@ -117,7 +117,12 @@ enum Level: String, CaseIterable {
   /// How the person has chosen to group it, and that is the first page. The button of the left thumb walks past the other ways, and chooses none
   private(set) var chosen: Level { didSet { if remembers { UserDefaults.standard.set(chosen.rawValue, forKey: "chosen") } } }
   /// What stands under the head (Packs.swift): the list of `level`, Tasks, Canvas, all apps, or the page of one. An older app of this name reads "level" alone and finds a list there
-  private(set) var page: Page { didSet { if remembers { UserDefaults.standard.set(page.id, forKey: "page") } } }
+  private(set) var page: Page { didSet { if pile != nil { pile = nil }; if remembers { UserDefaults.standard.set(page.id, forKey: "page") } } }
+  /// What nobody has read yet stands in the place of the list (UnreadPage.swift). Whoever goes anywhere, also to the list, has closed it
+  var pile: Pile?
+  /// those whose words are not known here, and that were read all the same: until they work again
+  var unheard: Set<String> = []
+  @ObservationIgnored var finished: (of: Finished, all: Set<String>)?
   /// how the person has put the apps on this device
   var places: PackPlaces { didSet { if remembers, places != oldValue { UserDefaults.standard.set(try? JSONEncoder().encode(places), forKey: "packs") } } }
   /// computers and teams that somebody opened or closed by hand, other than the level has them
@@ -138,12 +143,12 @@ enum Level: String, CaseIterable {
   #endif
   /// Those at work stand large on the first page, and in one line on every other one: there one is about something else. What the person turned by hand stays so, for each page by itself
   var showsWork: Bool {
-    get { workTurned[turnedKey] ?? (isFirst && !wasPutAway) }
+    get { workTurned[turnedKey] ?? (isFirst && pile == nil && !wasPutAway) }
     set { workTurned[turnedKey] = newValue }
   }
   var isFirst: Bool { list == chosen }
   /// (where the Dock stands those at work are one line, until somebody unfolds them there: what was remembered of these pages before is not asked)
-  private var turnedKey: String { isFirst ? "first" : (hasDock ? "dock " : "") + page.id }
+  private var turnedKey: String { pile != nil ? "unread" : isFirst ? "first" : (hasDock ? "dock " : "") + page.id }
   /// whoever comes to the first page finds those at work unfolded, also if they were folded there the last time
   func comesHome() { if workTurned["first"] != true { workTurned["first"] = true } }
   /// counts every way home: the page goes to its top
@@ -235,23 +240,24 @@ enum Level: String, CaseIterable {
   /// the one with most sessions on top; those that do not answer last
   /// Put together once for everything that asks: the pins, those at work, whom one talks to a lot and who stopped last all go through it, with every bit of news
   var machines: [Machine] {
-    let b = reach.board, now = Heard(souls: b.souls, accounts: b.accounts, mute: b.accounts.map { $0.quiet != nil }, rousing: Resting.shared.rousing)
+    let b = reach.board, now = Heard(souls: b.souls, accounts: b.accounts, mute: b.accounts.map { $0.quiet != nil }, rousing: Resting.shared.rousing, unread: unread)
     if let g = grouped, g.of == now { return g.all }
     let all = groups()
     grouped = (now, all)
     return all
   }
   /// all that the list of computers is made of. (mute: silence comes with the clock, and changes nothing else)
-  private struct Heard: Equatable { let souls: [Soul], accounts: [AccountState], mute: [Bool], rousing: Set<String> }
+  private struct Heard: Equatable { let souls: [Soul], accounts: [AccountState], mute: [Bool], rousing: Set<String>, unread: Set<String> }
   @ObservationIgnored private var grouped: (of: Heard, all: [Machine])?
+  /// What a session does, as every page shows it: on a computer that is silent nobody is known to work, and whoever has finished is ready as soon as the answer was read somewhere (UnreadPage.swift)
+  private func shown(_ b: Session, mute: Bool, _ unread: Set<String>) -> Session { var b = b; if mute && b.status == "working" || b.status == "done" && !unread.contains(b.id) { b.status = "idle" }; return b }
   private func groups() -> [Machine] {
-    let b = reach.board, every = b.souls.flatMap(\.bodies), asleep = every.filter(\.isAsleep).map { s in var s = s; if Resting.shared.rousing.contains(s.id) { s.status = "waking" }; return s }, awake = every.filter { !$0.pane.isEmpty && !$0.isWaking }, here = b.accounts.first { $0.account.isHere }?.host ?? "", names = names
+    let unread = unread, b = reach.board, every = b.souls.flatMap(\.bodies), asleep = every.filter(\.isAsleep).map { s in var s = s; if Resting.shared.rousing.contains(s.id) { s.status = "waking" }; return s }, awake = every.filter { !$0.pane.isEmpty && !$0.isWaking }, here = b.accounts.first { $0.account.isHere }?.host ?? "", names = names
     // another account of this very computer, that has not said yet what it is called
     func host(_ a: AccountState) -> String { ["localhost", "127"].contains(a.host) ? here : a.host }
     return Dictionary(grouping: b.accounts, by: host).filter { !$0.key.isEmpty }.map { h, accounts in
       let crews = accounts.flatMap { a in
-        // nobody knows whether somebody works on a computer that is silent
-        let own = awake.filter { $0.account == a.account }.map { s in var s = s; if a.quiet != nil, s.status == "working" { s.status = "idle" }; return s }, rest = asleep.filter { $0.account == a.account }, all = Set((a.sessions ?? []) + (own + rest).map(\.hsession))
+        let own = awake.filter { $0.account == a.account }.map { shown($0, mute: a.quiet != nil, unread) }, rest = asleep.filter { $0.account == a.account }, all = Set((a.sessions ?? []) + (own + rest).map(\.hsession))
         return all.map { s in Crew(account: a.account, user: a.user, host: h, session: s, sessions: own.filter { $0.hsession == s }.sorted(names: names), asleep: rest.filter { $0.hsession == s }.sorted { ($1.slept ?? 0, $0.id) < ($0.slept ?? 0, $1.id) }) }
       }
       return Machine(id: h, isHere: h == here, accounts: accounts, crews: crews.sorted { ($1.sessions.count, $0.session, $0.user) < ($0.sessions.count, $1.session, $1.user) })
@@ -449,6 +455,7 @@ enum Level: String, CaseIterable {
     let now = Set(reach.board.souls.flatMap(\.bodies).filter { $0.status == "working" }.map(\.id))
     for id in running.subtracting(now) { stopped[id] = Date.now.timeIntervalSince1970 * 1000 }
     running = now
+    if !unheard.isDisjoint(with: now) { unheard.subtract(now) }
   }
   static func ago(_ ms: Double) -> String {
     let s = Date.now.timeIntervalSince1970 - ms / 1000
@@ -554,8 +561,7 @@ enum Level: String, CaseIterable {
   /// Every computer and worktree an oracle is on. Always in the same order, so that a finger learns where each one stands: by computer, and there its own
   /// folder before the worktrees
   func spots(of s: Session) -> [Spot] {
-    // (on a computer that is silent nobody is known to work: here as in the list of computers)
-    let me = me, mute = Set(reach.board.accounts.filter { $0.quiet != nil }.map(\.account)), all = (reach.board.soul(of: s.chat)?.bodies ?? []).filter { !$0.pane.isEmpty && !$0.isWaking }.map { b in var b = b; if b.status == "working", mute.contains(b.account) { b.status = "idle" }; return b }
+    let me = me, unread = unread, mute = Set(reach.board.accounts.filter { $0.quiet != nil }.map(\.account)), all = (reach.board.soul(of: s.chat)?.bodies ?? []).filter { !$0.pane.isEmpty && !$0.isWaking }.map { shown($0, mute: mute.contains($0.account), unread) }
     return all.map { x in Spot(session: x, symbol: symbol(of: x), at: at(x), what: x.job(me) ?? x.says(me) ?? L("แชทหลัก", "main chat"), isJob: x.worktree != nil, about: [Mood(x).words, x.worktree == nil ? nil : x.says(me)].compactMap { $0 }.joined(separator: " · ")) }
       .sorted { a, b in
         a.at != b.at ? a.at.localizedStandardCompare(b.at) == .orderedAscending : a.isJob != b.isJob ? !a.isJob : a.isJob && a.what != b.what ? a.what.localizedStandardCompare(b.what) == .orderedAscending : a.session.pane.localizedStandardCompare(b.session.pane) == .orderedAscending
@@ -603,7 +609,7 @@ enum Level: String, CaseIterable {
     w.draft = ""; read(s)
     if let now = looked(s), now.draft.isEmpty { now.draft = words }
   }
-  private func reads(_ s: Session, _ beside: Bool, all: Bool) { (horn, lastAway, lastShut) = (nil, nil, nil); hears(s); if lastPlace[soul(s)] != s.spot { lastPlace[soul(s)] = s.spot }; let w = card(for: s, beside: beside); w.look(s); w.turn(all: false); if all { w.turn(all: true) }; evens() }
+  private func reads(_ s: Session, _ beside: Bool, all: Bool) { (horn, lastAway, lastShut) = (nil, nil, nil); hears(s); if !Boot.shared.store.news.known.contains(s.id), s.status == "done" { unheard.insert(s.id) }; if lastPlace[soul(s)] != s.spot { lastPlace[soul(s)] = s.spot }; let w = card(for: s, beside: beside); w.look(s); w.turn(all: false); if all { w.turn(all: true) }; evens() }
   /// Oracle One sends somebody here: their card, as soon as their computer has answered
   func shows(_ chat: ChatID) {
     Task {
@@ -634,8 +640,8 @@ enum Level: String, CaseIterable {
     told = Told(face: face(s), who: names[s.id] ?? s.soul, what: L("ปักหมุดแล้ว", "is pinned")) { [weak self] in guard let self else { return }; files.update { st in if !was.contains(k) { st.pinned.removeAll { $0 == k } } }; if pinsAside { setPins() } }
   }
   func pin(_ s: Session, _ on: Bool) { let k = s.spot; files.update { st in st.pinned.removeAll { $0 == k }; if on { st.pinned.append(k) } } }
-  /// another app of this Mac may have changed them
-  func reread() { files.reload() }
+  /// Another app of this Mac may have changed them, or how far a chat was read. (And whoever stands open is read as soon as the words are noted)
+  func reread() { let store = Boot.shared.store; if files.reload() || opened.contains(where: { w in w.session.map { store.news.new.contains($0.id) } == true }) { store.seesNews() } }
 
   // ── a new session ──
   func start(_ machine: Machine? = nil, _ crew: Crew? = nil) { opener = Opener(self, machine?.id, crew?.id) }
@@ -644,7 +650,7 @@ enum Level: String, CaseIterable {
   func arrived(_ b: Session) { opener = nil; point(at: b) }
   func point(at b: Session) {
     // (only in the list does anybody stand)
-    if !page.isList { page = .level(level) }
+    if !page.isList || pile != nil { page = .level(level) }
     if level == .works { if let w = works.first(where: { $0.sessions.contains { $0.id == b.id } }) { turned.insert(w.id) } }
     if let m = machines.first(where: { $0.id == b.host }), !isOpen(m) { turn(m) }
     // (a herdr session that was empty until now stands in the list with the next look)

@@ -25,6 +25,8 @@ struct Composer: View {
     let trouble = LineTrouble.now(nav.store), cast = Casts.shared.isShut || (to.scope != nil && (to.scope != .all || Casts.shared.last?.failed.isEmpty != false)) ? nil : Casts.shared.last
     VStack(spacing: 8) {
       if let cast { CastNote(nav: nav, cast: cast).transition(.opacity.combined(with: .offset(y: 8))) }
+      // (words for several say nothing of this one's model)
+      if nav.page != .all, !to.isWide, let b = Here.board.body(chat.id), MindLine.shows(b) { MindLine(b: b, c: c).padding(.trailing, 6).transition(.opacity) }
       VStack(spacing: 0) {
         SharedNotes(nav: nav, chat: chat.id)
         if to.scope != nil { SendBar(nav: nav, to: to); Hair() }

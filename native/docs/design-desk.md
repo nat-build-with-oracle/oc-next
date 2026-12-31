@@ -6,7 +6,7 @@ Oracle One, and a button there leads back.
 
 ## The page
 
-- **One number**: all sessions, on so many computers. Under it how many work, have finished, are free, and wait for you.
+- **One number**: all sessions, on so many computers. Under it how many work, have finished, are free, and wait for you. *Done, unread* is a button (Not read yet, below).
 - **At work**: every oracle that works at this moment or waits for you, and nobody else, large and once, in a ring that turns, with what it does and where. One that is in several places has them as
   small moons on its ring, in the colours of what goes on there, and those at work have a line each under its name: a click reads there. Everybody is as wide as everybody else.
   **The newest stands in front**: whoever begins to work, or to wait for you (in orange), comes in at the left and pushes the others on. One who stops stays for 20 seconds, because most of them go on at once, and
@@ -252,6 +252,22 @@ it said that. It is an app of ours as Rooms is: in Apps, and in the bar (⌘7) o
 - A computer that does not answer is named, so that nobody takes its oracles for idle. Today is read anew once a minute, and only while somebody sees the page; a day that is over once.
 - It is not the badge of `Heat.swift`: that one says whom the *person* writes to most.
 
+## Not read yet
+
+Everybody who has finished and has something for you that you have not read, in one place (`UnreadPage.swift`, the rule in `OracleCore/Unread.swift`). A press on *16 done, unread* in the head brings it in the place of the list, on the
+Mac, the iPad and the iPhone; a second press, Esc, the way home or any other page takes it away. The head stays as it is, and those at work are one line meanwhile.
+
+- **A row** says who, which work, on which computer, when, and up to two lines of the last answer to you. The last to speak stands on top. A press opens the chat beside it, and it is read; its row stays, grey, until the next one is
+  pressed. *Read* clears one: under the pointer on a Mac, a round check on an iPad, behind the row (drawn to the left) on a phone. *All read* clears all of them, and for twelve seconds the same button is *Undo*.
+- **One truth.** It uses the marks of Oracle One, "read up to this line". Read here it is read in Oracle One and on every device, and the other way round. The number in the head, the ticks and the list are made of the same set.
+  A chat counts as read while it stands open in a window in front, wherever on the page it was opened.
+- **Only what answers you.** Agents talk to each other all day: whoever has only answered another agent is *ready*, as in Oracle One.
+- **Where it begins**: with whatever has a dot in Oracle One. The first app of a Mac that knows this rule writes down when it came; whoever was never opened in an app counts as read up to that moment. A device hears it from its Mac.
+- **herdr's own mark stays.** Its sidebar shows the dot until somebody goes to that pane, because nobody's focus moves for something that was read in an app. Whoever was looked at in the terminal is read, and stands in no list here.
+- **It costs nothing**: the last lines are there already (`lasts.json`, or the open line of a device). No question goes to the Mac, no clock runs, and of a long list only the rows are laid out that one sees. On a Mac without Oracle One
+  nobody knows the words: then herdr's word alone counts, and a row says to open the chat.
+- `scripts/unread.sh` proves it, with Oracle One beside it and as a device.
+
 ## A large file
 
 A picture goes to the Mac at once. What has more than 20 megabytes, a film from the iPad mostly, goes in pieces of eight, up to two gigabytes (`OracleCore/Reach/BigFile.swift`).
@@ -328,13 +344,14 @@ An orb of dark glass that moves with the voice (`VoicePage.swift`; `Orb.swift` a
 
 ## Another model
 
-Over the field of a chat stands, small, with which model it thinks and how hard: *Opus 5.6 · medium* (`MindLine.swift`). Claude Code writes both beside everything it says, so nobody is asked and nothing is read twice.
+Over the field of a chat stands, small, with which model it thinks and how hard: *Opus 5.6 · medium* (`MindLine.swift`). Claude Code writes both beside everything it says, so nobody is asked and nothing is read twice. [Oracle One](design-one.md#another-model) has the same menu, out of the kit.
 
 - **Pressed, another one is chosen**: Opus, Fable, Sonnet or Haiku, and how hard, from low to max. It holds for this one alone. What new sessions begin with stays as it was.
 - **Another model costs once.** Its next answer reads the whole conversation anew, so the app asks first. How hard it thinks changes without a question.
 - **Not while it works**: the choices are grey until it is through.
 - **How it is done** (`OracleCore/Reach/Minds.swift`): the list that `/model` brings up is walked through as a person would, looked at after every step, and left with Esc when anything is not as expected. `/model NAME` and `/effort LEVEL` would be shorter, but they change the choice for every new session of that account.
 - What somebody has half written in that terminal is put aside and stands there again afterwards.
+- It is done only when herdr takes words there again: for a moment after the list has gone it still calls the terminal blocked, and would refuse the next message.
 - `scripts/minds.sh` proves it with the real Claude Code. Run it after each update of Claude Code: that list is its own, and may change.
 
 ## Asking one who sleeps
