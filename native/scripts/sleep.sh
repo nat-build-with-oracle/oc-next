@@ -2,7 +2,7 @@
 # Proves that an oracle can be let sleep and woken (Sources/OracleCore/Reach/Sleeping.swift, OracleDesk/Sleep.swift): the real Oracle Desk, the real scripts and the real herdr, in a
 # home and a herdr session made up for this, with a stand-in for Claude Code (scripts/sleep/claude.py). No oracle, no account and no pane of yours is touched, and nothing is seen.
 #   swift build -c release --scratch-path .build-release --product OracleDesk && EXE=.build-release/release/OracleDesk scripts/sleep.sh      ends with the number of failures
-# Three minutes. ONE=.../OracleOne asks the way of a device, too, and OLD=… beside it an Oracle One from before servers. KEEP=1 leaves its home there.
+# Four minutes. ONE=.../OracleOne asks the way of a device, too, and OLD=… beside it an Oracle One from before servers. KEEP=1 leaves its home there.
 set -uo pipefail
 cd "$(dirname "$0")/.."
 exe="$PWD/${EXE:-.build-one/debug/OracleDesk}"; one="${ONE:-}"; [ -z "$one" ] || one="$PWD/$one"; old="${OLD:-}"; out="$(mktemp -d /tmp/oc-sleep.XXXXXX)" || exit 2; n=0; 
@@ -160,7 +160,7 @@ sleep 9.5   # (the question comes back when the words that came between are gone
 step "press=Let it sleep" 5; step naps; step quit; wait $app; unset OC_NEXT_DESK_SOCK; cp "$log" "$out/heard7"
 check "an agent may let itself sleep, when its turn is over" cmd2 '"said":"good night: river@' && check "and does" list2 '"asleep":\[\{[^]]*"oracle":"River"'
 check "for somebody else the person is asked" cmd1 'the person is asked: solis@' && check "in the app" cmd1.tree 'wants Solis on .* to sleep' && check "and until then nothing happens" list2 '"oracle":"Solis","pinned":false,"state":"(working|free|finished)"'
-check "waking is free, with words, which say whose they are" cmd3 'awake: river@.* and it has your words' && check "they arrive" heard7 "SAID $(id river | tail -c 5) \[[a-z0-9]+: River, desk\] The gate is open"
+check "waking is free, with words, which say whose they are" cmd3 'awake: river@.* and it has your words' && check "they arrive" heard7 "SAID $(id river | tail -c 5) \[[a-z0-9-]+: River, desk\] The gate is open"
 check "who is awake is not woken" cmd4 'river@.* is awake' && check "nor who is not there" cmd5 'nobody is called nobody'
 check "desk list says who sleeps" list '"asleep":[0-9]+'
 check "a press gives the yes" cmd 'NAPS .*Solis@'
@@ -172,6 +172,7 @@ rm "$HOME/.local/bin/herdr"; cat > "$HOME/.local/bin/herdr" <<W
 case "\$*" in
   *"agent get"*) [ -e "$HOME/late" ] && { o="\$("$herdr" "\$@" 2>&1)"; c=\$?; f="$out/seen.\${!#}"
     case "\$o" in *'"agent_session":{'*) printf '%s\n' "\$o" > "\$f"; i="\$(printf %s "\$o" | sed -E 's/.*"agent_session":[{][^}]*"value":"([^"]*)".*/\1/')"; grep -qsF "END \$i" "$HOME/heard" && echo "\${!#}" >> "$out/stale";; *) [ -s "\$f" ] && { cat "\$f"; rm "\$f"; echo "\${!#}" >> "$out/stale"; exit 0; };; esac; printf '%s\n' "\$o"; exit \$c; };;
+  *"pane read"*) [ -e "$HOME/dull" ] && sleep 0.6;;
   *"pane close"*) [ -e "$HOME/stuck" ] && { echo '{"error":{"code":"busy","message":"not now"}}'; exit 1; };;
 esac
 exec "$herdr" "\$@"
@@ -183,6 +184,10 @@ touch "$HOME/stuck"; desk stuck "doze=Maple;naps"; rm "$HOME/stuck"; nap maple >
 grep -qx "$(pane linden)" "$out/stale" 2> /dev/null && echo "ok    herdr names one that has ended once more" || { echo "FAIL  herdr names one that has ended once more"; n=$((n + 1)); }
 check "its pane goes all the same" late '^DOZE Linden sleeps' && check "and none is left over" panes.late . "\"pane_id\":\"$(pane linden)\"" && check "nor its workspace" spaces.late 'home' ' linden ' && check "awake again it has one pane, not two" spaces.late2 '^[0-9]+ linden 1 '
 check "a pane that cannot be closed is told of" stuck '^NAPS .*TOLD Maple .*It sleeps, but its empty terminal stays open' && check "and it sleeps, and is written down" nap.maple '"session"'
+
+# each look at the screen takes long, and Tide does not go: the app hears of it while it still listens
+touch "$HOME/dull"; limit=170 desk dull "doze=Tide;naps"; rm "$HOME/dull"; nap tide > "$out/nap.dull"
+check "one that does not end says so in time on a slow computer, too" dull '^DOZE Tide trouble: Claude Code did not end' && check "  and is not written down as asleep" nap.dull '^none$'
 
 # ── what else stands in its space ──
 # an empty shell goes with the last agent of a space, and what stood in it is kept; a pane in which something runs or is typed stays
@@ -252,6 +257,16 @@ e "$began" "$name" "$(port plain)"; is "the very same one ends" gone plain
 # (the same question on made-up computers, in Thai)
 OC_NEXT_DATA="$out/made" "$exe" --lang th --size 760x820 --limit 40 --do "settled;level=sessions;doubts=River;servers=4795;tree=$out/thai.tree;clings;wait=.4;press=ให้หลับ;wait=.3;asleep;wait=.3;naps" > "$out/thai" 2>&1
 check "in Thai, too" thai.tree 'ยังเปิดเซิร์ฟเวอร์ค้างอยู่ ติ๊กตัวที่จะให้ปิดด้วย' && check "  and so it is told who did not end" thai 'TOLD River.* หลับแล้ว\. เซิร์ฟเวอร์ไม่ยอมปิด ยังเปิดอยู่: 4795 \(bun\)'
+
+# ── the question about a channel of one's own (channel/DESIGN.md) ──
+new harp --dangerously-load-development-channels plugin:gateway@oc-next; new flute --dangerously-load-development-channels plugin:other@oc-next; new viola --dangerously-load-development-channels plugin:gateway@oc-next
+for w in harp flute viola; do say $w "Good evening $w"; done
+# (viola was started with ours, and is asked about another one beside it)
+echo plugin:gateway@oc-next > "$r/harp-oracle/.channel"; echo plugin:other@oc-next > "$r/flute-oracle/.channel"; echo plugin:gateway@oc-next, plugin:other@oc-next > "$r/viola-oracle/.channel"
+desk channel "doze=Harp;doze=Harp;doze=Flute;doze=Flute;doze=Viola;doze=Viola;rouse=Harp;rouse=Flute;rouse=Viola;naps"; grep CHANNEL "$log" > "$out/pressed"
+check "what Claude Code asks about our own channel is answered when one is woken" channel '^ROUSE Harp awake' && check "once, and with yes" pressed '^CHANNEL 0'
+check "about any other channel only the person says" channel '^ROUSE Flute stands' && check "also when ours is only one of them" channel '^ROUSE Viola stands'
+[ "$(wc -l < "$out/pressed")" -eq 1 ] && echo "ok    and nothing was pressed for those" || { echo "FAIL  and nothing was pressed for those"; n=$((n + 1)); }
 
 # ── herdr away ──
 desk last "doze=River;naps"; herdr session stop fern > /dev/null 2>&1; sleep 0.5; desk noteam "rouse=River;naps"

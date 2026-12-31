@@ -1,7 +1,8 @@
 // Stands in for Claude Code's side of a channel, without an account: it starts the plugin as Claude Code does, runs its hook, and answers with its tool. How the real one does these
 // things was looked at first (2.1.358): a message is dropped without a word when the channel was not asked for; the hook runs for each message when it is taken up; what comes in the
 // middle of a turn is taken up together after it. That the real one still does so is what check-real.sh is for, not this.
-//   bun test/claude.ts FOLDER TALK --dangerously-load-development-channels plugin:gateway@inline [--resume]
+//   bun test/claude.ts FOLDER TALK --dangerously-load-development-channels plugin:gateway@oc-next [--resume]
+// FILE:/path sends that file along, FETCH fetches what came with the message and tells what is in it.
 // In a message: SLOW takes two seconds, ASK wants to run something and asks first. TALK is its conversation, kept in a file.
 import { appendFileSync, readFileSync } from "fs"
 import { join } from "path"
@@ -55,6 +56,8 @@ for (;;) {
     const v = new Promise<any>(r => { verdict = r }); send({ method: "notifications/claude/channel/permission_request", params: { request_id: id, tool_name: "Bash", description: "Make a file", input_preview: '{ "command": "touch it" }' } })
     keep(`ASKED ${id}`); const a = await v; more = ` and may I? ${a.request_id === id ? a.behavior : "wrong id"}`
   }
-  const r = await call("tools/call", { name: "reply", arguments: { chat_id: last.chat_id, text: `I heard ${turn.map(m => m.content).join(" + ")}${more}` } })
+  if (words.includes("FETCH")) { const f = await call("tools/call", { name: "download_attachment", arguments: { chat_id: last.chat_id, message_id: last.message_id } }), at = f.content[0].text; more += at.startsWith("/") ? ` and in it: ${readFileSync(at, "utf8")}` : ` but ${at}` }
+  const files = [...words.matchAll(/FILE:(\S+)/g)].map(m => m[1])
+  const r = await call("tools/call", { name: "reply", arguments: { chat_id: last.chat_id, text: `I heard ${turn.map(m => m.content).join(" + ")}${more}`, ...(files.length ? { files } : {}) } })
   keep(`REPLIED ${r.isError ? "NO " : ""}${r.content?.[0]?.text}`)
 }

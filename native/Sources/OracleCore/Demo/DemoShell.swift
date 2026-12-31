@@ -202,6 +202,11 @@ public final class DemoShell: Shell, @unchecked Sendable {
     if !Self.clings { ended.formUnion(all) }
     return Data(all.map { (Self.clings ? "@@STAYS " : "@@GONE ") + $0 + "\n" }.joined().utf8)
   }
+  /// where everybody of a space lies: two beside each other, the next two under them
+  private func lies(_ w: String) -> String {
+    let all = agents.filter { $0.pane.hasPrefix(w + ":") }.map(\.pane)
+    return Self.text(["result": ["layout": ["panes": all.enumerated().map { i, p in ["pane_id": p, "rect": ["x": i % 2 * 100, "y": i / 2 * 30, "width": all.count == 1 ? 200 : 100, "height": all.count < 3 ? 60 : 30]] as [String: Any] }]]])
+  }
   private func rest(_ script: String, _ at: String) throws -> Data? {
     if let d = serves(script) { return d }
     func mine() throws -> Int {
@@ -212,7 +217,12 @@ public final class DemoShell: Shell, @unchecked Sendable {
       let a = agents[try mine()], w = String(a.pane.prefix { $0 != ":" })
       let isAsking = boxes[a.sid] != nil || clocks[a.sid] != nil || trusts.contains(a.sid)
       return Data(["@@AGENT " + Self.text(["result": ["agent": ["agent_status": isAsking ? "blocked" : a.status, "workspace_id": w]]]), "@@PROC " + Self.text(["result": ["process_info": ["foreground_processes": [["argv": argv(a), "argv0": "claude", "cwd": a.cwd, "pid": 4711] as [String: Any]]]]]),
-        "@@SPACE " + Self.text(["result": ["workspace": ["label": (a.cwd as NSString).lastPathComponent.replacingOccurrences(of: "-oracle", with: ""), "number": 2] as [String: Any]]]), "@@TALK", "@@SCREEN", Self.field].joined(separator: "\n").utf8)
+        "@@SPACE " + Self.text(["result": ["workspace": ["label": w == "w70" ? "evening-table" : (a.cwd as NSString).lastPathComponent.replacingOccurrences(of: "-oracle", with: ""), "number": 2] as [String: Any]]]), "@@LAYOUT " + lies(w), "@@TALK", "@@SCREEN", Self.field].joined(separator: "\n").utf8)
+    }
+    if script.contains("@@SITS"), let p = script.firstMatch(of: /P=\(([^)]*)\)/) {
+      let all = p.1.split(separator: " ").map(String.init), w = "w\(400 + agents.count)"
+      for (i, x) in all.enumerated() { if let k = agents.firstIndex(where: { $0.at == at && $0.pane == x }) { agents[k].pane = "\(w):p\(i + 1)" } }
+      return Data("@@SITS \(all.indices.map { "\(w):p\($0 + 1)" }.joined(separator: " "))\n".utf8)
     }
     if script.contains("@@SLEPT") { dozing.append(agents.remove(at: try mine())); return Data("@@SLEPT\n120\n\(dozing.last!.sid == Self.sid(5) ? T("แล้วเลนส์ล่ะ", "And the lens?") : "")\n".utf8) }
     if script.contains("@@AWAKE"), let s = script.firstMatch(of: /S='([0-9a-f-]{36})'/) {

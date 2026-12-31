@@ -102,6 +102,12 @@ import SwiftUI
       }
     } catch { trouble[id] = Say.problem(error.localizedDescription); return false }
   }
+  /// A room of several, together
+  public func wake(room ids: [String], _ reach: any Reaching) async {
+    for i in ids { trouble[i] = nil; rousing.insert(i) }
+    defer { rousing.subtract(ids) }
+    do { for (i, w) in try await reach.rouse(room: ids) { switch w.opened { case .ready, .signedOut: stands[i] = nil; case .trust, .asks: stands[i] = w } } } catch { for i in ids { trouble[i] = Say.problem(error.localizedDescription) } }
+  }
   /// Claude Code asks whether it may trust the files there. No: its terminal goes again, and it sleeps on
   public func trust(_ id: String, _ yes: Bool, _ reach: any Reaching) async {
     guard let p = stands[id]?.pane else { return }

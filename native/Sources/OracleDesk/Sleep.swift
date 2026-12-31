@@ -90,12 +90,14 @@ extension Desk {
         let t = Told(face: face(done[0]), who: names[done[0].id] ?? "", what: Self.sleeps(done.count) + (left > 0 ? L(". อีก \(left) ตัวยังตื่นอยู่", ". \(left) stay awake, they are at work by now") : "") + self.left(done), undo: undo, seconds: 10 + Double(who.count) / 2)
         if bar != nil, told?.id == bar { told?.what = t.what; told?.undo = undo } else if bar == nil || left > 0 { told = t; bar = t.id }
       }
-      await withTaskGroup(of: Session?.self) { g in
-        var rest = who.makeIterator()
-        // (each looks for itself once more: somebody may have begun to work meanwhile, and nobody said yes to that)
-        func next() { if !back, let s = rest.next() { g.addTask { @MainActor in if let why = m.stirs[s.id], !why.isEmpty { Resting.shared.ask(s.id, why) }; Resting.shared.knows(s.id, m.serves[s.id] ?? Resting.Serves([])); return await Resting.shared.sleep(s.id, self.reach, sure: true) ? s : nil } } }
-        for _ in 0..<3 { next() }
-        for await s in g { if let s { done.append(s); if back { wakeUp(s.session) } else { tell() } }; next() }
+      // (each looks for itself once more: somebody may have begun to work meanwhile, and nobody said yes to that)
+      await inTurn(who, most: 3) { @MainActor s -> Session? in
+        if let why = m.stirs[s.id], !why.isEmpty { Resting.shared.ask(s.id, why) }
+        Resting.shared.knows(s.id, m.serves[s.id] ?? Resting.Serves([]))
+        return await Resting.shared.sleep(s.id, self.reach, sure: true) ? s : nil
+      } each: { s in
+        if let s { done.append(s); if back { wakeUp(s.session) } else { tell() } }
+        return !back
       }
       // (what they built: only where all of them sleep now, and nobody was taken back. The computer itself looks once more whether anything runs there)
       let sleep = Set(done.map(\.id)); var freed = 0.0
