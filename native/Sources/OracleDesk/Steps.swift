@@ -190,7 +190,7 @@ extension Desk {
       if let a = asksSleep, !second, !a.why.isEmpty { print("DOZE \(names[s.id] ?? "?") asks: \(Resting.question(a.why)) in 0.0 s"); return true }
       if let a = asksSleep { sleeps(a) }
       try? await Task.sleep(for: .milliseconds(50))
-      for _ in 0..<600 where Resting.shared.going.contains(s.id) { try? await Task.sleep(for: .milliseconds(50)) }
+      for _ in 0..<1400 where Resting.shared.going.contains(s.id) { try? await Task.sleep(for: .milliseconds(50)) }
       let took = Date.now.timeIntervalSince(from)
       try? await Task.sleep(for: .milliseconds(150))
       print("DOZE \(names[s.id] ?? "?") " + (asksSleep.map { "asks: \(Resting.question($0.why))" } ?? Resting.shared.trouble[s.id].map { "trouble: \($0)" } ?? "sleeps") + " in \(String(format: "%.1f", took)) s")

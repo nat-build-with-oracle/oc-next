@@ -49,8 +49,9 @@ import SwiftUI
     do { try await reach.sleep(id, anyway: anyway) } catch {
       if let why = Stir.read(error) { ask(id, why); return false }
       let p = error.localizedDescription
-      guard p == PurrError.paneStays else { (trouble[id], serves[id]) = (Say.problem(p), nil); return false }
-      pane = Say.problem(p)
+      let beside = PurrError.beside(p).map(Self.beside)
+      guard p == PurrError.paneStays || beside != nil else { (trouble[id], serves[id]) = (Say.problem(p), nil); return false }
+      pane = beside ?? Say.problem(p)
     }
     // (only now: one that did not fall asleep keeps what it has)
     let left = await ends(id, serves.removeValue(forKey: id), reach)
@@ -71,6 +72,11 @@ import SwiftUI
   }
   public static func names(_ all: [LeftServer]) -> String { all.map { $0.ports.map(String.init).joined(separator: ", ") + " (\($0.name))" }.joined(separator: ", ") }
   static func stays(_ all: [LeftServer]) -> String { L("เซิร์ฟเวอร์ไม่ยอมปิด ยังเปิดอยู่: \(names(all))", (all.count == 1 ? "A server did not end, it still runs: " : "These servers did not end, they still run: ") + names(all) + ".") }
+  /// what stays open in its space: what runs there, or a terminal in which words may be typed
+  static func beside(_ names: [String]) -> String {
+    let all = names.joined(separator: ", ")
+    return names.isEmpty ? L("เทอร์มินัลข้าง ๆ มันยังเปิดอยู่", "A terminal beside it stays open.") : L("ข้าง ๆ มันยังรันอยู่: \(all)", (names.count == 1 ? "Beside it this still runs: " : "Beside it these still run: ") + all + ".")
+  }
   /// over their names
   public static func servers(_ n: Int) -> String { L("ยังเปิดเซิร์ฟเวอร์ค้างอยู่ ติ๊กตัวที่จะให้ปิดด้วย", n == 1 ? "It still runs a server. Tick it to end it, too" : "It still runs \(n) servers. Tick those that shall end, too") }
   public func ask(_ id: String, _ why: [Stir]) {

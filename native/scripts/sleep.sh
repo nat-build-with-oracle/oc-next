@@ -61,7 +61,7 @@ and "kind" $(id)' --dangerously-skip-permissions "First words"
 S
 h pane run "$(pane solis)" ". ~/solis" > /dev/null; for _ in $(seq 50); do h agent get "$(pane solis)" 2> /dev/null | field result.agent.agent_session.value > "$out/solis.id" 2> /dev/null; [ -s "$out/solis.id" ] && break; sleep 0.1; done
 h agent rename "$(pane solis)" solis > /dev/null
-new river --dangerously-skip-permissions; h pane split "$(pane river)" --direction right --no-focus | field result.pane.pane_id > "$out/shell.pane"
+new river --dangerously-skip-permissions; h pane split "$(pane river)" --direction right --no-focus | field result.pane.pane_id > "$out/shell.pane"; sleep 1; h pane run "$(cat "$out/shell.pane")" "sleep 900" > /dev/null
 new kettle; new lantern; new harbor; new tide; new compass; new beacon; new orchard; new mosaic; new atlas
 mkdir -p "$r/ember-oracle/.discord"; printf '#!/bin/bash\necho "LAUNCH $RESUME" >> ~/heard\nexec claude --channels=plugin:discord@demo --resume "$(cat ~/ember)"\n' > "$r/ember-oracle/.discord/launch.sh"; chmod +x "$r/ember-oracle/.discord/launch.sh"
 new ember --channels=plugin:discord@demo; id ember > "$HOME/ember"
@@ -80,7 +80,7 @@ desk sleep1 "level=sessions;doubts=Solis;wait=.6;tree=$out/sleep0.tree;press=Can
 who > "$out/who2"; spaces > "$out/spaces2"; nap solis > "$out/nap"; nap river > "$out/nap.river"; cp "$log" "$out/heard1"; h pane list > "$out/panes2"; ls "$HOME"/.claude/projects/*/ > "$out/talks"
 desk sleep2 "doze=Kettle;note=again;doze=Kettle;note=lantern;doze=Lantern;doze=Lantern;note=harbor;doze=Harbor;doze=Harbor;note=ember;doze=Ember;doze=Ember;naps"
 who > "$out/who3"; cp "$log" "$out/heard2"
-desk sleep3 "doze=Tide;naps"; nap tide > "$out/nap.tide"; screen tide > "$out/tide"
+limit=170 desk sleep3 "doze=Tide;naps"; nap tide > "$out/nap.tide"; screen tide > "$out/tide"
 awk '/^NOTE again/{on=1} on' "$out/sleep2" > "$out/again"; for w in lantern harbor ember; do awk -v w="$w" '/^NOTE/{on = $2 == w} on' "$out/sleep2" > "$out/two.$w"; done
 
 check "it is asked first, and a no changes nothing" sleep0.tree 'Let Solis.* sleep[?]' && check "a yes lets one sleep" sleep1 '^DOZE Solis sleeps' 'DOZE Solis (asks|trouble)'
@@ -183,6 +183,30 @@ touch "$HOME/stuck"; desk stuck "doze=Maple;naps"; rm "$HOME/stuck"; nap maple >
 grep -qx "$(pane linden)" "$out/stale" 2> /dev/null && echo "ok    herdr names one that has ended once more" || { echo "FAIL  herdr names one that has ended once more"; n=$((n + 1)); }
 check "its pane goes all the same" late '^DOZE Linden sleeps' && check "and none is left over" panes.late . "\"pane_id\":\"$(pane linden)\"" && check "nor its workspace" spaces.late 'home' ' linden ' && check "awake again it has one pane, not two" spaces.late2 '^[0-9]+ linden 1 '
 check "a pane that cannot be closed is told of" stuck '^NAPS .*TOLD Maple .*It sleeps, but its empty terminal stays open' && check "and it sleeps, and is written down" nap.maple '"session"'
+
+# ── what else stands in its space ──
+# an empty shell goes with the last agent of a space, and what stood in it is kept; a pane in which something runs or is typed stays
+split() { h pane split "$(pane "$1")" --direction "${3:-right}" --no-focus | field result.pane.pane_id > "$out/$2.pane"; sleep 1; }
+into() { local p; p="$(pane "$1")"; shift; h pane run "$p" "$1" > /dev/null; sleep 0.8; }
+new quarry; split quarry over; into over "echo 'Take it up again with: demo --go-on 42'; echo 'password=hunter2'"
+new thicket; split thicket front; into front "sleep 901"; split thicket empty down
+new meadow; split meadow behind; into behind "sleep 902 &"
+new gully; split gully orphan; into orphan "(sleep 903 &)"
+new marsh; split marsh typed; into typed "true"; h pane send-text "$(pane typed)" "echo all of it, 100%" > /dev/null
+new cliff; split cliff wide; into wide "true"; h pane send-text "$(pane wide)" "echo $(printf 'word%.0s ' $(seq 50))\$" > /dev/null
+mkdir -p "$r/brook-oracle"; new delta; h pane split "$(pane delta)" --direction right --cwd "$r/brook-oracle" --no-focus | field result.pane.pane_id > "$out/mate.pane"; split delta rest down; sleep 1; h agent start brook --kind claude --pane "$(pane mate)" --timeout 30000 | field result.agent.agent_session.value > "$out/mate.id"
+for w in quarry thicket meadow gully marsh cliff delta; do say $w "Good evening $w"; done; h pane list > "$out/panes.b1"
+desk beside1 "doze=Quarry;naps;doze=Thicket;naps;doze=Meadow;naps;doze=Gully;naps;doze=Marsh;naps;doze=Cliff;naps"; h pane list > "$out/panes.b2"; spaces > "$out/spaces.b2"; nap quarry > "$out/nap.quarry"
+desk beside2 "doze=Delta;naps"; h pane list > "$out/panes.b3"; desk beside3 "doze=Brook;naps;rouse=Quarry"; spaces > "$out/spaces.b4"
+stays() { check "$1" "$2" "\"pane_id\":\"$(pane "$3")\""; }; goes() { check "$1" "$2" '"pane_id"' "\"pane_id\":\"$(pane "$3")\""; }
+stays "(the empty shell was there)" panes.b1 over; goes "an empty shell goes with the last one of its space" panes.b2 over; check "  and the space, too" spaces.b2 'home' ' quarry '; check "  without a word" beside1 '^NAPS .*TOLD Quarry sleeps$'
+check "  its last lines are kept, how to take it up again among them" nap.quarry '"stood": \[.*"Take it up again with: demo --go-on 42"' && check "  but none that holds a key" nap.quarry '"stood"' 'hunter2'
+stays "one in which something runs stays" panes.b2 front; goes "  and an empty one beside that goes all the same" panes.b2 empty; check "  the app says what runs there" beside1 'TOLD Thicket sleeps\. Beside it this still runs: sleep\.'
+stays "one with something in the background stays" panes.b2 behind; check "  and is told of" beside1 'TOLD Meadow sleeps\. Beside it this still runs: sleep\.'; stays "  also when its shell has let go of it" panes.b2 orphan; check "  and that is told of" beside1 'TOLD Gully sleeps\. Beside it this still runs: sleep\.'
+stays "one with words typed and not sent stays" panes.b2 typed; check "  and is told of" beside1 'TOLD Marsh sleeps\. A terminal beside it stays open\.'; stays "  also when they fill more than one row and end like a prompt" panes.b2 wide
+stays "while another agent is in the space its empty shell stays" panes.b3 rest; stays "  and so does that agent" panes.b3 mate; goes "  (the one that sleeps went)" panes.b3 delta
+check "and it goes with that one, and the space with it" spaces.b4 'home' ' delta '
+check "awake again it has a space of its old name, with one pane" spaces.b4 '^[0-9]+ quarry 1 '
 
 # ── the servers that one leaves behind ──
 serving() { cat "$HOME/serves.$1" 2> /dev/null; }; port() { serving "$1" | cut -d' ' -f2; }; number() { serving "$1" | cut -d' ' -f1; }
