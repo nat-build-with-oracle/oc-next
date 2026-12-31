@@ -89,6 +89,8 @@ import SwiftUI
   private(set) var unsaved: Unsaved?
   private(set) var problem: String?
   private(set) var isBusy = false
+  /// servers it leaves behind, and those that shall end with it
+  private(set) var serves: Resting.Serves?
   /// it can end by itself: that skill is there
   private var hasFinisher = false
   /// (it clears its folder away. So not before everything that would go with it is named here)
@@ -101,23 +103,35 @@ import SwiftUI
   func look() async {
     let b = row.body
     Task { if let all = try? await Here.reach.skills(of: b.account) { hasFinisher = all.contains { $0.name == Self.finisher } } }
+    Task { serves = Resting.Serves((try? await Here.reach.servers([b.id]))?[b.id] ?? []) }
     do { unsaved = try await Here.reach.unsaved(in: b.id) } catch { problem = Say.problem(error.localizedDescription) }
   }
+  func tick(_ s: LeftServer) { serves?.ends.formSymmetricDifference([s.id]) }
   func finish() {
     act {
       try await Here.reach.type("/" + Self.finisher, into: self.row.body.id)
       self.nav.store.files.wrote(to: self.row.body)
+      // (what is ticked ends, whichever way is taken)
+      let left = await Resting.shared.ends(self.row.body.id, self.serves, Here.reach)
       self.nav.sheet = nil
       self.nav.go(self.row.id)
+      if let left { self.nav.store.conversation(self.row.id).problem = left }
     }
   }
   /// its terminal only: the folder, the branch and what was said stay
   func close() {
     act {
       let next = self.nav.chat == self.row.id ? Spot.all(self.row.soul, self.nav).first { $0.rows.contains { $0.id == self.row.id } }?.main?.id : nil
+      // (the press was faster than the look at its servers: if there are any it stays, with them)
+      let isEarly = self.serves == nil
+      for _ in 0..<200 where self.serves == nil { try? await Task.sleep(for: .milliseconds(100)) }
+      if isEarly, self.serves?.all.isEmpty == false { return }
       try await Here.reach.close(self.row.body.id)
+      let left = await Resting.shared.ends(self.row.body.id, self.serves, Here.reach)
       self.nav.sheet = nil
       if self.nav.chat == self.row.id { self.nav.go(next ?? Here.board.souls.first { $0.id == self.row.soul.id }?.bodies.first { $0.chat != self.row.id }?.chat) }
+      // (its own chat is gone: it is said in the one that stands there now)
+      if let left, let c = self.nav.chat { self.nav.store.conversation(c).problem = left }
     }
   }
   private func act(_ it: @escaping () async throws -> Void) {

@@ -135,7 +135,12 @@ started with, in the same herdr session, in a workspace of its old name at its o
   menu (right click), on the card that comes up when they are held, and with the small moon in the line of a computer or a team: its number says how many are free, finished ones among them. There everybody stands by name, the free ones with a tick, and one press lets all of those sleep. *Undo* stands at the foot for ten seconds.
 - **The question says so where something stops that does not come back by itself**: it is at work or runs something in the background, it asks the person something, or it carries a bot. Whoever is
   asked by a menu sees the question at the foot of the page. Nothing is ever said of files: they stay where they are.
+- **The servers it leaves behind**: a program that it started and that waits on a port goes on without it, for days. The question names each with port and name (*4795 bun*) and a tick, and none is ticked by itself. The ticked ones are asked to end (TERM) when it sleeps, and never made to;
+  whoever does not go is told of. The same stands under each name in *Who shall sleep?*, with a line at the foot that says whose run on, and in Oracle One over the field and where a worktree is closed. What counts as its own: same account, and the pane in its environment is that of the oracle, or it runs under it. What belongs to somebody else awake, or to nobody that one could tell, is not named, nor an app with a window,
+  nor the tools that Claude Code runs for itself. The computer looks once more before it ends one: number, beginning, name and port have to be the same (`OracleCore/Reach/Servers.swift`). A device asks the Mac, which ends only what it has named itself in the last ten minutes.
 - **Its pane is looked at until it is gone.** Where it cannot be closed the app says so: it sleeps all the same.
+- **The empty shell beside it goes, too**, when it was the last agent of its space: else the space stays for a program that ended long ago. Empty is a shell with nothing under it, nothing else on its terminal, and a last row that is its prompt and nothing more. Its last lines are kept in the note of the one that
+  sleeps: they often say how to take an ended program up again. A pane in which something runs stays, and the app says which program it is; so does one of which nobody can tell whether words are typed in it (`OracleCore/Reach/Beside.swift`).
 - **Where they are**: never among those at work, and in no number. The last line of a computer, a team or a work says *3 asleep*, with small pale faces, and a press unfolds it. The finder has them behind everybody else, with a moon.
   A pin of one that sleeps stays, pale.
 - **A press on the sun wakes one, and so does a word**: on its card one reads what was said, as always, and what one writes waits until its prompt is there (*waking …*) and goes in. What had been typed into its field before stands there again.
@@ -143,7 +148,7 @@ started with, in the same herdr session, in a workspace of its old name at its o
 - **Woken elsewhere** (`maw herdr wake`, `maw herdr resume`, a hand in a terminal) it counts as awake here with the next look. And one that is woken here has the names that maw goes by.
 - `desk sleep` lets an agent sleep itself, when its turn is over; for somebody else the person is asked. `desk wake WHO ["WORDS"]` is free. `desk list` says who sleeps.
 
-What is kept of one stands in `sleeping.json` beside the notes: account, session, folder, herdr session, workspace, name, flags, and what was typed. A flag that may hold a key is left out, and only its name is kept. How it is done:
+What is kept of one stands in `sleeping.json` beside the notes: account, session, folder, herdr session, workspace, name, flags, what was typed, and the last lines of an empty shell that went with it. A flag that may hold a key is left out, and only its name is kept. How it is done:
 `OracleCore/Reach/Sleeping.swift`; the parts of this page: `OracleDesk/Sleep.swift`, `OracleKit/Resting.swift`. `scripts/sleep.sh` proves it on a herdr of its own, with a stand-in for Claude Code.
 
 ## Tasks

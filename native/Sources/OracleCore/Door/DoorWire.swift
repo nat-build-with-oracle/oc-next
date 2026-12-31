@@ -53,6 +53,8 @@ struct DoorKnown: Codable, Sendable { var lasts: [String: Double]; var every: Do
 struct DoorTalk: Codable, Sendable { var same: Bool?; var etag: String?; var from: String?; var messages: [WireMessage]? }
 /// files: as `/one/file` named them. anyway: let it sleep, also when something stops with it
 struct DoorWords: Codable, Sendable { var id: String; var text: String?; var files: [String]?; var anyway: Bool? }
+/// POST /one/end: servers of this one, by the ids that `/one/servers` gave them
+struct DoorServers: Codable, Sendable { var id: String; var servers: [String] }
 /// POST /one/restart. token: the name of one, never a key
 struct DoorRestart: Codable, Sendable { var id: String; var token: String?; var words: String? }
 /// menu: the question it answers. Another one may stand there when it arrives
