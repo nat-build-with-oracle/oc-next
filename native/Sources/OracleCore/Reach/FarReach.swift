@@ -373,8 +373,8 @@ public final class FarReach: Reaching, @unchecked Sendable {
   public func stirs(_ all: [String]) async throws -> [String: [Stir]] { try await known { try JSONDecoder().decode([String: [Stir]].self, from: await line.post("/one/stirs", DoorIDs(ids: all), wait: 40)) } }
   public func weights(_ all: [String]) async throws -> [String: Weight] { try JSONDecoder().decode([String: Weight].self, from: await line.post("/one/weights", DoorIDs(ids: all), wait: 45)) }
   // (a Mac that is older knows nothing of servers: then none is named, and none is ended)
-  public func servers(_ all: [String]) async throws -> [String: [Server]] { try await known { try JSONDecoder().decode([String: [Server]].self, from: await line.post("/one/servers", DoorIDs(ids: all), wait: 30)) } }
-  public func end(_ s: String, servers ids: [String]) async throws -> [Server] { try await known { try JSONDecoder().decode([Server].self, from: await line.post("/one/end", DoorServers(id: s, servers: ids), wait: 45)) } }
+  public func servers(_ all: [String]) async throws -> [String: [LeftServer]] { try await known { try JSONDecoder().decode([String: [LeftServer]].self, from: await line.post("/one/servers", DoorIDs(ids: all), wait: 30)) } }
+  public func end(_ s: String, servers ids: [String]) async throws -> [LeftServer] { try await known { try JSONDecoder().decode([LeftServer].self, from: await line.post("/one/end", DoorServers(id: s, servers: ids), wait: 45)) } }
   public func sweep(_ folder: String) async throws -> Double { try JSONDecoder().decode([Double].self, from: await line.post("/one/sweep", DoorWords(id: folder), wait: 100)).first ?? 0 }
   public func stop(turn: String, session: String?) async throws { try await line.post("/one/stop", DoorStop(turn: turn, id: session)) }
   public func turn(_ r: TurnRequest) -> AsyncThrowingStream<WireTurnEvent, Error> {

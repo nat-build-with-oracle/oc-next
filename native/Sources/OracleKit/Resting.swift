@@ -17,9 +17,9 @@ import SwiftUI
   public private(set) var trouble: [String: String] = [:]
   /// The servers it leaves behind, as the question names them, and those that shall end with it. Nobody is ticked but by the person
   public struct Serves: Equatable, Sendable {
-    public var all: [Server], ends: Set<String> = []
+    public var all: [LeftServer], ends: Set<String> = []
     let since = Date.now
-    public init(_ all: [Server]) { self.all = all }
+    public init(_ all: [LeftServer]) { self.all = all }
     public static func == (a: Serves, b: Serves) -> Bool { a.all == b.all && a.ends == b.ends }
     /// (the Mac takes a word about them for ten minutes, too)
     var isOld: Bool { -since.timeIntervalSinceNow > 540 }
@@ -62,15 +62,15 @@ import SwiftUI
   /// what is known of them already; nil: nobody has looked
   public func knows(_ id: String, _ s: Serves?) { serves[id] = s }
   public func looks(_ id: String, _ reach: any Reaching) async { let all = (try? await reach.servers([id]))?[id] ?? []; if serves[id]?.isOld != false { serves[id] = Serves(all) } }
-  public func tick(_ id: String, _ s: Server) { serves[id]?.ends.formSymmetricDifference([s.id]) }
+  public func tick(_ id: String, _ s: LeftServer) { serves[id]?.ends.formSymmetricDifference([s.id]) }
   /// ends those that are ticked. What is to be said of it: who did not go
   public func ends(_ id: String, _ s: Serves?, _ reach: any Reaching) async -> String? {
     guard let s, !s.ends.isEmpty else { return nil }
     let some = s.all.filter { s.ends.contains($0.id) }
     do { let stays = try await reach.end(id, servers: some.map(\.id)); return stays.isEmpty ? nil : Self.stays(stays) } catch { return L("ไม่รู้ว่าเซิร์ฟเวอร์ปิดไหม: \(Self.names(some))", "Nobody can say whether these servers ended: \(Self.names(some)).") }
   }
-  public static func names(_ all: [Server]) -> String { all.map { $0.ports.map(String.init).joined(separator: ", ") + " (\($0.name))" }.joined(separator: ", ") }
-  static func stays(_ all: [Server]) -> String { L("เซิร์ฟเวอร์ไม่ยอมปิด ยังเปิดอยู่: \(names(all))", (all.count == 1 ? "A server did not end, it still runs: " : "These servers did not end, they still run: ") + names(all) + ".") }
+  public static func names(_ all: [LeftServer]) -> String { all.map { $0.ports.map(String.init).joined(separator: ", ") + " (\($0.name))" }.joined(separator: ", ") }
+  static func stays(_ all: [LeftServer]) -> String { L("เซิร์ฟเวอร์ไม่ยอมปิด ยังเปิดอยู่: \(names(all))", (all.count == 1 ? "A server did not end, it still runs: " : "These servers did not end, they still run: ") + names(all) + ".") }
   /// over their names
   public static func servers(_ n: Int) -> String { L("ยังเปิดเซิร์ฟเวอร์ค้างอยู่ ติ๊กตัวที่จะให้ปิดด้วย", n == 1 ? "It still runs a server. Tick it to end it, too" : "It still runs \(n) servers. Tick those that shall end, too") }
   public func ask(_ id: String, _ why: [Stir]) {
@@ -184,8 +184,8 @@ public struct RestNote<S: ButtonStyle>: View {
 
 /// The servers that go on without it, a line for each: its port and its name, with a tick for those that shall end, too. More than four of them scroll
 public struct ServerTicks: View {
-  let s: Resting.Serves, size: CGFloat, text: Color, soft: Color, on: Color, then: (Server) -> Void
-  public init(_ s: Resting.Serves, size: CGFloat, text: Color, soft: Color, on: Color, _ then: @escaping (Server) -> Void) { (self.s, self.size, self.text, self.soft, self.on, self.then) = (s, size, text, soft, on, then) }
+  let s: Resting.Serves, size: CGFloat, text: Color, soft: Color, on: Color, then: (LeftServer) -> Void
+  public init(_ s: Resting.Serves, size: CGFloat, text: Color, soft: Color, on: Color, _ then: @escaping (LeftServer) -> Void) { (self.s, self.size, self.text, self.soft, self.on, self.then) = (s, size, text, soft, on, then) }
   #if os(iOS)
   public static let row: CGFloat = 44
   #else
@@ -195,7 +195,7 @@ public struct ServerTicks: View {
     let most: CGFloat = 4, rows = VStack(spacing: 0) { ForEach(s.all) { line($0) } }
     if CGFloat(s.all.count) > most { ScrollView { rows }.frame(height: Self.row * (most + 0.5)) } else { rows }
   }
-  private func line(_ v: Server) -> some View {
+  private func line(_ v: LeftServer) -> some View {
     let isOn = s.ends.contains(v.id), ports = v.ports.map(String.init).joined(separator: ", "), note = v.isInside == true ? L("อาจปิดเองตอนหลับ", "may end by itself") : ""
     return Button { then(v) } label: {
       HStack(spacing: 9) {

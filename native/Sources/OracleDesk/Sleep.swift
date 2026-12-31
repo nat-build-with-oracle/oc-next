@@ -114,9 +114,14 @@ extension Desk {
   private(set) var stirs: [String: [Stir]] = [:]
   /// what they leave behind, and what of it shall end
   private(set) var serves: [String: Resting.Serves] = [:]
-  func tick(_ id: String, _ s: Server) { serves[id]?.ends.formSymmetricDifference([s.id]) }
+  func tick(_ id: String, _ s: LeftServer) { serves[id]?.ends.formSymmetricDifference([s.id]) }
   /// (only of those who go)
   func servers(_ s: Session) -> Resting.Serves? { picked.contains(s.id) ? serves[s.id].flatMap { $0.all.isEmpty ? nil : $0 } : nil }
+  /// What goes on without them, for the foot of the sheet: whoever has a server may stand far down in the list
+  func runsOn(_ name: (Session) -> String) -> String? {
+    let all = goers.compactMap { s in servers(s).map { v in (name(s), v.all.filter { !v.ends.contains($0.id) }.count) } }.filter { $0.1 > 0 }, n = all.reduce(0) { $0 + $1.1 }
+    return n == 0 ? nil : L("เซิร์ฟเวอร์ \(n) ตัวยังเปิดต่อ: ", n == 1 ? "1 server runs on: " : "\(n) servers run on: ") + all.map(\.0).joined(separator: ", ")
+  }
   /// asked so far: those on the page first, the others behind them
   private var asked: Set<String> = []
   private var weighed: Set<String> = []
@@ -410,7 +415,10 @@ struct ManySheet: View {
           }.frame(height: min(max(row * 2, most), CGFloat(shown.count) * row + CGFloat(parts.count) * title + left + 8))
           Rectangle().fill(T.line).frame(height: 1)
           HStack(spacing: 12) {
-            Txt(L("บทสนทนาอยู่ครบ", "Every conversation stays"), .small, T.text2).lineLimit(2).fixedSize(horizontal: false, vertical: true)
+            VStack(alignment: .leading, spacing: 1) {
+              Txt(L("บทสนทนาอยู่ครบ", "Every conversation stays"), .small, T.text2).lineLimit(2).fixedSize(horizontal: false, vertical: true)
+              if let on = m.runsOn({ desk.names[$0.id] ?? $0.soul }) { Txt(on, .small, T.text).lineLimit(1) }
+            }
             Spacer(minLength: 0)
             Button { desk.go(m) } label: { HStack(spacing: 7) { Image(systemName: Resting.moon).font(.system(size: 13, weight: .bold)); Text(L("ให้ \(n) ตัวหลับ", "Let \(n) sleep")) } }.buttonStyle(Pill(kind: .primary, height: 44)).disabled(n == 0 || !m.isRead).fixedSize()
           }.padding(.leading, 18).padding(.trailing, 14).padding(.vertical, 12)

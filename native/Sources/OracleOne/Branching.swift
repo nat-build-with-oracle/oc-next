@@ -104,7 +104,7 @@ import SwiftUI
     Task { serves = Resting.Serves((try? await Here.reach.servers([b.id]))?[b.id] ?? []) }
     do { unsaved = try await Here.reach.unsaved(in: b.id) } catch { problem = Say.problem(error.localizedDescription) }
   }
-  func tick(_ s: Server) { serves?.ends.formSymmetricDifference([s.id]) }
+  func tick(_ s: LeftServer) { serves?.ends.formSymmetricDifference([s.id]) }
   func finish() {
     act {
       try await Here.reach.type("/" + Self.finisher, into: self.row.body.id)
