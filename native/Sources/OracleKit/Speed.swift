@@ -13,7 +13,11 @@ import SwiftUI
   /// false for a check: nothing that it sets may stay
   @ObservationIgnored public var saves = true
   @ObservationIgnored private var link: CADisplayLink?
-  @ObservationIgnored private var frames = 0, late = 0, last: CFTimeInterval = 0, from: CFTimeInterval = 0, used = 0.0
+  @ObservationIgnored private var frames = 0
+  @ObservationIgnored private var late = 0
+  @ObservationIgnored private var last: CFTimeInterval = 0
+  @ObservationIgnored private var from: CFTimeInterval = 0
+  @ObservationIgnored private var used = 0.0
   @ObservationIgnored private var line: [(at: CFTimeInterval, asked: Int, bytes: Int)] = []
   /// when the page comes up: it may have been on when the app ended
   public func wakes() { if isOn, link == nil { begins() } }
