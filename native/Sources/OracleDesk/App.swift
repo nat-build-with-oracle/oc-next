@@ -15,7 +15,9 @@ struct OracleDeskApp: App {
   init() {
     Self.thinScrollers()
     let boot = Boot.begin("desk", places: true, chats: false)
-    let reach = boot.reach!, desk = Desk(boot.far ?? reach, remembers: !boot.isStage || CommandLine.arguments.contains("--remembers"))   // (a check wants to see what is remembered)
+    let reach = boot.reach!, desk = Desk(boot.far ?? reach, remembers: !(boot.isStage || boot.store.isDemo) || CommandLine.arguments.contains("--remembers"))   // (a check wants to see what is remembered)
+    // (whoever looks around among the made-up ones sees the Dock, as at a first start. Nothing of it is kept: these are the person's own settings)
+    if boot.store.isDemo, !boot.isStage { desk.docks = true }
     (self.reach, self.desk) = (reach, desk)
     // (a run for a picture or a check has one only when it is told where)
     let asked = ProcessInfo.processInfo.environment["OC_NEXT_DESK_SOCK"] != nil
