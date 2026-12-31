@@ -17,6 +17,7 @@ let package = Package(
     .executable(name: "OracleOpen", targets: ["OracleOpen"]),
     .executable(name: "OracleOne", targets: ["OracleOne"]),
     .executable(name: "OracleDesk", targets: ["OracleDesk"]),
+    .executable(name: "OracleDiscord", targets: ["OracleDiscord"]),
   ],
   // the engine for plugins. This version exactly: OracleRun needs a part of it that is not promised to stay (its limit for memory)
   dependencies: [.package(url: "https://github.com/swiftwasm/WasmKit.git", exact: "0.5.1")],
@@ -32,5 +33,7 @@ let package = Package(
     .executableTarget(name: "OracleOpen", dependencies: ["OracleCore", "OracleKit"], swiftSettings: settings),
     .executableTarget(name: "OracleOne", dependencies: ["OracleCore", "OracleKit", "OracleRun"], swiftSettings: settings),
     .executableTarget(name: "OracleDesk", dependencies: ["OracleCore", "OracleKit", "OracleRun", "OracleGuest"], swiftSettings: settings),
+    // the bots of the oracles, over channel/gateway (channel/APP.md)
+    .executableTarget(name: "OracleDiscord", dependencies: ["OracleCore", "OracleKit"], swiftSettings: settings),
   ]
 )
