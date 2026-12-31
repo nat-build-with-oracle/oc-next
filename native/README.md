@@ -12,6 +12,9 @@ several computers itself, and so does Oracle Desk: the only one that starts an a
 | Oracle One | one list of chats in the order you talked, or a tree of oracles and computers; the terminal beside the chat; one message to a whole herdr session | the same oracle on many computers ([design-one.md](docs/design-one.md)) |
 | Oracle Desk | one number, then every computer with its teams, and everybody in them | how many there are, what they do, and a new session on any computer ([design-desk.md](docs/design-desk.md)) |
 
+**Oracle Discord** is a sixth, and a prototype: what people write to the bots of your oracles on Discord waits in it until the oracle is free, and never lands in the middle of something ([APP.md](../channel/APP.md)). It does
+not connect to the real Discord yet.
+
 They share pins, topics, looks and what was read (`~/.config/oc-next`), so you can change from one to the other in the
 middle of a conversation. Drafts and waiting messages stay in the app where they were typed. With several open, only the
 one you used last sends notifications.
