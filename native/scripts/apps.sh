@@ -66,8 +66,8 @@ some="place=deploys;place=plan-left;$(for x in canvas deploys plan-left sun bill
 canvas=yes size=420x740 kind=many go small "$some;wait=1.2;$t/small.tree"; size=420x740 kind=many go small2 "$some;wait=1.2;press=Fold the apps;wait=.5;$t/small2.tree"
 canvas=yes kind=few go canvas-press "level=apps;wait=1;press=canvas, Which one;wait=.6;packs;$t/canvasp.tree;press=River.s canvas;wait=1.6;level=apps;wait=.4;level=canvas;wait=.6;$t/canvasq.tree"
 for w in 760 1440; do canvas=yes size="${w}x820" kind=few go "canvas$w" "wait=.2;packs;$t/canvas$w.1;level=canvas;wait=.4;$t/canvas$w.2;level=bills;wait=.4;$t/canvas$w.3"; done
-# (an oracle lays its first picture down while the page is open)
-kind=few go lays "level=apps;wait=1;packs;wait=9;packs;$t/lays.tree" & { while ! grep -q '^PACKS' "$out/lays" 2> /dev/null; do sleep 0.1; done; mkdir -p "$out/lays.data/canvas/pigment-oracle/sun1"; cp ../docs/pictures/one.jpg "$out/lays.data/canvas/pigment-oracle/sun1/a.jpg"; } & wait $!
+# (an oracle lays its first picture down while the page is open. Looked for a little longer than the 90 seconds a run may take: one that ended without a word is not waited for)
+kind=few go lays "level=apps;wait=1;packs;wait=9;packs;$t/lays.tree" & { for _ in $(seq 950); do grep -q '^PACKS' "$out/lays" 2> /dev/null && break; sleep 0.1; done; mkdir -p "$out/lays.data/canvas/pigment-oracle/sun1"; cp ../docs/pictures/one.jpg "$out/lays.data/canvas/pigment-oracle/sun1/a.jpg"; } & wait $!
 kind=few go no-canvas "packs;level=apps;wait=.5;$t/nocanvas1.tree;press=Canvas;wait=.6;packs;$t/nocanvas2.tree"
 # ── the thumb: where the icons stand is read in a first run ──
 one thumb "rclick=60,776;wait=.5;$t/thumb.tree;press=Projects;wait=.4;packs;rclick=60,776;wait=.5;key=esc;wait=.4;$t/thumb2.tree;click=60,776;wait=.4;packs;click=60,776;wait=.4;packs"
