@@ -39,6 +39,14 @@ takes a card with `desk card take`.
 Oracle One and Oracle Desk are there to [download](https://github.com/nat-build-with-oracle/oc-next/releases) for a Mac with Apple silicon and macOS 26 or later. They read
 [herdr](https://herdr.dev) on your Mac, and on others over ssh. The tasks and the board also need the GitHub command `gh`, signed in.
 
+Claude Code can set Oracle Desk up with you, one step at a time, up to the first answer. Type these in it, one after the other:
+
+```
+/plugin marketplace add nat-build-with-oracle/oc-next
+/plugin install oracle-desk@oc-next
+/oracle-desk:setup
+```
+
 To build all five you need Xcode 27, too.
 
 ```bash
