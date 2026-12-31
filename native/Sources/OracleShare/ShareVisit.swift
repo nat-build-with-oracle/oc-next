@@ -43,6 +43,8 @@ import Observation
     door = d
     d.told = { [weak self, weak d] t, _, peer in
       guard let self, let d else { return }
+      // (the server answers: so there is internet. Who is missing is the other side)
+      if t == "room", peer { quiet = nil }
       switch t {
       // (the room of one whose app is not there now: a knock is heard when they are back)
       case "room" where !peer: tries = 0; quiet = .away(sinceAway)
@@ -56,6 +58,8 @@ import Observation
       quiet = nil
       if let r = friend.answered(p) { d.send(r) }
       switch friend.state {
+      // (somebody between the two tried other figures: those on the screen are worth nothing any more)
+      case .knocks: stand = .door(nil); if let k = try? friend.knock() { d.send(k) }
       case .code(let c): stand = .door(c)
       case .inside: door = nil; d.gone = nil; d.close(); (stand, isIn) = (.inside, .now); enters()
       default: break
@@ -104,6 +108,7 @@ import Observation
     l.gone = { [weak self, weak l] status in
       guard let self else { return }
       line = nil
+      guard stand == .inside else { return }
       if status == 410 { friend.isOver(); return ends(.stopped) }
       // (nobody has this room: the Mac is not back yet, or the longest time that a chat may be open has passed)
       if status == 404, let isIn, isIn.timeIntervalSinceNow < -13 * 3600 * ShareLines.pace { friend.isOver(); return ends(.time) }

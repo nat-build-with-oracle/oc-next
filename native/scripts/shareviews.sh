@@ -78,11 +78,16 @@ moved() {
 asks() {
   host asks "watch=Homekeeper;wait=1"; opens asks Homekeeper || return; tells asks_f "Everything"; say asks "appears=Ann suggests" "wait=1.2" "press=Send to Homekeeper" "wait=.6" "tree=$out/asks.tree" "sent" "$(shot 22-asks)" "note=asked"; sees asks '^NOTE asked'
 }
+# ── an oracle at work, from the next words on: what the person writes now does not go out yet, and it says so ──
+begins() {
+  host begins "watch=Petkeeper;wait=1;invite=Petkeeper;inviting=next;type=Ann;wait=.3;press=Copy the link"; local l c; l="$(link begins)" || return; friend begins_f "$l"; c="$(code begins_f)" || return
+  say begins "appears=Ann is at the door" "wait=.4" "type=$c" "appears=Ann is in this chat" "wait=1" "tree=$out/begins.tree" "$(shot 31-begins)" "note=begins"; sees begins '^NOTE begins'
+}
 # ── straight from one device to the other: the friend is an Oracle Desk, too ──
 direct() {
   host direct "watch=River/1;wait=.6;invite=River/1;type=Ann;wait=.3;press=Copy the link"; local l c; l="$(link direct)" || return
-  host other "visit=$l"; sees other '^VISIT' || return; c="$(sed -n 's/^VISIT door(Optional("\([0-9]*\)")).*/\1/p' "$out/other")"
-  say direct "appears=Ann is at the door" "wait=.4" "type=$c" "appears=Ann is in this chat" "wait=8" "tree=$out/direct.tree" "$(shot 23-direct)" "shares" "note=direct"; sees direct '^NOTE direct'; say other "visitsays=By which way?" "wait=1" "visited" "note=said"; say direct "appears=Ann suggests" "wait=1" "press=Stop sharing with Ann" "note=stopped"; sees direct '^NOTE stopped'; say other "wait=5" "visited" "note=end"; sees other '^NOTE end'
+  host other "url=oracle-desk://join/#${l#*#};wait=.3;visit=ask;wait=1.5;visit"; sees other '^VISIT door.Optional' || { say other "wait=2" "visit"; sees other '^VISIT door.Optional' || return; }; c="$(sed -n 's/^VISIT door(Optional("\([0-9]*\)")).*/\1/p' "$out/other")"
+  say direct "appears=Ann is at the door" "wait=.4" "type=$c" "appears=Ann is in this chat" "wait=8" "tree=$out/direct.tree" "$(shot 23-direct)" "shares" "note=direct"; sees direct '^NOTE direct'; say other "visit=say By which way?" "wait=1" "visit" "note=said"; say direct "appears=Ann suggests" "wait=1" "press=Stop sharing with Ann" "note=stopped"; sees direct '^NOTE stopped'; say other "wait=5" "visit" "note=end"; sees other '^NOTE end'
 }
 # ── in Thai, light and larger; and the link as a picture ──
 thai() {
@@ -91,7 +96,7 @@ thai() {
   say thai "appears=แอนเสนอ" "wait=1" "tree=$out/th-says.tree" "$(shot 28-th-says)" "strip=pause" "wait=1" "$(shot 29-th-pause)" "strip=stop" "wait=.5" "tree=$out/th-over.tree" "$(shot 30-th-over)" "note=over"; sees thai '^NOTE over'
 }
 # (two at a time: each is a whole app or two, and somebody works on this Mac)
-way & a=$!; two & b=$!; wait $b; page & b=$!; wait $b; quits & b=$!; wait $b; server2 & b=$!; wait $b; moved & b=$!; wait $b; asks & b=$!; wait $b; direct & b=$!; wait $b; thai & b=$!; wait $b; wait $a
+way & a=$!; two & b=$!; wait $b; page & b=$!; wait $b; quits & b=$!; wait $b; server2 & b=$!; wait $b; moved & b=$!; wait $b; asks & b=$!; wait $b; begins & b=$!; wait $b; direct & b=$!; wait $b; thai & b=$!; wait $b; wait $a
 # (what stood in the made-up terminals at that note)
 part() { awk -v n="NOTE $3" '$0 ~ "^" n { on = 1; next } on && /^SENT/ { got = 1; print; next } got && /^  SENT/ { print; next } got { exit }' "$out/$1" > "$out/$2"; }
 part way deaf.sent deaf; part way keys.sent keys; part way pressed.sent pressed; part way unread.sent unread
@@ -132,7 +137,8 @@ check "sent when the friend has gone already, it does not wait on" gone.tree 'An
 check "this Mac does not reach the server: it says so" cut.tree 'This Mac does not reach the server' && check "  and it mends itself" cut2.tree 'Ann is in this chat|Ann is away' 'does not reach'
 check "another session at that place: it is over, and says why" moved.tree 'This chat began anew' && check "  the friend hears it, too" moved_f '^OVER moved'
 check "while Claude Code asks something the friend's words wait" asks.tree 'It is asking you something. Answer that first' ; check "  and nothing went in" asks '^SENT 0$'
-check "straight from one device to the other" direct.tree 'direct' 'through a server'; check "  what they say comes that way, too" direct '^SEEN Ann suggests' && check "  and Stop ends it" other '^VISITED over'
+check "an oracle at work, shared from the next words on: the strip says that it has not begun" begins.tree 'Begins when [^ ]+ is done. What is said until then stays here'
+check "straight from one device to the other" direct.tree 'direct' 'through a server'; check "  what they say comes that way, too" direct '^SEEN Ann suggests' && check "  and Stop ends it" other '^VISIT over'
 check "in Thai: the card" th-card.tree 'คำของแอนรอคุณกดก่อนถึง Solis' && check "  the link as a picture" th-code.tree 'ให้แอนส่องด้วยกล้อง' && check "  the system's sheet gets the same words" thai '^OFFERED Kim ชวนคุณเข้าแชทกับ Solis'
 check "  inside" th-here.tree 'แอนอยู่ในแชทนี้' && check "  the field" th-here.tree 'ถึง Solis · แอนเห็นด้วย' && check "  a suggestion" th-says.tree 'ส่งให้ Solis' && check "  the end" th-over.tree 'สิ่งที่เห็นแล้วเอาคืนไม่ได้'
 echo "$all checks, $n failed; pictures in $shots, logs in $out"; chmod -R a+rX "$out"; exit "$n"

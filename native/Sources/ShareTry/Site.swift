@@ -1,4 +1,5 @@
 import Foundation
+import OracleKit
 @testable import OracleCore
 @testable import OracleShare
 
@@ -29,6 +30,10 @@ import Foundation
     "https://" + String(repeating: "a", count: 193)]
   let through = odd.filter { said($0).map { $0.site != ShareLines.home || $0.card?.site != nil || $0.card?.host != "Nat" } ?? true }
   check("anything else in a stranger's link: it has no site of its own, and the rest of it stays", through.isEmpty, "\(odd.count) tried\(through.isEmpty ? "" : ", through: \(through)")")
+  // somebody has changed the server in a link, and it was opened first: the right one is another invitation, and not the same once more
+  ShareLines.site = "https://other.example"; let wrongOne = ShareLink(own.address.replacing(own.fragment.split(separator: ".")[2], with: ""))!, visits = Visits.shared
+  visits.opens(wrongOne.fragment); let first = visits.now?.id; visits.opens(own.address); let second = visits.now?.id; visits.opens(own.address)
+  check("the same key at another server is another invitation; the very same link is not", first != nil && second != first && visits.now?.id == second && visits.now?.link.site == own.site); visits.closes()
   // what is set here and is no address: nobody goes to the usual server for that, which was not asked for
   let wrong = share("http://studio.example:47911"); check("a wrong address on one's own side: nothing is shared at all", wrong.state == .over("site") && ShareHost(chat: "x", letters: "x", colour: "#000000", host: "Nat", friend: "Kim", world: Talk(clock).world()).state == .over("site"))
 }

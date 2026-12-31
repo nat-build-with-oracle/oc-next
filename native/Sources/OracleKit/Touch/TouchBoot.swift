@@ -184,7 +184,7 @@ import UserNotifications
     // (an invitation to somebody else's chat, also on a device that knows no Mac. Nothing happens by itself)
     if !hasChats, Visits.shared.opens(u.absoluteString) { return }
     guard isOpen, u.host() == "chat", let id = u.path(percentEncoded: true).dropFirst().removingPercentEncoding, !id.isEmpty else { return }
-    if !hasChats { ownChat?(id); return }
+    if !hasChats { Visits.shared.stepsAside(); ownChat?(id); return }
     Task {
       for _ in 0..<150 where store.chat(id) == nil { try? await Task.sleep(for: .milliseconds(200)) }
       if store.chat(id) != nil { let n = lookedAt; n.go(id); n.cameFrom = Self.back(u) }
@@ -196,6 +196,7 @@ import UserNotifications
   /// what comes up now was there before somebody opened the app
   var isJustOpened: Bool { opened.timeIntervalSinceNow > -8 }
   func cameToFront() {
+    Visits.shared.comesBack()
     store.isFront = true
     opened = .now
     guard !isPicture, let since = left else { return }
@@ -226,9 +227,19 @@ import UserNotifications
   /// in the background iOS gives about half a minute: an answer that ends in it is still told. After that purrbot goes on
   /// alone and the app reads what it missed when it is opened again.
   func isBehind() {
+    letsVisitGo()
     guard !isPicture else { return }
     isAway()
     if isBusy { staysAwhile() } else { hangUp() }
+  }
+  /// A friend's chat: its lines end properly, in the second that this takes, or the other side would wait for one who does not hear
+  private func letsVisitGo() {
+    guard Visits.shared.now != nil else { return }
+    var t = UIBackgroundTaskIdentifier.invalid
+    func ends() { if t != .invalid { UIApplication.shared.endBackgroundTask(t); t = .invalid } }
+    t = UIApplication.shared.beginBackgroundTask { MainActor.assumeIsolated { ends() } }
+    Visits.shared.goesBehind()
+    Task { try? await Task.sleep(for: .seconds(1.5)); ends() }
   }
   /// The app sleeps in a moment, and its line stays open without anybody at this end. A Mac would look around for it once a second, all night
   private func hangUp() { if places, left != nil, !isDemo { store.rest() } }

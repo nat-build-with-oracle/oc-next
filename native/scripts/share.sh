@@ -97,6 +97,10 @@ halts() {
   together; direct; for i in 1 2 3 4 5 6; do says host "many 300"; sleep 0.35; done; says host stop; says host "say SECRET"; sees kim '^OVER' 20; check "Stop while much is on its way: it is over, and nothing comes after it" kim '^OVER stopped' SECRET; echo "NOTE  the friend had $(grep -c '^ROW' "$d/kim") of 1800 messages, and read of the end $(apart host OVER kim OVER) s later"
 }
 leaves() { together; direct; says kim /leave; sees host '^OVER' 8; check "the friend goes: the person reads that they left" host '^OVER left'; }
+# the person's /clear, or twelve hours: nobody has pressed Stop, and the friend reads what it was
+cleared() {
+  together; direct; says host "say one"; sees kim '^ROW host: one'; says host "stop moved"; sees kim '^OVER' 10; check "a new session there, with a line of their own: the friend reads that it began anew" kim '^OVER moved'
+}
 # two friends in one chat, each with a link of their own
 twins() {
   hosts host; hosts host2 --name Ann; visits kim host; visits ann host2; says host "code $(code kim)"; says host2 "code $(code ann)"; sees kim '^HERE direct'; sees ann '^HERE direct'; says host "say to Kim"; says host2 "say to Ann"; sees kim '^ROW'; sees ann '^ROW'; says host stop; sees kim '^OVER'; says host2 "say still here"; sees ann '^ROW host: still'
@@ -117,7 +121,7 @@ keeper() { OC_NEXT_SHARE="http://127.0.0.1:$port" "$exe" --keeper 2>/dev/null | 
 real() { local box; box="$(mktemp -d /tmp/oc-share.XXXXXX)"; echo "NOTE  $box"; CLAUDE="$(type -P claude)" TRY="$exe" "$bun" scripts/real/shares.ts "$box" | grep -vE '^[0-9]+ failed$'; }
 
 echo "── the ground"; "$exe" > "$out/ground"; grep -E '^FAIL' "$out/ground"; tail -1 "$out/ground"; n="$(grep -c '^FAIL' "$out/ground")"
-all=(silent_alone silent_direct keeper way behind lost server_alone server_direct went killed vanished sleeps_alone sleeps_direct much torn halts leaves twins); [ $# = 0 ] || all=("$@")
+all=(silent_alone silent_direct keeper way behind lost server_alone server_direct went killed vanished sleeps_alone sleeps_direct much torn halts leaves cleared twins); [ $# = 0 ] || all=("$@")
 # (some at a time, each with a server of its own: they hardly need the computer, they wait)
 for s in "${all[@]}"; do while [ "$(jobs -rp | wc -l)" -ge "${AT_ONCE:-4}" ]; do sleep 0.3; done; ( d="$out/$s"; mkdir "$d"; port="$(free)"; serves; $s > "$d/said" 2> "$d/err"; ends 2>/dev/null ) & done; wait
 for s in "${all[@]}"; do echo; echo "── $s"; grep -qE '^ok|^FAIL' "$out/$s/said" || { echo "FAIL  it ended before it began"; head -5 "$out/$s/err"; n=$((n + 1)); }; cat "$out/$s/said"; [ ! -f "$out/$s/vain" ] || sed 's/^/      in vain: /' "$out/$s/vain"; n=$((n + $(grep -c '^FAIL' "$out/$s/said"))); done

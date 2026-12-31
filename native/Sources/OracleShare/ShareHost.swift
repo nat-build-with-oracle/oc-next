@@ -24,10 +24,10 @@ struct ShareBook {
     return out
   }
   /// A single one that would fill a message by itself is cut, and says so. (Without control letters: each of them takes six on its way)
-  private static func fits(_ t: String, most: Int = 40_000) -> String {
+  private static func fits(_ t: String) -> String {
     let t = t.unicodeScalars.contains { $0.value < 32 && $0 != "\n" && $0 != "\t" } ? String(String.UnicodeScalarView(t.unicodeScalars.filter { $0.value >= 32 || $0 == "\n" || $0 == "\t" })) : t
-    guard t.utf8.count > most else { return t }
-    var n = 0; return String(t.prefix { n += $0.utf8.count; return n <= most }) + " …"
+    guard t.utf8.count > 90_000 else { return t }
+    return String(t.unicodeScalars.prefix(30_000)) + "…"
   }
   /// the last ones before this number that fit into one message
   func before(_ n: Int, most: Int = 48_000) -> [ShareRow] {
@@ -269,13 +269,15 @@ struct ShareBook {
   public func goesOn() { guard state == .rests else { return }; sees(); state = .shared; tellsNow() }
   public func stop(_ why: String = "stopped") {
     if case .over = state { return }
-    let all = Array(lines.values), last = isOpen ? all.filter { !$0.way.isDirect }.compactMap { l -> (any ShareWay, [Data])? in var l = l; return (try? JSONEncoder().encode(ShareSaid(over: why))).flatMap { try? l.voice.pieces($0) }.map { (l.way, $0) } } : []
+    // (An end that nobody has pressed, a /clear or the time, says over the line between the two what it was, too. That one is cut a moment later: what still waits in it was meant for the friend)
+    let isSoft = why == "moved" || why == "time", all = Array(lines.values), last = isOpen ? all.filter { isSoft || !$0.way.isDirect }.compactMap { l -> (any ShareWay, [Data])? in var l = l; return (try? JSONEncoder().encode(ShareSaid(over: why))).flatMap { try? l.voice.pieces($0) }.map { (l.way, $0) } } : []
     // first the mark, then the keys, then everything else: whatever is on its way finds a closed door
     state = .over(why); (ticket, keys, room, speaks, lines, knocks, admitted, suggestions, isThere, isDirect) = (nil, nil, nil, nil, [:], [], nil, [], false, false); book = ShareBook()
     // (the line between the two is cut at once, with whatever still waits in it. The friend asks the server then, and hears that it is over)
-    for l in all where l.way.isDirect { l.way.close() }
+    if !isSoft { for l in all where l.way.isDirect { l.way.close() } }
     for (w, p) in last { p.forEach(w.send) }
     for l in all where !l.way.isDirect { l.way.close() }
+    if isSoft { Task { try? await Task.sleep(for: .milliseconds(400)); for l in all where l.way.isDirect { l.way.close() } } }
   }
   /// Once in a while: what ends or rests by itself
   public func tick() {
