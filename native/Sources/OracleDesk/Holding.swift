@@ -8,7 +8,7 @@ import SwiftUI
 extension View {
   /// from: what it is that is pressed, and so where the menu stands
   /// alone: it is one of its places, pressed by its own name; atSide: it is a face at a side, that can be carried anywhere
-  func holds(_ desk: Desk, _ s: Session, from: OracleMenu.From = .row, alone: Bool = false, atSide: Bool = false) -> some View { modifier(Holds(desk: desk, s: s, from: from, alone: alone, atSide: atSide)) }
+  func holds(_ desk: Desk, _ s: Session, from: OracleMenu.From = .row, alone: Bool = false, atSide: Bool = false, draws: Drawing? = nil) -> some View { modifier(Holds(desk: desk, s: s, from: from, alone: alone, atSide: atSide, drawing: draws)) }
   /// a computer or a team that is held: one message to everybody in it
   func calls(_ desk: Desk, _ m: Machine, _ c: Crew? = nil) -> some View { modifier(Calls(desk: desk, all: c?.sessions ?? m.sessions, title: c.map { L("\(desk.called($0).name) บน \(m.id)", "\(desk.called($0).name) on \(m.id)") } ?? m.id) { desk.call(m, c) }) }
   func calls(_ desk: Desk) -> some View { modifier(Calls(desk: desk, all: desk.machines.flatMap(\.sessions), title: Desk.everywhere) { desk.callEverybody() }) }
@@ -56,8 +56,13 @@ extension View {
   }
 }
 
+/// When a finger that is drawn over somebody takes it along. rested: after a blink, and sideways, because a swipe moves the page or the row it is in. atOnce: in every direction, where nothing could be moved by that
+/// swipe; off: up or down at once, for sideways the row goes (Nat, 1 Jan 2027: a pin did not come along unless the finger had waited first)
+enum Drawing { case rested, atOnce, off }
+
 private struct Holds: ViewModifier {
   let desk: Desk, s: Session, from: OracleMenu.From, alone: Bool, atSide: Bool
+  var drawing: Drawing?
   @State private var size = CGSize.zero
   #if os(macOS)
   @Environment(\.draws) private var draws
@@ -102,7 +107,7 @@ private struct Holds: ViewModifier {
       #endif
       #if os(iOS)
       // (A face is drawn off at once, too, without waiting for its menu: a tap opens it, a pull takes it to a side or to the pins, a hold brings what one can do)
-      .gesture(Pull(isOn: from == .face && !atSide) { state, there in
+      .gesture(Pull(isOn: (from == .face || drawing != nil) && !atSide, drawing: drawing ?? .rested) { state, there in
         switch state {
         case .began: if desk.taking.held == nil, !desk.menu.isOpen { desk.holds(s, alone: alone, at: there, goes: true) }
         case .changed: if desk.taking.goes { _ = desk.takes(there) }
@@ -151,13 +156,17 @@ struct Press: UIGestureRecognizerRepresentable {
 }
 /// A finger that rests for a blink and then goes sideways. One that swipes at once moves the row it is in. One that goes up or down moves the page, as ever; and the page waits until that is clear, which it is after a few points
 struct Pull: UIGestureRecognizerRepresentable {
-  let isOn: Bool, then: (UIGestureRecognizer.State, _ there: CGPoint) -> Void
+  let isOn: Bool
+  var drawing = Drawing.rested
+  let then: (UIGestureRecognizer.State, _ there: CGPoint) -> Void
   final class Way: NSObject, UIGestureRecognizerDelegate {
     private var down = 0.0
+    var drawing = Drawing.rested
     func gestureRecognizer(_ g: UIGestureRecognizer, shouldReceive t: UITouch) -> Bool { down = CACurrentMediaTime(); return true }
     func gestureRecognizerShouldBegin(_ g: UIGestureRecognizer) -> Bool {
       guard let p = g as? UIPanGestureRecognizer else { return true }
       let v = p.velocity(in: p.view)
+      switch drawing { case .atOnce: return true; case .off: if abs(v.y) > abs(v.x) { return true }; case .rested: break }
       // (how long it lay still: the time since it came down, less what it took for the way at the speed it has now. A slow swipe has been on its way all the time, and moves the row)
       let far = p.translation(in: p.view), still = CACurrentMediaTime() - down - hypot(far.x, far.y) / max(1, hypot(v.x, v.y))
       return still > 0.14 && abs(v.x) > abs(v.y) * 1.2
@@ -165,8 +174,8 @@ struct Pull: UIGestureRecognizerRepresentable {
     func gestureRecognizer(_ g: UIGestureRecognizer, shouldBeRequiredToFailBy other: UIGestureRecognizer) -> Bool { other is UIPanGestureRecognizer && other.view is UIScrollView }
   }
   func makeCoordinator(converter: CoordinateSpaceConverter) -> Way { Way() }
-  func makeUIGestureRecognizer(context: Context) -> UIPanGestureRecognizer { let r = UIPanGestureRecognizer(); r.maximumNumberOfTouches = 1; r.delegate = context.coordinator; r.isEnabled = isOn; return r }
-  func updateUIGestureRecognizer(_ r: UIPanGestureRecognizer, context: Context) { if r.isEnabled != isOn { r.isEnabled = isOn } }
+  func makeUIGestureRecognizer(context: Context) -> UIPanGestureRecognizer { let r = UIPanGestureRecognizer(); context.coordinator.drawing = drawing; r.maximumNumberOfTouches = 1; r.delegate = context.coordinator; r.isEnabled = isOn; return r }
+  func updateUIGestureRecognizer(_ r: UIPanGestureRecognizer, context: Context) { context.coordinator.drawing = drawing; if r.isEnabled != isOn { r.isEnabled = isOn } }
   func handleUIGestureRecognizerAction(_ r: UIPanGestureRecognizer, context: Context) { then(r.state, context.converter.location(in: .named(Desk.space))) }
 }
 /// the keys of a keyboard on the desk, while the menu is up

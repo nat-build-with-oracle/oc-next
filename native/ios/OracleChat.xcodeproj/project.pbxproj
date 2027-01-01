@@ -88,6 +88,7 @@
 		699B63CB0952B40452EF5DC6 /* Steps.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1EA5E41ABEE5E04B48D1EC5C /* Steps.swift */; };
 		6C4716EBE64C557AE7E1469A /* RanksPage.swift in Sources */ = {isa = PBXBuildFile; fileRef = D10283A4C594A77946FC341E /* RanksPage.swift */; };
 		6CE92E66D5595C421CAA89A1 /* StateFace.swift in Sources */ = {isa = PBXBuildFile; fileRef = DD9B978BACB8AB41117C1BB5 /* StateFace.swift */; };
+		6D1579B289B72396E360C7BF /* RoomAtWork.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6D987A94E977AD2E98238B42 /* RoomAtWork.swift */; };
 		6F39E7FCE2A5B463E3DE02DC /* DockLow.swift in Sources */ = {isa = PBXBuildFile; fileRef = DF8C14F0CB8643ECB4DF9859 /* DockLow.swift */; };
 		735120B97EA2C4685DAAA198 /* RowSwipe.swift in Sources */ = {isa = PBXBuildFile; fileRef = 33142F9F55952E47D2B804EE /* RowSwipe.swift */; };
 		73669C24DC815701B576F7CB /* DeskLab.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = E8C26B107F4EAA6B0BF90F14 /* DeskLab.xcassets */; };
@@ -180,6 +181,7 @@
 		E128BEC5D18B8DC5F5D70A45 /* Packs.swift in Sources */ = {isa = PBXBuildFile; fileRef = 403F8D724BBD51F0C79D2CC1 /* Packs.swift */; };
 		E2388A5F709DE14BBDFA85D3 /* Tear.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2CDD155205D4DCC22417FFC0 /* Tear.swift */; };
 		E2A3FCA44B1A5C9934D58027 /* Spots.swift in Sources */ = {isa = PBXBuildFile; fileRef = DA4786BD9A45C42014887B86 /* Spots.swift */; };
+		E314C418474544F07348AB9A /* RoomAtWork.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6D987A94E977AD2E98238B42 /* RoomAtWork.swift */; };
 		E39D657E7818041D15DBBB18 /* SlateDemo.swift in Sources */ = {isa = PBXBuildFile; fileRef = 841283E86C85FE6F0E6A2FC6 /* SlateDemo.swift */; };
 		E7941D21E510E773899045AB /* Smart.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9B8050DFB70F698C1CA68DE6 /* Smart.swift */; };
 		E7E664A478BDD0AB94F44149 /* Sleep.swift in Sources */ = {isa = PBXBuildFile; fileRef = 78A155996254EBA2E7879011 /* Sleep.swift */; };
@@ -260,6 +262,7 @@
 		6296406F55EF477E10901708 /* UnreadPage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UnreadPage.swift; sourceTree = "<group>"; };
 		64122E0B70F69687375E31D2 /* MenuApps.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MenuApps.swift; sourceTree = "<group>"; };
 		6D37C45D69E39D2B97BEF6BA /* Meter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Meter.swift; sourceTree = "<group>"; };
+		6D987A94E977AD2E98238B42 /* RoomAtWork.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RoomAtWork.swift; sourceTree = "<group>"; };
 		6EF7C99EE4DE93C81C367BA4 /* MoonRing.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MoonRing.swift; sourceTree = "<group>"; };
 		6F94FE631FA6447AE10EB37D /* Sides.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sides.swift; sourceTree = "<group>"; };
 		78A155996254EBA2E7879011 /* Sleep.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sleep.swift; sourceTree = "<group>"; };
@@ -543,6 +546,7 @@
 				D10283A4C594A77946FC341E /* RanksPage.swift */,
 				49B6368825037A3BA63241A1 /* Recalled.swift */,
 				FFF2D6C02C60BB8321DAECD4 /* Room.swift */,
+				6D987A94E977AD2E98238B42 /* RoomAtWork.swift */,
 				321C27AEA34E9FC3D29F8406 /* RoomMaker.swift */,
 				BB99663E3313E43B5C6884F6 /* RoomShape.swift */,
 				26D38F2C19184CF01E1E1A8F /* RoomsPage.swift */,
@@ -978,6 +982,7 @@
 				6C4716EBE64C557AE7E1469A /* RanksPage.swift in Sources */,
 				803AB308978ACC410C267707 /* Recalled.swift in Sources */,
 				98B1D89F5DC41C0DCA3D4C38 /* Room.swift in Sources */,
+				E314C418474544F07348AB9A /* RoomAtWork.swift in Sources */,
 				2D72AC657B519B0B855E4384 /* RoomMaker.swift in Sources */,
 				B4470AD4EEA3544E7C727F09 /* RoomShape.swift in Sources */,
 				055BA45DEDB556BA9C47B6A7 /* RoomsPage.swift in Sources */,
@@ -1117,6 +1122,7 @@
 				983A03D39D08AF2BF7E6806B /* RanksPage.swift in Sources */,
 				0AB4E1E0F5A84878AF8AACAA /* Recalled.swift in Sources */,
 				C3FA9A3B62139D0327EFA429 /* Room.swift in Sources */,
+				6D1579B289B72396E360C7BF /* RoomAtWork.swift in Sources */,
 				A579E3D66AE50DCA2C6168DE /* RoomMaker.swift in Sources */,
 				20550C48ACD96ECFDF67FB9D /* RoomShape.swift in Sources */,
 				84E69B95DB7E21DA5482CEA1 /* RoomsPage.swift in Sources */,
