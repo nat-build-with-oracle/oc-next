@@ -14,6 +14,9 @@ import SwiftUI
   private(set) var trouble: [String: String] = [:]
   /// who is on the way, and to which token ("": the same)
   private(set) var going: [String: String] = [:]
+  /// up again a moment ago: what its chat said of the token before does not count any more
+  private var moved: [String: Date] = [:]
+  func hasMoved(_ id: String) -> Bool { moved[id].map { Date.now.timeIntervalSince($0) < 180 } ?? false }
   private(set) var isLooking: Set<String> = []
   @ObservationIgnored private var lookedAt: [String: Date] = [:]
   /// for the name in the line over the field: what was heard a few minutes ago is as good
@@ -33,7 +36,7 @@ import SwiftUI
       "[desk] You are on the token \($0) now: the one before was used up. It is the same conversation, just started again. Go on where you stopped. What ran in the background has ended: start it again if you still need it.") }
       ?? L("[desk] คุณเพิ่งเริ่มใหม่ในบทสนทนาเดิม ทำต่อจากที่ค้างอยู่ งานเบื้องหลังก่อนหน้านี้หยุดไป ถ้ายังต้องใช้ให้เริ่มใหม่", "[desk] You were just started again, in the same conversation. Go on where you stopped. What ran in the background has ended: start it again if you still need it.")
     do {
-      if case .ready = try await reach.restart(id, token: token, words: words).opened { books[id] = nil; return true }
+      if case .ready = try await reach.restart(id, token: token, words: words).opened { books[id] = nil; moved[id] = .now; return true }
       trouble[id] = L("มันเปิดขึ้นมาแล้ว แต่ในหน้าจอมีคำถามรอคุณอยู่", "It is up again, and something on its screen waits for you")
     } catch { trouble[id] = Say.problem(error.localizedDescription) }
     return false

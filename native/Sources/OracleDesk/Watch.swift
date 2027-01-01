@@ -1216,7 +1216,7 @@ struct WatchTalk: View {
           if Mood(p.session) == .needs { Button { desk.read(p.session) } label: { note("exclamationmark.circle.fill", L("\(p.what) · \(p.at) รอคำตอบจากคุณ", "\(p.what) · \(p.at) waits for your answer"), T.needsText) }.buttonStyle(.plain).hand() }
           else if Mood(p.session) == .works { wait("\(p.what) · \(p.at): \(w.doing(at: p.session))") }
         }
-        if !s.isAsleep, s.agent == "claude", w.wantsToken || isSpent(all) || Tokens.shared.going[s.id] != nil { TokenCard(desk: desk, w: w, s: s, isSpent: isSpent(all)) }
+        if !s.isAsleep, s.agent == "claude", w.wantsToken || isSpent(all) && !Tokens.shared.hasMoved(s.id) || Tokens.shared.going[s.id] != nil { TokenCard(desk: desk, w: w, s: s, isSpent: isSpent(all)) }
         if let q = w.asks { Asking(desk: desk, w: w, q: q) }
         else if mood == .needs, !w.isAtWork {
           note("exclamationmark.circle.fill", L("รอคำตอบจากคุณ", "Waits for your answer"), T.needsText)
