@@ -537,18 +537,30 @@ import SwiftUI
     s.split(separator: "\n", omittingEmptySubsequences: false).map { String($0.reversed().drop { " \u{a0}".contains($0) }.reversed()) }.filter { !($0.count > 8 && Set($0).isSubset(of: "─━═ ")) }
       .joined(separator: "\n").replacingOccurrences(of: #"\n{3,}"#, with: "\n\n", options: .regularExpression).trimmingCharacters(in: .newlines)
   }
-  /// what the empty canvas begins in the field
+  /// "Ask for a picture": it goes out at the press, and what stands in the field stays there. It used to fill the field with half a sentence and wait for Return (1 Jan 2027, #146)
+  func asksForPicture(_ reach: any Reaching) {
+    toChat()
+    // (a question of its own comes first: there one answers)
+    guard asks == nil, let s = session, !hasAskedForPicture else { return }
+    says(Self.canvasAsk(nil, s), reach)
+  }
+  /// a second press right behind the first asks for nothing more
+  private var hasAskedForPicture: Bool { mine.contains { $0.message.text.contains(Self.canvasPart) && ($0.message.at ?? .distantPast).timeIntervalSinceNow > -20 } }
+  private static let canvasPart = "desk canvas put"
+  /// how that half sentence began. Somebody may still have it in a field
   static var draws: String { L("ช่วยวาดลงกระดานของคุณให้ดูหน่อย: ", "Please draw this on your canvas: ") }
-  /// It goes out whole. Sent as it is, "this" is what was talked about last: the oracle got half a sentence, and asked back (31 Dec 2026). And how a picture gets there stands behind it, for not everybody knows
   private static func whole(_ text: String, alone: Bool, _ s: Session) -> String {
     let start = draws.trimmingCharacters(in: .whitespaces)
     guard text.hasPrefix(start) else { return text }
-    return (text == start && alone ? L("ช่วยวาดเรื่องที่เราเพิ่งคุยกันลงบนกระดานของคุณ หนึ่งภาพที่ดูแล้วเข้าใจ", "Please put what we just talked about on your canvas: one picture that one understands at a glance") : text) + " (\(canvasHelp(s)))"
+    let about = text.dropFirst(start.count).trimmingCharacters(in: .whitespacesAndNewlines)
+    return canvasAsk(about.isEmpty ? alone ? nil : L("สิ่งที่แนบมานี้", "what comes with this") : about, s)
   }
-  /// away from the Mac of this app there may be no `desk`: then a folder does it (SlateWords.swift)
-  static func canvasHelp(_ s: Session) -> String {
-    let f = "~/.config/oc-next/canvas/" + (Slate.folder(of: s.soul) ?? L("ชื่อรีโปของคุณ", "YOUR-REPO"))
-    return s.account.isHere ? "desk canvas help" : L("desk canvas help ถ้าไม่มีคำสั่งนี้ วางรูปไว้ใน \(f)/ชื่ออะไรก็ได้/", "desk canvas help; without that command the picture goes into \(f)/ANY-NAME/")
+  /// The whole way, for an oracle that has never heard of the canvas: what it is, a picture as a file, a look at it, where it goes, and a word in the chat. In one line: some terminals send at the first new one.
+  /// about: nil is what was talked about last. Away from the Mac of this app there may be no `desk`: then a folder does it (SlateWords.swift)
+  static func canvasAsk(_ about: String?, _ s: Session) -> String {
+    let folder = "~/.config/oc-next/canvas/" + (Slate.folder(of: s.soul) ?? L("ชื่อรีโปของคุณ", "YOUR-REPO")) + "/" + L("ชื่อภาพ", "ANY-NAME") + "/"
+    return L("ช่วยทำภาพหนึ่งภาพที่ดูแล้วเข้าใจทันที แล้ววางบนกระดานของคุณ เรื่อง: \(about ?? "ที่เราเพิ่งคุยกันล่าสุด") (กระดานคือหน้าของคุณในแอป Oracle Desk ที่ผมเปิดดูรูปได้) ทำตามนี้ให้จบเลย ไม่ต้องถามกลับ: 1) ทำเป็นไฟล์ PNG หรือ JPEG กว้างราว 1600 px ตัวหนังสือใหญ่ ใช้เครื่องมือวาดที่คุณมี หรือเขียนหน้า HTML หรือ SVG แล้วถ่ายเป็นรูป 2) เปิดดูรูปเองก่อน ว่าไม่มีอะไรขาดหรือทับกัน 3) วางด้วยคำสั่ง \(canvasPart) ไฟล์.png --title \"ชื่อสั้น ๆ\" ถ้าเครื่องไม่มีคำสั่ง desk ให้สร้างโฟลเดอร์ \(folder) แล้วคัดลอกรูปไปไว้ในนั้น 4) บอกในแชทหนึ่งบรรทัดว่าวางอะไรไว้ ถ้าติดตรงไหน บอกว่าติดอะไร",
+      "Please make one picture that one understands at a glance and lay it on your canvas, about: \(about ?? "what we talked about last"). (The canvas is your own page in the app Oracle Desk, where I look at pictures.) Do all of this without asking back: 1) Make a PNG or JPEG file, about 1600 px wide, with large words: with any drawing tool you have, or write a page in HTML or SVG and take a picture of it. 2) Look at the picture yourself: nothing cut, nothing over something else. 3) Lay it there: \(canvasPart) FILE.png --title \"A short title\". If this computer has no command desk, make the folder \(folder) and copy the picture into it. 4) Say in the chat in one line what lies there. If something is in the way, say what.")
   }
   /// what it does at this moment: the last thing it began
   static func doing(_ all: [Message]) -> String {
@@ -934,7 +946,7 @@ private struct WatchCard: View {
       if all.count > 1, !isTight { places(all) }
       friends
       Group {
-        if w.isScreen, !s.isAsleep { WatchScreen(desk: desk, w: w, s: s, held: torn.map { ($0.talk == $0.base ? $0.base : $0.full) - 24 }, hides: torn?.hides == true) } else if w.isMission { MissionView(desk: desk, w: w, s: s, name: name).frame(maxWidth: column).frame(width: torn?.talk).opacity(torn?.hides == true ? 0 : 1).frame(minWidth: 0, maxWidth: .infinity) } else if w.isCanvas, let of = canvas { WatchCanvas(desk: desk, w: w, s: s, of: of, width: isBar ? wide : nil, name: name) { w.isCanvas = false; if w.draft.isEmpty { w.draft = Watch.draws }; w.focus.take() } } else { WatchTalk(desk: desk, w: w, s: s).frame(maxWidth: column).frame(width: torn?.talk).opacity(torn?.hides == true ? 0 : 1).frame(minWidth: 0, maxWidth: .infinity) }
+        if w.isScreen, !s.isAsleep { WatchScreen(desk: desk, w: w, s: s, held: torn.map { ($0.talk == $0.base ? $0.base : $0.full) - 24 }, hides: torn?.hides == true) } else if w.isMission { MissionView(desk: desk, w: w, s: s, name: name).frame(maxWidth: column).frame(width: torn?.talk).opacity(torn?.hides == true ? 0 : 1).frame(minWidth: 0, maxWidth: .infinity) } else if w.isCanvas, let of = canvas { WatchCanvas(desk: desk, w: w, s: s, of: of, width: isBar ? wide : nil, name: name) { w.asksForPicture(desk.reach) } } else { WatchTalk(desk: desk, w: w, s: s).frame(maxWidth: column).frame(width: torn?.talk).opacity(torn?.hides == true ? 0 : 1).frame(minWidth: 0, maxWidth: .infinity) }
       }.modifier(Slides(w: w)).overlay { if let r = w.recall, s.isAsleep { RecallView(w: w, name: name, r: r).frame(maxWidth: column) } }
       Rectangle().fill(T.line).frame(height: 1)
       if s.isAsleep || Resting.shared.stands[s.id] != nil { WakeStrip(desk: desk, w: w, s: s) }
