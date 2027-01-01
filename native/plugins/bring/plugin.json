@@ -1,0 +1,7 @@
+{ "api": 1,
+  "name": { "th": "พามาที่นี่", "en": "Bring" },
+  "about": { "th": "ให้ oracle ตัวนี้พาอีกตัวมาอยู่ herdr เดียวกัน ในที่ของมันเอง พร้อมบทสนทนาเดิม", "en": "This one brings another oracle into its herdr, into a space of its own, with its conversation" },
+  "icon": "figure.walk.arrival",
+  "colour": "copper",
+  "wants": { "agents": { "th": "ให้คุณเลือกจากรายชื่อ ไม่ต้องพิมพ์", "en": "so that you can choose from a list" }, "oracle": { "th": "ไม่ใส่ตัวที่เปิดเมนูอยู่ในรายชื่อ และจำที่เลือกแยกกันแต่ละตัว", "en": "to leave this one out of the list, and keep your choice for it alone" } },
+  "places": ["oracle"] }

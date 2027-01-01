@@ -58,7 +58,7 @@ PLIST
   # the apps that come with it (Plugin.ours), with their sources; its signature seals them, too
   if [ "$app" = one ]; then
     [ ! -d "$to/Resources/apps" ] || find "$to/Resources/apps" -type f -delete
-    for p in plan-left who-waits deploys one-thing ready-words remind-me; do
+    for p in plan-left who-waits deploys one-thing ready-words remind-me bud bring; do
       [ -f "plugins/$p/plugin.wasm" ] || { echo "plugins/$p is not there: the app goes out without it" >&2; continue; }
       mkdir -p "$to/Resources/apps/$p"; cp plugins/$p/plugin.json plugins/$p/plugin.wasm plugins/$p/*.ts "$to/Resources/apps/$p/"
     done

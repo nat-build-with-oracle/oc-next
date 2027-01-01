@@ -163,6 +163,10 @@ Right click or hold an oracle in Oracle Desk: under what one can do with it stan
   only a press sets one.
 - On the socket and at the door it is the same question, `look`, with `of`: the chat whose menu is open. A Mac from before does not know the place and skips it; its menu then has our own lines.
 
+- **Ours that write a line:** `bud` (a new oracle out of this one) and `bring` (another one comes here, into a herdr space of its own). Each only offers words: `/bud NAME --dry-run`, after one more press `/bud NAME`, and `/herdr-bring NAME`; our button sends them, and
+  the oracle does it with its own skill, which has to be there. They hear of nothing that was sent, so *Seen it, make it* is the person's word. A line that makes something goes back after three minutes. `bring` lists those with an open terminal; one that sleeps is written by name.
+  Both want something (`oracle`; `agents` and `oracle`), so they are off until one press on their card. `scripts/buds.sh` proves them.
+
 In the code: `PluginMenu.swift` and `PluginBells.swift` (the host), `PartsMenu.swift` (how it looks), `MenuApps.swift` (the lines, and sending), `PluginMenuMade.swift` (`new --place oracle`, `help menu`), `MenuStill.swift` (`try … view oracle --shot`). `scripts/context.sh` proves it.
 
 ## Limits
