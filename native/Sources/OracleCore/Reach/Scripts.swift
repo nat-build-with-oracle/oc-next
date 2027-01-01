@@ -224,12 +224,13 @@ enum Scripts {
   }
   /// Somebody may have begun to write in that terminal, and `herdr agent prompt` would send those words along with ours. Claude Code can put a draft aside (Ctrl+S), with its pictures, what is
   /// folded up and the place of the cursor, and brings it back when the next message has gone. It keeps one: where there is one already, or that cannot be seen, nothing is sent. K: what was put aside
-  static func free(_ b: Body) -> String {
+  /// onlyFree: one that works by now gets nothing either. It is asked here, in the last look before the words go: what the app knows of it is some seconds old
+  static func free(_ b: Body, onlyFree: Bool = false) -> String {
     look(b) + #"""
     stop() { echo "$1" >&2; exit 8; }
     sees() {
       look; case $G in *'"\#(b.session)"'*) ;; *) echo 'it is not in that pane any more' >&2; exit 9;; esac
-      case "$S $G" in asks*|none*'"agent_status":"blocked"'*) stop agent_blocked;; none*) stop '\#(PurrError.noField)';; esac
+      case "$S $G" in asks*|none*'"agent_status":"blocked"'*) stop agent_blocked;; none*) stop '\#(PurrError.noField)';; esac\#(onlyFree ? "\n      case $G in *'\"agent_status\":\"working\"'*) stop '\(PurrError.atWork)';; esac" : "")
     }
     sees; K=
     if [ "$S" != empty ]; then
@@ -267,10 +268,10 @@ enum Scripts {
   }
   /// Words with pictures: Claude Code reads a picture before it takes a Return, and one that comes too early is lost. So it is pressed again for as long as the pictures stand in the field, until
   /// the transcript says that they were sent, or wait in line
-  static func prompt(_ b: Body, _ text: String, pictures: Bool = false) -> String {
+  static func prompt(_ b: Body, _ text: String, pictures: Bool = false, onlyFree: Bool = false) -> String {
     let words = "T=$(printf %s '\(Data(text.utf8).base64EncodedString())' | base64 --decode)\n"
     let sends = "h agent prompt \(b.pane) \"$T\" || { c=$?; [ -z \"$K\" ] || back; exit $c; }\n"
-    guard pictures else { return path + free(b) + back(b, 20) + words + sends + "[ -z \"$K\" ] || back\nexit 0\n" }
+    guard pictures else { return path + free(b, onlyFree: onlyFree) + back(b, 20) + words + sends + "[ -z \"$K\" ] || back\nexit 0\n" }
     return path + free(b) + back(b, 44) + words + #"""
     its() { ls -t "$HOME"/.claude/projects/*/\#(b.session).jsonl 2>/dev/null | head -n 1; }
     F=$(its); N=0; [ -n "$F" ] && N=$(( $(wc -c < "$F") ))

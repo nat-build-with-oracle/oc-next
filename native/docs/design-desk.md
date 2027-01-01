@@ -420,11 +420,30 @@ your `PATH`), or the same as tools, `claude mcp add desk -- desk mcp`.
 | `desk pin homekeeper@studio`, `desk unpin …` | also `homekeeper`, `homekeeper@studio/home`, or the id of a session. A name that means several is refused, with all of them |
 | `desk show WHO` | its team opens and it is marked |
 | `desk sleep [WHO]`, `desk wake WHO ["WORDS"]` | [asleep, and awake again](#asleep): itself when its turn is over, somebody else only when the person says yes; waking is free |
+| `desk tell WHO "WORDS"` | [words for somebody who is awake](#words-for-somebody-who-is-awake) |
 | `desk level computers`, `teams`, `sessions` | how far everything is unfolded |
 | `desk new --on studio --oracle solis --first "…"` | the page for a new session, filled in |
 
 Whatever an AI does is told at the foot of the window with its name, and can be taken back there. **It opens nothing**: the person presses *Open*, unless they allow more
 in the settings. It never says that a folder may be trusted, and it closes nobody's session. All of it can be switched off.
+
+### Words for somebody who is awake
+
+`desk tell WHO "WORDS" [--wake] [--now] [--json]` takes the way of the app itself (`Reach.type`), so what a person has begun to write in that terminal is put aside and stands there again. The words
+are marked as those of whoever ran the command. They are of any length that a command line takes, and no shell reads them. Somebody who is awake comes before one of the same name who sleeps.
+
+| `did` | ends with | |
+|---|---|---|
+| `told`, `woken` | 0 | they have arrived; `woken` after `--wake` |
+| `works` | 3 | it is at work, and `--now` was not said. Asked in the last look before the words go, not from what the app remembers |
+| `asks` | 4 | it asks the person something: words would be the answer. No switch changes that |
+| `asleep` | 5 | `--wake` was not said |
+| `nobody`, `several` | 6, 7 | with `several` also `these`: all whom the name may mean |
+| `failed` | 1 | nothing was sent, and `say` tells why, for example a draft that cannot be put aside |
+| `unknown` | 8 | the line broke while they went: look before you send them again |
+| `off`, `closed` | 9, 10 | switched off in the settings; Oracle Desk is not open |
+
+2 is a command that was not understood. With `--json`: `{"did", "session", "who", "say"}`; `session` is the conversation in which the answer will be. The same as a tool: `desk_tell`. `scripts/tell.sh` proves it.
 
 ### What it can do with cards
 

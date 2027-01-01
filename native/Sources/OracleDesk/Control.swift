@@ -5,11 +5,32 @@ import OracleKit
 // How an AI on this Mac works this app: `desk pin homekeeper@studio` in a terminal, or the same as tools (MCP). The app listens on a socket in its own
 // folder (OracleKit/Mac/Control.swift). It arranges what one sees. It opens no session until
 // the person presses the button (unless they allowed it in the settings), never says that a folder may be trusted, and lets nobody sleep without the person's yes but whoever asks for it
-// themselves. To wake somebody is free. (Sleep.swift) What it does
+// themselves. To wake somebody is free (Sleep.swift), and so is a word to one who has nothing to do. What it does
 // with notes is in NoteWords.swift, with the cards of the board in CardWords.swift, and with its canvas in SlateWords.swift.
 
 /// what is asked for. from: the folder of the one who asks, and by that its name
-struct Wish: Codable, Sendable { var `do`: String; var who: String?; var level: String?; var on: String?; var team: String?; var oracle: String?; var first: String?; var from: String?; var note: NoteWords?; var card: CardWords?; var canvas: SlateWords?; var chat: String?; var beside: Bool? }
+struct Wish: Codable, Sendable { var `do`: String; var who: String?; var level: String?; var on: String?; var team: String?; var oracle: String?; var first: String?; var from: String?; var note: NoteWords?; var card: CardWords?; var canvas: SlateWords?; var chat: String?; var beside: Bool?; var wakes: Bool?; var now: Bool? }
+
+/// What became of words for somebody (`desk tell`), for a program that does not read sentences. session: the id of the conversation in which they are, and the answer will be
+struct Handed: Codable, Sendable {
+  enum Did: String, Codable, Sendable, CaseIterable {
+    case told, woken, works, asks, asleep, nobody, several
+    /// nothing went in, and say tells why · the line broke while they went: they may be there · the person does not let an AI work this app · the app is not open
+    case failed, unknown, off, closed
+    /// for a script: 0 only when the words are there (2 is a command that was not understood)
+    var code: Int32 { switch self { case .told, .woken: 0; case .failed: 1; case .works: 3; case .asks: 4; case .asleep: 5; case .nobody: 6; case .several: 7; case .unknown: 8; case .off: 9; case .closed: 10 } }
+  }
+  var did: Did, session: String?, who: String?, say: String
+  /// whom the word may mean, each as one says it exactly
+  var these: [String]?
+  init(_ did: Did, _ say: String, session: String? = nil, who: String? = nil, these: [String]? = nil) { (self.did, self.say, self.session, self.who, self.these) = (did, say, session, who, these) }
+  /// (session and who are always there, also as null)
+  func encode(to e: Encoder) throws {
+    var c = e.container(keyedBy: CodingKeys.self)
+    try c.encode(did, forKey: .did); try c.encode(session, forKey: .session); try c.encode(who, forKey: .who); try c.encode(say, forKey: .say); try c.encodeIfPresent(these, forKey: .these)
+  }
+  var data: Data { let e = JSONEncoder(); e.outputFormatting = [.withoutEscapingSlashes, .sortedKeys]; return (try? e.encode(self)) ?? Data() }
+}
 
 /// the answer, as JSON
 enum Reply: Sendable {
@@ -52,7 +73,7 @@ extension Desk {
   func address(_ p: Placed) -> String { "\((names[p.id] ?? p.session.soul).lowercased().replacingOccurrences(of: " ", with: "-"))@\(p.machine.id)/\(p.session.hsession)" }
 
   func answer(_ w: Wish) async -> Reply {
-    guard Allow.shared.commands else { return .no("the person does not let an AI work this app (Settings)", []) }
+    guard Allow.shared.commands else { let no = "the person does not let an AI work this app (Settings)"; return w.do == "tell" ? .all(Handed(.off, no).data) : .no(no, []) }
     // the window may just have been opened (the notes need no computer to answer)
     let ofNotes = w.do.hasPrefix("note_") || w.do.hasPrefix("card_") || w.do.hasPrefix("canvas_") || w.do == "board_share"
     for _ in 0..<60 where !ofNotes && machines.allSatisfy(\.isAsking) { try? await Task.sleep(for: .milliseconds(200)) }
@@ -107,7 +128,8 @@ extension Desk {
     case "new": return await ready(w, tell: { tell($0) })
     case "sleep": return doze(w, by: by) { told = $0 }
     case "wake": return await rouse(w, by: by) { tell($0) }
-    default: return .no("I know list, pin, unpin, show, level, new, sleep, wake, note, card, board and canvas", [])
+    case "tell": return .all(await hand(w, by: by) { tell($0) }.data)
+    default: return .no("I know list, pin, unpin, show, level, new, sleep, wake, tell, note, card, board and canvas", [])
     }
   }
   /// The page for a new session, filled in. The button is the person's
@@ -163,11 +185,46 @@ extension Desk {
     let p = hits[0], words = (w.first ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
     tell(L("ปลุก \(names[p.id] ?? "") ที่ \(p.machine.id)", "wakes \(names[p.id] ?? "") on \(p.machine.id)"))
     do {
-      // (whose words they are stands before them, as when agents write to each other)
       if words.isEmpty { if !(await Resting.shared.wake(p.id, reach)) { if Resting.shared.stands[p.id] != nil { read(p.session) }; return .no(Resting.shared.trouble[p.id] ?? "it comes up, and asks the person something first", []) } }
-      else { try await reach.type("[\(p.machine.id): \(by?.name ?? "an agent"), desk] " + words, into: p.id) }
+      else { try await reach.type(marked(words, for: p, by: by), into: p.id) }
     } catch { return .no(Say.problem(error.localizedDescription), []) }
     return .fine("awake: \(address(p))" + (words.isEmpty ? "" : ", and it has your words"))
+  }
+  /// whose words they are stands before them, as when agents write to each other
+  private func marked(_ words: String, for p: Placed, by: Soul?) -> String { "[\(p.machine.id): \(by?.name ?? "an agent"), desk] " + words }
+  /// Words for somebody, the way the app itself sends them (Reach.type): what a person has begun to write there is put aside and comes back. Who is awake comes before one of that name who sleeps.
+  /// One that asks the person something never gets them, they would be its answer; one that works only with now, and one that sleeps only with wakes
+  private func hand(_ w: Wish, by: Soul?, tell: (String) -> Void) async -> Handed {
+    let words = (w.first ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+    guard let word = w.who, !word.isEmpty else { return Handed(.failed, "whom? for example homekeeper@studio") }
+    guard !words.isEmpty else { return Handed(.failed, "what shall I tell \(word)?") }
+    func who() -> [Placed] { let up = find(word); return up.isEmpty ? find(word, asleep: true) : up }
+    // (the window may just have been opened, and this one is on a computer that has not answered yet)
+    for _ in 0..<60 where who().isEmpty && machines.contains(where: \.isAsking) { try? await Task.sleep(for: .milliseconds(200)) }
+    let hits = who()
+    guard hits.count < 2 else { return Handed(.several, "\(word) is more than one: say which", these: hits.map { "\(address($0)) \($0.id)" }) }
+    guard let p = hits.first else {
+      let lost = machines.filter(\.isLost).map(\.id), place = word.split(separator: "@", maxSplits: 1).dropFirst().first?.split(separator: "/").first?.lowercased()
+      if let m = lost.first(where: { $0.lowercased() == place }) { return Handed(.failed, "\(m) does not answer: nobody can say whether \(word) is there") }
+      return Handed(.nobody, "nobody is called \(word)" + (lost.isEmpty ? "" : ". No answer from \(lost.joined(separator: ", "))"))
+    }
+    let to = address(p), name = names[p.id] ?? "", sleeps = p.session.isAsleep
+    func said(_ did: Handed.Did, _ say: String) -> Handed { Handed(did, say, session: p.session.session, who: to) }
+    let asleep = said(.asleep, "\(to) sleeps: with --wake it is woken, and hears your words"), asks = said(.asks, "\(to) asks the person something: your words would be taken for the answer, and were not sent")
+    if sleeps, w.wakes != true { return asleep }
+    if Mood(p.session) == .needs { return asks }
+    do { try await reach.tell(marked(words, for: p, by: by), into: p.id, wakes: w.wakes == true, now: w.now == true) } catch {
+      let e = error as? PurrError, why = Say.problem(e?.message ?? error.localizedDescription)
+      switch e?.message {
+      case PurrError.atWork: return said(.works, "\(to) is at work: with --now it gets your words all the same, and reads them in between")
+      case PurrError.asks, PurrError.notReady: return asks
+      case PurrError.trust: return said(.asks, "\(to) comes up, and asks the person first whether it may trust its folder: your words were not sent")
+      case "it sleeps": return asleep
+      default: return e?.status == 0 ? said(.unknown, "nobody can say whether \(to) has your words: \(why)") : said(.failed, "\(to) does not have your words: \(why)")
+      }
+    }
+    tell(sleeps ? L("ปลุก \(name) ที่ \(p.machine.id) แล้วฝากข้อความให้", "woke \(name) on \(p.machine.id) with a message") : L("เขียนถึง \(name) ที่ \(p.machine.id)", "wrote to \(name) on \(p.machine.id)"))
+    return said(sleeps ? .woken : .told, sleeps ? "awake: \(to), and it has your words" : "\(to) has your words")
   }
   /// every computer, team and session, for a program
   private func everything() -> Data {

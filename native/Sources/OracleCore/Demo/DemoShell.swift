@@ -540,6 +540,8 @@ public final class DemoShell: Shell, @unchecked Sendable {
         answer(sid, T("ได้เลย ทำตามที่เลือกแล้วครับ", "All right, done as you chose.") + (keys.contains("Enter") ? " (\(all[n - 1]))" : ""))
         return Data()
       }
+      // (Scripts.free: only to one that is free)
+      if script.contains("stop '\(PurrError.atWork)'"), agents[i].status == "working" { throw PurrError(status: 8, message: PurrError.atWork) }
       if let b = script.firstMatch(of: /printf %s '([A-Za-z0-9+\/=]*)'/), let d = Data(base64Encoded: String(b.1)) {
         let said = String(decoding: d, as: UTF8.self)
         // paths of pictures on lines of their own are taken as the pictures
