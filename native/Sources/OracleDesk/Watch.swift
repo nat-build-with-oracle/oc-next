@@ -750,9 +750,15 @@ private struct Finger: UIViewRepresentable {
       let v = pan.velocity(in: window)
       isFall = turns.map { t in pan.location(in: self).y - pan.translation(in: self).y <= t.head && v.y > 0 && v.y > abs(v.x) * 1.3 } ?? false
       if isFall { isTurn = false; return true }
-      if let t = turns, t.isOff, pan.location(in: self).y > t.head { return false }
-      isTurn = turns.map { t in pan.location(in: self).y > t.head && t.has(v.x < 0 ? 1 : -1) } ?? false
-      guard isTurn || out(v) > 0 || crosses, abs(v.x) > abs(v.y) * 1.4 else { return false }
+      guard abs(v.x) > abs(v.y) * 1.4 else { return false }
+      isTurn = false
+      if let t = turns {
+        let y = pan.location(in: self).y - pan.translation(in: self).y
+        if y > bounds.height - t.foot { guard out(v) > 0 else { return false } }
+        // (where nothing more comes at that side the finger takes the card out with it; inwards it only gives a little and comes back: to the other side a card goes by its head)
+        else if y > t.head { if t.isOff { return false }; isTurn = t.has(v.x < 0 ? 1 : -1) || out(v) <= 0 }
+        else { guard out(v) > 0 || crosses else { return false } }
+      } else { guard out(v) > 0 || crosses else { return false } }
       // (from the very edge of the card it always goes to the tab beside it, whatever lies there)
       let x = pan.location(in: self).x - pan.translation(in: self).x
       if isTurn, x < 36 || x > bounds.width - 36 { return true }
@@ -789,8 +795,8 @@ private struct Finger: UIViewRepresentable {
 #endif
 
 /// how a finger under the head goes from tab to tab. head: so far down the card itself is taken; has: is there one at that side; moves, ends: points to the right, and how fast
-/// isOff: under the head nothing goes sideways, and the card is not taken there either
-struct Turns { let head: CGFloat, isOff: Bool, has: (Int) -> Bool, moves: (CGFloat) -> Void, ends: (_ far: CGFloat, _ push: CGFloat, _ wide: CGFloat) -> Void }
+/// isOff: under the head nothing goes sideways. foot: so high the field to write in is: from there a finger that goes out always takes the card (Nat, 1 Jan 2027)
+struct Turns { let head: CGFloat, foot: CGFloat, isOff: Bool, has: (Int) -> Bool, moves: (CGFloat) -> Void, ends: (_ far: CGFloat, _ push: CGFloat, _ wide: CGFloat) -> Void }
 /// (a view of its own: only this one follows the finger)
 private struct Slides: ViewModifier {
   let w: Watch
@@ -862,6 +868,8 @@ private struct WatchCard: View {
     return max(2, min(isTight ? 5 : 6, (free / ComposerField.line(Role.chat.size)).rounded(.down)))
   }
   @State private var dropping = false
+  /// so high is the field with what stands over it
+  @State private var foot: CGFloat = 60
   /// as wide as one reads well
   private var column: CGFloat? { isFilled ? Hand.talk : nil }
   /// it is in two hands: its words keep their width until it snaps
@@ -923,7 +931,7 @@ private struct WatchCard: View {
       }.modifier(Slides(w: w)).overlay { if let r = w.recall, s.isAsleep { RecallView(w: w, name: name, r: r).frame(maxWidth: column) } }
       Rectangle().fill(T.line).frame(height: 1)
       if s.isAsleep || Resting.shared.stands[s.id] != nil { WakeStrip(desk: desk, w: w, s: s) }
-      WriteBack(desk: desk, w: w, s: s, name: name, most: isTight || Hand.hasTouch ? lines(all.count > 1 && !isTight) : 6).frame(maxWidth: column)
+      WriteBack(desk: desk, w: w, s: s, name: name, most: isTight || Hand.hasTouch ? lines(all.count > 1 && !isTight) : 6).frame(maxWidth: column).onGeometryChange(for: CGFloat.self) { $0.size.height } action: { foot = $0 }
     }
     .takesFiles(over: $dropping) { w.attach($0, desk.reach); w.focus.take() }
     .overlay { if dropping { RoundedRectangle(cornerRadius: 34, style: .continuous).fill(T.float.opacity(0.92)).overlay { VStack(spacing: 8) { Image(systemName: "photo.badge.plus").font(.system(size: 28, weight: .medium)); Txt(L("วางเพื่อส่งให้ \(name)", "Drop to send to \(name)"), .row, T.text) }.foregroundStyle(T.text) }.allowsHitTesting(false) } }
@@ -953,9 +961,11 @@ private struct WatchCard: View {
   private var tabs: [Tab] { [.chat, .mission] + (canvas == nil ? [] : [.canvas]) + (s.isAsleep ? [] : [.screen]) }
   private var tab: Tab { w.isScreen && !s.isAsleep ? .screen : w.isMission ? .mission : w.isCanvas && canvas != nil ? .canvas : .chat }
   private func show(_ t: Tab) { switch t { case .chat: w.toChat(); case .mission: w.isMission = true; case .canvas: w.isCanvas = true; case .screen: w.isScreen = true } }
-  /// Under the head a finger goes to the next place in the row over the chat, or from tab to tab, or nowhere: that is for the person to say (Swipe). On the head it takes the card, and from the last tab, too
+  /// Under the head a finger goes to the next place in the row over the chat, or from tab to tab, or nowhere: that is for the person to say (Swipe). Past the last one, on the head and on the field it takes the card
   private func turns(_ hasPlaces: Bool, _ told: [Spot]) -> Turns {
-    let all = told.filter { !$0.isJob } + told.filter(\.isJob), here = w.isAll && !w.isScreen ? -1 : all.firstIndex { $0.id == s.id } ?? -1, swipe = desk.swipe
+    let all = told.filter { !$0.isJob } + told.filter(\.isJob), here = w.isAll && !w.isScreen ? -1 : all.firstIndex { $0.id == s.id } ?? -1
+    // (with one place alone there is no other to go to: then it goes from tab to tab. Nat, 1 Jan 2027)
+    let swipe = desk.swipe == .places && !hasPlaces ? .tabs : desk.swipe
     func beside(_ by: Int) -> (() -> Void)? {
       switch swipe {
       case .off: return nil
@@ -963,7 +973,7 @@ private struct WatchCard: View {
       case .tabs: let t = tabs; return t.firstIndex(of: tab).flatMap { t.indices.contains($0 + by) ? t[$0 + by] : nil }.map { to in { show(to) } }
       }
     }
-    return Turns(head: head + (hasPlaces ? 68 : 0), isOff: swipe == .off || swipe == .places && !hasPlaces, has: { swipe == .places || beside($0) != nil }, moves: { w.turning += 1; w.slide = beside($0 < 0 ? 1 : -1) == nil ? $0 * 0.15 : $0 }, ends: { far, push, wide in
+    return Turns(head: head + (hasPlaces ? 68 : 0), foot: foot, isOff: swipe == .off, has: { beside($0) != nil }, moves: { w.turning += 1; w.slide = beside($0 < 0 ? 1 : -1) == nil ? $0 * 0.15 : $0 }, ends: { far, push, wide in
       let to = beside(far < 0 ? 1 : -1), goes = abs(far) > wide * 0.32 || abs(far) > 24 && far * push > 0 && abs(far + push * 0.18) > wide * 0.5
       guard let to, goes else { return withAnimation(Motion.isLess ? nil : .spring(duration: 0.26, bounce: 0.1)) { w.slide = 0 } }
       if Motion.isLess { w.slide = 0; return to() }
