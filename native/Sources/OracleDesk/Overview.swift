@@ -487,7 +487,19 @@ private struct People: View {
         }.frame(minHeight: Hand.tile)
       }
       // (somebody may stand under two rows then: only one of them can be scrolled to)
-      Tiles(least: Lane.tile + (isAll ? 60 : 0), gap: 8) { ForEach(people) { s in Tile(desk: desk, s: s, name: names[s.id] ?? s.soul, at: isAll ? desk.at(s) : nil).id(isOwn ? s.id : c.id + " " + s.id) } }
+      Tiles(least: Lane.tile + (isAll ? 60 : 0), gap: 8, isEven: false) {
+        ForEach(isAll ? people.map { Kin(main: $0) } : Kin.of(people)) { k in
+          VStack(alignment: .leading, spacing: 6) {
+            Tile(desk: desk, s: k.main, name: names[k.main.id] ?? k.main.soul, at: isAll ? desk.at(k.main) : nil).id(isOwn ? k.main.id : c.id + " " + k.main.id)
+            ForEach(k.works) { s in
+              HStack(spacing: 0) {
+                Elbow(isLast: s.id == k.works.last?.id).stroke(T.ink(0.24), lineWidth: 1.5).frame(width: 26).padding(.top, -6).accessibilityHidden(true)
+                Tile(desk: desk, s: s, name: names[s.id] ?? s.soul, work: s.job(desk.me) ?? s.worktree).id(isOwn ? s.id : c.id + " " + s.id)
+              }.fixedSize(horizontal: false, vertical: true)
+            }
+          }
+        }
+      }
       AsleepLine(desk: desk, key: c.id, all: isAll ? team.flatMap(\.asleep) : (one ?? c).asleep, at: isAll)
     }.padding(.horizontal, narrow ? 10 : Lane.side).padding(.top, team.isEmpty ? 0 : 6).padding(.bottom, 10)
   }
@@ -530,23 +542,25 @@ private struct FacesBeside: View {
 private struct Tile: View {
   let desk: Desk, s: Session, name: String
   var at: String? = nil
+  /// it stands under its oracle: what it is at there is its name then
+  var work: String? = nil
   var body: some View {
-    let mood = Mood(s), fresh = desk.fresh == s.id, looked = desk.isLooked(s), about = s.about(desk.me)
+    let mood = Mood(s), fresh = desk.fresh == s.id, looked = desk.isLooked(s), about = s.about(desk.me), heard = desk.heard(s), since = [.done, .free].contains(mood) && heard > 0 ? Resting.since(heard) : nil
     Hover("session:" + s.id) { over in
       Button { desk.look(s) } label: {
         HStack(spacing: 11) {
-          FaceView(desk.face(s), size: Lane.face)
+          FaceView(desk.face(s), size: work == nil ? Lane.face : (Lane.face * 0.78).rounded())
             // at work: a ring that turns. (The window server turns it, not this app)
             .overlay { if mood == .works { SpinArc(mood.ink, width: 2, part: 0.35, seconds: 1.6).padding(-4) } }
             .overlay(alignment: .bottomTrailing) { if mood != .works { Circle().fill(mood.ink).frame(width: 9, height: 9).padding(2).background(fresh ? T.picked : T.tile, in: .circle).offset(x: 3, y: 3) } }
           VStack(alignment: .leading, spacing: 0) {
-            HStack(spacing: 5) { Txt(name, .row, T.text).lineLimit(1).truncationMode(.middle); if desk.isPinned(s) { Image(systemName: "pin.fill").font(.system(size: 9)).foregroundStyle(T.text2).accessibilityLabel(L("ปักหมุดไว้", "Pinned")) }; if let e = desk.eyes[s.id] { EyeSign(eye: e) } }
+            HStack(spacing: 5) { Txt(work ?? name, .row, T.text).lineLimit(1).truncationMode(work == nil ? .middle : .tail); if desk.isPinned(s) { Image(systemName: "pin.fill").font(.system(size: 9)).foregroundStyle(T.text2).accessibilityLabel(L("ปักหมุดไว้", "Pinned")) }; if let e = desk.eyes[s.id] { EyeSign(eye: e) } }
             // (the colour says what it does: its words stand here only where there is nothing better to tell, or where somebody has to come)
-            Txt(mood == .needs || about.isEmpty ? mood.words : about, .small.weight(mood == .needs ? .semibold : .regular), mood == .needs ? T.needsText : mood == .works ? T.worksText : T.text2).lineLimit(1)
+            Txt(mood == .needs || about.isEmpty || work != nil ? mood.words + (work != nil && since != nil ? " · " + since! : "") : about, .small.weight(mood == .needs ? .semibold : .regular), mood == .needs ? T.needsText : mood == .works ? T.worksText : T.text2).lineLimit(1)
           }
           Spacer(minLength: 0)
           if let at { Txt(at, .small, T.text2).lineLimit(1).fixedSize() }
-          else if [.done, .free].contains(mood), case let h = desk.heard(s), h > 0 { Txt(Resting.since(h), .small, T.text3).monospacedDigit().lineLimit(1).fixedSize() }
+          else if work == nil, let since { Txt(since, .small, T.text3).monospacedDigit().lineLimit(1).fixedSize() }
         }.padding(.horizontal, 12).frame(maxWidth: .infinity, minHeight: Hand.tile, alignment: .leading).background(fresh ? T.picked : T.tile, in: .rect(cornerRadius: 13, style: .continuous))
           .overlay(RoundedRectangle(cornerRadius: 13, style: .continuous).fill(T.ink(over ? 0.05 : 0)).strokeBorder(T.ink(looked ? 0.3 : 0), lineWidth: 1.5)).contentShape(.rect(cornerRadius: 13, style: .continuous))
       }.holdable().hand().holds(desk, s).help("\(s.place) · \(s.pane)\n\(s.title)\n\(s.cwd)").accessibilityLabel([name, mood.words, about, at ?? "", desk.eyes[s.id]?.words ?? ""].filter { !$0.isEmpty }.joined(separator: ", "))
@@ -554,17 +568,54 @@ private struct Tile: View {
   }
 }
 
-/// boxes of one width, as many beside each other as fit
+/// An oracle in its own folder, and under it those of it that are at something in a worktree beside that folder, as they stand in herdr (Nat, 1 Jan 2027). A worktree whose oracle is not there stands by itself
+struct Kin: Identifiable {
+  let main: Session
+  var works: [Session] = []
+  var id: String { main.id }
+  static func of(_ all: [Session]) -> [Kin] {
+    var out: [Kin] = [], at: [String: Int] = [:]
+    func key(_ s: Session) -> String { s.place + " " + s.soul }
+    for s in all where s.worktree == nil { if at[key(s)] == nil { at[key(s)] = out.count }; out.append(Kin(main: s)) }
+    var alone: [Kin] = []
+    for s in all where s.worktree != nil { if let i = at[key(s)] { out[i].works.append(s) } else { alone.append(Kin(main: s)) } }
+    guard !alone.isEmpty else { return out }
+    let order = Dictionary(all.enumerated().map { ($1.id, $0) }, uniquingKeysWith: { a, _ in a })
+    return (out + alone).sorted { order[$0.id]! < order[$1.id]! }
+  }
+}
+/// the line from an oracle down to one of its worktrees
+private struct Elbow: Shape {
+  let isLast: Bool
+  func path(in r: CGRect) -> Path {
+    var p = Path(); let x = r.minX + 14, y = r.minY + (r.height + 6) / 2, c: CGFloat = 7
+    p.move(to: CGPoint(x: x, y: r.minY)); p.addLine(to: CGPoint(x: x, y: y - c)); p.addQuadCurve(to: CGPoint(x: x + c, y: y), control: CGPoint(x: x, y: y)); p.addLine(to: CGPoint(x: r.maxX - 3, y: y))
+    if !isLast { p.move(to: CGPoint(x: x, y: y - c)); p.addLine(to: CGPoint(x: x, y: r.maxY)) }
+    return p
+  }
+}
+
+/// boxes of one width, as many beside each other as fit. All as high as the highest one; not isEven: each line of them by itself
 struct Tiles: Layout {
   let least: CGFloat, gap: CGFloat
+  var isEven = true
   private func columns(_ w: CGFloat) -> (Int, CGFloat) { let n = max(1, Int((w + gap) / (least + gap))); return (n, (w - CGFloat(n - 1) * gap) / CGFloat(n)) }
+  private func lines(_ n: Int, _ one: CGFloat, _ all: Subviews) -> [CGFloat] {
+    let high = all.map { $0.sizeThatFits(ProposedViewSize(width: one, height: nil)).height }
+    let most = high.max() ?? 0
+    return stride(from: 0, to: high.count, by: n).map { isEven ? most : high[$0..<min($0 + n, high.count)].max() ?? 0 }
+  }
   func sizeThatFits(proposal p: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-    let w = p.width ?? 600, (n, one) = columns(w), high = subviews.map { $0.sizeThatFits(ProposedViewSize(width: one, height: nil)).height }.max() ?? 0, lines = (subviews.count + n - 1) / n
-    return CGSize(width: w, height: CGFloat(lines) * high + CGFloat(max(0, lines - 1)) * gap)
+    let w = p.width ?? 600, (n, one) = columns(w), all = lines(n, one, subviews)
+    return CGSize(width: w, height: all.reduce(0, +) + CGFloat(max(0, all.count - 1)) * gap)
   }
   func placeSubviews(in b: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-    let (n, one) = columns(b.width), lines = max(1, (subviews.count + n - 1) / n), high = (b.height - CGFloat(lines - 1) * gap) / CGFloat(lines)
-    for (i, s) in subviews.enumerated() { s.place(at: CGPoint(x: b.minX + CGFloat(i % n) * (one + gap), y: b.minY + CGFloat(i / n) * (high + gap)), proposal: ProposedViewSize(width: one, height: high)) }
+    let (n, one) = columns(b.width)
+    var y = b.minY
+    for (r, high) in lines(n, one, subviews).enumerated() {
+      for i in r * n..<min((r + 1) * n, subviews.count) { subviews[i].place(at: CGPoint(x: b.minX + CGFloat(i % n) * (one + gap), y: y), proposal: ProposedViewSize(width: one, height: high)) }
+      y += high + gap
+    }
   }
 }
 
