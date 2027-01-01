@@ -180,6 +180,11 @@ extension Stage {
     #if os(macOS)
     // a screen of Claude Code out of a file: menu=FILE
     case "menu": print(readsScreen(v))
+    // whether an address is this very account: made-up ones, then real ones (the user's own name is put in for ME)
+    case "owndoor":
+      let leads = ["localhost": ["127.0.0.1", "::1"], "studio.example": ["100.64.0.7"], "attic.example": ["100.64.0.8"]] as [String: Set<String>]
+      for t in ["", "kim@localhost", "kim@studio.example", "ada@localhost", "kim@attic.example", "kim@studio.example:2230", "studio.example", "kim@nowhere.example"] { print("DOOR \(t) = \(ownDoor(t, user: "kim", mine: ["127.0.0.1", "::1", "100.64.0.7"], leads: leads))") }
+      for t in v.split(separator: ",") { let a = t.replacingOccurrences(of: "ME", with: NSUserName()); print("REAL \(t) = \(ownDoor(a))") }
     // a conversation of this account as its own computer reads it: reads=SESSION
     case "reads": do { for l in try await readsHere(v) { print("READ " + l) } } catch { print("READ failed: \(error.localizedDescription)") }
     #endif
