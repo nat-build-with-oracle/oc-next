@@ -247,7 +247,7 @@ import SwiftUI
     if let id = session?.id { Minds.shared.reads(id, r.messages) }
     guard session?.id == s.id else { return }
     mark.etag = r.etag
-    if isRead, stand != .open, let now = Self.last(all), now != Self.last(talk) { news += 1; word = Transcript.oneLine(Transcript.plain(now), 90) }
+    if isRead, stand != .open, let now = Self.last(all), now != Self.last(talk) { news += 1; word = Transcript.oneLine(Transcript.plain(now), 240) }
     talk = all
     reads(s.id, all)
     // words that went out from here are in the transcript by now
@@ -530,6 +530,8 @@ import SwiftUI
     Task { try? await read(s, reach); try? await Task.sleep(for: .seconds(0.3)); scroller.waitsAbove(false) }
   }
   func hush() { word = nil }
+  /// (only the checks say something themselves)
+  func says(_ t: String) { word = Transcript.oneLine(Transcript.plain(t), 240) }
   /// without the empty lines and the rules drawn across it
   private static func trimmed(_ s: String) -> String {
     s.split(separator: "\n", omittingEmptySubsequences: false).map { String($0.reversed().drop { " \u{a0}".contains($0) }.reversed()) }.filter { !($0.count > 8 && Set($0).isSubset(of: "─━═ ")) }
@@ -1216,7 +1218,7 @@ struct WatchTalk: View {
           if Mood(p.session) == .needs { Button { desk.read(p.session) } label: { note("exclamationmark.circle.fill", L("\(p.what) · \(p.at) รอคำตอบจากคุณ", "\(p.what) · \(p.at) waits for your answer"), T.needsText) }.buttonStyle(.plain).hand() }
           else if Mood(p.session) == .works { wait("\(p.what) · \(p.at): \(w.doing(at: p.session))") }
         }
-        if !s.isAsleep, s.agent == "claude", w.wantsToken || isSpent(all) || Tokens.shared.going[s.id] != nil { TokenCard(desk: desk, w: w, s: s, isSpent: isSpent(all)) }
+        if !s.isAsleep, s.agent == "claude", w.wantsToken || isSpent(all) && !Tokens.shared.hasMoved(s.id) || Tokens.shared.going[s.id] != nil { TokenCard(desk: desk, w: w, s: s, isSpent: isSpent(all)) }
         if let q = w.asks { Asking(desk: desk, w: w, q: q) }
         else if mood == .needs, !w.isAtWork {
           note("exclamationmark.circle.fill", L("รอคำตอบจากคุณ", "Waits for your answer"), T.needsText)

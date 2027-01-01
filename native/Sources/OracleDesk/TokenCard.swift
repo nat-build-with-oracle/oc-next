@@ -7,12 +7,20 @@ import SwiftUI
 
 @MainActor @Observable final class Tokens {
   static let shared = Tokens()
+  /// "18:00"
+  static func clock(_ ms: Double) -> String { let c = Calendar.current.dateComponents([.hour, .minute], from: Date(timeIntervalSince1970: ms / 1000)); return String(format: "%02d:%02d", c.hour ?? 0, c.minute ?? 0) }
   /// by the id of a session
   private(set) var books: [String: TokenBook] = [:]
   private(set) var trouble: [String: String] = [:]
   /// who is on the way, and to which token ("": the same)
   private(set) var going: [String: String] = [:]
+  /// up again a moment ago: what its chat said of the token before does not count any more
+  private var moved: [String: Date] = [:]
+  func hasMoved(_ id: String) -> Bool { moved[id].map { Date.now.timeIntervalSince($0) < 180 } ?? false }
   private(set) var isLooking: Set<String> = []
+  @ObservationIgnored private var lookedAt: [String: Date] = [:]
+  /// for the name in the line over the field: what was heard a few minutes ago is as good
+  func knows(_ s: Session, _ reach: any Reaching) async { if books[s.id] == nil || Date.now.timeIntervalSince(lookedAt[s.id] ?? .distantPast) > 300 { lookedAt[s.id] = .now; await look(s, reach) } }
 
   func look(_ s: Session, _ reach: any Reaching) async {
     guard isLooking.insert(s.id).inserted else { return }
@@ -28,13 +36,30 @@ import SwiftUI
       "[desk] You are on the token \($0) now: the one before was used up. It is the same conversation, just started again. Go on where you stopped. What ran in the background has ended: start it again if you still need it.") }
       ?? L("[desk] คุณเพิ่งเริ่มใหม่ในบทสนทนาเดิม ทำต่อจากที่ค้างอยู่ งานเบื้องหลังก่อนหน้านี้หยุดไป ถ้ายังต้องใช้ให้เริ่มใหม่", "[desk] You were just started again, in the same conversation. Go on where you stopped. What ran in the background has ended: start it again if you still need it.")
     do {
-      if case .ready = try await reach.restart(id, token: token, words: words).opened { books[id] = nil; return true }
+      if case .ready = try await reach.restart(id, token: token, words: words).opened { books[id] = nil; moved[id] = .now; return true }
       trouble[id] = L("มันเปิดขึ้นมาแล้ว แต่ในหน้าจอมีคำถามรอคุณอยู่", "It is up again, and something on its screen waits for you")
     } catch { trouble[id] = Say.problem(error.localizedDescription) }
     return false
   }
 }
 
+/// On which token this one runs, and what is left of its week: small, beside its model (Nat, 1 Jan 2027: "how do we know which token it is on?"). Pressed, the card with the others comes
+struct TokenName: View {
+  let desk: Desk, w: Watch, s: Session
+  var body: some View {
+    let b = Tokens.shared.books[s.id], now = Date.now.timeIntervalSince1970 * 1000, it = b.flatMap { b in b.all.first { $0.name == b.current } }, left = it?.left(now), rests = it?.rests(now)
+    ZStack {
+      if let n = b?.current {
+        Button { w.wantsToken.toggle(); if w.wantsToken { w.scroller.jump() } } label: {
+          HStack(spacing: 5) { Image(systemName: "key.horizontal.fill").font(.system(size: 10, weight: .semibold)); Text(n + (rests.map { L(" ถึง ", " until ") + Tokens.clock($0) } ?? left.map { " \($0)%" } ?? "")).font(Role.small.weight(.medium).font).monospacedDigit().lineLimit(1) }
+            .foregroundStyle(rests != nil || (left ?? 100) < 15 ? T.needsText : T.text2).fixedSize().padding(.horizontal, 6).frame(height: Hand.hasTouch ? 38 : 24).contentShape(Rectangle())
+        }.buttonStyle(.plain).hand().help(L("ใช้ token \(n) อยู่ กดเพื่อเปลี่ยน", "On the token \(n). Press to change it")).accessibilityLabel(L("ใช้ token \(n) อยู่", "On the token \(n)") + (left.map { L(", สัปดาห์นี้เหลือ \($0)%", ", \($0) % of the week is left") } ?? ""))
+      }
+    }.task(id: s.id) { while !Task.isCancelled { if desk.isSeen { await Tokens.shared.knows(s, desk.reach) }; try? await Task.sleep(for: .seconds(310)) } }
+      // (started again on another one: its name is asked for once more)
+      .onChange(of: b == nil) { _, gone in if gone { Task { await Tokens.shared.look(s, desk.reach) } } }
+  }
+}
 struct TokenCard: View {
   let desk: Desk, w: Watch, s: Session
   /// its chat says that it is used up; else the person asked for this card
@@ -76,7 +101,7 @@ struct TokenCard: View {
         if book == nil { Button(L("ลองใหม่", "Try again")) { Task { await it.look(s, desk.reach) } }.buttonStyle(Pill(height: 32)) }
       }
     }.padding(16).frame(maxWidth: .infinity, alignment: .leading).background(isSpent ? T.needs.opacity(0.12) : T.ink(0.06), in: .rect(cornerRadius: 20, style: .continuous))
-      .task(id: s.id) { if it.books[s.id] == nil { await it.look(s, desk.reach) } }
+      .task(id: s.id) { await it.look(s, desk.reach) }
   }
   private func title(_ b: TokenBook?) -> String {
     guard let n = b?.current else { return isSpent ? L("Token หมดแล้ว", "Its token is used up") : L("Token", "Token") }
@@ -84,7 +109,9 @@ struct TokenCard: View {
   }
   private func mine(_ b: TokenBook?) -> String? {
     guard let n = b?.current, let t = b?.all.first(where: { $0.name == n }) else { return nil }
-    if let e = t.weekEnds, e > now, isSpent || (t.left(now) ?? 100) < 25 { return L("เต็มอีกครั้ง ", "Whole again ") + Say.day(Date(timeIntervalSince1970: e / 1000)) }
+    // (1 Jan 2027: it said "whole again 8 Jan" of one that went on a quarter of an hour later, for only its five hours were used up)
+    if let e = t.rests(now) { return L("หมดแค่รอบ 5 ชั่วโมง ใช้ต่อได้ตอน \(Tokens.clock(e))", "Only its five hours: it goes on at \(Tokens.clock(e))") + (t.left(now).map { L(" · สัปดาห์นี้เหลือ \($0)%", " · \($0) % of the week is left") } ?? "") }
+    if let e = t.weekEnds, e > now, isSpent && (t.left(now) ?? 0) < 2 || (t.left(now) ?? 100) < 25 { return L("เต็มอีกครั้ง ", "Whole again ") + Say.day(Date(timeIntervalSince1970: e / 1000)) }
     return t.left(now).map { L("สัปดาห์นี้เหลือ \($0)%", "\($0) % of the week is left") }
   }
   private func names(_ b: TokenBook) -> String {

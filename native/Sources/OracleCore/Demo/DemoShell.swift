@@ -461,10 +461,10 @@ public final class DemoShell: Shell, @unchecked Sendable {
     if script == Scripts.mission("solis-oracle.json"), account.target.contains("attic") { return mission }
     // (which token somebody has: "red" is used up, whoever was given another one has that)
     if script.contains(Scripts.hasTokens) {
-      let now = Int(Date.now.timeIntervalSince1970), id = agents.first { a in script.contains(Data(a.cwd.utf8).base64EncodedString()) }?.cwd ?? ""
+      let now = Int(Date.now.timeIntervalSince1970), id = agents.compactMap { a in script.range(of: Data(a.cwd.utf8).base64EncodedString()).map { ($0.lowerBound, a.cwd) } }.min { $0.0 < $1.0 }?.1 ?? ""   // (the others stand behind it)
       let mine = Self.tokens[id] ?? "red", others = agents.filter { $0.cwd != id && script.contains($0.sid) && (Self.tokens[$0.cwd] ?? "red") == mine }.prefix(3)
       return Data((["@@TOKENS"] + ["blue", "green", "red", "sand"].map { "@@NAME \($0)" } + ["@@NOW \(mine)"] + others.map { "@@SAME \($0.sid)" }
-        + ["@@SHARE red 100 \(now + 39600) 0 - \(now - 60)", "@@SHARE blue 1 \(now + 520000) 0 - \(now - 120)", "@@SHARE green 87 \(now + 86000) 4 - \(now - 240)"]).joined(separator: "\n").utf8)
+        + ["@@SHARE red 100 \(now + 39600) 0 - \(now - 60)", "@@SHARE blue 1 \(now + 520000) 0 - \(now - 120)", "@@SHARE green 87 \(now + 86000) 4 - \(now - 240)", "@@SHARE sand 49 \(now + 520000) 100 \(now + 600) \(now - 60)"]).joined(separator: "\n").utf8)
     }
     if script.contains("maw token use"), let m = script.firstMatch(of: /maw token use '([A-Za-z0-9._-]+)'/), let a = agents.first(where: { a in script.contains(Data(a.cwd.utf8).base64EncodedString()) }) {
       let was = Self.tokens[a.cwd] ?? "red"

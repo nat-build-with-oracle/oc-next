@@ -191,6 +191,8 @@ extension Desk {
     case "side": if let to = Watch.Side(rawValue: v) { if hornEdge != to { shift(corner.isBeside ? corner : nil) } } else { print("STAGE no side \(v)") }
     // as if a finger had drawn the card to its edge
     case "tuck": if let w = v.isEmpty ? corner : opened.first(where: { $0.edge.rawValue == v }) { tuck(w) } else { print("STAGE nobody at \(v)") }
+    // says=WORDS: whoever is small says this beside the face
+    case "says.small": for w in faces { w.says(v) }
     case "stand": if let to = Watch.Stand(rawValue: v) { let w = corner; goes(w) { w.stand = to } } else { print("STAGE no stand \(v)") }
     // every face at a side: whose, where, and whether it is there on account of a pin. pins=aside|bar
     case "faces": print("FACES " + faces.map { w in "\(w.session.flatMap { names[$0.id] } ?? "?") \(w.side) \(w.stand) \(String(format: "%.2f", w.high))\(w.isPin ? " pin" : "")" }.sorted().joined(separator: " | ") + (opened.isEmpty ? "" : " OPEN " + opened.reversed().map { $0.session.flatMap { names[$0.id] } ?? "?" }.joined(separator: ", ")))

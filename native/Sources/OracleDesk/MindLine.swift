@@ -16,6 +16,7 @@ struct MindLine: View {
         if let by { Txt(L("แปลงโดย \(by)", "Words by \(by)"), .small, T.text2).lineLimit(1).padding(.leading, 6).task(id: by) { try? await Task.sleep(for: .seconds(6)); if !Task.isCancelled { w.voice.by = nil } } }
         Spacer(minLength: 0)
         if let t = w.mindTrouble { Txt(t, .small, T.needsText).lineLimit(2).multilineTextAlignment(.trailing) }
+        if !s.isAsleep, s.agent == "claude" { TokenName(desk: desk, w: w, s: s) }
         if let mind { MindMenu(mind, w.mindTurn, works: Mood(s) == .works || w.isAtWork, at: desk.at(s), font: Role.small.weight(.medium).font, ink: T.text2, height: Hand.hasTouch ? 38 : 24) { w.thinks(desk.reach, $0, $1) } }
       }.padding(.trailing, 2).padding(.vertical, Hand.hasTouch ? -9 : -2)
     }

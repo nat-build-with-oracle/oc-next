@@ -37,7 +37,7 @@ const now = () => { const m = last().at(-1); return m ? `${m.message.model} ${m.
 const kept = () => JSON.stringify(Object.keys(JSON.parse(text(join(home, ".claude/settings.json")) || "{}")).filter(k => /model|effort/i.test(k)))
 const says = async (t: string) => { const n = last().length, r = await herdr("agent", "prompt", pane[w], t), ok = await until(() => last().length > n); if (!ok) console.log(`      (${JSON.stringify(t)} had no answer: ${r.slice(0, 300)}\n${(await screen()).filter(l => l).join("\n")})`); return ok }
 /** how often an app has looked at that terminal, or pressed something there */
-const looks = () => text(join(out, "calls")).split("\n").filter(l => l.includes(` ${pane[w]}`)).length
+const looks = () => text(join(out, "calls")).split("\n").filter(l => l.includes(` ${pane[w]}`) && !l.includes("process-info")).length   // (which program runs there says nothing of what stands on its screen)
 
 // ── one run of an app beside it, and what it printed ──
 const runs = async (exe: string, at: string, steps: string, ...how: string[]) => {
