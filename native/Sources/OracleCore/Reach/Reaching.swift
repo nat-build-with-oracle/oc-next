@@ -7,6 +7,8 @@ public protocol Reaching: PurrAPI {
   var board: ReachBoard { get }
   /// what the pane of this body shows right now
   func screen(_ s: String) async throws -> String
+  /// `type` for a program, which cannot see what it would disturb. wakes: one that sleeps is woken for it; now: one that works gets the words all the same. Else an error says "it sleeps", or PurrError.atWork
+  func tell(_ text: String, into s: String, wakes: Bool, now: Bool) async throws
   /// Esc in its pane: what a person at that terminal would press
   func interrupt(_ s: String) async throws
   /// this one can be put to sleep, or woken
@@ -75,6 +77,7 @@ public protocol Reaching: PurrAPI {
 // one purrbot has these; many places together do not (yet)
 extension Reaching {
   private var none: PurrError { PurrError(status: 501, message: "not here") }
+  public func tell(_ text: String, into s: String, wakes: Bool, now: Bool) async throws { throw none }
   public func rename(_ s: String, to title: String) async throws { throw none }
   public func health(_ s: String) async throws -> WireHealth { throw none }
   public func status(_ s: String) async throws -> WireStatus { throw none }

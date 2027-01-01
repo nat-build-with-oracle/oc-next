@@ -577,9 +577,12 @@ public final class Reach: Reaching, @unchecked Sendable {
   public func writer(_ s: String) async throws -> WireWriter? { lock.withLock { herd }.writer(s) }
   public func screen(_ s: String) async throws -> String { String(decoding: try await shell.run(Scripts.screen(pane(s)), in: pane(s).account, wait: 10), as: UTF8.self) }
   public func type(_ text: String, into s: String) async throws { try await type(text, files: [], into: s) }
-  public func type(_ text: String, files: [String], into s: String) async throws {
+  public func type(_ text: String, files: [String], into s: String) async throws { try await type(text, files: files, into: s, wakes: true, now: true) }
+  public func tell(_ text: String, into s: String, wakes: Bool, now: Bool) async throws { try await type(text, files: [], into: s, wakes: wakes, now: now) }
+  private func type(_ text: String, files: [String], into s: String, wakes: Bool, now: Bool) async throws {
     // a word to one that sleeps wakes it: it goes in when its prompt is there, and before what stood in its field
     if book.naps[s]?.isGoing == nil && book.naps[s] != nil || lock.withLock({ rising[s] != nil }) {
+      guard wakes else { throw PurrError(status: 409, message: "it sleeps") }
       lock.withLock { words[s, default: 0] += 1 }
       defer { lock.withLock { words[s]! -= 1 } }
       switch try await rouse(s).opened {
@@ -591,9 +594,9 @@ public final class Reach: Reaching, @unchecked Sendable {
       if let d = lock.withLock({ words[s] == 1 ? due.removeValue(forKey: s) : nil }), let b = try? pane(s) { await writes(d, b) }
       return
     }
-    try await types(text, files: files, into: s)
+    try await types(text, files: files, into: s, onlyFree: !now)
   }
-  private func types(_ text: String, files: [String], into s: String) async throws {
+  private func types(_ text: String, files: [String], into s: String, onlyFree: Bool = false) async throws {
     let b = try pane(s)
     var paths: [String] = []
     // (status 0: the message counts as not sent, and goes out again when the person says so. In the line it would try for ever)
@@ -601,7 +604,7 @@ public final class Reach: Reaching, @unchecked Sendable {
     // (another agent than Claude Code knows nothing of paths on lines of their own)
     let pictures = b.agent == "claude" && paths.contains(where: SentFile.isPicture)
     func go(_ tries: Int = 0) async throws {
-      do { _ = try await shell.run(Scripts.prompt(b, SentFile.words(text, paths, pictures: pictures), pictures: pictures), in: b.account, wait: pictures ? 50 : 25) } catch let e as PurrError where e.message.contains("agent_not_ready") && tries < 40 || e.message == PurrError.noField && tries < 6 {
+      do { _ = try await shell.run(Scripts.prompt(b, SentFile.words(text, paths, pictures: pictures), pictures: pictures, onlyFree: onlyFree), in: b.account, wait: pictures ? 50 : 25) } catch let e as PurrError where e.message.contains("agent_not_ready") && tries < 40 || e.message == PurrError.noField && tries < 6 {
         // (it has just come up: nothing went in)
         try await Task.sleep(for: .milliseconds(500)); try await go(tries + 1)
       }

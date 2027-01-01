@@ -76,7 +76,8 @@ public struct Woken: Codable, Sendable { public var opened: Opened; public var p
 
 extension PurrError {
   static let taken = "somebody else has taken it up", lost = "its conversation is not there any more", noTeam = "its herdr session does not run"
-  static let stays = "it did not end", noClaude = "only Claude Code can sleep", notReady = "it did not wake"
+  static let stays = "it did not end", noClaude = "only Claude Code can sleep"
+  public static let notReady = "it did not wake"
   /// (it sleeps all the same)
   public static let paneStays = "it sleeps, and its pane stays"
 }
