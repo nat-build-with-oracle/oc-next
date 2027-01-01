@@ -21,17 +21,19 @@ counts() { local from; from="$(now)"; sleep "$span"; A="$(looks one "$from" "$(n
 
 "$bin/ShareTry" --looks > "$o/rules" 2>&1; n=$?; grep -E '^(ok|FAIL|──)' "$o/rules"; bad=$((bad + n))
 [ "$n" = 0 ] || tail -3 "$o/rules"
-echo; echo "── the two apps, $span seconds each, three other computers, a look every four seconds"
+echo; echo "── the two apps, $span seconds each, two other computers that answer (and one that never does, which is not counted), a look every four seconds"
+# two in each round, and one round may fall outside
+least=$(((span / 4 - 1) * 2))
 mkdir -p "$o/data"; : > "$o/one.looks"
 # (behind another window Oracle Desk looks once a minute: here it shall look as it does in front of somebody)
 app desk OracleDesk --do "settled;paces=4;note=there;wait=5;paces=4;wait=380"; desk=$!; there; sleep 6
-counts; alone="$B"; check "Oracle Desk alone asks: $B looks" "$([ "$B" -ge $((span * 3 / 4 - 4)) ] && echo yes)" "$B"
+counts; alone="$B"; check "Oracle Desk alone asks: $B looks" "$([ "$B" -ge $least ] && echo yes)" "$B"
 opens_one; sleep 9
-counts; check "both open: One $A, Desk $B, together $((A + B)) (Desk alone: $alone)" "$([ "$A" -ge $((span * 3 / 4 - 4)) ] && [ "$B" -le 1 ] && [ $((A + B)) -le $((alone + 4)) ] && echo yes)" "$A and $B"
+counts; check "both open: One $A, Desk $B, together $((A + B)) (Desk alone: $alone)" "$([ "$A" -ge $least ] && [ "$B" -le 1 ] && [ $((A + B)) -le $((alone + 2)) ] && echo yes)" "$A and $B"
 check "its own account Oracle Desk goes on looking at itself: $H" "$([ "$H" -ge $((span / 4 - 2)) ] && echo yes)" "$H"
 t="$(now)"; kill "$one"; wait "$one" 2> /dev/null; s="$(until_looks desk "$t")"
 check "One is quit: Oracle Desk asks itself after $s s" "$(less "$s" 5.5)" "$s"
-counts; check "  and goes on as alone: $B looks" "$([ "$B" -ge $((span * 3 / 4 - 4)) ] && echo yes)" "$B"
+counts; check "  and goes on as alone: $B looks" "$([ "$B" -ge $least ] && echo yes)" "$B"
 opens_one; sleep 9; counts; check "One is back: Desk $B" "$([ "$A" -gt 0 ] && [ "$B" -le 1 ] && echo yes)" "$A and $B"
 t="$(now)"; kill -STOP "$one"; s="$(until_looks desk "$t")"
 check "One stands still, its last looks grow old: Oracle Desk asks itself after $s s" "$(less "$s" 20)" "$s"
