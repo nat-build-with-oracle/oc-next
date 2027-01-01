@@ -82,7 +82,7 @@ struct Root: View {
       SlateOver(desk: desk)
       if let t = desk.seats { RoomPage(desk: desk, t: t).id(t.key).transition(.opacity) }
       if let s = desk.seek { Finder(desk: desk, seek: s).transition(.opacity) }
-      if let m = desk.many { ManySheet(desk: desk, m: m).transition(.opacity) }
+      if let m = desk.many { if m.isFull { BucketPage(desk: desk, m: m).transition(.opacity) } else { ManySheet(desk: desk, m: m).transition(.opacity) } }
       if let p = desk.plan { RoomMaker(desk: desk, p: p).transition(.opacity) }
       MenuLayer(desk: desk)
       Zones(desk: desk)

@@ -166,6 +166,7 @@
 		CC35C56A515FAD377755C96F /* OracleKit in Frameworks */ = {isa = PBXBuildFile; productRef = 1E5F88DEB7AE25733B6093F2 /* OracleKit */; };
 		CEBBFAD72DAA902D927BF8C9 /* MoonRing.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6EF7C99EE4DE93C81C367BA4 /* MoonRing.swift */; };
 		CF3D9AAB10A1E12FFF9168E9 /* Grok.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 9627778B86B120D7C2DAABDB /* Grok.xcassets */; };
+		D158362E71F0B048C52C8863 /* Bucket.swift in Sources */ = {isa = PBXBuildFile; fileRef = 34898F7EC20292D528317D89 /* Bucket.swift */; };
 		D1985984A731ECF0384B0BD3 /* ShareRoom.swift in Sources */ = {isa = PBXBuildFile; fileRef = F50CEB8E1E01338000BA8DFD /* ShareRoom.swift */; };
 		D6C46759C4C89B9086CDBFD3 /* Shelf.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4B5A8E675EDA5D2EB590C744 /* Shelf.swift */; };
 		D7A57C94B3A8AFA4DA053B54 /* OracleKit in Frameworks */ = {isa = PBXBuildFile; productRef = 5EFCA88D21F0000EB43139E9 /* OracleKit */; };
@@ -173,6 +174,7 @@
 		D94E2CF9EFA5AD98251113B6 /* Signs.swift in Sources */ = {isa = PBXBuildFile; fileRef = ED3EE917EB142F49D2E8A528 /* Signs.swift */; };
 		D978021C53CC1BA0E0862F42 /* FailureCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = AD4959E3ED232AD33B686860 /* FailureCard.swift */; };
 		DA131E8BCCDB7616E52EC9C5 /* Aloud.swift in Sources */ = {isa = PBXBuildFile; fileRef = D0A8D6A2060778D6E0A41EAA /* Aloud.swift */; };
+		DB72D053B9D30B6A95ED3AE1 /* Bucket.swift in Sources */ = {isa = PBXBuildFile; fileRef = 34898F7EC20292D528317D89 /* Bucket.swift */; };
 		DC012EB3736AAF47763BBDEB /* OracleCore in Frameworks */ = {isa = PBXBuildFile; productRef = 7AD4B852E734982716D2BB4A /* OracleCore */; };
 		DCA31DC7A25AF515CFAB538B /* SlatePad.swift in Sources */ = {isa = PBXBuildFile; fileRef = B90BFC1666CE4934EF4BEDE2 /* SlatePad.swift */; };
 		DFBFBAB90AC7A5BCF7011C55 /* FindBar.swift in Sources */ = {isa = PBXBuildFile; fileRef = D746550F1642094FC59C4382 /* FindBar.swift */; };
@@ -239,6 +241,7 @@
 		321C27AEA34E9FC3D29F8406 /* RoomMaker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RoomMaker.swift; sourceTree = "<group>"; };
 		324FDAB3F832F3CCA515FCC7 /* Controls.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Controls.swift; sourceTree = "<group>"; };
 		33142F9F55952E47D2B804EE /* RowSwipe.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RowSwipe.swift; sourceTree = "<group>"; };
+		34898F7EC20292D528317D89 /* Bucket.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Bucket.swift; sourceTree = "<group>"; };
 		37D0634D73E3EA0B494A1B8F /* Heat.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Heat.swift; sourceTree = "<group>"; };
 		385BFD4D9C4BEBE7C7E8616D /* Walk.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = Walk.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		3E0393E4BB89D61A5B860076 /* MindLine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MindLine.swift; sourceTree = "<group>"; };
@@ -514,6 +517,7 @@
 				1AE631769F6CE7AC533C389E /* BoardPage.swift */,
 				189CF51482D7D4FDDDFC96F9 /* Both.swift */,
 				F0F1F13A2AE02CBFF985DF72 /* Box.swift */,
+				34898F7EC20292D528317D89 /* Bucket.swift */,
 				5879037DB6B2F8157C41DBAE /* Claim.swift */,
 				7F3DA1BCF4861E92F4E28BBF /* Desk.swift */,
 				E2F4E65574C7B0073ABAB413 /* Dock.swift */,
@@ -950,6 +954,7 @@
 				7A89532FFFA110412E92554C /* BoardPage.swift in Sources */,
 				C0FF6C85430003E280287EAD /* Both.swift in Sources */,
 				CBE69BFB4CF3536276E8C5A2 /* Box.swift in Sources */,
+				DB72D053B9D30B6A95ED3AE1 /* Bucket.swift in Sources */,
 				C9D91A94F3C0A0671848E688 /* Claim.swift in Sources */,
 				415667EAFEB3F97868A907D1 /* Desk.swift in Sources */,
 				FC9CF05C5F67FDEC7D425A8C /* Dock.swift in Sources */,
@@ -1090,6 +1095,7 @@
 				61F7389C31CF678A2E9D6796 /* BoardPage.swift in Sources */,
 				B3BEB429D53CC1D0DE1848A3 /* Both.swift in Sources */,
 				C2F375C22B41152DB607370F /* Box.swift in Sources */,
+				D158362E71F0B048C52C8863 /* Bucket.swift in Sources */,
 				D83864564610F4BF4B393D75 /* Claim.swift in Sources */,
 				FC04CF8FF8BB26C8019B0CA9 /* Desk.swift in Sources */,
 				A37071EFC2C8DA87FAC466A8 /* Dock.swift in Sources */,
