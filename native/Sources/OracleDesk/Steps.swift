@@ -150,6 +150,13 @@ extension Desk {
     // roomsleep: the whole of it, as with the button and the yes after it. roomwake: together again
     case "roomsleep": if let t = seats { let all = t.all.compactMap(\.session).filter { !$0.isAsleep }; ask(many: all, t.name, only: Set(free(all).map(\.id))); if let m = many { for _ in 0..<60 where !m.isRead { try? await Task.sleep(for: .milliseconds(100)) }; go(m) } }
     case "roomwake": if let t = seats { await Resting.shared.wake(room: t.all.compactMap(\.session).filter(\.isAsleep).map(\.id), reach) } else if let r = rooms.first(where: { $0.isAsleep }) { await Resting.shared.wake(room: r.asleep.map(\.id), reach) }
+    // shape=large, columns or grid; roomturn: on by one. Each says how they sit, in a place of 1000 x 700
+    case "shape", "roomturn":
+      if let t = seats {
+        if name == "roomturn" { t.turns() } else if let s = RoomShape(rawValue: v) { t.shape = s }
+        let p = t.shape.seats(t.all.count, in: CGSize(width: 1000, height: 700))
+        print("SHAPE \(t.shape.rawValue): " + zip(t.seated, p.all).map { w, r in "\(w.session.map { names[$0.id] ?? $0.soul } ?? "?") \(Int(r.minX)),\(Int(r.minY)) \(Int(r.width))x\(Int(r.height))" }.joined(separator: " | ") + " needs \(Int(p.needs.width))x\(Int(p.needs.height))")
+      } else { print("STAGE no room is open") }
     case "roomsay": seats?.both.draft = v; tellRoom()
     case "roomout": if let s = seats?.all.compactMap(\.session).first(where: { names[$0.id]?.localizedCaseInsensitiveContains(v) == true }) { seats?.out.formSymmetricDifference([s.session]) } else { print("STAGE nobody here is called \(v)") }
     case "rooms":

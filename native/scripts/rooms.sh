@@ -13,6 +13,7 @@ go in "room=evening;wait=2;rooms;tree=$out/in.tree" $R
 go say "room=evening;wait=2;rooms;note=said;roomsay=Good night;wait=6;rooms" $R
 go one "room=evening;wait=2;roomout=Kettle;rooms;roomsay=Only you three;wait=6;rooms" $R
 go command "room=evening;wait=2;roomsay=/recap;rooms;note=again;roomsay=/recap;wait=1;rooms" $R
+go shape "room=evening;wait=1;tree=$out/shape.tree;shape=grid;shape=columns;shape=large;roomturn=1;wait=.5;tree=$out/shaped.tree;press=Make Lantern large;wait=.5;shape=;rooms" $R
 go out "room=evening;wait=1;room=;wait=.3;note=out;rooms" $R
 go night "room=evening;wait=2;roomsleep;wait=6;rooms;note=morning;roomwake;wait=1.5;rooms" $R
 # Rooms as an app: a page of its own, which one keeps in the bar or in the Dock, or puts away with its line on the first page
@@ -47,6 +48,7 @@ check "a word goes to everybody" say '^SEATS evening-table: Atlas read ([4-9]|3)
 check "one that is left out does not hear it" one 'hear it: Atlas, Lantern, Harbor$'
 check "and has nothing new" one '^SEATS evening-table: Atlas read ([4-9]|3), Kettle read 2,'
 check "a command waits for the second press" command 'Harbor read 2 [|] hear it: .*[|] asked$'
+check "in the room one chooses how they sit: in a grid" shape '^SHAPE grid: Atlas 0,0 494x344 [|] Kettle 506,0 494x344 [|] Lantern 0,356 494x344 [|] Harbor 506,356 494x344 needs 1000x700$' && check "  side by side, and what has no room is scrolled to" shape '^SHAPE columns: Atlas 0,0 300x700 [|] Kettle 312,0 300x700 [|] Lantern 624,0 300x700 [|] Harbor 936,0 300x700 needs 1236x700$' && check "  one large, the others over each other" shape '^SHAPE large: Atlas 0,0 534x700 [|] Kettle 546,0 454x230 [|]' && check "  turned, everybody goes on by one place" shape '^SHAPE large: Harbor 0,0 534x700 [|] Atlas 546,0' && check "  a press makes another one large" shape '^SHAPE large: Lantern 0,0 534x700 [|] Harbor' && check "  and everybody still has what was read" shape '^SEATS evening-table: Atlas read [2-9], Kettle read [2-9], Lantern read [2-9], Harbor read [2-9]' && check "  the buttons for it are in the heading" shape.tree 'How they sit: In a grid' && check "  both of them" shape.tree 'Everybody on by one place'
 check "out of the room there are no seats" out '^NOTE out|^ROOM evening-table' 'SEATS evening-table'
 check "whoever is free of them goes to sleep, keeps the seat, and the room its name" night '^ROOM evening-table on [a-z]+: Lantern works, Atlas asleep, Kettle asleep, Harbor asleep$'
 check "together they are awake again, in one room, and it is called as before" night '^ROOM evening-table on [a-z]+: ([A-Z][a-z]+ (free|works|done)(, )?){4}$'
