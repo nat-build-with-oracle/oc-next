@@ -231,7 +231,8 @@ final class Taps: XCTestCase {
       let raw = made(Path), begin = "initForTouchAtPoint:offset:"
       guard let g = f(raw, begin, Begin.self) else { return nil }
       let o = g(raw, NSSelectorFromString(begin), p, at).takeUnretainedValue()
-      if way != 0, let m = f(o, "moveToPoint:atOffset:", Move.self) { for i in 1...12 { m(o, NSSelectorFromString("moveToPoint:atOffset:"), CGPoint(x: p.x + way * Double(i) / 12, y: p.y), at + 0.05 + 0.4 * Double(i) / 12) } }
+      // (a word every twentieth of a second, also when it stays where it is: else XCTest draws the one finger over to the place of the other)
+      if let m = f(o, "moveToPoint:atOffset:", Move.self) { let n = Int(seconds / 0.05); for i in 1..<max(2, n) { let gone = way * min(1, max(0, Double(i) * 0.05 - 0.05) / 0.4); m(o, NSSelectorFromString("moveToPoint:atOffset:"), CGPoint(x: p.x + gone + (i % 2 == 0 ? 0.5 : 0), y: p.y), at + Double(i) * 0.05) } }
       guard let l = f(o, "liftUpAtOffset:", Lift.self) else { return nil }
       l(o, NSSelectorFromString("liftUpAtOffset:"), at + seconds)
       return o

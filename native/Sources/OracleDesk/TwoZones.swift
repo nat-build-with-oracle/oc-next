@@ -47,6 +47,9 @@ import SwiftUI
   }
 
   func begin(_ s: Session, alone: Bool, at p: CGPoint, goes: Bool) { (held, at, over, joins, mayGo, slot, isOut, self.goes) = (Held(session: s, alone: alone, from: p), p, nil, false, false, nil, false, goes) }
+  /// two were opened a moment ago, and their fingers may still lie there
+  @ObservationIgnored var paired = Date.distantPast
+  var hasPaired: Bool { Date.now.timeIntervalSince(paired) < 0.7 }
   func ends() { if held != nil { (held, over, joins, slot, goes, isOut) = (nil, nil, false, nil, false, false) } }
   /// on: a line of the menu under the finger; menu: where all of them are. true: the face goes along, and the menu has nothing more to do
   /// sides: there is room for a card at each side; mine: the pins of the one that is held
@@ -75,6 +78,7 @@ extension Desk {
     guard fitsTwo, let first = taking.held, soul(first.session) != soul(s) else { return false }
     let firstIsLeft = first.from.x == p.x ? first.from.y <= p.y : first.from.x < p.x
     taking.ends()
+    taking.paired = .now
     menu.close()
     (seek, joined) = (nil, nil)
     withAnimation(Motion.isLess ? nil : .spring(duration: 0.36, bounce: 0.14)) { opens(first.session, at: firstIsLeft ? .left : .right, alone: first.alone); opens(s, at: firstIsLeft ? .right : .left, alone: alone) }
