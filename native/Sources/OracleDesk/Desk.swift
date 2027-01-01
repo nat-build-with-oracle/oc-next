@@ -212,6 +212,7 @@ enum Level: String, CaseIterable {
     waitingTwo = remembers ? Self.savedTwo() : []
     lastPlace = remembers ? UserDefaults.standard.dictionary(forKey: "lastPlace") as? [String: String] ?? [:] : [:]
     docks = remembers && UserDefaults.standard.object(forKey: "docks") as? Bool ?? true || ProcessInfo.processInfo.environment["OC_NEXT_DOCK"] == "1"
+    dockLow = remembers && UserDefaults.standard.bool(forKey: "dockLow")
     pinsAside = remembers && UserDefaults.standard.bool(forKey: "pinsAside")
     waiting = remembers ? Self.savedFaces() : []
     (workTurned, wasPutAway) = remembers ? (UserDefaults.standard.dictionary(forKey: "workOn") as? [String: Bool] ?? [:], UserDefaults.standard.object(forKey: "work") as? Bool == false) : ([:], false)
@@ -524,7 +525,11 @@ enum Level: String, CaseIterable {
   /// which place of an oracle was read last on this device
   @ObservationIgnored var lastPlace: [String: String] { didSet { if remembers { UserDefaults.standard.set(lastPlace, forKey: "lastPlace") } } }
   /// the four one talks to most stand at the foot of every page but the first (Dock.swift)
-  var docks: Bool { didSet { if remembers { UserDefaults.standard.set(docks, forKey: "docks") } } }
+  var docks: Bool { didSet { if remembers { UserDefaults.standard.set(docks, forKey: "docks") }; if docks { dockLow = false } } }
+  /// the person has pushed it down, out of the way: it stays there, on every page, until they bring it back (DockLow.swift)
+  var dockLow: Bool { didSet { if remembers, dockLow != oldValue { UserDefaults.standard.set(dockLow, forKey: "dockLow") } } }
+  /// so far a finger has it on the way down
+  var dockPull: CGFloat = 0
   /// one reads down the page, and it has stepped out of sight
   var dockAway = false
   /// where on the page the finger last turned round

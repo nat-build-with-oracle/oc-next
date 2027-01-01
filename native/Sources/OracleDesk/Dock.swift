@@ -62,7 +62,8 @@ extension Desk {
     let many = dockFaces.count, hasIdea = showsIdea, side = 20 + (faces.isEmpty ? 0 : Sides.seat)
     return (0...dockApps.count).reversed().lazy.compactMap { DockPlan(width, many: many, hasIdea: hasIdea, side: side, apps: $0) }.first
   }
-  var dockDrop: CGFloat { dockAway ? 154 : 0 }
+  var dockDrop: CGFloat { isDockDown ? 154 : dockPull }
+  var isDockDown: Bool { dockAway || dockLow }
 }
 
 struct Dock: View {
@@ -95,10 +96,11 @@ struct Dock: View {
             Spacer(minLength: 0)
             }
           }.frame(width: plan.wide, height: plan.high).background { Capsule().fill(T.bar).background { PaintedShadow(.pill, radius: 22, dark: 0.35, y: 8) } }.overlay(PillRim(T.ink(0.16), lineWidth: 1).allowsHitTesting(false))
-            .accessibilityElement(children: .contain).accessibilityLabel("Dock")
+            .accessibilityElement(children: .contain).accessibilityLabel("Dock").accessibilityHidden(desk.dockLow).sinks(desk)
             .padding(.leading, plan.x).padding(.bottom, plan.foot).offset(y: desk.dockDrop).transition(.move(edge: .bottom).combined(with: .opacity))
+          if desk.dockLow { DockBack(desk: desk).padding(.leading, plan.x + (plan.wide - DockBack.wide) / 2).transition(.move(edge: .bottom).combined(with: .opacity)) }
         }
-      }.moves(.spring(duration: 0.34, bounce: 0.12), "\(plan.map { "\($0.x) \($0.wide)" } ?? "") \(desk.dockAway) \(aside.count) \(all.count)")
+      }.moves(.spring(duration: 0.34, bounce: 0.12), "\(plan.map { "\($0.x) \($0.wide)" } ?? "") \(desk.isDockDown) \(desk.dockLow) \(aside.count) \(all.count)")
         // (at the edge of a wide window each face reads for itself. Here nobody stands at an edge, and they are read on while the bar is out of sight, too)
         .background { ForEach(aside) { w in Color.clear.frame(width: 0, height: 0).task(id: w.id) { await w.follow(desk.reach) { desk.isSeen } } } }
     }

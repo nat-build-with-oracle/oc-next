@@ -195,7 +195,9 @@ extension Desk {
       } + (horn.map { [(hornEdge, "MEGAPHONE \(called($0))\($0.focus.hasCursor ? "*" : "")")] } ?? [])
       print("TWO " + all.sorted { a, _ in a.0 == .left }.map { "\($0.0) \($0.1)" }.joined(separator: " | ") + " PAGE \(g.isFull ? "none" : "\(Int(g.left))..\(Int(width - g.right))")\(g.hasFoot ? " foot" : "") NEXT \(side)")
     case "pins": pinsAside = v == "aside"
-    case "dock": docks = v != "off"; dockAway = v == "away"
+    case "dock": docks = v != "off"; dockAway = v == "away"; dockLow = v == "low"
+    // as a finger that draws it down so far and lets go; then how it stands
+    case "sink": sinks(Double(v) ?? 0); letsSink(Double(v) ?? 0, 0); print("DOCK \(dock(width) == nil ? "none" : dockLow ? "low" : dockAway ? "away" : "up")")
     // the menu of somebody, out of the middle of the page, as if a mouse had pressed there; hold=NAME/N its Nth place, hold=NAME/N/finger under a finger, /card out of its card
     case "hold":
       let who = p.first ?? "", all = machines.flatMap(\.sessions).first(where: { names[$0.id]?.lowercased() == who.lowercased() }).map { s in ((p.count > 1 ? Int(p[1]) : nil).flatMap { n in let all = spots(of: s); return all.indices.contains(n - 1) ? all[n - 1].session : nil }) ?? s }
