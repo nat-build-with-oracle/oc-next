@@ -186,12 +186,13 @@ extension Desk {
     tell(L("ปลุก \(names[p.id] ?? "") ที่ \(p.machine.id)", "wakes \(names[p.id] ?? "") on \(p.machine.id)"))
     do {
       if words.isEmpty { if !(await Resting.shared.wake(p.id, reach)) { if Resting.shared.stands[p.id] != nil { read(p.session) }; return .no(Resting.shared.trouble[p.id] ?? "it comes up, and asks the person something first", []) } }
-      else { try await reach.type(marked(words, for: p, by: by), into: p.id) }
+      else { try await reach.type(marked(words, by: by), into: p.id) }
     } catch { return .no(Say.problem(error.localizedDescription), []) }
     return .fine("awake: \(address(p))" + (words.isEmpty ? "" : ", and it has your words"))
   }
   /// whose words they are stands before them, as when agents write to each other
-  private func marked(_ words: String, for p: Placed, by: Soul?) -> String { "[\(p.machine.id): \(by?.name ?? "an agent"), desk] " + words }
+  /// (and on which computer they were said: this one. It was the one of whoever reads them)
+  private func marked(_ words: String, by: Soul?) -> String { "[\(machines.first(where: \.isHere)?.id ?? "this Mac"): \(by?.name ?? "an agent"), desk] " + words }
   /// Words for somebody, the way the app itself sends them (Reach.type): what a person has begun to write there is put aside and comes back. Who is awake comes before one of that name who sleeps.
   /// One that asks the person something never gets them, they would be its answer; one that works only with now, and one that sleeps only with wakes
   private func hand(_ w: Wish, by: Soul?, tell: (String) -> Void) async -> Handed {
@@ -213,7 +214,7 @@ extension Desk {
     let asleep = said(.asleep, "\(to) sleeps: with --wake it is woken, and hears your words"), asks = said(.asks, "\(to) asks the person something: your words would be taken for the answer, and were not sent")
     if sleeps, w.wakes != true { return asleep }
     if Mood(p.session) == .needs { return asks }
-    do { try await reach.tell(marked(words, for: p, by: by), into: p.id, wakes: w.wakes == true, now: w.now == true) } catch {
+    do { try await reach.tell(marked(words, by: by), into: p.id, wakes: w.wakes == true, now: w.now == true) } catch {
       let e = error as? PurrError, why = Say.problem(e?.message ?? error.localizedDescription)
       switch e?.message {
       case PurrError.atWork: return said(.works, "\(to) is at work: with --now it gets your words all the same, and reads them in between")
