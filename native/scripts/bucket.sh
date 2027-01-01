@@ -13,10 +13,11 @@ go list "bucket;wait=.6;press=As a list of names;wait=.5;tree=$out/list.tree;pre
 go night "naps;bucket;wait=.6;press=Atlas,;wait=.3;press=Let 24 sleep;wait=14;naps" $W
 go chat "bucket;wait=.6;press=Open the chat of Kettle;wait=1.2;tree=$out/chat.tree" $W
 wait
-check "whoever may well sleep is in it, and each has said something" in '^BUCKET Kettle, Atlas, .* \| heard 25 of 25$'
+check "whoever may well sleep is in it, and each has said something" in '^BUCKET Kettle, Atlas, .* \| heard 25 of 25 '
 check "what the person asked last stands there" in.tree 'You: Draw a map of the forest path'
 check "  and what came back" in.tree 'Done, with three ways'
-check "  a question that nobody has answered is marked" in.tree 'It asked you something'
+# (a card's words are cut in the tree, and the mark is the last of them)
+check "  a question that nobody has answered is marked" in '[|] asks ([A-Z][a-z]+, )*Ember'
 check "the button says how many" in.tree 'Button "Let 25 sleep"' && check "  and how much memory comes back" in.tree '[0-9.]+ GB of memory back'
 check "one that is taken out stays awake, and says so" out.tree 'stays awake' && check "  the button counts one less" out.tree 'Button "Let 24 sleep"'
 check "pressed again it is in it again" back.tree 'Button "Let 25 sleep"' 'stays awake'

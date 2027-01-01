@@ -330,7 +330,7 @@ extension Desk {
     // the bucket: who is in it, and how many of them said something
     case "bucket":
       askSmart()
-      if let m = many { for _ in 0..<160 where !m.isRead || m.goers.contains(where: { m.heard[$0.id] == nil }) { try? await Task.sleep(for: .milliseconds(50)) }; print("BUCKET \(m.goers.map { names[$0.id] ?? "?" }.joined(separator: ", ")) | heard \(m.goers.count { m.heard[$0.id]?.said.isEmpty == false }) of \(m.goers.count)") }
+      if let m = many { for _ in 0..<160 where !m.isRead || m.goers.contains(where: { m.heard[$0.id] == nil }) { try? await Task.sleep(for: .milliseconds(50)) }; print("BUCKET \(m.goers.map { names[$0.id] ?? "?" }.joined(separator: ", ")) | heard \(m.goers.count { m.heard[$0.id]?.said.isEmpty == false }) of \(m.goers.count) | asks \(m.goers.filter { m.heard[$0.id]?.isOpen == true }.map { names[$0.id] ?? "?" }.joined(separator: ", "))") }
     case "smart":
       askSmart(); many?.isFull = false
       for _ in 0..<100 where many?.isRead == false { try? await Task.sleep(for: .milliseconds(50)) }
