@@ -51,10 +51,18 @@ enum Reading {
   static func look(_ d: Data, _ account: Account) -> (user: String, host: String, bodies: [Body], sessions: [String], pictures: [Own], folders: [String: String])? {
     var user = "", host = "", at = "", isFiles = false, sessions: [String] = [], pictures: [Own] = []
     var out: [Body] = [], files: [String: (Double, Double)] = [:], folders: [String: String] = [:]
+    /// those of this herdr session of whom it does not say which conversation they have
+    var mute: [String: (Agent, Int)] = [:]
+    func takes(_ a: Agent, _ s: String, _ seat: Int) {
+      var b = Body(id: s, session: s, account: account, user: user, host: host, hsession: at, pane: a.pane_id, name: a.name, title: a.terminal_title_stripped ?? "", agent: a.agent ?? "", status: a.agent_status ?? "unknown", cwd: a.cwd ?? "")
+      b.seat = seat
+      out.append(b)
+    }
     for line in String(decoding: d, as: UTF8.self).split(separator: "\n") {
       if line.hasPrefix("@@WHO ") { let w = line.split(separator: " "); if w.count > 2 { (user, host) = (String(w[1]), account.called ?? String(w[2]).lowercased()) }; continue }
-      if line.hasPrefix("@@IN ") { at = String(line.dropFirst(5)); if Scripts.isWord(at) { sessions.append(at) }; continue }
+      if line.hasPrefix("@@IN ") { at = String(line.dropFirst(5)); mute = [:]; if Scripts.isWord(at) { sessions.append(at) }; continue }
       if line == "@@FILES" { isFiles = true; continue }
+      if line.hasPrefix("@@TALKS ") { let w = line.split(separator: " ").map(String.init); if w.count == 3, Scripts.isSession(w[2]), let (a, seat) = mute[w[1]] { mute[w[1]] = nil; takes(a, w[2], seat) }; continue }
       if line.hasPrefix("@@SPACES ") {
         for w in (try? JSONDecoder().decode(Spaces.self, from: Data(line.dropFirst(9).utf8)))?.result?.workspaces ?? [] {
           let own = out.indices.filter { out[$0].hsession == at && out[$0].pane.hasPrefix(w.workspace_id + ":") }
@@ -76,11 +84,9 @@ enum Reading {
         let w = line.split(separator: " ")
         if w.count > 2, let size = Double(w[1]), let time = Double(w[2]) { files[String(w[0])] = (size, time * 1000); if w.count > 3 { folders[String(w[0])] = String(w[3]) } }
       } else if let rows = try? JSONDecoder().decode(Agents.self, from: Data(line.utf8)).result?.agents, Scripts.isWord(at) {
-        for a in rows {
-          // an agent without a Claude Code conversation (a shell, another tool) has nothing to read here
-          guard let s = a.agent_session?.value, Scripts.isSession(s), Scripts.isWord(a.pane_id) else { continue }
-          out.append(Body(id: s, session: s, account: account, user: user, host: host, hsession: at, pane: a.pane_id, name: a.name, title: a.terminal_title_stripped ?? "", agent: a.agent ?? "", status: a.agent_status ?? "unknown", cwd: a.cwd ?? ""))
-          out[out.count - 1].seat = out.count
+        for (i, a) in rows.enumerated() where Scripts.isWord(a.pane_id) {
+          // an agent without a Claude Code conversation (a shell, another tool) has nothing to read here. (Of one that only herdr cannot name the next line may say it)
+          if let s = a.agent_session?.value, Scripts.isSession(s) { takes(a, s, i + 1) } else { mute[a.pane_id] = (a, i + 1) }
         }
       }
     }
