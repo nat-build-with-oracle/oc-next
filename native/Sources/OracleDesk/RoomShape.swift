@@ -37,11 +37,13 @@ enum RoomShape: String, CaseIterable, Identifiable {
 extension Seats {
   var shape: RoomShape { get { chosen ?? .first(all.count) } set { chosen = newValue } }
   /// as they sit now
-  var seated: [Watch] { guard !all.isEmpty else { return [] }; let n = turned % all.count; return Array(all[n...] + all[..<n]) }
+  var seated: [Watch] { let n = first; return all.isEmpty ? [] : Array(all[n...] + all[..<n]) }
+  /// (kept is who it is and not which one: somebody may leave, or fall asleep and go to the end)
+  private var first: Int { front.flatMap { f in all.firstIndex { $0.session?.spot == f } } ?? 0 }
   /// everybody goes on by one place, and the last one comes to the front
-  func turns() { guard all.count > 1 else { return }; turned = (turned + all.count - 1) % all.count }
+  func turns() { guard all.count > 1 else { return }; front = all[(first + all.count - 1) % all.count].session?.spot }
   /// this one comes to the front
-  func fronts(_ w: Watch) { if let i = all.firstIndex(where: { $0 === w }) { turned = i } }
+  func fronts(_ w: Watch) { front = w.session?.spot }
 }
 
 /// in the heading of a room: how they sit, and on by one place

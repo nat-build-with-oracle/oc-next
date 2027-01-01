@@ -743,7 +743,8 @@ private struct Finger: UIViewRepresentable {
     private func out(_ p: CGPoint) -> CGFloat { now() == .left ? -p.x : p.x }
     /// what lies under the finger, from the smallest to the window
     private var below: [UIView] { window.map { w in Array(sequence(first: w.hitTest(pan.location(in: w), with: nil) ?? w) { $0.superview }) } ?? [] }
-    func gestureRecognizer(_ g: UIGestureRecognizer, shouldReceive t: UITouch) -> Bool { bounds.contains(t.location(in: self)) }
+    private var down = 0.0
+    func gestureRecognizer(_ g: UIGestureRecognizer, shouldReceive t: UITouch) -> Bool { down = CACurrentMediaTime(); return bounds.contains(t.location(in: self)) }
     func gestureRecognizer(_ g: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool { true }
     override func gestureRecognizerShouldBegin(_ g: UIGestureRecognizer) -> Bool {
       guard g === pan else { return super.gestureRecognizerShouldBegin(g) }
@@ -754,7 +755,11 @@ private struct Finger: UIViewRepresentable {
       isTurn = false
       if let t = turns {
         let y = pan.location(in: self).y - pan.translation(in: self).y
-        if y > bounds.height - t.foot { guard out(v) > 0 else { return false } }
+        // (who writes moves the cursor by a finger that rested first, or by the ends of what is marked: then it is not for the card. A swipe is)
+        if y > bounds.height - t.foot {
+          let far = pan.translation(in: window), rested = CACurrentMediaTime() - down - hypot(far.x, far.y) / max(1, hypot(v.x, v.y)) > 0.2, field = below.lazy.compactMap { $0 as? UITextView }.first
+          if out(v) <= 0 || field.map({ $0.isFirstResponder && ($0.selectedRange.length > 0 || rested && $0.hasText) }) == true { return false }
+        }
         // (where nothing more comes at that side the finger takes the card out with it; inwards it only gives a little and comes back: to the other side a card goes by its head)
         else if y > t.head { if t.isOff { return false }; isTurn = t.has(v.x < 0 ? 1 : -1) || out(v) <= 0 }
         else { guard out(v) > 0 || crosses else { return false } }
@@ -940,7 +945,7 @@ private struct WatchCard: View {
     // (the card for VoiceOver ends here: with the picture of its shadow in it, that picture lay over every button)
     .accessibilityElement(children: .contain).accessibilityLabel(L("กำลังดู \(name)", "Looking at \(name)"))
     .background { RoundedRectangle(cornerRadius: 34, style: .continuous).fill(T.float).background { PaintedShadow(.box(corner: 34), radius: isBar ? 14 : 36, dark: isBar ? 0.18 : 0.45, y: isBar ? 4 : 16) } }
-    .drawnAway(w.edge, now: { w.edge }, desk, turns: turns(all.count > 1 && !isTight, all), wide: isFilled ? nil : wide, crosses: { desk.joined = nil; desk.shift(w) }, card: s, close: { desk.circles(w, at: $0) }) { if isFilled { desk.opens(w) } else if desk.inner(w.edge, desk.ground(desk.width)) != nil { desk.joined = nil } else { desk.tuck(w) } }
+    .drawnAway(w.edge, now: { w.edge }, desk, turns: turns(all.count > 1, all), wide: isFilled ? nil : wide, crosses: { desk.joined = nil; desk.shift(w) }, card: s, close: { desk.circles(w, at: $0) }) { if isFilled { desk.opens(w) } else if desk.inner(w.edge, desk.ground(desk.width)) != nil { desk.joined = nil } else { desk.tuck(w) } }
     .tornOpen(desk, w, isAlone: !two || isFilled, head: w.isCanvas && !w.isScreen && !w.isMission ? head + (all.count > 1 && !isTight ? 68 : 0) : nil, isOff: desk.menu.open != nil || desk.slate.near != nil || desk.seek != nil)
     .background { if desk.slate.near == nil, desk.seek == nil, desk.inviting == nil, desk.active === w { Button("") { if !desk.menuKey(.escape) { if isFilled { desk.opens(w) } else { desk.fold(w) } } }.keyboardShortcut(.cancelAction).opacity(0).accessibilityHidden(true); Button("") { w.isScreen.toggle() }.keyboardShortcut("i", modifiers: [.command, .shift]).opacity(0).accessibilityHidden(true) } }
   }
@@ -973,7 +978,8 @@ private struct WatchCard: View {
       case .tabs: let t = tabs; return t.firstIndex(of: tab).flatMap { t.indices.contains($0 + by) ? t[$0 + by] : nil }.map { to in { show(to) } }
       }
     }
-    return Turns(head: head + (hasPlaces ? 68 : 0), foot: foot, isOff: swipe == .off, has: { beside($0) != nil }, moves: { w.turning += 1; w.slide = beside($0 < 0 ? 1 : -1) == nil ? $0 * 0.15 : $0 }, ends: { far, push, wide in
+    // (over a keyboard on a phone their row is not there, and they are all the same)
+    return Turns(head: head + (hasPlaces && !isTight ? 68 : 0), foot: foot, isOff: swipe == .off, has: { beside($0) != nil }, moves: { w.turning += 1; w.slide = beside($0 < 0 ? 1 : -1) == nil ? $0 * 0.15 : $0 }, ends: { far, push, wide in
       let to = beside(far < 0 ? 1 : -1), goes = abs(far) > wide * 0.32 || abs(far) > 24 && far * push > 0 && abs(far + push * 0.18) > wide * 0.5
       guard let to, goes else { return withAnimation(Motion.isLess ? nil : .spring(duration: 0.26, bounce: 0.1)) { w.slide = 0 } }
       if Motion.isLess { w.slide = 0; return to() }

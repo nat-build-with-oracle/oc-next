@@ -175,10 +175,19 @@ public indirect enum Block: Equatable, Sendable {
     return out
   }
   /// Where an address ends that stands bare among words. Thai is written without spaces, and "(https://…/40)ครับ" went to the browser with the bracket and the word behind it (Nat, 1 Jan 2027).
-  /// A letter that is not Latin ends it right behind a letter, a digit or a bracket; behind "/", "_" or "-" it belongs to it, as in wiki/แมว. Then goes what only closes the sentence
+  /// A letter of a script without spaces ends it right behind a letter, a digit or a bracket. Behind "/", "_" or "-" it belongs to it, as in wiki/แมว2ตัว, and then only a bracket too many ends it. Then goes what only
+  /// closes the sentence. (Café and München are Latin and stay whole)
   static func end(of s: String) -> String.Index {
-    var end = s.endIndex, last: Character = "/"
-    for i in s.indices { let c = s[i]; if !c.isASCII, c.isLetter, last.isASCII, last.isLetter || last.isNumber || last == ")" || last == "]" { end = i; break }; last = c }
+    var end = s.endIndex, last: Character = "/", isOwn = false, open = 0
+    for i in s.indices {
+      let c = s[i]
+      if hasNoSpaces(c), last.isASCII {
+        if isOwn ? open < 0 && (last == ")" || last == "]") : last.isLetter || last.isNumber || last == ")" || last == "]" { end = i; break }
+        isOwn = true
+      }
+      if c == "(" || c == "[" { open += 1 } else if c == ")" || c == "]" { open -= 1 }
+      last = c
+    }
     while end > s.startIndex {
       let i = s.index(before: end), all = s[..<end]
       switch s[i] {
@@ -190,6 +199,9 @@ public indirect enum Block: Equatable, Sendable {
     }
     return end
   }
+  /// Thai, Lao, Burmese, Khmer, Japanese and Chinese
+  private static let noSpaces: [ClosedRange<UInt32>] = [0x0E00...0x0EFF, 0x1000...0x109F, 0x1780...0x17FF, 0x3040...0x30FF, 0x3400...0x9FFF]
+  private static func hasNoSpaces(_ c: Character) -> Bool { c.unicodeScalars.first.map { u in noSpaces.contains { $0.contains(u.value) } } ?? false }
   private static func ended(_ a: AttributedString) -> AttributedString {
     var a = a
     for (link, range) in a.runs[\.link].reversed() {

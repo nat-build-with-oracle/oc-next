@@ -28,7 +28,15 @@ enum Scripts {
   while (<STDIN>) {
     if (/^\@\@SPACES /) { print if $company; next } $company = 0 if /^\@\@IN /;
     if (/"pane_id"/) { my %n; $company = grep { $_ > 1 } map { ++$n{$_} } /"pane_id":"([^":]+):/g }
-    print; push @all, /"value":"([0-9a-f-]{36})"/g
+    print; push @all, /"value":"([0-9a-f-]{36})"/g;
+    # (1 Jan 2027: a computer on which nobody has run "herdr integration install claude" does not say which conversation goes on in a pane, and nobody of it was shown at all. Alone in its folder it is the one written last there)
+    if (/"agent":"claude","agent_status"/ and my $j = eval { require JSON::PP; JSON::PP::decode_json($_) }) {
+      my @c = grep { ($_->{agent} // "") eq "claude" } @{$j->{result}{agents} // []}; my %n; $n{$_->{cwd} // ""}++ for @c;
+      for my $a (grep { !$_->{agent_session} && $_->{cwd} && $n{$_->{cwd}} == 1 } @c) {
+        (my $d = $a->{cwd}) =~ s/[^A-Za-z0-9]/-/g;
+        my ($f) = sort { (stat $b)[9] <=> (stat $a)[9] } grep { m{/[0-9a-f-]{36}\.jsonl$} } glob("$ENV{HOME}/.claude/projects/$d/*.jsonl") or next;
+        my ($s) = $f =~ m{/([0-9a-f-]{36})\.jsonl$}; print "\@\@TALKS $a->{pane_id} $s\n"; push @all, $s }
+    }
   }
   print "\@\@FILES\n";
   for my $s (@all) { my $f = $k{$s} && "$ENV{HOME}/.claude/projects/$k{$s}/$s.jsonl"; ($f) = sort { (stat $b)[9] <=> (stat $a)[9] } glob("$ENV{HOME}/.claude/projects/*/$s.jsonl") unless $f && -e $f; $f = codex($s) unless $f; next unless $f; my @a = stat $f; my ($d) = $f =~ m{/projects/([^/ =]+)/}; print "$s $a[7] $a[9]", $d ? " $d" : "", "\n" }

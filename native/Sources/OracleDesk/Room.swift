@@ -30,15 +30,16 @@ struct SharedRoom: Identifiable, Equatable {
   let both = Both()
   /// how high the field with the names over it is: what is told meanwhile stands above it
   var foot: CGFloat = 108
-  /// how they sit, and by how many places they have gone on (RoomShape.swift). nil: nobody has chosen
+  /// how they sit, and who is in front (RoomShape.swift). nil: nobody has chosen
   var chosen: RoomShape? { didSet { keeps() } }
-  var turned = 0 { didSet { keeps() } }
+  var front: String? { didSet { keeps() } }
   private let remembers: Bool
-  private var kept: String { "room " + name }
-  private func keeps() { if remembers { UserDefaults.standard.set("\(chosen?.rawValue ?? "") \(turned)", forKey: kept) } }
+  /// (two rooms on two computers may have one name)
+  private static func key(_ name: String, _ host: String) -> String { "room " + host + " " + name }
+  private func keeps() { if remembers { UserDefaults.standard.set([chosen?.rawValue ?? "", front ?? ""], forKey: Self.key(name, host)) } }
   init(_ r: SharedRoom, remembers: Bool = false) {
     (id, name, host, self.remembers) = (r.id, r.name, r.host, remembers)
-    if remembers, let was = UserDefaults.standard.string(forKey: "room " + r.name)?.split(separator: " ", omittingEmptySubsequences: false), was.count == 2 { (chosen, turned) = (RoomShape(rawValue: String(was[0])), max(0, Int(was[1]) ?? 0)) }
+    if remembers, let was = UserDefaults.standard.stringArray(forKey: Self.key(r.name, r.host)), was.count == 2 { (chosen, front) = (RoomShape(rawValue: was[0]), was[1].isEmpty ? nil : was[1]) }
     sits(r.all, [])
   }
   var mine: Set<String> { Set(all.compactMap { $0.session?.session }) }
