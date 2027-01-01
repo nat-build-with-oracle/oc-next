@@ -53,6 +53,13 @@ import SwiftUI
   /// what it is after, and how far it is (MissionView.swift)
   var isMission = false { didSet { if isMission { (isScreen, isCanvas) = (false, false) } } }
   func toChat() { (isScreen, isCanvas, isMission) = (false, false, false) }
+  /// What is written under the mission, the canvas or the screen is read in the chat: sent, it opens there, at its end (Nat, 2 Jan 2027, #148). A command written on the screen stays there, for only the
+  /// screen shows what it brings; and an empty field sends nothing
+  func followsWords() {
+    let text = draft.trimmingCharacters(in: .whitespacesAndNewlines)
+    guard isScreen || isCanvas || isMission, !text.isEmpty || !bags.isEmpty, !(isScreen && text.hasPrefix("/")) else { return }
+    toChat(); scroller.jump(animated: false)
+  }
   /// its card about tokens was asked for by hand (TokenCard.swift)
   var wantsToken = false
   /// what was told to all its places from here, and what became of it in each
