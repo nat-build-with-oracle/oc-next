@@ -12,6 +12,7 @@
 		039D047F16802C1C1A618959 /* PackPage.swift in Sources */ = {isa = PBXBuildFile; fileRef = BEDB809FEB72FFCA28CB11B6 /* PackPage.swift */; };
 		04E554FE0DD8A5248B29184C /* Heat.swift in Sources */ = {isa = PBXBuildFile; fileRef = 37D0634D73E3EA0B494A1B8F /* Heat.swift */; };
 		055BA45DEDB556BA9C47B6A7 /* RoomsPage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 26D38F2C19184CF01E1E1A8F /* RoomsPage.swift */; };
+		0860A72AE606D01F47C2FCE5 /* DockLow.swift in Sources */ = {isa = PBXBuildFile; fileRef = DF8C14F0CB8643ECB4DF9859 /* DockLow.swift */; };
 		08D85699B0CB8053D65C8EC4 /* NewSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7D3CAA8E3B700150D280DC03 /* NewSession.swift */; };
 		0AB4E1E0F5A84878AF8AACAA /* Recalled.swift in Sources */ = {isa = PBXBuildFile; fileRef = 49B6368825037A3BA63241A1 /* Recalled.swift */; };
 		0AE0931E1C84B6A2C38D1D4D /* RowSwipe.swift in Sources */ = {isa = PBXBuildFile; fileRef = 33142F9F55952E47D2B804EE /* RowSwipe.swift */; };
@@ -86,6 +87,7 @@
 		699B63CB0952B40452EF5DC6 /* Steps.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1EA5E41ABEE5E04B48D1EC5C /* Steps.swift */; };
 		6C4716EBE64C557AE7E1469A /* RanksPage.swift in Sources */ = {isa = PBXBuildFile; fileRef = D10283A4C594A77946FC341E /* RanksPage.swift */; };
 		6CE92E66D5595C421CAA89A1 /* StateFace.swift in Sources */ = {isa = PBXBuildFile; fileRef = DD9B978BACB8AB41117C1BB5 /* StateFace.swift */; };
+		6F39E7FCE2A5B463E3DE02DC /* DockLow.swift in Sources */ = {isa = PBXBuildFile; fileRef = DF8C14F0CB8643ECB4DF9859 /* DockLow.swift */; };
 		735120B97EA2C4685DAAA198 /* RowSwipe.swift in Sources */ = {isa = PBXBuildFile; fileRef = 33142F9F55952E47D2B804EE /* RowSwipe.swift */; };
 		73669C24DC815701B576F7CB /* DeskLab.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = E8C26B107F4EAA6B0BF90F14 /* DeskLab.xcassets */; };
 		73769C4036BC2F6D3E053EF5 /* OracleMenuView.swift in Sources */ = {isa = PBXBuildFile; fileRef = FBEA649B43D052B20D585324 /* OracleMenuView.swift */; };
@@ -303,6 +305,7 @@
 		DD1F4012B6103A521BEED792 /* Board.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Board.swift; sourceTree = "<group>"; };
 		DD9B978BACB8AB41117C1BB5 /* StateFace.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StateFace.swift; sourceTree = "<group>"; };
 		DF741CEB9241A3F30510F705 /* ShareSays.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShareSays.swift; sourceTree = "<group>"; };
+		DF8C14F0CB8643ECB4DF9859 /* DockLow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DockLow.swift; sourceTree = "<group>"; };
 		E1EBA6C3FE05AB5F38A38A80 /* Everywhere.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Everywhere.swift; sourceTree = "<group>"; };
 		E2B094696F94AD3F4D98DAB5 /* OracleDesk.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = OracleDesk.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		E2F4E65574C7B0073ABAB413 /* Dock.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Dock.swift; sourceTree = "<group>"; };
@@ -509,6 +512,7 @@
 				7F3DA1BCF4861E92F4E28BBF /* Desk.swift */,
 				E2F4E65574C7B0073ABAB413 /* Dock.swift */,
 				F7473CBD6241B654D66BFC40 /* DockApps.swift */,
+				DF8C14F0CB8643ECB4DF9859 /* DockLow.swift */,
 				19711226806176630A63B9AA /* EdgePull.swift */,
 				BCCB4F4D96623821591C56FD /* FieldMoons.swift */,
 				522360D51126461A33A31309 /* Finder.swift */,
@@ -942,6 +946,7 @@
 				415667EAFEB3F97868A907D1 /* Desk.swift in Sources */,
 				FC9CF05C5F67FDEC7D425A8C /* Dock.swift in Sources */,
 				226A9D599DD28EE4244E4D57 /* DockApps.swift in Sources */,
+				6F39E7FCE2A5B463E3DE02DC /* DockLow.swift in Sources */,
 				C4594A49C367002F599105B0 /* EdgePull.swift in Sources */,
 				5A9A7A71D2CE416AC7875C29 /* FieldMoons.swift in Sources */,
 				83A4E0F29172F8F3AFCB0D2A /* Finder.swift in Sources */,
@@ -1079,6 +1084,7 @@
 				FC04CF8FF8BB26C8019B0CA9 /* Desk.swift in Sources */,
 				A37071EFC2C8DA87FAC466A8 /* Dock.swift in Sources */,
 				12C011038D01A334FBEF464F /* DockApps.swift in Sources */,
+				0860A72AE606D01F47C2FCE5 /* DockLow.swift in Sources */,
 				A325DCFFFC7DBBD982225BB0 /* EdgePull.swift in Sources */,
 				5F8BCA8AA92FE5D251893173 /* FieldMoons.swift in Sources */,
 				0F607E396EF48ABCBC50646B /* Finder.swift in Sources */,

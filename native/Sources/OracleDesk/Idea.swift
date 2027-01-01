@@ -23,12 +23,12 @@ struct Idea: View {
         if isOpen { card.frame(width: max(280, min(560, room - 2 * side))).padding(.bottom, side).transition(.scale(scale: 0.3, anchor: .bottom).combined(with: .opacity)) }
         else if isHere, let dock {
           Button { desk.pad.hasIdea = true } label: { Image(systemName: "plus").font(.system(size: 20, weight: .bold)).foregroundStyle(T.onText).frame(width: 48, height: 48).background(T.text, in: .circle).contentShape(Circle()) }
-            .buttonStyle(.plain).hand().keyboardShortcut("n", modifiers: [.command, .shift]).help(L("จดไอเดีย ⇧⌘N", "Write an idea down ⇧⌘N")).accessibilityLabel(L("จดไอเดีย", "Write an idea down"))
+            .buttonStyle(.plain).hand().keyboardShortcut("n", modifiers: [.command, .shift]).help(L("จดไอเดีย ⇧⌘N", "Write an idea down ⇧⌘N")).accessibilityLabel(L("จดไอเดีย", "Write an idea down")).accessibilityHidden(desk.dockLow).sinks(desk)
             .padding(.bottom, dock.foot + (dock.high - 48) / 2).frame(maxWidth: .infinity, alignment: .leading).padding(.leading, dock.x + dock.wide - 48 - dock.pad).offset(y: desk.dockDrop).transition(.opacity)
         } else if isHere {
           button.padding(.bottom, side + lift).frame(maxWidth: .infinity, alignment: byThumb ? .leading : .center).padding(.leading, byThumb ? side + desk.thumbWide + 12 : 0).transition(.opacity)
         }
-      }.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom).padding(.leading, ground.left).padding(.trailing, ground.right).moves(.spring(duration: 0.3, bounce: 0.12), "\(isOpen) \(isHere) \(ground) \(lift) \(dock?.x ?? 0) \(desk.dockAway)")
+      }.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom).padding(.leading, ground.left).padding(.trailing, ground.right).moves(.spring(duration: 0.3, bounce: 0.12), "\(isOpen) \(isHere) \(ground) \(lift) \(dock?.x ?? 0) \(desk.isDockDown)")
         .onChange(of: isHere) { if !isHere { close() } }
     }
   }
@@ -98,10 +98,10 @@ struct Turner: View {
         if isHere {
           VStack(alignment: .leading, spacing: 14) {
             if let t = thumbed { ThumbGrid(desk: desk, thumbed: t, spots: spots, size: CGSize(width: room, height: g.size.height - 48 - 14 - side - lift), choose: go).transition(.scale(scale: 0.5, anchor: .bottomLeading).combined(with: .opacity)) }
-            button(room >= 600 && dock == nil, isBare: dock != nil).onGeometryChange(for: CGFloat.self) { $0.size.width } action: { if desk.thumbWide != $0 { desk.thumbWide = $0 } }
+            button(room >= 600 && dock == nil, isBare: dock != nil).accessibilityHidden(dock != nil && desk.dockLow && thumbed == nil).sinks(desk, isOn: dock != nil && thumbed == nil).onGeometryChange(for: CGFloat.self) { $0.size.width } action: { if desk.thumbWide != $0 { desk.thumbWide = $0 } }
           }.padding(EdgeInsets(top: side, leading: dock.map { $0.x + $0.pad } ?? side, bottom: dock.map { $0.foot + ($0.high - 48) / 2 } ?? side, trailing: side)).padding(.bottom, lift).padding(.leading, ground.left).offset(y: dock == nil || thumbed != nil ? 0 : desk.dockDrop).transition(.opacity)
         }
-      }.moves(.spring(duration: 0.3, bounce: 0.12), "\(isHere) \(ground) \(lift) \(dock?.x ?? 0) \(desk.dockAway)").moves(.spring(duration: 0.24, bounce: 0.14), thumbed == nil)
+      }.moves(.spring(duration: 0.3, bounce: 0.12), "\(isHere) \(ground) \(lift) \(dock?.x ?? 0) \(desk.isDockDown)").moves(.spring(duration: 0.24, bounce: 0.14), thumbed == nil)
         .onChange(of: isHere) { if !isHere { thumbed = nil } }
         .background { if thumbed != nil { Button("") { thumbed = nil }.keyboardShortcut(.cancelAction).opacity(0).accessibilityHidden(true) } }
         .sensoryFeedback(.impact(weight: .medium), trigger: thumbed != nil) { !$0 && $1 }.sensoryFeedback(.selection, trigger: thumbed?.over) { _, new in new != nil }

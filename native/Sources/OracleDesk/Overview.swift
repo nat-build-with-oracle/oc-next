@@ -56,7 +56,7 @@ struct Overview<Top: View>: View {
               if desk.list == .tasks { TasksPage(desk: desk) }
               if desk.list == .canvas { SlatePage(desk: desk, wide: min(1680, width), tall: max(360, g.size.height - (slim ? 170 : pins.isEmpty ? 276 : 340))) }
               if desk.list == .rooms { RoomsPage(desk: desk, width: min(1100, width)) }
-              if desk.list == .voice { VoicePage(desk: desk, width: min(1100, width), tall: max(260, g.size.height - (slim ? 520 : 490))) }
+              if desk.list == .voice { VoicePage(desk: desk, width: min(1100, width), tall: max(260, g.size.height - (slim ? 520 : 490) - (pins.isEmpty ? 0 : 64))) }
               if desk.list == .ranks { RanksPage(desk: desk) }
               if desk.page == .apps { AppsPage(desk: desk, width: min(1100, width)) }
               if case .pack(let id) = desk.page { PackPage(desk: desk, id: id, width: min(1100, width)).id(id) }
