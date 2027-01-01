@@ -13,6 +13,9 @@ import SwiftUI
   /// who is on the way, and to which token ("": the same)
   private(set) var going: [String: String] = [:]
   private(set) var isLooking: Set<String> = []
+  @ObservationIgnored private var lookedAt: [String: Date] = [:]
+  /// for the name in the line over the field: what was heard a few minutes ago is as good
+  func knows(_ s: Session, _ reach: any Reaching) async { if books[s.id] == nil || Date.now.timeIntervalSince(lookedAt[s.id] ?? .distantPast) > 300 { lookedAt[s.id] = .now; await look(s, reach) } }
 
   func look(_ s: Session, _ reach: any Reaching) async {
     guard isLooking.insert(s.id).inserted else { return }
@@ -35,6 +38,23 @@ import SwiftUI
   }
 }
 
+/// On which token this one runs, and what is left of its week: small, beside its model (Nat, 1 Jan 2027: "how do we know which token it is on?"). Pressed, the card with the others comes
+struct TokenName: View {
+  let desk: Desk, w: Watch, s: Session
+  var body: some View {
+    let b = Tokens.shared.books[s.id], now = Date.now.timeIntervalSince1970 * 1000, left = b.flatMap { b in b.all.first { $0.name == b.current }?.left(now) }
+    ZStack {
+      if let n = b?.current {
+        Button { w.wantsToken.toggle(); if w.wantsToken { w.scroller.jump() } } label: {
+          HStack(spacing: 5) { Image(systemName: "key.horizontal.fill").font(.system(size: 10, weight: .semibold)); Text(n + (left.map { " \($0)%" } ?? "")).font(Role.small.weight(.medium).font).monospacedDigit().lineLimit(1) }
+            .foregroundStyle((left ?? 100) < 15 ? T.needsText : T.text2).fixedSize().padding(.horizontal, 6).frame(height: Hand.hasTouch ? 38 : 24).contentShape(Rectangle())
+        }.buttonStyle(.plain).hand().help(L("ใช้ token \(n) อยู่ กดเพื่อเปลี่ยน", "On the token \(n). Press to change it")).accessibilityLabel(L("ใช้ token \(n) อยู่", "On the token \(n)") + (left.map { L(", สัปดาห์นี้เหลือ \($0)%", ", \($0) % of the week is left") } ?? ""))
+      }
+    }.task(id: s.id) { while !Task.isCancelled { if desk.isSeen { await Tokens.shared.knows(s, desk.reach) }; try? await Task.sleep(for: .seconds(310)) } }
+      // (started again on another one: its name is asked for once more)
+      .onChange(of: b == nil) { _, gone in if gone { Task { await Tokens.shared.look(s, desk.reach) } } }
+  }
+}
 struct TokenCard: View {
   let desk: Desk, w: Watch, s: Session
   /// its chat says that it is used up; else the person asked for this card
@@ -76,7 +96,7 @@ struct TokenCard: View {
         if book == nil { Button(L("ลองใหม่", "Try again")) { Task { await it.look(s, desk.reach) } }.buttonStyle(Pill(height: 32)) }
       }
     }.padding(16).frame(maxWidth: .infinity, alignment: .leading).background(isSpent ? T.needs.opacity(0.12) : T.ink(0.06), in: .rect(cornerRadius: 20, style: .continuous))
-      .task(id: s.id) { if it.books[s.id] == nil { await it.look(s, desk.reach) } }
+      .task(id: s.id) { await it.look(s, desk.reach) }
   }
   private func title(_ b: TokenBook?) -> String {
     guard let n = b?.current else { return isSpent ? L("Token หมดแล้ว", "Its token is used up") : L("Token", "Token") }

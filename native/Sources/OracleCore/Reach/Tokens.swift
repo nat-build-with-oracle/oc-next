@@ -29,8 +29,19 @@ extension Scripts {
   sub tok { my $d = shift; while ($d =~ m{^/.}) { if (open my $f, "<", "$d/.envrc") { my $n = ""; while (<$f>) { next if /^\s*#/; if (/CLAUDE_TOKEN_NAME="?([A-Za-z0-9._-]+)/) { $n = $1 } elsif ($n eq "" && m{pass show claude/token-([A-Za-z0-9._-]+)}) { $n = $1 } } return ($d, $n) } last if $d eq $ENV{HOME}; $d =~ s{/[^/]*$}{} } return ("", "") }
   """#
   static let hasTokens = "@@TOKENS"
-  static func tokens(_ folder: String, _ others: [(session: String, folder: String)]) -> String {
-    path + #"""
+  /// The name as the program that runs there has it: the .envrc may have been changed since it started, and then it is still on the old one. Only the name leaves this line, the key beside it does not
+  private static func runs(_ b: Body) -> String {
+    #"""
+    for p in $(herdr --session '\#(b.hsession)' pane process-info --pane '\#(b.pane)' </dev/null 2>/dev/null | grep -oE '"pid":[0-9]+' | cut -d: -f2); do
+      case "$(ps -o comm= -p "$p" 2>/dev/null)" in *claude*) ;; *) continue;; esac
+      n=$( { if [ -r "/proc/$p/environ" ]; then tr '\0' '\n' < "/proc/$p/environ"; else ps -Eww -o command= -p "$p" | tr ' ' '\n'; fi; } 2>/dev/null | sed -nE 's/^CLAUDE_TOKEN_NAME=([A-Za-z0-9._-]+)$/\1/p' | tail -1)
+      [ -z "$n" ] || { echo "@@RUNS $n"; break; }
+    done
+    """# + "\n"
+  }
+  static func tokens(_ b: Body, _ others: [(session: String, folder: String)]) -> String {
+    let folder = b.cwd
+    return path + (isWord(b.hsession) && isWord(b.pane) ? runs(b) : "") + #"""
     command -v maw >/dev/null || { echo 'maw is not there: the token cannot be changed from here' >&2; exit 3; }
     echo '\#(hasTokens)'
     cd \#(quoted(folder)) 2>/dev/null || { echo 'its folder is not there any more' >&2; exit 6; }
@@ -64,13 +75,14 @@ extension Scripts {
 }
 extension Reading {
   static func tokens(_ d: Data) -> TokenBook {
-    var names: [String] = [], now: String?, same: [String] = [], shares: [String: TokenShare] = [:]
+    var names: [String] = [], now: String?, runs: String?, same: [String] = [], shares: [String: TokenShare] = [:]
     for l in String(decoding: d, as: UTF8.self).split(separator: "\n") {
       let w = l.split(separator: " ").map(String.init)
       guard w.count > 1 else { continue }
       switch w[0] {
       case "@@NAME": if Scripts.isWord(w[1]), !names.contains(w[1]) { names.append(w[1]) }
       case "@@NOW": if Scripts.isWord(w[1]) { now = w[1] }
+      case "@@RUNS": if Scripts.isWord(w[1]) { runs = w[1] }
       case "@@SAME": same.append(w[1])
       case "@@SHARE" where w.count > 6:
         func n(_ i: Int) -> Double? { Double(w[i]) }
@@ -79,14 +91,15 @@ extension Reading {
       default: break
       }
     }
-    return TokenBook(current: now, all: names.map { shares[$0] ?? TokenShare(name: $0) }, same: same)
+    // (those beside it were compared by what stands in their folders. When that is not what runs here they are somebody else's)
+    return TokenBook(current: runs ?? now, all: names.map { shares[$0] ?? TokenShare(name: $0) }, same: runs == nil || runs == now ? same : [])
   }
 }
 
 extension Reach {
   public func tokens(_ s: String) async throws -> TokenBook {
     let b = try pane(s), others = awake(b.account).filter { $0.agent == "claude" && $0.session != b.session }.prefix(80).map { (session: $0.session, folder: $0.cwd) }
-    return Reading.tokens(try await shell.run(Scripts.tokens(b.cwd, others), in: b.account, wait: 25))
+    return Reading.tokens(try await shell.run(Scripts.tokens(b, others), in: b.account, wait: 25))
   }
   /// Its Claude Code ends and comes up again with the same conversation, on this token; nil: on the one it has. The name is changed first: when that does not work nothing has stopped. words: what it
   /// hears then. What ran in its background does not come back by itself
