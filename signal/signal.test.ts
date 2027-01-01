@@ -1,7 +1,9 @@
 // The same checks for both homes:  bun test   and   HOME_=worker bun test   (the second needs wrangler; nothing is put on the internet)
 import { afterAll, beforeAll, expect, test } from "bun:test";
 import { connect } from "node:net";
-import { readFileSync } from "node:fs";
+import { cpSync, existsSync, mkdtempSync, readFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { LIMITS, admit, home, place, serve } from "./signal.ts";
 
 const WORKER = process.env.HOME_ === "worker", DIR = import.meta.dir, KEY = "a-host-key-for-the-test", KEYSUM = new Bun.CryptoHasher("sha256").update(KEY).digest("hex");
@@ -18,8 +20,10 @@ async function starts(port: number, vars: Record<string, string>, main = "signal
 // (ports that nobody has now: another run may be going on beside this one)
 const free = () => { const s = Bun.serve({ port: 0, hostname: "127.0.0.1", fetch: () => new Response() }), p = s.port!; s.stop(true); return p; };
 // wide: the one in which the tests say whence they come. closed: with keys for hosts, as it is by itself. short: a room lives four seconds
+// the page of the link waits in site/wait until the public server is open (site/wait/README.md): laid over what is published, as it will be then
+const SITE = join(DIR, "../site"), PAGE = (() => { const d = mkdtempSync(join(tmpdir(), "oc-page-")); for (const f of ["pub", "wait"]) if (existsSync(join(SITE, f))) cpSync(join(SITE, f), d, { recursive: true }); return d; })();
 let wide: Home, short: Home, closed: Home;
-beforeAll(async () => { [wide, short, closed] = await Promise.all([starts(free(), { KNOCKS: "1000", FROM: "x-test-from" }, "sleeps.ts"), starts(free(), { LIFE_MS: "4000", ALONE_MS: "1500", KNOCKS: "1000" }), starts(free(), { HOST_KEYS: KEYSUM, PAGE: `${DIR}/../site/pub` })]); }, 60_000);
+beforeAll(async () => { [wide, short, closed] = await Promise.all([starts(free(), { KNOCKS: "1000", FROM: "x-test-from" }, "sleeps.ts"), starts(free(), { LIFE_MS: "4000", ALONE_MS: "1500", KNOCKS: "1000" }), starts(free(), { HOST_KEYS: KEYSUM, PAGE })]); }, 60_000);
 afterAll(() => { for (const h of [wide, short, closed]) h?.stop(); });
 
 const rnd = (n = 16) => [...crypto.getRandomValues(new Uint8Array(n))].map((b) => b.toString(16).padStart(2, "0")).join("");
