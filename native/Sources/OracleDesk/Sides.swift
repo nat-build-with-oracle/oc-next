@@ -256,7 +256,8 @@ struct Sides: View {
         if state != .began, state != .changed { isTaken = false }
         return
       }
-      if state == .began {
+      // (on its way already when it begins: that is no hold)
+      if state == .began, !went {
         pressed = w.id
         Task {
           try? await Task.sleep(for: .seconds(0.32))
@@ -279,10 +280,18 @@ struct Sides: View {
     let then: (NSGestureRecognizer.State, _ far: CGSize, _ at: CGPoint) -> Void
     final class Start { var at = CGPoint.zero }
     func makeCoordinator(converter: CoordinateSpaceConverter) -> Start { Start() }
-    func makeNSGestureRecognizer(context: Context) -> NSPressGestureRecognizer { let r = NSPressGestureRecognizer(); r.minimumPressDuration = 0; r.allowableMovement = 10_000; return r }
-    func handleNSGestureRecognizerAction(_ r: NSPressGestureRecognizer, context: Context) {
+    /// It knows where the mouse came down. It begins only when the button under it has given up, and then macOS 27.0 says where the mouse is by now, 27.3 where it came down: counted from there the face
+    /// stayed behind the mouse for the whole way, by as much as that had gone before
+    final class Down: NSPressGestureRecognizer {
+      private var down: NSPoint?
+      override func mouseDown(with e: NSEvent) { down = e.locationInWindow; super.mouseDown(with: e) }
+      /// how far it has gone since, as the page counts: downwards. (Both in the window, and only the difference goes over to the page)
+      var gone: CGSize { guard let down else { return .zero }; let now = location(in: nil); return CGSize(width: now.x - down.x, height: down.y - now.y) }
+    }
+    func makeNSGestureRecognizer(context: Context) -> Down { let r = Down(); r.minimumPressDuration = 0; r.allowableMovement = 10_000; return r }
+    func handleNSGestureRecognizerAction(_ r: Down, context: Context) {
       let at = context.converter.location(in: .named(Sides.space))
-      if r.state == .began { context.coordinator.at = at }
+      if r.state == .began { let gone = r.gone; context.coordinator.at = CGPoint(x: at.x - gone.width, y: at.y - gone.height) }
       then(r.state, CGSize(width: at.x - context.coordinator.at.x, height: at.y - context.coordinator.at.y), at)
     }
   }
