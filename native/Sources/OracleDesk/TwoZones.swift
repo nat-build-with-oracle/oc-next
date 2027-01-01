@@ -47,6 +47,9 @@ import SwiftUI
   }
 
   func begin(_ s: Session, alone: Bool, at p: CGPoint, goes: Bool) { (held, at, over, joins, mayGo, slot, isOut, self.goes) = (Held(session: s, alone: alone, from: p), p, nil, false, false, nil, false, goes) }
+  /// two were opened a moment ago, and their fingers may still lie there
+  @ObservationIgnored var paired = Date.distantPast
+  var hasPaired: Bool { Date.now.timeIntervalSince(paired) < 0.7 }
   func ends() { if held != nil { (held, over, joins, slot, goes, isOut) = (nil, nil, false, nil, false, false) } }
   /// on: a line of the menu under the finger; menu: where all of them are. true: the face goes along, and the menu has nothing more to do
   /// sides: there is room for a card at each side; mine: the pins of the one that is held
@@ -69,6 +72,18 @@ import SwiftUI
 
 extension Desk {
   // ── a finger or a mouse has somebody ──
+  /// A second finger holds a second face while the first is still held: both open at once, the left one at the left, the right one at the right (Nat, 1 Jan 2027). true: that is what it was, and what these two fingers
+  /// still do means nothing more
+  func pairs(_ s: Session, alone: Bool, at p: CGPoint) -> Bool {
+    guard fitsTwo, let first = taking.held, soul(first.session) != soul(s) else { return false }
+    let firstIsLeft = first.from.x == p.x ? first.from.y <= p.y : first.from.x < p.x
+    taking.ends()
+    taking.paired = .now
+    menu.close()
+    (seek, joined) = (nil, nil)
+    withAnimation(Motion.isLess ? nil : .spring(duration: 0.36, bounce: 0.14)) { opens(first.session, at: firstIsLeft ? .left : .right, alone: first.alone); opens(s, at: firstIsLeft ? .right : .left, alone: alone) }
+    return true
+  }
   func holds(_ s: Session, alone: Bool, at p: CGPoint, goes: Bool = false) { taking.begin(s, alone: alone, at: p, goes: goes) }
   /// true: it is on its way to a side, and no longer to a line of the menu
   func takes(_ p: CGPoint) -> Bool {

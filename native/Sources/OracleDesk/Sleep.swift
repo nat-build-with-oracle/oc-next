@@ -151,6 +151,9 @@ extension Desk {
   var sweeps = false
   /// the numbers computer by computer
   var isSplit = false
+  /// as a page of its own, with what each said last (Bucket.swift), and not as a sheet of names
+  var isFull = false
+  var heard: [String: Murmur] = [:]
   static let usual = 0.37 * 1_073_741_824
   func ram(_ all: [Session]) -> Double { all.reduce(0) { $0 + (weights[$1.id]?.ram ?? Self.usual) } }
   /// each place once, and only where everybody who stands in it goes to sleep
@@ -398,6 +401,7 @@ struct ManySheet: View {
             Image(systemName: Resting.moon).font(.system(size: 19, weight: .semibold)).foregroundStyle(T.onText).frame(width: 46, height: 46).background(T.text, in: .circle)
             VStack(alignment: .leading, spacing: 0) { Txt(L("ให้ใครหลับบ้าง", "Who shall sleep?"), .crew, T.text); Txt(m.said, .small, T.text2).lineLimit(1) }
             Spacer(minLength: 0)
+            Button { m.isFull = true } label: { Image(systemName: "square.grid.2x2").font(.system(size: 13, weight: .bold)).foregroundStyle(T.text).frame(width: Hand.level + 8, height: Hand.level + 8).background(T.ink(0.09), in: .circle).contentShape(Circle()) }.buttonStyle(.plain).hand().help(L("ดูคำสุดท้ายของแต่ละตัว", "See what each said last")).accessibilityLabel(L("ดูคำสุดท้ายของแต่ละตัว", "See what each said last"))
             Button { desk.many = nil } label: { Image(systemName: "xmark").font(.system(size: 13, weight: .bold)).foregroundStyle(T.text).frame(width: Hand.level + 8, height: Hand.level + 8).background(T.ink(0.09), in: .circle).contentShape(Circle()) }.buttonStyle(.plain).hand().accessibilityLabel(L("ปิด", "Close"))
           }.padding(.horizontal, 18).padding(.vertical, 14)
           if hasChips { ManyChips(m: m).padding(.bottom, 12) }

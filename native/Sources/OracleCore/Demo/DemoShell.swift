@@ -157,6 +157,21 @@ public final class DemoShell: Shell, @unchecked Sendable {
         n += 1
       }
     }
+    // (for pictures of the bucket: whoever has been quiet for long has said something that one can decide by)
+    if ProcessInfo.processInfo.environment["OC_NEXT_BUCKET"] != nil {
+      let ends = [
+        (T("ตรวจบิลเดือนนี้ให้ครบ", "Check all of this month's bills"), T("ครบแล้วครับ 42 ใบ ตรงทุกใบ\n\n- เหลือใบเดียวที่ร้านยังไม่ส่งมา\n- จดไว้ใน `missing.md` แล้ว\n\nพรุ่งนี้เริ่มจากใบนั้นได้เลย", "All 42 are checked and right.\n\n- one is missing: the shop has not sent it\n- it is noted in `missing.md`\n\nTomorrow I begin with that one.")),
+        (T("ทำตารางรดน้ำสวนให้หน่อย", "Make a watering plan for the garden"), T("ตั้งเวลาแล้วครับ ทุกเช้า 6:30 และเย็น 17:30\n\nแปลงผักรด 8 นาที แปลงกุหลาบ 5 นาที ถ้าฝนตกเกิน 4 มม. จะข้ามเอง", "It is set: every morning at 6:30 and every evening at 17:30.\n\nThe vegetables get 8 minutes, the roses 5. After more than 4 mm of rain it leaves one out.")),
+        (T("ราคาไม้สัปดาห์นี้เป็นยังไง", "How are timber prices this week"), T("ไม้สนขึ้น 3% ไม้ยางเท่าเดิม ร้านริมคลองยังถูกที่สุด\n\nอยากให้สั่งเลยไหมครับ", "Pine is up 3%, rubber wood as before. The shop at the canal is still the cheapest.\n\nShall I order it?")),
+        (T("จัดรูปงานวันเกิด", "Sort the birthday photos"), T("คัดเหลือ 60 รูปแล้วครับ ที่ยังไม่แน่ใจมี 5 รูป วางไว้ในโฟลเดอร์ `choose`", "Down to 60 pictures. I am not sure about five of them: they lie in the folder `choose`.")),
+        (T("ทำแผนที่เส้นทางเดินป่า", "Draw a map of the forest path"), T("เสร็จแล้วครับ มี 3 เส้นทาง\n\n1. ริมน้ำ 4 กม.\n2. ขึ้นเขา 9 กม.\n3. รอบทะเลสาบ 6 กม.\n\nไฟล์อยู่ที่ `maps/forest.pdf`", "Done, with three ways:\n\n1. by the river, 4 km\n2. up the hill, 9 km\n3. round the lake, 6 km\n\nThe file is `maps/forest.pdf`.")),
+      ]
+      for (i, k) in agents.indices.dropFirst(8).enumerated() where agents[k].status != "working" {
+        guard let at = talks[agents[k].sid]?.last.flatMap({ try? JSONSerialization.jsonObject(with: Data($0.utf8)) as? [String: Any] }).flatMap({ $0["timestamp"] as? String }).flatMap({ try? Date($0, strategy: Date.ISO8601FormatStyle(includingFractionalSeconds: true)) }) else { continue }
+        let e = ends[i % ends.count]
+        talks[agents[k].sid] = [Self.line("user", "b\(i)-0", e.0, at.addingTimeInterval(-60)), Self.line("assistant", "b\(i)-1", e.1, at)]
+      }
+    }
     // (for a check, and for pictures: four of the workshop sit in one space of herdr, and each has said how far it is)
     guard ProcessInfo.processInfo.environment["OC_NEXT_ROOM"] != nil else { return }
     let says = [
@@ -369,6 +384,13 @@ public final class DemoShell: Shell, @unchecked Sendable {
   public nonisolated(unsafe) static var sent: [String] = []
   /// so many pictures were fetched from the disk of a computer
   public nonisolated(unsafe) static var fetched = 0
+  /// for scripts/looks.sh: each look at a computer is a line in this file, when and at which
+  public static func countsLooks(_ file: String) {
+    FileManager.default.createFile(atPath: file, contents: nil)
+    guard let h = FileHandle(forWritingAtPath: file) else { return }
+    counted = { a in try? h.write(contentsOf: Data("\(Date.now.timeIntervalSince1970) \(a.isHere ? "here" : a.target)\n".utf8)) }
+  }
+  private nonisolated(unsafe) static var counted: (@Sendable (Account) -> Void)?
   public static let places: Places = { var p = Places(); p.accounts = ["kim@attic.example", "ada@garden.example", "kim@barn.example"]; p.asksHerdr = false; return p }()
 
   private static func text(_ o: Any) -> String { (try? JSONSerialization.data(withJSONObject: o, options: [.sortedKeys, .withoutEscapingSlashes])).map { String(decoding: $0, as: UTF8.self) } ?? "" }
@@ -454,10 +476,10 @@ public final class DemoShell: Shell, @unchecked Sendable {
     if script == Scripts.mission("solis-oracle.json"), account.target.contains("attic") { return mission }
     // (which token somebody has: "red" is used up, whoever was given another one has that)
     if script.contains(Scripts.hasTokens) {
-      let now = Int(Date.now.timeIntervalSince1970), id = agents.first { a in script.contains(Data(a.cwd.utf8).base64EncodedString()) }?.cwd ?? ""
+      let now = Int(Date.now.timeIntervalSince1970), id = agents.compactMap { a in script.range(of: Data(a.cwd.utf8).base64EncodedString()).map { ($0.lowerBound, a.cwd) } }.min { $0.0 < $1.0 }?.1 ?? ""   // (the others stand behind it)
       let mine = Self.tokens[id] ?? "red", others = agents.filter { $0.cwd != id && script.contains($0.sid) && (Self.tokens[$0.cwd] ?? "red") == mine }.prefix(3)
       return Data((["@@TOKENS"] + ["blue", "green", "red", "sand"].map { "@@NAME \($0)" } + ["@@NOW \(mine)"] + others.map { "@@SAME \($0.sid)" }
-        + ["@@SHARE red 100 \(now + 39600) 0 - \(now - 60)", "@@SHARE blue 1 \(now + 520000) 0 - \(now - 120)", "@@SHARE green 87 \(now + 86000) 4 - \(now - 240)"]).joined(separator: "\n").utf8)
+        + ["@@SHARE red 100 \(now + 39600) 0 - \(now - 60)", "@@SHARE blue 1 \(now + 520000) 0 - \(now - 120)", "@@SHARE green 87 \(now + 86000) 4 - \(now - 240)", "@@SHARE sand 49 \(now + 520000) 100 \(now + 600) \(now - 60)"]).joined(separator: "\n").utf8)
     }
     if script.contains("maw token use"), let m = script.firstMatch(of: /maw token use '([A-Za-z0-9._-]+)'/), let a = agents.first(where: { a in script.contains(Data(a.cwd.utf8).base64EncodedString()) }) {
       let was = Self.tokens[a.cwd] ?? "red"
@@ -471,7 +493,7 @@ public final class DemoShell: Shell, @unchecked Sendable {
     if script.contains("@@SLEPT") { try? await Task.sleep(for: .seconds(0.8)) }
     if script.contains("workspace create") || script.contains("worktree create") { try? await Task.sleep(for: .seconds(script.contains("@@AWAKE") ? Self.wakes : 1)) }
     return try lock.withLock {
-      if Scripts.isLook(script) { return Data(look(account).utf8) }
+      if Scripts.isLook(script) { Self.counted?(account); return Data(look(account).utf8) }
       if let t = turned(script) { return Data(t.utf8) }
       if let d = try rest(script, account.target) { return d }
       if let d = try start(script, account.target) { return d }
@@ -533,6 +555,8 @@ public final class DemoShell: Shell, @unchecked Sendable {
         answer(sid, T("ได้เลย ทำตามที่เลือกแล้วครับ", "All right, done as you chose.") + (keys.contains("Enter") ? " (\(all[n - 1]))" : ""))
         return Data()
       }
+      // (Scripts.free: only to one that is free)
+      if script.contains("stop '\(PurrError.atWork)'"), agents[i].status == "working" { throw PurrError(status: 8, message: PurrError.atWork) }
       if let b = script.firstMatch(of: /printf %s '([A-Za-z0-9+\/=]*)'/), let d = Data(base64Encoded: String(b.1)) {
         let said = String(decoding: d, as: UTF8.self)
         // paths of pictures on lines of their own are taken as the pictures

@@ -13,6 +13,8 @@ typealias Session = OracleCore.Body
 extension [OracleCore.Body] {
   func count(_ m: Mood) -> Int { count { Mood($0) == m } }
   /// what presses stands on top, then by name
+  /// as they stand in herdr, from the top. An older Mac does not say that to an iPad
+  func seated(names: [String: String]) -> [Session] { allSatisfy { $0.seat != nil } ? sorted { ($0.seat!, $0.id) < ($1.seat!, $1.id) } : sorted(names: names) }
   func sorted(names: [String: String]) -> [Session] { sorted { (Mood($0).rawValue, (names[$0.id] ?? "").lowercased(), $0.place, $0.pane) < (Mood($1).rawValue, (names[$1.id] ?? "").lowercased(), $1.place, $1.pane) } }
 }
 
@@ -22,6 +24,8 @@ struct Crew: Identifiable {
   let sessions: [Session]
   /// who sleeps there (Sleep.swift). They count nowhere else
   var asleep: [Session] = []
+  /// where it stands in the list at the side of herdr, and what the person calls it there. Int.max: it is not in that list
+  var at = Int.max, name: String?
   var id: String { "\(user)@\(host)/\(session)" }
 }
 
@@ -32,6 +36,8 @@ struct Machine: Identifiable {
   let accounts: [AccountState]
   let crews: [Crew]
   var sessions: [Session] { crews.flatMap(\.sessions) }
+  /// where the first of its teams stands at the side of herdr
+  var at: Int { crews.map(\.at).min() ?? .max }
   var asleep: [Session] { crews.flatMap(\.asleep) }
   /// those with somebody in them; an empty one only shows where a new session goes
   var busy: [Crew] { crews.filter { !$0.sessions.isEmpty } }
@@ -212,6 +218,7 @@ enum Level: String, CaseIterable {
     waitingTwo = remembers ? Self.savedTwo() : []
     lastPlace = remembers ? UserDefaults.standard.dictionary(forKey: "lastPlace") as? [String: String] ?? [:] : [:]
     docks = remembers && UserDefaults.standard.object(forKey: "docks") as? Bool ?? true || ProcessInfo.processInfo.environment["OC_NEXT_DOCK"] == "1"
+    dockLow = remembers && UserDefaults.standard.bool(forKey: "dockLow")
     pinsAside = remembers && UserDefaults.standard.bool(forKey: "pinsAside")
     waiting = remembers ? Self.savedFaces() : []
     (workTurned, wasPutAway) = remembers ? (UserDefaults.standard.dictionary(forKey: "workOn") as? [String: Bool] ?? [:], UserDefaults.standard.object(forKey: "work") as? Bool == false) : ([:], false)
@@ -237,7 +244,8 @@ enum Level: String, CaseIterable {
   }
   @ObservationIgnored private var called: (of: [Soul], names: [String: String]) = ([], [:])
 
-  /// the one with most sessions on top; those that do not answer last
+  /// As at the side of herdr, where the person has put them in an order and given them names (Nat, 1 Jan 2027: "app not same layout"): this computer, then as the list goes. Who is not in it comes after, the one with most
+  /// sessions first; those that do not answer last
   /// Put together once for everything that asks: the pins, those at work, whom one talks to a lot and who stopped last all go through it, with every bit of news
   var machines: [Machine] {
     let b = reach.board, now = Heard(souls: b.souls, accounts: b.accounts, mute: b.accounts.map { $0.quiet != nil }, rousing: Resting.shared.rousing, unread: unread)
@@ -258,10 +266,10 @@ enum Level: String, CaseIterable {
     return Dictionary(grouping: b.accounts, by: host).filter { !$0.key.isEmpty }.map { h, accounts in
       let crews = accounts.flatMap { a in
         let own = awake.filter { $0.account == a.account }.map { shown($0, mute: a.quiet != nil, unread) }, rest = asleep.filter { $0.account == a.account }, all = Set((a.sessions ?? []) + (own + rest).map(\.hsession))
-        return all.map { s in Crew(account: a.account, user: a.user, host: h, session: s, sessions: own.filter { $0.hsession == s }.sorted(names: names), asleep: rest.filter { $0.hsession == s }.sorted { ($1.slept ?? 0, $0.id) < ($0.slept ?? 0, $1.id) }) }
+        return all.map { s in Crew(account: a.account, user: a.user, host: h, session: s, sessions: own.filter { $0.hsession == s }.seated(names: names), asleep: rest.filter { $0.hsession == s }.sorted { ($1.slept ?? 0, $0.id) < ($0.slept ?? 0, $1.id) }, at: a.lines?[s]?.at ?? (a.account.isHere && a.lines != nil ? -1 : .max), name: a.account.isHere ? a.lines?[s]?.name : nil) }
       }
-      return Machine(id: h, isHere: h == here, accounts: accounts, crews: crews.sorted { ($1.sessions.count, $0.session, $0.user) < ($0.sessions.count, $1.session, $1.user) })
-    }.sorted { ($0.isLost ? 1 : 0, $1.sessions.count, $0.id) < ($1.isLost ? 1 : 0, $0.sessions.count, $1.id) }
+      return Machine(id: h, isHere: h == here, accounts: accounts, crews: crews.sorted { ($0.sessions.isEmpty ? 1 : 0, $0.at, $1.sessions.count, $0.session, $0.user) < ($1.sessions.isEmpty ? 1 : 0, $1.at, $0.sessions.count, $1.session, $1.user) })
+    }.sorted { ($0.isLost ? 1 : 0, $0.at, $1.sessions.count, $0.id) < ($1.isLost ? 1 : 0, $1.at, $0.sessions.count, $1.id) }
   }
   /// The same, but none moves under the pointer. Not before everybody has answered for the first time: the window may open under the pointer,
   /// and the order would stay as they happened to come in
@@ -297,7 +305,7 @@ enum Level: String, CaseIterable {
   func isFolded(_ w: Work, _ s: Session) -> Bool { turned.contains(Self.fold(w, s)) }
   func isOpen(_ w: Work) -> Bool { turned.contains(w.id) }
   /// "library", or "library ada" where it is somebody else's account
-  func called(_ c: Crew) -> (name: String, user: String?) { (c.session, c.user == me ? nil : c.user) }
+  func called(_ c: Crew) -> (name: String, user: String?) { (c.name ?? c.session, c.user == me ? nil : c.user) }
 
   func isOpen(_ m: Machine) -> Bool { if let c = m.only { return isOpen(c) }; return ((fold ?? level) != .computers) != turned.contains(m.id) }
   func isOpen(_ c: Crew) -> Bool { ((fold ?? level) == .sessions) != turned.contains(c.id) }
@@ -524,7 +532,11 @@ enum Level: String, CaseIterable {
   /// which place of an oracle was read last on this device
   @ObservationIgnored var lastPlace: [String: String] { didSet { if remembers { UserDefaults.standard.set(lastPlace, forKey: "lastPlace") } } }
   /// the four one talks to most stand at the foot of every page but the first (Dock.swift)
-  var docks: Bool { didSet { if remembers { UserDefaults.standard.set(docks, forKey: "docks") } } }
+  var docks: Bool { didSet { if remembers { UserDefaults.standard.set(docks, forKey: "docks") }; if docks { dockLow = false } } }
+  /// the person has pushed it down, out of the way: it stays there, on every page, until they bring it back (DockLow.swift)
+  var dockLow: Bool { didSet { if remembers, dockLow != oldValue { UserDefaults.standard.set(dockLow, forKey: "dockLow") } } }
+  /// so far a finger has it on the way down
+  var dockPull: CGFloat = 0
   /// one reads down the page, and it has stepped out of sight
   var dockAway = false
   /// where on the page the finger last turned round

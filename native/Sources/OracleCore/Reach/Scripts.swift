@@ -28,7 +28,15 @@ enum Scripts {
   while (<STDIN>) {
     if (/^\@\@SPACES /) { print if $company; next } $company = 0 if /^\@\@IN /;
     if (/"pane_id"/) { my %n; $company = grep { $_ > 1 } map { ++$n{$_} } /"pane_id":"([^":]+):/g }
-    print; push @all, /"value":"([0-9a-f-]{36})"/g
+    print; push @all, /"value":"([0-9a-f-]{36})"/g;
+    # (1 Jan 2027: a computer on which nobody has run "herdr integration install claude" does not say which conversation goes on in a pane, and nobody of it was shown at all. Alone in its folder it is the one written last there)
+    if (/"agent":"claude","agent_status"/ and my $j = eval { require JSON::PP; JSON::PP::decode_json($_) }) {
+      my @c = grep { ($_->{agent} // "") eq "claude" } @{$j->{result}{agents} // []}; my %n; $n{$_->{cwd} // ""}++ for @c;
+      for my $a (grep { !$_->{agent_session} && $_->{cwd} && $n{$_->{cwd}} == 1 } @c) {
+        (my $d = $a->{cwd}) =~ s/[^A-Za-z0-9]/-/g;
+        my ($f) = sort { (stat $b)[9] <=> (stat $a)[9] } grep { m{/[0-9a-f-]{36}\.jsonl$} } glob("$ENV{HOME}/.claude/projects/$d/*.jsonl") or next;
+        my ($s) = $f =~ m{/([0-9a-f-]{36})\.jsonl$}; print "\@\@TALKS $a->{pane_id} $s\n"; push @all, $s }
+    }
   }
   print "\@\@FILES\n";
   for my $s (@all) { my $f = $k{$s} && "$ENV{HOME}/.claude/projects/$k{$s}/$s.jsonl"; ($f) = sort { (stat $b)[9] <=> (stat $a)[9] } glob("$ENV{HOME}/.claude/projects/*/$s.jsonl") unless $f && -e $f; $f = codex($s) unless $f; next unless $f; my @a = stat $f; my ($d) = $f =~ m{/projects/([^/ =]+)/}; print "$s $a[7] $a[9]", $d ? " $d" : "", "\n" }
@@ -216,12 +224,13 @@ enum Scripts {
   }
   /// Somebody may have begun to write in that terminal, and `herdr agent prompt` would send those words along with ours. Claude Code can put a draft aside (Ctrl+S), with its pictures, what is
   /// folded up and the place of the cursor, and brings it back when the next message has gone. It keeps one: where there is one already, or that cannot be seen, nothing is sent. K: what was put aside
-  static func free(_ b: Body) -> String {
+  /// onlyFree: one that works by now gets nothing either. It is asked here, in the last look before the words go: what the app knows of it is some seconds old
+  static func free(_ b: Body, onlyFree: Bool = false) -> String {
     look(b) + #"""
     stop() { echo "$1" >&2; exit 8; }
     sees() {
       look; case $G in *'"\#(b.session)"'*) ;; *) echo 'it is not in that pane any more' >&2; exit 9;; esac
-      case "$S $G" in asks*|none*'"agent_status":"blocked"'*) stop agent_blocked;; none*) stop '\#(PurrError.noField)';; esac
+      case "$S $G" in asks*|none*'"agent_status":"blocked"'*) stop agent_blocked;; none*) stop '\#(PurrError.noField)';; esac\#(onlyFree ? "\n      case $G in *'\"agent_status\":\"working\"'*) stop '\(PurrError.atWork)';; esac" : "")
     }
     sees; K=
     if [ "$S" != empty ]; then
@@ -259,10 +268,10 @@ enum Scripts {
   }
   /// Words with pictures: Claude Code reads a picture before it takes a Return, and one that comes too early is lost. So it is pressed again for as long as the pictures stand in the field, until
   /// the transcript says that they were sent, or wait in line
-  static func prompt(_ b: Body, _ text: String, pictures: Bool = false) -> String {
+  static func prompt(_ b: Body, _ text: String, pictures: Bool = false, onlyFree: Bool = false) -> String {
     let words = "T=$(printf %s '\(Data(text.utf8).base64EncodedString())' | base64 --decode)\n"
     let sends = "h agent prompt \(b.pane) \"$T\" || { c=$?; [ -z \"$K\" ] || back; exit $c; }\n"
-    guard pictures else { return path + free(b) + back(b, 20) + words + sends + "[ -z \"$K\" ] || back\nexit 0\n" }
+    guard pictures else { return path + free(b, onlyFree: onlyFree) + back(b, 20) + words + sends + "[ -z \"$K\" ] || back\nexit 0\n" }
     return path + free(b) + back(b, 44) + words + #"""
     its() { ls -t "$HOME"/.claude/projects/*/\#(b.session).jsonl 2>/dev/null | head -n 1; }
     F=$(its); N=0; [ -n "$F" ] && N=$(( $(wc -c < "$F") ))

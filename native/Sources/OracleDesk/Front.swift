@@ -6,11 +6,14 @@ import SwiftUI
 struct PinBar: View {
   let desk: Desk, pins: [Placed]
   @Environment(\.isNarrow) private var narrow
+  /// all of them are in sight: a finger that goes sideways has nothing to scroll
+  @State private var fits = true
   var body: some View {
     HStack(spacing: 10) {
       HomeButton(desk: desk, size: Hand.pin).padding(.trailing, 4)
       PinSwitch(desk: desk).padding(.horizontal, -12)
-      ScrollView(.horizontal) { HStack(spacing: 8) { ForEach(pins) { p in PinChip(desk: desk, p: p).onGeometryChange(for: CGRect.self) { $0.frame(in: .named(Desk.space)) } action: { desk.taking.frames[p.session.spot] = $0 } } }.thinScrollers() }.scrollIndicators(.hidden).scrollBounceBehavior(.basedOnSize, axes: .horizontal)
+      ScrollView(.horizontal) { HStack(spacing: 8) { ForEach(pins) { p in PinChip(desk: desk, p: p, draws: fits ? .atOnce : .off).onGeometryChange(for: CGRect.self) { $0.frame(in: .named(Desk.space)) } action: { desk.taking.frames[p.session.spot] = $0 } } }.thinScrollers() }.scrollIndicators(.hidden).scrollBounceBehavior(.basedOnSize, axes: .horizontal)
+        .onScrollGeometryChange(for: Bool.self) { $0.contentSize.width <= $0.containerSize.width + 1 } action: { _, now in fits = now }
         .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(Desk.space)) } action: { desk.taking.bar = $0 }.onDisappear { desk.taking.bar = nil }
         .onChange(of: pins.map(\.session.spot), initial: true) { _, now in desk.taking.order = now }
     }.padding(.leading, narrow ? 24 : 40).padding(.trailing, narrow ? 12 : 24).padding(.bottom, 12).overlay(alignment: .bottom) { Rectangle().fill(T.line).frame(height: 1) }
@@ -18,7 +21,7 @@ struct PinBar: View {
 }
 
 private struct PinChip: View {
-  let desk: Desk, p: Placed
+  let desk: Desk, p: Placed, draws: Drawing
   @State private var over = false
   var body: some View {
     let s = p.session, mood = Mood(s), name = desk.names[s.id] ?? s.soul, heat = desk.heat(s)
@@ -30,7 +33,7 @@ private struct PinChip: View {
         Txt(p.machine.id, .small, T.text2).lineLimit(1)
         if let heat { HeatBadge(heat: heat, ground: T.card).padding(.horizontal, -2) }
       }.padding(.leading, 7).padding(.trailing, 13).frame(height: Hand.pin).background(T.card, in: .capsule).overlay(Capsule().fill(T.ink(over ? 0.06 : 0))).contentShape(Capsule())
-    }.holdable().hand().onHover { over = $0 }.holds(desk, s).accessibilityLabel("\(name), \(p.machine.id), \(mood.words)" + (heat.map { ", " + $0.spoken } ?? ""))
+    }.holdable().hand().onHover { over = $0 }.holds(desk, s, draws: draws).accessibilityLabel("\(name), \(p.machine.id), \(mood.words)" + (heat.map { ", " + $0.spoken } ?? ""))
   }
 }
 
@@ -96,13 +99,14 @@ struct Working: View {
     let rests = (over || Boot.shared.nav.hovered == "page") && desk.hasHeardAll, still = rests || desk.menu.isOpen, all = desk.reminded(desk.line(still: still), still: still), ids = Set(all.map(\.id)), late = (still ? stood : nil).map { $0.filter { !ids.contains($0.id) } } ?? desk.behind(all)
     if !all.isEmpty || !late.isEmpty { line(all, late).onChange(of: rests) { stood = rests ? late : nil } }
   }
-  private enum Cell: Identifiable { case work(Busy), more(Int), rest(Busy); var id: String { switch self { case .work(let b), .rest(let b): b.id; case .more: "more" } } }
+  private enum Cell: Identifiable { case work(Busy), room(SharedRoom), more(Int), rest(Busy); var id: String { switch self { case .work(let b), .rest(let b): b.id; case .room(let r): "room " + r.id; case .more: "more" } } }
   /// one row of them. first: whoever stands behind the thin line; isBehind: there is somebody at work before it
   private func cellsRow(_ row: [Cell], _ one: CGFloat, _ gap: CGFloat, _ first: String?, _ isBehind: Bool) -> some View {
     HStack(alignment: .top, spacing: gap) {
               ForEach(row) { c in
                 switch c {
                 case .work(let b): Orbit(desk: desk, b: b, one: one).transition(.asymmetric(insertion: .move(edge: .leading).combined(with: .opacity), removal: .opacity))
+                case .room(let r): RoomOrbit(desk: desk, r: r, one: one).transition(.asymmetric(insertion: .move(edge: .leading).combined(with: .opacity), removal: .opacity))
                 case .more(let n): More(desk: desk, n: n).frame(width: one).transition(.opacity)
                 // (a face and its name need all of their width: the thin line stands in the gap)
                 case .rest(let b): Orbit(desk: desk, b: b, one: one, stopped: desk.said(b.first), isFaint: Date.now.timeIntervalSince1970 * 1000 - desk.talkedLast(b) > Desk.fades).transition(.opacity)
@@ -111,16 +115,18 @@ struct Working: View {
               }
             }
   }
-  private func line(_ all: [Busy], _ late: [Busy]) -> some View {
+  private func line(_ all: [Busy], _ resting: [Busy]) -> some View {
+    // (who sits in a room that stands there has a face in it already)
+    let some = desk.packed(all), seated = Set(some.flatMap { x -> [String] in if case .room(let r) = x { r.all.map(\.id) } else { [] } }), late = seated.isEmpty ? resting : resting.filter { !seated.contains($0.first.id) }
     let moods = desk.busy.flatMap(\.all).map { Mood($0.session) }, needs = moods.count { $0 == .needs }, works = moods.count - needs, open = desk.showsWork, due = desk.due.count
     let side: CGFloat = narrow ? 24 : 40, gap: CGFloat = narrow ? 6 : 10, inside = width - 2 * side, full: CGFloat = narrow ? 104 : Hand.orbit
     // (a little closer where that lets one more stand there)
     let room = min(9, max(2, Int((inside + gap) / (full * (narrow ? 1 : 0.92) + gap)))), one = min(full, (inside - gap * CGFloat(room - 1)) / CGFloat(room))
-    let most = room * 5, shown = all.count > most ? Array(all.prefix(most - 1)) : all, more = all.count - shown.count, taken = shown.count + (more > 0 ? 1 : 0)
+    let most = room * 5, shown = some.count > most ? Array(some.prefix(most - 1)) : some, more = some.count - shown.count, taken = shown.count + (more > 0 ? 1 : 0)
     // (who rests has what is left of the last row, and a row of its own only where nobody works)
     // The last row goes on sideways with whom one talked to last. Those at work never leave the sight for that: they fill rows, and only what is behind them is drawn in
     let isWhole = taken > 0 && taken % room == 0, after = isWhole ? [] : late
-    let cells: [Cell] = shown.map { .work($0) } + (more > 0 ? [.more(more)] : []), filled = isWhole ? cells.count : cells.count / room * room
+    let cells: [Cell] = shown.map { switch $0 { case .one(let b): .work(b); case .room(let r): .room(r) } } + (more > 0 ? [.more(more)] : []), filled = isWhole ? cells.count : cells.count / room * room
     let rows = stride(from: 0, to: filled, by: room).map { Array(cells[$0..<min(filled, $0 + room)]) }, last = Array(cells[filled...]) + after.map { .rest($0) }
     return VStack(alignment: .leading, spacing: 14) {
       Button { withAnimation(Motion.isLess ? nil : .easeOut(duration: 0.2)) { desk.showsWork.toggle() } } label: {

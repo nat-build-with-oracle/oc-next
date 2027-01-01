@@ -34,6 +34,7 @@ extension Desk {
   func askSmart() {
     let all = machines.flatMap(\.sessions)
     ask(many: all, L("ทุกเครื่อง", "All computers"), only: Set(sleepers.map(\.id)))
+    many?.isFull = true
   }
   /// "13:05 · 4 h"; of another day "Tue 13:05 · 1 d"
   static func quiet(_ at: Double) -> String { let d = Date(timeIntervalSince1970: at / 1000); return (Calendar.current.isDateInToday(d) ? Say.hour(d) : Say.day(d)) + " · " + Resting.since(at) }

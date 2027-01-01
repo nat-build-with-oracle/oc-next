@@ -53,6 +53,8 @@ with the code of `purrbot pair` (Oracle One: with the code in its settings on th
   can be answered from here when that terminal is a pane of herdr, which keeps many agents running side
   by side. An answer that runs in such a pane cannot be stopped from here.
 
+- `desk tell WHO "WORDS"` hands words to an oracle from a script, and only to one that is free: what you have half written in its terminal stays. What it answers, and with which exit code:
+  [design-desk.md](docs/design-desk.md#words-for-somebody-who-is-awake).
 - An agent can write a plugin: a tile and a page for Oracle Desk and tools for other agents, in WebAssembly that can only calculate. `desk plugin help` is all it has
   to read, the ones in `plugins/` are examples with their source. The command `desk` lies in the app; once:
   `mkdir -p ~/.local/bin && ln -s "/Applications/Oracle Desk.app/Contents/Resources/desk" ~/.local/bin/desk`. `desk plugin add` puts one in: Oracle One shows it to you and runs it once you say yes,

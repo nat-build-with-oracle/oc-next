@@ -150,6 +150,13 @@ extension Desk {
     // roomsleep: the whole of it, as with the button and the yes after it. roomwake: together again
     case "roomsleep": if let t = seats { let all = t.all.compactMap(\.session).filter { !$0.isAsleep }; ask(many: all, t.name, only: Set(free(all).map(\.id))); if let m = many { for _ in 0..<60 where !m.isRead { try? await Task.sleep(for: .milliseconds(100)) }; go(m) } }
     case "roomwake": if let t = seats { await Resting.shared.wake(room: t.all.compactMap(\.session).filter(\.isAsleep).map(\.id), reach) } else if let r = rooms.first(where: { $0.isAsleep }) { await Resting.shared.wake(room: r.asleep.map(\.id), reach) }
+    // shape=large, columns or grid; roomturn: on by one. Each says how they sit, in a place of 1000 x 700
+    case "shape", "roomturn":
+      if let t = seats {
+        if name == "roomturn" { t.turns() } else if let s = RoomShape(rawValue: v) { t.shape = s }
+        let p = t.shape.seats(t.all.count, in: CGSize(width: 1000, height: 700))
+        print("SHAPE \(t.shape.rawValue): " + zip(t.seated, p.all).map { w, r in "\(w.session.map { names[$0.id] ?? $0.soul } ?? "?") \(Int(r.minX)),\(Int(r.minY)) \(Int(r.width))x\(Int(r.height))" }.joined(separator: " | ") + " needs \(Int(p.needs.width))x\(Int(p.needs.height))")
+      } else { print("STAGE no room is open") }
     case "roomsay": seats?.both.draft = v; tellRoom()
     case "roomout": if let s = seats?.all.compactMap(\.session).first(where: { names[$0.id]?.localizedCaseInsensitiveContains(v) == true }) { seats?.out.formSymmetricDifference([s.session]) } else { print("STAGE nobody here is called \(v)") }
     case "rooms":
@@ -184,6 +191,8 @@ extension Desk {
     case "side": if let to = Watch.Side(rawValue: v) { if hornEdge != to { shift(corner.isBeside ? corner : nil) } } else { print("STAGE no side \(v)") }
     // as if a finger had drawn the card to its edge
     case "tuck": if let w = v.isEmpty ? corner : opened.first(where: { $0.edge.rawValue == v }) { tuck(w) } else { print("STAGE nobody at \(v)") }
+    // says=WORDS: whoever is small says this beside the face
+    case "says.small": for w in faces { w.says(v) }
     case "stand": if let to = Watch.Stand(rawValue: v) { let w = corner; goes(w) { w.stand = to } } else { print("STAGE no stand \(v)") }
     // every face at a side: whose, where, and whether it is there on account of a pin. pins=aside|bar
     case "faces": print("FACES " + faces.map { w in "\(w.session.flatMap { names[$0.id] } ?? "?") \(w.side) \(w.stand) \(String(format: "%.2f", w.high))\(w.isPin ? " pin" : "")" }.sorted().joined(separator: " | ") + (opened.isEmpty ? "" : " OPEN " + opened.reversed().map { $0.session.flatMap { names[$0.id] } ?? "?" }.joined(separator: ", ")))
@@ -195,7 +204,9 @@ extension Desk {
       } + (horn.map { [(hornEdge, "MEGAPHONE \(called($0))\($0.focus.hasCursor ? "*" : "")")] } ?? [])
       print("TWO " + all.sorted { a, _ in a.0 == .left }.map { "\($0.0) \($0.1)" }.joined(separator: " | ") + " PAGE \(g.isFull ? "none" : "\(Int(g.left))..\(Int(width - g.right))")\(g.hasFoot ? " foot" : "") NEXT \(side)")
     case "pins": pinsAside = v == "aside"
-    case "dock": docks = v != "off"; dockAway = v == "away"
+    case "dock": docks = v != "off"; dockAway = v == "away"; dockLow = v == "low"
+    // as a finger that draws it down so far and lets go; then how it stands
+    case "sink": sinks(Double(v) ?? 0); letsSink(Double(v) ?? 0, 0); print("DOCK \(dock(width) == nil ? "none" : dockLow ? "low" : dockAway ? "away" : "up")")
     // the menu of somebody, out of the middle of the page, as if a mouse had pressed there; hold=NAME/N its Nth place, hold=NAME/N/finger under a finger, /card out of its card
     case "hold":
       let who = p.first ?? "", all = machines.flatMap(\.sessions).first(where: { names[$0.id]?.lowercased() == who.lowercased() }).map { s in ((p.count > 1 ? Int(p[1]) : nil).flatMap { n in let all = spots(of: s); return all.indices.contains(n - 1) ? all[n - 1].session : nil }) ?? s }
@@ -226,6 +237,8 @@ extension Desk {
     // so many oracles there are from the next look on
     case "crowd": DemoShell.count = Int(v)
     case "hush": DemoShell.hushed = v.isEmpty ? nil : v; AccountState.grace = 0.1
+    // seconds between two looks, as if the window were in front (or, with 60, behind another one)
+    case "paces": (reach as? Reach)?.every = Double(v) ?? 4
     // all places of whoever is looked at: how long it took to read them, and to put them together
     case "every":
       let w = corner, places = w.session.map { spots(of: $0).map(\.session) } ?? [], from = Date.now
@@ -314,8 +327,12 @@ extension Desk {
       print("ROUSE \(name) " + (Resting.shared.trouble[s.id].map { "trouble: \($0)" } ?? (Resting.shared.stands[s.id] != nil ? "stands" : "awake")) + " in \(String(format: "%.1f", Date.now.timeIntervalSince(began))) s")
     case "trustit": if let id = Resting.shared.stands.keys.first { await Resting.shared.trust(id, v != "no", reach) }
     case "naps": print("NAPS " + machines.flatMap(\.asleep).map { "\(names[$0.id] ?? "?")@\(at($0))/\($0.hsession)\($0.isWaking ? " waking" : "")" }.joined(separator: ", ") + " | awake \(machines.flatMap(\.sessions).count)" + (told.map { " TOLD \($0.who) \($0.what)" } ?? ""))
-    case "smart":
+    // the bucket: who is in it, and how many of them said something
+    case "bucket":
       askSmart()
+      if let m = many { for _ in 0..<160 where !m.isRead || m.goers.contains(where: { m.heard[$0.id] == nil }) { try? await Task.sleep(for: .milliseconds(50)) }; print("BUCKET \(m.goers.map { names[$0.id] ?? "?" }.joined(separator: ", ")) | heard \(m.goers.count { m.heard[$0.id]?.said.isEmpty == false }) of \(m.goers.count) | asks \(m.goers.filter { m.heard[$0.id]?.isOpen == true }.map { names[$0.id] ?? "?" }.joined(separator: ", "))") }
+    case "smart":
+      askSmart(); many?.isFull = false
       for _ in 0..<100 where many?.isRead == false { try? await Task.sleep(for: .milliseconds(50)) }
       if let many { let a = Advisor(self); print("SMART " + Advice.allCases.map { k in "\(k): " + many.all.filter { a.advice($0, many.stirs[$0.id] ?? []) == k }.map { (many.picked.contains($0.id) ? "+" : "-") + (names[$0.id] ?? "?") }.joined(separator: " ") }.joined(separator: " | ")) }
     case "many":

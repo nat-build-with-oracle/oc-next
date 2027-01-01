@@ -174,6 +174,49 @@ public indirect enum Block: Equatable, Sendable {
     }
     return out
   }
+  /// Where an address ends that stands bare among words. Thai is written without spaces, and "(https://…/40)ครับ" went to the browser with the bracket and the word behind it (Nat, 1 Jan 2027).
+  /// A letter of a script without spaces ends it right behind a letter, a digit or a bracket. Behind "/", "_" or "-" it belongs to it, as in wiki/แมว2ตัว, and then only a bracket too many ends it. Then goes what only
+  /// closes the sentence. (Café and München are Latin and stay whole)
+  static func end(of s: String) -> String.Index {
+    var end = s.endIndex, last: Character = "/", isOwn = false, open = 0
+    for i in s.indices {
+      let c = s[i]
+      if hasNoSpaces(c), last.isASCII {
+        if isOwn ? open < 0 && (last == ")" || last == "]") : last.isLetter || last.isNumber || last == ")" || last == "]" { end = i; break }
+        isOwn = true
+      }
+      if c == "(" || c == "[" { open += 1 } else if c == ")" || c == "]" { open -= 1 }
+      last = c
+    }
+    while end > s.startIndex {
+      let i = s.index(before: end), all = s[..<end]
+      switch s[i] {
+      case ".", ",", ";", ":", "!", "?", "'", "\"", "*", "…", "”", "’": end = i
+      case ")": if all.count(where: { $0 == ")" }) > all.count(where: { $0 == "(" }) { end = i } else { return end }
+      case "]": if all.count(where: { $0 == "]" }) > all.count(where: { $0 == "[" }) { end = i } else { return end }
+      default: return end
+      }
+    }
+    return end
+  }
+  /// Thai, Lao, Burmese, Khmer, Japanese and Chinese
+  private static let noSpaces: [ClosedRange<UInt32>] = [0x0E00...0x0EFF, 0x1000...0x109F, 0x1780...0x17FF, 0x3040...0x30FF, 0x3400...0x9FFF]
+  private static func hasNoSpaces(_ c: Character) -> Bool { c.unicodeScalars.first.map { u in noSpaces.contains { $0.contains(u.value) } } ?? false }
+  private static func ended(_ a: AttributedString) -> AttributedString {
+    var a = a
+    for (link, range) in a.runs[\.link].reversed() {
+      guard let link, link.scheme?.hasPrefix("http") == true else { continue }
+      let words = String(a[range].characters)
+      // (only where the address itself is what one reads: a link with words of its own ends where its writer said)
+      guard words.hasPrefix("http://") || words.hasPrefix("https://") || words.hasPrefix("www.") else { continue }
+      let end = end(of: words), far = words.distance(from: words.startIndex, to: end)
+      guard end < words.endIndex, far > 8, let u = URL(string: (words.hasPrefix("www.") ? "http://" : "") + words[..<end]), (link.absoluteString.removingPercentEncoding ?? "").hasSuffix(words) else { continue }
+      let cut = a.characters.index(range.lowerBound, offsetBy: far)
+      a[range.lowerBound..<cut].link = u
+      a[cut..<range.upperBound].link = nil
+    }
+    return a
+  }
   /// bold, italic, `code` and links, without colours: the view adds them. Bare addresses become links too.
   public static func inline(_ s: String) -> AttributedString {
     if let hit = lines.object(forKey: s as NSString) { return hit.s }
@@ -185,7 +228,7 @@ public indirect enum Block: Equatable, Sendable {
         a[ar].link = u
       }
     }
-    a = honest(a)
+    a = honest(ended(a))
     lines.setObject(Line(a), forKey: s as NSString)
     return a
   }

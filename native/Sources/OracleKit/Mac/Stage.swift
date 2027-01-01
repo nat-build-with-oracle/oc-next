@@ -235,10 +235,12 @@ import SwiftUI
     var out = ""
     // screen points from the top left of the first screen
     let top = NSScreen.screens.first?.frame.height ?? 0, x = w.frame.minX, y = top - w.frame.maxY
+    // (A hair beside a whole point is that point. The page of Oracle Desk is laid a fiftieth of a point aside now and then, on purpose: macOS 27.3 tells 24 for it, 27.0 tells 23.98, and cut off that was 23)
+    func whole(_ v: CGFloat) -> Int { abs(v - v.rounded()) < 0.05 ? Int(v.rounded()) : Int(v) }
     ask { _, role, label, r in
       // a control that is not laid out yet has no place that can be printed
       let placed = [r.minX, r.minY, r.width, r.height].allSatisfy(\.isFinite)
-      if placed, !label.isEmpty || ["Button", "TextField", "TextArea", "PopUpButton", "MenuButton", "CheckBox"].contains(role) { out += "\(role) \"\(label.replacingOccurrences(of: "\n", with: " ").prefix(90))\" at \(Int(r.minX - x)),\(Int(r.minY - y)) size \(Int(r.width))x\(Int(r.height))\n" }
+      if placed, !label.isEmpty || ["Button", "TextField", "TextArea", "PopUpButton", "MenuButton", "CheckBox"].contains(role) { out += "\(role) \"\(label.replacingOccurrences(of: "\n", with: " ").prefix(90))\" at \(whole(r.minX - x)),\(whole(r.minY - y)) size \(whole(r.width))x\(whole(r.height))\n" }
       return false
     }
     return out

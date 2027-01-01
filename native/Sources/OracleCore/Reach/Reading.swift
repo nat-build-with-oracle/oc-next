@@ -13,6 +13,14 @@ enum Reading {
   }
   /// the list is JSON over many lines, and what follows it is not
   private static func saved(_ d: Data) -> [Machines] { ((try? JSONDecoder().decode([Machines].self, from: d.range(of: Data("\n@@ALSO\n".utf8)).map { d[..<$0.lowerBound] } ?? d)) ?? []).filter { $0.enabled != false } }
+  /// one line of that list, in its order
+  struct Listed: Equatable, Sendable { var target: String, session: String, name: String }
+  static func listed(_ d: Data) -> [Listed] { saved(d).compactMap { m in let s = m.session ?? "default"; return Scripts.isWord(s) ? Listed(target: m.target, session: s, name: called(m.label ?? "") ?? s) : nil } }
+  /// what it says of an account. own: the addresses that lead to this very one
+  static func lines(_ all: [Listed], of a: Account, own: Set<Account>) -> [String: AccountState.Line]? {
+    guard !all.isEmpty else { return nil }
+    return Dictionary(all.enumerated().filter { _, m in let to = Account(m.target); return to == a || a.isHere && own.contains(to) }.map { ($1.session, AccountState.Line(at: $0, name: $1.name)) }, uniquingKeysWith: { x, _ in x })
+  }
   /// Two herdr sessions that belong together under different names: agents of `far` on `target`, whose folder has `folder` in it, belong to
   /// `session` as well. herdr-peers keeps them in ~/.config/herdr/peers-also.tsv, and so ⌘J reaches the same agents here as in the terminal
   struct Also: Codable, Equatable, Sendable { var session: String; var target: String; var far: String; var folder: String }
@@ -43,10 +51,18 @@ enum Reading {
   static func look(_ d: Data, _ account: Account) -> (user: String, host: String, bodies: [Body], sessions: [String], pictures: [Own], folders: [String: String])? {
     var user = "", host = "", at = "", isFiles = false, sessions: [String] = [], pictures: [Own] = []
     var out: [Body] = [], files: [String: (Double, Double)] = [:], folders: [String: String] = [:]
+    /// those of this herdr session of whom it does not say which conversation they have
+    var mute: [String: (Agent, Int)] = [:]
+    func takes(_ a: Agent, _ s: String, _ seat: Int) {
+      var b = Body(id: s, session: s, account: account, user: user, host: host, hsession: at, pane: a.pane_id, name: a.name, title: a.terminal_title_stripped ?? "", agent: a.agent ?? "", status: a.agent_status ?? "unknown", cwd: a.cwd ?? "")
+      b.seat = seat
+      out.append(b)
+    }
     for line in String(decoding: d, as: UTF8.self).split(separator: "\n") {
       if line.hasPrefix("@@WHO ") { let w = line.split(separator: " "); if w.count > 2 { (user, host) = (String(w[1]), account.called ?? String(w[2]).lowercased()) }; continue }
-      if line.hasPrefix("@@IN ") { at = String(line.dropFirst(5)); if Scripts.isWord(at) { sessions.append(at) }; continue }
+      if line.hasPrefix("@@IN ") { at = String(line.dropFirst(5)); mute = [:]; if Scripts.isWord(at) { sessions.append(at) }; continue }
       if line == "@@FILES" { isFiles = true; continue }
+      if line.hasPrefix("@@TALKS ") { let w = line.split(separator: " ").map(String.init); if w.count == 3, Scripts.isSession(w[2]), let (a, seat) = mute[w[1]] { mute[w[1]] = nil; takes(a, w[2], seat) }; continue }
       if line.hasPrefix("@@SPACES ") {
         for w in (try? JSONDecoder().decode(Spaces.self, from: Data(line.dropFirst(9).utf8)))?.result?.workspaces ?? [] {
           let own = out.indices.filter { out[$0].hsession == at && out[$0].pane.hasPrefix(w.workspace_id + ":") }
@@ -68,10 +84,9 @@ enum Reading {
         let w = line.split(separator: " ")
         if w.count > 2, let size = Double(w[1]), let time = Double(w[2]) { files[String(w[0])] = (size, time * 1000); if w.count > 3 { folders[String(w[0])] = String(w[3]) } }
       } else if let rows = try? JSONDecoder().decode(Agents.self, from: Data(line.utf8)).result?.agents, Scripts.isWord(at) {
-        for a in rows {
-          // an agent without a Claude Code conversation (a shell, another tool) has nothing to read here
-          guard let s = a.agent_session?.value, Scripts.isSession(s), Scripts.isWord(a.pane_id) else { continue }
-          out.append(Body(id: s, session: s, account: account, user: user, host: host, hsession: at, pane: a.pane_id, name: a.name, title: a.terminal_title_stripped ?? "", agent: a.agent ?? "", status: a.agent_status ?? "unknown", cwd: a.cwd ?? ""))
+        for (i, a) in rows.enumerated() where Scripts.isWord(a.pane_id) {
+          // an agent without a Claude Code conversation (a shell, another tool) has nothing to read here. (Of one that only herdr cannot name the next line may say it)
+          if let s = a.agent_session?.value, Scripts.isSession(s) { takes(a, s, i + 1) } else { mute[a.pane_id] = (a, i + 1) }
         }
       }
     }

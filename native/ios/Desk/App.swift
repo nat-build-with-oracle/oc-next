@@ -43,7 +43,7 @@ struct Root: View {
       SlateOver(desk: desk)
       if let t = desk.seats { RoomPage(desk: desk, t: t).id(t.key).transition(.opacity) }
       if let s = desk.seek { Finder(desk: desk, seek: s).transition(.opacity) }
-      if let m = desk.many { ManySheet(desk: desk, m: m).transition(.opacity) }
+      if let m = desk.many { if m.isFull { BucketPage(desk: desk, m: m).transition(.opacity) } else { ManySheet(desk: desk, m: m).transition(.opacity) } }
       if let p = desk.plan { RoomMaker(desk: desk, p: p).transition(.opacity) }
       MenuLayer(desk: desk)
       Zones(desk: desk).ignoresSafeArea(.keyboard)
@@ -81,6 +81,8 @@ private struct Bar: View {
       if desk.pinsAside, !desk.pins.isEmpty, !isCanvas { PinSwitch(desk: desk) }
       // (a phone: this line was empty but for the settings, and the words of the page were cut for want of room)
       if desk.isPhone, !isCanvas, !isApp { PageDeeds(desk: desk) }
+      // (which build this is, at a glance; on a phone there is no room, and it stands in the settings. Not in a film)
+      if !desk.isPhone, !isCanvas, !Boot.shared.isStage, let v = Bundle.main.object(forInfoDictionaryKey: "CalVer") as? String, !v.isEmpty { Txt(v, .small, T.text2).monospacedDigit().lineLimit(1).fixedSize().textSelection(.enabled).accessibilityLabel(L("เวอร์ชัน \(v)", "Version \(v)")) }
       Button { desk.showsSettings = true } label: { Image(systemName: "gearshape").font(.system(size: 17, weight: .medium)).foregroundStyle(T.text2).touchable() }.buttonStyle(.plain).mark(.settings).accessibilityLabel(L("ตั้งค่า", "Settings"))
     }.padding(.leading, slim ? 16 : 18).padding(.trailing, slim ? 8 : 18).frame(height: isCanvas ? 60 : desk.isPhone ? 52 : size == .compact ? 40 : 52)
   }

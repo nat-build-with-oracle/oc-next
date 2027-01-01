@@ -247,7 +247,7 @@ import SwiftUI
     if let id = session?.id { Minds.shared.reads(id, r.messages) }
     guard session?.id == s.id else { return }
     mark.etag = r.etag
-    if isRead, stand != .open, let now = Self.last(all), now != Self.last(talk) { news += 1; word = Transcript.oneLine(Transcript.plain(now), 90) }
+    if isRead, stand != .open, let now = Self.last(all), now != Self.last(talk) { news += 1; word = Transcript.oneLine(Transcript.plain(now), 240) }
     talk = all
     reads(s.id, all)
     // words that went out from here are in the transcript by now
@@ -269,7 +269,7 @@ import SwiftUI
 
   /// What an oracle said in one turn: its answer, and until there is one the words it wrote between its steps
   static func words(_ m: Message) -> String { m.text.isEmpty ? m.steps.filter { $0.kind == .say }.compactMap(\.text).joined(separator: "\n\n") : m.text }
-  private static func last(_ all: [Message]) -> String? {
+  static func last(_ all: [Message]) -> String? {
     guard let m = all.last(where: { $0.author == .oracle && !words($0).isEmpty }) else { return nil }
     return m.text.isEmpty ? m.steps.last { $0.kind == .say && $0.text?.isEmpty == false }?.text : m.text
   }
@@ -530,6 +530,8 @@ import SwiftUI
     Task { try? await read(s, reach); try? await Task.sleep(for: .seconds(0.3)); scroller.waitsAbove(false) }
   }
   func hush() { word = nil }
+  /// (only the checks say something themselves)
+  func says(_ t: String) { word = Transcript.oneLine(Transcript.plain(t), 240) }
   /// without the empty lines and the rules drawn across it
   private static func trimmed(_ s: String) -> String {
     s.split(separator: "\n", omittingEmptySubsequences: false).map { String($0.reversed().drop { " \u{a0}".contains($0) }.reversed()) }.filter { !($0.count > 8 && Set($0).isSubset(of: "─━═ ")) }
@@ -743,16 +745,27 @@ private struct Finger: UIViewRepresentable {
     private func out(_ p: CGPoint) -> CGFloat { now() == .left ? -p.x : p.x }
     /// what lies under the finger, from the smallest to the window
     private var below: [UIView] { window.map { w in Array(sequence(first: w.hitTest(pan.location(in: w), with: nil) ?? w) { $0.superview }) } ?? [] }
-    func gestureRecognizer(_ g: UIGestureRecognizer, shouldReceive t: UITouch) -> Bool { bounds.contains(t.location(in: self)) }
+    private var down = 0.0
+    func gestureRecognizer(_ g: UIGestureRecognizer, shouldReceive t: UITouch) -> Bool { down = CACurrentMediaTime(); return bounds.contains(t.location(in: self)) }
     func gestureRecognizer(_ g: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool { true }
     override func gestureRecognizerShouldBegin(_ g: UIGestureRecognizer) -> Bool {
       guard g === pan else { return super.gestureRecognizerShouldBegin(g) }
       let v = pan.velocity(in: window)
       isFall = turns.map { t in pan.location(in: self).y - pan.translation(in: self).y <= t.head && v.y > 0 && v.y > abs(v.x) * 1.3 } ?? false
       if isFall { isTurn = false; return true }
-      if let t = turns, t.isOff, pan.location(in: self).y > t.head { return false }
-      isTurn = turns.map { t in pan.location(in: self).y > t.head && t.has(v.x < 0 ? 1 : -1) } ?? false
-      guard isTurn || out(v) > 0 || crosses, abs(v.x) > abs(v.y) * 1.4 else { return false }
+      guard abs(v.x) > abs(v.y) * 1.4 else { return false }
+      isTurn = false
+      if let t = turns {
+        let y = pan.location(in: self).y - pan.translation(in: self).y
+        // (who writes moves the cursor by a finger that rested first, or by the ends of what is marked: then it is not for the card. A swipe is)
+        if y > bounds.height - t.foot {
+          let far = pan.translation(in: window), rested = CACurrentMediaTime() - down - hypot(far.x, far.y) / max(1, hypot(v.x, v.y)) > 0.2, field = below.lazy.compactMap { $0 as? UITextView }.first
+          if out(v) <= 0 || field.map({ $0.isFirstResponder && ($0.selectedRange.length > 0 || rested && $0.hasText) }) == true { return false }
+        }
+        // (where nothing more comes at that side the finger takes the card out with it; inwards it only gives a little and comes back: to the other side a card goes by its head)
+        else if y > t.head { if t.isOff { return false }; isTurn = t.has(v.x < 0 ? 1 : -1) || out(v) <= 0 }
+        else { guard out(v) > 0 || crosses else { return false } }
+      } else { guard out(v) > 0 || crosses else { return false } }
       // (from the very edge of the card it always goes to the tab beside it, whatever lies there)
       let x = pan.location(in: self).x - pan.translation(in: self).x
       if isTurn, x < 36 || x > bounds.width - 36 { return true }
@@ -789,8 +802,8 @@ private struct Finger: UIViewRepresentable {
 #endif
 
 /// how a finger under the head goes from tab to tab. head: so far down the card itself is taken; has: is there one at that side; moves, ends: points to the right, and how fast
-/// isOff: under the head nothing goes sideways, and the card is not taken there either
-struct Turns { let head: CGFloat, isOff: Bool, has: (Int) -> Bool, moves: (CGFloat) -> Void, ends: (_ far: CGFloat, _ push: CGFloat, _ wide: CGFloat) -> Void }
+/// isOff: under the head nothing goes sideways. foot: so high the field to write in is: from there a finger that goes out always takes the card (Nat, 1 Jan 2027)
+struct Turns { let head: CGFloat, foot: CGFloat, isOff: Bool, has: (Int) -> Bool, moves: (CGFloat) -> Void, ends: (_ far: CGFloat, _ push: CGFloat, _ wide: CGFloat) -> Void }
 /// (a view of its own: only this one follows the finger)
 private struct Slides: ViewModifier {
   let w: Watch
@@ -862,6 +875,8 @@ private struct WatchCard: View {
     return max(2, min(isTight ? 5 : 6, (free / ComposerField.line(Role.chat.size)).rounded(.down)))
   }
   @State private var dropping = false
+  /// so high is the field with what stands over it
+  @State private var foot: CGFloat = 60
   /// as wide as one reads well
   private var column: CGFloat? { isFilled ? Hand.talk : nil }
   /// it is in two hands: its words keep their width until it snaps
@@ -923,7 +938,7 @@ private struct WatchCard: View {
       }.modifier(Slides(w: w)).overlay { if let r = w.recall, s.isAsleep { RecallView(w: w, name: name, r: r).frame(maxWidth: column) } }
       Rectangle().fill(T.line).frame(height: 1)
       if s.isAsleep || Resting.shared.stands[s.id] != nil { WakeStrip(desk: desk, w: w, s: s) }
-      WriteBack(desk: desk, w: w, s: s, name: name, most: isTight || Hand.hasTouch ? lines(all.count > 1 && !isTight) : 6).frame(maxWidth: column)
+      WriteBack(desk: desk, w: w, s: s, name: name, most: isTight || Hand.hasTouch ? lines(all.count > 1 && !isTight) : 6).frame(maxWidth: column).onGeometryChange(for: CGFloat.self) { $0.size.height } action: { foot = $0 }
     }
     .takesFiles(over: $dropping) { w.attach($0, desk.reach); w.focus.take() }
     .overlay { if dropping { RoundedRectangle(cornerRadius: 34, style: .continuous).fill(T.float.opacity(0.92)).overlay { VStack(spacing: 8) { Image(systemName: "photo.badge.plus").font(.system(size: 28, weight: .medium)); Txt(L("วางเพื่อส่งให้ \(name)", "Drop to send to \(name)"), .row, T.text) }.foregroundStyle(T.text) }.allowsHitTesting(false) } }
@@ -932,7 +947,7 @@ private struct WatchCard: View {
     // (the card for VoiceOver ends here: with the picture of its shadow in it, that picture lay over every button)
     .accessibilityElement(children: .contain).accessibilityLabel(L("กำลังดู \(name)", "Looking at \(name)"))
     .background { RoundedRectangle(cornerRadius: 34, style: .continuous).fill(T.float).background { PaintedShadow(.box(corner: 34), radius: isBar ? 14 : 36, dark: isBar ? 0.18 : 0.45, y: isBar ? 4 : 16) } }
-    .drawnAway(w.edge, now: { w.edge }, desk, turns: turns(all.count > 1 && !isTight, all), wide: isFilled ? nil : wide, crosses: { desk.joined = nil; desk.shift(w) }, card: s, close: { desk.circles(w, at: $0) }) { if isFilled { desk.opens(w) } else if desk.inner(w.edge, desk.ground(desk.width)) != nil { desk.joined = nil } else { desk.tuck(w) } }
+    .drawnAway(w.edge, now: { w.edge }, desk, turns: turns(all.count > 1, all), wide: isFilled ? nil : wide, crosses: { desk.joined = nil; desk.shift(w) }, card: s, close: { desk.circles(w, at: $0) }) { if isFilled { desk.opens(w) } else if desk.inner(w.edge, desk.ground(desk.width)) != nil { desk.joined = nil } else { desk.tuck(w) } }
     .tornOpen(desk, w, isAlone: !two || isFilled, head: w.isCanvas && !w.isScreen && !w.isMission ? head + (all.count > 1 && !isTight ? 68 : 0) : nil, isOff: desk.menu.open != nil || desk.slate.near != nil || desk.seek != nil)
     .background { if desk.slate.near == nil, desk.seek == nil, desk.inviting == nil, desk.active === w { Button("") { if !desk.menuKey(.escape) { if isFilled { desk.opens(w) } else { desk.fold(w) } } }.keyboardShortcut(.cancelAction).opacity(0).accessibilityHidden(true); Button("") { w.isScreen.toggle() }.keyboardShortcut("i", modifiers: [.command, .shift]).opacity(0).accessibilityHidden(true) } }
   }
@@ -953,9 +968,11 @@ private struct WatchCard: View {
   private var tabs: [Tab] { [.chat, .mission] + (canvas == nil ? [] : [.canvas]) + (s.isAsleep ? [] : [.screen]) }
   private var tab: Tab { w.isScreen && !s.isAsleep ? .screen : w.isMission ? .mission : w.isCanvas && canvas != nil ? .canvas : .chat }
   private func show(_ t: Tab) { switch t { case .chat: w.toChat(); case .mission: w.isMission = true; case .canvas: w.isCanvas = true; case .screen: w.isScreen = true } }
-  /// Under the head a finger goes to the next place in the row over the chat, or from tab to tab, or nowhere: that is for the person to say (Swipe). On the head it takes the card, and from the last tab, too
+  /// Under the head a finger goes to the next place in the row over the chat, or from tab to tab, or nowhere: that is for the person to say (Swipe). Past the last one, on the head and on the field it takes the card
   private func turns(_ hasPlaces: Bool, _ told: [Spot]) -> Turns {
-    let all = told.filter { !$0.isJob } + told.filter(\.isJob), here = w.isAll && !w.isScreen ? -1 : all.firstIndex { $0.id == s.id } ?? -1, swipe = desk.swipe
+    let all = told.filter { !$0.isJob } + told.filter(\.isJob), here = w.isAll && !w.isScreen ? -1 : all.firstIndex { $0.id == s.id } ?? -1
+    // (with one place alone there is no other to go to: then it goes from tab to tab. Nat, 1 Jan 2027)
+    let swipe = desk.swipe == .places && !hasPlaces ? .tabs : desk.swipe
     func beside(_ by: Int) -> (() -> Void)? {
       switch swipe {
       case .off: return nil
@@ -963,7 +980,8 @@ private struct WatchCard: View {
       case .tabs: let t = tabs; return t.firstIndex(of: tab).flatMap { t.indices.contains($0 + by) ? t[$0 + by] : nil }.map { to in { show(to) } }
       }
     }
-    return Turns(head: head + (hasPlaces ? 68 : 0), isOff: swipe == .off || swipe == .places && !hasPlaces, has: { swipe == .places || beside($0) != nil }, moves: { w.turning += 1; w.slide = beside($0 < 0 ? 1 : -1) == nil ? $0 * 0.15 : $0 }, ends: { far, push, wide in
+    // (over a keyboard on a phone their row is not there, and they are all the same)
+    return Turns(head: head + (hasPlaces && !isTight ? 68 : 0), foot: foot, isOff: swipe == .off, has: { beside($0) != nil }, moves: { w.turning += 1; w.slide = beside($0 < 0 ? 1 : -1) == nil ? $0 * 0.15 : $0 }, ends: { far, push, wide in
       let to = beside(far < 0 ? 1 : -1), goes = abs(far) > wide * 0.32 || abs(far) > 24 && far * push > 0 && abs(far + push * 0.18) > wide * 0.5
       guard let to, goes else { return withAnimation(Motion.isLess ? nil : .spring(duration: 0.26, bounce: 0.1)) { w.slide = 0 } }
       if Motion.isLess { w.slide = 0; return to() }
@@ -1200,7 +1218,7 @@ struct WatchTalk: View {
           if Mood(p.session) == .needs { Button { desk.read(p.session) } label: { note("exclamationmark.circle.fill", L("\(p.what) · \(p.at) รอคำตอบจากคุณ", "\(p.what) · \(p.at) waits for your answer"), T.needsText) }.buttonStyle(.plain).hand() }
           else if Mood(p.session) == .works { wait("\(p.what) · \(p.at): \(w.doing(at: p.session))") }
         }
-        if !s.isAsleep, s.agent == "claude", w.wantsToken || isSpent(all) || Tokens.shared.going[s.id] != nil { TokenCard(desk: desk, w: w, s: s, isSpent: isSpent(all)) }
+        if !s.isAsleep, s.agent == "claude", w.wantsToken || isSpent(all) && !Tokens.shared.hasMoved(s.id) || Tokens.shared.going[s.id] != nil { TokenCard(desk: desk, w: w, s: s, isSpent: isSpent(all)) }
         if let q = w.asks { Asking(desk: desk, w: w, q: q) }
         else if mood == .needs, !w.isAtWork {
           note("exclamationmark.circle.fill", L("รอคำตอบจากคุณ", "Waits for your answer"), T.needsText)

@@ -1,0 +1,7 @@
+{ "api": 1,
+  "name": { "th": "แตกหน่อ", "en": "Bud" },
+  "about": { "th": "ให้ oracle ตัวนี้แตกหน่อเป็นตัวใหม่ ดูก่อนว่าจะได้อะไร แล้วค่อยให้ทำจริง", "en": "A new oracle out of this one. First it shows what would be made, then you let it" },
+  "icon": "leaf",
+  "colour": "green",
+  "wants": { "oracle": { "th": "จำชื่อที่คุณตั้งไว้แยกกันในเมนูของแต่ละตัว", "en": "to keep the name you chose in the menu of this one alone" } },
+  "places": ["oracle"] }

@@ -95,11 +95,17 @@ public final class Reach: Reaching, @unchecked Sendable {
   /// how many messages wait for one to wake, and what is written into its field after them
   var words: [String: Int] = [:], due: [String: String] = [:]
   private let connect: @Sendable (URL) -> PurrAPI
+  /// what the other app of this account hears of the other computers (Overheard.swift). nil: each look is its own
+  private let beside: Overheard?
 
   let lock = NSLock()
   private var _places: Places
   private var _every: Double
   private var found: [Account] = []
+  /// those on the list that are this very account by another address: nobody asks them (Own.swift)
+  private var mySelf: Set<Account> = []
+  /// the list of machines at the side of herdr, in the order of the person
+  private var listed: [Reading.Listed] = []
   private var seen: [Account: [Body]] = [:]
   private var answers: [Account: AccountState] = [:]
   /// asked for once: it stays what it is
@@ -113,6 +119,8 @@ public final class Reach: Reaching, @unchecked Sendable {
   private var folders: [Account: [String: String]] = [:], forgotten = 0
   /// when each account answered last, how often it has not since then, and when it is asked again
   private var heard: [Account: Double] = [:], misses: [Account: Int] = [:], again: [Account: Date] = [:]
+  /// what is known of it is not older than this. A look of the other app that began before that changes nothing any more
+  private var asOf: [Account: Date] = [:]
   /// so long, in ms, what a silent account told last is kept
   /// (a check does not wait that long)
   nonisolated(unsafe) static var patience = 600_000.0
@@ -125,7 +133,7 @@ public final class Reach: Reaching, @unchecked Sendable {
   private struct Helper { var api: PurrAPI; var sessions: [WireSession] = []; var live: Set<String> = []; var asks: [WireApproval] = []; var host = "" }
 
   /// notes: the folder of the apps, where those who sleep are written down. nil: beside `file`
-  public init(shell: Shell, file: URL?, notes: URL? = nil, places: Places? = nil, every: Double = 4, panesOnly: Bool = false, connect: @escaping @Sendable (URL) -> PurrAPI = { HTTPPurr(base: $0) }) {
+  public init(shell: Shell, file: URL?, notes: URL? = nil, places: Places? = nil, every: Double = 4, panesOnly: Bool = false, looks: Overheard? = nil, connect: @escaping @Sendable (URL) -> PurrAPI = { HTTPPurr(base: $0) }) {
     self.shell = shell
     self.file = file
     let own = notes ?? file?.deletingLastPathComponent()
@@ -137,6 +145,7 @@ public final class Reach: Reaching, @unchecked Sendable {
     _every = every
     self.panesOnly = panesOnly
     self.connect = connect
+    beside = looks
     _places = places ?? Self.saved(file) ?? Places()
     if panesOnly { _places.purrbots = [] }
   }
@@ -156,8 +165,10 @@ public final class Reach: Reaching, @unchecked Sendable {
   func body(_ id: String) -> Body? { lock.withLock { herd.all[id] } }
   /// who is awake there, as that account said it last
   func awake(_ a: Account) -> [Body] { lock.withLock { seen[a] ?? [] } }
+  /// when it answered last, in ms
+  func heardAt(_ a: Account) -> Double? { lock.withLock { heard[a] } }
   /// its pane is closed: nobody has to look for that first
-  func forget(_ b: Body) { lock.withLock { seen[b.account]?.removeAll { $0.session == b.session && $0.pane == b.pane && $0.hsession == b.hsession } } }
+  func forget(_ b: Body) { lock.withLock { asOf[b.account] = .now; seen[b.account]?.removeAll { $0.session == b.session && $0.pane == b.pane && $0.hsession == b.hsession } } }
   // ── new sessions (Starting.swift) ──
   private var toldFolders: [Account: Set<String>] = [:], opened: [NewPane] = []
   func remember(_ folders: Set<String>, of a: Account) { lock.withLock { toldFolders[a] = folders } }
@@ -172,15 +183,20 @@ public final class Reach: Reaching, @unchecked Sendable {
   func accounts() -> [Account] {
     lock.withLock {
       var out = [Account("")]
-      for a in _places.accounts.map(Account.init) + (_places.asksHerdr ? found : []) where a.isSafe && !out.contains(a) && !_places.hidden.contains(a.target) { out.append(a) }
+      for a in _places.accounts.map(Account.init) + (_places.asksHerdr ? found : []) where a.isSafe && !mySelf.contains(a) && !out.contains(a) && !_places.hidden.contains(a.target) { out.append(a) }
       return out
     }
+  }
+  private func knowsOwn() async {
+    let (own, other) = await Own.among(lock.withLock { _places.accounts.map(Account.init) + found })
+    lock.withLock { mySelf = mySelf.subtracting(other).union(own) }
   }
   private func lookAround(first: Bool) async {
     if first {
       lock.withLock { folders = [:]; forgotten += 1 }
       if panesOnly, var p = Self.saved(file) { p.purrbots = []; lock.withLock { _places = p } }
-      if let d = try? await shell.run(Scripts.machines, in: Account(""), wait: 10) { let m = Reading.machines(d), k = Reading.also(d); lock.withLock { (found, herd.kin) = (m, k) } }
+      if let d = try? await shell.run(Scripts.machines, in: Account(""), wait: 10) { let m = Reading.machines(d), k = Reading.also(d), l = Reading.listed(d); lock.withLock { (found, herd.kin, listed) = (m, k, l) } }
+      await knowsOwn()
     }
     let now = accounts()
     lock.withLock {
@@ -188,9 +204,10 @@ public final class Reach: Reaching, @unchecked Sendable {
       for a in answers.keys where !now.contains(a) { answers[a] = nil }
       for a in now where answers[a] == nil { answers[a] = AccountState(account: a, user: a.target.split(separator: "@").first.map(String.init) ?? "", host: a.address.split(separator: "@").last?.split(separator: ".").first.map(String.init) ?? "", answer: .asking, bodies: 0) }
     }
+    beside?.wants()
     await withTaskGroup(of: Void.self) { g in
       // (one that struggles is not helped by being asked again at once)
-      for a in now where lock.withLock({ (again[a] ?? .distantPast) <= .now }) { g.addTask { await self.look(a) } }
+      for a in now where lock.withLock({ (again[a] ?? .distantPast) <= .now }) { g.addTask { await self.look(a, isRound: true) } }
       for u in places.purrbots.compactMap({ URL(string: $0) }) where ["http", "https"].contains(u.scheme) && u.host != nil { g.addTask { await self.ask(u) } }
     }
     // (now, and not when they were put on the list: those who answer at once may be there before a page has seen that they were asked)
@@ -344,18 +361,30 @@ public final class Reach: Reaching, @unchecked Sendable {
     return n.lowercased()
   }
   /// one that does not answer holds up nobody: the others are shown as soon as they are there
-  func look(_ a: Account) async {
+  /// isRound: nobody has done anything there, it is only time again. Then what the other app heard a moment ago is as good
+  func look(_ a: Account, isRound: Bool = false) async {
     guard lock.withLock({ looking.insert(a).inserted }) else { return }
     defer { _ = lock.withLock { looking.remove(a) } }
     do {
       let (known, forgot) = lock.withLock { (folders[a] ?? [:], forgotten) }, isAnew = known.isEmpty
-      let d = try await shell.run(Scripts.look(known), in: a, wait: 15)
-      guard let r = Reading.look(d, a) else { throw PurrError(status: 0, message: "no answer") }
+      let other = isRound ? beside?.hears(a) : nil
+      // (it is not newer than what is known here: that one is fresh enough, and the next one is on its way)
+      if let other, lock.withLock({ asOf[a].map { other.began <= $0 && $0 <= .now } ?? false }) { return }
+      var news = other, read = other.flatMap { Reading.look($0.said, a) }
+      if read == nil {
+        let began = Date.now, d = try await shell.run(Scripts.look(known), in: a, wait: 15)
+        news = Overheard.Heard(began: began, ended: .now, said: d)
+        read = Reading.look(d, a)
+      }
+      guard let r = read, let news else { throw PurrError(status: 0, message: "no answer") }
+      beside?.tells(a, news)
       lock.withLock {
+        // (a clock that was put back would keep everything else out until it has caught up)
+        asOf[a] = asOf[a].map { $0 <= .now ? max($0, news.began) : news.began } ?? news.began
         // (the folders were forgotten while this look was on its way: what it says of them is what it was told. And a session that went into another folder may write there)
         let was = Dictionary((seen[a] ?? []).map { ($0.session, $0.cwd) }, uniquingKeysWith: { x, _ in x }), stays = Set(r.bodies.filter { was[$0.session] == $0.cwd }.map(\.session))
         (seen[a], theirs[a], folders[a]) = (r.bodies, r.pictures, isAnew || forgot == forgotten ? r.folders.filter { stays.contains($0.key) } : [:])
-        (heard[a], misses[a], again[a]) = (Date.now.timeIntervalSince1970 * 1000, 0, nil)
+        (heard[a], misses[a], again[a]) = (news.ended.timeIntervalSince1970 * 1000, 0, nil)
         answers[a] = AccountState(account: a, user: r.user, host: r.host, answer: .ok, bodies: r.bodies.count, sessions: r.sessions, kind: kinds[a] ?? nil)
       }
       meets(a, r.bodies)
@@ -428,7 +457,7 @@ public final class Reach: Reaching, @unchecked Sendable {
       for (u, h) in helpers { bodies += Self.asleep(h, u, bodies) }
       herd.all = Dictionary(bodies.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
       for s in asking.keys { if let b = herd.all[s], ["done", "idle"].contains(b.status) { herd.all[s]!.status = "blocked" } }
-      return (old, herd, helpers.values.flatMap(\.asks), answers.values.sorted { ($0.account.isHere ? 0 : 1, $0.host, $0.user) < ($1.account.isHere ? 0 : 1, $1.host, $1.user) })
+      return (old, herd, helpers.values.flatMap(\.asks), answers.values.map { var a = $0; a.lines = Reading.lines(listed, of: a.account, own: mySelf); return a }.sorted { ($0.account.isHere ? 0 : 1, $0.host, $0.user) < ($1.account.isHere ? 0 : 1, $1.host, $1.user) })
     }
     let souls = now.souls
     Task { @MainActor in
@@ -447,8 +476,9 @@ public final class Reach: Reaching, @unchecked Sendable {
       let id = UUID()
       let run = Task {
         // this computer answers at once; the others are shown as they come
-        if let d = try? await shell.run(Scripts.machines, in: Account(""), wait: 10) { let m = Reading.machines(d), k = Reading.also(d); lock.withLock { (found, herd.kin) = (m, k) } }
+        if let d = try? await shell.run(Scripts.machines, in: Account(""), wait: 10) { let m = Reading.machines(d), k = Reading.also(d), l = Reading.listed(d); lock.withLock { (found, herd.kin, listed) = (m, k, l) } }
         await look(Account(""))
+        await knowsOwn()
         c.yield(WireEvent(type: "hello"))
         lock.withLock { ears[id] = c }
         Task { while !Task.isCancelled { await self.lookAtFaces(); try? await Task.sleep(for: .seconds(3600)) } }
@@ -547,9 +577,12 @@ public final class Reach: Reaching, @unchecked Sendable {
   public func writer(_ s: String) async throws -> WireWriter? { lock.withLock { herd }.writer(s) }
   public func screen(_ s: String) async throws -> String { String(decoding: try await shell.run(Scripts.screen(pane(s)), in: pane(s).account, wait: 10), as: UTF8.self) }
   public func type(_ text: String, into s: String) async throws { try await type(text, files: [], into: s) }
-  public func type(_ text: String, files: [String], into s: String) async throws {
+  public func type(_ text: String, files: [String], into s: String) async throws { try await type(text, files: files, into: s, wakes: true, now: true) }
+  public func tell(_ text: String, into s: String, wakes: Bool, now: Bool) async throws { try await type(text, files: [], into: s, wakes: wakes, now: now) }
+  private func type(_ text: String, files: [String], into s: String, wakes: Bool, now: Bool) async throws {
     // a word to one that sleeps wakes it: it goes in when its prompt is there, and before what stood in its field
     if book.naps[s]?.isGoing == nil && book.naps[s] != nil || lock.withLock({ rising[s] != nil }) {
+      guard wakes else { throw PurrError(status: 409, message: "it sleeps") }
       lock.withLock { words[s, default: 0] += 1 }
       defer { lock.withLock { words[s]! -= 1 } }
       switch try await rouse(s).opened {
@@ -561,9 +594,9 @@ public final class Reach: Reaching, @unchecked Sendable {
       if let d = lock.withLock({ words[s] == 1 ? due.removeValue(forKey: s) : nil }), let b = try? pane(s) { await writes(d, b) }
       return
     }
-    try await types(text, files: files, into: s)
+    try await types(text, files: files, into: s, onlyFree: !now)
   }
-  private func types(_ text: String, files: [String], into s: String) async throws {
+  private func types(_ text: String, files: [String], into s: String, onlyFree: Bool = false) async throws {
     let b = try pane(s)
     var paths: [String] = []
     // (status 0: the message counts as not sent, and goes out again when the person says so. In the line it would try for ever)
@@ -571,7 +604,7 @@ public final class Reach: Reaching, @unchecked Sendable {
     // (another agent than Claude Code knows nothing of paths on lines of their own)
     let pictures = b.agent == "claude" && paths.contains(where: SentFile.isPicture)
     func go(_ tries: Int = 0) async throws {
-      do { _ = try await shell.run(Scripts.prompt(b, SentFile.words(text, paths, pictures: pictures), pictures: pictures), in: b.account, wait: pictures ? 50 : 25) } catch let e as PurrError where e.message.contains("agent_not_ready") && tries < 40 || e.message == PurrError.noField && tries < 6 {
+      do { _ = try await shell.run(Scripts.prompt(b, SentFile.words(text, paths, pictures: pictures), pictures: pictures, onlyFree: onlyFree), in: b.account, wait: pictures ? 50 : 25) } catch let e as PurrError where e.message.contains("agent_not_ready") && tries < 40 || e.message == PurrError.noField && tries < 6 {
         // (it has just come up: nothing went in)
         try await Task.sleep(for: .milliseconds(500)); try await go(tries + 1)
       }

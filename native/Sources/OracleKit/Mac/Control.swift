@@ -37,8 +37,8 @@ public final class Control: @unchecked Sendable {
   }
   public static func line(to path: String) -> Int32? { let s = socket(AF_UNIX, SOCK_STREAM, 0); guard s >= 0 else { return nil }; if with(path, { connect(s, $0, $1) }) == 0 { return s }; close(s); return nil }
   /// up to the end of the line, and no more than somebody could mean
-  public static func read(_ c: Int32, most: Int = 4_000_000) -> Data? {
-    var d = Data(), part = [UInt8](repeating: 0, count: 65536), wait = timeval(tv_sec: 60, tv_usec: 0)
+  public static func read(_ c: Int32, most: Int = 4_000_000, within s: Int = 60) -> Data? {
+    var d = Data(), part = [UInt8](repeating: 0, count: 65536), wait = timeval(tv_sec: s, tv_usec: 0)
     setsockopt(c, SOL_SOCKET, SO_RCVTIMEO, &wait, socklen_t(MemoryLayout<timeval>.size))
     while d.count < most { let n = Darwin.read(c, &part, part.count); if n <= 0 { break }; d.append(contentsOf: part[0..<n]); if part[n - 1] == 10 { break } }
     return d.isEmpty ? nil : d
@@ -51,12 +51,12 @@ public final class Control: @unchecked Sendable {
     let end = Date.now + Double(s)
     (d + Data([10])).withUnsafeBytes { b in var at = 0; while at < b.count, Date.now < end { let n = Darwin.write(c, b.baseAddress! + at, b.count - at); if n <= 0 { return }; at += n } }
   }
-  /// one question to the app behind this socket. nil: it is not open
-  public static func ask(_ path: String, _ d: Data) -> Data? {
+  /// one question to the app behind this socket. nil: it is not open. within: seconds until the answer
+  public static func ask(_ path: String, _ d: Data, within s: Int = 60) -> Data? {
     guard let c = line(to: path) else { return nil }
     defer { close(c) }
     write(c, d)
-    return read(c, most: 8_000_000) ?? Data(#"{"error":"no answer"}"#.utf8)
+    return read(c, most: 8_000_000, within: s) ?? Data(#"{"error":"no answer"}"#.utf8)
   }
 }
 #endif
