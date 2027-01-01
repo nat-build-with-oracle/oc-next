@@ -92,7 +92,7 @@ struct FieldMoons: ViewModifier {
     case .mission: if !s.isAsleep { desk.asksForMission(s, w, isNew: desk.mission(of: s) == nil) }
     // (what one writes next begins it. Nothing has been begun yet)
     case .tree: w.toChat(); w.turn(all: false); w.isApart = true; w.focus.call()
-    case .canvas: if !s.isAsleep { w.toChat(); w.says(L("ช่วยอัปเดตภาพบนกระดานของคุณให้ตรงกับงานตอนนี้ วาดใหม่หนึ่งภาพที่ดูแล้วเข้าใจว่าทำถึงไหน (\(Watch.canvasHelp(s)))", "Please bring your canvas up to date: one new picture that shows at a glance where your work stands. (\(Watch.canvasHelp(s)))"), desk.reach) }
+    case .canvas: if !s.isAsleep { w.toChat(); w.says(Watch.canvasAsk(L("งานของคุณตอนนี้ทำถึงไหนแล้ว", "where your work stands now"), s), desk.reach) }
     case .paste: w.focus.pastes()
     }
   }
