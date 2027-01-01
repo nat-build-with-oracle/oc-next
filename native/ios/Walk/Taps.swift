@@ -148,6 +148,11 @@ final class Taps: XCTestCase {
         let from = e.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.3))
         from.press(forDuration: 0.9, thenDragTo: v.hasPrefix("@") ? at(x, y) : from.withOffset(CGVector(dx: x, dy: y)), withVelocity: .default, thenHoldForDuration: 0.8)
         say("carry \(v)")
+      case "two":
+        // two=x1,y1,x2,y2,SECONDS[,LATER[,FAR]]: two fingers down at these places, the second so many seconds later; both stay until the end, or go apart by FAR points each. (XCTest has no way of its own for two places)
+        let q = v.split(separator: ",").compactMap { Double($0) }
+        guard q.count > 4 else { say("two=x1,y1,x2,y2,SECONDS"); continue }
+        say(Two.fingers(CGPoint(x: q[0], y: q[1]), CGPoint(x: q[2], y: q[3]), seconds: q[4], later: q.count > 5 ? q[5] : 0, far: q.count > 6 ? q[6] : 0) ?? "two \(v)")
       case "stay":
         let q = v.split(separator: ",").compactMap { Double($0) }
         if q.count == 3 { at(q[0], q[1]).press(forDuration: q[2]); say("stay \(v)") }
@@ -206,5 +211,37 @@ final class Taps: XCTestCase {
       }
     }
     say("done")
+  }
+}
+
+/// two fingers at two places. The classes are XCTest's own, which has no public word for it: only this test uses them, no app
+@MainActor private enum Two {
+  /// nil: done
+  static func fingers(_ a: CGPoint, _ b: CGPoint, seconds: Double, later: Double, far: Double) -> String? {
+    guard let Path = NSClassFromString("XCPointerEventPath") as? NSObject.Type, let Record = NSClassFromString("XCSynthesizedEventRecord") as? NSObject.Type else { return "TWO not possible here" }
+    typealias Begin = @convention(c) (NSObject, Selector, CGPoint, Double) -> Unmanaged<NSObject>
+    typealias Move = @convention(c) (NSObject, Selector, CGPoint, Double) -> Void
+    typealias Lift = @convention(c) (NSObject, Selector, Double) -> Void
+    typealias Named = @convention(c) (NSObject, Selector, NSString, Int) -> Unmanaged<NSObject>
+    typealias Add = @convention(c) (NSObject, Selector, NSObject) -> Void
+    typealias Play = @convention(c) (NSObject, Selector, UnsafeMutablePointer<NSError?>?) -> Bool
+    func made(_ c: NSObject.Type) -> NSObject { (c as AnyObject).perform(NSSelectorFromString("alloc"))!.takeUnretainedValue() as! NSObject }
+    func f<T>(_ o: NSObject, _ s: String, _ t: T.Type) -> T? { o.responds(to: NSSelectorFromString(s)) ? unsafeBitCast(o.method(for: NSSelectorFromString(s)), to: t) : nil }
+    func path(_ p: CGPoint, _ at: Double, _ way: Double) -> NSObject? {
+      let raw = made(Path), begin = "initForTouchAtPoint:offset:"
+      guard let g = f(raw, begin, Begin.self) else { return nil }
+      let o = g(raw, NSSelectorFromString(begin), p, at).takeUnretainedValue()
+      if way != 0, let m = f(o, "moveToPoint:atOffset:", Move.self) { for i in 1...12 { m(o, NSSelectorFromString("moveToPoint:atOffset:"), CGPoint(x: p.x + way * Double(i) / 12, y: p.y), at + 0.05 + 0.4 * Double(i) / 12) } }
+      guard let l = f(o, "liftUpAtOffset:", Lift.self) else { return nil }
+      l(o, NSSelectorFromString("liftUpAtOffset:"), at + seconds)
+      return o
+    }
+    let raw = made(Record), named = "initWithName:interfaceOrientation:", add = "addPointerEventPath:", play = "synthesizeWithError:"
+    guard let one = path(a, 0, -far), let two = path(b, later, far), let n = f(raw, named, Named.self) else { return "TWO not possible here" }
+    let r = n(raw, NSSelectorFromString(named), "two", 1).takeUnretainedValue()
+    guard let ad = f(r, add, Add.self), let go = f(r, play, Play.self) else { return "TWO not possible here" }
+    ad(r, NSSelectorFromString(add), one); ad(r, NSSelectorFromString(add), two)
+    var e: NSError?
+    return go(r, NSSelectorFromString(play), &e) ? nil : "TWO failed \(e?.localizedDescription ?? "")"
   }
 }
