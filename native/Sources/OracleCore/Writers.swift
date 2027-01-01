@@ -10,12 +10,15 @@ public enum Hand: Equatable, Sendable {
   case pane(String, code: Int)
   /// the text of a skill that somebody called by its name
   case skill(String)
+  /// a friend whom the person let into this chat, by the name that the person gave them (ShareWords.marked)
+  case guest(String)
 }
 
 extension Transcript {
   /// whose words these are, and the words without the mark that says so
   public static func hand(_ text: String) -> (by: Hand, words: String) {
     if text.hasPrefix("[") {
+      if let g = ShareWords.unmarked(text) { return (.guest(g.name), g.words) }
       // "[⌘J from studio home w1:p1 → session] …": typed by the person in another terminal, and handed on
       if let m = text.prefixMatch(of: /\[⌘[^\]\n]{1,120}\]\s*/) { return (.person, String(text[m.range.upperBound...])) }
       // "[garden: Homekeeper Oracle, w4:p1] …" · "[attic/kim:river] …". A computer's name is written small; "[Image: …]" is something else

@@ -256,7 +256,8 @@ struct Sides: View {
         if state != .began, state != .changed { isTaken = false }
         return
       }
-      if state == .began {
+      // (on its way already when it begins: that is no hold)
+      if state == .began, !went {
         pressed = w.id
         Task {
           try? await Task.sleep(for: .seconds(0.32))
@@ -279,10 +280,18 @@ struct Sides: View {
     let then: (NSGestureRecognizer.State, _ far: CGSize, _ at: CGPoint) -> Void
     final class Start { var at = CGPoint.zero }
     func makeCoordinator(converter: CoordinateSpaceConverter) -> Start { Start() }
-    func makeNSGestureRecognizer(context: Context) -> NSPressGestureRecognizer { let r = NSPressGestureRecognizer(); r.minimumPressDuration = 0; r.allowableMovement = 10_000; return r }
-    func handleNSGestureRecognizerAction(_ r: NSPressGestureRecognizer, context: Context) {
+    /// It knows where the mouse came down. It begins only when the button under it has given up, and then macOS 27.0 says where the mouse is by now, 27.3 where it came down: counted from there the face
+    /// stayed behind the mouse for the whole way, by as much as that had gone before
+    final class Down: NSPressGestureRecognizer {
+      private var down: NSPoint?
+      override func mouseDown(with e: NSEvent) { down = e.locationInWindow; super.mouseDown(with: e) }
+      /// how far it has gone since, as the page counts: downwards. (Both in the window, and only the difference goes over to the page)
+      var gone: CGSize { guard let down else { return .zero }; let now = location(in: nil); return CGSize(width: now.x - down.x, height: down.y - now.y) }
+    }
+    func makeNSGestureRecognizer(context: Context) -> Down { let r = Down(); r.minimumPressDuration = 0; r.allowableMovement = 10_000; return r }
+    func handleNSGestureRecognizerAction(_ r: Down, context: Context) {
       let at = context.converter.location(in: .named(Sides.space))
-      if r.state == .began { context.coordinator.at = at }
+      if r.state == .began { let gone = r.gone; context.coordinator.at = CGPoint(x: at.x - gone.width, y: at.y - gone.height) }
       then(r.state, CGSize(width: at.x - context.coordinator.at.x, height: at.y - context.coordinator.at.y), at)
     }
   }
@@ -309,6 +318,7 @@ private struct SideFace: View {
       .overlay { if desk.lastAway === w { Circle().strokeBorder(T.text, lineWidth: 3).padding(-3).allowsHitTesting(false).transition(.opacity) } }
       // (the same number as over the page, on the side of the face that is in sight also when it is put away. Above it stands how much is new)
       .overlay(alignment: left ? .bottomTrailing : .bottomLeading) { if let heat = desk.heat(s) { HeatBadge(heat: heat, ground: T.page).offset(x: left ? 4 : -4, y: -6).allowsHitTesting(false) } }
+      .overlay(alignment: .bottom) { if let e = desk.eyes[s.id] { EyeBadge(eye: e).offset(y: -1).allowsHitTesting(false) } }
       .overlay(alignment: left ? .trailing : .leading) { if !isHeld { said(name, left) } }
       .moves(.easeOut(duration: 0.22), w.word)
       .accessibilityLabel((away ? L("\(name) ซ่อนอยู่ที่ขอบ กดเพื่อเปิด", "\(name), put away at the edge. Open") : L("\(name) ย่อไว้ กดเพื่อเปิด", "\(name), made small. Open")) + (desk.heat(s).map { $0.rank <= 3 ? ", " + $0.spoken : "" } ?? ""))
@@ -318,11 +328,13 @@ private struct SideFace: View {
       .accessibilityAction(named: L("เอาออก", "Remove")) { desk.drop(w) }
       .task(id: w.id) { await w.follow(desk.reach) { desk.isSeen } }
   }
-  /// (it stands outside the face, towards the page)
+  /// (it stands outside the face, towards the page. Up to five lines, and the more it says the longer it stays: one line cut it in the middle of the first thought)
   @ViewBuilder private func said(_ name: String, _ left: Bool) -> some View {
     if let word = w.word {
-      Button { desk.open(w) } label: { VStack(alignment: .leading, spacing: 1) { Txt(word, .row, T.onText).lineLimit(1); Txt("\(name) · \(desk.at(s))", .small, T.onText.opacity(0.65)).lineLimit(1) }.padding(.horizontal, 18).padding(.vertical, 11).frame(maxWidth: 300).background(T.text, in: .rect(cornerRadius: 24, style: .continuous)) }
-        .buttonStyle(.plain).hand().fixedSize().shadow(color: .black.opacity(0.3), radius: 16, y: 6).transition(.opacity).task(id: word) { try? await Task.sleep(for: .seconds(7)); if !Task.isCancelled { w.hush() } }
+      Button { desk.open(w) } label: { VStack(alignment: .leading, spacing: 1) { Txt(word, .row, T.onText).lineLimit(5).multilineTextAlignment(.leading); Txt("\(name) · \(desk.at(s))", .small, T.onText.opacity(0.65)).lineLimit(1) }.padding(.horizontal, 18).padding(.vertical, 11).fixedSize(horizontal: false, vertical: true).background(T.text, in: .rect(cornerRadius: 24, style: .continuous)) }
+        .buttonStyle(.plain).hand().shadow(color: .black.opacity(0.3), radius: 16, y: 6).transition(.opacity).task(id: word) { try? await Task.sleep(for: .seconds(7 + min(8, Double(word.count) / 30))); if !Task.isCancelled { w.hush() } }
+        // (as wide as its words, and no wider than this: low down the button for an idea stands beside it)
+        .frame(width: desk.isPhone ? 270 : w.high > 0.8 ? 300 : 400, alignment: left ? .leading : .trailing).fixedSize()
         // (it takes no width of its own and hangs from the edge of the face, away from the edge of the window)
         .frame(width: 0, alignment: left ? .leading : .trailing).offset(x: left ? 10 : -10)
     }

@@ -36,7 +36,7 @@ import SwiftUI
   /// it stands open, and has its own place in a window with room for it
   var isBeside: Bool { session != nil && stand == .open }
   private(set) var session: Session? { didSet { if oldValue?.id != session?.id { version += 1 } } }
-  var stand = Stand.open { didSet { if stand == .open { news = 0; word = nil } else { Self.count += 1; used = Self.count; if !isKept { came = Self.count }; (isKept, rest, stays) = (true, stand, false) } } }
+  var stand = Stand.open { didSet { if stand == .open { news = 0; word = nil; Boot.shared.store.seesNews() } else { Self.count += 1; used = Self.count; if !isKept { came = Self.count }; (isKept, rest, stays) = (true, stand, false) } } }
   private static var count = 0
   private(set) var talk: [Message] = [] { didSet { version += 1 } }
 
@@ -62,6 +62,10 @@ import SwiftUI
   @ObservationIgnored var turning = 0
   /// what lies on its canvas, in the place of what was said
   var isCanvas = false { didSet { if isCanvas { (isScreen, isMission) = (false, false) } } }
+  /// How far each chat was read on this screen, for Oracle One may note it later (Unread.swift). One is read here while its words stand open, and not its canvas or its mission in their place
+  static var readTo: [String: String] = [:]
+  func shows(_ id: String) -> Bool { stand == .open && !isCanvas && !isMission && (session?.id == id || isAll && others[id] != nil) }
+  private func reads(_ id: String, _ all: [Message]) { if shows(id), Boot.shared.store.isFront { Self.readTo[id] = Transcript.mark(all) } }
   func turn(all: Bool) {
     guard all != isAll else { return }
     (isAll, shown) = (all, Self.some)
@@ -128,12 +132,12 @@ import SwiftUI
     let was = others[p.id], soul = session?.soul
     var o = was ?? Other(session: p), isNew = was == nil
     do {
-      if let got = try await reach.transcript(p.id, etag: o.etag) { (o.etag, o.talk, isNew) = (got.etag, await Self.messages(got.messages), true) }
+      if let got = try await reach.transcript(p.id, etag: o.etag) { (o.etag, o.talk, isNew) = (got.etag, await Self.messages(got.messages), true); Minds.shared.reads(p.id, got.messages) }
       o.trouble = nil
     } catch { o.trouble = (error as? PurrError)?.message ?? error.localizedDescription }
     // (somebody else is looked at by now, or that place itself)
     guard !Task.isCancelled, let s = session, s.soul == soul, s.id != p.id else { return true }
-    if isNew || o.trouble != was?.trouble { others[p.id] = o }
+    if isNew || o.trouble != was?.trouble { others[p.id] = o; reads(p.id, o.talk) }
     return o.trouble == nil
   }
   private static func isRead(_ m: Message) -> Bool {
@@ -164,17 +168,21 @@ import SwiftUI
   @ObservationIgnored private var mark: (of: String, etag: String?) = ("", nil)
   /// a conversation begun anew in the same pane is still the one that is looked at
   /// (those who sleep have no pane: each is one by itself)
+  static func seatName(_ s: Session) -> String { seat(s) }
   private static func seat(_ s: Session) -> String { "\(s.place) \(s.pane.isEmpty ? s.session : s.pane)" }
 
   func look(_ s: Session, opens: Bool = true) {
     if session.map(Self.seat) != Self.seat(s) {
       let known = others[s.id]
-      if let old = session { (Self.drafts[Self.seat(old)], Self.keptBags[Self.seat(old)]) = (draft, bags) }
+      if let old = session { putsAway(old) }
+      isApart = Self.aparts.contains(Self.seat(s))
       bags = Self.keptBags.removeValue(forKey: Self.seat(s)) ?? []
       // from one place of an oracle to another: both are there already
       if let old = session, old.soul == s.soul { if isRead { others[old.id] = Other(session: old, talk: talk, etag: mark.of == old.id ? mark.etag : nil, trouble: trouble) }; others[s.id] = nil } else { others = [:] }
       (draft, problem, answering, ticked, terminal) = (Self.drafts[Self.seat(s)] ?? "", nil, nil, [], nil)
       (talk, asks, isRead, trouble, mark, shown) = ([], nil, false, nil, ("", nil), Self.some)
+      (mindTurn.trouble, recall, recallTrouble) = (nil, nil, nil)
+      (isAloud, heardTo) = (Self.aloud.contains(Self.seat(s)), nil)
       if let known, !known.talk.isEmpty { (talk, isRead, mark) = (known.talk, true, (s.id, known.etag)) }
     }
     session = s
@@ -184,7 +192,7 @@ import SwiftUI
     // (the cursor goes there by itself only where that brings up no keyboard)
     focus.take()
   }
-  func close() { if let old = session { (Self.drafts[Self.seat(old)], Self.keptBags[Self.seat(old)]) = (draft, bags) }; (draft, problem, bags, wantsToken) = ("", nil, [], false); toChat(); focus.drop(); (session, talk, asks, isRead, trouble, news, word, mark) = (nil, [], nil, false, nil, 0, nil, ("", nil)); others = [:] }
+  func close() { if let old = session { putsAway(old) }; (draft, problem, bags, wantsToken, isApart) = ("", nil, [], false, false); toChat(); focus.drop(); (session, talk, asks, isRead, trouble, news, word, mark) = (nil, [], nil, false, nil, 0, nil, ("", nil)); others = [:] }
   /// what the board says of it by now. It stays as it was last seen when it is there no more
   func meets(_ all: [Session]) { if let s = session, let now = all.first(where: { $0.id == s.id }) ?? all.first(where: { Self.seat($0) == Self.seat(s) }), now != s { session = now } }
 
@@ -236,10 +244,12 @@ import SwiftUI
     if mark.of != s.id { mark = (s.id, nil) }
     guard let r = try await reach.transcript(s.id, etag: mark.etag), session?.id == s.id else { return }
     let all = await Self.messages(r.messages)
+    if let id = session?.id { Minds.shared.reads(id, r.messages) }
     guard session?.id == s.id else { return }
     mark.etag = r.etag
-    if isRead, stand != .open, let now = Self.last(all), now != Self.last(talk) { news += 1; word = Transcript.oneLine(Transcript.plain(now), 90) }
+    if isRead, stand != .open, let now = Self.last(all), now != Self.last(talk) { news += 1; word = Transcript.oneLine(Transcript.plain(now), 240) }
     talk = all
+    reads(s.id, all)
     // words that went out from here are in the transcript by now
     mine.removeAll { m in
       guard m.seat == Self.seat(s) || m.session == s.session, let there = all.first(where: { $0.author == .me && !m.known.contains($0.id) && Self.same($0.text, m.message.text) && $0.files.isEmpty == m.message.files.isEmpty }) else { return false }
@@ -277,24 +287,36 @@ import SwiftUI
     private(set) var name: String
     private(set) var local: URL?
     private(set) var isUp = false
+    /// how much of a large one is there, 0 to 1. And how large it is, when that is worth a word
+    private(set) var part: Double?
+    private(set) var size: Int?
     /// why it did not get there
     private(set) var trouble: String?
+    /// its name on the Mac, of one that was sent before
+    let sent: String?
     @ObservationIgnored private let go: (Bag) async throws -> String
     @ObservationIgnored private var way: Task<String, Error>?
-    init(_ name: String, _ local: URL?, _ reach: any Reaching, _ fetch: @escaping @Sendable () async -> URL?) {
-      (self.name, self.local) = (name, local)
+    /// sent: it is on the Mac already, under this name, and is not brought there again
+    init(_ name: String, _ local: URL?, _ reach: any Reaching, sent: String? = nil, size: Int = 0, for chat: String? = nil, _ fetch: @escaping @Sendable () async -> URL?) {
+      (self.name, self.local, self.size, self.sent) = (name, local, size >= 1_000_000 ? size : nil, sent)
       go = { bag in
+        // (a film that lies on the Mac is not brought here only to be named)
+        if let sent, !bag.file.isImage { return sent }
         if bag.local == nil || !bag.isHere {
           guard let u = await fetch() else { throw PurrError.unreadable }
           // (made ready beside the screen's own work, for the field and for the chat)
           for side in [Bag.side, Shots.large.width] { await Pictures.prepare(u, max: side) }
-          (bag.local, bag.name, bag.isHere) = (u, u.lastPathComponent, true)
+          (bag.local, bag.name, bag.isHere) = (u, sent == nil ? u.lastPathComponent : bag.name, true)
         }
-        return try await reach.upload(bag.local!, name: bag.name, mediaType: Transcript.mediaType(bag.name)).path
+        if let sent { return sent }
+        let n = (try? FileManager.default.attributesOfItem(atPath: bag.local!.path))?[.size] as? Int ?? 0
+        if n >= 1_000_000 { bag.size = n }
+        return try await reach.upload(bag.local!, name: bag.name, for: chat) { p in Task { @MainActor [weak bag] in if n > 20 << 20, bag?.isUp == false { bag?.part = p } } }.path
       }
       start()
     }
     static let side: CGFloat = 64
+    var isFilm: Bool { ["mp4", "mov", "m4v"].contains((name as NSString).pathExtension.lowercased()) }
     private var isHere = false
     var file: Attachment { Attachment(id: id, name: name, path: "", mediaType: Transcript.mediaType(name), local: local) }
     func start() {
@@ -303,6 +325,8 @@ import SwiftUI
         do { let path = try await go(self); isUp = true; return path } catch { trouble = Say.problem((error as? PurrError)?.message ?? error.localizedDescription); throw error }
       }
     }
+    /// taken out of the field: it need not go on. (One that is there stays there)
+    func stops() { if !isUp { way?.cancel() } }
     /// what the message calls it. One that did not get there is tried once more
     func arrives() async throws -> String { if trouble != nil || way == nil { start() }; return try await way!.value }
   }
@@ -314,13 +338,21 @@ import SwiftUI
     guard session != nil else { return }
     // (an answer takes words alone)
     guard asks == nil else { problem = Say.problem(PurrError.asks); return }
-    // (the beginning that the empty canvas puts there says nothing yet)
-    guard draft.trimmingCharacters(in: .whitespaces) != Self.draws.trimmingCharacters(in: .whitespaces) || !bags.isEmpty else { problem = L("พิมพ์ต่อว่าอยากให้วาดอะไร", "Say what it shall draw"); return }
     guard bags.count < 10 else { problem = Say.problem(PurrError.tooMany.message); return }
     problem = nil
-    bags.append(Bag(name, local, reach, fetch))
+    bags.append(Bag(name, local, reach, for: session?.id, fetch))
   }
-  func drop(_ b: Bag) { bags.removeAll { $0.id == b.id } }
+  /// one that was sent before (SentPage.swift)
+  func attach(_ p: SentPicture, _ reach: any Reaching) {
+    guard session != nil, asks == nil, bags.count < 10 else { return }
+    problem = nil
+    bags.append(Bag(p.title, nil, reach, sent: p.name, size: p.bytes) { await Boot.shared.store.shown(p.file(small: false)) })
+  }
+  /// those of them that wait in some field here, whoever's it is: they are not to be deleted
+  var sentAgain: Set<String> { Set((bags + Self.keptBags.values.flatMap { $0 }).compactMap(\.sent)) }
+  /// the pictures that were sent stand over the page, to choose from
+  var showsSent = false
+  func drop(_ b: Bag) { b.stops(); bags.removeAll { $0.id == b.id } }
   /// what was sent from here is shown as it was picked: out of the transcript it would have to be fetched again
   private var sentFiles: [String: [Attachment]] = [:]
   func files(of m: Message) -> [Attachment] { sentFiles[m.id].flatMap { $0.count == m.files.count ? $0 : nil } ?? m.files }
@@ -330,6 +362,21 @@ import SwiftUI
   /// what one is writing to them. Everybody has a draft of their own for as long as the app is open
   var draft = ""
   private static var drafts: [String: String] = [:]
+  /// The next words go apart from this chat, into an issue and a worktree of their own (Desk.splitsOff), until they went or the person thinks better of it. It goes with the draft: whoever comes back finds both
+  var isApart = false
+  /// the microphone of its field (VoiceIn.swift)
+  let voice = Voice()
+  /// what its oracle says from now on is read aloud (Aloud.swift); up to where that was done
+  var isAloud = false
+  @ObservationIgnored var heardTo: String?
+  /// what was found in what was talked about, without waking it (Recalled.swift)
+  var recall: Recall?
+  var isRecalling = false
+  var recallTrouble: String?
+  /// another model is on its way, and why that did not work (MindLine.swift)
+  let mindTurn = MindTurn()
+  private static var aparts: Set<String> = []
+  private func putsAway(_ s: Session) { let seat = Self.seat(s); (Self.drafts[seat], Self.keptBags[seat]) = (draft, bags); if isApart { Self.aparts.insert(seat) } else { Self.aparts.remove(seat) } }
   /// words that went out and do not stand in the transcript yet. known: messages of the same words that stood there before
   /// session: one that was asleep has another pane when it has heard them
   private struct Mine { let seat: String, session: String; var message: Message; let known: Set<String> }
@@ -394,12 +441,13 @@ import SwiftUI
     }
   }
   func send(_ reach: any Reaching) {
-    let text = draft.trimmingCharacters(in: .whitespacesAndNewlines), with = bags
+    var text = draft.trimmingCharacters(in: .whitespacesAndNewlines), with = bags
     guard !text.isEmpty || !with.isEmpty, let s = session else { return }
     if let q = asks {
       guard !text.isEmpty, !q.takesSeveral, let own = q.options.first(where: { $0.text == true }) else { problem = Say.problem(PurrError.asks); return }
       return answer(own.n, text, reach)
     }
+    text = Self.whole(text, alone: with.isEmpty, s)
     (draft, problem, bags) = ("", nil, [])
     let seat = Self.seat(s)
     var m = Message(id: "mine-\(UUID().uuidString)", author: .me, text: text, at: .now)
@@ -431,22 +479,21 @@ import SwiftUI
       }
     }
   }
-  func answer(_ n: Int, _ text: String? = nil, _ reach: any Reaching) { reply(n, reach, ownWords: text != nil) { try await reach.choose($0.id, option: n, text: text, cancel: false) } }
+  func answer(_ n: Int, _ text: String? = nil, _ reach: any Reaching) { reply(n, reach, ownWords: text != nil) { try await reach.choose($0.id, option: n, several: nil, text: text, cancel: false, of: $1) } }
   /// all that is ticked; words of one's own come from the field
   func answerTicked(_ reach: any Reaching) {
     let all = ticked.sorted(), own = asks?.options.first { $0.text == true }?.n, text = own.map(ticked.contains) == true ? draft.trimmingCharacters(in: .whitespacesAndNewlines) : nil
     guard !all.isEmpty, text != "" else { if text == "" { focus.call() }; return }
-    reply(0, reach, ownWords: text != nil) { try await reach.choose($0.id, several: all, text: text) }
+    reply(0, reach, ownWords: text != nil) { try await reach.choose($0.id, option: nil, several: all, text: text, cancel: false, of: $1) }
   }
-  private func reply(_ n: Int, _ reach: any Reaching, ownWords: Bool, _ go: @escaping (Session) async throws -> Void) {
+  private func reply(_ n: Int, _ reach: any Reaching, ownWords: Bool, _ go: @escaping (Session, WireMenu) async throws -> Void) {
     // nobody can have read a question that came just now: that click was meant for something else
     guard answering == nil, asked.timeIntervalSinceNow < -0.6, let s = session, let q = asks else { return }
     (answering, problem) = (n, nil)
     Task {
       do {
-        // whatever its terminal asks takes the answer: so it is looked at once more
-        guard q.asks(try await reach.menu(s.id)) else { throw PurrError.another }
-        try await go(s)
+        // (whatever its terminal asks takes the answer. So this question goes along, and there it is looked at whether it still stands: Reach.choose)
+        try await go(s, q)
         Boot.shared.store.files.wrote(to: s)
         done = (q, .now)
         if session?.id == s.id { asks = nil; if ownWords { draft = "" }; scroller.jump() }
@@ -483,12 +530,26 @@ import SwiftUI
     Task { try? await read(s, reach); try? await Task.sleep(for: .seconds(0.3)); scroller.waitsAbove(false) }
   }
   func hush() { word = nil }
+  /// (only the checks say something themselves)
+  func says(_ t: String) { word = Transcript.oneLine(Transcript.plain(t), 240) }
   /// without the empty lines and the rules drawn across it
   private static func trimmed(_ s: String) -> String {
     s.split(separator: "\n", omittingEmptySubsequences: false).map { String($0.reversed().drop { " \u{a0}".contains($0) }.reversed()) }.filter { !($0.count > 8 && Set($0).isSubset(of: "─━═ ")) }
       .joined(separator: "\n").replacingOccurrences(of: #"\n{3,}"#, with: "\n\n", options: .regularExpression).trimmingCharacters(in: .newlines)
   }
-  static var draws: String { L("ช่วยวาดลงกระดาน (desk canvas) ให้ดูหน่อย: ", "Please draw this on your canvas: ") }
+  /// what the empty canvas begins in the field
+  static var draws: String { L("ช่วยวาดลงกระดานของคุณให้ดูหน่อย: ", "Please draw this on your canvas: ") }
+  /// It goes out whole. Sent as it is, "this" is what was talked about last: the oracle got half a sentence, and asked back (31 Dec 2026). And how a picture gets there stands behind it, for not everybody knows
+  private static func whole(_ text: String, alone: Bool, _ s: Session) -> String {
+    let start = draws.trimmingCharacters(in: .whitespaces)
+    guard text.hasPrefix(start) else { return text }
+    return (text == start && alone ? L("ช่วยวาดเรื่องที่เราเพิ่งคุยกันลงบนกระดานของคุณ หนึ่งภาพที่ดูแล้วเข้าใจ", "Please put what we just talked about on your canvas: one picture that one understands at a glance") : text) + " (\(canvasHelp(s)))"
+  }
+  /// away from the Mac of this app there may be no `desk`: then a folder does it (SlateWords.swift)
+  static func canvasHelp(_ s: Session) -> String {
+    let f = "~/.config/oc-next/canvas/" + (Slate.folder(of: s.soul) ?? L("ชื่อรีโปของคุณ", "YOUR-REPO"))
+    return s.account.isHere ? "desk canvas help" : L("desk canvas help ถ้าไม่มีคำสั่งนี้ วางรูปไว้ใน \(f)/ชื่ออะไรก็ได้/", "desk canvas help; without that command the picture goes into \(f)/ANY-NAME/")
+  }
   /// what it does at this moment: the last thing it began
   static func doing(_ all: [Message]) -> String {
     guard let last = all.last, last.author == .oracle, let step = last.steps.last(where: { $0.kind == .tool }) else { return L("กำลังทำ", "At work") }
@@ -544,7 +605,7 @@ struct Corner: View {
       .moves(.spring(duration: 0.34, bounce: 0.12), "\(ground) \(desk.filled == nil) \(desk.cards.map { "\($0.slot) \($0.edge)" }) \(desk.horn == nil) \(desk.hornEdge)")
       .onChange(of: g.size.width, initial: true) { desk.width = g.size.width }
     }
-    .background { ForEach(desk.opened) { Reads(desk: desk, w: $0) } }
+    .background { ForEach(desk.opened) { Reads(desk: desk, w: $0) }; ShareWatch(desk: desk) }
   }
   private func wide(_ ground: Ground, _ all: CGSize) -> CGFloat { desk.wide(ground, all.width, alone: desk.laidFull != nil) }
   private static func side(_ all: CGSize) -> CGFloat { all.width < 600 ? 12 : Hand.corner }
@@ -684,15 +745,27 @@ private struct Finger: UIViewRepresentable {
     private func out(_ p: CGPoint) -> CGFloat { now() == .left ? -p.x : p.x }
     /// what lies under the finger, from the smallest to the window
     private var below: [UIView] { window.map { w in Array(sequence(first: w.hitTest(pan.location(in: w), with: nil) ?? w) { $0.superview }) } ?? [] }
-    func gestureRecognizer(_ g: UIGestureRecognizer, shouldReceive t: UITouch) -> Bool { bounds.contains(t.location(in: self)) }
+    private var down = 0.0
+    func gestureRecognizer(_ g: UIGestureRecognizer, shouldReceive t: UITouch) -> Bool { down = CACurrentMediaTime(); return bounds.contains(t.location(in: self)) }
     func gestureRecognizer(_ g: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool { true }
     override func gestureRecognizerShouldBegin(_ g: UIGestureRecognizer) -> Bool {
       guard g === pan else { return super.gestureRecognizerShouldBegin(g) }
       let v = pan.velocity(in: window)
       isFall = turns.map { t in pan.location(in: self).y - pan.translation(in: self).y <= t.head && v.y > 0 && v.y > abs(v.x) * 1.3 } ?? false
       if isFall { isTurn = false; return true }
-      isTurn = turns.map { t in pan.location(in: self).y > t.head && t.has(v.x < 0 ? 1 : -1) } ?? false
-      guard isTurn || out(v) > 0 || crosses, abs(v.x) > abs(v.y) * 1.4 else { return false }
+      guard abs(v.x) > abs(v.y) * 1.4 else { return false }
+      isTurn = false
+      if let t = turns {
+        let y = pan.location(in: self).y - pan.translation(in: self).y
+        // (who writes moves the cursor by a finger that rested first, or by the ends of what is marked: then it is not for the card. A swipe is)
+        if y > bounds.height - t.foot {
+          let far = pan.translation(in: window), rested = CACurrentMediaTime() - down - hypot(far.x, far.y) / max(1, hypot(v.x, v.y)) > 0.2, field = below.lazy.compactMap { $0 as? UITextView }.first
+          if out(v) <= 0 || field.map({ $0.isFirstResponder && ($0.selectedRange.length > 0 || rested && $0.hasText) }) == true { return false }
+        }
+        // (where nothing more comes at that side the finger takes the card out with it; inwards it only gives a little and comes back: to the other side a card goes by its head)
+        else if y > t.head { if t.isOff { return false }; isTurn = t.has(v.x < 0 ? 1 : -1) || out(v) <= 0 }
+        else { guard out(v) > 0 || crosses else { return false } }
+      } else { guard out(v) > 0 || crosses else { return false } }
       // (from the very edge of the card it always goes to the tab beside it, whatever lies there)
       let x = pan.location(in: self).x - pan.translation(in: self).x
       if isTurn, x < 36 || x > bounds.width - 36 { return true }
@@ -729,7 +802,8 @@ private struct Finger: UIViewRepresentable {
 #endif
 
 /// how a finger under the head goes from tab to tab. head: so far down the card itself is taken; has: is there one at that side; moves, ends: points to the right, and how fast
-struct Turns { let head: CGFloat, has: (Int) -> Bool, moves: (CGFloat) -> Void, ends: (_ far: CGFloat, _ push: CGFloat, _ wide: CGFloat) -> Void }
+/// isOff: under the head nothing goes sideways. foot: so high the field to write in is: from there a finger that goes out always takes the card (Nat, 1 Jan 2027)
+struct Turns { let head: CGFloat, foot: CGFloat, isOff: Bool, has: (Int) -> Bool, moves: (CGFloat) -> Void, ends: (_ far: CGFloat, _ push: CGFloat, _ wide: CGFloat) -> Void }
 /// (a view of its own: only this one follows the finger)
 private struct Slides: ViewModifier {
   let w: Watch
@@ -801,6 +875,8 @@ private struct WatchCard: View {
     return max(2, min(isTight ? 5 : 6, (free / ComposerField.line(Role.chat.size)).rounded(.down)))
   }
   @State private var dropping = false
+  /// so high is the field with what stands over it
+  @State private var foot: CGFloat = 60
   /// as wide as one reads well
   private var column: CGFloat? { isFilled ? Hand.talk : nil }
   /// it is in two hands: its words keep their width until it snaps
@@ -856,12 +932,13 @@ private struct WatchCard: View {
       }.contentShape(Rectangle()).holds(desk, s, from: .card)
       }
       if all.count > 1, !isTight { places(all) }
+      friends
       Group {
         if w.isScreen, !s.isAsleep { WatchScreen(desk: desk, w: w, s: s, held: torn.map { ($0.talk == $0.base ? $0.base : $0.full) - 24 }, hides: torn?.hides == true) } else if w.isMission { MissionView(desk: desk, w: w, s: s, name: name).frame(maxWidth: column).frame(width: torn?.talk).opacity(torn?.hides == true ? 0 : 1).frame(minWidth: 0, maxWidth: .infinity) } else if w.isCanvas, let of = canvas { WatchCanvas(desk: desk, w: w, s: s, of: of, width: isBar ? wide : nil, name: name) { w.isCanvas = false; if w.draft.isEmpty { w.draft = Watch.draws }; w.focus.take() } } else { WatchTalk(desk: desk, w: w, s: s).frame(maxWidth: column).frame(width: torn?.talk).opacity(torn?.hides == true ? 0 : 1).frame(minWidth: 0, maxWidth: .infinity) }
-      }.modifier(Slides(w: w))
+      }.modifier(Slides(w: w)).overlay { if let r = w.recall, s.isAsleep { RecallView(w: w, name: name, r: r).frame(maxWidth: column) } }
       Rectangle().fill(T.line).frame(height: 1)
-      if s.isAsleep || Resting.shared.stands[s.id] != nil { WakeStrip(desk: desk, s: s) }
-      WriteBack(desk: desk, w: w, s: s, name: name, most: isTight || Hand.hasTouch ? lines(all.count > 1 && !isTight) : 6).frame(maxWidth: column)
+      if s.isAsleep || Resting.shared.stands[s.id] != nil { WakeStrip(desk: desk, w: w, s: s) }
+      WriteBack(desk: desk, w: w, s: s, name: name, most: isTight || Hand.hasTouch ? lines(all.count > 1 && !isTight) : 6).frame(maxWidth: column).onGeometryChange(for: CGFloat.self) { $0.size.height } action: { foot = $0 }
     }
     .takesFiles(over: $dropping) { w.attach($0, desk.reach); w.focus.take() }
     .overlay { if dropping { RoundedRectangle(cornerRadius: 34, style: .continuous).fill(T.float.opacity(0.92)).overlay { VStack(spacing: 8) { Image(systemName: "photo.badge.plus").font(.system(size: 28, weight: .medium)); Txt(L("วางเพื่อส่งให้ \(name)", "Drop to send to \(name)"), .row, T.text) }.foregroundStyle(T.text) }.allowsHitTesting(false) } }
@@ -870,9 +947,19 @@ private struct WatchCard: View {
     // (the card for VoiceOver ends here: with the picture of its shadow in it, that picture lay over every button)
     .accessibilityElement(children: .contain).accessibilityLabel(L("กำลังดู \(name)", "Looking at \(name)"))
     .background { RoundedRectangle(cornerRadius: 34, style: .continuous).fill(T.float).background { PaintedShadow(.box(corner: 34), radius: isBar ? 14 : 36, dark: isBar ? 0.18 : 0.45, y: isBar ? 4 : 16) } }
-    .drawnAway(w.edge, now: { w.edge }, desk, turns: turns(all.count > 1 && !isTight), wide: isFilled ? nil : wide, crosses: { desk.joined = nil; desk.shift(w) }, card: s, close: { desk.circles(w, at: $0) }) { if isFilled { desk.opens(w) } else if desk.inner(w.edge, desk.ground(desk.width)) != nil { desk.joined = nil } else { desk.tuck(w) } }
+    .drawnAway(w.edge, now: { w.edge }, desk, turns: turns(all.count > 1, all), wide: isFilled ? nil : wide, crosses: { desk.joined = nil; desk.shift(w) }, card: s, close: { desk.circles(w, at: $0) }) { if isFilled { desk.opens(w) } else if desk.inner(w.edge, desk.ground(desk.width)) != nil { desk.joined = nil } else { desk.tuck(w) } }
     .tornOpen(desk, w, isAlone: !two || isFilled, head: w.isCanvas && !w.isScreen && !w.isMission ? head + (all.count > 1 && !isTight ? 68 : 0) : nil, isOff: desk.menu.open != nil || desk.slate.near != nil || desk.seek != nil)
-    .background { if desk.slate.near == nil, desk.seek == nil, desk.active === w { Button("") { if !desk.menuKey(.escape) { if isFilled { desk.opens(w) } else { desk.fold(w) } } }.keyboardShortcut(.cancelAction).opacity(0).accessibilityHidden(true); Button("") { w.isScreen.toggle() }.keyboardShortcut("i", modifiers: [.command, .shift]).opacity(0).accessibilityHidden(true) } }
+    .background { if desk.slate.near == nil, desk.seek == nil, desk.inviting == nil, desk.active === w { Button("") { if !desk.menuKey(.escape) { if isFilled { desk.opens(w) } else { desk.fold(w) } } }.keyboardShortcut(.cancelAction).opacity(0).accessibilityHidden(true); Button("") { w.isScreen.toggle() }.keyboardShortcut("i", modifiers: [.command, .shift]).opacity(0).accessibilityHidden(true) } }
+  }
+  /// who else sees this chat: in every tab, so that no other page of it hides that
+  @ViewBuilder private var friends: some View {
+    let own = desk.shares(on: w), others = desk.sharesBeside(w)
+    if !own.isEmpty || !others.isEmpty {
+      VStack(spacing: 0) {
+        ForEach(own) { sh in ShareStrip(desk: desk, sh: sh, w: desk.session(of: sh)?.id == s.id ? w : nil, isLow: isTight) }
+        ForEach(others) { ShareStrip(desk: desk, sh: $0, isLow: isTight) }
+      }.frame(maxWidth: column).frame(maxWidth: .infinity).background { Rectangle().fill(T.ink(0.04)) }.overlay(alignment: .top) { Rectangle().fill(T.line).frame(height: 1) }.overlay(alignment: .bottom) { Rectangle().fill(T.line).frame(height: 1) }
+    }
   }
   /// everybody has one; where nothing lies yet it says how something gets there
   private var canvas: String? { desk.folder(of: s) }
@@ -881,13 +968,23 @@ private struct WatchCard: View {
   private var tabs: [Tab] { [.chat, .mission] + (canvas == nil ? [] : [.canvas]) + (s.isAsleep ? [] : [.screen]) }
   private var tab: Tab { w.isScreen && !s.isAsleep ? .screen : w.isMission ? .mission : w.isCanvas && canvas != nil ? .canvas : .chat }
   private func show(_ t: Tab) { switch t { case .chat: w.toChat(); case .mission: w.isMission = true; case .canvas: w.isCanvas = true; case .screen: w.isScreen = true } }
-  /// Under the head a finger goes from tab to tab; behind the last one, and on the head, it takes the card
-  private func turns(_ hasPlaces: Bool) -> Turns {
-    func beside(_ by: Int) -> Tab? { let all = tabs; return all.firstIndex(of: tab).flatMap { all.indices.contains($0 + by) ? all[$0 + by] : nil } }
-    return Turns(head: head + (hasPlaces ? 68 : 0), has: { beside($0) != nil }, moves: { w.turning += 1; w.slide = beside($0 < 0 ? 1 : -1) == nil ? $0 * 0.15 : $0 }, ends: { far, push, wide in
+  /// Under the head a finger goes to the next place in the row over the chat, or from tab to tab, or nowhere: that is for the person to say (Swipe). Past the last one, on the head and on the field it takes the card
+  private func turns(_ hasPlaces: Bool, _ told: [Spot]) -> Turns {
+    let all = told.filter { !$0.isJob } + told.filter(\.isJob), here = w.isAll && !w.isScreen ? -1 : all.firstIndex { $0.id == s.id } ?? -1
+    // (with one place alone there is no other to go to: then it goes from tab to tab. Nat, 1 Jan 2027)
+    let swipe = desk.swipe == .places && !hasPlaces ? .tabs : desk.swipe
+    func beside(_ by: Int) -> (() -> Void)? {
+      switch swipe {
+      case .off: return nil
+      case .places: return hasPlaces && all.indices.contains(here + by) ? { desk.read(all[here + by].session) } : nil
+      case .tabs: let t = tabs; return t.firstIndex(of: tab).flatMap { t.indices.contains($0 + by) ? t[$0 + by] : nil }.map { to in { show(to) } }
+      }
+    }
+    // (over a keyboard on a phone their row is not there, and they are all the same)
+    return Turns(head: head + (hasPlaces && !isTight ? 68 : 0), foot: foot, isOff: swipe == .off, has: { beside($0) != nil }, moves: { w.turning += 1; w.slide = beside($0 < 0 ? 1 : -1) == nil ? $0 * 0.15 : $0 }, ends: { far, push, wide in
       let to = beside(far < 0 ? 1 : -1), goes = abs(far) > wide * 0.32 || abs(far) > 24 && far * push > 0 && abs(far + push * 0.18) > wide * 0.5
       guard let to, goes else { return withAnimation(Motion.isLess ? nil : .spring(duration: 0.26, bounce: 0.1)) { w.slide = 0 } }
-      if Motion.isLess { w.slide = 0; return show(to) }
+      if Motion.isLess { w.slide = 0; return to() }
       let out = far < 0 ? -wide : wide
       withAnimation(.easeOut(duration: 0.11)) { w.slide = out }
       // (by the clock, and not by the end of the animation: that is not always told, and then nothing at all would stand there)
@@ -897,7 +994,7 @@ private struct WatchCard: View {
         try? await Task.sleep(for: .milliseconds(115))
         guard w.turning == turn else { return }
         var t = Transaction(); t.disablesAnimations = true
-        withTransaction(t) { show(to); w.slide = -out * 0.6 }
+        withTransaction(t) { to(); w.slide = -out * 0.6 }
         try? await Task.sleep(for: .milliseconds(16))
         withAnimation(.spring(duration: 0.24, bounce: 0.12)) { w.slide = 0 }
       }
@@ -965,6 +1062,7 @@ private struct WatchCard: View {
     if desk.canSleep(s) { Button { desk.letSleep(s) } label: { Label(desk.place(of: s).map { L("ให้ \($0) หลับ", "Let \($0) sleep") } ?? Resting.sleep, systemImage: Resting.moon) } }
     Button { desk.opens(w) } label: { Label(isFilled ? L("ย่อกลับ", "Leave full screen") : L("เต็มจอ", "Full screen"), systemImage: isFilled ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right") }
     Button { desk.pin(s, !desk.isPinned(s)) } label: { Label(desk.isPinned(s) ? L("เลิกปักหมุด", "Unpin") : L("ปักหมุดไว้ด้านบน", "Pin to the top"), systemImage: desk.isPinned(s) ? "pin.slash" : "pin") }
+    if desk.canShare(s) { let f = desk.shared(s)?.friend; Button { desk.invites(s) } label: { Label(f.map { L(around("แชร์กับ", $0, "อยู่"), "Shared with \($0)") } ?? L("แชร์ให้เพื่อน…", "Share with a friend…"), systemImage: f == nil ? "person.badge.plus" : "eye") } }
     if desk.face(s).image == nil, !s.isAsleep, w.asks == nil, !w.hasAskedForFace { Button { w.asksForFace(desk.reach) } label: { Label(L("ขอรูปประจำตัว", "Ask for a picture"), systemImage: "person.crop.circle.badge.plus") } }
     if Sister.one.canOpen { Button { Sister.one.open(s.chat) } label: { Label(L("เปิดแชทใน Oracle One", "Open its chat in Oracle One"), systemImage: "arrow.up.right") } }
   }
@@ -1088,7 +1186,7 @@ struct WatchTalk: View {
   var body: some View {
     // (somebody who is in one place only has nothing to be put together)
     let spots = w.isAll ? desk.spots(of: s) : [], mood = Mood(s), all = (w.isAll ? w.everywhere : w.lines.map { Watch.Line(message: $0, from: s, at: $0.said ?? $0.at ?? .distantPast) }).suffix(w.shown), older = w.hasOlder
-    let days = Dictionary(zip(all.dropFirst(), all).map { ($0.id, !Calendar.current.isDate($0.at, inSameDayAs: $1.at)) }, uniquingKeysWith: { a, _ in a })
+    let days = Dictionary(zip(all.dropFirst(), all).map { ($0.id, !Calendar.current.isDate($0.at, inSameDayAs: $1.at)) }, uniquingKeysWith: { a, _ in a }), eyes = desk.eyeLines(w)
     ChatScroll(w.scroller, hasOlder: older, short: .top, fills: false, loadOlder: { w.older(desk.reach) }) {
       VStack(alignment: .leading, spacing: 14) {
         if !w.isRead { wait(L("กำลังอ่าน", "Reading")) }
@@ -1102,10 +1200,12 @@ struct WatchTalk: View {
         else { Txt(L("จุดเริ่มต้นของแชท", "The start of this chat"), .small, T.text3).frame(maxWidth: .infinity) }
         ForEach(all) { l in
           VStack(alignment: .leading, spacing: 5) {
+            if let f = eyes.from[l.id] { EyeLine(friend: f, sees: true) }
             // the first one, and the first of every day, say the day too
             let p = spots.first { $0.id == l.from.id }
             if l.message.author != .note, l.at > .distantPast { when(l, days[l.id] ?? true, p) }
             row(l.message, l.from, p)
+            if let f = eyes.to[l.id] { EyeLine(friend: f, sees: false) }
           }.message(l.id)
         }
         if w.isAll { let n = w.unread(spots.map(\.session)); if n > 0 { wait(L("กำลังอ่านอีก \(n) ที่", "Reading \(n) more")) } }
@@ -1118,7 +1218,7 @@ struct WatchTalk: View {
           if Mood(p.session) == .needs { Button { desk.read(p.session) } label: { note("exclamationmark.circle.fill", L("\(p.what) · \(p.at) รอคำตอบจากคุณ", "\(p.what) · \(p.at) waits for your answer"), T.needsText) }.buttonStyle(.plain).hand() }
           else if Mood(p.session) == .works { wait("\(p.what) · \(p.at): \(w.doing(at: p.session))") }
         }
-        if !s.isAsleep, s.agent == "claude", w.wantsToken || isSpent(all) || Tokens.shared.going[s.id] != nil { TokenCard(desk: desk, w: w, s: s, isSpent: isSpent(all)) }
+        if !s.isAsleep, s.agent == "claude", w.wantsToken || isSpent(all) && !Tokens.shared.hasMoved(s.id) || Tokens.shared.going[s.id] != nil { TokenCard(desk: desk, w: w, s: s, isSpent: isSpent(all)) }
         if let q = w.asks { Asking(desk: desk, w: w, q: q) }
         else if mood == .needs, !w.isAtWork {
           note("exclamationmark.circle.fill", L("รอคำตอบจากคุณ", "Waits for your answer"), T.needsText)
@@ -1169,7 +1269,9 @@ struct WatchTalk: View {
         if !shots.isEmpty { Shots(files: shots) }
         ForEach(rest) { f in HStack(spacing: 6) { Image(systemName: f.isImage ? "photo" : "paperclip").font(.system(size: 12, weight: .medium)); Txt(f.name, .small, T.text2).lineLimit(1).truncationMode(.middle) }.foregroundStyle(T.text2) }
         // (a word that came from a canvas: the mark in front is for the oracle, a person sees the picture that was meant)
-        let mark = SlateSays.read(m.text), meant = shots.isEmpty ? mark.flatMap { k in desk.files.slates.values.lazy.flatMap(\.things).first { $0.id == k.id && $0.isPicture } } : nil, to = mark == nil ? Transcript.scope(m.text) : nil, text = mark?.words ?? (to == nil ? m.text : Transcript.hand(m.text).words)
+        let mark = SlateSays.read(m.text), meant = shots.isEmpty ? mark.flatMap { k in desk.files.slates.values.lazy.flatMap(\.things).first { $0.id == k.id && $0.isPicture } } : nil, to = mark == nil ? Transcript.scope(m.text) : nil, hand = Transcript.hand(m.text), friend: String? = if case .guest(let n) = hand.by { n } else { nil }, text = mark?.words ?? (to == nil && friend == nil ? m.text : hand.words)
+        // (somebody else writes here, too: whose words these are)
+        if let friend { HStack(spacing: 5) { Image(systemName: "person.fill").font(.system(size: 9.5, weight: .semibold)); Txt(friend, .small.weight(.semibold), T.text2).lineLimit(1) }.foregroundStyle(T.text2) }
         // (to whom a word went that several heard: that stands before it for the oracle, and over it for the person)
         if let to { HStack(spacing: 5) { Image(systemName: "megaphone.fill").font(.system(size: 9.5, weight: .semibold)); Txt(Desk.heard(by: to), .small, T.text2).lineLimit(1) }.foregroundStyle(T.text2) }
         if let t = meant, let sum = t.sum { let h: CGFloat = min(150, 190 / t.aspect); SlatePicture(sum, width: h * t.aspect, height: h, radius: 12, look: T.slate, find: desk.does("").picture) }
@@ -1184,6 +1286,10 @@ struct WatchTalk: View {
 private extension View {
   func passes(_ words: String, from s: Session, isMine: Bool, _ desk: Desk) -> some View {
     contextMenu {
+      if !isMine {
+        let m = Mouth.shared, id = Watch.voiced(words)
+        if m.reads == id { Button { m.stops() } label: { Label(L("หยุดอ่าน", "Stop reading"), systemImage: "speaker.slash") } } else { Button { m.says(words, id: id) { [reach = desk.reach] in try await reach.speak($0) } } label: { Label(L("อ่านให้ฟัง", "Read it aloud"), systemImage: "speaker.wave.2") } }
+      }
       Button { Clip.copy(words) } label: { Label(L("คัดลอก", "Copy"), systemImage: "doc.on.doc") }
       Button { let who = desk.names[s.id] ?? s.soul; desk.passesOn(isMine ? words : L("ส่งต่อจาก \(who):", "Forwarded from \(who):") + "\n\n" + words) } label: { Label(L("ส่งต่อ…", "Forward…"), systemImage: "arrowshape.turn.up.right") }
     } preview: {
@@ -1256,10 +1362,10 @@ private struct BagView: View {
     let side = Watch.Bag.side, waits = !b.isUp && b.trouble == nil
     Group {
       if b.file.isImage { ZStack { RoundedRectangle(cornerRadius: 14, style: .continuous).fill(T.ink(0.08)); if b.local != nil { Picture(b.file, width: side, height: side, radius: 14).allowsHitTesting(false) } }.frame(width: side, height: side) } else {
-        VStack(alignment: .leading, spacing: 4) { Image(systemName: "doc").font(.system(size: 15, weight: .medium)).foregroundStyle(T.text2); Txt(b.name, .small, T.text).lineLimit(2).truncationMode(.middle) }.padding(8).frame(width: 112, height: side, alignment: .topLeading).background(T.ink(0.08), in: .rect(cornerRadius: 14, style: .continuous))
+        VStack(alignment: .leading, spacing: 4) { HStack(spacing: 5) { Image(systemName: b.isFilm ? "film" : "doc").font(.system(size: 14, weight: .medium)).foregroundStyle(T.text2); if let n = b.size { Txt(Say.size(Double(n)), .small, T.text2).lineLimit(1) } }; Txt(b.name, .small, T.text).lineLimit(2).truncationMode(.middle) }.padding(8).frame(width: 112, height: side, alignment: .topLeading).background(T.ink(0.08), in: .rect(cornerRadius: 14, style: .continuous))
       }
     }
-    .overlay { if waits { RoundedRectangle(cornerRadius: 14, style: .continuous).fill(.black.opacity(0.35)); SpinArc(.white, width: 2.2).frame(width: 20, height: 20) } else if b.trouble != nil { RoundedRectangle(cornerRadius: 14, style: .continuous).fill(.black.opacity(0.5)); Image(systemName: "arrow.clockwise").font(.system(size: 17, weight: .bold)).foregroundStyle(.white) } }
+    .overlay { if waits { RoundedRectangle(cornerRadius: 14, style: .continuous).fill(.black.opacity(0.35)); if let p = b.part { VStack(spacing: 4) { ZStack { Circle().stroke(.white.opacity(0.3), lineWidth: 2.5); Circle().trim(from: 0, to: max(0.02, p)).stroke(.white, style: .init(lineWidth: 2.5, lineCap: .round)).rotationEffect(.degrees(-90)) }.frame(width: 20, height: 20); Text("\(Int(p * 100)) %").font(.system(size: 11, weight: .semibold)).monospacedDigit().foregroundStyle(.white) } } else { SpinArc(.white, width: 2.2).frame(width: 20, height: 20) } } else if b.trouble != nil { RoundedRectangle(cornerRadius: 14, style: .continuous).fill(.black.opacity(0.5)); Image(systemName: "arrow.clockwise").font(.system(size: 17, weight: .bold)).foregroundStyle(.white) } }
     .contentShape(Rectangle()).onTapGesture { if b.trouble != nil { b.start() } }
     .accessibilityElement(children: .ignore).accessibilityLabel(b.trouble != nil ? L("\(b.name) ยังไปไม่ถึง แตะเพื่อลองอีกครั้ง", "\(b.name) did not get there. Try again") : waits ? L("กำลังอัปโหลด \(b.name)", "Uploading \(b.name)") : b.name).accessibilityAddTraits(b.trouble != nil ? .isButton : [])
     .overlay(alignment: .topTrailing) {
@@ -1288,45 +1394,80 @@ private struct WriteBack: View {
   let desk: Desk, w: Watch, s: Session, name: String
   /// so many lines it grows to, then it scrolls
   var most: CGFloat = 6
+  /// (of this field alone. Whoever goes to another chat stops speaking to this one)
+  private var v: Voice { w.voice }
   var body: some View {
     @Bindable var w = w
     let size = Role.chat.size, line = ComposerField.line(size), isEmpty = w.draft.allSatisfy(\.isWhitespace) && w.bags.isEmpty, tall: CGFloat = 44, hit: CGFloat = desk.isPhone ? 44 : 34, low: CGFloat = desk.isPhone ? 0 : 5
     // (with all its places on the page one has to see which of them hears it)
     let spots = desk.spots(of: s).filter { !$0.session.isAsleep }, isMany = spots.count > 1, to = isMany ? spots.first { $0.id == s.id } : nil
-    let hint = w.asks == nil ? to.map { L("ถึง \($0.what) ที่ \($0.at)", "To \($0.what) at \($0.at)") } ?? (s.isAsleep ? L("พิมพ์เพื่อปลุก \(name)", "Write, and \(name) wakes") : L("ถึง \(name)", "Message \(name)")) : w.asks?.options.contains { $0.text == true } == true ? L("ตอบด้วยคำของคุณเอง", "Answer in your own words") : L("แตะเลือกคำตอบด้านบน", "Choose an answer above")
-    let isAll = desk.goesToAll(w, s), go = { desk.sends(w) }
+    let isAll = desk.goesToAll(w, s), too = desk.seenToo(s, isAll ? spots : [])
+    let hint = w.asks == nil ? too.flatMap { s.isAsleep ? nil : L("ถึง \(name) · \($0)", "To \(name). \($0)") } ?? to.map { L("ถึง \($0.what) ที่ \($0.at)", "To \($0.what) at \($0.at)") } ?? (s.isAsleep ? L("พิมพ์เพื่อปลุก หรือค้นโดยไม่ปลุก", "Write to wake it, or to search") : L("ถึง \(name)", "Message \(name)")) : w.asks?.options.contains { $0.text == true } == true ? L("ตอบด้วยคำของคุณเอง", "Answer in your own words") : L("แตะเลือกคำตอบด้านบน", "Choose an answer above")
+    let apart = desk.goesApart(w, s), go = { desk.sends(w) }, speaks = v.step != .rests
     var keys: ComposerKeys { var k = ComposerKeys { go() }; k.escape = { desk.fold(w); return true }; Slash.into(&k, desk, [s.account], w.slash, $w.draft); return k }
     VStack(alignment: .leading, spacing: 8) {
       if let p = w.problem { HStack(alignment: .firstTextBaseline, spacing: 7) { Image(systemName: "exclamationmark.circle.fill").font(.system(size: 13)).foregroundStyle(T.danger); Txt(p, .small, T.danger).fixedSize(horizontal: false, vertical: true) }.padding(.horizontal, 6) }
+      if let t = v.trouble { HStack(alignment: .firstTextBaseline, spacing: 7) { Image(systemName: "mic.slash").font(.system(size: 12.5)).foregroundStyle(T.text2); Txt(t, .small, T.text2).fixedSize(horizontal: false, vertical: true) }.padding(.horizontal, 6).task(id: t) { try? await Task.sleep(for: .seconds(6)); if !Task.isCancelled { v.trouble = nil } } }
       if let h = w.every { EveryWay(desk: desk, w: w, h: h, spots: spots) }
+      Suggested(desk: desk, w: w, s: s, name: name)
       BoxOf(desk: desk, w: w, s: s, name: name)
+      MindLine(desk: desk, w: w, s: s).padding(.vertical, -4)
       SlashList(desk: desk, accounts: [s.account], slash: w.slash, focus: w.focus, words: $w.draft)
       if !w.bags.isEmpty { ScrollView(.horizontal) { HStack(spacing: 8) { ForEach(w.bags) { BagView(w: w, b: $0) } }.padding(.horizontal, 4).thinScrollers() }.scrollIndicators(.hidden).fixedSize(horizontal: false, vertical: true) }
       HStack(alignment: .bottom, spacing: 8) {
         HStack(alignment: .bottom, spacing: desk.isPhone ? 0 : 4) {
-          plus.padding(.bottom, low).disabled(w.asks != nil || isAll).opacity(w.asks == nil && !isAll ? 1 : 0.35)
-          ComposerField(text: $w.draft, focus: w.focus, placeholder: isAll ? L("ถึงทั้ง \(spots.count) ที่", "To all \(spots.count) places") : hint, size: size, color: T.text, hint: T.text3, maxHeight: line * most, keys: keys, onFiles: { w.attach($0, desk.reach) }).padding(.vertical, (tall - line) / 2)
-          if isMany, w.asks == nil, !w.isScreen {
+          if speaks {
+            Button { v.drops() } label: { Image(systemName: "xmark").font(.system(size: 13, weight: .semibold)).foregroundStyle(T.text2).frame(width: 34, height: 34).frame(width: hit, height: hit).contentShape(Circle()) }.buttonStyle(.plain).hand().padding(.bottom, low).help(L("ทิ้งที่พูด", "Throw it away")).accessibilityLabel(L("ทิ้งที่พูด", "Throw it away"))
+            Listening(v: v)
+          } else {
+          plus.padding(.bottom, low).disabled(w.asks != nil && !apart || isAll).opacity((w.asks == nil || apart) && !isAll ? 1 : 0.35)
+          ComposerField(text: $w.draft, focus: w.focus, placeholder: apart ? L("ให้ทำอะไรใน worktree ใหม่", "What to do in a new worktree") : isAll ? L("ถึงทั้ง \(spots.count) ที่", "To all \(spots.count) places") + (too.map { L(" · ", ". ") + $0 } ?? "") : hint, size: size, color: T.text, hint: T.text3, maxHeight: line * most, keys: keys, onFiles: { w.attach($0, desk.reach) }).padding(.vertical, (tall - line) / 2)
+          }
+          if speaks {} else if !isEmpty, v.hasSpoken { mic(hit).padding(.bottom, low) } else if apart {
+            Button { w.isApart = false; w.focus.take() } label: { Image(systemName: "xmark").font(.system(size: 12, weight: .semibold)).foregroundStyle(T.text2).frame(width: 34, height: 34).frame(width: hit, height: hit).contentShape(Circle()) }
+              .buttonStyle(.plain).hand().padding(.bottom, low).help(L("ไม่แยก ส่งในแชทนี้", "Not apart: send it in this chat")).accessibilityLabel(L("ไม่แยก ส่งในแชทนี้", "Not apart: send it in this chat"))
+          } else if isMany, w.asks == nil, !w.isScreen {
             Button { w.toChat(); w.turn(all: !w.isAll); w.focus.call() } label: { Image(systemName: isAll ? "xmark" : "megaphone").font(.system(size: isAll ? 12 : 14, weight: .semibold)).foregroundStyle(isAll ? T.worksText : T.text2).frame(width: 34, height: 34).frame(width: hit, height: hit).contentShape(Circle()) }
               .buttonStyle(.plain).hand().disabled(!w.bags.isEmpty).opacity(w.bags.isEmpty ? 1 : 0.35).padding(.bottom, low).help(isAll ? L("ส่งที่เดียว", "Send to one") : L("ส่งถึงทุกที่", "Send to all places")).accessibilityLabel(isAll ? L("ส่งที่เดียว", "Send to one place") : L("ส่งถึงทั้ง \(spots.count) ที่", "Send to all \(spots.count) places"))
           }
-          Button { go() } label: { Image(systemName: isAll ? "megaphone.fill" : "arrow.up").font(.system(size: isAll ? 14 : 15, weight: .bold)).foregroundStyle(isEmpty ? T.text3 : T.onText).frame(width: 34, height: 34).background(isEmpty ? T.ink(0.1) : isAll ? T.works : T.text, in: .circle).frame(width: hit, height: hit).contentShape(Circle()) }
-            .holdable().hand(!isEmpty).disabled(isEmpty).accessibilityLabel(L("ส่ง", "Send")).modifier(SendMoons(desk: desk, w: w, s: s, isOn: !isEmpty && w.asks == nil, isMany: isMany && w.bags.isEmpty && !isAll)).padding(.bottom, low).help(L("ส่ง · กดค้างเพื่อเก็บไว้ก่อน", "Send. Hold it to keep the words for later"))
-        }.padding(.leading, low).padding(.trailing, low).frame(minHeight: tall).fixedSize(horizontal: false, vertical: true).background(T.ink(0.06), in: .rect(cornerRadius: tall / 2, style: .continuous)).overlay(PillRim(isAll ? T.works : T.ink(0.14), lineWidth: isAll ? 1.5 : 1, corner: tall / 2))
+          if speaks || isEmpty && desk.hasEar { ear(hit).padding(.bottom, low) } else {
+          Button { go() } label: { Image(systemName: apart ? "arrow.triangle.branch" : isAll ? "megaphone.fill" : "arrow.up").font(.system(size: isAll || apart ? 14 : 15, weight: .bold)).foregroundStyle(isEmpty ? T.text3 : T.onText).frame(width: 34, height: 34).background(isEmpty ? T.ink(0.1) : apart ? T.done : isAll ? T.works : T.text, in: .circle).frame(width: hit, height: hit).contentShape(Circle()) }
+            .holdable().hand(!isEmpty).disabled(isEmpty).accessibilityLabel(apart ? L("เริ่มใน worktree ใหม่", "Begin it in a worktree of its own") : L("ส่ง", "Send")).modifier(SendMoons(desk: desk, w: w, s: s, isOn: !isEmpty && w.asks == nil && !apart, isMany: isMany && w.bags.isEmpty && !isAll)).padding(.bottom, low).help(L("ส่ง · กดค้างเพื่อเก็บไว้ก่อน", "Send. Hold it to keep the words for later"))
+          }
+        }.padding(.leading, low).padding(.trailing, low).frame(minHeight: tall).fixedSize(horizontal: false, vertical: true).background(T.ink(0.06), in: .rect(cornerRadius: tall / 2, style: .continuous)).overlay(PillRim(speaks ? T.danger : apart ? T.done : isAll ? T.works : T.ink(0.14), lineWidth: speaks || isAll || apart ? 1.5 : 1, corner: tall / 2))
       }
     }.padding(.horizontal, 12).padding(.vertical, 11).moves(.easeOut(duration: 0.18), w.bags.count)
+      .onChange(of: s.id) { v.drops(); v.hasSpoken = false }.onChange(of: w.draft.isEmpty) { if w.draft.isEmpty { v.hasSpoken = false } }.onDisappear { v.drops() }
+      .sensoryFeedback(.impact(weight: .medium), trigger: speaks)
+      .sheet(isPresented: $w.showsSent) { SentPage(w: w, reach: desk.reach) }
       #if os(iOS)
       .modifier(FieldMoons(desk: desk, w: w, s: s))
       #endif
+  }
+  /// what is said goes behind what stands there already, and waits to be read
+  private func says(_ t: String) { w.draft = w.draft.trimmingCharacters(in: .whitespaces).isEmpty ? t : w.draft.trimmingCharacters(in: .whitespaces) + " " + t }
+  /// in the place of the arrow: with nothing written there is nothing to send. While it listens, the end of it
+  private func ear(_ hit: CGFloat) -> some View {
+    let on = v.step == .listens, words = on ? L("หยุด แล้วแปลงเป็นข้อความ", "Stop, and turn it into words") : L("พูดแทนการพิมพ์", "Speak instead of typing")
+    return Button { on ? v.ends(desk.reach, says) : v.begins(desk.reach, says) } label: {
+      Image(systemName: on ? "stop.fill" : "mic.fill").font(.system(size: on ? 13 : 15, weight: .semibold)).foregroundStyle(on ? .white : T.text).frame(width: 34, height: 34).background(on ? T.danger : T.ink(0.1), in: .circle).frame(width: hit, height: hit).contentShape(Circle())
+    }.buttonStyle(.plain).hand().disabled(v.step == .reads).opacity(v.step == .reads ? 0.4 : 1).help(words).accessibilityLabel(words)
+  }
+  /// a little more, behind words that came by voice
+  private func mic(_ hit: CGFloat) -> some View {
+    Button { v.begins(desk.reach, says) } label: { Image(systemName: "mic").font(.system(size: 15, weight: .medium)).foregroundStyle(T.text2).frame(width: 34, height: 34).frame(width: hit, height: hit).contentShape(Circle()) }.buttonStyle(.plain).hand().help(L("พูดต่อ", "Say more")).accessibilityLabel(L("พูดต่อ", "Say more"))
   }
   /// a picture or a file: camera, photos and files on an iPad, a file on a Mac. Pasting one into the field, or dropping it on the card, does the same
   private var plus: some View {
     let mark = Image(systemName: "plus").font(.system(size: 17, weight: .medium)).foregroundStyle(T.text).frame(width: desk.isPhone ? 44 : 34, height: desk.isPhone ? 44 : 34).contentShape(Circle())
     #if os(iOS)
-    return AttachMenu(add: { name, fetch in w.attach(name, nil, desk.reach, fetch) }, done: { w.focus.take() }) { mark }.tint(T.text)
+    return AttachMenu(add: { name, fetch in w.attach(name, nil, desk.reach, fetch) }, done: { w.focus.take() }, sent: { w.showsSent = true }) { mark }.tint(T.text)
     #else
     let words = L("แนบรูปหรือไฟล์", "Attach a picture or a file")
-    return Button { Mac.pickFiles { w.attach($0, desk.reach); w.focus.take() } } label: { mark }.buttonStyle(.plain).hand().help(words).accessibilityLabel(words)
+    return Menu {
+      Button(L("เลือกไฟล์หรือรูป…", "Choose files or pictures…"), systemImage: "folder") { Mac.pickFiles { w.attach($0, desk.reach); w.focus.take() } }
+      Button(L("รูปและไฟล์ที่ส่งไปแล้ว…", "Sent before…"), systemImage: "clock.arrow.circlepath") { w.showsSent = true }
+    } label: { mark }.menuIndicator(.hidden).buttonStyle(.plain).hand().help(words).accessibilityLabel(words)
     #endif
   }
 }

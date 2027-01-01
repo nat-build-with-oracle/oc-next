@@ -58,6 +58,8 @@ import UserNotifications
     func value(_ name: String) -> String? { args.firstIndex(of: "--" + name).flatMap { $0 + 1 < args.count ? args[$0 + 1] : nil } }
     isStage = value("scene") != nil || value("do") != nil
     if isStage || args.contains("--demo") || value("server") != nil { LastWords.listen() }
+    // (a chat that is shared goes straight from device to device where it can. A check may want to see the other way)
+    if ProcessInfo.processInfo.environment["OC_NEXT_NODIRECT"] == nil { ShareLines.straight = { ShareDirect() } }
     let p = Prefs.shared
     // before the made-up chats, which are written in the language of the app. What is asked for with an argument is not kept
     if isStage || (args.contains("--demo") && value("lang") != nil) {
@@ -179,8 +181,10 @@ import UserNotifications
   /// An address of this app: `oracle-one://chat/<id>?from=oracle-desk` opens that chat (Oracle Desk asks for it). Any app and any web page can open one, so it does
   /// nothing else, and a chat that is not there is not opened
   func open(_ u: URL) {
+    // (an invitation to somebody else's chat, also on a device that knows no Mac. Nothing happens by itself)
+    if !hasChats, Visits.shared.opens(u.absoluteString) { return }
     guard isOpen, u.host() == "chat", let id = u.path(percentEncoded: true).dropFirst().removingPercentEncoding, !id.isEmpty else { return }
-    if !hasChats { ownChat?(id); return }
+    if !hasChats { Visits.shared.stepsAside(); ownChat?(id); return }
     Task {
       for _ in 0..<150 where store.chat(id) == nil { try? await Task.sleep(for: .milliseconds(200)) }
       if store.chat(id) != nil { let n = lookedAt; n.go(id); n.cameFrom = Self.back(u) }
@@ -192,6 +196,7 @@ import UserNotifications
   /// what comes up now was there before somebody opened the app
   var isJustOpened: Bool { opened.timeIntervalSinceNow > -8 }
   func cameToFront() {
+    Visits.shared.comesBack()
     store.isFront = true
     opened = .now
     guard !isPicture, let since = left else { return }
@@ -222,9 +227,19 @@ import UserNotifications
   /// in the background iOS gives about half a minute: an answer that ends in it is still told. After that purrbot goes on
   /// alone and the app reads what it missed when it is opened again.
   func isBehind() {
+    letsVisitGo()
     guard !isPicture else { return }
     isAway()
     if isBusy { staysAwhile() } else { hangUp() }
+  }
+  /// A friend's chat: its lines end properly, in the second that this takes, or the other side would wait for one who does not hear
+  private func letsVisitGo() {
+    guard Visits.shared.now != nil else { return }
+    var t = UIBackgroundTaskIdentifier.invalid
+    func ends() { if t != .invalid { UIApplication.shared.endBackgroundTask(t); t = .invalid } }
+    t = UIApplication.shared.beginBackgroundTask { MainActor.assumeIsolated { ends() } }
+    Visits.shared.goesBehind()
+    Task { try? await Task.sleep(for: .seconds(1.5)); ends() }
   }
   /// The app sleeps in a moment, and its line stays open without anybody at this end. A Mac would look around for it once a second, all night
   private func hangUp() { if places, left != nil, !isDemo { store.rest() } }

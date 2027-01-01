@@ -24,6 +24,8 @@ public struct PartsMenu: View {
   /// which button's words are being written, and what
   @State private var writes: String?
   @State private var draft = ""
+  /// the words of that button: the field says what is wanted in it (a sentence, a name)
+  @State private var asked = ""
   @FocusState private var on: Bool
   private var isTouch: Bool { line > 40 }
   public var body: some View {
@@ -101,7 +103,7 @@ public struct PartsMenu: View {
     switch b.deed {
     case .press(let p, let v): does(.press(p, value: v))
     case .open(let a): does(.open(a))
-    case .words(let p): (writes, draft) = (p, ""); types(true); on = true
+    case .words(let p): (writes, draft, asked) = (p, "", b.words); types(true); on = true
     case .time: break
     }
   }
@@ -109,11 +111,11 @@ public struct PartsMenu: View {
   @ViewBuilder private func buttons(_ all: [Parts.Button]) -> some View {
     if let w = writes {
       HStack(spacing: 6) {
-        TextField(L("เขียนประโยคของคุณ", "Write your sentence"), text: $draft, axis: .vertical).textFieldStyle(.plain).font(look.row.font).foregroundStyle(look.text).lineLimit(1...4).focused($on).onSubmit { finish(w) }
+        TextField(asked, text: $draft, axis: .vertical).textFieldStyle(.plain).font(look.row.font).foregroundStyle(look.text).lineLimit(1...4).focused($on).accessibilityLabel(asked).onSubmit { finish(w) }
           .onKeyPress(.escape) { stop(); return .handled }
           // (on a device a Return is a new line in such a field; one that was typed is meant as a Return)
           .onChange(of: draft) { if draft.last?.isNewline == true { draft.removeLast(); finish(w) } }.padding(.vertical, 7)
-        Button { finish(w) } label: { Image(systemName: "checkmark").font(.system(size: isTouch ? 15 : 12, weight: .bold)).foregroundStyle(look.onText).frame(width: line - 6, height: line - 6).background(look.text, in: .circle).contentShape(Circle()) }.buttonStyle(.plain).hand().accessibilityLabel(L("เก็บประโยคนี้", "Keep this sentence"))
+        Button { finish(w) } label: { Image(systemName: "checkmark").font(.system(size: isTouch ? 15 : 12, weight: .bold)).foregroundStyle(look.onText).frame(width: line - 6, height: line - 6).background(look.text, in: .circle).contentShape(Circle()) }.buttonStyle(.plain).hand().accessibilityLabel(L("เสร็จ", "Done"))
       }.padding(.leading, 13).padding(.trailing, 7).frame(minHeight: line + 8).background(look.text.opacity(0.06), in: .rect(cornerRadius: 12, style: .continuous)).overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(look.text.opacity(0.28), lineWidth: 1.5)).padding(.horizontal, 4)
     } else {
       HStack(spacing: 4) {

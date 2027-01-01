@@ -13,6 +13,14 @@ enum Reading {
   }
   /// the list is JSON over many lines, and what follows it is not
   private static func saved(_ d: Data) -> [Machines] { ((try? JSONDecoder().decode([Machines].self, from: d.range(of: Data("\n@@ALSO\n".utf8)).map { d[..<$0.lowerBound] } ?? d)) ?? []).filter { $0.enabled != false } }
+  /// one line of that list, in its order
+  struct Listed: Equatable, Sendable { var target: String, session: String, name: String }
+  static func listed(_ d: Data) -> [Listed] { saved(d).compactMap { m in let s = m.session ?? "default"; return Scripts.isWord(s) ? Listed(target: m.target, session: s, name: called(m.label ?? "") ?? s) : nil } }
+  /// what it says of an account. own: the addresses that lead to this very one
+  static func lines(_ all: [Listed], of a: Account, own: Set<Account>) -> [String: AccountState.Line]? {
+    guard !all.isEmpty else { return nil }
+    return Dictionary(all.enumerated().filter { _, m in let to = Account(m.target); return to == a || a.isHere && own.contains(to) }.map { ($1.session, AccountState.Line(at: $0, name: $1.name)) }, uniquingKeysWith: { x, _ in x })
+  }
   /// Two herdr sessions that belong together under different names: agents of `far` on `target`, whose folder has `folder` in it, belong to
   /// `session` as well. herdr-peers keeps them in ~/.config/herdr/peers-also.tsv, and so ⌘J reaches the same agents here as in the terminal
   struct Also: Codable, Equatable, Sendable { var session: String; var target: String; var far: String; var folder: String }
@@ -43,10 +51,18 @@ enum Reading {
   static func look(_ d: Data, _ account: Account) -> (user: String, host: String, bodies: [Body], sessions: [String], pictures: [Own], folders: [String: String])? {
     var user = "", host = "", at = "", isFiles = false, sessions: [String] = [], pictures: [Own] = []
     var out: [Body] = [], files: [String: (Double, Double)] = [:], folders: [String: String] = [:]
+    /// those of this herdr session of whom it does not say which conversation they have
+    var mute: [String: (Agent, Int)] = [:]
+    func takes(_ a: Agent, _ s: String, _ seat: Int) {
+      var b = Body(id: s, session: s, account: account, user: user, host: host, hsession: at, pane: a.pane_id, name: a.name, title: a.terminal_title_stripped ?? "", agent: a.agent ?? "", status: a.agent_status ?? "unknown", cwd: a.cwd ?? "")
+      b.seat = seat
+      out.append(b)
+    }
     for line in String(decoding: d, as: UTF8.self).split(separator: "\n") {
       if line.hasPrefix("@@WHO ") { let w = line.split(separator: " "); if w.count > 2 { (user, host) = (String(w[1]), account.called ?? String(w[2]).lowercased()) }; continue }
-      if line.hasPrefix("@@IN ") { at = String(line.dropFirst(5)); if Scripts.isWord(at) { sessions.append(at) }; continue }
+      if line.hasPrefix("@@IN ") { at = String(line.dropFirst(5)); mute = [:]; if Scripts.isWord(at) { sessions.append(at) }; continue }
       if line == "@@FILES" { isFiles = true; continue }
+      if line.hasPrefix("@@TALKS ") { let w = line.split(separator: " ").map(String.init); if w.count == 3, Scripts.isSession(w[2]), let (a, seat) = mute[w[1]] { mute[w[1]] = nil; takes(a, w[2], seat) }; continue }
       if line.hasPrefix("@@SPACES ") {
         for w in (try? JSONDecoder().decode(Spaces.self, from: Data(line.dropFirst(9).utf8)))?.result?.workspaces ?? [] {
           let own = out.indices.filter { out[$0].hsession == at && out[$0].pane.hasPrefix(w.workspace_id + ":") }
@@ -68,10 +84,9 @@ enum Reading {
         let w = line.split(separator: " ")
         if w.count > 2, let size = Double(w[1]), let time = Double(w[2]) { files[String(w[0])] = (size, time * 1000); if w.count > 3 { folders[String(w[0])] = String(w[3]) } }
       } else if let rows = try? JSONDecoder().decode(Agents.self, from: Data(line.utf8)).result?.agents, Scripts.isWord(at) {
-        for a in rows {
-          // an agent without a Claude Code conversation (a shell, another tool) has nothing to read here
-          guard let s = a.agent_session?.value, Scripts.isSession(s), Scripts.isWord(a.pane_id) else { continue }
-          out.append(Body(id: s, session: s, account: account, user: user, host: host, hsession: at, pane: a.pane_id, name: a.name, title: a.terminal_title_stripped ?? "", agent: a.agent ?? "", status: a.agent_status ?? "unknown", cwd: a.cwd ?? ""))
+        for (i, a) in rows.enumerated() where Scripts.isWord(a.pane_id) {
+          // an agent without a Claude Code conversation (a shell, another tool) has nothing to read here. (Of one that only herdr cannot name the next line may say it)
+          if let s = a.agent_session?.value, Scripts.isSession(s) { takes(a, s, i + 1) } else { mute[a.pane_id] = (a, i + 1) }
         }
       }
     }
@@ -161,7 +176,7 @@ enum Reading {
       return WireMessage(role: "user", uuid: id, at: at, blocks: blocks(p))
     }
     guard let role = o["type"] as? String, role == "user" || role == "assistant", let m = o["message"] as? [String: Any], let c = m["content"] else { return nil }
-    return WireMessage(role: role, uuid: id, model: m["model"] as? String, at: at, blocks: blocks(c))
+    return WireMessage(role: role, uuid: id, model: m["model"] as? String, effort: o["effort"] as? String, at: at, blocks: blocks(c))
   }
   /// one line of Codex's, told the way Claude Code tells it: who said it, what it ran, and what came back
   private static func codex(_ p: [String: Any], _ at: Double?) -> WireMessage? {
@@ -236,8 +251,14 @@ enum Reading {
     }
   }
 
-  /// cursor: the number it stands at, one more than the last for the line under the boxes that sends them. sends: there is such a line
-  struct Menu { var wire: WireMenu; var cursor: Int; var sends = false }
+  /// cursor: the number it stands at, one more than the last for the line under the boxes that sends them. sends: there is such a line. marks: by which lines, as they are drawn, one sees that
+  /// this question stands there, where the cursor is, and what is ticked (Scripts.alone)
+  struct Menu { var wire: WireMenu; var cursor: Int; var sends = false; var marks: [String] = [] }
+  /// The last lines of what is asked, and the choices. (What counts down is another line every second)
+  private static func marks(_ asked: some Sequence<String>, _ rows: [String]) -> [String] {
+    let still = asked.prefix { !$0.contains("⚠") }.map { $0.trimmingCharacters(in: .whitespaces) }.filter { l in !l.isEmpty && l.firstMatch(of: /\d:\d\d/) == nil && l.contains { $0.isLetter || $0.isNumber } }
+    return still.suffix(12) + rows.map { $0.trimmingCharacters(in: .whitespaces) }
+  }
   nonisolated(unsafe) private static let option = /^(\s*(?:(❯|›|>)\s*)?)(\d+)\.\s+(.+)$/, box = /^\[(.)\]\s+(.+)$/
   /// where a line begins, behind the cursor
   private static func start(_ l: String) -> Int { l.firstIndex { !$0.isWhitespace && !"❯›>".contains($0) }.map { l.distance(from: l.startIndex, to: $0) } ?? -1 }
@@ -256,7 +277,7 @@ enum Reading {
     for first in block.indices where block[first].firstMatch(of: option)?.3 == "1" {
       guard let c = choices(block, from: first) else { continue }
       let told = question(Array(block[..<first]), isReview: block[first].contains("Submit answers"))
-      return Menu(wire: WireMenu(question: told.lines, options: c.options, left: told.left), cursor: c.cursor, sends: c.sends)
+      return Menu(wire: WireMenu(question: told.lines, options: c.options, left: told.left), cursor: c.cursor, sends: c.sends, marks: marks(block[..<first], c.drawn))
     }
     return plainMenu(Array(lines[(rule.map { $0 + 1 } ?? 0)...]))
   }
@@ -267,32 +288,32 @@ enum Reading {
     guard let keys = lines.lastIndex(where: { !isBlank($0) }), lines[keys].range(of: #"^\s*enter to (confirm|continue|select)\b"#, options: [.regularExpression, .caseInsensitive]) != nil,
       let end = lines[..<keys].lastIndex(where: { !isBlank($0) }) else { return nil }
     let first = lines[..<end].lastIndex(where: isBlank).map { $0 + 1 } ?? 0
-    var rows: [(label: String, sub: [String])] = [], cursor = 0, column = -1
+    var rows: [(label: String, sub: [String])] = [], cursor = 0, column = -1, drawn: [String] = []
     for l in lines[first...end] {
       let marked = l.prefixMatch(of: /\s*[❯›>]\s/) != nil, at = start(l), words = l.trimmingCharacters(in: CharacterSet(charactersIn: "❯›> \t"))
       if column < 0 { column = at }
       // (what is said about a choice stands further in; what stands further out belongs to something else)
       if at > column, !marked, !rows.isEmpty { rows[rows.count - 1].sub.append(words); continue }
       guard at == column, !"↑↓".contains(words.first ?? "↑") else { return nil }
-      rows.append((words, []))
+      rows.append((words, [])); drawn.append(l)
       if marked { guard cursor == 0 else { return nil }; cursor = rows.count }
     }
     guard (2...9).contains(rows.count), cursor > 0 else { return nil }
     let told = question(lines[..<first].filter { !isBlank($0) }, isReview: false)
     guard !told.lines.isEmpty else { return nil }
-    return Menu(wire: WireMenu(question: told.lines, options: rows.enumerated().map { i, r in WireAskOption(n: i + 1, label: r.label, sub: r.sub.isEmpty ? nil : r.sub.joined(separator: " "), text: nil, on: nil) }, left: told.left), cursor: cursor)
+    return Menu(wire: WireMenu(question: told.lines, options: rows.enumerated().map { i, r in WireAskOption(n: i + 1, label: r.label, sub: r.sub.isEmpty ? nil : r.sub.joined(separator: " "), text: nil, on: nil) }, left: told.left), cursor: cursor, marks: marks(lines[..<first], drawn))
   }
   /// The choices that begin at this line. nil: fewer than two, or no cursor among them, and then nobody can say which way to go
-  private static func choices(_ block: [String], from first: Int) -> (options: [WireAskOption], cursor: Int, sends: Bool)? {
+  private static func choices(_ block: [String], from first: Int) -> (options: [WireAskOption], cursor: Int, sends: Bool, drawn: [String])? {
     guard let column = block[first].firstMatch(of: option)?.1.count else { return nil }
-    var rows: [(label: String, at: Int, tick: Substring?, words: String, sub: [String])] = [], cursor = 0, sends = false
+    var rows: [(label: String, at: Int, tick: Substring?, words: String, sub: [String])] = [], cursor = 0, sends = false, drawn: [String] = []
     for i in first..<block.count {
       let l = block[i], marked = l.prefixMatch(of: /\s*[❯›>]/) != nil
       // every number stands in the same column (10 begins one to the left of 9): what is said about a choice may begin with "2. ", and stands further in
       if let m = l.firstMatch(of: option), m.1.count == column || m.1.count + m.3.count - 1 == column {
         guard Int(m.3) == rows.count + 1 else { break }
         let label = String(m.4), b = label.firstMatch(of: box)
-        rows.append((label, l.count - label.count, b?.1, b.map { String($0.2) } ?? label, []))
+        rows.append((label, l.count - label.count, b?.1, b.map { String($0.2) } ?? label, [])); drawn.append(l)
         if marked { cursor = rows.count }
         continue
       }
@@ -300,7 +321,7 @@ enum Reading {
       guard start(l) >= column, let last = rows.last else { break }
       // "Submit", or "Next" when more questions follow: where the boxes begin, under the last one. What belongs to a box stands further in
       if last.tick != nil, start(l) == last.at, (i + 1 < block.count ? start(block[i + 1]) : -1) < column {
-        sends = true
+        sends = true; drawn.append(l)
         if marked { cursor = rows.count + 1 }
         break
       }
@@ -313,7 +334,7 @@ enum Reading {
       let own = several && i == rows.count - 1, sub = r.sub.joined(separator: " "), label = (several ? r.words : r.label) + (own && !sub.isEmpty ? " " + sub : "")
       return WireAskOption(n: i + 1, label: label, sub: own || sub.isEmpty ? nil : sub, text: own || label.lowercased().hasPrefix("type something") ? true : nil, on: several ? r.tick != " " : nil)
     }
-    return (options, cursor, several)
+    return (options, cursor, several, drawn)
   }
   /// what stands over the choices, without its frame and its clock. isReview: the answers are listed before they are sent
   private static func question(_ above: [String], isReview: Bool) -> (lines: [String], left: Int?) {

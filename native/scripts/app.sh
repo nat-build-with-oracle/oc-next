@@ -1,5 +1,6 @@
 #!/bin/bash
 # Builds a real .app: scripts/app.sh maus|grok|open|one|desk|all  →  dist/Oracle Maus.app
+# discord: Oracle Discord, a prototype and not among "all" (../channel/APP.md)  →  dist/Oracle Discord.app
 # desk-lab: a second Oracle Desk beside the first, to try what is new (Lab.swift)  →  dist/Oracle Desk Lab.app
 # Signed with the Apple Development identity when there is one (macOS then remembers what you allowed), else ad hoc.
 set -euo pipefail
@@ -43,22 +44,32 @@ for app in "$@"; do
   <key>NSAppTransportSecurity</key><dict><key>NSAllowsLocalNetworking</key><true/></dict>
 </dict></plist>
 PLIST
+  # the field of a chat and the voice orb hear the microphone after a press (VoiceIn.swift, VoicePage.swift). The hardened runtime wants to be told so, and macOS shows the sentence when it asks
+  rights=()
+  if [ "$app" = desk ]; then
+    plutil -insert NSMicrophoneUsageDescription -string "When you press the microphone: what you say becomes words in the field of a chat, for you to read first, or the voice orb moves with it. No recording is kept. พูดแล้วกลายเป็นข้อความในช่องแชทให้อ่านก่อนส่ง หรือให้ลูกแก้วขยับตาม ไม่เก็บเสียงไว้" "$to/Info.plist"
+    rights=(--entitlements scripts/desk.entitlements)
+  fi
   # a locked key chain (a terminal without a login) gives no certificate: ad hoc then, and macOS asks once more for what it had allowed
+  # a chat that is shared goes straight to the friend's device: macOS asks for the local network when that one stands in the same (ShareDirect.swift), and shows this. After a no it goes over the server
+  case "$app" in one|desk) plutil -insert NSLocalNetworkUsageDescription -string "When you share a chat with somebody in the same network, it goes straight to their device. ใช้ตอนแชร์แชทกับคนที่อยู่เน็ตเดียวกัน จะได้ส่งถึงเครื่องเขาตรง ๆ" "$to/Info.plist" ;; esac
   # an address of its own: Oracle Desk asks Oracle One for a chat with it, and that one leads back (Boot.open)
   case "$app" in one|desk) plutil -insert CFBundleURLTypes -json "[{\"CFBundleURLName\":\"com.buildwithoracle.ocnext.$id\",\"CFBundleURLSchemes\":[\"$scheme\"]}]" "$to/Info.plist" ;; esac
   # the apps that come with it (Plugin.ours), with their sources; its signature seals them, too
   if [ "$app" = one ]; then
     [ ! -d "$to/Resources/apps" ] || find "$to/Resources/apps" -type f -delete
-    for p in plan-left who-waits deploys one-thing ready-words remind-me; do
+    for p in plan-left who-waits deploys one-thing ready-words remind-me bud bring; do
       [ -f "plugins/$p/plugin.wasm" ] || { echo "plugins/$p is not there: the app goes out without it" >&2; continue; }
       mkdir -p "$to/Resources/apps/$p"; cp plugins/$p/plugin.json plugins/$p/plugin.wasm plugins/$p/*.ts "$to/Resources/apps/$p/"
     done
   fi
   # the command `desk`, for a terminal and for an AI (Tell.swift)
   if [ "$app" = desk ]; then printf '%s\n' '#!/bin/sh' '# asks the Oracle Desk that is open on this Mac: desk help' 'me="$0"; [ ! -L "$me" ] || me="$(readlink "$me")"' 'exec "$(cd "$(dirname "$me")" && pwd)/../MacOS/OracleDesk" tell "$@"' > "$to/Resources/desk"; chmod +x "$to/Resources/desk"; fi
+  # the gateway it runs, as it is
+  if [ "$app" = discord ]; then mkdir -p "$to/Resources/gateway"; cp ../channel/gateway/*.ts "$to/Resources/gateway/"; cp ../channel/NOTICE ../channel/LICENSE-APACHE-2.0 "$to/Resources/gateway/"; fi
   # programs of oracles may draw in it (docs/plan-guests.md)
   [ "$app" != desk ] || scripts/guest-point.sh "dist/$name.app"
   # (--options runtime: no variable of whoever starts it can put other code into it, and no debugger holds on to it. Oracle One's item in the Keychain is open to whatever runs in there)
-  codesign --force --options runtime --sign "${sign:--}" "dist/$name.app" || { echo "signed ad hoc: the key chain gave no certificate" >&2; codesign --force --options runtime --sign - "dist/$name.app"; }
+  codesign --force --options runtime ${rights[@]+"${rights[@]}"} --sign "${sign:--}" "dist/$name.app" || { echo "signed ad hoc: the key chain gave no certificate" >&2; codesign --force --options runtime --sign - "dist/$name.app"; }
   echo "dist/$name.app"
 done

@@ -29,17 +29,17 @@ public struct MarkdownStyle {
 }
 
 public struct MarkdownView: View, @MainActor Equatable {
-  let text: String, style: MarkdownStyle, find: String
-  /// find: words to mark (search in a chat)
-  public init(_ text: String, style: MarkdownStyle, find: String = "") { self.text = text; self.style = style; self.find = find }
+  let text: String, style: MarkdownStyle, find: String, stranger: Bool
+  /// find: words to mark (search in a chat). ofStranger: out of somebody else's chat
+  public init(_ text: String, style: MarkdownStyle, find: String = "", ofStranger: Bool = false) { self.text = text; self.style = style; self.find = find; stranger = ofStranger }
   public static func == (a: Self, b: Self) -> Bool { a.text == b.text && a.find == b.find && a.style.size == b.style.size }
-  public var body: some View { Scaled(text: text, style: style, find: find) }
+  public var body: some View { Scaled(text: text, style: style, find: find, stranger: stranger) }
 }
 /// inside, so that a new text size draws again what is otherwise the same
 private struct Scaled: View {
-  let text: String, style: MarkdownStyle, find: String
+  let text: String, style: MarkdownStyle, find: String, stranger: Bool
   @Environment(\.dynamicTypeSize) private var reader
-  var body: some View { Blocks(blocks: Markdown.blocks(text), style: style.scaled(Role.factor(reader)), find: find) }
+  var body: some View { Blocks(blocks: Markdown.blocks(text, ofStranger: stranger), style: style.scaled(Role.factor(reader)), find: find) }
 }
 
 extension MarkdownStyle {

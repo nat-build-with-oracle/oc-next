@@ -39,6 +39,9 @@ struct DoorNews: Codable, Sendable, Equatable {
   /// whose canvases there are, in a few words each. The first line has them, also when there are none: a Mac's app without them is older than canvases are, and is told of
   /// no deed. The rows are asked for when somebody looks (GET /one/canvas), a picture when it is on the screen
   var canvases: [String: SlateHead]?
+  /// The chats that this Mac has open to friends (Share/Sharing.swift), all of them whenever one is another one. The first line has them, also when there are none: a Mac's app without them is
+  /// older than that, and no chat can be shared through it
+  var shares: [ShareNow]?
   /// what the oracles are after (Mission.swift). An older Mac's app tells of none
   var missions: [String: Mission]?
   var oldMissions: [String: [Mission]]?
@@ -53,6 +56,8 @@ struct DoorKnown: Codable, Sendable { var lasts: [String: Double]; var every: Do
 struct DoorTalk: Codable, Sendable { var same: Bool?; var etag: String?; var from: String?; var messages: [WireMessage]? }
 /// files: as `/one/file` named them. anyway: let it sleep, also when something stops with it
 struct DoorWords: Codable, Sendable { var id: String; var text: String?; var files: [String]?; var anyway: Bool? }
+/// POST /one/end: servers of this one, by the ids that `/one/servers` gave them
+struct DoorServers: Codable, Sendable { var id: String; var servers: [String] }
 /// POST /one/restart. token: the name of one, never a key
 struct DoorRestart: Codable, Sendable { var id: String; var token: String?; var words: String? }
 /// menu: the question it answers. Another one may stand there when it arrives
@@ -61,7 +66,12 @@ struct DoorChoice: Codable, Sendable { var id: String; var menu: WireMenu; var o
 struct DoorOpen: Codable, Sendable { var account: String; var session: String; var folder: String }
 struct DoorVerdict: Codable, Sendable { var id: String; var allow: Bool; var always: Bool; var reason: String? }
 struct DoorStop: Codable, Sendable { var turn: String; var id: String? }
+/// POST /one/sent: all pictures older than the last so many are offered to be cleared away, 0 for none
+struct DoorKeeps: Codable, Sendable { var most: Int }
 struct DoorIDs: Codable, Sendable { var ids: [String] }
+/// POST /one/turns: who did how much between these two moments, seconds
+struct DoorDay: Codable, Sendable { var ids: [String]; var from: Double; var to: Double }
+struct DoorGather: Codable, Sendable { var ids: [String], name: String }
 /// GET /one/canvas: all that lies on one, and the mark by which the news call it
 struct DoorSlate: Codable, Sendable { var mark: String; var rows: [SlateRow] }
 /// POST /one/canvas/put: a picture that `/one/file` took, onto this canvas ("": the person's own)

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # Stands in for Claude Code in scripts/sleep.sh: a prompt between two rules, a transcript, and what the real one (2.1.358) does when one leaves it or comes back. Nobody's
 # account, no model. What it hears goes into ~/heard.
-#   LONG works until Esc · BACK leaves something running in the background · ASK asks something · STUBBORN does not go
+#   LONG works until Esc · BACK leaves something running in the background · ASK asks something · STUBBORN does not go · SERVE NAME [deaf] [inside|tool] starts server.py
 # In its folder: .trust (it asks whether it may trust the files there), .long (it offers a summary when it is resumed); ~/slow: so many seconds until its prompt is there
 import json, os, select, subprocess, sys, termios, time, tty, uuid, signal
 home, args = os.path.expanduser("~"), sys.argv[1:]
@@ -15,7 +15,7 @@ if sid and not os.path.exists(talk): print(f"No conversation found with session 
 if not sid: sid = str(uuid.uuid4()); talk = f"{folder}/{sid}.jsonl"
 os.makedirs(folder, exist_ok=True); os.makedirs(home + "/.claude/sessions", exist_ok=True)
 pid = f"{home}/.claude/sessions/{os.getpid()}.json"
-said, field, state, behind, menu, queue, stubborn = [], "", "idle", 0, None, [], False
+said, field, kept, state, behind, menu, queue, stubborn = [], "", "", "idle", 0, None, [], False
 if os.path.exists(talk): said = [(json.loads(l)["type"], json.loads(l)["message"]["content"]) for l in open(talk)]
 old = termios.tcgetattr(0); tty.setraw(0)
 def out(s): sys.stdout.write(s.replace("\n", "\r\n")); sys.stdout.flush()
@@ -34,7 +34,8 @@ def draw():
         s += "─" * w + "\n" + "".join(" " + l + "\n" for l in menu["head"]) + "\n" + "".join(f" {'❯' if i == menu['at'] else ' '} {menu['mark'](i)}{c}\n" for i, c in enumerate(menu["all"])) + "\n " + menu["keys"] + "\n"
         return out(s)
     if state == "working": s += "\n● Warping… (2s · ↓ 20 tokens)\n"
-    s += rule
+    # (over its field stands what it tells: that a draft is put aside, Ctrl+S)
+    s += ("draft stashed".rjust(w - 2) if kept else "") + "\n" + rule
     # (a word that does not fit goes on in the next row, as in the real one)
     rows = []
     for l in field.split("\n"):
@@ -59,6 +60,11 @@ def go(words):
     if "LONG" in words: state = "working"; return
     if "BACK" in words: behind = 1
     if "STUBBORN" in words: stubborn = True
+    if words.startswith("SERVE "):
+        # (as an agent does it: through a shell, that is gone at once, or stays with it for as long as it is a task in the background. tool: as Claude Code starts its own tools, without one)
+        what, env = [sys.executable, home + "/server.py"] + words.split()[1:], {**os.environ, "SERVER_KEY": "sk-ant-secret"}
+        how = [] if "tool" in words else ["/bin/bash", "-c", '"$0" "$@"; true' if "inside" in words else 'nohup "$0" "$@" > /dev/null 2>&1 &']
+        subprocess.Popen(how + what, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True, env=env)
     if "ASK" in words: return ask(["Which colour do you like?"], ["Red", "Green"], lambda n: write("assistant", "You like " + ["Red", "Green"][n]) if n is not None else None, "↑/↓ to navigate · enter to select · esc to cancel", numbers=True)
     write("assistant", "I heard: " + words)
 def begin():
@@ -89,11 +95,11 @@ while True:
         if buf.startswith(b"\x1b[200~"):
             if b"\x1b[201~" not in buf: break
             text, buf = buf[6:].split(b"\x1b[201~", 1); field += text.decode("utf8", "replace").replace("\r", "\n"); continue
-        for seq, name in ((b"\x1b[A", "up"), (b"\x1b[B", "down"), (b"\x1bOA", "up"), (b"\x1bOB", "down"), (b"\r", "enter"), (b"\x03", "clear"), (b"\x15", "clear"), (b"\x1b", "esc")):
+        for seq, name in ((b"\x1b[A", "up"), (b"\x1b[B", "down"), (b"\x1bOA", "up"), (b"\x1bOB", "down"), (b"\r", "enter"), (b"\x03", "clear"), (b"\x15", "clear"), (b"\x13", "aside"), (b"\x1b", "esc")):
             if buf.startswith(seq): buf = buf[len(seq):]; key = name; break
         else:
             # (letters that come at once are taken as they are, also with a line break in them)
-            n = next((i for i, c in enumerate(buf) if c in b"\r\x1b\x03\x15"), len(buf)); part, buf = buf[:n], buf[n:]
+            n = next((i for i, c in enumerate(buf) if c in b"\r\x1b\x03\x15\x13"), len(buf)); part, buf = buf[:n], buf[n:]
             if not menu: field += part.decode("utf8", "replace")
             continue
         if menu:
@@ -105,6 +111,9 @@ while True:
             words, field = field, ""
             if state == "working" and words != "/exit": queue.append(words)
             else: go(words)
+            # (it comes back by itself, but not a shell line or half a command)
+            if kept and kept[0] not in "/!": field, kept = kept, ""
         elif key == "clear": field = ""
+        elif key == "aside": field, kept = ("", field) if field else (kept, "")
         elif key == "esc" and state == "working": state = "idle"; write("assistant", "Interrupted")
     draw()

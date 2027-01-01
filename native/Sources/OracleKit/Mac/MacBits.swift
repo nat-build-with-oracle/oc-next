@@ -74,6 +74,9 @@ private struct Lights: NSViewRepresentable {
       DispatchQueue.main.async { [weak self] in self?.place() }
     }
     @objc func place() {
+      // The made-up computers are the same app with the same settings: under the name that SwiftUI gives the window, AppKit would keep how large they were made, and the person's own window
+      // would open so. (Here, not once: SwiftUI gives the name when it likes)
+      if Boot.shared?.store.isDemo == true, let w = window, !w.frameAutosaveName.isEmpty { w.setFrameAutosaveName("") }
       guard let w = window, !w.styleMask.contains(.fullScreen), let close = w.standardWindowButton(.closeButton), let bar = close.superview?.superview else { return }
       let h = y * 2, frame = NSRect(x: 0, y: w.frame.height - h, width: w.frame.width, height: h)
       if bar.frame != frame { bar.frame = frame }

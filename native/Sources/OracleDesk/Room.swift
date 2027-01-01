@@ -30,7 +30,18 @@ struct SharedRoom: Identifiable, Equatable {
   let both = Both()
   /// how high the field with the names over it is: what is told meanwhile stands above it
   var foot: CGFloat = 108
-  init(_ r: SharedRoom) { (id, name, host) = (r.id, r.name, r.host); sits(r.all, []) }
+  /// how they sit, and who is in front (RoomShape.swift). nil: nobody has chosen
+  var chosen: RoomShape? { didSet { keeps() } }
+  var front: String? { didSet { keeps() } }
+  private let remembers: Bool
+  /// (two rooms on two computers may have one name)
+  private static func key(_ name: String, _ host: String) -> String { "room " + host + " " + name }
+  private func keeps() { if remembers { UserDefaults.standard.set([chosen?.rawValue ?? "", front ?? ""], forKey: Self.key(name, host)) } }
+  init(_ r: SharedRoom, remembers: Bool = false) {
+    (id, name, host, self.remembers) = (r.id, r.name, r.host, remembers)
+    if remembers, let was = UserDefaults.standard.stringArray(forKey: Self.key(r.name, r.host)), was.count == 2 { (chosen, front) = (RoomShape(rawValue: was[0]), was[1].isEmpty ? nil : was[1]) }
+    sits(r.all, [])
+  }
   var mine: Set<String> { Set(all.compactMap { $0.session?.session }) }
   /// Who came sits down, and who sleeps now keeps the seat: a word wakes it there. in: the room they are in by now
   func sits(_ here: [Session], _ others: [Session], in now: String? = nil) {
@@ -60,7 +71,7 @@ extension Desk {
     }
   }
   func wake(room all: [Session]) { let ids = all.filter(\.isAsleep).map(\.id); guard !ids.isEmpty else { return }; Task { await Resting.shared.wake(room: ids, reach) } }
-  func enter(_ r: SharedRoom) { (horn, seek) = (nil, nil); seats = Seats(r) }
+  func enter(_ r: SharedRoom) { (horn, seek) = (nil, nil); seats = Seats(r, remembers: remembers) }
   func leaveRoom() { seats?.both.focus.drop(); seats = nil }
   /// with every look at the computers
   func meetsRoom() {
@@ -102,7 +113,7 @@ struct RoomsLine: View {
     let all = desk.rooms, side: CGFloat = narrow ? 24 : 40
     if !all.isEmpty {
       VStack(alignment: .leading, spacing: 14) {
-        HStack(spacing: 8) { Txt(L("ห้อง", all.count == 1 ? "Room" : "Rooms"), .crew, T.text); if all.count > 1 { Txt("\(all.count)", .crew.weight(.regular), T.text2).monospacedDigit() }; Spacer(minLength: 0) }.accessibilityElement(children: .combine).accessibilityAddTraits(.isHeader).padding(.horizontal, side)
+        HStack(spacing: 8) { Txt(L("ห้อง", all.count == 1 ? "Room" : "Rooms"), .crew, T.text); if all.count > 1 { Txt("\(all.count)", .crew.weight(.regular), T.text2).monospacedDigit() }; Image(systemName: "chevron.right").font(.system(size: 12, weight: .bold)).foregroundStyle(T.text2); Spacer(minLength: 0) }.contentShape(Rectangle()).onTapGesture { desk.show(.rooms) }.hand().accessibilityElement(children: .combine).accessibilityAddTraits([.isHeader, .isButton]).accessibilityAction { desk.show(.rooms) }.padding(.horizontal, side)
         ScrollView(.horizontal) { HStack(spacing: 12) { ForEach(all) { RoomTile(desk: desk, r: $0) } }.padding(.horizontal, side) }.scrollIndicators(.hidden).scrollBounceBehavior(.basedOnSize, axes: .horizontal)
       }.padding(.top, 18).padding(.bottom, 22).overlay(alignment: .top) { Rectangle().fill(T.line).frame(height: 1).padding(.horizontal, narrow ? 8 : 24) }
     }
@@ -137,7 +148,7 @@ private struct RoomTile: View {
         if r.isAsleep { Image(systemName: Resting.moon).font(.system(size: 15, weight: .medium)).foregroundStyle(T.text2).padding(.trailing, 4) }
       // (every box as high as one with two rows of faces)
       }.padding(12).frame(width: 264, height: size * 2 + 6 + 24).background(T.card, in: .rect(cornerRadius: 24, style: .continuous)).overlay(RoundedRectangle(cornerRadius: 24, style: .continuous).fill(T.ink(over ? 0.05 : 0))).contentShape(.rect(cornerRadius: 24, style: .continuous))
-    }.buttonStyle(.plain).hand().onHover { over = $0 }.accessibilityLabel(L("ห้อง \(r.name)", "Room \(r.name)") + ", " + r.all.map { desk.names[$0.id] ?? $0.soul }.joined(separator: ", ") + ", " + says)
+    }.buttonStyle(.plain).hand().onHover { over = $0 }.contextMenu { RoomDeeds(desk: desk, r: r) }.accessibilityLabel(L("ห้อง \(r.name)", "Room \(r.name)") + ", " + r.all.map { desk.names[$0.id] ?? $0.soul }.joined(separator: ", ") + ", " + says)
   }
 }
 
@@ -149,17 +160,17 @@ struct RoomPage: View {
   @State private var at: UUID?
   var body: some View {
     GeometryReader { g in
-      let slim = g.size.width < 640, n = t.all.count, columns = n < 2 ? 1 : n > 4 && g.size.width >= 1400 ? 3 : 2, gap: CGFloat = 12, side: CGFloat = slim ? 12 : 20
+      let slim = g.size.width < 640, n = t.all.count, side: CGFloat = slim ? 12 : 20
       VStack(spacing: 0) {
         head(slim).padding(.leading, slim ? 18 : 26).padding(.trailing, side).padding(.top, Self.top).padding(.bottom, 10)
         if slim {
           // (one after the other, with a bit of the next one in sight)
-          ScrollView(.horizontal) { LazyHStack(spacing: 10) { ForEach(t.all) { w in RoomSeat(desk: desk, w: w).frame(width: g.size.width - 2 * side - (n > 1 ? 14 : 0)).id(w.id) } }.scrollTargetLayout() }
+          ScrollView(.horizontal) { LazyHStack(spacing: 10) { ForEach(t.all) { w in RoomSeat(desk: desk, w: w, t: t, slim: true).frame(width: g.size.width - 2 * side - (n > 1 ? 14 : 0)).id(w.id) } }.scrollTargetLayout() }
             .scrollTargetBehavior(.viewAligned).scrollPosition(id: $at).scrollIndicators(.hidden).contentMargins(.horizontal, side, for: .scrollContent)
         } else {
           GeometryReader { a in
-            let rows = (n + columns - 1) / columns, tall = (a.size.height - gap * CGFloat(max(0, rows - 1))) / CGFloat(max(1, rows))
-            if tall >= 230 || rows < 2 { seats(columns, rows, gap, nil) } else { ScrollView { seats(columns, rows, gap, 320).thinScrollers() } }
+            let plan = t.shape.seats(n, in: a.size), wide = plan.needs.width > a.size.width + 1, high = plan.needs.height > a.size.height + 1
+            if wide || high { ScrollView(wide ? .horizontal : .vertical) { seats(plan).thinScrollers() } } else { seats(plan) }
           }.padding(.horizontal, side)
         }
         RoomField(desk: desk, t: t, slim: slim).padding(.horizontal, side).padding(.top, 12).padding(.bottom, slim ? 10 : 18).onGeometryChange(for: CGFloat.self) { $0.size.height } action: { t.foot = $0 }
@@ -173,12 +184,14 @@ struct RoomPage: View {
   #else
   private static let top: CGFloat = 8
   #endif
-  private func seats(_ columns: Int, _ rows: Int, _ gap: CGFloat, _ tall: CGFloat?) -> some View {
-    VStack(spacing: gap) {
-      ForEach(0..<max(1, rows), id: \.self) { r in
-        HStack(spacing: gap) { ForEach(t.all.dropFirst(r * columns).prefix(columns)) { w in RoomSeat(desk: desk, w: w).frame(maxWidth: .infinity) } }.frame(height: tall).frame(maxHeight: tall == nil ? .infinity : nil)
+  /// (all in one layer, each at its place: whoever moves to another one keeps the conversation as far as it was read)
+  private func seats(_ plan: (all: [CGRect], needs: CGSize)) -> some View {
+    let order = t.seated
+    return ZStack(alignment: .topLeading) {
+      ForEach(t.all) { w in
+        if let i = order.firstIndex(where: { $0 === w }), i < plan.all.count { let r = plan.all[i]; RoomSeat(desk: desk, w: w, t: t, slim: false).frame(width: r.width, height: r.height).offset(x: r.minX, y: r.minY).accessibilitySortPriority(Double(order.count - i)) }
       }
-    }
+    }.frame(width: plan.needs.width, height: plan.needs.height, alignment: .topLeading)
   }
   private func head(_ slim: Bool) -> some View {
     let moods = t.all.compactMap(\.session).map(Mood.init), works = moods.count { $0 == .works }, needs = moods.count { $0 == .needs }
@@ -191,12 +204,17 @@ struct RoomPage: View {
         }
       }
       Spacer(minLength: 8)
+      if !slim, t.all.count > 1 { RoomShapes(t: t) }
       let here = t.all.compactMap(\.session), all = here.filter { !$0.isAsleep }, down = here.filter(\.isAsleep), free = desk.free(all), comes = down.contains { Resting.shared.rousing.contains($0.id) }
       // (one button: whoever sleeps comes first, for nobody lets a room sleep that has just begun to)
       if !down.isEmpty {
         Button { desk.wake(room: down) } label: { HStack(spacing: 7) { if comes { SpinArc(T.onText, width: 2, part: 0.7).frame(width: 13, height: 13) } else { Image(systemName: Resting.sun).font(.system(size: 13, weight: .semibold)) }; Text(comes ? Resting.waking : down.count == here.count ? L("ปลุกทั้งห้อง", "Wake the room") : L("ปลุกอีก \(down.count)", "Wake \(down.count) more")) } }
           .buttonStyle(Pill(kind: .primary, height: Hand.level + 8)).fixedSize().disabled(comes)
       } else if !free.isEmpty { Button { desk.ask(many: all, t.name, only: Set(free.map(\.id))) } label: { HStack(spacing: 7) { Image(systemName: Resting.moon).font(.system(size: 13, weight: .semibold)); if !slim { Text(L("ให้ทั้งห้องหลับ", "Let the room sleep")) } } }.buttonStyle(Pill(height: Hand.level + 8)).fixedSize().accessibilityLabel(L("ให้ทั้งห้องหลับ", "Let the room sleep")) }
+      if let r = desk.rooms.first(where: { $0.id == t.id }) {
+        Menu { RoomDeeds(desk: desk, r: r, isInside: true) } label: { Image(systemName: "ellipsis").font(.system(size: 15, weight: .bold)).foregroundStyle(T.text).frame(width: Hand.level + 8, height: Hand.level + 8).background(T.ink(0.09), in: .circle).contentShape(Circle()) }
+          .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).fixedSize().hand().accessibilityLabel(L("ทำอะไรกับห้องนี้ได้", "What one can do with this room"))
+      }
       Button { desk.leaveRoom() } label: { Image(systemName: "xmark").font(.system(size: 14, weight: .bold)).foregroundStyle(T.text).frame(width: Hand.level + 8, height: Hand.level + 8).background(T.ink(0.09), in: .circle).contentShape(Circle()) }.buttonStyle(.plain).hand().help(L("ออกจากห้อง", "Leave the room")).accessibilityLabel(L("ออกจากห้อง", "Leave the room"))
     }
   }
@@ -204,7 +222,7 @@ struct RoomPage: View {
 
 /// one of them: who it is, and the whole conversation
 private struct RoomSeat: View {
-  let desk: Desk, w: Watch
+  let desk: Desk, w: Watch, t: Seats, slim: Bool
   var body: some View {
     VStack(spacing: 0) {
       if let s = w.session {
@@ -216,6 +234,9 @@ private struct RoomSeat: View {
             Txt(s.isAsleep ? Resting.shared.rousing.contains(s.id) ? Resting.waking : Resting.shared.trouble[s.id] ?? L("หลับอยู่ พิมพ์แล้วจะตื่น", "asleep, a word wakes it") : [mood.words, about].filter { !$0.isEmpty }.joined(separator: " · "), .small, mood == .needs ? T.needsText : mood == .works ? T.worksText : T.text2).lineLimit(1)
           }
           Spacer(minLength: 6)
+          if !slim, t.shape == .large, t.seated.first !== w {
+            Button { withAnimation(Motion.isLess ? nil : .spring(duration: 0.34, bounce: 0.1)) { t.fronts(w) } } label: { Image(systemName: "arrow.up.left.and.arrow.down.right").font(.system(size: 12, weight: .bold)).foregroundStyle(T.text2).frame(width: Hand.level + 4, height: Hand.level + 4).background(T.ink(0.07), in: .circle).contentShape(Circle()) }.buttonStyle(.plain).hand().help(L("ให้ตัวนี้ใหญ่", "Make this one large")).accessibilityLabel(L("ให้ \(name) ใหญ่", "Make \(name) large"))
+          }
           Button { desk.leaveRoom(); desk.look(s) } label: { Image(systemName: "arrow.up.forward").font(.system(size: 13, weight: .bold)).foregroundStyle(T.text2).frame(width: Hand.level + 4, height: Hand.level + 4).background(T.ink(0.07), in: .circle).contentShape(Circle()) }.buttonStyle(.plain).hand().help(L("เปิดแชทของมัน", "Open its chat")).accessibilityLabel(L("เปิดแชทของ \(name)", "Open the chat of \(name)"))
         }.padding(.leading, 14).padding(.trailing, 10).padding(.vertical, 9)
         Rectangle().fill(T.line).frame(height: 1)

@@ -34,6 +34,12 @@ struct SettingsView: View {
           Text(turns)
         }
         Section {
+          Picker(L("ปัดในแชท", "Swipe in a chat"), selection: Binding(get: { desk.swipe }, set: { desk.swipe = $0 })) { Text(L("ไป worktree ถัดไป", "Next worktree")).tag(Desk.Swipe.places); Text(L("เปลี่ยนแท็บ", "Next tab")).tag(Desk.Swipe.tabs); Text(L("ปิด", "Off")).tag(Desk.Swipe.off) }.pickerStyle(.segmented)
+        } header: { Text(L("ปัดซ้ายขวาในแชท", "A sideways swipe in a chat")) } footer: { Text(L("ไป worktree ถัดไป: เลื่อนตามแถวที่อยู่เหนือแชท ถ้ามีที่เดียวจะเปลี่ยนแท็บแทน เปลี่ยนแท็บ: แชท ภารกิจ กระดาน เทอร์มินัล สุดแถวแล้วปัดต่อคือปิด และปัดที่ช่องพิมพ์คือปิดเสมอ", "Next worktree: along the row above the chat, or from tab to tab where there is only one. Next tab: chat, mission, canvas, terminal. Past the last one the chat closes, and from the field to write in it always does")) }
+        Section {
+          Toggle(L("แสดงความเร็วบนหน้าจอ", "Show the speed on the screen"), isOn: Binding(get: { Speed.shared.isOn }, set: { Speed.shared.isOn = $0 }))
+        } header: { Text(L("ตรวจความเร็ว", "Speed")) } footer: { Text(L("fps, CPU, หน่วยความจำ และเน็ตที่แอปนี้ใช้ ปิดเมื่อไม่ได้ดู เพราะตัววัดก็ใช้แบต แอปดูงานของการ์ดจอและของ iPadOS เองไม่ได้", "Pictures a second, CPU, memory and network of this app. Switch it off when you do not look: measuring takes some of the battery, too. No app can see the graphics chip, or what iPadOS does for the screen")) }
+        Section {
           MeterRows(desk: desk)
           if !PageMeter.shared.all.isEmpty { Button(L("เริ่มนับใหม่", "Count anew")) { PageMeter.shared.clear() } }
         } header: { Text(L("หน้าไหนใช้ CPU มากสุด (7 วัน)", "Which page takes the most CPU (7 days)")) } footer: { Text(L("นับเฉพาะงานของแอปเอง ไม่รวมงานวาดจอของ iPadOS ตัวเลขอยู่ในเครื่องนี้เท่านั้น", "Only the app's own work, without what iPadOS does to draw the screen. The numbers stay on this device")) }

@@ -8,7 +8,7 @@ one() { jq -c "$2" "$out/$1"; }
 
 # ── from the first start ──
 ask '{"do":"look","lang":"en","wants":[{"id":"one-thing","place":"tile","size":"small"},{"id":"who-waits","place":"tile","size":"small"}]}' > "$out/m.first"
-note "what wants nothing is on, one that is good without what it wants, too; the other one waits for its yes" "$(one m.first '[.all[] | [.id, .state]]')" '[["deploys","on"],["one-thing","on"],["plan-left","on"],["ready-words","on"],["remind-me","on"],["who-waits","off"]]'
+note "what wants nothing is on, one that is good without what it wants, too; the others wait for their yes" "$(one m.first '[.all[] | [.id, .state]]')" '[["bring","off"],["bud","off"],["deploys","on"],["one-thing","on"],["plan-left","on"],["ready-words","on"],["remind-me","on"],["who-waits","off"]]'
 is "  with nothing allowed" one-thing '[.isOn, .granted]' '[true,[]]'; note "  so it is a clock for one thing, and reads no note" "$(one m.first '.views[0].seen.parts.parts | [.[0].text, .[1].all[0].press]')" '["25 minutes for one thing","start"]'
 note "the one that waits is there as a sample, of oracles that do not exist, and names none of the person's" "$(one m.first '.views[1] | [.id, .seen.parts.parts[0].part, .seen.who]')" '["who-waits","big",[]]'; is "  and by that nothing was allowed" who-waits '[.isOn, .hasYes, .granted]' '[false,false,[]]'
 does "plugin=who-waits"; tree m.card.tree; check "its card: what it may do is allowed already, and one press is enough" m.card.tree 'Button "Activate" ' 'Activate, allow|without'

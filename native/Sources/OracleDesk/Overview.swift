@@ -24,7 +24,7 @@ struct Overview<Top: View>: View {
   @State private var over = false
   @State private var heal: CGFloat = 0
   var body: some View {
-    let all = desk.rows(under: over), pins = desk.pinsAside ? [] : desk.pins, isList = desk.page.isList
+    let all = desk.rows(under: over || Boot.shared.nav.hovered == "page"), pins = desk.pinsAside ? [] : desk.pins, isList = desk.page.isList && desk.pile == nil
     GeometryReader { g in
       // whoever is looked at stands beside the page, not on it
       let ground = desk.under(g.size.width), isGone = desk.ground(g.size.width).isFull, width = g.size.width - ground.taken, narrow = width < 600, slim = width < 480 || g.size.height < 420
@@ -38,14 +38,26 @@ struct Overview<Top: View>: View {
               // (both as wide as on every other page, also over a canvas or a board that takes the whole window: nothing of them moves when one goes there)
               VStack(alignment: .leading, spacing: 0) {
                 Summary(desk: desk, machines: all, width: width).headText(desk.isPhone ? .xxLarge : .accessibility5).padding(.top, pins.isEmpty ? 0 : 12)
-                if desk.list != nil, desk.list != .canvas { Working(desk: desk, width: min(1100, width)).headText(desk.isPhone ? .xLarge : .accessibility5) }
-                if desk.page.isList { RoomsLine(desk: desk); SoundingLine(desk: desk); SmartLine(desk: desk) }
+                // (on every page, because whoever forgot it is at something else; and over those at work: on a phone nobody would see it under them)
+                ForEach(desk.sharesApart) { ShareStrip(desk: desk, sh: $0).background(T.well, in: .rect(cornerRadius: 18, style: .continuous)).padding(.horizontal, narrow ? 12 : 24).padding(.bottom, 16) }
+                if desk.list != nil, desk.list != .canvas, desk.list?.isApp != true { Working(desk: desk, width: min(1100, width)).headText(desk.isPhone ? .xLarge : .accessibility5) }
+                if isList { if desk.showsRooms { RoomsLine(desk: desk) }; SoundingLine(desk: desk); SmartLine(desk: desk) }
               }.frame(maxWidth: 1100).frame(maxWidth: .infinity)
               // (what the person has put there, on the first page alone. All of them live in Apps)
-              if desk.isFirst { PluginTiles(desk: desk, width: width) }
-              VStack(spacing: 0) { if desk.list == .works { ForEach(desk.works) { WorkRow(desk: desk, w: $0) } } else if isList { FoldKeys(desk: desk); ForEach(all) { MachineRow(desk: desk, m: $0) } } }.headText(desk.isPhone ? .xLarge : .accessibility5).padding(.horizontal, narrow ? 8 : 24).onHover { over = $0 }
+              if desk.isFirst, desk.pile == nil { PluginTiles(desk: desk, width: width) }
+              if let p = desk.pile { UnreadPage(desk: desk, pile: p) }
+              #if os(macOS)
+              let lacks = isList ? Missing(all) : nil, rows = lacks == .herdr ? all.filter { !$0.isHere } : all
+              if let lacks { MissingCard(what: lacks) }
+              #else
+              let rows = all
+              #endif
+              VStack(spacing: 0) { if isList, desk.list == .works { ForEach(desk.works) { WorkRow(desk: desk, w: $0) } } else if isList { if !rows.isEmpty { FoldKeys(desk: desk) }; ForEach(rows) { MachineRow(desk: desk, m: $0) } } }.headText(desk.isPhone ? .xLarge : .accessibility5).padding(.horizontal, narrow ? 8 : 24).onHover { over = $0 }
               if desk.list == .tasks { TasksPage(desk: desk) }
               if desk.list == .canvas { SlatePage(desk: desk, wide: min(1680, width), tall: max(360, g.size.height - (slim ? 170 : pins.isEmpty ? 276 : 340))) }
+              if desk.list == .rooms { RoomsPage(desk: desk, width: min(1100, width)) }
+              if desk.list == .voice { VoicePage(desk: desk, width: min(1100, width), tall: max(260, g.size.height - (slim ? 520 : 490) - (pins.isEmpty ? 0 : 64))) }
+              if desk.list == .ranks { RanksPage(desk: desk) }
               if desk.page == .apps { AppsPage(desk: desk, width: min(1100, width)) }
               if case .pack(let id) = desk.page { PackPage(desk: desk, id: id, width: min(1100, width)).id(id) }
               if !all.isEmpty { foot(narrow) }
@@ -65,6 +77,7 @@ struct Overview<Top: View>: View {
           // (the page does not move for a keyboard, and on a phone that one lies over the field)
           .onChange(of: desk.pad.isJotting) { if desk.pad.isJotting, narrow, Hand.hasTouch { withAnimation(Motion.isLess ? nil : .easeOut(duration: 0.25)) { to.scrollTo("jot", anchor: UnitPoint(x: 0.5, y: 0.03)) } } }
           .onChange(of: desk.isFirst, initial: true) { if desk.isFirst { desk.comesHome() } }
+          .onChange(of: desk.pile == nil) { to.scrollTo("top", anchor: .top) }.onAppear { desk.watchesReading() }
           .onChange(of: desk.metered, initial: true) { _, now in PageMeter.shared.remembers = desk.remembers; PageMeter.shared.shows(now) }
           .onChange(of: desk.homes) { withAnimation(Motion.isLess ? nil : .easeOut(duration: 0.25)) { to.scrollTo("top", anchor: .top) } }
           .onChange(of: desk.packs.filter(\.isPlaced).map(\.id), initial: true) { desk.settle() }
@@ -90,7 +103,7 @@ struct Overview<Top: View>: View {
     }
   }
   private func foot(_ narrow: Bool) -> some View {
-    let isList = desk.page.isList
+    let isList = desk.page.isList && desk.pile == nil
     return HStack { if isList { Txt(L("หนึ่งขีด = หนึ่ง session", "One tick = one session"), .small, T.text2) }; Spacer(minLength: 12); if let v = Bundle.main.object(forInfoDictionaryKey: "CalVer") as? String, !v.isEmpty { Txt(v, .small, T.text2).textSelection(.enabled) }; if !narrow { Spacer(minLength: 12) }; if !narrow, isList { Txt(L("กดเครื่องหรือทีมเพื่อกาง กดค้างเพื่อส่งถึงทุกคน", Hand.hasTouch ? "Tap a computer or a team to open it, hold it to message everybody" : "Click a computer or a team to open it, hold it to message everybody"), .small, T.text2) } }
       .padding(.horizontal, narrow ? 24 : 40).padding(.top, 22).padding(.bottom, 26)
   }
@@ -107,7 +120,7 @@ private struct Summary: View {
     if slim, Hand.hasTouch, desk.list == .canvas { SlateFaces(desk: desk).padding(.horizontal, 16).padding(.top, 4).padding(.bottom, 14) } else { whole }
   }
   @ViewBuilder private var whole: some View {
-    let all = machines.flatMap(\.sessions), known = machines.contains { !$0.isAsking && !$0.isLost }, lost = machines.count { $0.isLost || $0.isQuiet }, role = narrow ? Role.totalNarrow : .total
+    let all = machines.flatMap(\.sessions), known = machines.contains { !$0.isAsking && (!$0.isLost || $0.accounts.contains(where: \.lacksHerdr)) }, lost = machines.count { ($0.isLost || $0.isQuiet) && !$0.accounts.contains(where: \.lacksHerdr) }, role = narrow ? Role.totalNarrow : .total
     let plan = BarPlan(desk.bar, moods: MoodLine.widths(all, lost, reader), width: width), inside = min(1100, width) - 2 * BarPlan.side(narrow), app: String? = if case .pack(let id) = desk.page { id } else { nil }, isApps = desk.page == .apps, isCanvas = desk.list == .canvas
     VStack(alignment: .leading, spacing: narrow ? 16 : 26) {
       if narrow, let app { AppSign(desk: desk, id: app).padding(.bottom, -8) }
@@ -126,11 +139,11 @@ private struct Summary: View {
         else if !desk.isPhone { PageDeeds(desk: desk).padding(.bottom, narrow ? 2 : 8) }
       }.accessibilityElement(children: .contain)
       if narrow {
-        if isCanvas { SlateFaces(desk: desk) } else if !isApps { MoodLine(all: all, lost: lost, isShort: app != nil) }
+        if isCanvas { SlateFaces(desk: desk) } else if !isApps { MoodLine(desk: desk, all: all, lost: lost, isShort: app != nil) }
         if isApps, AppFind.one.isOpen { FindField(desk: desk) } else if !all.isEmpty { PackSwitch(desk: desk, plan: plan) }
       } else {
         // (in Apps the field stands where the moods are, on the page of canvases the faces, and as high: so the bar never goes up or down)
-        let moods = MoodLine(all: all, lost: lost).opacity(isApps || isCanvas ? 0 : 1).accessibilityHidden(isApps || isCanvas).frame(width: plan.isBelow ? nil : max(0, plan.beside), alignment: .leading).frame(maxWidth: plan.isBelow ? .infinity : nil, alignment: .leading)
+        let moods = MoodLine(desk: desk, all: all, lost: lost).opacity(isApps || isCanvas ? 0 : 1).allowsHitTesting(!isApps && !isCanvas).accessibilityHidden(isApps || isCanvas).frame(width: plan.isBelow ? nil : max(0, plan.beside), alignment: .leading).frame(maxWidth: plan.isBelow ? .infinity : nil, alignment: .leading)
           .overlay(alignment: .leading) { if isApps { FindField(desk: desk).frame(maxWidth: 440) } else if isCanvas { SlateFaces(desk: desk).padding(.trailing, plan.isBelow ? 0 : 8) } }
         if plan.isBelow { moods; if !all.isEmpty { PackSwitch(desk: desk, plan: plan) } }
         else { HStack(alignment: .center, spacing: 0) { moods; Spacer(minLength: 0); if !all.isEmpty { PackSwitch(desk: desk, plan: plan) } } }
@@ -168,7 +181,9 @@ struct PageDeeds: View {
     HStack(spacing: 8) {
       if desk.page == .apps { if narrow { FindButton() }; NewApp(desk: desk) } else {
         if known { SeekButton(desk: desk) }
+        if desk.list == .rooms { NewRoom(desk: desk) } else {
         Button { desk.start() } label: { HStack(spacing: 7) { Image(systemName: "plus").font(.system(size: 13, weight: .bold)); if !narrow { Text(L("เปิด session", "New session")) } } }.buttonStyle(Pill(kind: .primary, height: 44)).help("⌘N").accessibilityLabel(L("เปิด session", "New session")).disabled(!known)
+        }
       }
     }
   }
@@ -301,7 +316,7 @@ private struct MachineRow: View {
   private var count: some View { Txt(m.isAsking ? "…" : "\(m.sessions.count)", .count, T.text).monospacedDigit() }
   private var about: String {
     let n = m.busy.count, teams = m.only.map { c in let (name, user) = desk.called(c); return L("ทีม ", "team ") + [name, user].compactMap { $0 }.joined(separator: " ") } ?? L("\(n) ทีม", "\(n) teams")
-    if m.isLost { return L("ติดต่อไม่ได้", "no answer") }
+    if m.isLost { return m.accounts.contains(where: \.lacksHerdr) ? L("ไม่มี herdr", "no herdr") : L("ติดต่อไม่ได้", "no answer") }
     if m.isQuiet, let q = m.accounts.lazy.compactMap(Say.quiet).first { return q }
     if m.isAsking { return L("กำลังถาม", "asking") }
     // one account of it is silent while another one answers
@@ -342,10 +357,10 @@ private struct CrewRow: View {
               Txt("\(c.sessions.count)", .crewCount, T.text).monospacedDigit().frame(width: narrow ? 34 : Lane.count, alignment: .trailing)
             }.padding(.leading, Lane.edge(inset)).frame(maxHeight: .infinity).contentShape(Rectangle())
           }.holdable().hand().calls(desk, m, c).accessibilityLabel("\(called.name) \(called.user ?? ""), \(c.sessions.count) session").accessibilityValue(open ? L("กางอยู่", "unfolded") : "")
-          FreeMoon(desk: desk, all: c.sessions, title: L("\(c.session) บน \(m.id)", "\(c.session) on \(m.id)"))
+          FreeMoon(desk: desk, all: c.sessions, title: L("\(desk.called(c).name) บน \(m.id)", "\(desk.called(c).name) on \(m.id)"))
           Plus(words: L("เปิด session ใน \(called.name) บน \(m.id)", "New session in \(called.name) on \(m.id)"), quiet: true) { desk.start(m, c) }.padding(.leading, narrow ? 2 : 6).padding(.trailing, phone ? 10 : Lane.side)
         }.frame(height: Hand.crew).background(T.ink(over ? 0.03 : 0))
-          .swiped(desk, "crew:" + c.id, desk.deeds(c.sessions, L("\(c.session) บน \(m.id)", "\(c.session) on \(m.id)"), call: { desk.call(m, c) }, start: { desk.start(m, c) }))
+          .swiped(desk, "crew:" + c.id, desk.deeds(c.sessions, L("\(desk.called(c).name) บน \(m.id)", "\(desk.called(c).name) on \(m.id)"), call: { desk.call(m, c) }, start: { desk.start(m, c) }))
       }
       if open { People(desk: desk, c: c) } else if works { AtItHere(desk: desk, all: c.sessions.filter { Mood($0) == .works }).padding(.leading, Lane.edge(inset) + Lane.chevron + 28).padding(.trailing, Lane.side).padding(.bottom, 10) }
     }
@@ -472,7 +487,19 @@ private struct People: View {
         }.frame(minHeight: Hand.tile)
       }
       // (somebody may stand under two rows then: only one of them can be scrolled to)
-      Tiles(least: Lane.tile + (isAll ? 60 : 0), gap: 8) { ForEach(people) { s in Tile(desk: desk, s: s, name: names[s.id] ?? s.soul, at: isAll ? desk.at(s) : nil).id(isOwn ? s.id : c.id + " " + s.id) } }
+      Tiles(least: Lane.tile + (isAll ? 60 : 0), gap: 8, isEven: false) {
+        ForEach(isAll ? people.map { Kin(main: $0) } : Kin.of(people, desk.soul)) { k in
+          VStack(alignment: .leading, spacing: 6) {
+            Tile(desk: desk, s: k.main, name: names[k.main.id] ?? k.main.soul, at: isAll ? desk.at(k.main) : nil).id(isOwn ? k.main.id : c.id + " " + k.main.id)
+            ForEach(k.works) { s in
+              HStack(spacing: 0) {
+                Elbow(isLast: s.id == k.works.last?.id).stroke(T.ink(0.24), lineWidth: 1.5).frame(width: 26).padding(.top, -6).accessibilityHidden(true)
+                Tile(desk: desk, s: s, name: names[s.id] ?? s.soul, work: s.job(desk.me) ?? s.worktree).id(isOwn ? s.id : c.id + " " + s.id)
+              }.fixedSize(horizontal: false, vertical: true)
+            }
+          }
+        }
+      }
       AsleepLine(desk: desk, key: c.id, all: isAll ? team.flatMap(\.asleep) : (one ?? c).asleep, at: isAll)
     }.padding(.horizontal, narrow ? 10 : Lane.side).padding(.top, team.isEmpty ? 0 : 6).padding(.bottom, 10)
   }
@@ -485,8 +512,8 @@ private struct Computers: View {
     let hosts = Set(team.map(\.host)).count, all = team.flatMap(\.sessions)
     ScrollView(.horizontal) {
       HStack(alignment: .top, spacing: 4) {
-        one("", L("ทั้งหมด", "All"), all, L("\(c.session) ทั้งหมด \(hosts) เครื่อง", "\(c.session) on all \(hosts) computers")) { ink in Text("\(hosts)").font(.system(size: Hand.host * 0.38, weight: .semibold)).monospacedDigit().foregroundStyle(ink) }
-        ForEach(team) { t in one(t.id, desk.at(t), t.sessions, L("\(c.session) บน \(desk.at(t))", "\(c.session) on \(desk.at(t))")) { ink in Image(systemName: desk.symbol(of: t.host)).font(.system(size: Hand.host * 0.34)).foregroundStyle(ink) } }
+        one("", L("ทั้งหมด", "All"), all, L("\(desk.called(c).name) ทั้งหมด \(hosts) เครื่อง", "\(desk.called(c).name) on all \(hosts) computers")) { ink in Text("\(hosts)").font(.system(size: Hand.host * 0.38, weight: .semibold)).monospacedDigit().foregroundStyle(ink) }
+        ForEach(team) { t in one(t.id, desk.at(t), t.sessions, L("\(desk.called(c).name) บน \(desk.at(t))", "\(desk.called(c).name) on \(desk.at(t))")) { ink in Image(systemName: desk.symbol(of: t.host)).font(.system(size: Hand.host * 0.34)).foregroundStyle(ink) } }
       }.thinScrollers()
     }.scrollIndicators(.hidden).padding(.leading, -(Hand.host * 0.28)).fixedSize(horizontal: false, vertical: true)
   }
@@ -515,41 +542,81 @@ private struct FacesBeside: View {
 private struct Tile: View {
   let desk: Desk, s: Session, name: String
   var at: String? = nil
+  /// it stands under its oracle: what it is at there is its name then
+  var work: String? = nil
   var body: some View {
-    let mood = Mood(s), fresh = desk.fresh == s.id, looked = desk.isLooked(s), about = s.about(desk.me)
+    let mood = Mood(s), fresh = desk.fresh == s.id, looked = desk.isLooked(s), about = s.about(desk.me), heard = desk.heard(s), since = [.done, .free].contains(mood) && heard > 0 ? Resting.since(heard) : nil
     Hover("session:" + s.id) { over in
       Button { desk.look(s) } label: {
         HStack(spacing: 11) {
-          FaceView(desk.face(s), size: Lane.face)
+          FaceView(desk.face(s), size: work == nil ? Lane.face : (Lane.face * 0.78).rounded())
             // at work: a ring that turns. (The window server turns it, not this app)
             .overlay { if mood == .works { SpinArc(mood.ink, width: 2, part: 0.35, seconds: 1.6).padding(-4) } }
             .overlay(alignment: .bottomTrailing) { if mood != .works { Circle().fill(mood.ink).frame(width: 9, height: 9).padding(2).background(fresh ? T.picked : T.tile, in: .circle).offset(x: 3, y: 3) } }
           VStack(alignment: .leading, spacing: 0) {
-            HStack(spacing: 5) { Txt(name, .row, T.text).lineLimit(1).truncationMode(.middle); if desk.isPinned(s) { Image(systemName: "pin.fill").font(.system(size: 9)).foregroundStyle(T.text2).accessibilityLabel(L("ปักหมุดไว้", "Pinned")) } }
+            HStack(spacing: 5) { Txt(work ?? name, .row, T.text).lineLimit(1).truncationMode(work == nil ? .middle : .tail); if desk.isPinned(s) { Image(systemName: "pin.fill").font(.system(size: 9)).foregroundStyle(T.text2).accessibilityLabel(L("ปักหมุดไว้", "Pinned")) }; if let e = desk.eyes[s.id] { EyeSign(eye: e) } }
             // (the colour says what it does: its words stand here only where there is nothing better to tell, or where somebody has to come)
-            Txt(mood == .needs || about.isEmpty ? mood.words : about, .small.weight(mood == .needs ? .semibold : .regular), mood == .needs ? T.needsText : mood == .works ? T.worksText : T.text2).lineLimit(1)
+            Txt(mood == .needs || about.isEmpty || work != nil ? mood.words + (work != nil && since != nil ? " · " + since! : "") : about, .small.weight(mood == .needs ? .semibold : .regular), mood == .needs ? T.needsText : mood == .works ? T.worksText : T.text2).lineLimit(1)
           }
           Spacer(minLength: 0)
           if let at { Txt(at, .small, T.text2).lineLimit(1).fixedSize() }
-          else if [.done, .free].contains(mood), case let h = desk.heard(s), h > 0 { Txt(Resting.since(h), .small, T.text3).monospacedDigit().lineLimit(1).fixedSize() }
+          else if work == nil, let since { Txt(since, .small, T.text3).monospacedDigit().lineLimit(1).fixedSize() }
         }.padding(.horizontal, 12).frame(maxWidth: .infinity, minHeight: Hand.tile, alignment: .leading).background(fresh ? T.picked : T.tile, in: .rect(cornerRadius: 13, style: .continuous))
           .overlay(RoundedRectangle(cornerRadius: 13, style: .continuous).fill(T.ink(over ? 0.05 : 0)).strokeBorder(T.ink(looked ? 0.3 : 0), lineWidth: 1.5)).contentShape(.rect(cornerRadius: 13, style: .continuous))
-      }.holdable().hand().holds(desk, s).help("\(s.place) · \(s.pane)\n\(s.title)\n\(s.cwd)").accessibilityLabel([name, mood.words, about, at ?? ""].filter { !$0.isEmpty }.joined(separator: ", "))
+      }.holdable().hand().holds(desk, s).help("\(s.place) · \(s.pane)\n\(s.title)\n\(s.cwd)").accessibilityLabel([name, mood.words, about, at ?? "", desk.eyes[s.id]?.words ?? ""].filter { !$0.isEmpty }.joined(separator: ", "))
     }
   }
 }
 
-/// boxes of one width, as many beside each other as fit
+/// An oracle in its own folder, and under it those of it that are at something in a worktree beside that folder, as they stand in herdr (Nat, 1 Jan 2027). A worktree whose oracle is not there stands by itself
+struct Kin: Identifiable {
+  let main: Session
+  var works: [Session] = []
+  var id: String { main.id }
+  /// soul: whose it is. (A worktree that herdr made says only the name of the repository: the board knows whose)
+  static func of(_ all: [Session], _ soul: (Session) -> String) -> [Kin] {
+    var out: [Kin] = [], at: [String: Int] = [:]
+    func key(_ s: Session) -> String { s.place + " " + soul(s) }
+    for s in all where s.worktree == nil { if at[key(s)] == nil { at[key(s)] = out.count }; out.append(Kin(main: s)) }
+    var alone: [Kin] = []
+    for s in all where s.worktree != nil { if let i = at[key(s)] { out[i].works.append(s) } else { alone.append(Kin(main: s)) } }
+    guard !alone.isEmpty else { return out }
+    let order = Dictionary(all.enumerated().map { ($1.id, $0) }, uniquingKeysWith: { a, _ in a })
+    return (out + alone).sorted { order[$0.id]! < order[$1.id]! }
+  }
+}
+/// the line from an oracle down to one of its worktrees
+private struct Elbow: Shape {
+  let isLast: Bool
+  func path(in r: CGRect) -> Path {
+    var p = Path(); let x = r.minX + 14, y = r.minY + (r.height + 6) / 2, c: CGFloat = 7
+    p.move(to: CGPoint(x: x, y: r.minY)); p.addLine(to: CGPoint(x: x, y: y - c)); p.addQuadCurve(to: CGPoint(x: x + c, y: y), control: CGPoint(x: x, y: y)); p.addLine(to: CGPoint(x: r.maxX - 3, y: y))
+    if !isLast { p.move(to: CGPoint(x: x, y: y - c)); p.addLine(to: CGPoint(x: x, y: r.maxY)) }
+    return p
+  }
+}
+
+/// boxes of one width, as many beside each other as fit. All as high as the highest one; not isEven: each line of them by itself
 struct Tiles: Layout {
   let least: CGFloat, gap: CGFloat
+  var isEven = true
   private func columns(_ w: CGFloat) -> (Int, CGFloat) { let n = max(1, Int((w + gap) / (least + gap))); return (n, (w - CGFloat(n - 1) * gap) / CGFloat(n)) }
+  private func lines(_ n: Int, _ one: CGFloat, _ all: Subviews) -> [CGFloat] {
+    let high = all.map { $0.sizeThatFits(ProposedViewSize(width: one, height: nil)).height }
+    let most = high.max() ?? 0
+    return stride(from: 0, to: high.count, by: n).map { isEven ? most : high[$0..<min($0 + n, high.count)].max() ?? 0 }
+  }
   func sizeThatFits(proposal p: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-    let w = p.width ?? 600, (n, one) = columns(w), high = subviews.map { $0.sizeThatFits(ProposedViewSize(width: one, height: nil)).height }.max() ?? 0, lines = (subviews.count + n - 1) / n
-    return CGSize(width: w, height: CGFloat(lines) * high + CGFloat(max(0, lines - 1)) * gap)
+    let w = p.width ?? 600, (n, one) = columns(w), all = lines(n, one, subviews)
+    return CGSize(width: w, height: all.reduce(0, +) + CGFloat(max(0, all.count - 1)) * gap)
   }
   func placeSubviews(in b: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-    let (n, one) = columns(b.width), lines = max(1, (subviews.count + n - 1) / n), high = (b.height - CGFloat(lines - 1) * gap) / CGFloat(lines)
-    for (i, s) in subviews.enumerated() { s.place(at: CGPoint(x: b.minX + CGFloat(i % n) * (one + gap), y: b.minY + CGFloat(i / n) * (high + gap)), proposal: ProposedViewSize(width: one, height: high)) }
+    let (n, one) = columns(b.width)
+    var y = b.minY
+    for (r, high) in lines(n, one, subviews).enumerated() {
+      for i in r * n..<min((r + 1) * n, subviews.count) { subviews[i].place(at: CGPoint(x: b.minX + CGFloat(i % n) * (one + gap), y: y), proposal: ProposedViewSize(width: one, height: high)) }
+      y += high + gap
+    }
   }
 }
 

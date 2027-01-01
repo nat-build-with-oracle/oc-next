@@ -77,10 +77,10 @@ struct BoxOf: View {
   }
 }
 
-/// The send button is held: keep it, or tell all places. The finger goes on to one and lets go, or lets go at once and taps
+/// The send button is held: keep it, begin it in a worktree of its own, or tell all places. The finger goes on to one and lets go, or lets go at once and taps
 struct SendMoons: ViewModifier {
   let desk: Desk, w: Watch, s: Session, isOn: Bool, isMany: Bool
-  private enum Kind: String { case keep, all }
+  private enum Kind: String { case keep, tree, all }
   @State private var isOpen = false
   @State private var over: Kind?
   @State private var places: [Kind: CGRect] = [:]
@@ -97,16 +97,21 @@ struct SendMoons: ViewModifier {
       if isOpen {
         ZStack(alignment: .bottomTrailing) {
           Color.black.opacity(0.001).frame(width: 2400, height: 3000).contentShape(Rectangle()).onTapGesture { close() }.accessibilityHidden(true)
-          HStack(alignment: .bottom, spacing: 14) { moon(.keep, "tray.and.arrow.down.fill", L("เก็บไว้", "Keep")).padding(.bottom, 0); if isMany { moon(.all, "megaphone.fill", L("บอกทุกที่", "Tell all")).padding(.bottom, 14) } }.padding(.bottom, 64)
+          HStack(alignment: .bottom, spacing: 14) {
+            if isMany { moon(.all, "megaphone.fill", L("บอกทุกที่", "Tell all")).padding(.bottom, 14) }
+            if desk.splitsFrom(s) != nil { moon(.tree, "arrow.triangle.branch", "Worktree").padding(.bottom, 8) }
+            moon(.keep, "tray.and.arrow.down.fill", L("เก็บไว้", "Keep"))
+          }.padding(.bottom, 64)
         }.frame(width: 34, height: 34, alignment: .bottomTrailing).transition(.scale(scale: 0.4, anchor: .bottomTrailing).combined(with: .opacity))
       }
     }
     .onChange(of: isOn) { if !isOn { close() } }
     .sensoryFeedback(.impact(weight: .medium), trigger: isOpen) { _, new in new }.sensoryFeedback(.selection, trigger: over) { _, new in new != nil }
-    .accessibilityActions { if isOn { Button(L("เก็บไว้ก่อน", "Keep it for later")) { takes(.keep) } } }
+    .accessibilityActions { if isOn { Button(L("เก็บไว้ก่อน", "Keep it for later")) { takes(.keep) }; if desk.splitsFrom(s) != nil { Button(Self.tree) { takes(.tree) } } } }
   }
   private func close() { over = nil; withAnimation(Motion.isLess ? nil : .easeOut(duration: 0.14)) { isOpen = false } }
-  private func takes(_ k: Kind) { close(); switch k { case .keep: desk.keeps(w); case .all: w.toChat(); w.turn(all: true) } }
+  private static var tree: String { L("เริ่มใน worktree ใหม่", "Begin it in a worktree of its own") }
+  private func takes(_ k: Kind) { close(); switch k { case .keep: desk.keeps(w); case .tree: desk.splitsOff(w); case .all: w.toChat(); w.turn(all: true) } }
   private func moon(_ k: Kind, _ symbol: String, _ words: String) -> some View {
     let on = over == k
     return Button { takes(k) } label: {
@@ -114,6 +119,6 @@ struct SendMoons: ViewModifier {
         Image(systemName: symbol).font(.system(size: 20, weight: .medium)).foregroundStyle(on || k == .keep ? T.onText : T.text).frame(width: 58, height: 58).background(on || k == .keep ? T.text : T.float, in: .circle).overlay(Circle().strokeBorder(T.ink(0.2), lineWidth: 1)).shadow(color: .black.opacity(0.45), radius: 14, y: 6)
         Text(words).font(.system(size: 13, weight: .semibold)).foregroundStyle(T.text).lineLimit(1).fixedSize().padding(.horizontal, 9).frame(height: 24).background(T.float.opacity(0.95), in: .capsule)
       }.scaleEffect(on ? 1.12 : 1).contentShape(Rectangle())
-    }.buttonStyle(.plain).hand().onGeometryChange(for: CGRect.self) { $0.frame(in: .named(Desk.space)) } action: { places[k] = $0 }.accessibilityLabel(k == .keep ? L("เก็บไว้ก่อน", "Keep it for later") : L("บอกทุกที่", "Tell all places"))
+    }.buttonStyle(.plain).hand().onGeometryChange(for: CGRect.self) { $0.frame(in: .named(Desk.space)) } action: { places[k] = $0 }.accessibilityLabel(k == .keep ? L("เก็บไว้ก่อน", "Keep it for later") : k == .tree ? Self.tree : L("บอกทุกที่", "Tell all places"))
   }
 }

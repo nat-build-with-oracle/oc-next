@@ -41,13 +41,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Record your voice and send it to a chat, when you press the microphone."
+            "value" : "When you press the microphone: turn what you say into words, record it for a chat, or let the voice orb move with it."
           }
         },
         "th" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "อัดเสียงของคุณแล้วส่งเข้าแชท เมื่อคุณกดปุ่มไมค์"
+            "value" : "เมื่อคุณกดปุ่มไมค์: เปลี่ยนคำพูดเป็นข้อความ อัดเสียงส่งเข้าแชท หรือให้ลูกแก้วเสียงขยับตาม"
           }
         }
       }

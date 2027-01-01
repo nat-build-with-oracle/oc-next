@@ -109,6 +109,41 @@ public final class DemoShell: Shell, @unchecked Sendable {
     agents.append(Agent(sid: Self.sid(7), at: "kim@attic.example", session: "studio", pane: "w5:p2", name: nil, title: T("แบบโปสเตอร์", "Poster drafts"), status: "idle", cwd: "\(r)/pigment-oracle"))
     if crowd { self.crowd(r) }
   }
+  /// what those who have finished were asked, and what they answered: bills, photos and timber, five of each
+  private static func handed(_ n: Int) -> (asked: String, told: String) {
+    func T(_ th: String, _ en: String) -> String { DemoData.T(th, en) }
+    let bills = [
+      (T("บิลเดือนนี้ครบไหม", "Are this month's bills complete?"), T("ครบ 6 ใบ ยอดตรงกันหมด ค่าน้ำแพงขึ้น 90 บาท เพราะก๊อกหลังบ้านรั่วอยู่สองวัน", "All 6 are there, and the sums are right. Water cost 90 baht more: the tap behind the house dripped for two days.")),
+      (T("ค่าเน็ตทำไมแพง", "Why does the internet cost so much?"), T("หมดโปรไปเมื่อวันที่ 12 โทรขอโปรเดิมได้ เบอร์อยู่ท้ายบิล", "The offer ended on the 12th. One call brings it back, the number is on the bill.")),
+      (T("ใบไหนยังไม่จ่าย", "Which one is still open?"), T("เหลือค่าไฟใบเดียว 1,240 บาท ครบกำหนดวันศุกร์นี้", "Only the electricity: 1,240 baht, due this Friday.")),
+      (T("สรุปทั้งเดือนให้หน่อย", "What was it for the whole month?"), T("เดือนนี้จ่ายไป 8,430 บาท น้อยกว่าเดือนก่อน 610 บาท", "8,430 baht this month, 610 less than the last.")),
+      (T("เก็บใบเสร็จให้ด้วย", "File the receipts, too"), T("เก็บครบแล้ว อยู่ในโฟลเดอร์ ธ.ค. มีหนึ่งใบถ่ายไม่ชัด ช่วยถ่ายใหม่ให้ที", "All of them are filed under December. One photo is blurred, please take it again.")),
+    ], photos = [
+      (T("เลือกรูปไว้ทำอัลบั้มหน่อย", "Choose some for an album"), T("เลือกไว้ 60 จาก 412 รูป มีอีก 5 รูปที่ยังไม่แน่ใจ วางแยกไว้ให้เลือก", "60 of 412 are chosen. Five I am not sure about: they lie apart for you.")),
+      (T("มีรูปคุณยายไหม", "Is grandmother in any of them?"), T("มี 14 รูป ชัดที่สุดคือตอนตัดเค้ก ตั้งเป็นรูปแรกของอัลบั้มแล้ว", "In 14. The best is when she cuts the cake: it opens the album now.")),
+      (T("ลบรูปซ้ำได้เลย", "You may delete the doubles"), T("เจอรูปซ้ำ 38 คู่ ย้ายไปถังขยะแล้ว ยังไม่ได้ลบจริง", "38 pairs were the same. The copies are in the trash, nothing is gone for good.")),
+      (T("ส่งให้น้าได้หรือยัง", "Can I send them to my aunt?"), T("ทำลิงก์ไว้แล้ว เปิดดูได้โดยไม่ต้องมีบัญชี ส่งต่อได้เลย", "The link is ready. It opens without an account, so you can pass it on.")),
+      (T("เรียงตามเวลาให้ด้วย", "Put them in order"), T("เรียงครบแล้ว กล้องตัวหนึ่งตั้งเวลาผิดไปหนึ่งชั่วโมง แก้ให้ตรงกันแล้ว", "They stand by the clock now. One camera was an hour off, and is set right.")),
+    ], timber = [
+      (T("ไม้สนขึ้นอีกไหม", "Did pine go up again?"), T("สัปดาห์นี้ลงมา 4% อยู่ที่ 310 บาทต่อแผ่น ถ้ารอถึงสัปดาห์หน้าอาจได้ถูกกว่านี้อีกนิด", "It fell by 4%, to 310 baht a board. Next week it may be a little cheaper still.")),
+      (T("ร้านไหนถูกสุด", "Which shop is the cheapest?"), T("ร้านริมคลองถูกสุด แต่ค่าส่ง 400 บาท ถ้าซื้อไม่ถึง 10 แผ่น ร้านใกล้บ้านคุ้มกว่า", "The one by the canal, but delivery is 400 baht. Under 10 boards the one near you costs less.")),
+      (T("สั่งไว้เลยไหม", "Is it ordered?"), T("ยังไม่ได้สั่ง รอคุณเลือกก่อนว่าจะเอาหนา 18 หรือ 20 มิล", "Not yet. You choose first: 18 or 20 millimetres?")),
+      (T("ทำตารางราคาให้หน่อย", "Make a table of the prices"), T("ทำตารางย้อนหลัง 8 สัปดาห์แล้ว ไม้อัดนิ่งมาตลอด มีแต่ไม้สนที่ขึ้นลง", "It goes back eight weeks. Plywood hardly moved, only pine goes up and down.")),
+      (T("เหลือไม้เก่าเท่าไหร่", "How much old timber is left?"), T("เหลือ 7 แผ่น พอทำชั้นวางของหนึ่งชั้น ไม่ต้องซื้อเพิ่ม", "Seven boards. That is enough for one shelf, no need to buy more.")),
+    ]
+    let some = [0: bills, 3: photos][n % 6] ?? timber
+    return some[n / 6 % some.count]
+  }
+  /// As an Oracle One on this made-up Mac would have noted them (lasts.json): Oracle Desk reads no chat for what it shows of all of them
+  func lasts() -> [String: SavedLast] {
+    lock.withLock { talks }.compactMapValues { lines in
+      let all = Transcript.messages(lines.compactMap { Reading.message(Data($0.utf8))?.lean })
+      guard let l = Transcript.last(all) else { return nil }
+      var now = SavedLast(modified: 0, last: l, ids: all.filter { $0.author == .oracle }.map(\.id))
+      now.hears(all, was: nil)
+      return now
+    }
+  }
   private static let others = ["kettle", "lantern", "harbor", "ledger", "orchard", "compass", "beacon", "almanac", "mosaic", "tide", "ember", "atlas"]
   private func crowd(_ r: String) {
     let does = [(T("ตรวจบิลเดือนนี้", "Checking this month's bills"), "done"), (T("แผนที่เส้นทางเดินป่า", "Map of the forest path"), "idle"), (T("แปลคู่มือเตาอบ", "Translating the oven's manual"), "working"), (T("จัดรูปงานวันเกิด", "Sorting the birthday photos"), "done"), (T("ราคาไม้ของสัปดาห์", "Timber prices of the week"), "done"), (T("ตารางรดน้ำสวน", "Watering plan for the garden"), "idle")]
@@ -117,7 +152,8 @@ public final class DemoShell: Shell, @unchecked Sendable {
       for _ in 0..<many {
         let d = does[n % does.count]
         agents.append(Agent(sid: Self.sid(n), at: at, session: session, pane: "w\(n):p1", name: nil, title: d.0, status: d.1, cwd: "\([9, 10].contains(n % 12) ? r.replacingOccurrences(of: "demo-co", with: "harbour-works") : r)/\(Self.others[n % Self.others.count])-oracle"))
-        talks[Self.sid(n)] = [Self.line("assistant", "\(n)-0", d.0, Date.now.addingTimeInterval(-600 * Double(n)))]
+        let at = Date.now.addingTimeInterval(-600 * Double(n)), said = d.1 == "done" ? Self.handed(n) : nil
+        talks[Self.sid(n)] = said.map { [Self.line("user", "\(n)-0", $0.asked, at - 180), Self.line("assistant", "\(n)-1", $0.told, at)] } ?? [Self.line("assistant", "\(n)-0", d.0, at)]
         n += 1
       }
     }
@@ -149,6 +185,12 @@ public final class DemoShell: Shell, @unchecked Sendable {
       (agents[k].pane, agents[k].status) = ("w70:p\(i + 1)", ["done", "done", "working", "idle"][i])
       talks[agents[k].sid] = [Self.line("user", "r\(i)-0", T("สรุปงานวันนี้หน่อย", "How far are you today?"), Date.now.addingTimeInterval(-900)), Self.line("assistant", "r\(i)-1", says[i], Date.now.addingTimeInterval(-840 + 30 * Double(i)))]
     }
+    // (and two more for the page of the rooms: OC_NEXT_ROOM=3)
+    guard ProcessInfo.processInfo.environment["OC_NEXT_ROOM"] == "3" else { return }
+    for (space, name, session, many) in [("w71", "harvest", "library", 7), ("w72", "night-watch", "river", 3)] {
+      spaces[space] = name
+      for (i, k) in agents.indices.filter({ agents[$0].at == "kim@attic.example" && agents[$0].session == session && agents[$0].pane.hasSuffix(":p1") && agents[$0].sid >= Self.sid(20) }).prefix(many).enumerated() { agents[k].pane = "\(space):p\(i + 1)" }
+    }
   }
 
   // ── a new session ──
@@ -164,6 +206,13 @@ public final class DemoShell: Shell, @unchecked Sendable {
     let used = ["solis", "river", "homekeeper", "petkeeper", "pigment"].enumerated().map { "\(Int(now) - 3600 * ($0 + 1))\t\(r)/\($1)-oracle" }
     return (used + (Self.others + ["night-watch"]).map { "0\t\(r)/\($0)-oracle" } + ["0\t\(r)/recipes", "0\t\(r)/weather-station"]).joined(separator: "\n") + "\n"
   }
+  /// what git ignores in a worktree there (Ignored.swift): the one of the database, and one about a ledger, have something
+  private static let mark = String(repeating: "7", count: 40)
+  private static func ignores(_ folder: String) -> String {
+    func hex(_ s: String) -> String { s.utf8.map { String(format: "%02x", $0) }.joined() }
+    let all: [(String, Int, Int)] = folder.hasSuffix("move-db") ? [(".env", 1, 212)] : folder.contains("ledger") ? [("records/2026", 14, 48_300_000), ("ledger.db", 1, 4_200_000), (".env", 1, 212)] : []
+    return "@@MARK \(mark)\n@@IGNORED \(all.count) \(all.reduce(0) { $0 + $1.1 }) \(all.reduce(0) { $0 + $1.2 })\n" + all.map { "@@HAS \($0.2) \($0.1) 1 \(hex($0.0))\n" }.joined()
+  }
   /// the scripts of Starting.swift. nil: it is none of them
   private func start(_ script: String, _ at: String) throws -> Data? {
     if script == Scripts.folders { return Data(folders().utf8) }
@@ -178,7 +227,7 @@ public final class DemoShell: Shell, @unchecked Sendable {
     }
     if let d = script.firstMatch(of: /D=\$\(printf %s '([A-Za-z0-9+\/=]*)'/), let s = script.firstMatch(of: /--session (\S+) "\$@"/), script.contains("worktree create") || script.contains("@@UNSAVED") {
       let cwd = String(decoding: Data(base64Encoded: String(d.1)) ?? Data(), as: UTF8.self)
-      if script.contains("@@UNSAVED") { return Data("@@UNSAVED \(cwd.hasSuffix("move-db") ? "2 1" : "0 0") 0 \((cwd as NSString).lastPathComponent)\n".utf8) }
+      if script.contains("@@UNSAVED") { return Data(("@@UNSAVED \(cwd.hasSuffix("move-db") ? "2 1" : "0 0") 0 \((cwd as NSString).lastPathComponent)\n" + Self.ignores(cwd)).utf8) }
       guard let n = script.firstMatch(of: /N='([^']*)'; A='([^']*)'/) else { return nil }
       let home = cwd.range(of: "/wt/").map { String(cwd[..<$0.lowerBound]) } ?? cwd, r = Room(at: at, session: String(s.1), pane: "w\(90 + rooms.count):p1", name: nil, cwd: "\(home)/wt/\(n.1)", asks: false)
       guard !agents.contains(where: { $0.at == at && $0.cwd == r.cwd }) else { throw PurrError(status: 8, message: "there is one of that name already") }
@@ -187,7 +236,7 @@ public final class DemoShell: Shell, @unchecked Sendable {
       return Data("@@PANE \(r.pane.split(separator: ":")[0]) \(r.pane) \(n.2)\n".utf8)
     }
     // (the folder of one whose terminal is closed)
-    if script.contains("@@TIDY"), let n = script.firstMatch(of: /N='([^']*)'/) { if agents.contains(where: { $0.at == at && $0.cwd.hasSuffix("/wt/\(n.1)") }) { throw PurrError(status: 5, message: "somebody is in it") }; return Data("@@TIDY\n".utf8) }
+    if script.contains("@@TIDY"), let n = script.firstMatch(of: /N='([^']*)'/) { if agents.contains(where: { $0.at == at && $0.cwd.hasSuffix("/wt/\(n.1)") }) { throw PurrError(status: 5, message: "somebody is in it") }; let i = Self.ignores(String(n.1)); if !i.contains("IGNORED 0"), !script.contains("A='\(Self.mark)'") { return Data(i.utf8) }; return Data("@@TIDY\n".utf8) }
     if let m = script.firstMatch(of: /agent rename (\S+) (\S+) </), let i = agents.firstIndex(where: { $0.at == at && $0.pane == m.1 && $0.cwd.contains("/wt/") }) { agents[i].name = String(m.2); return Data() }
     guard let i = rooms.firstIndex(where: { $0.at == at && script.contains("--session \($0.session) ") && script.contains(" \($0.pane) ") }), !script.contains("agent prompt"), !script.contains("agent get \(rooms[i].pane) </dev/null | grep") else { return nil }
     if script.contains("pane close") { rooms.remove(at: i); return Data() }
@@ -205,12 +254,29 @@ public final class DemoShell: Shell, @unchecked Sendable {
   private static let field = "\(String(repeating: "─", count: 80))\n❯ \n\(String(repeating: "─", count: 80))\n  ⏵⏵ bypass permissions on\n"
   /// Pigment carries a bot
   private func argv(_ a: Agent) -> [String] { ["claude", "--dangerously-skip-permissions"] + (a.cwd.contains("pigment") ? ["--channels=plugin:discord@demo"] : []) + ["--resume", a.sid] }
+  /// a server that does not go when it is asked to
+  public nonisolated(unsafe) static var clings = false
+  private var ended: Set<String> = []
+  /// so many spaces were opened for rooms that are made and parted
+  private var fresh = 0
+  /// River has left two behind
+  private func serves(_ script: String) -> Data? {
+    if script.contains(#"\@\@SERVES"#) {
+      guard let a = agents.first(where: { $0.cwd.contains("river-oracle") && script.contains($0.sid) }) else { return Data() }
+      return Data([("4801", "4795 0", "bun"), ("4802", "5173 1", "node")].filter { !ended.contains($0.0) }.map { p, on, name in let w = on.split(separator: " "); return "@@SERVES \(a.sid) \(p) Thu_Dec_31_09:12:44_2026 \(name) \(w[0]) \(w[1])\n" }.joined().utf8)
+    }
+    guard script.contains(#"\@\@STAYS"#) else { return nil }
+    let all = script.matches(of: /(\d+) 'Thu/).map { String($0.1) }
+    if !Self.clings { ended.formUnion(all) }
+    return Data(all.map { (Self.clings ? "@@STAYS " : "@@GONE ") + $0 + "\n" }.joined().utf8)
+  }
   /// where everybody of a space lies: two beside each other, the next two under them
   private func lies(_ w: String) -> String {
     let all = agents.filter { $0.pane.hasPrefix(w + ":") }.map(\.pane)
     return Self.text(["result": ["layout": ["panes": all.enumerated().map { i, p in ["pane_id": p, "rect": ["x": i % 2 * 100, "y": i / 2 * 30, "width": all.count == 1 ? 200 : 100, "height": all.count < 3 ? 60 : 30]] as [String: Any] }]]])
   }
   private func rest(_ script: String, _ at: String) throws -> Data? {
+    if let d = serves(script) { return d }
     func mine() throws -> Int {
       guard let s = script.firstMatch(of: /'"([0-9a-f-]{36})"'/), let p = script.firstMatch(of: /agent get (\S+) </), let i = agents.firstIndex(where: { $0.sid == s.1 && $0.pane == p.1 && $0.at == at }) else { throw PurrError(status: 9, message: "it is not in that pane any more") }
       return i
@@ -221,10 +287,44 @@ public final class DemoShell: Shell, @unchecked Sendable {
       return Data(["@@AGENT " + Self.text(["result": ["agent": ["agent_status": isAsking ? "blocked" : a.status, "workspace_id": w]]]), "@@PROC " + Self.text(["result": ["process_info": ["foreground_processes": [["argv": argv(a), "argv0": "claude", "cwd": a.cwd, "pid": 4711] as [String: Any]]]]]),
         "@@SPACE " + Self.text(["result": ["workspace": ["label": spaces[w] ?? (a.cwd as NSString).lastPathComponent.replacingOccurrences(of: "-oracle", with: ""), "number": 2] as [String: Any]]]), "@@LAYOUT " + lies(w), "@@TALK", "@@SCREEN", Self.field].joined(separator: "\n").utf8)
     }
+    if script.contains(Scripts.recalls), let m = script.firstMatch(of: /' ([0-9a-f-]{36}) \d+ ([0-9a-f ]+)\n$/) {
+      let words = m.2.split(separator: " ").map { h in String(decoding: stride(from: 0, to: h.count, by: 2).compactMap { i in UInt8(h.dropFirst(i).prefix(2), radix: 16) }, as: UTF8.self) }
+      guard let all = talks[String(m.1)] else { return Data("@@NONE\n".utf8) }
+      let found = all.reversed().compactMap { l -> String? in
+        guard let w = Reading.message(Data(l.utf8)), let t = w.blocks.first(where: { $0.type == "text" })?.text, words.contains(where: { t.localizedCaseInsensitiveContains($0) }) else { return nil }
+        return "@@RECALL " + Self.text(["id": w.uuid ?? t, "role": w.role, "when": Self.iso(Date(timeIntervalSince1970: (w.at ?? 0) / 1000)), "text": t, "here": 1])
+      }
+      return Data((found.prefix(8) + ["@@RECALLED 3 \(all.count)"]).joined(separator: "\n").utf8)
+    }
+    if script.contains("@@MIND"), let f = script.firstMatch(of: /\n\s*F='([A-Za-z]+)'; E='([a-z]*)'; P=(\S+)\n/) {
+      guard let a = agents.first(where: { script.contains("\"\($0.sid)\"") && $0.pane == f.3 && $0.at == at }) else { throw PurrError(status: 9, message: "it is not in that pane any more") }
+      if a.status == "working" { throw PurrError(status: 8, message: PurrError.atWork) }
+      return Data("@@MIND \(f.2.isEmpty ? "medium" : f.2)|  ⎿  Set model to \(["Opus": "Opus 5.6", "Fable": "Fable 5.2", "Sonnet": "Sonnet 5.6", "Haiku": "Haiku 5.5"][String(f.1)] ?? String(f.1)) for this session only\n".utf8)
+    }
+    if script.contains("@@HOME") {
+      return Data(script.matches(of: /\nat (\d+) (\S+) ([0-9a-f-]{36})/).compactMap { m in
+        guard let a = agents.first(where: { $0.at == at && $0.pane == m.2 && $0.sid == m.3 }) else { return nil }
+        let w = String(a.pane.prefix { $0 != ":" }), isTree = a.cwd.contains("/wt/")
+        var told: [String: Any] = ["workspace_id": w, "label": spaces[w] ?? (a.cwd as NSString).lastPathComponent.replacingOccurrences(of: "-oracle", with: "")]
+        if isTree { told["worktree"] = ["checkout_path": a.cwd, "repo_root": a.cwd.components(separatedBy: "/wt/")[0]] }
+        return "@@HOME \(m.1) " + Self.text(["result": ["workspace": told]]) + "\n"
+      }.joined().utf8)
+    }
+    if script.contains("@@AWAY") {
+      var out = ""
+      for m in script.matches(of: /\naway (\S+) \S+ "\$\(printf %s '([A-Za-z0-9+\/=]*)'/) {
+        guard let k = agents.firstIndex(where: { $0.at == at && $0.pane == m.1 }) else { continue }
+        fresh += 1; let w = "w\(500 + fresh)"
+        spaces[w] = Data(base64Encoded: String(m.2)).map { String(decoding: $0, as: UTF8.self) }
+        agents[k].pane = "\(w):p1"; out += "@@AWAY \(m.1) \(w):p1\n"
+      }
+      return Data(out.utf8)
+    }
     if script.contains("@@SITS"), let p = script.firstMatch(of: /P=\(([^)]*)\)/) {
-      let all = p.1.split(separator: " ").map(String.init), w = "w\(400 + agents.count)"
-      // (they come into the space of the first, which was opened under the old name)
-      spaces[w] = all.first.flatMap { spaces[String($0.prefix { $0 != ":" })] }
+      fresh += 1
+      let all = p.1.split(separator: " ").map(String.init), w = "w\(400 + agents.count + fresh)", made = script.firstMatch(of: /\nL="\$\(printf %s '([A-Za-z0-9+\/=]*)'/).flatMap { Data(base64Encoded: String($0.1)) }.map { String(decoding: $0, as: UTF8.self) }
+      // (they come into the space of the first, which was opened under the old name; or into a new one)
+      spaces[w] = made ?? all.first.flatMap { spaces[String($0.prefix { $0 != ":" })] }
       for (i, x) in all.enumerated() { if let k = agents.firstIndex(where: { $0.at == at && $0.pane == x }) { agents[k].pane = "\(w):p\(i + 1)" } }
       return Data("@@SITS \(all.indices.map { "\(w):p\($0 + 1)" }.joined(separator: " "))\n".utf8)
     }
@@ -241,12 +341,31 @@ public final class DemoShell: Shell, @unchecked Sendable {
       return Data("@@PANE \(a.pane.split(separator: ":")[0]) \(a.pane) \(name)\n".utf8)
     }
     // (the screen of one that has just come up)
-    if !script.contains("agent get"), script.contains("pane read"), let p = script.firstMatch(of: /pane read (w3\d\d:p1) --source/), agents.contains(where: { $0.at == at && $0.pane == p.1 }) { return Data(Self.field.utf8) }
+    if !script.contains("agent get"), !script.contains("agent prompt"), script.contains("pane read"), let p = script.firstMatch(of: /pane read (w3\d\d:p1) --source/), agents.contains(where: { $0.at == at && $0.pane == p.1 }) { return Data(Self.field.utf8) }
     if script.contains("/keep\""), script.contains("\"longrun\"") { return Data() }
     return nil
   }
+  /// what the terminal of this one shows
+  private func drawn(_ i: Int, _ sid: String) -> String {
+    if let b = boxes[sid] { return b.screen(T) }
+    if let end = clocks[sid] { return risky(end, sid) }
+    if trusts.contains(sid) {
+      let rows = choices(sid).enumerated().map { " \($0 + 1 == cursors[sid] ?? 1 ? "❯" : " ") \($1)" }.joined(separator: "\n")
+      return "\(String(repeating: "─", count: 60))\n Trust this repository?\n\n \(agents[i].cwd)-new\n\n Files here can run code without asking.\n\n\(rows)\n\n enter to confirm · esc to cancel\n"
+    }
+    return agents[i].status == "blocked" ? "\(String(repeating: "─", count: 40))\n \(T("จะส่งอะไรขึ้นไปก่อน", "What goes up first?"))\n\n\(rows(sid))\n\n Enter to select · Esc to cancel\n" : "\(agents[i].title)\n\n> \n"
+  }
+  /// the words that a script brings along (and not the lines by which it knows a question again)
+  private static func brought(_ script: String) -> Data? {
+    let m = script.firstMatch(of: /T=\$\(printf %s '([A-Za-z0-9+\/=]*)'/)?.1 ?? script.firstMatch(of: /send-text \S+ "\$\(printf %s '([A-Za-z0-9+\/=]*)'/)?.1
+    return m.flatMap { Data(base64Encoded: String($0)) }
+  }
   /// a made-up computer that answered until now, and does not any more
   public nonisolated(unsafe) static var hushed: String?
+  /// so long the other computers take for every answer (OC_NEXT_LATE, in seconds)
+  private static let late = Duration.seconds(ProcessInfo.processInfo.environment["OC_NEXT_LATE"].flatMap(Double.init) ?? 0.04)
+  /// and so long this one does (OC_NEXT_HERE, in seconds): the pointer is on the page before anybody is
+  private static let here = Duration.seconds(ProcessInfo.processInfo.environment["OC_NEXT_HERE"].flatMap(Double.init) ?? 0.005)
   /// a line that breaks while words are sent. before: they did not get there; after: they did, and nobody hears of it; picture: the picture did not arrive. slow: so many seconds it takes
   public nonisolated(unsafe) static var breaks: String?, slow = 0.0
   /// Petkeeper is another Pigment, of somebody else
@@ -263,15 +382,24 @@ public final class DemoShell: Shell, @unchecked Sendable {
   }
   /// what got into a chat, and whose
   public nonisolated(unsafe) static var sent: [String] = []
+  /// so many pictures were fetched from the disk of a computer
+  public nonisolated(unsafe) static var fetched = 0
+  /// for scripts/looks.sh: each look at a computer is a line in this file, when and at which
+  public static func countsLooks(_ file: String) {
+    FileManager.default.createFile(atPath: file, contents: nil)
+    guard let h = FileHandle(forWritingAtPath: file) else { return }
+    counted = { a in try? h.write(contentsOf: Data("\(Date.now.timeIntervalSince1970) \(a.isHere ? "here" : a.target)\n".utf8)) }
+  }
+  private nonisolated(unsafe) static var counted: (@Sendable (Account) -> Void)?
   public static let places: Places = { var p = Places(); p.accounts = ["kim@attic.example", "ada@garden.example", "kim@barn.example"]; p.asksHerdr = false; return p }()
 
   private static func text(_ o: Any) -> String { (try? JSONSerialization.data(withJSONObject: o, options: [.sortedKeys, .withoutEscapingSlashes])).map { String(decoding: $0, as: UTF8.self) } ?? "" }
   private static func iso(_ d: Date) -> String { let f = ISO8601DateFormatter(); f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]; return f.string(from: d) }
   private static func line(_ role: String, _ id: String, _ s: String, _ at: Date) -> String {
-    text(["type": role, "uuid": id, "timestamp": iso(at), "message": ["role": role, "model": "claude-opus-5-6", "content": role == "user" ? s as Any : [["type": "text", "text": s]]]])
+    text(["type": role, "uuid": id, "timestamp": iso(at), "effort": "medium", "message": ["role": role, "model": "claude-opus-5-6", "content": role == "user" ? s as Any : [["type": "text", "text": s]]]])
   }
   private static func step(_ id: String, _ tool: String, _ what: String, _ at: Date, done: Bool, got: Any = "ok") -> [String] {
-    let use = text(["type": "assistant", "uuid": id + "t", "timestamp": iso(at), "message": ["role": "assistant", "content": [["type": "tool_use", "id": id + "u", "name": tool, "input": tool == "Bash" ? ["command": what] : ["file_path": what]]]]])
+    let use = text(["type": "assistant", "uuid": id + "t", "timestamp": iso(at), "effort": "medium", "message": ["role": "assistant", "model": "claude-opus-5-6", "content": [["type": "tool_use", "id": id + "u", "name": tool, "input": tool == "Bash" ? ["command": what] : ["file_path": what]]]]])
     let back = text(["type": "user", "uuid": id + "r", "timestamp": iso(at), "message": ["role": "user", "content": [["type": "tool_result", "tool_use_id": id + "u", "content": got]]]])
     return done ? [use, back] : [use]
   }
@@ -317,6 +445,27 @@ public final class DemoShell: Shell, @unchecked Sendable {
       "ask": ["words": T("พรุ่งนี้มีเมฆ เลื่อนซักผ้าไปวันศุกร์ไหม", "Clouds tomorrow. Wash on Friday?"), "choices": [T("เลื่อนเลย", "Yes, Friday"), T("ไม่ต้อง", "No, tomorrow")]]]
     return (try? JSONSerialization.data(withJSONObject: j)) ?? Data()
   }
+  /// Turns of a day, always the same for the same one: the first of them have the most. One at work has a turn that is not over
+  private func turned(_ script: String) -> String? {
+    guard script.contains(Scripts.hasTurns), let m = script.firstMatch(of: /' (\d+) (\d+) ([0-9a-f -]*)\n$/), let from = Int(m.1), let to = Int(m.2) else { return nil }
+    let isToday = to > Int(Date.now.timeIntervalSince1970), day = isToday ? 0 : from / 86_400 % 5 + 1
+    let rows = m.3.split(separator: " ").compactMap { id -> String? in
+      guard let a = agents.first(where: { $0.sid == id }), let n = Int(id.suffix(12)), (n + day) % 4 != 0 else { return nil }
+      let k = (n * 7 + day * 5) % 23, turns = 1 + k, ms = Double(turns) * Double(2 + (n * 5 + day) % 9) * 60_000
+      let said = talks[a.sid]?.last { $0.contains(#""type":"assistant""#) && $0.contains(#""type":"text""#) }.flatMap { try? JSONDecoder().decode(WireLine.self, from: Data($0.utf8)) }?.said
+      var row: [String: Any] = ["id": a.sid, "turns": turns, "ms": ms, "longest": ms / Double(turns) * 2, "at": Double((isToday ? Int(Date.now.timeIntervalSince1970) : to) - n * 60) * 1000]
+      if let said { row["say"] = said }
+      if isToday, a.status == "working" { row["open"] = (Date.now.timeIntervalSince1970 - Double(n % 7 + 1) * 60) * 1000 }
+      return (try? JSONSerialization.data(withJSONObject: row)).map { "@@TURNS " + String(decoding: $0, as: UTF8.self) }
+    }
+    return (rows + ["@@TURNED"]).joined(separator: "\n")
+  }
+  private struct WireLine: Decodable {
+    struct Part: Decodable { var type: String?, text: String? }
+    struct Said: Decodable { var content: [Part]? }
+    var message: Said?
+    var said: String? { message?.content?.compactMap(\.text).joined(separator: "\n") }
+  }
   private func really(_ script: String, in account: Account, wait: Double, feed: Data?) async throws -> Data {
     if script == Scripts.machines { return Data("[]".utf8) }
     // two oracles of this account gave themselves a picture, one of them lives somewhere else
@@ -327,10 +476,10 @@ public final class DemoShell: Shell, @unchecked Sendable {
     if script == Scripts.mission("solis-oracle.json"), account.target.contains("attic") { return mission }
     // (which token somebody has: "red" is used up, whoever was given another one has that)
     if script.contains(Scripts.hasTokens) {
-      let now = Int(Date.now.timeIntervalSince1970), id = agents.first { a in script.contains(Data(a.cwd.utf8).base64EncodedString()) }?.cwd ?? ""
+      let now = Int(Date.now.timeIntervalSince1970), id = agents.compactMap { a in script.range(of: Data(a.cwd.utf8).base64EncodedString()).map { ($0.lowerBound, a.cwd) } }.min { $0.0 < $1.0 }?.1 ?? ""   // (the others stand behind it)
       let mine = Self.tokens[id] ?? "red", others = agents.filter { $0.cwd != id && script.contains($0.sid) && (Self.tokens[$0.cwd] ?? "red") == mine }.prefix(3)
       return Data((["@@TOKENS"] + ["blue", "green", "red", "sand"].map { "@@NAME \($0)" } + ["@@NOW \(mine)"] + others.map { "@@SAME \($0.sid)" }
-        + ["@@SHARE red 100 \(now + 39600) 0 - \(now - 60)", "@@SHARE blue 1 \(now + 520000) 0 - \(now - 120)", "@@SHARE green 87 \(now + 86000) 4 - \(now - 240)"]).joined(separator: "\n").utf8)
+        + ["@@SHARE red 100 \(now + 39600) 0 - \(now - 60)", "@@SHARE blue 1 \(now + 520000) 0 - \(now - 120)", "@@SHARE green 87 \(now + 86000) 4 - \(now - 240)", "@@SHARE sand 49 \(now + 520000) 100 \(now + 600) \(now - 60)"]).joined(separator: "\n").utf8)
     }
     if script.contains("maw token use"), let m = script.firstMatch(of: /maw token use '([A-Za-z0-9._-]+)'/), let a = agents.first(where: { a in script.contains(Data(a.cwd.utf8).base64EncodedString()) }) {
       let was = Self.tokens[a.cwd] ?? "red"
@@ -338,13 +487,14 @@ public final class DemoShell: Shell, @unchecked Sendable {
       return Data("@@WAS \(was)\n".utf8)
     }
     if script == Scripts.kind { return Data((account.isHere ? "MacBook Air" : account.target.contains("attic") ? "Mac mini" : "chassis 3").utf8) }
-    try? await Task.sleep(for: .milliseconds(account.isHere ? 5 : 40))
+    try? await Task.sleep(for: account.isHere ? Self.here : Self.late)
     if let h = Self.hushed, account.target.contains(h) { throw PurrError(status: 503, message: "Connection timed out during banner exchange") }
     if account.target.contains("barn") { throw PurrError(status: 503, message: "ssh: connect to host barn port 22: Operation timed out") }
     if script.contains("@@SLEPT") { try? await Task.sleep(for: .seconds(0.8)) }
     if script.contains("workspace create") || script.contains("worktree create") { try? await Task.sleep(for: .seconds(script.contains("@@AWAKE") ? Self.wakes : 1)) }
     return try lock.withLock {
-      if Scripts.isLook(script) { return Data(look(account).utf8) }
+      if Scripts.isLook(script) { Self.counted?(account); return Data(look(account).utf8) }
+      if let t = turned(script) { return Data(t.utf8) }
       if let d = try rest(script, account.target) { return d }
       if let d = try start(script, account.target) { return d }
       // the last line of every other script names what it is about
@@ -365,22 +515,20 @@ public final class DemoShell: Shell, @unchecked Sendable {
       if script.contains("MIME::Base64"), let b = script.firstMatch(of: /' ([0-9a-f-]{36}) ([A-Za-z0-9+\/=]+)\n$/), let f = Data(base64Encoded: String(b.2)) {
         let path = String(decoding: f, as: UTF8.self)
         guard talks[String(b.1)]?.contains(where: { $0.contains(path) }) == true, let d = files[account.target + path] else { throw PurrError(status: 4, message: "no picture there") }
+        Self.fetched += 1
         return Data(d.base64EncodedString().utf8)
       }
       guard let s = script.firstMatch(of: /'"([0-9a-f-]{36})"'/), let i = agents.firstIndex(where: { $0.sid == s.1 && $0.at == account.target }) else { throw PurrError(status: 9, message: "it is not in that pane any more") }
       let sid = agents[i].sid
       if script.contains(" pane close ") { agents.remove(at: i); return Data() }
-      if script.contains("pane read"), !script.contains("agent prompt"), !script.contains("send-text") {
-        if let b = boxes[sid] { return Data(b.screen(T).utf8) }
-        if let end = clocks[sid] { return Data(risky(end, sid).utf8) }
-        if trusts.contains(sid) {
-          let rows = choices(sid).enumerated().map { " \($0 + 1 == cursors[sid] ?? 1 ? "❯" : " ") \($1)" }.joined(separator: "\n")
-          return Data("\(String(repeating: "─", count: 60))\n Trust this repository?\n\n \(agents[i].cwd)-new\n\n Files here can run code without asking.\n\n\(rows)\n\n enter to confirm · esc to cancel\n".utf8)
-        }
-        return Data((agents[i].status == "blocked" ? "\(String(repeating: "─", count: 40))\n \(T("จะส่งอะไรขึ้นไปก่อน", "What goes up first?"))\n\n\(rows(sid))\n\n Enter to select · Esc to cancel\n" : "\(agents[i].title)\n\n> \n").utf8)
+      if script.contains("pane read"), !script.contains("agent prompt"), !script.contains("send-text"), !script.contains("send-keys") { return Data(drawn(i, sid).utf8) }
+      // (Scripts.alone: a key goes in only while the question it was chosen for stands there)
+      if let m = script.firstMatch(of: /M=\$\(printf %s '([A-Za-z0-9+\/=]*)'/), let d = Data(base64Encoded: String(m.1)) {
+        let now = drawn(i, sid)
+        guard String(decoding: d, as: UTF8.self).components(separatedBy: "\n").allSatisfy({ now.contains($0) }) else { throw PurrError(status: 9, message: PurrError.another.message) }
       }
       if boxes[sid] != nil {
-        if let b = script.firstMatch(of: /printf %s '([A-Za-z0-9+\/=]*)'/), let d = Data(base64Encoded: String(b.1)) {
+        if script.contains("send-text") || script.contains("agent prompt"), let d = Self.brought(script) {
           // (words sent as a message are refused there, as the script itself does it on a real computer)
           if script.contains("agent prompt") { throw PurrError(status: 8, message: "agent_blocked") }
           boxes[sid]!.write(String(decoding: d, as: UTF8.self))
@@ -407,6 +555,8 @@ public final class DemoShell: Shell, @unchecked Sendable {
         answer(sid, T("ได้เลย ทำตามที่เลือกแล้วครับ", "All right, done as you chose.") + (keys.contains("Enter") ? " (\(all[n - 1]))" : ""))
         return Data()
       }
+      // (Scripts.free: only to one that is free)
+      if script.contains("stop '\(PurrError.atWork)'"), agents[i].status == "working" { throw PurrError(status: 8, message: PurrError.atWork) }
       if let b = script.firstMatch(of: /printf %s '([A-Za-z0-9+\/=]*)'/), let d = Data(base64Encoded: String(b.1)) {
         let said = String(decoding: d, as: UTF8.self)
         // paths of pictures on lines of their own are taken as the pictures
@@ -449,7 +599,7 @@ public final class DemoShell: Shell, @unchecked Sendable {
         #endif
         answer(sid, said.contains("แดดแรง") || said.lowercased().contains("sunny")
           ? T("แดดแรงครับ ช่วง 11 โมงถึงบ่าย 2 แรงที่สุด น่าจะผลิตไฟได้ราว 31 kWh", "Sunny, most of all from 11 to 2. About 31 kWh, I think.")
-          : own)
+          : ProcessInfo.processInfo.environment["OC_NEXT_SAYS"] ?? own, isSeen: !said.contains("read it later"))
       }
       return Data()
     }
@@ -458,12 +608,13 @@ public final class DemoShell: Shell, @unchecked Sendable {
   /// said by the made-up ones of a phone or an iPad themselves (on a Mac the checks ask who answered, and from where)
   private static var madeUp: String { DemoData.T("นี่เป็นคำตอบตัวอย่าง เมื่อต่อกับ Mac ของคุณ เอเจนต์ของคุณจะเป็นคนตอบตรงนี้", "This answer is made up. With your Mac, your own agent answers here.") }
   #endif
-  private func answer(_ sid: String, _ words: String) {
+  /// isSeen: its pane stands open in herdr, and so it is "idle" when it has finished; else "done" until somebody goes there
+  private func answer(_ sid: String, _ words: String, isSeen: Bool = true) {
     Task {
       try? await Task.sleep(for: .seconds(1.6))
       lock.withLock {
         talks[sid, default: []].append(Self.line("assistant", UUID().uuidString, words, .now))
-        for i in agents.indices where agents[i].sid == sid { agents[i].status = "idle" }
+        for i in agents.indices where agents[i].sid == sid { agents[i].status = isSeen ? "idle" : "done" }
       }
     }
   }
@@ -487,4 +638,8 @@ public final class DemoShell: Shell, @unchecked Sendable {
     }
     return out.joined(separator: "\n") + "\n"
   }
+}
+
+extension Files {
+  public func seed(_ made: DemoShell) { if lasts().isEmpty { save(made.lasts()) } }
 }

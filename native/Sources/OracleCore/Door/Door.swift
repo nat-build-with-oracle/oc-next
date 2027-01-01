@@ -5,7 +5,7 @@ import Observation
 
 /// The way in for an iPad or an iPhone. It has no ssh, so it asks the Oracle One of a Mac, which is at every place already.
 ///
-/// Only what the app itself does can be asked for: the list, the end of a transcript, a terminal's screen, words for a chat, a choice in a menu, what a plugin shows and a press there, what lies on a canvas.
+/// Only what the app itself does can be asked for: the list, the end of a transcript, a terminal's screen, words for a chat, a choice in a menu, what a plugin shows and a press there, what lies on a canvas, a chat for a friend.
 /// No command and no file. It listens on this computer alone (127.0.0.1); Tailscale puts https before it, for the person's own network; and
 /// every request has to carry a seal made with the key, which a device gets by scanning a code on this Mac (DoorSeal).
 @MainActor @Observable public final class Door {
@@ -23,6 +23,8 @@ import Observation
   /// what plugins show, for a device: Oracle One gives both. The number is another one when there may be something else to see
   @ObservationIgnored public var plugins: (@MainActor @Sendable (PluginAsk) async -> Data)?
   @ObservationIgnored public var pluginNumber: () -> Int? = { nil }
+  /// Who opens a chat to a friend here (Share/ShareKeeper.swift). A device has no ssh, so it says what the person wants, and this Mac does it. nil: nobody, and a device hears nothing of such a thing
+  @ObservationIgnored public var sharing: () -> (any Sharing)? = { nil }
 
   @ObservationIgnored private let store: OracleStore
   @ObservationIgnored private let reach: Reach
@@ -45,8 +47,11 @@ import Observation
     listen()
   }
   public func close() { keep(false); shut(); state = .closed }
-  /// every device has to be connected anew
-  public func forgetAll() { key = Self.fresh(); if isOn { shut(); open() } else { keep(false) } }
+  /// Every device has to be connected anew. A chat that one of them has opened to somebody closes with it: whoever has lost an iPad does not know what was begun on it since
+  public func forgetAll() {
+    key = Self.fresh(); if isOn { shut(); open() } else { keep(false) }
+    if let s = sharing() { for n in s.shares where n.stand != .over { Task { try? await s.does(ShareDeed(.stops, n.id)) } } }
+  }
 
   private func shut() { again?.cancel(); server?.stop(); server = nil }
   private static func fresh() -> String { Data((0..<32).map { _ in UInt8.random(in: 0...255) }).base64EncodedString().filter { $0.isLetter || $0.isNumber } }
@@ -107,6 +112,16 @@ import Observation
       case "GET /one/menu": return .json(WireAskAnswer(ask: try await reach.menu(id)))
       case "GET /one/face": guard let d = await picture(id) else { throw PurrError(status: 404, message: "no picture") }; return .data(200, d, "image/png")
       case "POST /one/file": let name = try reach.keep(a.body, a.query["name"] ?? "file"); return .json(WireUpload(path: name, mediaType: Transcript.mediaType(name)))
+      case "GET /one/sent": return .json(try await reach.sentPictures())
+      case "POST /one/sent": let k: DoorKeeps = try said(); return .json(try await reach.keepsSent(k.most))
+      case "POST /one/sent/clear": let i: DoorIDs = try said(); return .json(try await reach.clearsSent(i.ids))
+      case "GET /one/sent/picture": return .data(200, try await reach.picture("sent:\(a.query["small"] != nil ? "small/" : "")\(a.query["name"] ?? "")"), "application/octet-stream")
+      // (a large one in pieces: BigFile.swift)
+      case "GET /one/piece": return .json(DoorPiece(at: reach.had(a.query["key"] ?? "")))
+      case "POST /one/piece":
+        let p = try reach.takes(a.body, at: a.query["at"].flatMap { Int($0) } ?? -1, of: a.query["of"].flatMap { Int($0) } ?? 0, key: a.query["key"] ?? "", name: a.query["name"] ?? "file")
+        if let n = p.path, !id.isEmpty { reach.carries(n, for: id) }
+        return .json(p)
       // (a very large one gets smaller here: the line to a device may be a phone's)
       case "GET /one/shot": return .data(200, SentFile.ready(try await reach.picture("shot:\(id)/\(a.query["at"] ?? "").png"), "a.png").0, "application/octet-stream")
       case "GET /one/disk": return .data(200, SentFile.ready(try await reach.picture("disk:\(id)|\(a.query["path"] ?? "")"), "a.png").0, "application/octet-stream")
@@ -115,7 +130,7 @@ import Observation
         let c: DoorChoice = try said()
         // an answer may take many seconds to get here, and the terminal asks for something else by then
         guard c.menu.asks(try await reach.menu(c.id)) else { throw PurrError(status: 409, message: "it does not ask any more") }
-        if let s = c.several, !c.cancel { try await reach.choose(c.id, several: s, text: c.text) } else { try await reach.choose(c.id, option: c.option, text: c.text, cancel: c.cancel) }
+        try await reach.choose(c.id, option: c.option, several: c.several, text: c.text, cancel: c.cancel, of: c.menu)
       case "GET /one/canvas": return .json(await canvas(a.query["of"] ?? ""))
       case "GET /one/canvas/picture": return .data(200, try await shot(a.query["sum"] ?? "", large: a.query["large"] != nil), "application/octet-stream")
       case "POST /one/canvas/put": return .json(try await put(try said()))
@@ -132,6 +147,13 @@ import Observation
       case "POST /one/esc": let w: DoorWords = try said(); try await reach.interrupt(w.id)
       case "POST /one/wake": let w: DoorWords = try said(); return .json(try await reach.rouse(w.id))
       case "POST /one/room": let i: DoorIDs = try said(); return .json(try await reach.rouse(room: Array(i.ids.prefix(24))))
+      // (it goes to who listens on this Mac, and is not kept)
+      case "POST /one/hear": return .json(try await reach.hear(a.body))
+      case "POST /one/speak": let w: DoorSpeech = try said(); return .data(200, try await reach.speak(w.text), "audio/mpeg")
+      case "POST /one/recall": let r: DoorRecall = try said(); return .json(try await reach.recall(r.id, r.words))
+      case "POST /one/think": let m: DoorMind = try said(); return .json(try await reach.think(m.id, model: m.model, effort: m.effort))
+      case "POST /one/gather": let g: DoorGather = try said(); try await reach.gather(Array(g.ids.prefix(24)), called: String(g.name.prefix(80)))
+      case "POST /one/part": let i: DoorIDs = try said(); try await reach.part(Array(i.ids.prefix(24)))
       case "POST /one/sleep": let w: DoorWords = try said(); try await reach.sleep(w.id, anyway: w.anyway == true)
       case "POST /one/issue":
         // (nothing but what its board shows)
@@ -141,12 +163,20 @@ import Observation
       case "POST /one/tokens": let w: DoorWords = try said(); return .json(try await reach.tokens(w.id))
       case "POST /one/restart": let w: DoorRestart = try said(); return .json(try await reach.restart(w.id, token: w.token, words: w.words.map { String($0.prefix(2000)) }))
       case "POST /one/stirs": let i: DoorIDs = try said(); return .json(try await reach.stirs(Array(i.ids.prefix(200))))
+      case "POST /one/servers": let i: DoorIDs = try said(); return .json(try await reach.servers(Array(i.ids.prefix(200))))
+      // (only what this Mac has just named to somebody, and it looks at each of them once more itself)
+      case "POST /one/end": let e: DoorServers = try said(); return .json(try await reach.end(e.id, servers: Array(e.servers.prefix(50))))
       case "POST /one/weights": let i: DoorIDs = try said(); return .json(try await reach.weights(Array(i.ids.prefix(200))))
+      case "POST /one/turns": let d: DoorDay = try said(); return .json(try await reach.turns(Array(d.ids.prefix(500)), from: d.from, to: d.to))
       case "POST /one/sweep": let w: DoorWords = try said(); return .json([try await reach.sweep(w.id)])
       case "POST /one/stop": let s: DoorStop = try said(); try await reach.stop(turn: s.turn, session: s.id)
       case "POST /one/turn": return .lines(try turn(try said()))
       case "POST /one/peek": let i: DoorIDs = try said(); await store.peek(i.ids.map { "s:" + $0 })
       case "POST /one/done": await take(try said())
+      // a chat for a friend. (The link goes back to whoever asked, and nobody writes it down here)
+      case "GET /one/share/start": return .json(try await begins(id))
+      case "POST /one/share": return .json(try await shares(try said()))
+      case "POST /one/share/do": return .json(try await does(try said()))
       // what the system wrote about the app on that device (OracleKit/Diary.swift): a report of numbers and addresses, kept as it is. The name is ours, and only so many of them stay
       case "POST /one/diary":
         guard a.body.count <= 3_000_000, (try? JSONSerialization.jsonObject(with: a.body)) is [String: Any] else { throw PurrError(status: 400, message: "not understood") }
@@ -195,6 +225,39 @@ import Observation
     guard let u = reach.board.faces[soul]?.image else { return nil }
     return await Task.detached { try? Data(contentsOf: u) }.value
   }
+  // ── a chat for a friend ──
+  private func sharer() throws -> any Sharing { guard let s = sharing(), s.canShare else { throw PurrError(status: 404, message: "not here") }; return s }
+  /// One of this Mac's own, awake, and Claude Code: what a friend is shown is made out of its transcript, and what they say must wake nobody
+  private func opens(_ chat: String) throws -> Body {
+    guard let b = reach.body(chat), b.agent == "claude" else { throw PurrError.noShare }
+    guard !b.pane.isEmpty, b.slept == nil else { throw PurrError(status: 409, message: PurrError.sleepsNow) }
+    return b
+  }
+  /// a device does not know what its person is called
+  private static var person: String { NSFullUserName().split(separator: " ").first.map(String.init) ?? NSUserName() }
+  private func begins(_ chat: String) async throws -> ShareStart {
+    let s = try sharer(), b = try opens(chat)
+    var at = try await s.start(of: b.id)
+    if at.host == nil { at.host = Self.person }
+    return at
+  }
+  /// What a device calls everybody goes into the link and onto the friend's page: short, without what cannot be seen, and with this Mac's own words where nothing is left
+  private func shares(_ a: ShareAsk) async throws -> ShareNow {
+    let s = try sharer(), b = try opens(a.chat)
+    func or(_ said: String, _ own: String) -> String { said.contains { $0.isLetter || $0.isNumber } ? said : own }
+    let title = ShareWords.short(or(a.title, reach.board.soul(of: b.chat)?.name ?? "")), letters = ShareWords.short(or(a.letters, String(title.prefix(2))), 3)
+    return try await s.share(ShareAsk(chat: b.id, title: title, letters: letters, colour: a.colour.wholeMatch(of: /#[0-9A-Fa-f]{6}/) == nil ? "#5B6472" : a.colour, host: ShareWords.name(or(a.host, Self.person)), friend: ShareWords.name(a.friend), suggests: a.suggests, at: a.at))
+  }
+  /// Answers with all of them as they are now: a press that has done something is seen at once, and not with the next line
+  private func does(_ d: ShareDeed) async throws -> [ShareNow] {
+    let s = try sharer()
+    guard d.id.utf8.count <= 100, (d.said?.utf8.count ?? 0) <= 100 else { throw PurrError(status: 400, message: "not understood") }
+    try await s.does(d)
+    return s.shares.map(Self.told)
+  }
+  /// (once the friend is in, the link opens nothing any more, and goes no further)
+  private static func told(_ n: ShareNow) -> ShareNow { var n = n; if n.stand != .waits, n.stand != .knocks { n.link = "" }; return n }
+
   // ── canvases ──
   /// The heads with their marks, made anew when a row is another one. A device needs nothing of how a row came here
   @ObservationIgnored private var slated: (from: [String: SlateRow], heads: [String: SlateHead]) = ([:], [:])
@@ -269,7 +332,7 @@ import Observation
       (n.by, n.title, n.issue, n.joined, n.question, n.choices, n.repo, n.body, n.wish) = ("", nil, nil, nil, nil, nil, nil, nil, nil)
       if [.reading, .asking, .proposed].contains(n.state) { n.state = n.reads ? .waiting : .open }
       // (a new piece of work: from which chat, and nothing else is believed)
-      if let s = n.split { guard s.home.count <= 300 else { return nil }; var new = Split(home: s.home); new.isOpen = s.isOpen; n.split = new; n.reads = false; n.state = .open }
+      if let s = n.split { guard s.home.count <= 300 else { return nil }; var new = Split(home: s.home); new.isOpen = s.isOpen; if s.wish == .start { new.wish = .start }; new.pictures = s.pictures.map { $0.prefix(10).filter { $0.count <= 200 } }; n.split = new; n.reads = false; n.state = .open }
       if var k = n.kept {
         guard n.split == nil, k.to.count <= 300, k.files.count <= 10, k.files.allSatisfy({ $0.count <= 200 }) else { return nil }
         (k.going, k.why, n.kept, n.reads, n.state) = (nil, nil, nil, false, .dropped); n.kept = k
@@ -277,7 +340,7 @@ import Observation
       return n
     }
     // (how far it is this Mac knows best. From there comes what the person wants)
-    if var s = mine.split { if let w = n.split?.wish { s.agreed = w == .merge ? n.split?.agreed.map { String($0.prefix(64)) } : nil; (s.wish, s.more) = (w, w == .more ? n.split?.more.map { String($0.prefix(20_000)) } : s.more) }; n.split = s; if n.state != mine.state { n.state = mine.state } } else { n.split = nil }
+    if var s = mine.split { if let w = n.split?.wish { s.agreed = w == .merge || w == .tidy ? n.split?.agreed.map { String($0.prefix(64)) } : nil; (s.wish, s.more) = (w, w == .more ? n.split?.more.map { String($0.prefix(20_000)) } : s.more) }; n.split = s; if n.state != mine.state { n.state = mine.state } } else { n.split = nil }
     // (a device takes one out of a box, or says that it may go by itself. For whom it is, and what is in it, stays as it was written)
     if var k = mine.kept { if let there = n.kept { k.whenFree = there.whenFree; if there.why == nil { k.why = nil }; n.kept = k }; n.state = .dropped } else { n.kept = nil }
     // a yes is for the words that stood there
@@ -336,8 +399,8 @@ import Observation
     if guests == 0, let a = awake { ProcessInfo.processInfo.endActivity(a); awake = nil }
   }
   private func snapshot() -> DoorNews {
-    // (another app of this Mac may have pinned somebody meanwhile)
-    store.files.reload()
+    // (another app of this Mac may have pinned somebody meanwhile, or read a chat: then the dot here goes, too)
+    if store.files.reload() { store.setNeedsRebuild() }
     let (herd, rest, asks) = reach.told(), ids = Set(herd.all.keys), state = store.files.state
     var n = DoorNews()
     n.bodies = herd.all.values.sorted { $0.id < $1.id }
@@ -352,7 +415,7 @@ import Observation
     n.asks = asks.sorted { $0.id < $1.id }
     n.lasts = store.lasts.filter { ids.contains($0.key) }
     n.works = Dictionary(uniqueKeysWithValues: store.states.values.filter { $0.state == "work" }.map { ($0.session, DoorWork(doing: store.doing[$0.session], since: store.since[$0.session].flatMap { $0 == .distantPast ? nil : $0.timeIntervalSince1970 * 1000 })) })
-    n.marks = state.marks.filter { $0.key.hasPrefix("s:") && ids.contains(String($0.key.dropFirst(2))) }
+    n.marks = state.marks.filter { $0.key.hasPrefix("s:") && ids.contains(String($0.key.dropFirst(2))) || $0.key == SharedState.start }
     n.pins = state.pinned
     n.talked = store.files.talked
     n.titles = store.files.titles
@@ -361,6 +424,7 @@ import Observation
     n.reader = store.files.reader ?? ""
     n.issues = store.files.issues
     n.canvases = heads()
+    n.shares = sharing()?.shares.map(Self.told)
     return n
   }
   /// Chats a device reads: that one of these grew it has to know at once
@@ -373,6 +437,8 @@ import Observation
     n.bodies = n.bodies?.map { b in var b = b; if (reads[b.id]?.timeIntervalSinceNow ?? -.infinity) < -600 { (b.size, b.changed) = (0, 0) }; return b }
     n.lasts = n.lasts?.filter { !saves || n.works?[$0.key] == nil }.mapValues { l in var l = l; (l.modified, l.ids, l.at) = (0, nil, nil); return l }
     if saves { n.works = n.works?.mapValues { DoorWork(doing: nil, since: $0.since) } }
+    // (the link of a share stays the same one, and how many messages a friend has seen is told at the end. That they are writing is over before a device that saves would hear of it)
+    n.shares = n.shares?.map { s in var s = s; s.link = ""; if s.stand != .over { s.seen = nil }; if saves { s.types = nil }; return s }
     return n
   }
   private static func changes(_ now: DoorNews, since old: DoorNews) -> DoorNews {
@@ -406,6 +472,7 @@ import Observation
     n.apps = whole(now.apps, old.apps)
     n.issues = whole(now.issues, old.issues)
     n.canvases = whole(now.canvases, old.canvases)
+    n.shares = whole(now.shares, old.shares)
     return n
   }
 }

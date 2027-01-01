@@ -84,6 +84,8 @@ extension Stage {
   static func step(_ name: String, _ v: String, _ boot: Boot) async -> Bool {
     let nav = boot.nav, store = boot.store
     switch name {
+    // how often a picture was fetched from the disk of a made-up computer
+    case "asked": print("ASKED \(DemoShell.fetched)")
     case "open":
       // the list may still be on its way
       for _ in 0..<200 where named(v, store) == nil { try? await Task.sleep(for: .seconds(0.1)) }
@@ -93,6 +95,15 @@ extension Stage {
     case "topic": nav.newTopic()
     case "retry": if let c = nav.chat { store.retry(c) }
     case "model": if let c = nav.chat { store.setModel(v, for: c) }
+    // Oracle One: mind (with which model the open chat thinks), think=FAMILY[/EFFORT] (another one, for it alone). Oracle Desk has the same two for the card that is open
+    case "mind", "think":
+      guard let id = nav.current?.session, let reach = store.api as? any Reaching else { return await boot.ownStep?(name, v) ?? false }
+      let turn = MindTurn.of(id), p = v.split(separator: "/").map(String.init)
+      var now: String { Minds.shared.of[id].map { "\($0.name) \($0.effort ?? "-")" } ?? "none" }
+      if name == "mind" { print("MIND \(now)"); break }
+      turn.takes(id, reach, p.first ?? "", p.count > 1 ? p[1] : nil)
+      for _ in 0..<900 where turn.isGoing { try? await Task.sleep(for: .milliseconds(50)) }
+      print("THOUGHT \(now) | \(turn.trouble ?? "")")
     case "say": if let c = nav.chat { store.say(v, to: c) }
     case "draft": nav.conversation?.draft = v
     case "send": if let c = nav.chat { store.send(c) }
@@ -169,6 +180,18 @@ extension Stage {
     #if os(macOS)
     // a screen of Claude Code out of a file: menu=FILE
     case "menu": print(readsScreen(v))
+    // the addresses a line of a chat leads to
+    case "leads": print("LEADS \(v) => " + Markdown.inline(v).runs[\.link].compactMap { l, _ in l.map { $0.absoluteString.removingPercentEncoding ?? "" } }.joined(separator: " | "))
+    // where the sessions of an account stand at the side of herdr, out of a made-up list
+    case "sideof":
+      let list = #"[{"target":"kim@studio.example","label":"river songs","session":"river","enabled":true},{"target":"kim@attic.example","label":"attic","session":"garden","enabled":true},{"target":"kim@localhost","label":"old","session":"old","enabled":false},{"target":"kim@localhost","label":"the den","session":"den","enabled":true}]"#
+      for t in ["", "kim@attic.example", "ada@barn.example"] { print("SIDE \(t) = \(linesOf(t, in: list, own: ["kim@studio.example", "kim@localhost"]))") }
+      print("SIDE empty = \(linesOf("", in: "[]", own: []))")
+    // whether an address is this very account: made-up ones, then real ones (the user's own name is put in for ME)
+    case "owndoor":
+      let leads = ["localhost": ["127.0.0.1", "::1"], "studio.example": ["100.64.0.7"], "attic.example": ["100.64.0.8"]] as [String: Set<String>]
+      for t in ["", "kim@localhost", "kim@studio.example", "ada@localhost", "kim@attic.example", "kim@studio.example:2230", "studio.example", "kim@nowhere.example"] { print("DOOR \(t) = \(ownDoor(t, user: "kim", mine: ["127.0.0.1", "::1", "100.64.0.7"], leads: leads))") }
+      for t in v.split(separator: ",") { let a = t.replacingOccurrences(of: "ME", with: NSUserName()); print("REAL \(t) = \(ownDoor(a))") }
     // a conversation of this account as its own computer reads it: reads=SESSION
     case "reads": do { for l in try await readsHere(v) { print("READ " + l) } } catch { print("READ failed: \(error.localizedDescription)") }
     #endif

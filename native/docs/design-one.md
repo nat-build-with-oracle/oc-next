@@ -63,10 +63,11 @@ The **+** beside *All*, and *New worktree…* in the menu of every chat, give an
 - **What is made:** `wt/<name>-<oracle>-<day>` beside the others of the repo, from what the oracle's own folder stands on, and a branch of the same name. It is locked, so that nothing
   that tidies up takes it away. Its space opens in the same herdr session without coming to the front.
 - **Claude Code is started by the shell there**, not by herdr: what a person's shell sets for a repo (direnv, an alias) counts in the worktree, too, since it lies inside the repo.
-- **Closing** (*Close this worktree…*) first tells what is there only: files without a commit, commits that no other branch and no remote has, and what it does right now. Then there
-  are two ways. *Let it finish by itself* sends `/herdr-done`, where that skill is there: it saves, reports and clears its folder away. *Close it now* ends the terminal, and nothing
-  else: **the app never deletes a folder in which somebody worked.** Only one it has just made, in which Claude Code was not even trusted to start, goes again, and git keeps it
-  if there is anything in it.
+- **Closing** (*Close this worktree…*) first tells what is there only: files without a commit, commits that no other branch and no remote has, what git ignores and is nowhere
+  else (each with its size), and what it does right now. Then there are two ways. *Let it finish by itself* sends `/herdr-done`, where that skill is there: it saves, reports and clears its folder away. That way is
+  offered only when everything git ignores is named above it. *Close it now* ends the terminal, and nothing
+  else: **the app never deletes a folder in which somebody worked.** Only one it has just made, in which Claude Code was not even trusted to start, goes again, and it stays
+  if there is anything in it, also something that git ignores.
 - In the tree the side jobs of a place come out under it with a press on its **+2**. Where an oracle has side jobs only, all of them show. A repo may lie anywhere:
   `/srv/garden/wt/fix-gate` is a work of *garden*.
 
@@ -88,6 +89,18 @@ whom. A command (`/rrr`) has to arrive bare to be one: it goes without the mark,
 cannot be taken back. *See the answers* is one page with what everybody said to it, as it comes in.
 
 Words for several do not bring twenty chats to the top of *Recent*.
+
+## Another model
+
+Over the field of an open chat, at the right, stands with which model it thinks and how hard: *Opus 5.6 · medium* (`MindLine.swift`, on the Mac, an iPad and an iPhone). The menu, the question before another
+model and all words are those of [Oracle Desk](design-desk.md#another-model): both apps have them from the kit (`OracleKit/MindMenu.swift`).
+
+- **Only for a Claude Code that is awake**, once it has said something. Not on the page of all its places, nor while words go to several: they are not for this one alone.
+- **Nothing is asked for it.** It is read from the messages that the open chat has anyway. A device gets it with them, and has the Mac change it (`POST /one/think`).
+- **It has no ground and no frame.** The chat runs behind the field, so it fades out before it comes to these words. The fade lies under everything else at the field.
+- **Why it did not work** stands beside it for eight seconds, as long as it needs to be. The field does not move for it.
+
+`scripts/minds.sh` proves it with the real Claude Code, for both apps and for a device.
 
 ## Whose words
 
@@ -135,6 +148,10 @@ A pane that waits for an answer shows a menu; the card in the chat shows the sam
 cursor goes to the choice first, the screen is read again, and Return is pressed only when the pane shows that choice under the same question. The menu itself is read by rules that were taken
 off screens of a real Claude Code (`scripts/real/screens`): a description that begins with "2. " or speaks of "esc to cancel" is a description.
 
+**And nobody answers for somebody else.** A Mac and an iPad may answer at the same moment, or two people. So the question travels with the answer, and each key is pressed only while that question stands
+there as it was seen, one after the other: whoever presses one is alone with that chat until its screen shows what the key did (`Scripts.alone`, in the account where the pane is). One of them is heard,
+the other one is told that nothing was sent. `scripts/both.sh` proves it: two apps, one of them through the door as an iPad comes in, and the real Claude Code.
+
 | Claude Code shows | The card |
 |---|---|
 | one answer, or a command that needs a yes | the choices; a click or its number answers |
@@ -163,7 +180,12 @@ Picked, taken with the camera, pasted or dropped, on the Mac, an iPad or an iPho
 | in a step | opened, a step shows the pictures that the oracle looked at (out of the transcript: they are there when the file is gone), or else those whose whole path it names, a file it wrote or a command made (`disk:`, as the file is now). Nothing is looked for or loaded while it is closed, and its box is as high before as after |
 
 Claude Code reads a picture before it takes a Return, and one that comes too early is lost. So the script looks into the transcript until the picture is
-there, and presses Return again while it still stands in the field (`Scripts.prompt`). Nothing takes the copies away again.
+there, and presses Return again while it still stands in the field (`Scripts.prompt`).
+
+The copies on the Mac are the history of what was sent (`SentShelf.swift`). In Oracle Desk **+ > Sent before** shows them by day, each with its size, and the sum: a click shows a picture large, the ring in
+its corner puts it into the message, and the copy that is there is used again. A film or another file has a sign and its name: it may be 2 GB, and is neither read nor fetched for this. Nothing is deleted by itself. All that are older than the last 200 (or 100, 500, none) are offered to be deleted, in a list with their
+names, number and size, and only that list goes. Never in it: what is of the last day, and those that a waiting message, a draft, a canvas or a mission still names. Pieces of a large file on their way (`.part-…`) are neither shown nor deleted here,
+and copies that were carried to other accounts stay there. `scripts/sent.sh` proves it.
 
 ## Plugins
 

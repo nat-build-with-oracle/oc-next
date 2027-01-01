@@ -89,8 +89,12 @@ import SwiftUI
   private(set) var unsaved: Unsaved?
   private(set) var problem: String?
   private(set) var isBusy = false
+  /// servers it leaves behind, and those that shall end with it
+  private(set) var serves: Resting.Serves?
   /// it can end by itself: that skill is there
-  private(set) var canFinish = false
+  private var hasFinisher = false
+  /// (it clears its folder away. So not before everything that would go with it is named here)
+  var canFinish: Bool { hasFinisher && unsaved?.ignored?.isNamed == true }
   @ObservationIgnored private let nav: Nav
   /// A skill that ends a worktree from the inside: it sees to what is not saved, writes its report, and clears up after itself
   static let finisher = "herdr-done"
@@ -98,24 +102,36 @@ import SwiftUI
   init(_ row: ChatRow, _ nav: Nav) { (self.row, self.nav) = (row, nav) }
   func look() async {
     let b = row.body
-    Task { if let all = try? await Here.reach.skills(of: b.account) { canFinish = all.contains { $0.name == Self.finisher } } }
+    Task { if let all = try? await Here.reach.skills(of: b.account) { hasFinisher = all.contains { $0.name == Self.finisher } } }
+    Task { serves = Resting.Serves((try? await Here.reach.servers([b.id]))?[b.id] ?? []) }
     do { unsaved = try await Here.reach.unsaved(in: b.id) } catch { problem = Say.problem(error.localizedDescription) }
   }
+  func tick(_ s: LeftServer) { serves?.ends.formSymmetricDifference([s.id]) }
   func finish() {
     act {
       try await Here.reach.type("/" + Self.finisher, into: self.row.body.id)
       self.nav.store.files.wrote(to: self.row.body)
+      // (what is ticked ends, whichever way is taken)
+      let left = await Resting.shared.ends(self.row.body.id, self.serves, Here.reach)
       self.nav.sheet = nil
       self.nav.go(self.row.id)
+      if let left { self.nav.store.conversation(self.row.id).problem = left }
     }
   }
   /// its terminal only: the folder, the branch and what was said stay
   func close() {
     act {
       let next = self.nav.chat == self.row.id ? Spot.all(self.row.soul, self.nav).first { $0.rows.contains { $0.id == self.row.id } }?.main?.id : nil
+      // (the press was faster than the look at its servers: if there are any it stays, with them)
+      let isEarly = self.serves == nil
+      for _ in 0..<200 where self.serves == nil { try? await Task.sleep(for: .milliseconds(100)) }
+      if isEarly, self.serves?.all.isEmpty == false { return }
       try await Here.reach.close(self.row.body.id)
+      let left = await Resting.shared.ends(self.row.body.id, self.serves, Here.reach)
       self.nav.sheet = nil
       if self.nav.chat == self.row.id { self.nav.go(next ?? Here.board.souls.first { $0.id == self.row.soul.id }?.bodies.first { $0.chat != self.row.id }?.chat) }
+      // (its own chat is gone: it is said in the one that stands there now)
+      if let left, let c = self.nav.chat { self.nav.store.conversation(c).problem = left }
     }
   }
   private func act(_ it: @escaping () async throws -> Void) {
@@ -130,6 +146,11 @@ import SwiftUI
     guard let u = unsaved else { return out }
     if u.files > 0 { out.append(("pencil", L("มี \(u.files) ไฟล์ที่ยังไม่ commit", u.files == 1 ? "1 file is not committed" : "\(u.files) files are not committed"), true)) }
     if u.commits > 0 { out.append(("arrow.up.circle", L("มี \(u.commits) commit ที่อยู่บนเครื่องนี้ที่เดียว", u.commits == 1 ? "1 commit is only on this computer" : "\(u.commits) commits are only on this computer"), true)) }
+    if let i = u.ignored, !i.isNone {
+      out.append(("eye.slash", L("มี \(i.files) ไฟล์ที่ git ไม่เก็บ และอยู่ในโฟลเดอร์นี้ที่เดียว \(Say.size(i.bytes))", i.files == 1 ? "1 file that git ignores is only in this folder, \(Say.size(i.bytes))" : "\(i.files) files that git ignores are only in this folder, \(Say.size(i.bytes))"), true))
+      for t in i.things { out.append(("doc", Say.thing(t), true)) }
+      if !i.isNamed { out.append(("ellipsis", L("และอีก \(i.count - i.things.count) รายการ มากเกินกว่าจะบอกที่นี่", "And \(i.count - i.things.count) more, too many to name here"), true)) }
+    } else if u.ignored == nil { out.append(("eye.slash", L("ดูไม่ได้ว่ามีไฟล์ที่ git ไม่เก็บอยู่ในนั้นไหม", "What git ignores in it could not be looked at"), true)) }
     if u.isClean { out.append(("checkmark.circle", L("ไม่มีอะไรค้าง ทุกอย่างอยู่ที่อื่นแล้วด้วย", "Nothing is left over: all of it is somewhere else, too"), false)) }
     if u.beside > 0 { out.append(("terminal", L("เทอร์มินัลอื่นข้าง ๆ อีก \(u.beside) จะยังอยู่", u.beside == 1 ? "1 other terminal beside it stays" : "\(u.beside) other terminals beside it stay"), false)) }
     return out

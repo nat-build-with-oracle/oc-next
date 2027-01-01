@@ -8,12 +8,13 @@ import OracleKit
 
 /// what a check or a picture asks for with `--do`, the same on the Mac and on an iPad:
 ///   pin=ORACLE  unpin=ORACLE  spots=ORACLE (prints where it is)  watch=ORACLE[/N]  beside=ORACLE[/N] (opens it beside)  two (prints who is open, and where)  stand=open|small|away  side=left|right  faces (prints those at the sides)  pins=aside|bar  reply=WORDS  screen[=off]  rested (prints who rests)  settled (waits for every computer)  pick=N (an answer to its question)  call=COMPUTER[/TEAM]|work:OWNER|oracle:NAME (the megaphone)  shout=WORDS (through it)  slash=/WO (prints the skills)  hush=COMPUTER (a made-up one falls silent)  crowd=N (so many oracles)  hold=ORACLE[/N][/finger|/card] (its menu)  lines (prints it)  over=ID  take[=ID]  talk (prints the card)  level=computers|teams|sessions|works|tasks|canvas  every (all places of whoever is looked at)  unfold=NAME (a computer, or COMPUTER/TEAM)  new[=COMPUTER[/TEAM]]  computer=NAME  crew=NAME  oracle=NAME  first=WORDS  go
-///   doze=WHO (lets it sleep, a second time after its question), rouse=WHO[/WORDS] (wakes it; with words: by writing to it), naps (prints who sleeps), many=COMPUTER[/TEAM] (the sheet), ticks=WHO, sleeps (its button), dozes=WHO (a press on the line of who sleeps: a key), wakes=SECONDS, taken=WHY (a made-up one that cannot be woken), undo
+///   doze=WHO (lets it sleep, a second time after its question), rouse=WHO[/WORDS] (wakes it; with words: by writing to it), naps (prints who sleeps), many=COMPUTER[/TEAM] (the sheet), ticks=WHO, sleeps (its button), dozes=WHO (a press on the line of who sleeps: a key), wakes=SECONDS, taken=WHY (a made-up one that cannot be woken), servers[=PORT,PORT] (ticks them in the question that stands there, and says what it names), clings (a made-up one that does not end), asleep (waits until nobody is on the way to sleep), undo
 ///   tasks (prints what there is to do)  jot=WORDS (writes a note; `note` only prints)  turn (the next level, as the button for the left thumb)  idea=on|off|WORDS (the small field over a page, and words in it)  sorts=on|off (does an AI read it)  reader=ORACLE|  answer=WORDS (to the first question)  approve  keep  (the first proposal)  finish=WORDS, undone=WORDS, unmake=WORDS, visit=WORDS (the line or note with these words)
 ///   filter=all|tasks|issues  shows=WORDS (its own words)  give=WORDS/ORACLE (waits until it has it, or something asks)  trusts=yes|no  stuck=WORDS/trust|asks|half (a made-up terminal that asks: no made-up computer does)  doubt=WORDS (GitHub is silent)  work=on|off (the line of those at work)
 ///   board=on|off  whose=ORACLE|  card=WORDS| (its details)  drop=WORDS/ORACLE (a card let go over an oracle)  share[=off]  privates=on|off  still=PATH (the page as a file)  cards (prints the board)
 ///   canvas=ORACLE| (its page; without a name: one's own)  easel (whoever is looked at: canvas in the sidebar)  item=small|wide|round (on the usual page)  near=THING| (over the page)  takes=THING  none=WORDS  says=THING/WORDS[/X,Y]  puts=PATH (a picture of the person's)  downs=ROW  drawn=NAME:PATH (a made-up picture as a file)  looked=off|on (nobody sees the window)  slates (prints all canvases)
 ///   breaks=before|after|picture| (the line of made-up computers, while words are sent)  slow=SECONDS (so long that takes)  twin (a second oracle of the same name)  sent (prints what got into their chats)  hears=ROW[/SESSION] (which chat the choice goes into)  again=ROW[/no] (what nobody knows of is told once more)
+///   invite=ORACLE[/N] (the card that asks a friend in)  inviting=next|last|watches|writes|as:NAME (its choices, and the friend)  invited (its button: prints the link)  figures=FILE (waits for them there, and types them: on a phone nobody types from outside)  shares (prints who is asked in, and how far it is)  strip=pause|on|asks|hour|enough|stop|away (what its menu and its buttons do)  quits (as ⌘Q)
 ///   yes, no (to the question about the folder)  leave  desk (prints what there is)
 extension Desk {
   private var heldFor: Int {
@@ -37,7 +38,12 @@ extension Desk {
     case "screen": corner.isScreen = v != "off"
     // the ones that rest, in the order in which they stand behind those at work
     // until every computer has answered, or has not: what stands on the page moves until then, and on a busy Mac that takes longer
-    case "settled": for _ in 0..<150 where reach.board.accounts.isEmpty || reach.board.accounts.contains(where: { $0.answer == .asking }) { try? await Task.sleep(for: .milliseconds(100)) }; try? await Task.sleep(for: .milliseconds(500))
+    case "settled": for _ in 0..<150 where reach.board.isAsking { try? await Task.sleep(for: .milliseconds(100)) }; try? await Task.sleep(for: .milliseconds(500))
+    #if os(macOS)
+    // what this Mac lacks, as the page says it; and the button for the made-up computers
+    case "missing": print("MISSING " + (Missing(machines)?.rawValue ?? "nothing"))
+    case "play": Missing.play(); try? await Task.sleep(for: .seconds(1))
+    #endif
     // the line of those at work, as it stands, and what each does; and the finder with these words in it (seek=), with the first eight it finds
     case "line": print("LINE " + line(still: false).map { "\(names[$0.first.id] ?? "?") \(Mood($0.first))" }.joined(separator: ", "))
     // tear=POINTS (so far apart are the hands now), snap=POINTS A SECOND (they let go)
@@ -63,8 +69,79 @@ extension Desk {
     #endif
     // sprout=WORDS (in the card of a new worktree, and Start); sprouted (prints how far it is)
     // split=WORDS: a piece of work on the page for them; splits: what stands there
+    // speed=on|off (the line with fps, CPU, memory and network), speed (prints it); swipe=places|tabs|off
+    case "speedline": Speed.shared.saves = false; if v.isEmpty { print("SPEEDLINE " + (Speed.shared.now.map { Speed.words($0).joined(separator: " | ") } ?? "off")) } else { Speed.shared.isOn = v == "on" }
+    case "swipe": swipe = Swipe(rawValue: v) ?? swipe; print("SWIPE \(swipe)")
+    // what stands in the field of the open chat goes into a worktree of its own, as from the held send button
+    case "splitoff": if !v.isEmpty { corner.draft = v }; splitsOff(corner)
+    // aside=WORDS: the field is switched to a new worktree, as from the arc over it, the words stand there; goes: where its words would go; push: its button
+    case "aside": corner.isApart = v != "off"; if v != "off", !v.isEmpty { corner.draft = v }
+    case "goes": print("GOES \(corner.session.map { goesApart(corner, $0) ? "worktree" : goesToAll(corner, $0) ? "all" : "chat" } ?? "none") \(corner.draft.isEmpty ? "empty" : corner.draft)")
+    case "push": sends(corner)
     case "split": pad.isSplit = true; if !v.isEmpty { pad.splitWords = v; split() }
-    case "splits": for x in splits { print("SPLIT \(x.note.issue ?? "-") \(x.split.step) round \(x.split.round) pr \(x.split.pr ?? 0) \(x.split.isOut == true ? "out" : "away") \(x.split.folder ?? "-") \(x.split.why ?? "")") }; print("SPLITS \(splits.count)")
+    // (until everything that was begun has its issue and its worktree, or says why not)
+    case "begun": for _ in 0..<800 where splits.contains(where: { [.issuing, .making].contains($0.split.step) && $0.split.why == nil }) { try? await Task.sleep(for: .milliseconds(50)) }
+    // (until gh has told of a pull request, or why there is none: when that is, is the computer's affair)
+    case "reviewed": for _ in 0..<800 where !splits.contains(where: { $0.split.pr != nil || $0.split.why != nil }) { try? await Task.sleep(for: .milliseconds(50)) }
+    // speak (the field of the open chat listens, without a microphone), spoke (the end of it: what OC_NEXT_HEARS says stands in the field), hear=FILE.wav (what voice.json makes of a sound)
+    case "speak": corner.voice.pretends()
+    case "spoke":
+      corner.voice.ends(reach) { [self] t in corner.draft = corner.draft.isEmpty ? t : corner.draft + " " + t }
+      for _ in 0..<600 where corner.voice.step != .rests { try? await Task.sleep(for: .milliseconds(50)) }
+      print("SPOKE \(corner.draft.isEmpty ? "-" : corner.draft) | \(corner.voice.trouble ?? "")")
+    case "hear": do { let h = try await reach.hear(Data(contentsOf: URL(filePath: v))); print("HEAR \(h.by): \(h.text)") } catch { print("HEAR no: \((error as? PurrError)?.message ?? "\(error)")") }
+    // recall=WHO/WORDS (the chat of one who sleeps, and what was said there about them. WORDS alone: in the open one)
+    case "recall":
+      let q = v.split(separator: "/", maxSplits: 1).map(String.init)
+      if q.count > 1, let s = machines.flatMap(\.asleep).first(where: { names[$0.id]?.lowercased() == q[0].lowercased() }) {
+        read(s)
+        for _ in 0..<80 where !corner.isRead { try? await Task.sleep(for: .milliseconds(100)) }
+      }
+      if let words = q.last { corner.draft = words }
+      corner.recalls(reach)
+      for _ in 0..<1000 where corner.isRecalling { try? await Task.sleep(for: .milliseconds(50)) }
+      print("RECALL \(corner.recall.map { "\($0.found.count) of \($0.talks) | \($0.words.joined(separator: " ")) | \($0.found.first.map { ($0.isPerson ? "you: " : "it: ") + Transcript.oneLine($0.text, 90) } ?? "-")" } ?? "none") | \(corner.recallTrouble ?? "")")
+      for f in corner.recall?.found ?? [] { print("FOUND \(f.isPerson ? "you" : "it") \(f.isHere ? "here" : "earlier") \(Recalling.part(f.text, corner.recall?.words ?? [], 120).text)") }
+    // aloud (as a press on the loudspeaker), voiced (what would have been read so far, and whether something is being read)
+    case "aloud": if let s = corner.session { corner.turnsAloud(s, keeps: false) }; print("ALOUD \(corner.isAloud)")
+    case "voiced": let m = Mouth.shared; for t in m.said { print("SAID \(t)") }; print("SAYS \(m.said.count) \(m.reads == nil ? "quiet" : "reads")")
+    // mind (with which model the open one thinks), think=FAMILY[/EFFORT] (another one)
+    case "mind": print("MIND \(corner.mind.map { "\($0.name) \($0.effort ?? "-")" } ?? "none")")
+    case "think":
+      let q = v.split(separator: "/").map(String.init)
+      corner.thinks(reach, q.first ?? "", q.count > 1 ? q[1] : nil)
+      for _ in 0..<900 where corner.isThinking { try? await Task.sleep(for: .milliseconds(50)) }
+      print("THOUGHT \(corner.mind.map { "\($0.name) \($0.effort ?? "-")" } ?? "none") | \(corner.mindTrouble ?? "")")
+    // arrived (until everything in the field of the open chat is on the Mac, or says why not), bags (how far each of them is)
+    case "arrived":
+      for _ in 0..<1800 where corner.bags.contains(where: { !$0.isUp && $0.trouble == nil }) { try? await Task.sleep(for: .milliseconds(50)) }
+      fallthrough
+    case "bags": print("BAGS " + corner.bags.map { b in "\(b.name) \(b.isUp ? "there" : b.trouble ?? b.part.map { "\(Int($0 * 100)) %" } ?? "on its way")" }.joined(separator: ", "))
+    // roomplan (the sheet that makes a room), with=WHO,WHO/FOLDER (ticks them; the one in that folder), called=NAME, roommake (its button, until it is there or says why not), roompart=NAME, circles (who can sit with whom)
+    case "roomplan": planRoom()
+    case "with":
+      for w in v.split(separator: ",").map({ $0.split(separator: "/").map(String.init) }) {
+        // (as a person can: only those who sit in the session of the first one that was ticked)
+        let all = machines.flatMap(\.sessions).filter { !$0.isAsleep }, here = plan?.picked.first.flatMap { k in all.first { $0.session == k }?.place }
+        guard let s = all.first(where: { (names[$0.id] ?? $0.soul) == w[0] && (w.count < 2 || $0.cwd.hasSuffix("/" + w[1])) && (here == nil || $0.place == here) }) else { print("STAGE nobody \(w)"); continue }
+        plan?.picked.append(s.session)
+      }
+    case "called": plan?.name = v
+    case "roommake":
+      guard let p = plan else { print("STAGE no plan"); return true }
+      make(p)
+      for _ in 0..<600 where plan != nil && p.isGoing { try? await Task.sleep(for: .milliseconds(50)) }
+      print("MADE \(p.trouble ?? told.map { "\($0.who) \($0.what)" } ?? "?")")
+    case "roompart":
+      guard let r = rooms.first(where: { $0.name == v }) else { print("STAGE no room \(v)"); return true }
+      part(r); for _ in 0..<600 where parting != nil { try? await Task.sleep(for: .milliseconds(50)) }
+      print("PARTED \(told.map { "\($0.who) \($0.what)" } ?? "?")")
+    case "circles": for c in circles { print("CIRCLE \(c.id): " + c.all.map { names[$0.id] ?? $0.soul }.joined(separator: ", ")) }
+    case "splits": for x in splits { print("SPLIT \(x.note.issue ?? "-") \(x.split.step) round \(x.split.round) pr \(x.split.pr ?? 0) \(x.split.isOut == true ? "out" : "away") \(x.split.folder ?? "-") \(x.split.why ?? "")"); for t in x.split.stays?.things ?? [] { print("LEFT \(x.split.folder ?? "-") \(Say.thing(t))") } }; print("SPLITS \(splits.count)")
+    #if os(macOS)
+    // ignored=FOLDER,MAIN: what the real script finds in a worktree of this account that git ignores
+    case "ignored": let q = v.split(separator: ",", maxSplits: 1).map(String.init); for l in await ignoredHere(q[0], of: q.count > 1 ? q[1] : "") { print(l) }
+    #endif
     case "sprout": if let sprout { sprout.words = v; print("SPROUT \(sprout.folder ?? "a name of its own")"); sprout.make() } else { print("STAGE no worktree is asked for") }
     case "sprouted": for _ in 0..<100 where sprout?.isBusy == true { try? await Task.sleep(for: .milliseconds(50)) }; print("SPROUTED \(sprout.map { "\($0.step)" } ?? "gone, open: \(corner.session.map { names[$0.id] ?? $0.soul } ?? "none") \(corner.session?.worktree ?? "")")")
     case "both": both.draft = v; tellBoth()
@@ -73,22 +150,49 @@ extension Desk {
     // roomsleep: the whole of it, as with the button and the yes after it. roomwake: together again
     case "roomsleep": if let t = seats { let all = t.all.compactMap(\.session).filter { !$0.isAsleep }; ask(many: all, t.name, only: Set(free(all).map(\.id))); if let m = many { for _ in 0..<60 where !m.isRead { try? await Task.sleep(for: .milliseconds(100)) }; go(m) } }
     case "roomwake": if let t = seats { await Resting.shared.wake(room: t.all.compactMap(\.session).filter(\.isAsleep).map(\.id), reach) } else if let r = rooms.first(where: { $0.isAsleep }) { await Resting.shared.wake(room: r.asleep.map(\.id), reach) }
+    // shape=large, columns or grid; roomturn: on by one. Each says how they sit, in a place of 1000 x 700
+    case "shape", "roomturn":
+      if let t = seats {
+        if name == "roomturn" { t.turns() } else if let s = RoomShape(rawValue: v) { t.shape = s }
+        let p = t.shape.seats(t.all.count, in: CGSize(width: 1000, height: 700))
+        print("SHAPE \(t.shape.rawValue): " + zip(t.seated, p.all).map { w, r in "\(w.session.map { names[$0.id] ?? $0.soul } ?? "?") \(Int(r.minX)),\(Int(r.minY)) \(Int(r.width))x\(Int(r.height))" }.joined(separator: " | ") + " needs \(Int(p.needs.width))x\(Int(p.needs.height))")
+      } else { print("STAGE no room is open") }
     case "roomsay": seats?.both.draft = v; tellRoom()
     case "roomout": if let s = seats?.all.compactMap(\.session).first(where: { names[$0.id]?.localizedCaseInsensitiveContains(v) == true }) { seats?.out.formSymmetricDifference([s.session]) } else { print("STAGE nobody here is called \(v)") }
     case "rooms":
       for r in rooms { print("ROOM \(r.name) on \(r.host): " + r.all.map { "\(names[$0.id] ?? $0.soul) \($0.isAsleep ? "asleep" : "\(Mood($0))")" }.joined(separator: ", ")) }
       if rooms.isEmpty { print("ROOM none") }
       if let t = seats { print("SEATS \(t.name): " + t.all.map { w in "\(called(w))\(w.session?.isAsleep == true ? " asleep" : "")\(w.isRead ? " read \(w.lines.count)" : " unread")\(w.asks == nil ? "" : " asks")" }.joined(separator: ", ") + " | hear it: " + t.hears.map(called).joined(separator: ", ") + (t.both.isAsked ? " | asked" : "")) }
+    case "invite", "inviting", "invited", "figures", "shares", "strip", "quits": await shareStep(name, v)
+    // ranks: who stands where, as the page has it. ranksby=turns|time, ranksback=DAYS
+    case "ranks":
+      for _ in 0..<100 where ranks.shown == nil && ranks.trouble == nil { try? await Task.sleep(for: .milliseconds(50)) }
+      print("RANKS \(Ranks.words(ranks.back)) by \(ranks.by)" + (ranks.shown.map { $0.silent.isEmpty ? "" : " silent \($0.silent.joined(separator: ", "))" } ?? " unread"))
+      for r in ranked { print("RANK \(r.rank) \(r.soul.name) \(r.turns) turns \(Int(r.ms / 60_000)) min\(r.isLive ? " live" : "") on \(r.hosts): \(r.say.prefix(60))") }
+    // unread (what stands in the list of UnreadPage.swift, and how much of it is laid out is for `tree`), unread=on|off (opens it, closes it); front=off (another app is in front), and =on again
+    case "unread":
+      if !v.isEmpty { if (pile != nil) != (v == "on") { turnsPile() }; return true }
+      let all = piled
+      print("UNREAD \(unread.count) \(pile == nil ? "closed" : "open")\(pile?.taken == nil ? "" : " undo") of \(machines.flatMap(\.sessions).count) sessions, \(files.state.marks.count) marks\(files.state.marks["s:start"].map { " from \($0)" } ?? "")")
+      for r in all { print("  \(r.isRead ? "READ" : "ROW") \(names[r.id] ?? "?") | \(r.session.about(me)) | \(at(r.session)) | \(Self.ago(r.said)) | \(r.line?.text ?? "-")") }
+    case "front": Boot.shared.store.isFront = v != "off"
+    case "ranksby": if let b = Ranks.By(rawValue: v) { ranks.by = b } else { print("STAGE no such order \(v)") }
+    case "ranksback": ranks.back = max(0, min(Ranks.most - 1, Int(v) ?? 0))
     case "pass": passesOn(v); print("PASS to " + found(seek!).prefix(8).map(\.name).joined(separator: ", "))
     case "takes1": if let k = seek, let f = found(k).first { take(f); print("PASSED to \(f.name): \(lands(f)?.draft ?? "nobody")") }
     case "seek": seeks(v); print("FOUND " + found(v).prefix(8).map(\.name).joined(separator: ", ") + " | \(found(v).count)")
     case "rested": print("RESTED " + recent(besides: busy).map { names[$0.first.id] ?? "?" }.joined(separator: ", "))
     // a picture or a file into the field of whoever is looked at: bag=PATH
+    case "bag" where v.hasPrefix("sent:"): if let p = try? await reach.sentPictures().all.first(where: { $0.title == v.dropFirst(5) }) { corner.attach(p, reach) } else { print("STAGE not sent: \(v)") }
     case "bag": corner.attach([URL(fileURLWithPath: v)], reach)
+    // the pictures that were sent before, to choose from. history=100: older than the last so many counts as old
+    case "history": if let n = Int(v) { do { _ = try await reach.keepsSent(n) } catch { print("STAGE \(error)") } }; corner.showsSent = v != "off"
     case "pick": if let n = Int(v) { corner.answer(n, nil, reach) }
     case "side": if let to = Watch.Side(rawValue: v) { if hornEdge != to { shift(corner.isBeside ? corner : nil) } } else { print("STAGE no side \(v)") }
     // as if a finger had drawn the card to its edge
     case "tuck": if let w = v.isEmpty ? corner : opened.first(where: { $0.edge.rawValue == v }) { tuck(w) } else { print("STAGE nobody at \(v)") }
+    // says=WORDS: whoever is small says this beside the face
+    case "says.small": for w in faces { w.says(v) }
     case "stand": if let to = Watch.Stand(rawValue: v) { let w = corner; goes(w) { w.stand = to } } else { print("STAGE no stand \(v)") }
     // every face at a side: whose, where, and whether it is there on account of a pin. pins=aside|bar
     case "faces": print("FACES " + faces.map { w in "\(w.session.flatMap { names[$0.id] } ?? "?") \(w.side) \(w.stand) \(String(format: "%.2f", w.high))\(w.isPin ? " pin" : "")" }.sorted().joined(separator: " | ") + (opened.isEmpty ? "" : " OPEN " + opened.reversed().map { $0.session.flatMap { names[$0.id] } ?? "?" }.joined(separator: ", ")))
@@ -100,7 +204,9 @@ extension Desk {
       } + (horn.map { [(hornEdge, "MEGAPHONE \(called($0))\($0.focus.hasCursor ? "*" : "")")] } ?? [])
       print("TWO " + all.sorted { a, _ in a.0 == .left }.map { "\($0.0) \($0.1)" }.joined(separator: " | ") + " PAGE \(g.isFull ? "none" : "\(Int(g.left))..\(Int(width - g.right))")\(g.hasFoot ? " foot" : "") NEXT \(side)")
     case "pins": pinsAside = v == "aside"
-    case "dock": docks = v != "off"; dockAway = v == "away"
+    case "dock": docks = v != "off"; dockAway = v == "away"; dockLow = v == "low"
+    // as a finger that draws it down so far and lets go; then how it stands
+    case "sink": sinks(Double(v) ?? 0); letsSink(Double(v) ?? 0, 0); print("DOCK \(dock(width) == nil ? "none" : dockLow ? "low" : dockAway ? "away" : "up")")
     // the menu of somebody, out of the middle of the page, as if a mouse had pressed there; hold=NAME/N its Nth place, hold=NAME/N/finger under a finger, /card out of its card
     case "hold":
       let who = p.first ?? "", all = machines.flatMap(\.sessions).first(where: { names[$0.id]?.lowercased() == who.lowercased() }).map { s in ((p.count > 1 ? Int(p[1]) : nil).flatMap { n in let all = spots(of: s); return all.indices.contains(n - 1) ? all[n - 1].session : nil }) ?? s }
@@ -131,6 +237,8 @@ extension Desk {
     // so many oracles there are from the next look on
     case "crowd": DemoShell.count = Int(v)
     case "hush": DemoShell.hushed = v.isEmpty ? nil : v; AccountState.grace = 0.1
+    // seconds between two looks, as if the window were in front (or, with 60, behind another one)
+    case "paces": (reach as? Reach)?.every = Double(v) ?? 4
     // all places of whoever is looked at: how long it took to read them, and to put them together
     case "every":
       let w = corner, places = w.session.map { spots(of: $0).map(\.session) } ?? [], from = Date.now
@@ -150,6 +258,8 @@ extension Desk {
     case "packs":
       let all = packs, bar = bar
       print("PACKS \(all.map { "\($0.id)\($0.isPlaced ? "" : " away")\($0.badge > 0 ? " \($0.badge)" : "")\($0.waits ? " waits" : "")" }.joined(separator: ", ")) | bar \(([bar.list].compactMap(\.self) + bar.others).map(\.id).joined(separator: " ")) + \(bar.asks)\(bar.ways.count == 4 ? "" : " | ways " + bar.ways.map(\.id).joined(separator: " "))\(places.first?.isEmpty ?? true ? "" : " | first " + places.first!.joined(separator: " ")) | page \(page.id)")
+    // orb=on|off (listens, as after a press: to a made-up voice), orb=silent|speaks (that voice), orb (prints its state, and how many pictures it drew in one second), orb=/PATH.png (it alone: a window that draws itself for a picture leaves it out)
+    case "orb": if v.isEmpty { let was = OrbCount.pictures; try? await Task.sleep(for: .seconds(1)); print("ORB \(ear.state) \(OrbCount.pictures - was) pictures") } else if v.hasPrefix("/") { print("ORB \(OrbCount.save(v) ? "saved" : "not saved")") } else if v == "silent" || v == "speaks" { ear.isSilent = v == "silent" } else if v == "on" { await ear.begins() } else { ear.ends() }
     case "lit": print("LIT \(bar.lit(page) ?? "dots")\(isFirst ? " first" : "")")
     // who signs each icon: a face, a file, or nobody we know. Ours are not signed
     case "signs": print("SIGNS " + packs.map { p in "\(p.id) " + (corner(p).map { c in switch c { case .face: "face"; case .symbol(let s): s } } ?? "-") }.joined(separator: ", "))
@@ -188,10 +298,12 @@ extension Desk {
       if !second { letSleep(s) }
       for _ in 0..<40 where asksSleep?.isReady == false { try? await Task.sleep(for: .milliseconds(50)) }
       if let why = (try? await reach.stirs([s.id]))?[s.id], !why.isEmpty, let a = asksSleep, a.why.isEmpty { a.why = why }
+      for _ in 0..<400 where asksSleep != nil && Resting.shared.serves[s.id] == nil { try? await Task.sleep(for: .milliseconds(50)) }
+      if !second, Resting.shared.hasServers(s.id) { print("SERVES \(names[s.id] ?? "?") \(serving(Resting.shared.serves[s.id]))") }
       if let a = asksSleep, !second, !a.why.isEmpty { print("DOZE \(names[s.id] ?? "?") asks: \(Resting.question(a.why)) in 0.0 s"); return true }
       if let a = asksSleep { sleeps(a) }
       try? await Task.sleep(for: .milliseconds(50))
-      for _ in 0..<600 where Resting.shared.going.contains(s.id) { try? await Task.sleep(for: .milliseconds(50)) }
+      for _ in 0..<1400 where Resting.shared.going.contains(s.id) { try? await Task.sleep(for: .milliseconds(50)) }
       let took = Date.now.timeIntervalSince(from)
       try? await Task.sleep(for: .milliseconds(150))
       print("DOZE \(names[s.id] ?? "?") " + (asksSleep.map { "asks: \(Resting.question($0.why))" } ?? Resting.shared.trouble[s.id].map { "trouble: \($0)" } ?? "sleeps") + " in \(String(format: "%.1f", took)) s")
@@ -232,6 +344,19 @@ extension Desk {
     case "sleeps": if let many { go(many) }
     case "dozes": if !turned.contains("asleep:" + v) { turn("asleep:" + v) }
     case "wakes": DemoShell.wakes = Double(v) ?? 1.5
+    case "clings": DemoShell.clings = true
+    // (until nobody is on their way to sleep any more: how long that takes is the computer's affair)
+    case "asleep": for _ in 0..<1200 where !Resting.shared.going.isEmpty { try? await Task.sleep(for: .milliseconds(50)) }
+    case "servers":
+      let ports = Set(v.split(separator: ",").compactMap { Int($0) })
+      if let a = asksSleep {
+        for _ in 0..<400 where Resting.shared.serves[a.s.id] == nil { try? await Task.sleep(for: .milliseconds(50)) }
+        for x in Resting.shared.serves[a.s.id]?.all ?? [] where !ports.isDisjoint(with: x.ports) { Resting.shared.tick(a.s.id, x) }
+        print("SERVERS \(names[a.s.id] ?? "?") \(serving(Resting.shared.serves[a.s.id]))")
+      } else if let many {
+        for s in many.all { for x in many.serves[s.id]?.all ?? [] where !ports.isDisjoint(with: x.ports) { many.tick(s.id, x) } }
+        print("SERVERS " + many.goers.filter { many.servers($0) != nil }.map { "\(names[$0.id] ?? "?") \(serving(many.servers($0)))" }.joined(separator: " | "))
+      } else { print("STAGE nobody is asked about") }
     case "taken": DemoShell.trouble = v.isEmpty ? nil : v
     case "undo": told?.undo?(); told = nil
     case "tasks", "jot", "idea", "turn", "sorts", "reader", "answer", "approve", "keep", "finish", "undone", "unmake", "visit", "filter", "shows", "give", "trusts", "stuck", "doubt", "work", "board", "whose", "card", "drop", "share", "privates", "still", "cards": await taskStep(name, v)
@@ -253,6 +378,46 @@ extension Desk {
       #endif
     }
     return true
+  }
+  private func shareStep(_ name: String, _ v: String) async {
+    let p = v.split(separator: "/").map(String.init)
+    switch name {
+    case "invite":
+      guard let s = machines.flatMap(\.sessions).first(where: { names[$0.id]?.lowercased() == p.first?.lowercased() }) else { print("STAGE nobody called \(v)"); return }
+      let all = spots(of: s), n = p.count > 1 ? Int(p[1]) ?? 1 : 1
+      invites(p.count > 1 && all.indices.contains(n - 1) ? all[n - 1].session : s)
+      for _ in 0..<100 where inviting.map({ $0.start == nil && $0.trouble == nil }) ?? false { try? await Task.sleep(for: .milliseconds(50)) }
+      print("INVITE \(inviting.map { i in "\(i.name)@\(at(i.s)) as \(i.host): " + (i.start.map { "\($0.text) +\($0.more)" } ?? i.trouble ?? "-") } ?? "none")")
+    // (a menu of the system cannot be opened unseen)
+    case "inviting": switch v { case "next", "last": inviting?.isNext = v == "next"; case "watches", "writes": inviting?.writes = v == "writes"; case _ where v.hasPrefix("as:"): inviting?.friend = String(v.dropFirst(3)); default: print("STAGE no choice \(v)") }
+    case "invited": if let i = inviting, let sh = await i.link() { print("LINK \(sh.link)"); inviting = nil; read(i.s) } else { print("STAGE no link") }
+    case "figures":
+      for _ in 0..<600 where !FileManager.default.fileExists(atPath: v) { try? await Task.sleep(for: .milliseconds(100)) }
+      if let sh = shares.first, let said = try? String(contentsOfFile: v, encoding: .utf8) { print("FIGURES \(await does(.types, sh, said))") }
+    case "strip":
+      guard let sh = shares.first else { print("STAGE nothing is shared"); return }
+      switch v {
+      case "pause": await does(.rests, sh)
+      case "on": await does(.goesOn, sh)
+      case "asks": asksHour = sh.id
+      case "hour": asksHour = nil; await does(.frees, sh, "3600")
+      case "enough": await does(.frees, sh, "0")
+      case "stop": await does(.stops, sh)
+      case "away": await does(.forgets, sh)
+      default: print("STAGE no deed \(v)")
+      }
+    #if os(macOS)
+    case "quits": NSApp.terminate(nil)
+    #endif
+    default:
+      for sh in shares {
+        var said = ["SHARE \(sh.friend) \(session(of: sh).map { "\(names[$0.id] ?? $0.soul)@\(at($0))" } ?? "?") \(sh.stand)"]
+        if sh.isDirect == true { said.append("direct") }; if sh.isCutOff == true { said.append("cut") }; if sh.types == true { said.append("types") }; if let n = sh.came { said.append("came \(n)") }; if sh.free != nil { said.append("free") }
+        if sh.left != nil { said.append("left") }; if sh.rested != nil { said.append("rested") }; if let n = sh.seen { said.append("seen \(n)") }; if let w = sh.why { said.append("why \(w)") }; if let e = sh.eyes { said.append("eyes \(e.map { $0.sees ? "on" : "off" }.joined(separator: ","))") }
+        print(said.joined(separator: " ") + sh.words.map { " | \($0.isGoing == true ? "GOES " : "")\(Transcript.oneLine($0.text, 60))\($0.trouble.map { " TROUBLE \($0)" } ?? "")" }.joined())
+      }
+      print("SHARES \(shares.count) apart \(sharesApart.count) eyes \(eyes.values.map { "\($0)" }.sorted().joined(separator: ","))\(isShared ? " every \(Int((reach as? Reach)?.every ?? 0))" : "")")
+    }
   }
   private func slateStep(_ name: String, _ v: String) async {
     let p = v.split(separator: "/", omittingEmptySubsequences: false).map(String.init), all = files.slates.values.filter(\.isShown).sorted { $0.key < $1.key }
@@ -347,6 +512,8 @@ extension Desk {
       for j in jobs { print("  \(j.isIssue ? "ISSUE \(j.name!)" : "TASK") \(j.title)" + (j.origins.isEmpty ? "" : " FROM \(j.origins.count)") + (j.given.map { _ in " GIVEN \(holder(j).map { "\(names[$0.id] ?? "?")@\(at($0)) \($0.worktree ?? "-") \(Mood($0))" } ?? "gone")" } ?? "") + (j.notes.compactMap(\.wish).first.map { " WISH \($0)" } ?? "") + (pad.gone[j.id] == nil ? "" : " GONE")) }
     }
   }
+  /// "4795 bun, +5173 node": a plus where it shall end, too
+  private func serving(_ s: Resting.Serves?) -> String { (s?.all ?? []).map { (s!.ends.contains($0.id) ? "+" : "") + $0.ports.map(String.init).joined(separator: "/") + " " + $0.name }.joined(separator: ", ") }
   private func settled(_ id: String) async { for _ in 0..<600 where pad.givings[id]?.isBusy == true { try? await Task.sleep(for: .milliseconds(100)) } }
 }
 

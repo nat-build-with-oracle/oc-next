@@ -13,10 +13,10 @@ extension Hand {
   #endif
 }
 
-/// (a view of its own: the page and everything over it never ask whether a menu is open)
+/// (a view of its own: the page and everything over it never ask whether a menu is open. The card in which a friend is asked in comes out of the menu, and lies in this layer, too: the window of a Mac and that of an iPad both have it)
 struct MenuLayer: View {
   let desk: Desk
-  var body: some View { ZStack { if let o = desk.menu.open { MenuOver(desk: desk, o: o).id(o.id).transition(.opacity) } } }
+  var body: some View { ZStack { ShareAlert(desk: desk); if let o = desk.menu.open { MenuOver(desk: desk, o: o).id(o.id).transition(.opacity) } } }
 }
 
 private struct MenuOver: View {
@@ -41,6 +41,8 @@ private struct MenuOver: View {
     }
     .onAppear { withAnimation(.easeOut(duration: Motion.isLess ? 0.12 : OracleMenu.comes)) { out = true } }
     .background { MenuKeys(isOn: !menu.types) { desk.menuKey($0) } }
+    // (as long as the finger that brought it is down the page under it can be touched: a second finger may hold a second face)
+    .allowsHitTesting(!o.isFinger || menu.stays)
     .accessibilityAddTraits(.isModal).sensoryFeedback(.impact(weight: .medium), trigger: out).sensoryFeedback(.selection, trigger: menu.over) { _, new in o.isFinger && new != nil }
   }
   private static func isThai(_ desk: Desk, _ o: OracleMenu.Open) -> Bool { MenuWho(desk, o.session).what.isThai }

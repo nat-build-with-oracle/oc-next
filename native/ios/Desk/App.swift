@@ -6,11 +6,12 @@ import SwiftUI
 /// of a Mac, which is at every computer already. Its pages are the same files as on the Mac (Sources/OracleDesk)
 @main struct OracleDeskApp: App {
   @UIApplicationDelegateAdaptor(KitDelegate.self) private var delegate
-  init() { Boot.begin("desk", places: true, chats: false) }
+  init() { Boot.begin("desk", places: true, chats: false); Boot.shared.ownStep = { await ShareSteps.step($0, $1) } }
   var body: some Scene {
-    WindowGroup { Doorway(.desk) { _ in Root() } }
+    // (a friend's chat needs no Mac of one's own: it lies over the first screen, too)
+    WindowGroup { Doorway(.desk) { _ in Root() }.under(visit: Boot.shared.isOpen) }
       .commands {
-        CommandGroup(replacing: .newItem) { Button(L("เปิด session…", "New session…")) { Root.shown?.start() }.keyboardShortcut("n"); Button(L("หา oracle…", "Find an Oracle…")) { if let d = Root.shown { if d.seek == nil { d.seeks() } else { d.seek = nil } } }.keyboardShortcut("k") }
+        CommandGroup(replacing: .newItem) { Button(L("เปิด session…", "New session…")) { Visits.shared.stepsAside(); Root.shown?.start() }.keyboardShortcut("n"); Button(L("หา oracle…", "Find an Oracle…")) { Visits.shared.stepsAside(); if let d = Root.shown { if d.seek == nil { d.seeks() } else { d.seek = nil } } }.keyboardShortcut("k") }
         CommandGroup(replacing: .toolbar) {
           if let d = Root.shown { PageKeys(desk: d) }
         }
@@ -43,6 +44,7 @@ struct Root: View {
       if let t = desk.seats { RoomPage(desk: desk, t: t).id(t.key).transition(.opacity) }
       if let s = desk.seek { Finder(desk: desk, seek: s).transition(.opacity) }
       if let m = desk.many { ManySheet(desk: desk, m: m).transition(.opacity) }
+      if let p = desk.plan { RoomMaker(desk: desk, p: p).transition(.opacity) }
       MenuLayer(desk: desk)
       Zones(desk: desk).ignoresSafeArea(.keyboard)
       SleepAlert(desk: desk)
@@ -59,8 +61,10 @@ struct Root: View {
     .onChange(of: desk.reach.board.plugins) { if desk.isSeen { Task { await desk.shelf.look() } } }.task { await desk.followShelf() }
     .moves(.easeOut(duration: 0.16), desk.opener == nil)
     .background(T.page.ignoresSafeArea())
+    // (the settings are a sheet, and lie over everything)
+    .onChange(of: Visits.shared.isShown) { if Visits.shared.isShown { desk.showsSettings = false } }
     .sheet(isPresented: Bindable(desk).showsSettings) { SettingsView(desk: desk) }
-    .onAppear { Self.shown = desk; Boot.shared.ownChat = { Self.shown?.shows($0) }; Boot.shared.ownWork = { Self.shown?.isSending == true }; Boot.shared.ownStep = { [desk] n, v in if n == "settings" { desk.showsSettings = true; return true }; if n == "thumb" { ThumbSpots.show(v); return true }; return await desk.step(n, v) } }
+    .onAppear { Self.shown = desk; Boot.shared.ownChat = { Self.shown?.shows($0) }; Boot.shared.ownWork = { Self.shown?.isSending == true }; Boot.shared.ownStep = { [desk] n, v in if n == "settings" { desk.showsSettings = true; return true }; if n == "thumb" { ThumbSpots.show(v); return true }; if await ShareSteps.step(n, v) { return true }; return await desk.step(n, v) } }
   }
 }
 
@@ -77,6 +81,8 @@ private struct Bar: View {
       if desk.pinsAside, !desk.pins.isEmpty, !isCanvas { PinSwitch(desk: desk) }
       // (a phone: this line was empty but for the settings, and the words of the page were cut for want of room)
       if desk.isPhone, !isCanvas, !isApp { PageDeeds(desk: desk) }
+      // (which build this is, at a glance; on a phone there is no room, and it stands in the settings. Not in a film)
+      if !desk.isPhone, !isCanvas, !Boot.shared.isStage, let v = Bundle.main.object(forInfoDictionaryKey: "CalVer") as? String, !v.isEmpty { Txt(v, .small, T.text2).monospacedDigit().lineLimit(1).fixedSize().textSelection(.enabled).accessibilityLabel(L("เวอร์ชัน \(v)", "Version \(v)")) }
       Button { desk.showsSettings = true } label: { Image(systemName: "gearshape").font(.system(size: 17, weight: .medium)).foregroundStyle(T.text2).touchable() }.buttonStyle(.plain).mark(.settings).accessibilityLabel(L("ตั้งค่า", "Settings"))
     }.padding(.leading, slim ? 16 : 18).padding(.trailing, slim ? 8 : 18).frame(height: isCanvas ? 60 : desk.isPhone ? 52 : size == .compact ? 40 : 52)
   }
@@ -97,10 +103,12 @@ private struct Line: View {
 
 extension ConnectStyle {
   @MainActor static var desk: ConnectStyle {
-    ConnectStyle(name: "Oracle Desk", about: L("กี่เครื่อง กี่ session และเปิดเพิ่มได้จากที่นี่", "How many computers, how many sessions, and one more from here"), tint: T.accent, ground: T.page, card: T.card, text: T.text, second: T.text2, steps: [
+    var s = ConnectStyle(name: "Oracle Desk", about: L("กี่เครื่อง กี่ session และเปิดเพิ่มได้จากที่นี่", "How many computers, how many sessions, and one more from here"), tint: T.accent, ground: T.page, card: T.card, text: T.text, second: T.text2, steps: [
       L("เปิด Oracle One บน Mac ของคุณ", "Open Oracle One on your Mac"),
       L("เปิด Tailscale ทั้งสองเครื่อง บัญชีเดียวกัน", "Turn Tailscale on, here and there, with one account"),
       L("ใน Oracle One บน Mac เปิด ตั้งค่า > iPad แล้วสแกน QR", "In Oracle One on the Mac open Settings > iPad and scan the code"),
     ]) { HStack(alignment: .bottom, spacing: 9) { ForEach(Array([(46.0, T.works), (70, T.done), (56, T.done), (36, T.free)].enumerated()), id: \.offset) { RoundedRectangle(cornerRadius: 5).fill($0.element.1).frame(width: 16, height: $0.element.0) } }.frame(height: 84) }
+    s.asksFriend = true
+    return s
   }
 }

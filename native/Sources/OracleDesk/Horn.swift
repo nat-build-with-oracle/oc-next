@@ -230,7 +230,7 @@ struct HornCard: View {
           if h.soul != nil { var seen: Set<String> = []; Txt(all.map(desk.at).filter { seen.insert($0).inserted }.joined(separator: ", "), .small, T.text2).lineLimit(1) }
           if let w = desk.work(of: h) { Txt(w.hosts.joined(separator: ", "), .small, T.text2).lineLimit(1) }
           if h.isEverywhere { Txt(desk.machines.filter { !$0.sessions.isEmpty }.map(\.id).joined(separator: ", "), .small, T.text2).lineLimit(1) }
-          if let c = h.crew.flatMap({ id in m?.crews.first { $0.id == id } }) { Txt(L("ทีม \(c.session)", "team \(c.session)"), .small, T.text2) }
+          if let c = h.crew.flatMap({ id in m?.crews.first { $0.id == id } }) { Txt(L("ทีม \(desk.called(c).name)", "team \(desk.called(c).name)"), .small, T.text2) }
         }
         Spacer(minLength: 0)
         if isBar { let left = desk.hornEdge == .left; round(left ? "sidebar.right" : "sidebar.left", left ? L("ย้ายไปด้านขวา", "Move it to the right") : L("ย้ายไปด้านซ้าย", "Move it to the left")) { desk.shift(nil) } }

@@ -30,12 +30,13 @@ public final class RealShell: Shell {
   private let gates = OSAllocatedUnfairLock(initialState: [Account: Gate]())
   public func run(_ script: String, in account: Account, wait: Double, feed: Data?) async throws -> Data {
     guard account.isSafe else { throw PurrError(status: 400, message: "bad address") }
-    if account.isHere || Scripts.isLook(script) { return try await go(script, in: account, wait: wait, feed: feed) }
+    if account.isHere || Scripts.isLook(script) { let d = try await go(script, in: account, wait: wait, feed: feed); if !account.isHere { Traffic.shared.counts(1, d.count + script.utf8.count) }; return d }
     let gate = gates.withLock { all in all[account] ?? { let g = Gate(); all[account] = g; return g }() }
     await gate.enter()
     do {
       try Task.checkCancellation()
       let d = try await go(script, in: account, wait: wait, feed: feed)
+      Traffic.shared.counts(1, d.count + script.utf8.count + (feed?.count ?? 0))
       await gate.leave()
       return d
     } catch { await gate.leave(); throw error }
@@ -61,7 +62,9 @@ public final class RealShell: Shell {
         DispatchQueue.global().asyncAfter(deadline: .now() + wait, execute: late)
         signal(SIGPIPE, SIG_IGN)
         // (bash takes a script from a pipe letter by letter, never more than the command it runs: what follows is there for that)
-        try? put.fileHandleForWriting.write(contentsOf: Data(script.utf8) + (feed ?? Data()))
+        // (what is fed goes in pieces, straight from where it lies: a film is not held in memory twice)
+        try? put.fileHandleForWriting.write(contentsOf: Data(script.utf8))
+        if let feed { var at = 0; while at < feed.count { let to = min(feed.count, at + 4 << 20); do { try put.fileHandleForWriting.write(contentsOf: feed[feed.startIndex + at ..< feed.startIndex + to]) } catch { break }; at = to } }
         try? put.fileHandleForWriting.close()
         // both at once: a full pipe that nobody empties would hold the other one up
         nonisolated(unsafe) var said = Data()

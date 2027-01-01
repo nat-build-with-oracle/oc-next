@@ -29,13 +29,16 @@ extension Desk {
     Task {
       if await resting.sleep(s.id, reach, sure: true) { slept(s, who) }
       // (something runs there that nobody could see from here: once more, with that)
-      else if let why = resting.asks[s.id] { resting.leave(s.id); asksToSleep(s, why) }
+      else if let why = resting.asks[s.id] { asksToSleep(s, why, resting.serves[s.id]) }
       else if looked(s) == nil, let t = resting.trouble[s.id] { told = Told(face: face(s), who: called(s), what: "· " + t, undo: nil) }
     }
   }
-  private func asksToSleep(_ s: Session, _ why: [Stir]) {
+  /// knows: its servers, where somebody has looked already
+  private func asksToSleep(_ s: Session, _ why: [Stir], _ knows: Resting.Serves? = nil) {
     guard !resting.going.contains(s.id) else { return }
     resting.leave(s.id)
+    resting.knows(s.id, knows)
+    if knows == nil { Task { await resting.looks(s.id, reach) } }
     let a = SleepAsk(s, called(s), why)
     asksSleep = a
     Task { if let more = (try? await reach.stirs([s.id]))?[s.id], asksSleep === a { a.why = why + more.filter { !why.contains($0) } } }
@@ -48,7 +51,9 @@ extension Desk {
     letSleep(a.s, sure: true)
   }
   /// for ten seconds it can be had back
-  private func slept(_ s: Session, _ who: String) { let id = s.session; told = Told(face: face(s), who: who, what: Self.sleeps(1), undo: { [weak self] in self?.wakeUp(id) }, seconds: 10) }
+  private func slept(_ s: Session, _ who: String) { let id = s.session; told = Told(face: face(s), who: who, what: Self.sleeps(1) + left([s]), undo: { [weak self] in self?.wakeUp(id) }, seconds: 10) }
+  /// and what did not go with them
+  private func left(_ all: [Session]) -> String { all.compactMap { resting.trouble[$0.id] }.first.map { ". " + $0 } ?? "" }
   func wake(_ s: Session, shown: Bool = false) { wakeUp(s.session, shown: shown) }
   private func wakeUp(_ id: String, shown: Bool = false) {
     Task {
@@ -82,12 +87,13 @@ extension Desk {
       @MainActor func tell(_ left: Int = 0) {
         guard !b.back, !b.done.isEmpty else { return }
         let ids = b.done.map(\.session), undo: () -> Void = { [weak self] in b.back = true; for id in ids { self?.wakeUp(id) } }
-        let t = Told(face: face(b.done[0]), who: names[b.done[0].id] ?? "", what: Self.sleeps(b.done.count) + (left > 0 ? L(". อีก \(left) ตัวยังตื่นอยู่", ". \(left) stay awake, they are at work by now") : ""), undo: undo, seconds: 10 + Double(who.count) / 2)
+        let t = Told(face: face(b.done[0]), who: names[b.done[0].id] ?? "", what: Self.sleeps(b.done.count) + (left > 0 ? L(". อีก \(left) ตัวยังตื่นอยู่", ". \(left) stay awake, they are at work by now") : "") + self.left(b.done), undo: undo, seconds: 10 + Double(who.count) / 2)
         if b.bar != nil, told?.id == b.bar { told?.what = t.what; told?.undo = undo } else if b.bar == nil || left > 0 { told = t; b.bar = t.id }
       }
       // (each looks for itself once more: somebody may have begun to work meanwhile, and nobody said yes to that)
       await inTurn(who, most: 3) { @MainActor s in
         if let why = m.stirs[s.id], !why.isEmpty { Resting.shared.ask(s.id, why) }
+        Resting.shared.knows(s.id, m.serves[s.id] ?? Resting.Serves([]))
         if await Resting.shared.sleep(s.id, self.reach, sure: true) { b.done.append(s); if b.back { self.wakeUp(s.session) } else { tell() } }
         return !b.back
       }
@@ -109,6 +115,16 @@ extension Desk {
   let title: String, all: [Session]
   var picked: Set<String>
   private(set) var stirs: [String: [Stir]] = [:]
+  /// what they leave behind, and what of it shall end
+  private(set) var serves: [String: Resting.Serves] = [:]
+  func tick(_ id: String, _ s: LeftServer) { serves[id]?.ends.formSymmetricDifference([s.id]) }
+  /// (only of those who go)
+  func servers(_ s: Session) -> Resting.Serves? { picked.contains(s.id) ? serves[s.id].flatMap { $0.all.isEmpty ? nil : $0 } : nil }
+  /// What goes on without them, for the foot of the sheet: whoever has a server may stand far down in the list
+  func runsOn(_ name: (Session) -> String) -> String? {
+    let all = goers.compactMap { s in servers(s).map { v in (name(s), v.all.filter { !v.ends.contains($0.id) }.count) } }.filter { $0.1 > 0 }, n = all.reduce(0) { $0 + $1.1 }
+    return n == 0 ? nil : L("เซิร์ฟเวอร์ \(n) ตัวยังเปิดต่อ: ", n == 1 ? "1 server runs on: " : "\(n) servers run on: ") + all.map(\.0).joined(separator: ", ")
+  }
   /// asked so far: those on the page first, the others behind them
   private var asked: Set<String> = []
   private var weighed: Set<String> = []
@@ -152,8 +168,10 @@ extension Desk {
   }
   func look(_ reach: any Reaching) async {
     for some in turns {
-      let r = (try? await reach.stirs(some.filter { $0.agent == "claude" }.map(\.id))) ?? [:], ids = Set(some.map(\.id))
-      stirs.merge(r) { $1 }; asked.formUnion(ids)
+      let who = some.filter { $0.agent == "claude" }.map(\.id)
+      async let left = try? reach.servers(who)
+      let r = (try? await reach.stirs(who)) ?? [:], servers = await left ?? [:], ids = Set(some.map(\.id))
+      serves.merge(servers.mapValues { Resting.Serves($0) }) { $1 }; stirs.merge(r) { $1 }; asked.formUnion(ids)
       // who has a bot, or something that runs, stands there without a tick
       picked = picked.filter { !ids.contains($0) || r[$0]?.isEmpty == true }
     }
@@ -247,6 +265,12 @@ struct SleepAlert: View {
       FaceView(desk.face(a.s), size: 60).overlay(alignment: .bottomTrailing) { Image(systemName: Resting.moon).font(.system(size: 13, weight: .bold)).foregroundStyle(T.onText).frame(width: 27, height: 27).background(T.text, in: .circle).overlay(Circle().strokeBorder(T.bar, lineWidth: 2.5).padding(-2)).offset(x: 6, y: 4) }.accessibilityHidden(true)
       Txt(L("ให้ \(a.who) หลับไหม", "Let \(a.who) sleep?"), .beside, T.text).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true).padding(.top, 14)
       Txt(Self.what(a.why), .body, a.why.isEmpty ? T.text2 : T.needsText).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true).padding(.top, 5)
+      if let s = Resting.shared.serves[a.s.id], !s.all.isEmpty {
+        VStack(alignment: .leading, spacing: 4) {
+          Txt(Resting.servers(s.all.count), .small.weight(.semibold), T.text).fixedSize(horizontal: false, vertical: true)
+          ServerTicks(s, size: Role.body.size, text: T.text, soft: T.text2, on: T.accent) { Resting.shared.tick(a.s.id, $0) }
+        }.frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 12).padding(.vertical, 9).background(T.ink(0.06), in: .rect(cornerRadius: 14, style: .continuous)).padding(.top, 14)
+      }
       HStack(spacing: 10) {
         Button { desk.asksSleep = nil } label: { Text(L("ยกเลิก", "Cancel")).frame(maxWidth: .infinity) }.buttonStyle(Wide(isYes: false, height: tall))
         Button { desk.sleeps(a) } label: { Text(Resting.sleep).frame(maxWidth: .infinity) }.buttonStyle(Wide(isYes: true, height: tall))
@@ -282,7 +306,7 @@ struct RestTrouble: View {
 
 /// over the field of one that sleeps: a press wakes it, and so does a word
 struct WakeStrip: View {
-  let desk: Desk, s: Session
+  let desk: Desk, w: Watch, s: Session
   var body: some View {
     let r = Resting.shared
     VStack(alignment: .leading, spacing: 8) {
@@ -295,7 +319,12 @@ struct WakeStrip: View {
       if s.isWaking {
         HStack(spacing: 10) { SpinArc(T.works, width: 2, part: 0.7).frame(width: 14, height: 14); Txt(Resting.waking, .body.weight(.semibold), T.worksText) }.frame(maxWidth: .infinity, minHeight: 40)
       } else {
-        Button { desk.wake(s, shown: true) } label: { HStack(spacing: 8) { Image(systemName: Resting.sun).font(.system(size: 15, weight: .semibold)); Text(Resting.wake) }.frame(maxWidth: .infinity) }.buttonStyle(Pill(kind: .primary, height: 40)).accessibilityLabel(Resting.wake)
+        // (with words in the field there are two ways: to wake it, or to look for them in what was talked about)
+        HStack(spacing: 8) {
+          if s.agent != nil, !w.draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { RecallButton(desk: desk, w: w) }
+          Button { desk.wake(s, shown: true) } label: { HStack(spacing: 8) { Image(systemName: Resting.sun).font(.system(size: 15, weight: .semibold)); Text(Resting.wake) }.frame(maxWidth: .infinity) }.buttonStyle(Pill(kind: .primary, height: 40)).accessibilityLabel(Resting.wake)
+        }
+        if let t = w.recallTrouble { Txt(t, .small, T.danger).fixedSize(horizontal: false, vertical: true) }
       }
     }.padding(.horizontal, 12).padding(.top, 11)
   }
@@ -364,7 +393,7 @@ struct ManySheet: View {
   let desk: Desk, m: Many
   var body: some View {
     GeometryReader { g in
-      let narrow = g.size.width < 600, n = m.goers.count, row = Hand.tile - 2, shown = m.shown, hasChips = Set(m.all.map(Many.crew)).count > 1, most = g.size.height - (narrow ? 230 : 290) - Claim.high(m) - (hasChips ? 104 : 0), advisor = Advisor(desk), parts = Dictionary(grouping: shown) { advisor.advice($0, m.stirs[$0.id] ?? []) }, title: CGFloat = 46
+      let narrow = g.size.width < 600, n = m.goers.count, row = Hand.tile - 2, shown = m.shown, hasChips = Set(m.all.map(Many.crew)).count > 1, most = g.size.height - (narrow ? 230 : 290) - Claim.high(m) - (hasChips ? 104 : 0), advisor = Advisor(desk), parts = Dictionary(grouping: shown) { advisor.advice($0, m.stirs[$0.id] ?? []) }, title: CGFloat = 46, said: CGFloat = 22, left = shown.compactMap(m.servers).reduce(0) { $0 + said + ServerTicks.row * min(4.5, CGFloat($1.all.count)) }
       ZStack(alignment: .top) {
         Veil { desk.many = nil }
         VStack(spacing: 0) {
@@ -383,14 +412,25 @@ struct ManySheet: View {
               ForEach(Advice.allCases, id: \.self) { a in
                 if let some = parts[a] {
                   HStack(alignment: .firstTextBaseline, spacing: 8) { Txt("\(a.words) \(some.count)", .small.weight(.semibold), T.text).fixedSize(); Txt(a.why, .small, T.text2).lineLimit(1); Spacer(minLength: 0) }.padding(.horizontal, 18).padding(.bottom, 5).frame(height: title, alignment: .bottom).accessibilityElement(children: .combine).accessibilityAddTraits(.isHeader)
-                  ForEach(some) { line($0).frame(height: row) }
+                  ForEach(some) { s in
+                    line(s).frame(height: row)
+                    if let v = m.servers(s) {
+                      VStack(alignment: .leading, spacing: 0) {
+                        Txt(Resting.servers(v.all.count), .small, T.text2).lineLimit(1).frame(height: said)
+                        ServerTicks(v, size: Role.small.size, text: T.text, soft: T.text2, on: T.accent) { m.tick(s.id, $0) }
+                      }.padding(.leading, 49).padding(.trailing, 18)
+                    }
+                  }
                 }
               }
             }.padding(.bottom, 8).thinScrollers()
-          }.frame(height: min(max(row * 2, most), CGFloat(shown.count) * row + CGFloat(parts.count) * title + 8))
+          }.frame(height: min(max(row * 2, most), CGFloat(shown.count) * row + CGFloat(parts.count) * title + left + 8))
           Rectangle().fill(T.line).frame(height: 1)
           HStack(spacing: 12) {
-            Txt(L("บทสนทนาอยู่ครบ", "Every conversation stays"), .small, T.text2).lineLimit(2).fixedSize(horizontal: false, vertical: true)
+            VStack(alignment: .leading, spacing: 1) {
+              Txt(L("บทสนทนาอยู่ครบ", "Every conversation stays"), .small, T.text2).lineLimit(2).fixedSize(horizontal: false, vertical: true)
+              if let on = m.runsOn({ desk.names[$0.id] ?? $0.soul }) { Txt(on, .small, T.text).lineLimit(1) }
+            }
             Spacer(minLength: 0)
             Button { desk.go(m) } label: { HStack(spacing: 7) { Image(systemName: Resting.moon).font(.system(size: 13, weight: .bold)); Text(L("ให้ \(n) ตัวหลับ", "Let \(n) sleep")) } }.buttonStyle(Pill(kind: .primary, height: 44)).disabled(n == 0 || !m.isRead).fixedSize()
           }.padding(.leading, 18).padding(.trailing, 14).padding(.vertical, 12)

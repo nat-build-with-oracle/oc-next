@@ -6,7 +6,7 @@ Oracle One, and a button there leads back.
 
 ## The page
 
-- **One number**: all sessions, on so many computers. Under it how many work, have finished, are free, and wait for you.
+- **One number**: all sessions, on so many computers. Under it how many work, have finished, are free, and wait for you. *Done, unread* is a button (Not read yet, below).
 - **At work**: every oracle that works at this moment or waits for you, and nobody else, large and once, in a ring that turns, with what it does and where. One that is in several places has them as
   small moons on its ring, in the colours of what goes on there, and those at work have a line each under its name: a click reads there. Everybody is as wide as everybody else.
   **The newest stands in front**: whoever begins to work, or to wait for you (in orange), comes in at the left and pushes the others on. One who stops stays for 20 seconds, because most of them go on at once, and
@@ -135,7 +135,12 @@ started with, in the same herdr session, in a workspace of its old name at its o
   menu (right click), on the card that comes up when they are held, and with the small moon in the line of a computer or a team: its number says how many are free, finished ones among them. There everybody stands by name, the free ones with a tick, and one press lets all of those sleep. *Undo* stands at the foot for ten seconds.
 - **The question says so where something stops that does not come back by itself**: it is at work or runs something in the background, it asks the person something, or it carries a bot. Whoever is
   asked by a menu sees the question at the foot of the page. Nothing is ever said of files: they stay where they are.
+- **The servers it leaves behind**: a program that it started and that waits on a port goes on without it, for days. The question names each with port and name (*4795 bun*) and a tick, and none is ticked by itself. The ticked ones are asked to end (TERM) when it sleeps, and never made to;
+  whoever does not go is told of. The same stands under each name in *Who shall sleep?*, with a line at the foot that says whose run on, and in Oracle One over the field and where a worktree is closed. What counts as its own: same account, and the pane in its environment is that of the oracle, or it runs under it. What belongs to somebody else awake, or to nobody that one could tell, is not named, nor an app with a window,
+  nor the tools that Claude Code runs for itself. The computer looks once more before it ends one: number, beginning, name and port have to be the same (`OracleCore/Reach/Servers.swift`). A device asks the Mac, which ends only what it has named itself in the last ten minutes.
 - **Its pane is looked at until it is gone.** Where it cannot be closed the app says so: it sleeps all the same.
+- **The empty shell beside it goes, too**, when it was the last agent of its space: else the space stays for a program that ended long ago. Empty is a shell with nothing under it, nothing else on its terminal, and a last row that is its prompt and nothing more. Its last lines are kept in the note of the one that
+  sleeps: they often say how to take an ended program up again. A pane in which something runs stays, and the app says which program it is; so does one of which nobody can tell whether words are typed in it (`OracleCore/Reach/Beside.swift`).
 - **Where they are**: never among those at work, and in no number. The last line of a computer, a team or a work says *3 asleep*, with small pale faces, and a press unfolds it. The finder has them behind everybody else, with a moon.
   A pin of one that sleeps stays, pale.
 - **A press on the sun wakes one, and so does a word**: on its card one reads what was said, as always, and what one writes waits until its prompt is there (*waking …*) and goes in. What had been typed into its field before stands there again.
@@ -143,7 +148,7 @@ started with, in the same herdr session, in a workspace of its old name at its o
 - **Woken elsewhere** (`maw herdr wake`, `maw herdr resume`, a hand in a terminal) it counts as awake here with the next look. And one that is woken here has the names that maw goes by.
 - `desk sleep` lets an agent sleep itself, when its turn is over; for somebody else the person is asked. `desk wake WHO ["WORDS"]` is free. `desk list` says who sleeps.
 
-What is kept of one stands in `sleeping.json` beside the notes: account, session, folder, herdr session, workspace, name, flags, and what was typed. A flag that may hold a key is left out, and only its name is kept. How it is done:
+What is kept of one stands in `sleeping.json` beside the notes: account, session, folder, herdr session, workspace, name, flags, what was typed, and the last lines of an empty shell that went with it. A flag that may hold a key is left out, and only its name is kept. How it is done:
 `OracleCore/Reach/Sleeping.swift`; the parts of this page: `OracleDesk/Sleep.swift`, `OracleKit/Resting.swift`. `scripts/sleep.sh` proves it on a herdr of its own, with a stand-in for Claude Code.
 
 ## Tasks
@@ -164,6 +169,16 @@ The reader is told that something waits, never what is in it. `scripts/tasks.sh`
 **The board** is the same as columns: *Waits for you, To do, Doing, Review, Done in 7 days*. In which one a card stands follows from what is true, in this order: closed; a note that asks or
 the label `waiting` or `approval`; an open pull request that closes it; the label `doing`, somebody assigned, or an oracle it was given to and that is there; else to do. So no card is dragged from
 column to column. Dragged onto an oracle in the row above it is given to that one. *Share* writes one still HTML file (`BoardFile.swift`), without private repositories and notes unless one says so.
+
+**Worktrees** is the third way to look at it (`SplitPage.swift`, `Splitter.swift`): one line is an issue, a worktree and somebody in it. When its pull request is there and nothing lies outside of it, the
+worktree is put away by itself.
+
+- **What git ignores counts** (`Ignored.swift`). `git status` is silent about a `.env` or a database, and `git worktree remove` deletes them. So they are asked for before Claude Code ends there, and once
+  more right before the folder goes. If there is something, the folder stays, merged or not, and the row names it with its size. *Delete this worktree…* shows all of it, and only then there is a button
+  that deletes. That yes is for what stood there: something written since is asked about anew. More than 60 things are not named, and then there is no button.
+- **What does not count:** folders that build tools make again and git ignores as a whole, a file with the same content at the same place in the main checkout, and links. In doubt it counts: a `dist` that
+  is a repository, a folder that cannot be read, a file git was told not to look at. When it could not be looked at in time, the folder stays.
+- `scripts/ignored.sh` proves it with the real scripts, git and herdr.
 
 ## Canvas
 
@@ -208,6 +223,156 @@ deeds wait on the device's disk, in their order; a Mac's app from before canvase
 - **On a phone** whose canvas it is stands in the bar, *Take B* is at the thumb over the whole width, the field comes when one wants to say something, and the picture stays over the keyboard. A
   phone that lies has all of it at the right.
 - **The camera** at the right foot puts a photo, a picture or a file onto the canvas one looks at.
+
+## Rooms
+
+Whoever sits together in one space of herdr sits together here, too (`Room.swift`, `RoomsPage.swift`): all their chats side by side, one field for all of them.
+
+- **An app of ours**, as Tasks and Canvas are, and yet with the menu of a plugin: it stands in Apps, in the bar (⌘7) or in the Dock only when the person keeps it there. Put away, its page is gone and its line on the first page as
+  well. It is built in and no plugin of its own, because a plugin draws in a box without a line to the chats.
+- **Its page** has a card for each room: who sits there and what each is at. One in which somebody waits for the person has an orange rim; none of them changes its place for that. The moon lets everybody sleep who is free, and asks before; the sun wakes whoever sleeps. Below stands
+  the bucket: those who were quiet for long, from every computer.
+- **Making one** (*New room* on that page, `RoomMaker.swift`): who shall sit together is ticked, a name if one likes, one press. They are listed by their session of herdr, for no terminal can leave its
+  session: with the first tick the others step back and say why. The terminals come into one space of herdr, side by side; what runs in them runs on, and the room opens.
+- **Parting it** (its menu, or *Undo* right after): everybody goes home. herdr forgets a space with its last pane and the name of an agent with every move, so before anybody is moved it is written down
+  where they came from (`homes.json`, `OracleCore/Reach/Gather.swift`): what that space was called, and the worktree it stood for. Where somebody else has kept the old space open they come back beside them.
+  A room that was made in herdr can be parted as well; then each space is called after who comes into it.
+- `scripts/den.sh` proves both with the real herdr, `scripts/rooms.sh` the page, and the way from an iPad.
+
+## Leaderboard
+
+Who works most (`RanksPage.swift`, `Reach/Turns.swift`): every oracle that had a turn on a day, by how many or by how long, with what it said last. Today, or one of the six days before. A press opens the chat where
+it said that. It is an app of ours as Rooms is: in Apps, and in the bar (⌘7) or the Dock when the person keeps it there.
+
+- **Out of the transcripts themselves**, on every computer: Claude Code writes down the end of each turn and how long it took, Codex as well. The day is that of the device one looks at. Its beginning is looked for by halves, so a
+  transcript of a gigabyte costs no more than a small one: 80 of them, 8.6 GB, took 1.5 s.
+- **What counts**: a turn stands on the day on which it ended, its time on the days on which it was spent. One that was stopped with Esc counts; one that goes on now counts with the time so far, and its face has a ring. The time holds
+  what was waited for a yes, and every minute of a conversation once: Claude Code reckons some turns from an earlier prompt, and then they lie over others. All places of an oracle are one, so its hours may be more than the day has. Helpers inside a turn are not counted by themselves.
+- **Only who is on the desk**, awake or asleep: a conversation that was closed for good is in no rank any more, also not in those of the days before.
+- A computer that does not answer is named, so that nobody takes its oracles for idle. Today is read anew once a minute, and only while somebody sees the page; a day that is over once.
+- It is not the badge of `Heat.swift`: that one says whom the *person* writes to most.
+
+## Not read yet
+
+Everybody who has finished and has something for you that you have not read, in one place (`UnreadPage.swift`, the rule in `OracleCore/Unread.swift`). A press on *16 done, unread* in the head brings it in the place of the list, on the
+Mac, the iPad and the iPhone; a second press, Esc, the way home or any other page takes it away. The head stays as it is, and those at work are one line meanwhile.
+
+- **A row** says who, which work, on which computer, when, and up to two lines of the last answer to you. The last to speak stands on top. A press opens the chat beside it, and it is read; its row stays, grey, until the next one is
+  pressed. *Read* clears one: under the pointer on a Mac, a round check on an iPad, behind the row (drawn to the left) on a phone. *All read* clears all of them, and for twelve seconds the same button is *Undo*.
+- **One truth.** It uses the marks of Oracle One, "read up to this line". Read here it is read in Oracle One and on every device, and the other way round. The number in the head, the ticks and the list are made of the same set.
+  A chat counts as read while it stands open in a window in front, wherever on the page it was opened.
+- **Only what answers you.** Agents talk to each other all day: whoever has only answered another agent is *ready*, as in Oracle One.
+- **Where it begins**: with whatever has a dot in Oracle One. The first app of a Mac that knows this rule writes down when it came; whoever was never opened in an app counts as read up to that moment. A device hears it from its Mac.
+- **herdr's own mark stays.** Its sidebar shows the dot until somebody goes to that pane, because nobody's focus moves for something that was read in an app. Whoever was looked at in the terminal is read, and stands in no list here.
+- **It costs nothing**: the last lines are there already (`lasts.json`, or the open line of a device). No question goes to the Mac, no clock runs, and of a long list only the rows are laid out that one sees. On a Mac without Oracle One
+  nobody knows the words: then herdr's word alone counts, and a row says to open the chat.
+- `scripts/unread.sh` proves it, with Oracle One beside it and as a device.
+
+## A large file
+
+A picture goes to the Mac at once. What has more than 20 megabytes, a film from the iPad mostly, goes in pieces of eight, up to two gigabytes (`OracleCore/Reach/BigFile.swift`).
+
+- **One sees how far it is**: a ring and a percentage on its tile, and how large it is.
+- **A line that breaks costs one piece.** The Mac says how much it has, and the iPad goes on from there, by itself, also after the app was away. The same file is known again by its name, size and date.
+- Nobody holds more than a piece of it in memory. A Mac with little room on its disk says so before the first piece is written; a piece that nobody has come back to is taken away after a day.
+- For an oracle on another computer it is carried on from the Mac as soon as it is there, while the words are still being written.
+- `scripts/big.sh` proves it over a line that is cut four times.
+
+## Answers read aloud
+
+A small loudspeaker stands over the field of a chat, at the left (`Aloud.swift`, `OracleKit/Mouth.swift`). Pressed, every new answer in that chat is read aloud when its turn is over. One answer alone is read out of its menu.
+
+- **With the voice the person has named on the Mac**, when there is one: `"speaks": {"url": "http://…/v1/audio/speech", "voice": "…"}` in `voice.json`, anything that answers as OpenAI's does. A device asks through the Mac. Only then the words leave it, and only those that are said.
+- **Else with the voices of the system**: nothing leaves the device, nothing is kept. A better one that the person has fetched in the settings is taken by itself.
+- **The Thai with a Thai voice, the English in it with an English one.** Code, tables, addresses and paths are not read, and of a long answer only the beginning: the rest is in the chat.
+- **Only the chat that is open, and only what is new.** What stood there before is not read, nor when one comes back to it.
+- **One mouth, one ear**: whoever presses a microphone ends it at once. While it reads, the loudspeaker is the way to stop it.
+- `scripts/aloud.sh` proves it without a sound: what would be said is written down.
+
+## A chat for two
+
+**One chat can be opened to one friend** (*Share with a friend…* in the menu of the head of its card, of a face or a tile; on a phone behind its `…`), for a Claude Code chat that is awake. The friend uses this app, too, and sees the words of
+this chat from one message on: the person, the oracle and themselves, steps and pictures only as a number, and nothing else of any computer. `OracleShare` speaks with the friend, `ShareKeeper` knows both sides, and the views
+(`ShareCard.swift`, `ShareStrip.swift`) know the protocol `Sharing` alone, so an iPad asks its Mac for the same things.
+
+- **The card** has one field, the friend's name: without it there is no link, and the friend is not asked for it. *Sees the chat* shows the person's own last words and how many messages the friend gets after them, or it begins with the
+  next words. *Writes*: yes, and I send it on, or only watches. *You are* is a guess from the computer; whoever changes it there has it kept. *Copy the link* copies a whole sentence with the link behind it; beside it the system's sheet,
+  and a QR code for a friend in the same room. The first time, a line says that a friend can see one's internet address.
+- **The strip under the head** is there in every tab. While the card is not open it stands on the page, over those at work, and where no page is to be seen in the card that is: the sign is never out of sight. A small eye stands at the
+  tile and the face; it is orange only when the friend waits for the person.
+  - *At the door*: six boxes, and no button. The sixth figure does it, also in Thai figures, pasted, or typed with the Thai keyboard still on (there the key with the 4 is a ภ). A wrong number says so, and the boxes are empty again.
+    Whoever is in the middle of a sentence to the oracle keeps the cursor. When more than one has come with the link it says how many.
+  - *Here*: by which way (straight, or through a server that cannot read it), whether they are writing, *Stop*, and a menu with *Pause* and *Let Ann send for an hour*, which asks first in one sentence.
+  - While the oracle is at work a share that begins with the next words, or goes on after a pause, has not begun: the strip and the empty field say so.
+  - *Away since*, *paused since*, *this Mac does not reach the server*, and the end: why, how many messages the friend saw, and that this cannot be taken back.
+- **In the chat** a thin line says where the friend's eyes begin, and where they end for a pause. The empty field says *To Solis. Ann sees it, too*.
+- **What the friend would like to say** stands over the field, the oldest first, with a line under web addresses, paths and commands (it marks what looks like one, and is no wall). *Send* is the person's press alone: no key does it, and in
+  the first 0.6 s no press either. A long one has to be unfolded before it can be sent. *Edit* takes the words into one's own field, and then they are one's own. While Claude Code asks something, or during a pause, nothing goes in.
+- **It ends** with *Stop*, with a `/clear`, after twelve hours, and when the app is closed: that takes 0.3 s longer, so that the friend hears of it. After two hours without the person it pauses by itself; whoever is at this Mac with the
+  window in front is there. While a chat is shared the computers are looked at as if somebody saw the window. While none is, nothing of all this runs.
+
+`scripts/shareviews.sh` proves it with the real server of `signal/` and two processes; `ShareTry --friend LINK` is a friend without a page, for any check.
+
+**A friend's chat** lies over the whole window, also on a Mac without herdr and on an iPad that knows no Mac. Nobody is asked before the press. The six figures stay while the app is behind another one.
+One's own words stand there at once, with what became of them; without a line they wait and go by themselves. Whoever has a Desk goes there and back while the chat waits. What comes is a stranger's:
+never read as a transcript, nothing loads by itself, and only what is looked at is laid out. Nothing is kept. `scripts/shareroom.sh` proves it, with
+`ShareTry --host` for the other side; `scripts/share.sh` proves what lies under both, from the link to the last word.
+
+## Speaking instead of typing
+
+Where the field of a chat is empty, its button is a microphone (`VoiceIn.swift`). Pressed, the field shows how loud it is and how long. Pressed again, or five seconds after the last word, what was said stands in the field.
+
+- **Nothing is sent by it.** The words are there to be read and mended, and the arrow is back in its place. Beside it stays a small microphone, for those who want to say more.
+- **Who turns it into words**: the Mac first, when `voice.json` in the folder of the apps names somebody who listens there (`{"url": "http://…/v1/audio/transcriptions", "name": "…", "words": {"ดีพลอย": "deploy"}}`; anything that answers as OpenAI's does). Where there is nobody, the device does it by itself, with the dictation of the system. Whoever did it is named beside the field for a moment.
+- **English words said in Thai** are written as English (`Spelling` in `OracleCore/Hearing.swift`). The person's own stand in `voice.json`.
+- **No sound is kept**: it is in memory while it is needed, on no disk, on the way or at the end. Longer than two minutes it does not listen.
+- **There is one microphone.** The field, the voice orb and a recording for a chat end each other.
+- `scripts/voicein.sh` proves it with a small stand-in who listens, and opens no microphone.
+
+## Voice
+
+An orb of dark glass that moves with the voice (`VoicePage.swift`; `Orb.swift` and `OrbEar.swift` in OracleKit). The first step is the orb alone: nothing is understood, and no oracle hears of it.
+
+- **An app of ours**, as Rooms is: in Apps, and in the bar or the Dock only when the person keeps it there.
+- **It listens between two presses**, and stops by itself when the page or the window is gone, or when nobody has spoken for a minute (below about -44 dB): then it says so. Of the sound two things are kept, for one moment: how loud it is, and how that spreads over 32 bands. The
+  rays along the rim are the bands, low at the foot and high at the top.
+- **It rests.** It moves while it listens and six seconds when one comes to it, then it draws no picture more. While it listens and nobody has spoken for six seconds it draws about twelve a second, until the next sound (why: [heat.md](../../docs/heat.md)). With less motion, in Low Power Mode, or with *Still* in the settings
+  nothing flows or bends: only its light and its rays answer the voice.
+- The look comes from the orb of [Flow OS](https://github.com/Soul-Brews-Studio/flow-os-wasm), its code does not: that one is GPL, this one was written anew for the graphics chip. Its program is compiled when the
+  app runs, so no Metal tool chain is needed to build it.
+- A run with `--demo` or `--do` hears a made-up voice and never asks for the microphone. `scripts/voice.sh` checks all this.
+
+## Another model
+
+Over the field of a chat stands, small, with which model it thinks and how hard: *Opus 5.6 · medium* (`MindLine.swift`). Claude Code writes both beside everything it says, so nobody is asked and nothing is read twice. [Oracle One](design-one.md#another-model) has the same menu, out of the kit.
+
+- **Pressed, another one is chosen**: Opus, Fable, Sonnet or Haiku, and how hard, from low to max. It holds for this one alone. What new sessions begin with stays as it was.
+- **Another model costs once.** Its next answer reads the whole conversation anew, so the app asks first. How hard it thinks changes without a question.
+- **Not while it works**: the choices are grey until it is through.
+- **How it is done** (`OracleCore/Reach/Minds.swift`): the list that `/model` brings up is walked through as a person would, looked at after every step, and left with Esc when anything is not as expected. `/model NAME` and `/effort LEVEL` would be shorter, but they change the choice for every new session of that account.
+- What somebody has half written in that terminal is put aside and stands there again afterwards.
+- It is done only when herdr takes words there again: for a moment after the list has gone it still calls the terminal blocked, and would refuse the next message.
+- `scripts/minds.sh` proves it with the real Claude Code. Run it after each update of Claude Code: that list is its own, and may change.
+
+## Asking one who sleeps
+
+Somebody who sleeps need not wake for every question. With words in the field, *Search, let it sleep* stands beside *Wake* (`Recalled.swift`, `OracleCore/Reach/Recalling.swift`).
+
+- **It looks where they were said**: in this conversation and in the earlier ones in the same folder, on the computer where they lie. No model reads them, so it takes no tokens, and about a second.
+- **What fits best stands first**: a word that is seldom counts more than one that is everywhere, and of two that say the same the newer one comes first. The parts that were looked for are marked, a long answer unfolds.
+- **Only what was said**: by the person and by the oracle. Not what a tool wrote, nor other agents.
+- The words stay in the field. Whoever wants an answer made for them sends them, and it wakes.
+- `scripts/recall.sh` proves it on conversations written for it, and that nobody woke and nothing was changed.
+
+## Begun apart
+
+A chat can send its next words away: they become an issue, a worktree and somebody in it, and the chat goes on with what it does (`Desk.splitsOff`, `SplitPage.swift`).
+
+- **From the held send button** (`SendMoons`): *Worktree*, beside *Keep* and *Tell all*. What stands in the field begins at once, also when three are at it already.
+- **From the empty field, held** (`FieldMoons`, on an iPad and an iPhone): *Worktree* switches the field, as the megaphone does. A blue rim, another hint, another sign on its button, a cross to think better of it. The next words
+  begin one, then the field speaks to the chat again. The mode goes with the draft: whoever looks at somebody else meanwhile finds both again.
+- Pictures go to whoever is in the worktree, and never into the issue: others may read that.
+- **A sideways swipe** goes to the next worktree along the row over the chat; in the settings to the next tab, or nowhere.
 
 ## Two buttons at the foot
 
@@ -255,11 +420,30 @@ your `PATH`), or the same as tools, `claude mcp add desk -- desk mcp`.
 | `desk pin homekeeper@studio`, `desk unpin …` | also `homekeeper`, `homekeeper@studio/home`, or the id of a session. A name that means several is refused, with all of them |
 | `desk show WHO` | its team opens and it is marked |
 | `desk sleep [WHO]`, `desk wake WHO ["WORDS"]` | [asleep, and awake again](#asleep): itself when its turn is over, somebody else only when the person says yes; waking is free |
+| `desk tell WHO "WORDS"` | [words for somebody who is awake](#words-for-somebody-who-is-awake) |
 | `desk level computers`, `teams`, `sessions` | how far everything is unfolded |
 | `desk new --on studio --oracle solis --first "…"` | the page for a new session, filled in |
 
 Whatever an AI does is told at the foot of the window with its name, and can be taken back there. **It opens nothing**: the person presses *Open*, unless they allow more
 in the settings. It never says that a folder may be trusted, and it closes nobody's session. All of it can be switched off.
+
+### Words for somebody who is awake
+
+`desk tell WHO "WORDS" [--wake] [--now] [--json]` takes the way of the app itself (`Reach.type`), so what a person has begun to write in that terminal is put aside and stands there again. The words
+are marked as those of whoever ran the command. They are of any length that a command line takes, and no shell reads them. Somebody who is awake comes before one of the same name who sleeps.
+
+| `did` | ends with | |
+|---|---|---|
+| `told`, `woken` | 0 | they have arrived; `woken` after `--wake` |
+| `works` | 3 | it is at work, and `--now` was not said. Asked in the last look before the words go, not from what the app remembers |
+| `asks` | 4 | it asks the person something: words would be the answer. No switch changes that |
+| `asleep` | 5 | `--wake` was not said |
+| `nobody`, `several` | 6, 7 | with `several` also `these`: all whom the name may mean |
+| `failed` | 1 | nothing was sent, and `say` tells why, for example a draft that cannot be put aside |
+| `unknown` | 8 | the line broke while they went: look before you send them again |
+| `off`, `closed` | 9, 10 | switched off in the settings; Oracle Desk is not open |
+
+2 is a command that was not understood. With `--json`: `{"did", "session", "who", "say"}`; `session` is the conversation in which the answer will be. The same as a tool: `desk_tell`. `scripts/tell.sh` proves it.
 
 ### What it can do with cards
 
