@@ -76,6 +76,10 @@ lang=th go askbare "watch=Lantern;wait=1.5;type=ยังเขียนไม�
 lang=th go askwords "watch=Lantern;wait=1.5;type=$old ทางขึ้นเขา;wait=.2;key=return;wait=3;sent"
 lang=th go askshot "watch=Lantern;wait=1.5;type=$old;wait=.3;bag=$out/sun.png;wait=.8;key=return;wait=4;sent"
 lang=th go askfar "watch=Beacon;wait=1.5;press=กระดาน;wait=.8;press=ขอให้วาด;wait=3;field;sent"
+# (words sent from under the mission, the canvas or the screen lead to the chat; a command written on the screen stays there, and an empty field turns no page. #148)
+for t in mission canvas screen; do [ $t = canvas ] && open="press=Canvas" || open="$t"; go "from-$t" "watch=Lantern;wait=1.5;$open;wait=.8;where;type=Water the ferns;wait=.3;key=return;wait=2.5;where;field;sent;tree=$out/from-$t.tree"; done
+go from-command "watch=Lantern;wait=1.5;screen;wait=.8;reply=/usage;wait=1.5;where;field"
+go from-empty "watch=Lantern;wait=1.5;mission;wait=.8;push;wait=.8;where;sent"
 go keys "level=teams;key=cmd+6;wait=.4;tree=$out/keys.tree;turn;wait=.4;desk"
 wait
 part page seen; part takes other; part down back; part hush back
@@ -263,6 +267,8 @@ check "the button of an empty canvas sends by itself, without Return" askbare 'S
 check "the half sentence of before goes out whole, with its words" askwords 'SENT .*เรื่อง: ทางขึ้นเขา .*desk canvas put' 'SENT .*ช่วยวาดลงกระดาน'
 check "  and with a picture" askshot 'SENT .*เรื่อง: สิ่งที่แนบมานี้ .*desk canvas put'
 check "  on another computer, too, with the folder of that oracle" askfar 'SENT .*canvas/beacon-oracle/' && check "  and its field is empty" askfar '^FIELD ""'
+for t in mission canvas screen; do check "on the $t one writes" from-$t "^TAB $t\$" && check "  sent, the chat is there" from-$t '^TAB chat$' && check "  the words went once" from-$t '^SENT 1$' && check "  the field is empty" from-$t '^FIELD ""' && check "  and one sees them" from-$t.tree 'Water the ferns'; done
+check "a command written on the screen stays there" from-command '^TAB screen$' '^TAB chat$'; check "an empty field turns no page" from-empty '^TAB mission$' '^TAB chat$' && check "  and sends nothing" from-empty '^SENT 0$'
 check "one thing is taken down" offone '"said":"taken down' && check "the whole row" off '"said":"taken down' && check "and its folder" lies3 'ask2' "^$row\$"
 python3 -I - "$out" <<'P' > "$out/count" 2>&1
 import json, sys

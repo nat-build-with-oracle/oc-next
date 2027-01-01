@@ -78,6 +78,7 @@ extension Desk {
     case "aside": corner.isApart = v != "off"; if v != "off", !v.isEmpty { corner.draft = v }
     case "goes": print("GOES \(corner.session.map { goesApart(corner, $0) ? "worktree" : goesToAll(corner, $0) ? "all" : "chat" } ?? "none") \(corner.draft.isEmpty ? "empty" : corner.draft)")
     case "push": sends(corner)
+    case "where": print("TAB \(corner.isMission ? "mission" : corner.isCanvas ? "canvas" : corner.isScreen ? "screen" : "chat")")
     case "split": pad.isSplit = true; if !v.isEmpty { pad.splitWords = v; split() }
     // (until everything that was begun has its issue and its worktree, or says why not)
     case "begun": for _ in 0..<800 where splits.contains(where: { [.issuing, .making].contains($0.split.step) && $0.split.why == nil }) { try? await Task.sleep(for: .milliseconds(50)) }

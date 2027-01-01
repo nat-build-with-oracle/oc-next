@@ -596,7 +596,14 @@ enum Level: String, CaseIterable {
   /// The megaphone at the head of its places is one thing with the one in the field: pressed, all of them are read together and all of them hear what is written, until a place is pressed, or the cross in the field.
   /// (For some hours they were two, and with the megaphone on there was still an arrow that spoke to one place only. Nat, 31 Dec 2026)
   func goesToAll(_ w: Watch, _ s: Session) -> Bool { w.isAll && !w.isApart && !w.isScreen && w.asks == nil && w.bags.isEmpty && spots(of: s).count { !$0.session.isAsleep } > 1 }
-  func sends(_ w: Watch) { if let s = w.session, goesApart(w, s) { splitsOff(w) } else if let s = w.session, goesToAll(w, s) { tellsAll(w, s) } else { w.send(reach) } }
+  func sends(_ w: Watch) {
+    guard let s = w.session else { return w.send(reach) }
+    if goesApart(w, s) { return splitsOff(w) }
+    // (who hears it is settled before the page turns: on the screen the words go to this one place only)
+    let all = goesToAll(w, s)
+    w.followsWords()
+    if all { tellsAll(w, s) } else { w.send(reach) }
+  }
   /// What is written in this field begins a piece of work beside this chat. (Also while its oracle asks something: these words are for somebody else)
   func goesApart(_ w: Watch, _ s: Session) -> Bool { w.isApart && splitsFrom(s) != nil }
   /// What stands in the field of its card goes to every place it is in: as ⌘L does it in herdr. A command wants a second one, so it goes the way of the megaphone
