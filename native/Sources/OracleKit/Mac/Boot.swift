@@ -86,7 +86,13 @@ import SwiftUI
       let f = folder.map { Files(app: app, folder: $0) } ?? Files(app: app)
       let people = isMadeUp ? DemoShell(english: p.lang == .en, crowd: !chats) : nil
       if let people, !chats { f.seed(people) }
-      let r = isMadeUp ? Reach(shell: people!, file: data?.appending(path: "places.json"), notes: f.folder, places: DemoShell.places, every: 1) : Reach(shell: RealShell(), file: f.folder.appending(path: "places.json"), panesOnly: !chats)
+      // (scripts/looks.sh: made-up computers whose looks are counted, each a line in this file; only there do two made-up apps hear of each other)
+      let counted = given("--looks")
+      if let counted { DemoShell.countsLooks(counted) }
+      let part: Overheard.Part? = app == "one" ? .tells : app == "desk" ? .hears : nil
+      func looks(_ beside: URL?) -> Overheard? { part.flatMap { p in beside.map { Overheard(p, beside: $0) } } }
+      let r = isMadeUp ? Reach(shell: people!, file: data?.appending(path: "places.json"), notes: f.folder, places: DemoShell.places, every: counted == nil ? 1 : 4, looks: counted == nil ? nil : looks(data))
+        : Reach(shell: RealShell(), file: f.folder.appending(path: "places.json"), panesOnly: !chats, looks: looks(f.folder))
       reach = r
       let s = OracleStore(api: r, files: f, demo: isMadeUp, contacts: [], readsRows: true)
       store = s

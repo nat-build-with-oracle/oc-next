@@ -369,6 +369,13 @@ public final class DemoShell: Shell, @unchecked Sendable {
   public nonisolated(unsafe) static var sent: [String] = []
   /// so many pictures were fetched from the disk of a computer
   public nonisolated(unsafe) static var fetched = 0
+  /// for scripts/looks.sh: each look at a computer is a line in this file, when and at which
+  public static func countsLooks(_ file: String) {
+    FileManager.default.createFile(atPath: file, contents: nil)
+    guard let h = FileHandle(forWritingAtPath: file) else { return }
+    counted = { a in try? h.write(contentsOf: Data("\(Date.now.timeIntervalSince1970) \(a.isHere ? "here" : a.target)\n".utf8)) }
+  }
+  private nonisolated(unsafe) static var counted: (@Sendable (Account) -> Void)?
   public static let places: Places = { var p = Places(); p.accounts = ["kim@attic.example", "ada@garden.example", "kim@barn.example"]; p.asksHerdr = false; return p }()
 
   private static func text(_ o: Any) -> String { (try? JSONSerialization.data(withJSONObject: o, options: [.sortedKeys, .withoutEscapingSlashes])).map { String(decoding: $0, as: UTF8.self) } ?? "" }
@@ -471,7 +478,7 @@ public final class DemoShell: Shell, @unchecked Sendable {
     if script.contains("@@SLEPT") { try? await Task.sleep(for: .seconds(0.8)) }
     if script.contains("workspace create") || script.contains("worktree create") { try? await Task.sleep(for: .seconds(script.contains("@@AWAKE") ? Self.wakes : 1)) }
     return try lock.withLock {
-      if Scripts.isLook(script) { return Data(look(account).utf8) }
+      if Scripts.isLook(script) { Self.counted?(account); return Data(look(account).utf8) }
       if let t = turned(script) { return Data(t.utf8) }
       if let d = try rest(script, account.target) { return d }
       if let d = try start(script, account.target) { return d }

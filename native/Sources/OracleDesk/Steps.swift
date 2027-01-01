@@ -235,6 +235,8 @@ extension Desk {
     // so many oracles there are from the next look on
     case "crowd": DemoShell.count = Int(v)
     case "hush": DemoShell.hushed = v.isEmpty ? nil : v; AccountState.grace = 0.1
+    // seconds between two looks, as if the window were in front (or, with 60, behind another one)
+    case "paces": (reach as? Reach)?.every = Double(v) ?? 4
     // all places of whoever is looked at: how long it took to read them, and to put them together
     case "every":
       let w = corner, places = w.session.map { spots(of: $0).map(\.session) } ?? [], from = Date.now
