@@ -488,7 +488,7 @@ private struct People: View {
       }
       // (somebody may stand under two rows then: only one of them can be scrolled to)
       Tiles(least: Lane.tile + (isAll ? 60 : 0), gap: 8, isEven: false) {
-        ForEach(isAll ? people.map { Kin(main: $0) } : Kin.of(people)) { k in
+        ForEach(isAll ? people.map { Kin(main: $0) } : Kin.of(people, desk.soul)) { k in
           VStack(alignment: .leading, spacing: 6) {
             Tile(desk: desk, s: k.main, name: names[k.main.id] ?? k.main.soul, at: isAll ? desk.at(k.main) : nil).id(isOwn ? k.main.id : c.id + " " + k.main.id)
             ForEach(k.works) { s in
@@ -573,9 +573,10 @@ struct Kin: Identifiable {
   let main: Session
   var works: [Session] = []
   var id: String { main.id }
-  static func of(_ all: [Session]) -> [Kin] {
+  /// soul: whose it is. (A worktree that herdr made says only the name of the repository: the board knows whose)
+  static func of(_ all: [Session], _ soul: (Session) -> String) -> [Kin] {
     var out: [Kin] = [], at: [String: Int] = [:]
-    func key(_ s: Session) -> String { s.place + " " + s.soul }
+    func key(_ s: Session) -> String { s.place + " " + soul(s) }
     for s in all where s.worktree == nil { if at[key(s)] == nil { at[key(s)] = out.count }; out.append(Kin(main: s)) }
     var alone: [Kin] = []
     for s in all where s.worktree != nil { if let i = at[key(s)] { out[i].works.append(s) } else { alone.append(Kin(main: s)) } }
