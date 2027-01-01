@@ -160,18 +160,37 @@ struct Press: UIGestureRecognizerRepresentable {
   final class Way: NSObject, UIGestureRecognizerDelegate {
     var second: ((CGPoint) -> Bool)?
     private weak var touch: UITouch?
+    private var from = CGPoint.zero
+    /// all that have had a finger on them
+    private static let all = NSHashTable<Way>.weakObjects()
+    /// who else has a finger lying still on them, in the moment this one begins
+    private var others: [Way] = []
+    private func lies(_ t: UITouch) -> CGPoint? {
+      guard [.began, .moved, .stationary].contains(t.phase) else { return nil }
+      let p = t.location(in: nil)
+      return hypot(p.x - from.x, p.y - from.y) < 14 ? p : nil
+    }
+    /// A second finger that came a little after the first is ended by iOS as soon as the first one holds: so it is looked for before that
+    func gestureRecognizerShouldBegin(_ g: UIGestureRecognizer) -> Bool {
+      let mine = g.location(in: nil)
+      others = second == nil ? [] : Self.all.allObjects.filter { w in
+        guard w !== self, let t = w.touch, t !== touch, let p = w.lies(t) else { return false }
+        return hypot(p.x - mine.x, p.y - mine.y) > 50
+      }
+      return true
+    }
+    /// this one is held now: the others open beside it
+    func hasBegun() { for w in others where w.second?(w.from) == true { break }; others = [] }
     /// (iOS ends a hold that still waits as soon as another one has begun, whoever says what: so the second finger is timed here. A finger that has gone on, or up, is none)
     func gestureRecognizer(_ g: UIGestureRecognizer, shouldReceive t: UITouch) -> Bool {
       guard let second, t.phase == .began else { return true }
-      touch = t
-      let from = t.location(in: nil)
+      (touch, from) = (t, t.location(in: nil))
+      Self.all.add(self)
       Task { @MainActor [weak self] in
         try? await Task.sleep(for: .milliseconds(340))
         // (the first one may be a moment behind it)
         for _ in 0..<12 {
-          guard let self, let t = touch, [.began, .moved, .stationary].contains(t.phase) else { return }
-          let p = t.location(in: nil)
-          if hypot(p.x - from.x, p.y - from.y) >= 14 || second(p) { return }
+          guard let self, let t = touch, let p = lies(t), !second(p) else { return }
           try? await Task.sleep(for: .milliseconds(80))
         }
       }
@@ -186,7 +205,10 @@ struct Press: UIGestureRecognizerRepresentable {
   func makeCoordinator(converter: CoordinateSpaceConverter) -> Way { Way() }
   func makeUIGestureRecognizer(context: Context) -> UILongPressGestureRecognizer { let r = UILongPressGestureRecognizer(); r.delegate = context.coordinator; context.coordinator.second = second; r.minimumPressDuration = 0.32; r.allowableMovement = 12; r.isEnabled = isOn; return r }
   func updateUIGestureRecognizer(_ r: UILongPressGestureRecognizer, context: Context) { context.coordinator.second = second; if r.isEnabled != isOn { r.isEnabled = isOn } }
-  func handleUIGestureRecognizerAction(_ r: UILongPressGestureRecognizer, context: Context) { then(r.state, context.converter.localLocation, context.converter.location(in: .named(Desk.space))) }
+  func handleUIGestureRecognizerAction(_ r: UILongPressGestureRecognizer, context: Context) {
+    then(r.state, context.converter.localLocation, context.converter.location(in: .named(Desk.space)))
+    if r.state == .began { context.coordinator.hasBegun() }
+  }
 }
 /// A finger that rests for a blink and then goes sideways. One that swipes at once moves the row it is in. One that goes up or down moves the page, as ever; and the page waits until that is clear, which it is after a few points
 struct Pull: UIGestureRecognizerRepresentable {
