@@ -102,6 +102,8 @@ public final class Reach: Reaching, @unchecked Sendable {
   private var found: [Account] = []
   /// those on the list that are this very account by another address: nobody asks them (Own.swift)
   private var mySelf: Set<Account> = []
+  /// the list of machines at the side of herdr, in the order of the person
+  private var listed: [Reading.Listed] = []
   private var seen: [Account: [Body]] = [:]
   private var answers: [Account: AccountState] = [:]
   /// asked for once: it stays what it is
@@ -186,7 +188,7 @@ public final class Reach: Reaching, @unchecked Sendable {
     if first {
       lock.withLock { folders = [:]; forgotten += 1 }
       if panesOnly, var p = Self.saved(file) { p.purrbots = []; lock.withLock { _places = p } }
-      if let d = try? await shell.run(Scripts.machines, in: Account(""), wait: 10) { let m = Reading.machines(d), k = Reading.also(d); lock.withLock { (found, herd.kin) = (m, k) } }
+      if let d = try? await shell.run(Scripts.machines, in: Account(""), wait: 10) { let m = Reading.machines(d), k = Reading.also(d), l = Reading.listed(d); lock.withLock { (found, herd.kin, listed) = (m, k, l) } }
       await knowsOwn()
     }
     let now = accounts()
@@ -435,7 +437,7 @@ public final class Reach: Reaching, @unchecked Sendable {
       for (u, h) in helpers { bodies += Self.asleep(h, u, bodies) }
       herd.all = Dictionary(bodies.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
       for s in asking.keys { if let b = herd.all[s], ["done", "idle"].contains(b.status) { herd.all[s]!.status = "blocked" } }
-      return (old, herd, helpers.values.flatMap(\.asks), answers.values.sorted { ($0.account.isHere ? 0 : 1, $0.host, $0.user) < ($1.account.isHere ? 0 : 1, $1.host, $1.user) })
+      return (old, herd, helpers.values.flatMap(\.asks), answers.values.map { var a = $0; a.lines = Reading.lines(listed, of: a.account, own: mySelf); return a }.sorted { ($0.account.isHere ? 0 : 1, $0.host, $0.user) < ($1.account.isHere ? 0 : 1, $1.host, $1.user) })
     }
     let souls = now.souls
     Task { @MainActor in
@@ -454,7 +456,7 @@ public final class Reach: Reaching, @unchecked Sendable {
       let id = UUID()
       let run = Task {
         // this computer answers at once; the others are shown as they come
-        if let d = try? await shell.run(Scripts.machines, in: Account(""), wait: 10) { let m = Reading.machines(d), k = Reading.also(d); lock.withLock { (found, herd.kin) = (m, k) } }
+        if let d = try? await shell.run(Scripts.machines, in: Account(""), wait: 10) { let m = Reading.machines(d), k = Reading.also(d), l = Reading.listed(d); lock.withLock { (found, herd.kin, listed) = (m, k, l) } }
         await look(Account(""))
         await knowsOwn()
         c.yield(WireEvent(type: "hello"))

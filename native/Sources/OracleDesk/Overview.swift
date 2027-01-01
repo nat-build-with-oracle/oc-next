@@ -357,10 +357,10 @@ private struct CrewRow: View {
               Txt("\(c.sessions.count)", .crewCount, T.text).monospacedDigit().frame(width: narrow ? 34 : Lane.count, alignment: .trailing)
             }.padding(.leading, Lane.edge(inset)).frame(maxHeight: .infinity).contentShape(Rectangle())
           }.holdable().hand().calls(desk, m, c).accessibilityLabel("\(called.name) \(called.user ?? ""), \(c.sessions.count) session").accessibilityValue(open ? L("กางอยู่", "unfolded") : "")
-          FreeMoon(desk: desk, all: c.sessions, title: L("\(c.session) บน \(m.id)", "\(c.session) on \(m.id)"))
+          FreeMoon(desk: desk, all: c.sessions, title: L("\(desk.called(c).name) บน \(m.id)", "\(desk.called(c).name) on \(m.id)"))
           Plus(words: L("เปิด session ใน \(called.name) บน \(m.id)", "New session in \(called.name) on \(m.id)"), quiet: true) { desk.start(m, c) }.padding(.leading, narrow ? 2 : 6).padding(.trailing, phone ? 10 : Lane.side)
         }.frame(height: Hand.crew).background(T.ink(over ? 0.03 : 0))
-          .swiped(desk, "crew:" + c.id, desk.deeds(c.sessions, L("\(c.session) บน \(m.id)", "\(c.session) on \(m.id)"), call: { desk.call(m, c) }, start: { desk.start(m, c) }))
+          .swiped(desk, "crew:" + c.id, desk.deeds(c.sessions, L("\(desk.called(c).name) บน \(m.id)", "\(desk.called(c).name) on \(m.id)"), call: { desk.call(m, c) }, start: { desk.start(m, c) }))
       }
       if open { People(desk: desk, c: c) } else if works { AtItHere(desk: desk, all: c.sessions.filter { Mood($0) == .works }).padding(.leading, Lane.edge(inset) + Lane.chevron + 28).padding(.trailing, Lane.side).padding(.bottom, 10) }
     }
@@ -500,8 +500,8 @@ private struct Computers: View {
     let hosts = Set(team.map(\.host)).count, all = team.flatMap(\.sessions)
     ScrollView(.horizontal) {
       HStack(alignment: .top, spacing: 4) {
-        one("", L("ทั้งหมด", "All"), all, L("\(c.session) ทั้งหมด \(hosts) เครื่อง", "\(c.session) on all \(hosts) computers")) { ink in Text("\(hosts)").font(.system(size: Hand.host * 0.38, weight: .semibold)).monospacedDigit().foregroundStyle(ink) }
-        ForEach(team) { t in one(t.id, desk.at(t), t.sessions, L("\(c.session) บน \(desk.at(t))", "\(c.session) on \(desk.at(t))")) { ink in Image(systemName: desk.symbol(of: t.host)).font(.system(size: Hand.host * 0.34)).foregroundStyle(ink) } }
+        one("", L("ทั้งหมด", "All"), all, L("\(desk.called(c).name) ทั้งหมด \(hosts) เครื่อง", "\(desk.called(c).name) on all \(hosts) computers")) { ink in Text("\(hosts)").font(.system(size: Hand.host * 0.38, weight: .semibold)).monospacedDigit().foregroundStyle(ink) }
+        ForEach(team) { t in one(t.id, desk.at(t), t.sessions, L("\(desk.called(c).name) บน \(desk.at(t))", "\(desk.called(c).name) on \(desk.at(t))")) { ink in Image(systemName: desk.symbol(of: t.host)).font(.system(size: Hand.host * 0.34)).foregroundStyle(ink) } }
       }.thinScrollers()
     }.scrollIndicators(.hidden).padding(.leading, -(Hand.host * 0.28)).fixedSize(horizontal: false, vertical: true)
   }

@@ -61,3 +61,8 @@ public func ownDoor(_ target: String, user: String, mine: Set<String>, leads: [S
 }
 /// for a check: what it is on this computer, for this account
 public func ownDoor(_ target: String) -> String { Own.isOwn(Account(target)).map { $0 ? "own" : "other" } ?? "unknown" }
+/// for a check: where the herdr sessions of an account stand in a list of machines, and what they are called there
+public func linesOf(_ target: String, in list: String, own: Set<String>) -> String {
+  guard let l = Reading.lines(Reading.listed(Data(list.utf8)), of: Account(target), own: Set(own.map(Account.init))) else { return "none" }
+  return l.sorted { $0.value.at < $1.value.at }.map { "\($0.value.at) \($0.key) “\($0.value.name)”" }.joined(separator: ", ")
+}
