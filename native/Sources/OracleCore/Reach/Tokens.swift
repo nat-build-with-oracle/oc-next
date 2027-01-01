@@ -10,7 +10,9 @@ public struct TokenShare: Codable, Equatable, Sendable, Identifiable {
   public init(name: String, week: Int? = nil, weekEnds: Double? = nil, hours: Int? = nil, hoursEnd: Double? = nil, seen: Double? = nil) { (self.name, self.week, self.weekEnds, self.hours, self.hoursEnd, self.seen) = (name, week, weekEnds, hours, hoursEnd, seen) }
   /// so much of the week is left, %. What was read before the week turned says nothing of this one
   public func left(_ now: Double) -> Int? { week.flatMap { w in weekEnds.map { $0 > now } ?? true ? max(0, 100 - w) : nil } }
-  public func isSpent(_ now: Double) -> Bool { left(now).map { $0 < 2 } == true || (hours ?? 0) >= 99 && (hoursEnd ?? 0) > now }
+  public func isSpent(_ now: Double) -> Bool { left(now).map { $0 < 2 } == true || rests(now) != nil }
+  /// only the five hours are used up, and much of the week may be left: then it goes on at this time, ms
+  public func rests(_ now: Double) -> Double? { left(now).map { $0 < 2 } != true && (hours ?? 0) >= 99 ? hoursEnd.flatMap { $0 > now ? $0 : nil } : nil }
 }
 public struct TokenBook: Codable, Equatable, Sendable {
   public var current: String?, all: [TokenShare]
