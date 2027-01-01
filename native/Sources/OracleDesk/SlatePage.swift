@@ -153,7 +153,7 @@ struct SlateEmpty: View {
       VStack(spacing: 4) {
         Txt(L("ยังไม่มีอะไรบนนี้", "Nothing here yet"), .crew, T.text)
         Txt(of.isEmpty ? Hand.hasTouch ? L("ถ่ายรูป หรือเลือกรูปมาวาง", "Take a photo, or pick a picture") : L("ลากรูปมาวาง หรือกดวางรูป", "Drop a picture here, or press Picture") : L("\(p.name) วางของที่อยากให้คุณเห็นไว้ตรงนี้", "\(p.name) puts here what it wants you to see"), .body, T.text2).multilineTextAlignment(.center)
-        if let to { Button(isAsked ? L("ขอแล้ว", "Asked") : L("ขอให้โชว์อะไรสักอย่าง", "Ask it to show you something")) { isAsked = true; Task { try? await desk.reach.type(L("โชว์อะไรสักอย่างบนกระดานของคุณให้ดูหน่อย (\(Watch.canvasHelp(to)))", "Show me something on your canvas (\(Watch.canvasHelp(to)))"), files: [], into: to.id) } }.buttonStyle(Pill(height: Hand.hasTouch ? 44 : 40)).disabled(isAsked).padding(.top, 8) }
+        if let to { Button(isAsked ? L("ขอแล้ว", "Asked") : L("ขอให้โชว์อะไรสักอย่าง", "Ask it to show you something")) { isAsked = true; Task { try? await desk.reach.type(Watch.canvasAsk(L("สิ่งที่คุณอยากให้ผมเห็นตอนนี้", "what you would like me to see now"), to), files: [], into: to.id) } }.buttonStyle(Pill(height: Hand.hasTouch ? 44 : 40)).disabled(isAsked).padding(.top, 8) }
       }.padding(.horizontal, 24).padding(.vertical, 14).background(T.well, in: .rect(cornerRadius: 12))
     }.background(T.well).clipShape(.rect(cornerRadius: 26, style: .continuous))
   }
