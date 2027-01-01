@@ -22,10 +22,12 @@ extension Desk {
       + L(" ทุก milestone กับ step ใส่ detail (ทำอะไรไป ตรวจอย่างไร ผลเป็นอย่างไร) กับ proof (commit, PR, โค้ดที่แก้ หรือผลตรวจ) เพื่อให้ผมตรวจได้จริง ห้ามเดา อันไหนยังไม่ได้ตรวจให้บอกตรงๆ, afk เป็น true ถ้าทำเองได้ตอนผมไม่อยู่ false ถ้าต้องมีผม, step มี steps ย่อยได้หนึ่งชั้น, ใส่เวลาจริง asked (ผมสั่งเมื่อไร) began กับ ended ในทุกข้อ (due ถ้ามีกำหนดเสร็จ) และ at ใน proof รูปแบบ 2026-12-30T22:41:00+07:00 เอาจาก git หรือ log อย่าเดา ไม่รู้ให้เว้นไว้, state มี done, now, next, blocked ใส่ flow กับ steps เฉพาะหมุดที่กำลังทำ ใส่ ask เฉพาะตอนมีเรื่องให้ผมตัดสินใจ เขียนสั้นๆ ห้ามใส่ความลับ และแก้ไฟล์นี้ทุกครั้งที่ผ่านขั้นหนึ่ง", " Every milestone and step gets a detail (what was done, how it was checked, what came out) and proof (a commit, a PR, the code or the result of a check), so that I can hold it against something. Never guess: say what was not checked. afk is true for what you can do while I am away, false for what needs me. A step may have steps of its own, one level deep. Give each one asked (when I asked for it), began and ended (due when there is a time to be ready), and each proof its at, as 2026-12-30T22:41:00+07:00: out of git or a log, never a guess, and leave out what you do not know. state is done, now, next or blocked. flow and steps only for the milestone you are at, ask only when I have to decide something. Short words, no secrets, and change the file whenever a step is through.")
       : L("ช่วยอัปเดตไฟล์ภารกิจ \(file) ให้ตรงกับตอนนี้ และใส่เวลาจริงทุกข้อ (asked, began, ended แบบ 2026-12-30T22:41:00+07:00) เอาจากแชท git หรือ log อย่าเดา", "Please bring your mission file \(file) up to date, with real times on every one (asked, began, ended as 2026-12-30T22:41:00+07:00): out of the chat, git or a log, never a guess."), reach)
   }
-  /// the beginning of a message: what comes next is for the person to say
-  static func nextMission(_ file: String) -> String {
-    L("[ภารกิจ] จบชุดนี้แล้ว เริ่มชุดใหม่ใน \(file): เขียนทับไฟล์เดิมด้วยชื่อใหม่และ milestones ใหม่ทั้งหมด ไม่ต้องเก็บของเก่า แอปเก็บให้แล้ว เรื่องต่อไปคือ ",
-      "[mission] This one is through. Start a new one in \(file): write a new title and all new milestones over the old ones. No need to keep them, the app has them. What comes next is ")
+  /// The next one begins at the press. It used to put half a sentence into the field, for the person to end, and was sent like that (1 Jan 2027, #146): the oracle knows best what is open
+  func startsMission(_ s: Session, _ w: Watch) {
+    let file = "~/.config/oc-next/missions/\((soul(s) as NSString).lastPathComponent).json"
+    w.toChat()
+    w.says(L("[ภารกิจ] จบชุดนี้แล้ว เริ่มชุดใหม่ใน \(file) ให้เลย: เขียนทับไฟล์เดิมด้วยชื่อใหม่และ milestones ใหม่ทั้งหมด ไม่ต้องเก็บของเก่า แอปเก็บให้แล้ว เรื่องต่อไปเลือกเองจากที่เราคุยกันล่าสุดและงานที่ยังค้าง เรื่องที่ต้องรอผมตัดสินใจใส่เป็น state blocked กับ afk false ใส่เฉพาะเวลาที่รู้จริง แล้วบอกในแชทสั้น ๆ ว่าชุดใหม่มีอะไรบ้าง ถ้าผมอยากได้อย่างอื่น ผมจะบอก",
+      "[mission] This one is through. Please start a new one in \(file) now: write a new title and all new milestones over the old ones. No need to keep them, the app has them. Choose what comes next yourself, from what we talked about last and what is still open. What waits for my decision gets state blocked and afk false. Only times that you really know. Then say in the chat in a few words what the new one holds. If I want something else, I tell you."), reach)
   }
   /// one step of it, or a milestone, has nothing that one could hold it against
   func asksForDetail(_ s: Session, _ w: Watch, _ title: String) {
@@ -53,7 +55,6 @@ struct MissionView: View {
     let old = desk.reach.board.oldMissions[desk.soul(s)] ?? [], i = page.flatMap { old.indices.contains($0) ? $0 : nil }
     if let m = i.map({ old[$0] }) ?? desk.mission(of: s) { there(m, i, old.count).id(i ?? -1) } else { empty }
   }
-  private var file: String { "~/.config/oc-next/missions/\((desk.soul(s) as NSString).lastPathComponent).json" }
   /// (where its words need more room than there is, they scroll: else they push the head of the card out of the window, and with it the button that closes it)
   private var empty: some View { ViewThatFits(in: .vertical) { asking.frame(maxHeight: .infinity); ScrollView { asking.padding(.vertical, 20) } } }
   private var asking: some View {
@@ -111,8 +112,7 @@ struct MissionView: View {
         if i == nil {
           FlowRow(spacing: 8) {
             Button(L("ขออัปเดต", "Ask for an update")) { desk.asksForMission(s, w, isNew: false) }.buttonStyle(Pill(height: 38)).disabled(w.asks != nil || s.isAsleep)
-            // (nothing is sent yet: the person says first what comes next)
-            Button(L("เริ่มชุดใหม่", "Start a new one")) { w.toChat(); w.draft = Desk.nextMission(file) + (w.draft.isEmpty ? "" : w.draft); w.focus.take() }.buttonStyle(Pill(height: 38)).disabled(w.asks != nil || s.isAsleep)
+            Button(L("เริ่มชุดใหม่", "Start a new one")) { desk.startsMission(s, w) }.buttonStyle(Pill(height: 38)).disabled(w.asks != nil || s.isAsleep)
           }.padding(.top, 6)
           Txt(L("ชุดนี้จะถูกเก็บไว้ เปิดย้อนดูได้", "This one is kept, and can be looked at again"), .small, T.text2).padding(.top, 8)
         }
