@@ -84,6 +84,7 @@ go asks "watch=Homekeeper;wait=.4;talk"
 go address "url=oracle-desk://chat/s%3A00000000-0000-4000-8000-000000000004?from=oracle-one;wait=1.2;talk;note=nobody;url=oracle-desk://;url=oracle-desk://chat/nobody;wait=.5;talk"
 # round faces at the sides: several of them, carried with the mouse, one onto the cross; and the pins there
 size=1000x900 go faces "watch=Solis;wait=.6;stand=small;wait=1;note=one;faces;carry=[Solis, made small],200,300;wait=1;note=left;faces;tree=$out/facesleft.tree;carry=[Solis, made small],8,300;wait=1;watch=Tide;wait=.6;stand=small;wait=1;note=two;faces;tree=$out/faces.tree;watch=Harbor;wait=.6;note=third;faces;stand=small;wait=1;note=three;faces;click=[Solis, put away];wait=1;note=open;faces;press=Close;wait=.8;note=shut;faces"
+size=1000x900 go sayslong "watch=Tide;wait=.5;stand=small;wait=.6;says.small=Done, and read.;wait=.5;tree=$out/sayshort.tree;says.small=The dust values went out every hour since midnight, but between three and five in the morning two of them came late: the net was away, and both were sent again by themselves at ten past five;wait=.6;tree=$out/sayslong.tree"
 size=1000x900 go three "watch=Tide;wait=.5;stand=small;wait=.6;watch=Harbor;wait=.5;stand=small;wait=.6;watch=River;wait=.5;stand=small;wait=.6;watch=Pigment;wait=.5;stand=small;wait=.8;faces"
 # drawn to the edge: the last one waits in the middle of it, a short pull brings it back, and whoever has a place of its own goes back there
 size=1000x900 go tucked "watch=Tide;wait=.6;tuck;wait=1;note=one;faces;watch=Harbor;wait=.6;tuck;wait=1;note=two;faces;tree=$out/tucked.tree;carry=990,561,900,566;wait=1;note=out;faces;tuck;wait=1;note=again;faces;click=960,470;wait=1;note=before;faces;stand=small;wait=1;carry=942,381,60,300;wait=1;click=60,300;wait=1;tuck;wait=1;note=own;faces"
@@ -276,6 +277,8 @@ check "a question there leads to its answers" screens.tree 'Button "Waits for yo
 check "whoever was written to from here stays in front of what ran after it" wrote '^RESTED Tide, Pigment, River'
 part() { awk -v n="NOTE $2" '$0 == n {on=1; next} /^NOTE /{on=0} on' "$out/$1" > "$out/$1.$2"; }
 for p in one left two third three open shut; do part faces $p; done; part crossed gone; for p in off back bar; do part pinned $p; done
+high_() { sed -nE 's/^Button "Tide, made small[.] Open" at [0-9]+,[0-9]+ size ([0-9]+)x([0-9]+).*/\1 \2/p' "$out/$1" | awk '$1 > 90 {print ($2 > 95 ? "tall" : "flat"), ($1 <= 300 ? "fits" : "wide")}' > "$out/$1.high"; }
+high_ sayshort.tree; high_ sayslong.tree; check "what a small one says in few words is one line" sayshort.tree.high '^flat fits$'; check "  and a long thing is not cut: its bubble grows, and stays beside the button for an idea" sayslong.tree.high '^tall fits$'
 check "three faces and no more: whoever was looked at longest ago goes" three '^FACES Harbor .* [|] Pigment .* [|] River [^|]*$' 'Tide'
 check "made small, somebody is a round face at the side" faces.one '^FACES Solis right small 1.00$' && check "the mouse takes it to the other side" faces.left '^FACES Solis left small 0[.][0-9]+$'
 high="$(sed -nE 's/^FACES Solis left small (0[.][0-9]+)$/\1/p' "$out/faces.left")"; row facesleft 'Solis, made small' > "$out/dropped"; check "  and it stands at the height where it was let go" dropped '^[0-9]+,(29[89]|30[012])$'

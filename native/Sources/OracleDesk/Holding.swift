@@ -170,7 +170,7 @@ struct Press: UIGestureRecognizerRepresentable {
       let p = t.location(in: nil)
       return hypot(p.x - from.x, p.y - from.y) < 14 ? p : nil
     }
-    /// A second finger that came a little after the first is ended by iOS as soon as the first one holds: so it is looked for before that
+    /// A second finger that is there when the first one holds opens beside it at once, and need not lie a third of a second of its own
     func gestureRecognizerShouldBegin(_ g: UIGestureRecognizer) -> Bool {
       let mine = g.location(in: nil)
       others = second == nil ? [] : Self.all.allObjects.filter { w in
