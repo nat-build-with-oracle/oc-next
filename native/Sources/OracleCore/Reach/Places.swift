@@ -50,6 +50,8 @@ public struct Body: Codable, Identifiable, Equatable, Sendable {
   public var slept: Double?
   /// the room it sat in when it went to sleep
   public var den: DenMark?
+  /// which one it is in its herdr session, from the top, as the person has put them there
+  public var seat: Int?
   /// what herdr calls its space, where somebody else is awake beside it
   public var room: String?
   /// the same conversation is open in another pane as well: two writers of one transcript
@@ -115,6 +117,9 @@ public struct AccountState: Codable, Identifiable, Equatable, Sendable {
   public var sessions: [String]?
   /// what kind of computer it is
   public var kind: Kind?
+  /// Those of its herdr sessions that stand in the list of machines at the side of herdr: where, and what the person calls them. nil: that list is empty
+  public var lines: [String: Line]?
+  public struct Line: Codable, Equatable, Sendable { public var at: Int, name: String; public init(at: Int, name: String) { (self.at, self.name) = (at, name) } }
   /// It does not answer now, and did so last at this time (ms since epoch). What it told then is still shown: a computer that is busy for a minute is not gone
   public var silent: Double?
   /// for so many seconds. nil: it answers, or missed only a look or two

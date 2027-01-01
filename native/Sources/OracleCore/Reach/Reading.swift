@@ -13,6 +13,14 @@ enum Reading {
   }
   /// the list is JSON over many lines, and what follows it is not
   private static func saved(_ d: Data) -> [Machines] { ((try? JSONDecoder().decode([Machines].self, from: d.range(of: Data("\n@@ALSO\n".utf8)).map { d[..<$0.lowerBound] } ?? d)) ?? []).filter { $0.enabled != false } }
+  /// one line of that list, in its order
+  struct Listed: Equatable, Sendable { var target: String, session: String, name: String }
+  static func listed(_ d: Data) -> [Listed] { saved(d).compactMap { m in let s = m.session ?? "default"; return Scripts.isWord(s) ? Listed(target: m.target, session: s, name: called(m.label ?? "") ?? s) : nil } }
+  /// what it says of an account. own: the addresses that lead to this very one
+  static func lines(_ all: [Listed], of a: Account, own: Set<Account>) -> [String: AccountState.Line]? {
+    guard !all.isEmpty else { return nil }
+    return Dictionary(all.enumerated().filter { _, m in let to = Account(m.target); return to == a || a.isHere && own.contains(to) }.map { ($1.session, AccountState.Line(at: $0, name: $1.name)) }, uniquingKeysWith: { x, _ in x })
+  }
   /// Two herdr sessions that belong together under different names: agents of `far` on `target`, whose folder has `folder` in it, belong to
   /// `session` as well. herdr-peers keeps them in ~/.config/herdr/peers-also.tsv, and so ⌘J reaches the same agents here as in the terminal
   struct Also: Codable, Equatable, Sendable { var session: String; var target: String; var far: String; var folder: String }
@@ -72,6 +80,7 @@ enum Reading {
           // an agent without a Claude Code conversation (a shell, another tool) has nothing to read here
           guard let s = a.agent_session?.value, Scripts.isSession(s), Scripts.isWord(a.pane_id) else { continue }
           out.append(Body(id: s, session: s, account: account, user: user, host: host, hsession: at, pane: a.pane_id, name: a.name, title: a.terminal_title_stripped ?? "", agent: a.agent ?? "", status: a.agent_status ?? "unknown", cwd: a.cwd ?? ""))
+          out[out.count - 1].seat = out.count
         }
       }
     }
