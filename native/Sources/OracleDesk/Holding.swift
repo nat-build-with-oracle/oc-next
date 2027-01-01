@@ -47,7 +47,7 @@ private struct Inner: ViewModifier {
 #endif
 extension View {
   /// for a button that is `holdable`; bare: for anything else that listens to nothing but this
-  @ViewBuilder func held(bare: Bool = false, isOn: Bool = true, second: ((CGPoint) -> Void)? = nil, _ then: @escaping (Press.Stage, _ here: CGPoint, _ there: CGPoint) -> Void) -> some View {
+  @ViewBuilder func held(bare: Bool = false, isOn: Bool = true, second: ((CGPoint) -> Bool)? = nil, _ then: @escaping (Press.Stage, _ here: CGPoint, _ there: CGPoint) -> Void) -> some View {
     #if os(macOS)
     if bare { gesture(Press(isOn: isOn, then: then)) } else { environment(\.held, Hold(isOn: isOn, then: then)) }
     #else
@@ -79,7 +79,7 @@ private struct Holds: ViewModifier {
   }
   func body(content: Content) -> some View {
     content.onGeometryChange(for: CGSize.self) { $0.size } action: { size = $0 }
-      .held(bare: from == .card, isOn: listens, second: from == .card ? nil : { _ = desk.pairs(s, alone: alone, at: $0) }) { state, here, there in
+      .held(bare: from == .card, isOn: listens, second: from == .card ? nil : { desk.pairs(s, alone: alone, at: $0) }) { state, here, there in
         // (always its menu, at how many places it may be: they stand in it, each with the state it is in)
         switch state {
         // (the head of a card goes to a side by itself, drawn or by its menu)
@@ -154,11 +154,11 @@ struct Press: UIGestureRecognizerRepresentable {
   typealias Stage = UIGestureRecognizer.State
   var isOn = true
   /// a finger has lain here as long as a hold takes
-  var second: ((CGPoint) -> Void)?
+  var second: ((CGPoint) -> Bool)?
   let then: (Stage, _ here: CGPoint, _ there: CGPoint) -> Void
   /// Two fingers on two faces hold both: the first one that has begun would else end the other. (Under one finger it stays as it was: of a row and what is in it only one is held)
   final class Way: NSObject, UIGestureRecognizerDelegate {
-    var second: ((CGPoint) -> Void)?
+    var second: ((CGPoint) -> Bool)?
     private weak var touch: UITouch?
     /// (iOS ends a hold that still waits as soon as another one has begun, whoever says what: so the second finger is timed here. A finger that has gone on, or up, is none)
     func gestureRecognizer(_ g: UIGestureRecognizer, shouldReceive t: UITouch) -> Bool {
@@ -167,9 +167,13 @@ struct Press: UIGestureRecognizerRepresentable {
       let from = t.location(in: nil)
       Task { @MainActor [weak self] in
         try? await Task.sleep(for: .milliseconds(340))
-        guard let self, let t = touch, [.began, .moved, .stationary].contains(t.phase) else { return }
-        let p = t.location(in: nil)
-        if hypot(p.x - from.x, p.y - from.y) < 14 { second(p) }
+        // (the first one may be a moment behind it)
+        for _ in 0..<12 {
+          guard let self, let t = touch, [.began, .moved, .stationary].contains(t.phase) else { return }
+          let p = t.location(in: nil)
+          if hypot(p.x - from.x, p.y - from.y) >= 14 || second(p) { return }
+          try? await Task.sleep(for: .milliseconds(80))
+        }
       }
       return true
     }
