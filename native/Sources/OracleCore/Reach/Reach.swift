@@ -100,6 +100,8 @@ public final class Reach: Reaching, @unchecked Sendable {
   private var _places: Places
   private var _every: Double
   private var found: [Account] = []
+  /// those on the list that are this very account by another address: nobody asks them (Own.swift)
+  private var mySelf: Set<Account> = []
   private var seen: [Account: [Body]] = [:]
   private var answers: [Account: AccountState] = [:]
   /// asked for once: it stays what it is
@@ -172,15 +174,20 @@ public final class Reach: Reaching, @unchecked Sendable {
   func accounts() -> [Account] {
     lock.withLock {
       var out = [Account("")]
-      for a in _places.accounts.map(Account.init) + (_places.asksHerdr ? found : []) where a.isSafe && !out.contains(a) && !_places.hidden.contains(a.target) { out.append(a) }
+      for a in _places.accounts.map(Account.init) + (_places.asksHerdr ? found : []) where a.isSafe && !mySelf.contains(a) && !out.contains(a) && !_places.hidden.contains(a.target) { out.append(a) }
       return out
     }
+  }
+  private func knowsOwn() async {
+    let (own, other) = await Own.among(lock.withLock { _places.accounts.map(Account.init) + found })
+    lock.withLock { mySelf = mySelf.subtracting(other).union(own) }
   }
   private func lookAround(first: Bool) async {
     if first {
       lock.withLock { folders = [:]; forgotten += 1 }
       if panesOnly, var p = Self.saved(file) { p.purrbots = []; lock.withLock { _places = p } }
       if let d = try? await shell.run(Scripts.machines, in: Account(""), wait: 10) { let m = Reading.machines(d), k = Reading.also(d); lock.withLock { (found, herd.kin) = (m, k) } }
+      await knowsOwn()
     }
     let now = accounts()
     lock.withLock {
@@ -449,6 +456,7 @@ public final class Reach: Reaching, @unchecked Sendable {
         // this computer answers at once; the others are shown as they come
         if let d = try? await shell.run(Scripts.machines, in: Account(""), wait: 10) { let m = Reading.machines(d), k = Reading.also(d); lock.withLock { (found, herd.kin) = (m, k) } }
         await look(Account(""))
+        await knowsOwn()
         c.yield(WireEvent(type: "hello"))
         lock.withLock { ears[id] = c }
         Task { while !Task.isCancelled { await self.lookAtFaces(); try? await Task.sleep(for: .seconds(3600)) } }
