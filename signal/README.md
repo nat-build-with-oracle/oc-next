@@ -22,7 +22,8 @@ HOME_=worker bun test        # the same checks as a Worker, on this computer (np
 In your own private network, for you and whom you let in there. (`tailscale serve status` says which ports are taken: a second one on the same takes its place.) The page of the link comes from it, too:
 
 ```bash
-PAGE=../site/pub FROM=x-forwarded-for bun signal.ts 47968
+mkdir -p ~/oc-page && cp -R ../site/pub/. ../site/wait/. ~/oc-page/      # the page waits in site/wait until our own server is open
+PAGE=~/oc-page FROM=x-forwarded-for bun signal.ts 47968
 tailscale serve --bg --https=8468 http://127.0.0.1:47968
 defaults write com.buildwithoracle.ocnext.desk shareSite https://NAME.TAILNET.ts.net:8468      # then open Oracle Desk anew
 ```
