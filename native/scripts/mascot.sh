@@ -22,6 +22,7 @@ go walk "mascot=say;mascot=look;wait=.5;mascot=say;wait=.5;mascot=say;wait=3;mas
 OC_NEXT_DATA="$out/desk.data" OC_NEXT_MOTION=1 "$desk" --demo --plugins plugins --mascot icons/mascot --lang en --size 1180x820 --limit 45 --do "settled;wait=4;kittens;shot=$out/desk.png;kittens=0.3,0.6;kittens;kittens=bin;kittens;level=apps;wait=1;kittens;motion=less;wait=6;kittens;wait=3;kittens" > "$out/desk" 2>&1 &
 go high "mascot=look;wait=.5;mascot=put=0.3,0.6;mascot=say;mascot=bin;mascot=all;mascot=look;wait=.5;mascot=all" &
 OC_NEXT_DATA="$out/perch.data" OC_NEXT_MOTION=1 "$desk" --demo --plugins plugins --mascot icons/mascot --lang en --size 1180x820 --limit 45 --do "settled;wait=3;watch=homekeeper;wait=17;kittens;shot=$out/perch.png;watch.close;wait=2;kittens" > "$out/perch" 2>&1 &
+OC_NEXT_DATA="$out/turns.data" OC_NEXT_MOTION=1 "$desk" --demo --plugins plugins --mascot icons/mascot --lang en --size 1180x820 --limit 45 --do "settled;wait=3;watch=homekeeper;wait=14;watch=mosaic;wait=.3;kittens;wait=1;kittens;wait=2;kittens;wait=3;kittens;wait=3;kittens;wait=3;kittens;wait=3;kittens;wait=3;kittens;wait=3;kittens" > "$out/turns" 2>&1 &
 go crowd "mascot=look;wait=8;mascot=all;mascot=think;mascot=all;mascot=write;mascot=all;mascot=take;mascot=say;mascot=shot=$out/held.png" &
 go still "motion=less;mascot=look;mascot=say" &
 lang=th yes=เปิดใช้ go thai "mascot=look;wait=.5;mascot=away;mascot=say;plugins" &
@@ -52,6 +53,9 @@ check "  in Oracle Desk, too" desk "Homekeeper calls at 0\.30 high 0\.60"
 check "  and under its name what it does, never a command" crowd "pose works .* does \[(Thinking|Writing|Running|Editing|Reading|Searching|Browsing|Using)" "does \[Running [^]·]"
 check "its chat is opened: it climbs up to the corner of that card" perch "Homekeeper calls at 0\.9[0-9] high (1|0\.[6-9])"
 /usr/bin/grep "^KITTENS" "$out/perch" | tail -n 1 > "$out/perch.2"; check "  closed again it comes down" perch.2 "Homekeeper calls at 0\.[0-9]+ high 0\.1"
+/usr/bin/grep "^KITTENS" "$out/turns" | awk '{print gsub(/ walks /, " walks ")}' | sort | uniq -c > "$out/turns.n"; check "another chat is opened: one goes home and one comes, never two at the same time" turns.n " 1$" " [2-9]$"
+/usr/bin/grep "^KITTENS" "$out/turns" | tail -n 1 > "$out/turns.2"; /usr/bin/grep "^KITTENS" "$out/turns" | head -n 2 > "$out/turns.3"; check "  the one whose chat was opened goes first" turns.3 "Mosaic works at [0-9.]+ high [0-9.]+ walks"
+check "  in the end each is where it belongs" turns.2 "Mosaic works at 0\.9[0-9] high (1|0\.[6-9])" "Homekeeper calls at 0\.9"
 check "with less motion it is there at once, and does not walk" still "shows calls at 0\.9[0-9] high 0\.00 does \[-\] say Homekeeper.* moves false frames 0 "
 check "put away it is gone, and its plugin is off" thai '^MASCOT nobody' && check "  that one alone" thai '^PLUGIN mascot [0-9a-f]+ off'
 [ -s "$out/k.png" ] && echo "ok    there is a picture of it" || { echo "FAIL  there is a picture of it"; n=$((n + 1)); }
