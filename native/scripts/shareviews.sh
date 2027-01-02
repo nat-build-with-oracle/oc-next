@@ -106,7 +106,7 @@ way & a=$!; two & b=$!; wait $b; page & b=$!; wait $b; quits & b=$!; wait $b; se
 part() { awk -v n="NOTE $3" '$0 ~ "^" n { on = 1; next } on && /^SENT/ { got = 1; print; next } got && /^  SENT/ { print; next } got { exit }' "$out/$1" > "$out/$2"; }
 part way deaf.sent deaf; part way keys.sent keys; part way pressed.sent pressed; part way unread.sent unread
 
-check "a crowd with the same link: the strip says that others have it, and to send a new one" crowd.tree 'So many opened it that Ann cannot come in. Cancel it'
+check "a crowd with the same link: the strip says that others have it, and to send a new one" crowd.tree 'Ann cannot get in. Cancel, and send a new link another way'
 check "the row stands in the menu of a chat" way '^MENU .*Share with a friend…'
 check "without a name there is no link" card0.tree 'Copy the link' 'from my next'; is "  and none is made" "$(sed '/^NOTE nameless/q' "$out/way" | /usr/bin/grep -c COPIED)" 0
 check "the card shows the person's own last words, and how many the friend gets after them" card.tree '“Fill in the missing days too” and 1 more'
