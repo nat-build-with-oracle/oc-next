@@ -1,20 +1,49 @@
 #!/bin/bash
 # An app for one oracle alone, with its name and its picture: Oracle Desk in which nobody else is (Sources/OracleKit/Solo.swift).
 #   scripts/solo.sh ORG/REPO [--name NAME] [--picture FILE] [--install]    →  dist/NAME.app, or ~/Applications/NAME.app, too
+#   scripts/solo.sh ORG/REPO --ios DIR  for an iPad and an iPhone: DIR (a new or an empty folder) gets the project, ready to build, and build.sh, which makes the signed app and puts it on a device:
+#                                       TEAM=ABCDE12345 DIR/build.sh [DEVICE]     (any account that holds the certificate may run it)
 #   scripts/solo.sh solis-oracle        the repository alone does as well: of any owner
 # Name and picture are those the oracle has set itself (~/.config/oc-next/avatars); without a picture it wears the mark of Oracle Desk.
 # Run it again for a newer version, or after the oracle has another picture. An app that is no solo app is never written over.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-solo="${1:-}"; [[ "$solo" =~ ^[A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)?$ ]] || { sed -n '2,6p' "$0" | cut -c3- >&2; exit 2; }; shift
-name=""; picture=""; install=""
-while [ $# -gt 0 ]; do case "$1" in --name) name="$2"; shift 2 ;; --picture) picture="$2"; shift 2 ;; --install) install=1; shift ;; *) echo "solo.sh: what is $1?" >&2; exit 2 ;; esac; done
+solo="${1:-}"; [[ "$solo" =~ ^[A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)?$ ]] || { sed -n '2,8p' "$0" | cut -c3- >&2; exit 2; }; shift
+name=""; picture=""; install=""; ios=""
+while [ $# -gt 0 ]; do case "$1" in --name) name="$2"; shift 2 ;; --picture) picture="$2"; shift 2 ;; --install) install=1; shift ;; --ios) ios="$2"; shift 2 ;; *) echo "solo.sh: what is $1?" >&2; exit 2 ;; esac; done
 repo="${solo##*/}"; own="${OC_NEXT_DATA:-$HOME/.config/oc-next}/avatars"
 if [ -z "$name" ] && [ -f "$own/$repo.name" ]; then IFS= read -r name < "$own/$repo.name" || true; fi
 # "solis-oracle" is Solis
 if [ -z "$name" ]; then name="$(awk '{ sub(/-oracle$/, ""); gsub(/[-_]/, " "); for (i = 1; i <= NF; i++) $i = toupper(substr($i, 1, 1)) substr($i, 2); print }' <<< "$repo")"; fi
 case "$name" in ""|.*|*/*|*:*) echo "solo.sh: \"$name\" cannot be the name of an app: say another one with --name" >&2; exit 2 ;; esac
 if [ -z "$picture" ]; then for e in png jpg jpeg webp; do [ ! -f "$own/$repo.$e" ] || { picture="$own/$repo.$e"; break; }; done; fi
+whole() { echo "$(cd "$(dirname "$1")" && pwd)/$(basename "$1")"; }
+if [ -n "$ios" ]; then
+  # (the folder is filled anew each time, so it has to be one of ours)
+  [ ! -e "$ios" ] || [ -f "$ios/build.sh" ] || [ -z "$(ls -A "$ios")" ] || { echo "solo.sh: there is something else in $ios" >&2; exit 3; }
+  mkdir -p "$ios/native"; ios="$(cd "$ios" && pwd)"
+  rsync -a --delete --exclude '.build*' Package.swift Package.resolved VERSION Sources ios "$ios/native/"
+  # (Xcode asks here for the versions of the packages)
+  pins="$ios/native/ios/OracleChat.xcodeproj/project.xcworkspace/xcshareddata/swiftpm"; mkdir -p "$pins/configuration"; cp Package.resolved "$pins/"
+  if [ -n "$picture" ]; then
+    set="$ios/native/ios/Icons/Desk.xcassets/AppIcon.appiconset"; work="$(mktemp -d)"; trap 'rm -r "$work"' EXIT
+    swift scripts/icon.swift "$(whole "$picture")" "$work/icon.png" phone
+    # (without see-through parts)
+    sips -s format jpeg -s formatOptions 100 "$work/icon.png" --out "$work/icon.jpg" > /dev/null; sips -s format png "$work/icon.jpg" --out "$set/icon.png" > /dev/null
+    for kind in dark tinted; do swift scripts/icon.swift "$(whole "$picture")" "$set/$kind.png" "$kind"; done
+  fi
+  v="$(cat VERSION)"; slug="$(tr '[:upper:]' '[:lower:]' <<< "$solo" | tr -c 'a-z0-9\n' '-')"
+  { echo '#!/bin/bash'; echo '# made by scripts/solo.sh: TEAM=ABCDE12345 build.sh [DEVICE]. OUT= where it is built, FAST= a command to go before xcodebuild'
+    echo 'set -uo pipefail; out="${OUT:-$(cd "$(dirname "$0")" && pwd)/out}"; mkdir -p "$out"; cd "$(dirname "$0")/native" || exit 2'
+    printf 'own=(OC_SOLO=%q OC_SOLO_ID=%q OC_SOLO_NAME=%q MARKETING_VERSION=%q CURRENT_PROJECT_VERSION=%q CALVER=%q)\n' "$solo" "$slug" "$name" "${v%%-*}" "${v##*.}" "v$v"
+    cat <<'B'
+${FAST:-} xcodebuild -project ios/OracleChat.xcodeproj -scheme OracleSolo -configuration Release -destination 'generic/platform=iOS' -derivedDataPath "$out" -skipMacroValidation DEVELOPMENT_TEAM="${TEAM:?your team}" CODE_SIGN_STYLE=Automatic COMPILER_INDEX_STORE_ENABLE=NO "${own[@]}" build > "$out/log.txt" 2>&1 || { grep -oE 'error: .*' "$out/log.txt" | sort -u | head -8; exit 1; }
+app="$out/Build/Products/Release-iphoneos/OracleSolo.app"; codesign --verify --deep --strict "$app" || exit 1
+for k in CFBundleDisplayName CFBundleIdentifier OracleSolo CFBundleVersion; do echo "$k $(plutil -extract $k raw "$app/Info.plist")"; done; echo "$app"
+[ $# = 0 ] || xcrun devicectl device install app --device "$1" --timeout 120 "$app" 2>&1 | grep -iE 'bundleID|error' | head -4
+B
+  } > "$ios/build.sh"; chmod +x "$ios/build.sh"; chmod -R a+rX "$ios"; chmod -R a+rwX "$ios/native/ios/OracleChat.xcodeproj"; echo "$ios/build.sh"; exit 0
+fi
 id() { plutil -extract CFBundleIdentifier raw "$1/Contents/Info.plist" 2> /dev/null || echo unknown; }
 mine="com.buildwithoracle.ocnext.solo.$(tr '[:upper:]' '[:lower:]' <<< "$solo" | tr -c 'a-z0-9\n' '-')"
 free() { [ ! -e "$1" ] || [ "$(id "$1")" = "$mine" ] || { echo "solo.sh: $1 is another app ($(id "$1")), and stays. Say another name with --name" >&2; exit 3; }; }

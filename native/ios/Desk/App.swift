@@ -11,9 +11,9 @@ import SwiftUI
     // (a friend's chat needs no Mac of one's own: it lies over the first screen, too)
     WindowGroup { Doorway(.desk) { _ in Root() }.under(visit: Boot.shared.isOpen) }
       .commands {
-        CommandGroup(replacing: .newItem) { Button(L("เปิด session…", "New session…")) { Visits.shared.stepsAside(); Root.shown?.start() }.keyboardShortcut("n"); Button(L("หา oracle…", "Find an Oracle…")) { Visits.shared.stepsAside(); if let d = Root.shown { if d.seek == nil { d.seeks() } else { d.seek = nil } } }.keyboardShortcut("k") }
+        CommandGroup(replacing: .newItem) { if !Solo.isOn { Button(L("เปิด session…", "New session…")) { Visits.shared.stepsAside(); Root.shown?.start() }.keyboardShortcut("n"); Button(L("หา oracle…", "Find an Oracle…")) { Visits.shared.stepsAside(); if let d = Root.shown { if d.seek == nil { d.seeks() } else { d.seek = nil } } }.keyboardShortcut("k") } }
         CommandGroup(replacing: .toolbar) {
-          if let d = Root.shown { PageKeys(desk: d) }
+          if !Solo.isOn, let d = Root.shown { PageKeys(desk: d) }
         }
       }
   }
@@ -29,6 +29,7 @@ struct Root: View {
   var body: some View {
     let trouble = LineTrouble.now(Boot.shared.store)
     ZStack {
+      if Solo.isOn { SoloPad(desk: desk, trouble: trouble) } else {
       Overview(desk: desk) { VStack(spacing: 0) { Bar(desk: desk); if let trouble { Line(t: trouble) } } }.opacity(desk.opener == nil ? 1 : 0).allowsHitTesting(desk.opener == nil).accessibilityHidden(desk.opener != nil)
         // (a keyboard makes the sidebar shorter, not the page)
         .ignoresSafeArea(.keyboard)
@@ -52,6 +53,7 @@ struct Root: View {
       SproutCard(desk: desk)
       YesCard(desk: desk)
       ToldBar(desk: desk)
+      }
     }
     .defersSystemGestures(on: .horizontal)
     .environment(\.slateFetcher, desk.slate.fetcher)
@@ -66,6 +68,28 @@ struct Root: View {
     .onChange(of: Visits.shared.isShown) { if Visits.shared.isShown { desk.showsSettings = false } }
     .sheet(isPresented: Bindable(desk).showsSettings) { SettingsView(desk: desk) }
     .onAppear { Self.shown = desk; Boot.shared.ownChat = { Self.shown?.shows($0) }; Boot.shared.ownWork = { Self.shown?.isSending == true }; Boot.shared.ownStep = { [desk] n, v in if n == "settings" { desk.showsSettings = true; return true }; if n == "thumb" { ThumbSpots.show(v); return true }; if await ShareSteps.step(n, v) { return true }; return await desk.step(n, v) } }
+  }
+}
+
+/// The app of one oracle (SoloRoot.swift): its card is the window. That the Mac cannot be reached stands over it, for there is no page beside it
+private struct SoloPad: View {
+  let desk: Desk, trouble: LineTrouble?
+  var body: some View {
+    ZStack {
+      SoloGround(desk: desk).ignoresSafeArea(.keyboard)
+      if desk.corner.session == nil { Button { desk.showsSettings = true } label: { Image(systemName: "gearshape").font(.system(size: 17, weight: .medium)).foregroundStyle(T.text2).touchable() }.buttonStyle(.plain).accessibilityLabel(L("ตั้งค่า", "Settings")).padding(12).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing) }
+      Corner(desk: desk)
+      Idea(desk: desk)
+      SlateCamera(desk: desk)
+      SlateOver(desk: desk)
+      MenuLayer(desk: desk)
+      SleepAlert(desk: desk)
+      SproutCard(desk: desk)
+      ToldBar(desk: desk)
+    }
+    .safeAreaInset(edge: .top, spacing: 0) { if let trouble { Line(t: trouble).padding(.top, 10) } }
+    .onChange(of: desk.reach.board.looked, initial: true) { desk.keepsOwn() }.onChange(of: desk.reach.board.souls) { desk.keepsOwn() }
+    .task { try? await Task.sleep(for: .seconds(6)); desk.keepsOwn(patient: false) }
   }
 }
 
@@ -104,7 +128,7 @@ private struct Line: View {
 
 extension ConnectStyle {
   @MainActor static var desk: ConnectStyle {
-    var s = ConnectStyle(name: StoreEdition.desk, about: L("กี่เครื่อง กี่ session และเปิดเพิ่มได้จากที่นี่", "How many computers, how many sessions, and one more from here"), tint: T.accent, ground: T.page, card: T.card, text: T.text, second: T.text2, steps: [
+    var s = ConnectStyle(name: Solo.name ?? StoreEdition.desk, about: Solo.isOn ? L("แชทและงานของ oracle ตัวเดียว ทุกเครื่องที่มันอยู่", "One oracle: its chat and its work, on every computer it is on") : L("กี่เครื่อง กี่ session และเปิดเพิ่มได้จากที่นี่", "How many computers, how many sessions, and one more from here"), tint: T.accent, ground: T.page, card: T.card, text: T.text, second: T.text2, steps: [
       L("เปิด Oracle One บน Mac ของคุณ", "Open Oracle One on your Mac"),
       L("เปิด Tailscale ทั้งสองเครื่อง บัญชีเดียวกัน", "Turn Tailscale on, here and there, with one account"),
       L("ใน Oracle One บน Mac เปิด ตั้งค่า > iPad แล้วสแกน QR", "In Oracle One on the Mac open Settings > iPad and scan the code"),
