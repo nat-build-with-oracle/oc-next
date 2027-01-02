@@ -2,8 +2,9 @@
 # Proves that an oracle in omx (oh-my-codex, over the Codex CLI) or in omp (oh-my-pi) is one like any other: the real Oracle One, the real herdr and the real omx and omp, in a home of their own, with a
 # stand-in for the model (scripts/real/model.ts). No account; none of your oracles is touched, nothing is installed, nothing leaves this computer. What is not there is left out, and that is said.
 # Worth a run after every update of omx, Codex, omp or herdr. What was found out by hand: docs/plan-other-agents.md
-#   swift build --scratch-path .build-one --product OracleOne && scripts/agents.sh      about a minute, ends with the number of failures. ONLY="omp omx omx-project", KEEP=1 leaves its home,
-#   OMP=/where/it/is/bin/omp takes an omp that is not in the path, and HERDR=/another/herdr another herdr
+#   swift build --scratch-path .build-one --product OracleOne && scripts/agents.sh      ends with the number of failures
+# Five lanes side by side, about a minute and a half. ONLY="omp", or some of them: "omx-asks omx-project" (real/agents.ts). KEEP=1 leaves its home there.
+# OMP=/where/it/is/bin/omp takes an omp that is not in the path, and HERDR=/another/herdr another herdr
 set -uo pipefail
 cd "$(dirname "$0")/.."
 for x in bun herdr; do command -v $x > /dev/null || { echo "$x is not there" >&2; exit 2; }; done

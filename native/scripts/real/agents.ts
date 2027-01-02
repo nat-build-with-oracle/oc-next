@@ -2,10 +2,12 @@
 import { appendFileSync, cpSync, existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, symlinkSync, writeFileSync } from "fs"
 import { dirname, join } from "path"
 const here = import.meta.dir, out = realpathSync(process.argv[2]), home = join(out, "home"), omp = process.env.OMP ?? ""
-// (omx can be set up for one project alone: then its settings and its conversations lie in there)
-const hasOmx = !!Bun.which("omx") && !!Bun.which("codex") && !!Bun.which("node"), isThere: Record<string, boolean> = { omp: !!omp, omx: hasOmx, "omx-project": hasOmx }
-const only = (process.env.ONLY ?? Object.keys(isThere).join(" ")).split(" "), lanes = only.filter(w => isThere[w])
-for (const w of only) if (!isThere[w]) console.log(`      ${w} is not on this computer: left out`)
+// The lanes, side by side: each has a terminal, a folder and an app of its own. What runs there, and what is tried with it. (omx can be set up for one project alone: then its settings and its
+// conversations lie in there)
+const hasOmx = !!Bun.which("omx") && !!Bun.which("codex") && !!Bun.which("node"), isThere: Record<string, boolean> = { omp: !!omp, omx: hasOmx }
+const all: Record<string, string> = { omp: "life", "omp-asks": "asks", omx: "life", "omx-asks": "asks", "omx-project": "life" }, kind = (w: string) => w.split("-")[0]!
+const wanted = (process.env.ONLY ?? "omp omx").split(" "), only = Object.keys(all).filter(w => wanted.includes(w) || wanted.includes(kind(w)) && !wanted.some(x => x.startsWith(kind(w) + "-"))), lanes = only.filter(w => isThere[kind(w)])
+for (const k of ["omp", "omx"]) if (!isThere[k] && only.some(w => kind(w) === k)) console.log(`      ${k} is not on this computer: left out`)
 let failed = 0
 const check = (w: string, ok: boolean, more?: unknown) => { console.log(`${ok ? "ok   " : "FAIL "} ${w}${ok ? "" : `\n${typeof more === "string" ? more : JSON.stringify(more)}`.slice(0, 1800)}`); if (!ok) failed++; return ok }
 const until = async (f: () => boolean | Promise<boolean>, ms = 12000) => { const end = Date.now() + ms; while (!(await f())) { if (Date.now() > end) return false; await Bun.sleep(80) } return true }
@@ -47,10 +49,12 @@ const screen = async (w: string) => (await herdr("pane", "read", pane[w], "--sou
 const shows = async (w: string, x: RegExp, ms = 15000) => await until(async () => x.test((await screen(w)).join("\n")), ms)
 const agent = async (w: string) => { try { return JSON.parse(await herdr("agent", "get", pane[w])).result.agent } catch { return null } }
 /** its field: behind "╰─" in omp, behind "›" in Codex. Codex' own grey words do not count */
-const field = async (w: string) => { const l = (await screen(w)).findLast(l => (w === "omp" ? /^╰─( |$)/ : /^›/).test(l)); return l === undefined ? "(no field)" : l.replace(/^(╰─|›) ?/, "").replace(/^Ask Codex to do anything$/, "") }
+const field = async (w: string) => { const l = (await screen(w)).findLast(l => (kind(w) === "omp" ? /^╰─( |$)/ : /^›/).test(l)); return l === undefined ? "(no field)" : l.replace(/^(╰─|›) ?/, "").replace(/^Ask Codex to do anything$/, "") }
 const walk = (d: string): string[] => existsSync(d) ? readdirSync(d, { withFileTypes: true }).flatMap(e => e.isDirectory() ? walk(join(d, e.name)) : [join(d, e.name)]) : []
+/** its conversation, as the agent itself wrote it down: in the folder of its project, or with that in its first line */
 const talks = (w: string): string => {
-  return walk(join(w === "omx-project" ? folder(w) : home, w === "omp" ? ".omp/agent/sessions" : ".codex/sessions")).filter(f => f.endsWith(".jsonl") && (w !== "omp" || f.includes(`${w}-oracle`))).map(text).join("\n")
+  const isOmp = kind(w) === "omp", files = walk(join(w === "omx-project" ? folder(w) : home, isOmp ? ".omp/agent/sessions" : ".codex/sessions")).filter(f => f.endsWith(".jsonl"))
+  return files.filter(f => isOmp ? f.includes(`-${w}-oracle`) : text(f).slice(0, 4000).includes(`${w}-oracle"`)).map(text).join("\n")
 }
 /** all that a person said there, as the agent itself wrote it down */
 const sent = (w: string) => talks(w).split("\n").filter(Boolean).flatMap(l => { let o: any; try { o = JSON.parse(l) } catch { return [] } const m = o.type === "message" ? o.message : o.payload?.type === "message" ? o.payload : null
@@ -68,7 +72,7 @@ const waits = async (w: string, what: string, t: string, why: string) => { let d
 
 /** step 1: in the list, read, written to, also at work, and a draft is left alone */
 const life = async (w: string) => {
-  const isOmp = w === "omp"
+  const isOmp = kind(w) === "omp"
   console.log(`      ${w}: herdr ${told[w] ? "says which conversation it has" : "does not say which conversation it has, and its open files do"}`)
   await seen(w, `it is in the list${isOmp ? "" : ", before anything was said to it,"} and rests`, new RegExp(`^${"s:" + id[w]} .*state=awake.*problem=-`), 8000)
   says(w, "hello from the app"); if (!await goes(w, "a message arrives", "hello from the app")) return
@@ -83,7 +87,7 @@ const life = async (w: string) => {
 
 /** step 3: what it asks stands in the app, and is answered there */
 const asks = async (w: string) => {
-  const isOmp = w === "omp", yes = isOmp ? "Approve" : "Yes, proceed", no = isOmp ? "Deny" : "No, and tell", own = isOmp ? "Other" : "None of the above", file = (n: string) => join(out, `outside-${w}-${n}`)
+  const isOmp = kind(w) === "omp", yes = isOmp ? "Approve" : "Yes, proceed", no = isOmp ? "Deny" : "No, and tell", own = isOmp ? "Other" : "None of the above", file = (n: string) => join(out, `outside-${w}-${n}`)
   const back = async (what: string, x: RegExp) => await seen(w, what, new RegExp(`oracle sent [^\\n]*Came back: [^\\n]*${x.source}`), 15000)
   // (an answer that comes in the moment in which a question appears is not taken for one: a person reads first)
   const reads = () => Bun.sleep(900)
@@ -104,15 +108,22 @@ const asks = async (w: string) => {
   says(w, "and it listens again"); await goes(w, "  and it hears the next message", "and it listens again")
 }
 
-const apps: Bun.Subprocess[] = []
+const apps: Bun.Subprocess[] = [], uuid = /([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})(?:\.jsonl)?$/
+/** which conversations Codex has open, and the one that omp has noted for its terminal */
+const locks = (w: string) => walk(w === "omx-project" ? join(folder(w), ".omx/runtime") : join(home, ".codex/thread-writer-locks")).filter(f => f.includes("/thread-writer-locks/")).map(f => f.replace(/\.lock$/, "")).filter(f => uuid.test(f))
+const noted = (w: string) => walk(join(home, ".omp/agent/terminal-sessions")).map(f => text(f).split("\n")).find(l => l[0]?.endsWith(`/${w}-oracle`))?.[1] ?? ""
+let starting: Promise<void> = Promise.resolve()
 const end = async () => { for (const w of lanes) step(w, "quit"); await Bun.sleep(300); for (const a of apps) a.kill(9); await herdr("server", "stop"); server.kill(); brain.kill() }
-setTimeout(async () => { check("it is through in 150 seconds", false); await end(); process.exit(failed) }, 150_000).unref()
+setTimeout(async () => { check("it is through in two minutes and a half", false); await end(); process.exit(failed) }, 150_000).unref()
 await until(async () => (await herdr("pane", "list")).includes("panes"))
 const version = (x: string) => (Bun.spawnSync([join(bin, x), "--version"], { env }).stdout.toString().trim().split("\n")[0] ?? "").slice(0, 40)
-console.log(`      ${[...lanes.includes("omp") ? [version("omp")] : [], ...lanes.some(w => w.startsWith("omx")) ? [version("omx"), version("codex")] : [], version("herdr")].join(", ")}`)
+console.log(`      ${[...lanes.some(w => kind(w) === "omp") ? [version("omp")] : [], ...lanes.some(w => kind(w) === "omx") ? [version("omx"), version("codex")] : [], version("herdr")].join(", ")}`)
 await Promise.all(lanes.map(async w => {
   pane[w] = JSON.parse(await herdr("workspace", "create", "--cwd", folder(w), "--label", w, "--no-focus")).result.root_pane.pane_id; await shows(w, /\$ $/)
-  if (w === "omp") await herdr("agent", "start", w, "--kind", "omp", "--pane", pane[w], "--timeout", "30000", "--", "--model", "stub/stub-model", "--approval-mode", "always-ask")
+  // (two omx in one home at the same moment: which lock is whose? One after the other)
+  let next = () => {}; if (kind(w) === "omx" && w !== "omx-project") { const last = starting; starting = new Promise<void>(r => next = r); await last }
+  const before = locks(w)
+  if (kind(w) === "omp") await herdr("agent", "start", w, "--kind", "omp", "--pane", pane[w], "--timeout", "30000", "--", "--model", "stub/stub-model", "--approval-mode", "always-ask")
   else {
     await herdr("pane", "run", pane[w], "omx --direct")
     // (a new home: Codex asks first whether it may run herdr's hook. It draws its field, then the question over it, and listens to keys a moment later: a Return that comes too early takes the first line)
@@ -124,13 +135,13 @@ await Promise.all(lanes.map(async w => {
     await Bun.sleep(600)
   }
   // (which conversation it is: what herdr says of it, or else what the program itself has laid down)
-  const uuid = /([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})(?:\.jsonl)?$/, note = () => w === "omp" ? walk(join(home, ".omp/agent/terminal-sessions")).map(f => text(f).split("\n")).find(l => l[0]?.endsWith(`/${w}-oracle`))?.[1] ?? "" : walk(w === "omx" ? join(home, ".codex/thread-writer-locks") : join(folder(w), ".omx/runtime")).filter(f => f.includes("/thread-writer-locks/")).map(f => f.replace(/\.lock$/, "")).find(f => uuid.test(f)) ?? ""
-  if (!await until(async () => { const v = (await agent(w))?.agent_session?.value ?? ""; told[w] = !!v; id[w] = uuid.exec(v || note())?.[1] ?? ""; return !!id[w] }, 20000)) return check(`${w}: it is there`, false, { agent: await herdr("agent", "get", pane[w]), screen: await screen(w) })
-  if (w === "omp") { await Bun.sleep(1500); told[w] = !!(await agent(w))?.agent_session }
+  const isThere = await until(async () => { const v = (await agent(w))?.agent_session?.value ?? ""; told[w] = !!v; id[w] = uuid.exec(v || (kind(w) === "omp" ? noted(w) : locks(w).find(f => !before.includes(f)) ?? ""))?.[1] ?? ""; return !!id[w] }, 20000)
+  next(); if (!isThere) return check(`${w}: it is there`, false, { agent: await herdr("agent", "get", pane[w]), screen: await screen(w) })
+  if (kind(w) === "omp") { await Bun.sleep(1500); told[w] = !!(await agent(w))?.agent_session }
   const data = join(out, w, "data"); mkdirSync(data); writeFileSync(join(data, "places.json"), '{"accounts":[],"purrbots":[],"asksHerdr":false}'); writeFileSync(join(out, w, "steps"), "")
   apps.push(Bun.spawn([process.env.EXE!, "--live", "--lang", "en", "--size", "900x760", "--limit", "170", "--do", `until=listed;open=s:${id[w]};wait=1;only=s:${id[w]};note=READY;follow=${join(out, w, "steps")}`], { env: { ...env, OC_NEXT_DATA: data }, stdin: "ignore", stdout: Bun.file(join(out, w, "app.txt")), stderr: "ignore" }))
   if (!await until(() => said(w).includes("NOTE READY"), 40000)) return check(`${w}: the app shows that chat`, false, said(w))
   const parts: Record<string, (w: string) => Promise<unknown>> = { life, asks }
-  for (const p of (process.env.PARTS ?? (w === "omx-project" ? "life" : Object.keys(parts).join(" "))).split(" ")) await parts[p]!(w)
+  await parts[all[w]!]!(w)
 }))
 await end(); console.log(`${failed} failed`); process.exit(failed)
