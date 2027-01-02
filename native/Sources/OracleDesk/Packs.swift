@@ -177,7 +177,7 @@ extension Desk {
     if on { show(.level(chosen)) }
   }
   /// Those beside "New session" that are on and have a tile to show
-  var beside: [Pack] { let all = packs; return (places.beside ?? []).compactMap { id in all.first { $0.id == id && $0.isPlaced && $0.hasTile && $0.plugin?.state == .on } } }
+  var beside: [Pack] { let all = packs; return Array((places.beside ?? []).lazy.compactMap { id in all.first { $0.id == id && $0.isPlaced && $0.hasTile && $0.plugin?.state == .on } }.prefix(PackPlaces.mostBeside)) }
   /// Beside "New session", or away from there, only ever by the person's own press. A fourth one does not push out another
   func putBeside(_ id: String, _ on: Bool) {
     let rest = (places.beside ?? []).filter { $0 != id }
