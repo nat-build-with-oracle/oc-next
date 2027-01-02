@@ -6,7 +6,7 @@ import SwiftUI
 
 extension OracleCore.Body {
   /// Claude Code, and awake: only there a model can be told, and changed
-  public var hasMind: Bool { agent == "claude" && !pane.isEmpty && !isWaking }
+  public var hasMind: Bool { can(.minds) && !pane.isEmpty && !isWaking }
 }
 
 /// Another model on its way to somebody, and why that did not work. Each card of Oracle Desk has one of these, and in Oracle One each chat

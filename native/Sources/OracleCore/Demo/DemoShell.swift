@@ -238,7 +238,7 @@ public final class DemoShell: Shell, @unchecked Sendable {
     // (the folder of one whose terminal is closed)
     if script.contains("@@TIDY"), let n = script.firstMatch(of: /N='([^']*)'/) { if agents.contains(where: { $0.at == at && $0.cwd.hasSuffix("/wt/\(n.1)") }) { throw PurrError(status: 5, message: "somebody is in it") }; let i = Self.ignores(String(n.1)); if !i.contains("IGNORED 0"), !script.contains("A='\(Self.mark)'") { return Data(i.utf8) }; return Data("@@TIDY\n".utf8) }
     if let m = script.firstMatch(of: /agent rename (\S+) (\S+) </), let i = agents.firstIndex(where: { $0.at == at && $0.pane == m.1 && $0.cwd.contains("/wt/") }) { agents[i].name = String(m.2); return Data() }
-    guard let i = rooms.firstIndex(where: { $0.at == at && script.contains("--session \($0.session) ") && script.contains(" \($0.pane) ") }), !script.contains("agent prompt"), !script.contains("agent get \(rooms[i].pane) </dev/null | grep") else { return nil }
+    guard let i = rooms.firstIndex(where: { $0.at == at && script.contains("--session \($0.session) ") && script.contains(" \($0.pane) ") }), !script.contains("agent prompt"), !script.contains("agent get \(rooms[i].pane) </dev/null)") else { return nil }
     if script.contains("pane close") { rooms.remove(at: i); return Data() }
     if script.contains("send-keys") { rooms[i].asks = false; move(rooms[i]); return Data() }
     return Data((rooms[i].asks ? "\(String(repeating: "─", count: 60))\n Trust this folder?\n \(rooms[i].cwd)\n\n ❯ No, exit\n   Yes, I trust this folder\n\n enter to confirm · esc to cancel\n" : "❯ \n").utf8)

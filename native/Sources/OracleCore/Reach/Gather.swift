@@ -25,9 +25,9 @@ extension Scripts {
   }
   private static func text(_ s: String) -> String { "\"$(printf %s '\(Data(s.utf8).base64EncodedString())' | base64 --decode)\"" }
   /// "@@HOME n {…}": the space in which the nth of them sits now. Changes nothing. One that is not in its pane any more ends it: then nobody is moved
-  static func homes(_ hsession: String, _ all: [(pane: String, session: String)]) -> String {
-    h(hsession) + "at() { A=$(h agent get \"$2\"); case $A in *'\"'\"$3\"'\"'*) ;; *) echo 'it is not in that pane any more' >&2; exit 9;; esac; printf '@@HOME %s ' \"$1\"; h workspace get \"$(printf %s \"$2\" | cut -d: -f1)\"; echo; }\n"
-      + all.enumerated().map { "at \($0.offset) \($0.element.pane) \($0.element.session)\n" }.joined()
+  static func homes(_ hsession: String, _ all: [Body]) -> String {
+    h(hsession) + "at() { A=$(h agent get \"$2\"); has \"$A\" || { echo 'it is not in that pane any more' >&2; exit 9; }; printf '@@HOME %s ' \"$1\"; h workspace get \"$(printf %s \"$2\" | cut -d: -f1)\"; echo; }\n"
+      + all.enumerated().map { "\(has($0.element))at \($0.offset) \($0.element.pane) \($0.element.session)\n" }.joined()
   }
   /// The first of them opens the space, and the others sit down beside it, one after the other. names: how herdr called them, "" when it did not
   static func gathers(_ hsession: String, _ c: Den.Cut, _ panes: [String: String], names: [String: String], label: String) -> String {
@@ -78,7 +78,7 @@ extension Reach {
     let all = try ids.map { try pane($0) }.filter { seen.insert($0.session).inserted }, label = String(name.split(whereSeparator: \.isNewline).joined(separator: " ").trimmingCharacters(in: .whitespaces).prefix(40))
     guard let f = all.first, all.count > 1, all.count <= Self.roomMost, !label.isEmpty else { throw PurrError(status: 400, message: "two or more, and a name") }
     guard all.allSatisfy({ $0.account == f.account && $0.hsession == f.hsession }) else { throw PurrError(status: 409, message: PurrError.apart) }
-    let now = Reading.homes(try await shell.run(Scripts.homes(f.hsession, all.map { ($0.pane, $0.session) }), in: f.account, wait: 20))
+    let now = Reading.homes(try await shell.run(Scripts.homes(f.hsession, all), in: f.account, wait: 20))
     guard now.count == all.count else { throw PurrError(status: 5, message: PurrError.unmoved) }
     // (who comes out of a room that was made here keeps the home it had before that one)
     homes.change { h in for (i, b) in all.enumerated() { var n = now[i]!; if let was = h[b.session], was.room == n.label { (n.space, n.label, n.tree, n.repo) = (was.space, was.label, was.tree, was.repo) }; n.room = label; h[b.session] = n } }

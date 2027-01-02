@@ -51,7 +51,7 @@ import SwiftUI
   }
 }
 extension Desk {
-  func canSprout(_ s: Session) -> Bool { !s.isAsleep && s.agent == "claude" && !s.pane.isEmpty && s.cwd.contains("github.com/") }
+  func canSprout(_ s: Session) -> Bool { !s.isAsleep && s.can(.sprouts) && !s.pane.isEmpty && s.cwd.contains("github.com/") }
   func sprouts(_ s: Session) { horn = nil; sprout = Sprout(s, self) }
 }
 

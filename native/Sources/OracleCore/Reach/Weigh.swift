@@ -65,7 +65,7 @@ extension Reading {
 extension Reach {
   /// Each computer is asked once, for all of its own. One that does not answer in time is not in it, and the app goes on with what it takes for usual
   public func weights(_ all: [String]) async throws -> [String: Weight] {
-    let mine = all.compactMap { s in (try? pane(s)).map { (s, $0) } }.filter { $0.1.agent == "claude" }
+    let mine = all.compactMap { s in (try? pane(s)).map { (s, $0) } }.filter { $0.1.can(.weighs) }
     if shell is DemoShell { return Dictionary(mine.map { s, b in let n = b.session.utf8.reduce(0) { ($0 * 31 + Int($1)) % 997 }; let w = Weight(ram: Double(280 + n % 260) * 1_048_576, disk: n % 5 == 0 ? Double(300 + n * 3) * 1_048_576 : 0, folder: n % 5 == 0 ? b.host + ":" + b.cwd : nil); if let f = w.folder { Weighed.shared.add(f, b.account, b.cwd, w.disk) }; return (s, w) }) { a, _ in a } }
     return await withTaskGroup(of: [String: Weight].self) { g in
       for (a, some) in Dictionary(grouping: mine, by: \.1.account) {

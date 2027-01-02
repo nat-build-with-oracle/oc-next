@@ -100,14 +100,14 @@ extension Reading {
 
 extension Reach {
   public func tokens(_ s: String) async throws -> TokenBook {
-    let b = try pane(s), others = awake(b.account).filter { $0.agent == "claude" && $0.session != b.session }.prefix(80).map { (session: $0.session, folder: $0.cwd) }
+    let b = try pane(s), others = awake(b.account).filter { $0.can(.tokens) && $0.session != b.session }.prefix(80).map { (session: $0.session, folder: $0.cwd) }
     return Reading.tokens(try await shell.run(Scripts.tokens(b, others), in: b.account, wait: 25))
   }
   /// Its Claude Code ends and comes up again with the same conversation, on this token; nil: on the one it has. The name is changed first: when that does not work nothing has stopped. words: what it
   /// hears then. What ran in its background does not come back by itself
   public func restart(_ s: String, token: String?, words: String?) async throws -> Woken {
     let b = try pane(s), id = b.id, talk = b.session
-    guard b.agent == "claude" else { throw PurrError(status: 422, message: PurrError.noClaude) }
+    guard b.can(.tokens) else { throw PurrError(status: 422, message: PurrError.noClaude) }
     var was: String?
     if let token {
       guard Scripts.isWord(token) else { throw PurrError(status: 400, message: "no such token") }

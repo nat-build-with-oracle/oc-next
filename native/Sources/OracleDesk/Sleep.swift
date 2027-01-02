@@ -16,7 +16,7 @@ import SwiftUI
 
 extension Desk {
   private var resting: Resting { .shared }
-  func canSleep(_ s: Session) -> Bool { !s.isAsleep && s.agent == "claude" && reach.canRest(s.id) }
+  func canSleep(_ s: Session) -> Bool { !s.isAsleep && s.can(.sleeps) && reach.canRest(s.id) }
   /// (of somebody in several places: which one)
   private func called(_ s: Session) -> String { let name = names[s.id] ?? s.soul; return place(of: s).map { L("\(name) ที่ \($0)", "\(name) on \($0)") } ?? name }
   /// nil: it is in one place only
@@ -164,11 +164,11 @@ extension Desk {
   func disk(_ all: [Session]) -> Double { places(all).values.reduce(0, +) }
   private var turns: [[Session]] { let first = shown, there = Set(first.map(\.id)); return [first, all.filter { !there.contains($0.id) }].filter { !$0.isEmpty } }
   func weigh(_ reach: any Reaching) async {
-    for some in turns { let r = (try? await reach.weights(some.filter { $0.agent == "claude" }.map(\.id))) ?? [:]; weights.merge(r) { $1 }; weighed.formUnion(some.map(\.id)) }
+    for some in turns { let r = (try? await reach.weights(some.filter { $0.can(.weighs) }.map(\.id))) ?? [:]; weights.merge(r) { $1 }; weighed.formUnion(some.map(\.id)) }
   }
   func look(_ reach: any Reaching) async {
     for some in turns {
-      let who = some.filter { $0.agent == "claude" }.map(\.id)
+      let who = some.filter { $0.can(.serves) }.map(\.id)
       async let left = try? reach.servers(who)
       let r = (try? await reach.stirs(who)) ?? [:], servers = await left ?? [:], ids = Set(some.map(\.id))
       serves.merge(servers.mapValues { Resting.Serves($0) }) { $1 }; stirs.merge(r) { $1 }; asked.formUnion(ids)

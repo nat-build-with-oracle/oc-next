@@ -30,6 +30,9 @@ public struct Nap: Codable, Equatable, Sendable {
   /// the last lines of an empty shell beside it that went with it (Beside.swift)
   public var stood: [String]?
   public var title: String
+  /// what runs it, as herdr calls it. nil: Claude Code, as it was with all of them once; and where its conversation lies, when that was told
+  var agent: String?
+  var file: String?
   /// since when, ms
   public var at: Double
   public var size = 0.0, changed = 0.0
@@ -48,10 +51,11 @@ public struct Nap: Codable, Equatable, Sendable {
   /// the terminal it is coming up in, while something there waits for the person
   var opened: NewPane?
 
+  var kind: AgentKind { agent.map(AgentKind.of) ?? .claude }
   /// what a list shows of it
   var body: Body {
-    var b = Body(id: session, session: session, account: account, user: user, host: host, hsession: hsession, pane: "", name: name, title: title, agent: "claude", status: "asleep", cwd: cwd)
-    (b.size, b.changed, b.slept) = (size, changed, at)
+    var b = Body(id: session, session: session, account: account, user: user, host: host, hsession: hsession, pane: "", name: name, title: title, agent: kind.id, status: "asleep", cwd: cwd)
+    (b.size, b.changed, b.slept, b.file) = (size, changed, at, file)
     b.den = den.map { d in DenMark(id: "\(b.place) \(d.space)", name: d.label, seat: d.seats.firstIndex { $0.session == session } ?? 0) }
     return b
   }
@@ -127,7 +131,7 @@ extension Reach {
   public func stirs(_ all: [String]) async throws -> [String: [Stir]] {
     let out = Shelf<String, [Stir]>()
     await inTurn(all, most: 4) { s in
-      if let b = try? self.pane(s), b.agent == "claude", let l = try? await self.peep(b) { out.put(s, l.stirs) }
+      if let b = try? self.pane(s), b.can(.sleeps), let l = try? await self.peep(b) { out.put(s, l.stirs) }
       return true
     }
     return out.now
@@ -140,7 +144,7 @@ extension Reach {
   public func sleep(_ s: String, anyway: Bool) async throws {
     // (one that a purrbot alone knows about)
     guard let b = try? pane(s) else { let b = try pane(s); return try await helper(b).sleep(b.session) }
-    guard b.agent == "claude" else { throw PurrError(status: 422, message: PurrError.noClaude) }
+    guard b.can(.sleeps) else { throw PurrError(status: 422, message: PurrError.noClaude) }
     let l = try await peep(b)
     if !anyway, !l.stirs.isEmpty { throw PurrError(status: 409, message: Stir.words(l.stirs)) }
     var nap = Nap(account: b.account, user: b.user, host: b.host, session: b.session, cwd: b.cwd, folder: l.folder, hsession: b.hsession, space: l.space, label: l.label, number: l.number, isTree: l.isTree ? true : nil, name: b.name, flags: l.flags, without: l.without.isEmpty ? nil : l.without, title: b.title, at: Self.now)

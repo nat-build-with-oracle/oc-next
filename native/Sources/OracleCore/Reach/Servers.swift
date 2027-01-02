@@ -106,7 +106,7 @@ extension Reading {
 extension Reach {
   /// Each computer is asked once, for all of its own. Whoever has none, or whose computer does not answer, is not in it
   public func servers(_ all: [String]) async throws -> [String: [LeftServer]] {
-    let mine = all.compactMap { s in (try? pane(s)).map { (s, $0) } }.filter { $0.1.agent == "claude" }
+    let mine = all.compactMap { s in (try? pane(s)).map { (s, $0) } }.filter { $0.1.can(.serves) }
     let out = Shelf<String, [LeftServer]>()
     await inTurn(Dictionary(grouping: mine, by: \.1.account).map { ($0, $1) }, most: 8) { a, some in
       guard let d = try? await self.shell.run(Scripts.serves(some.map { ($0.1.session, $0.1.hsession, $0.1.pane) }), in: a, wait: 20) else { return true }

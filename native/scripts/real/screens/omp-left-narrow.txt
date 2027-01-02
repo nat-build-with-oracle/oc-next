@@ -1,0 +1,34 @@
+
+
+⚠ Ask
+Ask input was cancelled
+
+
+ run touch
+ /home/kim/x/outside-narrow-and-a-rather-long-name
+
+
+╭────────────────────────────────────────────────────────╮
+│   ✎ touch                                              │
+│     /home/kim/x/outside-narrow-and-a-rather-long-name  │
+├─── Output ─────────────────────────────────────────────┤
+│ Tool call denied by user: bash                         │
+╰────────────────────────────────────────────────────────╯
+
+ Came back: Tool call denied by user: bash
+
+
+ ask one
+
+╭─ Ask ──────────────────────────────────────────────────╮
+│ Which colour?                                          │
+│   ○ Red — about red                                    │
+│   ○ Blue — about blue                                  │
+│   ◉ Other: a rather long answer that does not fit int… │
+│                                                        │
+│   Submit                                               │
+╰────────────────────────────────────────────────────────╯
+
+  ⎋ Working…
+ ❓ 3s > ◔ stub-model > 🗑 …racle > ⑂ main ?1 ▶─0.9%╎┃128K─
+╰─

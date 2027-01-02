@@ -1,0 +1,34 @@
+
+ run touch /home/kim/x/outside-narrow-and-a-rather-long-name
+
+
+╭─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
+│   ✎ touch /home/kim/x/outside-narrow-and-a-rather-long-name                                                         │
+├─── Output ──────────────────────────────────────────────────────────────────────────────────────────────────────────┤
+│ Tool call denied by user: bash                                                                                      │
+╰─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+
+ Came back: Tool call denied by user: bash
+
+
+ ask one
+
+
+⚠ Ask
+Ask input was cancelled
+
+
+ ask one
+
+╭─ Ask ───────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
+│ Which colour?                                                                                                       │
+│   ○ Red — about red                                                                                                 │
+│   ○ Blue — about blue                                                                                               │
+│   ○ Other: type your own                                                                                            │
+│                                                                                                                     │
+│   Submit                                                                                                            │
+╰─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+
+  ⎋ Working…
+ ❓ 1s > ◔ stub-model > 🗑 democo/demo-oracle > ⑂ main ?1 ▶─0.9%─────────────────────────────────────╎─────┃───────128K─
+╰─                                                              ↑ answer the questions above, or type here to skip them

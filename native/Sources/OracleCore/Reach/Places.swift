@@ -56,6 +56,8 @@ public struct Body: Codable, Identifiable, Equatable, Sendable {
   public var room: String?
   /// the same conversation is open in another pane as well: two writers of one transcript
   public var isTwin = false
+  /// where its transcript lies, when herdr tells it (omp). nil: where Claude Code and Codex keep theirs
+  var file: String?
   public var chat: ChatID { "s:" + id }
   /// "ada@garden/library"
   public var place: String { "\(user)@\(host)/\(hsession)" }

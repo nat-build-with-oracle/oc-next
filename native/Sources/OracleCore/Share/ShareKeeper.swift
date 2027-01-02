@@ -76,7 +76,7 @@ import OracleShare
   public func share(_ a: ShareAsk) async throws -> ShareNow {
     guard all.count(where: { $0.ended == nil }) < 4 else { throw PurrError.manyShares }
     let o = One(a, reach)
-    guard let b = o.body, b.agent == "claude" else { throw PurrError.noShare }
+    guard let b = o.body, b.can(.shares) else { throw PurrError.noShare }
     guard ShareLines.mine != nil else { throw PurrError.oddServer }
     guard let wire = await o.reads() else { throw PurrError.noConnection }
     if let at = a.at { guard o.tail.begins(at: at, in: wire) else { throw PurrError.noShare } } else { o.opens = true }

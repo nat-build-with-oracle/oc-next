@@ -1,0 +1,34 @@
+
+
+• Questions 1/1 answered
+  • Which colour?
+    answer: Blue
+
+• Came back: "{"answers":{"colour":{"answers":["Blue"]}}}"
+
+  Worked for 17s • 16:52
+
+
+› run touch /home/kim/Code/demo/outside-2
+
+
+✗ You canceled the request to run touch /home/kim/Code/demo/outside-2
+    ▸ Ran touch /home/kim/Code/demo/outside-2 (exit 1)
+
+■ Conversation interrupted - use /feedback if something went wrong
+
+
+› ask2 two
+
+
+
+  Question 2/2 (1 unanswered)
+  Which size?
+
+    1. Small              s
+    2. Large              l
+  › 3. None of the above  Optionally, add details in notes (tab)
+  ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  › Add notes
+  ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  tab or esc to clear notes | enter to submit all

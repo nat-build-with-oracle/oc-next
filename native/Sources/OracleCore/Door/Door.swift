@@ -235,7 +235,7 @@ import Observation
   private func sharer() throws -> any Sharing { guard let s = sharing(), s.canShare else { throw PurrError(status: 404, message: "not here") }; return s }
   /// One of this Mac's own, awake, and Claude Code: what a friend is shown is made out of its transcript, and what they say must wake nobody
   private func opens(_ chat: String) throws -> Body {
-    guard let b = reach.body(chat), b.agent == "claude" else { throw PurrError.noShare }
+    guard let b = reach.body(chat), b.can(.shares) else { throw PurrError.noShare }
     guard !b.pane.isEmpty, b.slept == nil else { throw PurrError(status: 409, message: PurrError.sleepsNow) }
     return b
   }

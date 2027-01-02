@@ -1,0 +1,34 @@
+ ask one
+
+
+⚠ Ask
+Ask input was cancelled
+
+
+ ask one
+
+
+⚠ Ask
+Ask input was cancelled
+
+
+ run touch
+ /home/kim/x/outside-narrow-and-a-rather-long-name
+
+
+╭────────────────────────────────────────────────────────╮
+│   ✎ touch                                              │
+│     /home/kim/x/outside-narrow-and-a-rather-long-name  │
+╰─── elapsed 1.0s ───────────────────────────────────────╯
+
+  ⎋ Working…
+╭─ Allow tool: bash ─────────────────────────────────────╮
+│ Command: touch /home/kim/x/outside-narrow-and-a-rathe… │
+│ ❯ Approve                                              │
+│   Approve bash for this session                        │
+│   Deny                                                 │
+├────────────────────────────────────────────────────────┤
+│ ↑/↓ choose · ⏎ select · ⌃⏎/⌃Q approve · ⎋ deny · ⌃O d… │
+╰────────────────────────────────────────────────────────╯
+ ⠇ 1s > ◔ stub-model > 🗑 …oracle > ⑂ main ?1 ▶─0.9%╎┃128K─
+╰─
