@@ -75,6 +75,11 @@ if part desk; then
   check "after that it offers the same again, and the way on" d3.tree 'Seen it, make it' && check "  the one that makes it, alone" d4.tree '/bud night-watch' 'dry-run'
   note "nothing goes out without the press: 0, one press 1, the press on the way on 1, the second press 2" "$(/usr/bin/grep -oE '^SENT [0-9]+' "$out/budded" | tr '\n' ' ')" "SENT 0 SENT 1 SENT 1 SENT 2 "
   note "  and it is these two lines, letter for letter" "$(/usr/bin/grep -oE '/bud.*' "$out/budded" | tail -2 | tr '\n' '|')" "/bud night-watch --dry-run|/bud night-watch|"
+  # round a face that is held: one press, and no list and no second More in between
+  leaf="wait=2.5;stay=319,362,500;wait=.5;lines"
+  go leafed "$leaf;tree=$out/l1.tree;press=A new oracle out;wait=1.5;tree=$out/l2.tree;lines;key=esc;wait=.5;lines" --plugins "$apps"; go bare "$leaf"  --plugins none
+  check "held, Bud stands round the face, before More" leafed '^RING Solis@attic .* sprout [-0-9,]+ bud [-0-9,]+ list ' && check "  a press on it is at the name" l2.tree 'Button "Give it a name"' && check "  Esc leads to the list" leafed '^MENU Solis@attic'
+  check "who has no Bud has no leaf there" bare '^RING Solis@attic .* list ' ' bud '
   go brought "wait=2.5;hold=Solis;wait=.5;take=app:bring;wait=1.5;tree=$out/e1.tree;press=River;wait=1.5;tree=$out/e2.tree;sent;press=Send to Solis;wait=2;sent" --plugins "$apps"
   check "Bring in the menu of Solis: who there is" e1.tree 'Button "River' 'Send to Solis|Button "Solis, (attic|studio)' && check "  the line, whole" e2.tree '/herdr-bring river'
   note "  nothing before the press, and one line after it" "$(/usr/bin/grep -oE '^SENT [0-9]+|/herdr-bring.*' "$out/brought" | tr '\n' '|')" "SENT 0|SENT 1|/herdr-bring river|"

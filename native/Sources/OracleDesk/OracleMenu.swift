@@ -164,6 +164,8 @@ extension Desk {
     if id == "tell" { menu.close(); seek = nil; return callAll(o.session) }
     if id == "places" { menu.close(); return seeks(names[o.session.id] ?? o.session.soul) }
     if id == "list" { return listsMenu() }
+    // (an app out of the ring opens in the card that the list would be, and the way back leads to the list)
+    if id == Self.bud, o.look == .ring { listsMenu(); return menu.show(id) }
     if id == "one" { menu.close(); seek = nil; return Sister.one.open(o.session.chat) }
     guard let r = (o.rows + menuApps(o)).first(where: { $0.id == id }) else { return }
     if case .app(let app) = r.what { return menu.show(app) }
