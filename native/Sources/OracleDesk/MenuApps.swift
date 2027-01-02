@@ -13,7 +13,8 @@ extension Desk {
   }
   /// under ours: up to four of them, More for the others, and the way to one more
   func menuApps(_ o: OracleMenu.Open) -> [MenuRow] {
-    let all = packs(for: soul(o.session)), some = menu.isLong || all.count <= OracleMenu.mostApps + 1 ? all[...] : all.prefix(OracleMenu.mostApps)
+    // (Bud first, whatever the order in Apps: the head of an open chat brings this list and no ring, and there it was under More. Nat, 2 Jan 2027)
+    let own = packs(for: soul(o.session)), all = own.filter { $0.id == Self.bud } + own.filter { $0.id != Self.bud }, some = menu.isLong || all.count <= OracleMenu.mostApps + 1 ? all[...] : all.prefix(OracleMenu.mostApps)
     return some.map { MenuRow(what: .app($0.id), name: $0.name, symbol: $0.symbol) }
       + (some.count < all.count ? [MenuRow(what: .more, name: L("เพิ่มเติม", "More"), symbol: "ellipsis", value: "\(all.count - some.count)")] : [])
       + [MenuRow(what: .add, name: L("เพิ่มแอป…", "Add an app…"), symbol: "plus")]
