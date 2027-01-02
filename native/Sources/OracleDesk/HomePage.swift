@@ -32,6 +32,10 @@ struct HomePage: View {
   @State private var words = ""
   @State private var hits: [HomePaper]?
   @State private var isLooking = false
+  /// what is looked for; and by its meaning, as far as the notes are read
+  @State private var asked = ""
+  @State private var isOn = true
+  @State private var meant: HomeMeant?
   private var id: String { desk.soul(s) }
   private var part: Part { get { Part(rawValue: w.homePart) ?? .inbox } }
 
@@ -39,7 +43,8 @@ struct HomePage: View {
     VStack(spacing: 0) {
       if let open { Opened(desk: desk, w: w, s: s, repo: home?.repo, o: open, back: { self.open = nil }, goes: { self.open = .paper($0) }).id(key(open)) } else { parts; list }
     }.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-      .onAppear { seen = Desk.homeRead(id) }
+      .onAppear { seen = Desk.homeRead(id); isOn = true }.onDisappear { isOn = false }
+      .onChange(of: w.homeAsk, initial: true) { if let q = w.homeAsk { w.homeAsk = nil; open = nil; words = q; look() } }
       .task(id: "\(s.id) \(tries)") {
         // (again every two minutes while somebody looks: GitHub counts what it is asked)
         while !Task.isCancelled {
@@ -109,19 +114,40 @@ struct HomePage: View {
     }.padding(.horizontal, 20).padding(.bottom, 10)
     ScrollView {
       LazyVStack(alignment: .leading, spacing: 2) {
+        if let m = meant, m.isThere, m.read < m.all { Txt(L("อ่านเพื่อเข้าใจความหมายแล้ว \(m.read.formatted()) จาก \(m.all.formatted()) โน้ต เปิดหน้านี้ไว้จะอ่านต่อ", "\(m.read.formatted()) of \(m.all.formatted()) notes read for their meaning. It reads on while this page is open"), .small, T.text2).monospacedDigit().padding(12) }
         if isLooking { HStack(spacing: 9) { SpinArc(T.text2, width: 1.5, part: 0.7).frame(width: 13, height: 13); Txt(L("กำลังหา", "Looking"), .body, T.text2) }.padding(12) }
         if let hits {
           ForEach(hits) { p in row(p.title, [(p.path as NSString).deletingLastPathComponent, Desk.ago(p.at)], words: p.words) { open = .paper(p) } }
-          if hits.isEmpty, !isLooking { nothing("magnifyingglass", L("ไม่เจอคำนี้", "Nothing says that")) }
-        } else if !isLooking { nothing("brain", h.hasFolder ? L("ค้นความจำ บทเรียน และบันทึกของมันด้วยคำ", "Its learnings, its diary and its letters, by the words in them") : noFolder) }
+          if hits.isEmpty, !isLooking { nothing("magnifyingglass", L("ไม่เจอเรื่องนี้", "Nothing says that")) }
+          if meant?.isThere == false, !isLooking { Txt(L("หาตามคำเท่านั้น ถ้าจะให้หาตามความหมายด้วย ติดตั้ง Ollama และโมเดล embeddinggemma บน Mac", "By the words only. To look by meaning, too, the Mac needs Ollama with the model embeddinggemma"), .small, T.text2).padding(12) }
+        } else if !isLooking { nothing("brain", h.hasFolder ? L("ถามเป็นประโยคได้เลย ค้นทั้งบทเรียน บันทึก และจดหมายของ \(name)", "Ask in a sentence: its learnings, its diary and its letters") : noFolder) }
       }.padding(.horizontal, 12).padding(.bottom, 20)
     }
   }
   private func look() {
     let q = words.trimmingCharacters(in: .whitespacesAndNewlines)
     guard !q.isEmpty, !isLooking else { return }
-    (isLooking, hits) = (true, nil)
-    Task { do { hits = try await desk.reach.homeSeek(s.id, q) } catch { trouble = Say.problem(error.localizedDescription); hits = [] }; isLooking = false }
+    (isLooking, hits, meant, asked) = (true, nil, nil, q)
+    Task {
+      // (the words are there at once; the meaning may have to read first, and who looks for something else has no use for it)
+      async let near = try? desk.reach.homeMean(s.id, q)
+      var exact: [HomePaper] = [], wrong: String?
+      do { exact = try await desk.reach.homeSeek(s.id, q) } catch { wrong = Say.problem(error.localizedDescription) }
+      if !exact.isEmpty { hits = exact }
+      meant = await near
+      if let m = meant, m.isThere { wrong = nil }
+      hits = HomeMeant.blend(exact, meant?.papers ?? [])
+      if let wrong, hits?.isEmpty != false { trouble = wrong }
+      isLooking = false
+      var pause = 2.0
+      while let m = meant, m.isThere, m.read < m.all, asked == q, isOn {
+        try? await Task.sleep(for: .seconds(pause)); pause = min(20, pause * 1.5)
+        guard asked == q, isOn, let m = try? await desk.reach.homeMean(s.id, q), asked == q else { return }
+        meant = m
+        let now = HomeMeant.blend(exact, m.papers)
+        if now != hits { hits = now }
+      }
+    }
   }
 
   // ── what the lists are made of ──
@@ -139,7 +165,7 @@ struct HomePage: View {
           }
           Spacer(minLength: 0)
         }.padding(.horizontal, 12).padding(.vertical, 9).frame(minHeight: 44).background(T.ink(over ? 0.055 : 0), in: .rect(cornerRadius: 12, style: .continuous)).contentShape(Rectangle())
-      }.buttonStyle(.plain).hand().accessibilityLabel([title, low].joined(separator: ", ")).accessibilityValue(isNew ? L("ใหม่", "new") : "")
+      }.buttonStyle(.plain).hand().accessibilityLabel([title, words, low].compactMap { $0 }.joined(separator: ", ")).accessibilityValue(isNew ? L("ใหม่", "new") : "")
     }
   }
   private func nothing(_ symbol: String, _ words: String) -> some View {

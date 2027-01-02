@@ -291,6 +291,9 @@ public final class DemoShell: Shell, @unchecked Sendable {
       func hex(_ s: String) -> String { s.utf8.map { String(format: "%02x", $0) }.joined() }
       let now = Int(Date.now.timeIntervalSince1970), inbox = [("handoff/2027-01-02_the-roof-gate.md", 1200), ("2027-01-01_09-12_river_water-and-sun.md", 90_000), ("2026-12-20_10-00_pigment_new-colours.md", 1_100_000)]
       if script.contains("' read ") { return Data("@@TEXT 0 \(hex("# The roof gate\n\nIt opens at **six**, and the meter starts with it.\n\n- [x] asked River\n- [ ] look at the cable"))\n@@HOMED 1 0\n".utf8) }
+      let notes = [("memory/learnings/2026-12-28_two-models.md", "Two models say more about tomorrow's sun than one."), ("memory/learnings/2026-12-20_quiet-bot.md", "The bot hears nothing when two of them share one token."), ("inbox/roof-gate.md", "The roof gate opens at six.")]
+      if script.contains("' marks ") { return Data((notes.map { "@@MARK \(now - 400_000) \($0.1.utf8.count) \(hex($0.0))" } + ["@@HOMED 1 3"]).joined(separator: "\n").utf8) }
+      if script.contains("' texts ") { return Data((notes.filter { script.contains(hex($0.0)) }.map { "@@NOTE \(hex($0.0)) \(hex($0.1))" } + ["@@HOMED 1 0"]).joined(separator: "\n").utf8) }
       if script.contains("' seek ") { return Data("@@HIT \(now - 400_000) \(hex("memory/learnings/2026-12-28_two-models.md")) \(hex("…two models say more about tomorrow's sun than one…"))\n@@HOMED 1 42\n".utf8) }
       return Data((inbox.map { "@@IN \(now - $0.1) \(hex("inbox/" + $0.0))" } + ["@@LAB \(now - 7200) \(hex("lab/sun-from-pictures"))", "@@HOMED 1 \(inbox.count)"]).joined(separator: "\n").utf8)
     }

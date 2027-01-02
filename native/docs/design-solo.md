@@ -22,7 +22,10 @@ chat, these apps have with the next build, and there is no second chat to look a
 - **A number on the icon** says how many of its places wait for an answer. With the window out of sight it is up to a minute old.
 - **It is nowhere:** the window says so, and finds it as soon as somebody opens it in herdr.
 
-- **Its home is a tab** (`OracleDesk/HomePage.swift`, `OracleCore/Reach/HomeFiles.swift`): its inbox with what is new, the open pull requests and issues of its repository, its notes to look through by words, and its labs.
+- **Its home is a tab** (`OracleDesk/HomePage.swift`, `OracleCore/Reach/HomeFiles.swift`): its inbox with what is new, the open pull requests and issues of its repository, its notes to look through, and its labs.
+- **Its notes are found by what they mean**, too (`OracleCore/Reach/HomeMind.swift`): a question in a sentence, in Thai or English, finds a note that says it in other words. That needs [Ollama](https://ollama.com) with the model `embeddinggemma` on the Mac; without it the words alone count. Nothing leaves the Mac. Notes are read while somebody waits for the answer, about 60 a second, and once; what is kept in `~/.config/oc-next/meanings` is numbers, paths and days, not the words.
+- **It has a widget** (`OracleGlance`, `OracleWidget`): who waits, who works, and what is open. The app writes it down while it is open, in `~/.config/oc-next/glance` on a Mac; the widget says from when it is.
+- **"Share" in any app of an iPad or iPhone** brings pictures, films, files, links and words into its field (`ios/ShareIn`, `OracleDesk/HandedIn.swift`). Oracle Desk has the same, and asks for whom. Nothing is sent before the person presses send.
   The files are those of its folder `ψ`, read on its own computer and never written; nothing hidden is shown, and nothing outside of that folder. "Talk about it" puts a beginning into the field of the chat.
 
 ## The way there from Oracle Desk
@@ -55,3 +58,7 @@ Mac, and scan the code. The card fills the screen; the settings are the gear on 
 Not yet: a number on the icon there, and what would open another oracle does nothing useful unless Oracle Desk is installed.
 
 Proof: `scripts/solo-check.sh` for the Mac. For the iPad so far only pictures: `scripts/ios.sh shot desk DEVICE OUT.png home --solo demo-co/solis-oracle`.
+
+## The app group
+
+On an iPad the widget and "Share" are programs of their own, and have one folder in common with the app: an app group, `OC_GROUP` in `ios/project.yml`. Apple wants it entered once at developer.apple.com (Identifiers, App Groups) and ticked for each app id: the app's, and the same with `.share` and `.widget` behind it. Until that is done for an oracle, `scripts/solo.sh` makes its app without the two and says so. With an Apple ID in Xcode and `-allowProvisioningUpdates` Xcode does it by itself.

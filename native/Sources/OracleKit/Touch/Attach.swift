@@ -7,6 +7,8 @@ import UniformTypeIdentifiers
 
 /// Pictures and files on their way into a message. Reading them never holds up the screen: a photo may first have to come
 /// out of iCloud. A file of another app may be read only for a moment, so each becomes a copy of our own.
+/// a file as it goes along with a message: an iPhone's HEIC becomes a picture that a model reads
+public func readied(_ f: URL) async -> URL? { await Attacher.file(f) }
 enum Attacher {
   private static func room() -> URL { let d = FileManager.default.temporaryDirectory.appending(path: "attach-\(UUID().uuidString)"); try? FileManager.default.createDirectory(at: d, withIntermediateDirectories: true); return d }
   /// "photo 2026-12-26 14.05.09.jpg", the next one of the same moment with a 2

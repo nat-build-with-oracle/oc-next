@@ -5,6 +5,7 @@
 #                                       TEAM=ABCDE12345 DIR/build.sh [DEVICE]     (any account that holds the certificate may run it)
 #   scripts/solo.sh ORG/REPO --ipad     makes it and puts it on the person's own iPad, paired with this Mac. How that is done here stands in ~/.config/oc-next/ipad.env:
 #                                       TEAM=… DEVICE=… and AS=user@host, when another account holds the certificate. Goes together with --install
+#                                       (FAST='$HOME/bin/keyed.sh': a command to go before xcodebuild there, one that adds a key for Apple, say). The widget and "Share" need the app group: docs/design-solo.md
 #   scripts/solo.sh solis-oracle        the repository alone does as well: of any owner
 # Name and picture are those the oracle has set itself (~/.config/oc-next/avatars); without a picture it wears the mark of Oracle Desk.
 # Run it again for a newer version, or after the oracle has another picture. An app that is no solo app is never written over.
@@ -20,13 +21,13 @@ if [ -z "$name" ]; then name="$(awk '{ sub(/-oracle$/, ""); gsub(/[-_]/, " "); f
 case "$name" in ""|.*|*/*|*:*) echo "solo.sh: \"$name\" cannot be the name of an app: say another one with --name" >&2; exit 2 ;; esac
 if [ -z "$picture" ]; then for e in png jpg jpeg webp; do [ ! -f "$own/$repo.$e" ] || { picture="$own/$repo.$e"; break; }; done; fi
 if [ -n "$ipad" ]; then
-  conf="$HOME/.config/oc-next/ipad.env"; TEAM=""; DEVICE=""; AS=""; [ ! -f "$conf" ] || . "$conf"
+  conf="$HOME/.config/oc-next/ipad.env"; TEAM=""; DEVICE=""; AS=""; FAST=""; [ ! -f "$conf" ] || . "$conf"
   # (the Mac first, when both are wanted: whoever has no iPad set up gets that one all the same. One after the other for the iPad, whoever asks: they share the folder, so that the next one is made in a minute)
   [ -z "$install" ] || "$0" "$solo" --name "$name" ${picture:+--picture "$picture"} --install
   [ -n "$TEAM" ] && [ -n "$DEVICE" ] || { echo "solo.sh: not on an iPad: $conf does not say TEAM and DEVICE (docs/design-solo.md)" >&2; [ -n "$install" ] && exit 0; exit 2; }
   exec 9> /tmp/oc-solo-ios.lock; for _ in $(seq 1200); do lockf -s -t 0 9 && got=1 && break; sleep 2; done; [ -n "${got:-}" ] || { echo "solo.sh: somebody else has been making one for 40 minutes" >&2; exit 4; }
   make="$("$0" "$solo" --name "$name" ${picture:+--picture "$picture"} --ios /tmp/oc-solo-ios | tail -1)"
-  run="mkdir -p /tmp/oc-solo-out; f=\$HOME/.local/share/oc-next/fast.sh; [ -x \$f ] || f=; TEAM=$TEAM OUT=/tmp/oc-solo-out FAST=\$f $make $DEVICE"
+  run="mkdir -p /tmp/oc-solo-out; f=${FAST:-\$HOME/.local/share/oc-next/fast.sh}; [ -x \$f ] || f=; TEAM=$TEAM OUT=/tmp/oc-solo-out FAST=\$f $make $DEVICE"
   there() { if [ -n "$AS" ]; then ssh -o BatchMode=yes "$AS" "$1"; else bash -c "$1"; fi; }
   there "$run" < /dev/null
   id="com.buildwithoracle.ocnext.solo.$(tr '[:upper:]' '[:lower:]' <<< "$solo" | tr -c 'a-z0-9\n' '-')"
@@ -58,7 +59,9 @@ if [ -n "$ios" ]; then
     echo 'set -uo pipefail; out="${OUT:-$(cd "$(dirname "$0")" && pwd)/out}"; mkdir -p "$out"; cd "$(dirname "$0")/native" || exit 2'
     printf 'own=(OC_SOLO=%q OC_SOLO_ID=%q OC_SOLO_NAME=%q MARKETING_VERSION=%q CURRENT_PROJECT_VERSION=%q CALVER=%q)\n' "$solo" "$slug" "$name" "${v%%-*}" "${v##*.}" "v$v"
     cat <<'B'
-${FAST:-} xcodebuild -project ios/OracleChat.xcodeproj -scheme OracleSolo -configuration Release -destination 'generic/platform=iOS' -derivedDataPath "$out" -skipMacroValidation DEVELOPMENT_TEAM="${TEAM:?your team}" CODE_SIGN_STYLE=Automatic COMPILER_INDEX_STORE_ENABLE=NO "${own[@]}" build > "$out/log.txt" 2>&1 || { grep -oE 'error: .*' "$out/log.txt" | sort -u | head -8; exit 1; }
+make() { ${FAST:-} xcodebuild -project ios/OracleChat.xcodeproj -scheme "$1" -configuration Release -destination 'generic/platform=iOS' -derivedDataPath "$out" -skipMacroValidation DEVELOPMENT_TEAM="${TEAM:?your team}" CODE_SIGN_STYLE=Automatic COMPILER_INDEX_STORE_ENABLE=NO "${own[@]}" build > "$out/log.txt" 2>&1; }
+# (its app id may have no app group at Apple's yet: then without the widget, and without "Share" in other apps)
+make OracleSolo || { grep -qiE 'app.?groups|application-groups' "$out/log.txt" && echo "without the widget and Share: this app id has no app group (docs/design-solo.md)" && make OracleSoloBare; } || { grep -oE 'error: .*' "$out/log.txt" | sort -u | head -8; exit 1; }
 app="$out/Build/Products/Release-iphoneos/OracleSolo.app"; codesign --verify --deep --strict "$app" || exit 1
 for k in CFBundleDisplayName CFBundleIdentifier OracleSolo CFBundleVersion; do echo "$k $(plutil -extract $k raw "$app/Info.plist")"; done; echo "$app"
 [ $# = 0 ] || xcrun devicectl device install app --device "$1" --timeout 120 "$app" 2>&1 | grep -iE 'bundleID|error' | head -4

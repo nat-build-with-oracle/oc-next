@@ -10,7 +10,11 @@ import SwiftUI
   var at = 0
   /// words that go along to whoever is chosen. They stand in the field there: nothing is sent before the person sends it
   let carries: String?
-  init(_ words: String = "", carries: String? = nil) { (self.words, self.carries) = (words, carries) }
+  /// and files, which another app shared (HandedIn.swift)
+  let files: [URL]
+  init(_ words: String = "", carries: String? = nil, files: [URL] = []) { (self.words, self.carries, self.files) = (words, carries, files) }
+  /// what stands in the empty field
+  @MainActor var asks: String { carries == nil ? L("พิมพ์ชื่อ oracle", "Type the name of an oracle") : files.isEmpty ? L("ส่งต่อให้ใคร", "Forward to whom?") : files.count == 1 ? L("ส่ง \(files[0].lastPathComponent) ให้ใคร", "Who gets \(files[0].lastPathComponent)?") : L("ส่ง \(files.count) ไฟล์ให้ใคร", "Who gets these \(files.count) files?") }
 }
 
 /// One line of what was found: an oracle with all its places, or a page or an app. hit: where in its name the typed letters stand
@@ -100,9 +104,9 @@ extension Desk {
   }
   /// the same as a click on the face: all its places at once. Whoever stands there already stays
   func take(_ f: Found, beside: Bool = Desk.isAside) {
-    let carries = seek?.carries
+    let carries = seek?.carries, files = seek?.files ?? []
     seek = nil
-    defer { if let carries, let w = lands(f) { w.draft = w.draft.isEmpty ? carries : w.draft + "\n\n" + carries; w.toChat(); w.focus.take() } }
+    defer { if let carries, let w = lands(f) { w.takesIn(carries, files, reach) } }
     switch f.what {
     case .asleep(let s): seeksOut(s); read(s, beside: beside)
     case .oracle(let b): seeksOut(b.first); if horn == nil, let w = looked(b) { w.focus.call() } else { readMain(b.first, beside: beside) }
@@ -155,7 +159,7 @@ struct Finder: View {
   private func field(_ all: [Found]) -> some View {
     HStack(spacing: 11) {
       Image(systemName: seek.carries == nil ? "magnifyingglass" : "arrowshape.turn.up.right").font(.system(size: 17, weight: .medium)).foregroundStyle(T.text2)
-      TextField(L("พิมพ์ชื่อ oracle", "Type the name of an oracle"), text: $seek.words, prompt: Text(seek.carries == nil ? L("พิมพ์ชื่อ oracle", "Type the name of an oracle") : L("ส่งต่อให้ใคร", "Forward to whom?")).foregroundStyle(T.text2)).textFieldStyle(.plain).font(.system(size: 19)).foregroundStyle(T.text).focused($on).autocorrectionDisabled().submitLabel(.go)
+      TextField(L("พิมพ์ชื่อ oracle", "Type the name of an oracle"), text: $seek.words, prompt: Text(seek.asks).foregroundStyle(T.text2)).textFieldStyle(.plain).font(.system(size: 19)).foregroundStyle(T.text).focused($on).autocorrectionDisabled().submitLabel(.go)
         .onSubmit { if all.indices.contains(seek.at) { desk.take(all[seek.at]) } else { on = true } }
         .onKeyPress(keys: [.upArrow, .downArrow, .escape], phases: [.down, .repeat]) { k in
           if k.key == .escape { if !desk.menuKey(.escape) { desk.seek = nil } } else if !all.isEmpty { seek.at = min(all.count - 1, max(0, seek.at + (k.key == .downArrow ? 1 : -1))) }

@@ -77,6 +77,15 @@ PLIST
   if [ "$app" = discord ]; then mkdir -p "$to/Resources/gateway"; cp ../channel/gateway/*.ts "$to/Resources/gateway/"; cp ../channel/NOTICE ../channel/LICENSE-APACHE-2.0 "$to/Resources/gateway/"; fi
   # programs of oracles may draw in it (docs/plan-guests.md)
   [ "$app" != desk ] || [ -n "$solo" ] || scripts/guest-point.sh "dist/$name.app"
+  # the widget of an oracle's own app (Sources/OracleWidget): a program inside it, in a closed room that may read what the app wrote down for it, and nothing else
+  if [ -n "$solo" ]; then
+    swift build -c release --scratch-path .build-release --product OracleWidget
+    w="$to/PlugIns/OracleWidget.appex/Contents"; mkdir -p "$w/MacOS"; cp .build-release/release/OracleWidget "$w/MacOS/OracleWidget.new" && mv "$w/MacOS/OracleWidget.new" "$w/MacOS/OracleWidget"
+    plutil -create xml1 "$w/Info.plist"
+    for kv in "CFBundleIdentifier=com.buildwithoracle.ocnext.$id.widget" CFBundleExecutable=OracleWidget CFBundleName=OracleWidget "CFBundleDisplayName=$SOLO_NAME" 'CFBundlePackageType=XPC!' "CFBundleShortVersionString=${ver%%-*}" "CFBundleVersion=${ver##*.}" LSMinimumSystemVersion=26.0 CFBundleInfoDictionaryVersion=6.0 CFBundleDevelopmentRegion=en "OracleSolo=$solo"; do plutil -insert "${kv%%=*}" -string "${kv#*=}" "$w/Info.plist"; done
+    plutil -insert CFBundleSupportedPlatforms -json '["MacOSX"]' "$w/Info.plist"; plutil -insert NSExtension -json '{"NSExtensionPointIdentifier":"com.apple.widgetkit-extension"}' "$w/Info.plist"
+    codesign --force --options runtime --entitlements scripts/widget.entitlements --sign "${sign:--}" "$to/PlugIns/OracleWidget.appex" || codesign --force --options runtime --entitlements scripts/widget.entitlements --sign - "$to/PlugIns/OracleWidget.appex"
+  fi
   # (--options runtime: no variable of whoever starts it can put other code into it, and no debugger holds on to it. Oracle One's item in the Keychain is open to whatever runs in there)
   codesign --force --options runtime ${rights[@]+"${rights[@]}"} --sign "${sign:--}" "dist/$name.app" || { echo "signed ad hoc: the key chain gave no certificate" >&2; codesign --force --options runtime --sign - "dist/$name.app"; }
   echo "dist/$name.app"

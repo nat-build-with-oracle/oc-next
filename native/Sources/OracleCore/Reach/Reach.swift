@@ -86,6 +86,8 @@ public final class Reach: Reaching, @unchecked Sendable {
   private let panesOnly: Bool
   /// who sleeps (Sleeping.swift), and who is being woken just now
   let book: NapBook
+  /// its notes by what they mean (HomeMind.swift)
+  let minds: HomeMinds
   /// where those who sit in a room that was made here have come from (Gather.swift)
   let homes: Booklet<Home>
   /// who turns sound into words on this Mac, if anybody does (Hearing.swift). Read each time: it is asked for seldom, and somebody may have written it just now
@@ -142,6 +144,7 @@ public final class Reach: Reaching, @unchecked Sendable {
     sent = Self.folder(file == nil)
     room = Self.room(sent, own, isMadeUp: file == nil)
     book = NapBook(notes ?? file?.deletingLastPathComponent(), "sleeping.json")
+    minds = HomeMinds(notes ?? file?.deletingLastPathComponent(), embed: shell is DemoShell ? HomeMinds.madeUp : HomeMinds.ollama)
     homes = Booklet(notes ?? file?.deletingLastPathComponent(), "homes.json")
     voiceFile = (notes ?? file?.deletingLastPathComponent())?.appending(path: "voice.json")
     _every = every

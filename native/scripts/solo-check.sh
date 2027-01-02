@@ -19,6 +19,11 @@ go says demo-co/solis-oracle "reply=how is the sun;wait=1.5;sent;two"
 go every demo-co/solis-oracle "call=oracle:Solis;wait=.8;tree=$out/every.tree;press=Close;wait=.8;two"
 go home demo-co/solis-oracle "where;ownhome;wait=1;where;tree=$out/home1.tree;shot=$out/home1.png;ownhome=issues;wait=.3;tree=$out/home2.tree;press=Three days of the meter are missing;wait=.8;tree=$out/home3.tree;shot=$out/home3.png;press=Talk about it;wait=.5;where;goes"
 go paper demo-co/solis-oracle "ownhome=pulls;wait=1;tree=$out/home5.tree;ownhome=labs;wait=.3;tree=$out/home6.tree;ownhome=inbox;wait=.3;press=the roof gate;wait=.8;tree=$out/home7.tree;press=Back;wait=.3;press=All read;wait=.3;tree=$out/home8.tree"
+go asks demo-co/solis-oracle "ownasks=why is my robot deaf;wait=1.5;tree=$out/asks1.tree;shot=$out/asks1.png;press=quiet bot;wait=.8;tree=$out/asks2.tree" --clerk /usr/bin/false
+go asksday demo-co/solis-oracle "ownasks=sunshine forecast;wait=1.5;tree=$out/asks3.tree"
+for w in one two; do for k in a b.part; do mkdir -p "$out/handed-$w/$k"; done; printf 'see https://example.com/gate' > "$out/handed-$w/a/-words.txt"; echo "six o'clock" > "$out/handed-$w/a/gate times.txt"; cp icons/desk.png "$out/handed-$w/a/gate.png"; echo half > "$out/handed-$w/b.part/half.txt"; done
+go handed demo-co/solis-oracle "handed=$out/handed-one;wait=1.5;tree=$out/handed1.tree;shot=$out/handed1.png;two"
+go handeddesk - "handed=$out/handed-two;wait=1;tree=$out/handed2.tree;shot=$out/handed2.png;press=River;wait=1.5;two;tree=$out/handed3.tree"
 go ownapp - "watch=Solis;wait=.6;tree=$out/ownapp.tree;shot=$out/ownapp.png;ownapp;wait=1;shot=$out/ownask.png"
 go none demo-co/nobody-oracle "two;tree=$out/none.tree"
 go like demo-co/sol-oracle "two"
@@ -35,6 +40,7 @@ if [ "${APP:-yes}" = yes ]; then
 fi
 wait
 ls "$out" > "$out/there"
+k="$(ls "$out"/asks.data/meanings/*.notes 2> /dev/null | head -1)"; [ -n "$k" ] && grep -aq quiet-bot "$k" && ! grep -aq "hears nothing" "$k" && [ "$(stat -f %Lp "$k")" = 600 ] && echo ok > "$out/kept" || echo no > "$out/kept"
 check "it opens by itself, and there is one card" own '^TWO (left|right) Solis@[a-z]+\*? '
 check "  nobody stands at the sides" own '^FACES  OPEN Solis$'
 check "  all its places are there" own.tree 'attic' && check "  and here" own.tree 'studio' && check "  and in the other account" own.tree 'garden ada'
@@ -49,6 +55,12 @@ check "words to all its places have their card" every.tree 'Solis' && check "  a
 check "its home is a tab" home '^TAB home' && check "  with what came into its inbox" home1.tree 'the roof gate' && check "  the issues of its repository" home2.tree 'Three days of the meter' && check "  and no pull request among them" home2.tree "comes from two models" not
 check "  an issue is read there" home3.tree 'ask the meter again' && check "  and talked about in the chat, in words that wait in the field" home '^GOES chat About issue #38'
 check "  pull requests" home5.tree "comes from two models" && check "  labs" home6.tree 'sun from pictures' && check "  a letter is read" home7.tree 'six' && check "  and then none is new" home8.tree 'All read' not
+check "its memory is asked in a sentence, and finds what means that in other words" asks1.tree 'quiet bot' && check "  with the part that says so" asks1.tree 'hears nothing when two' && check "  and nothing that is about something else" asks1.tree 'the roof gate|roof gate opens' not && check "  a note opens from there" asks2.tree 'Talk about it'
+check "  both ways in one list, each note once" asks3.tree 'two models' && [ "$(grep -c 'Button "two models' "$out/asks3.tree")" = 1 ] && echo ok > "$out/once"; check "  once" once ok
+check "  the numbers are kept, and not the words" kept ok
+check "what another app shared waits in the field of this oracle" handed1.tree 'gate times.txt' && check "  the picture, too" handed1.tree 'gate.png' && check "  and the words" handed '^TWO .*see https://example.com/gate' && check "  what is still on its way is left alone" handed1.tree 'half.txt' not
+ls "$out/handed-one" > "$out/handed.left"; check "  that stays there, and the rest is taken" handed.left '^b.part$' && check "  once" handed.left '^a$' not
+check "in Oracle Desk it asks for whom" handed2.tree 'Image "Forward"' && check "  and then it waits in that field" handed3.tree 'gate times.txt' && check "  of the one that was chosen" handeddesk '^TWO (left|right) River@'
 check "Oracle Desk has a way to its own app" ownapp.tree 'Open its own app' && check "  and looks for the right one" ownapp '^OWNAPP demo-co-solis-oracle' && check "  which is not in such an app itself" own.tree 'Open its own app' not && [ "$(grep -c 'Button "Home"' "$out/ownapp.tree")" = 1 ] && echo ok > "$out/onehome"; check "  nor is there a home on the card in Oracle Desk" onehome ok
 check "one that is nowhere: the window says so" none.tree 'It is open on no computer' && check "  and has no button for an idea" none.tree 'Idea' not
 check "a name that only begins like it is another oracle" like 'Solis' not

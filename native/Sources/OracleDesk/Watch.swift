@@ -56,6 +56,8 @@ import SwiftUI
   var isHome = false { didSet { if isHome { (isScreen, isCanvas, isMission) = (false, false, false) } } }
   /// which part of that is looked at
   var homePart = "inbox"
+  /// what somebody else wants to have looked up in its memory (a check, the widget)
+  var homeAsk: String?
   /// it has no app of its own yet, and the person is asked (OwnApp.swift)
   var offersApp = false
   func toChat() { (isScreen, isCanvas, isMission, isHome) = (false, false, false, false) }
