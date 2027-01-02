@@ -148,8 +148,9 @@ extension PluginHost {
     freshen(id, l, w)
     if !again, let v = l.views[key] {
       let age = Date.now.timeIntervalSince(v.at)
+      if place == .screen { deviceLooked = .now }
       // (calm comes first: an oracle that changes its state all the time would else have it asked all the time)
-      if age < (v.seen.stopped == .busy ? Self.short : calm ? Self.calm : v.seen.rev != l.rev ? Self.pause : Self.old) { return v.seen }
+      if age < (v.seen.stopped == .busy ? Self.short : calm ? Self.calm : v.seen.rev != l.rev ? Self.pause : Self.old) { return glancing(v.seen, place) }
     }
     var seen = PluginSeen(rev: l.rev)
     do {
@@ -163,7 +164,14 @@ extension PluginHost {
     }
     if let was = l.views[key], was.seen.sum != seen.sum { count(id) { $0.changes += 1 } }
     l.views[key] = (.now, seen)
-    return seen
+    return glancing(seen, place)
+  }
+  /// What each of them does stands beside what the plugin said: it is laid on here, and the plugin does not know it
+  private func glancing(_ s: PluginSeen, _ p: PluginPlace) -> PluginSeen {
+    guard p == .screen, !glances.isEmpty else { return s }
+    var s = s
+    for i in s.who.indices { s.who[i].glance = glances[s.who[i].chat] }
+    return s
   }
   /// The person pressed a button. It counts when one of that name and value stands in the newest view; and only from a press come notes
   public func press(_ id: String, _ place: PluginPlace, size: PackSize? = nil, _ press: String, _ value: String, lang: String) async -> PluginPressed {

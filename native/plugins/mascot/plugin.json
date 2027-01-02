@@ -1,6 +1,6 @@
 { "api": 1,
   "name": { "th": "แหมวบนจอ", "en": "Kitten" },
-  "about": { "th": "แหมวเดินอยู่ริมล่างของจอ มาเรียกเมื่อมี oracle รอคุณ", "en": "A kitten at the lower edge of the screen. It comes and calls when an oracle waits for you" },
+  "about": { "th": "แหมวของ oracle ที่ทำงานล่าสุดสามตัว อยู่บนจอ กวักมือเมื่อมีใครรอคุณ ลากไปวางตรงไหนก็ได้", "en": "A kitten on the screen for each of the three oracles that began work last. It waves when one waits for you, and stays where you put it" },
   "icon": "cat",
   "colour": "gold",
   "wants": { "agents": { "th": "ดูว่าใครรอคุณ และใครทำงานอยู่", "en": "to see who waits for you, and who works" } },

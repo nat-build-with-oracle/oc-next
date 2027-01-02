@@ -7,17 +7,16 @@ import SwiftUI
 /// is one finished picture in one layer, and nothing of it is drawn again
 @MainActor final class MascotStage: NSObject {
   /// the kitten, and its name over it
-  static let size = CGSize(width: 120, height: Kittens.size.height + 24)
+  static let size = CGSize(width: 170, height: Kittens.size.height + 42)
   private unowned let of: MascotOne
   /// points and pictures in a second: who calls comes quickly, who works takes its time
   private var speed = 150.0, feet = 16.0, then: () -> Void = {}
-  private(set) var name: String?, colour: String?
+  private(set) var name: String?, colour: String?, does: String?
   private let body = NSPanel.clear(size), view: MascotView
   private var words: NSPanel?, link: CADisplayLink?, last: CFTimeInterval = 0, gone = 0.0, steps: [MascotMind.Step] = [], say: String?, side = ""
   /// the screen it is on: the one with the mouse, where the person is
   private var screen = MascotStage.near()
-  /// from 0 to 1 along its lower edge
-  private(set) var x = 1.0, picture = "", said: String?, frames = 0
+  private(set) var at = MascotSpot(1), picture = "", said: String?, frames = 0
   var isMoving: Bool { link != nil }
 
   init(_ of: MascotOne) {
@@ -26,7 +25,7 @@ import SwiftUI
     body.contentView = view
     view.stage = self
   }
-  func close() { stop(); hush(); body.orderOut(nil) }
+  func close() { bin?.orderOut(nil); bin = nil; stop(); hush(); body.orderOut(nil) }
 
   // ── where ──
   private static func near() -> CGRect { (NSScreen.screens.first { $0.frame.contains(NSEvent.mouseLocation) } ?? NSScreen.screens.first)?.frame ?? .zero }
@@ -34,13 +33,13 @@ import SwiftUI
   @discardableResult func follows() -> Bool { let s = Self.near(); guard s != screen, !Boot.shared.isStage else { return false }; screen = s; return true }
   private var its: NSScreen? { NSScreen.screens.first { $0.frame == screen } ?? NSScreen.screens.first }
   private var room: CGRect { its?.visibleFrame ?? .zero }
-  private var way: Double { max(1, room.width - Self.size.width) }
-  func stand(_ to: Double) {
-    x = min(1, max(0, to))
+  var way: CGSize { CGSize(width: max(1, room.width - Self.size.width), height: max(1, room.height - Self.size.height)) }
+  func stand(_ to: MascotSpot) {
+    at = to
     // (a check has it past the edge of the last screen, where nobody looks)
-    let at = Boot.shared.isStage ? CGPoint(x: (NSScreen.screens.map(\.frame.maxX).max() ?? 0) - 1, y: 0) : CGPoint(x: (room.minX + way * x).rounded(), y: room.minY)
+    let spot = Boot.shared.isStage ? CGPoint(x: (NSScreen.screens.map(\.frame.maxX).max() ?? 0) - 1, y: 0) : CGPoint(x: (room.minX + way.width * to.x).rounded(), y: (room.minY + way.height * to.y).rounded())
     if Boot.shared.isStage { body.level = .normal }
-    body.setFrameOrigin(at)
+    body.setFrameOrigin(spot)
     if !body.isVisible { if Boot.shared.isStage { body.orderBack(nil) } else { body.orderFrontRegardless() } }
     if let words { words.setFrameOrigin(beside(words.frame.size)) }
   }
@@ -53,11 +52,10 @@ import SwiftUI
     guard let s = steps.first else { let f = then; then = {}; f(); return }
     switch s {
     case .show(let p): steps.removeFirst(); show(p, say); next()
-    case .gone: steps.removeFirst(); next()
     case .walk(let to):
       hush()
       if Mascot.isStill { steps.removeFirst(); stand(to); next(); return }
-      side = to < x ? "-left" : ""
+      side = to.x < at.x ? "-left" : ""
       (last, gone) = (0, 0)
       draw("walk-1" + side)
       // (of the screen and not of its window: that one says nothing while macOS thinks that nobody sees it, and it would stand in mid-step)
@@ -73,19 +71,26 @@ import SwiftUI
     (last, frames) = (l.timestamp, frames + 1)
     gone += passed
     draw("walk-\(Int(gone * feet) % max(1, Kittens.frames("walk", colour).count) + 1)" + side)
-    let by = passed * speed / way
-    if abs(to - x) <= by { stand(to); end(); steps.removeFirst(); next() } else { stand(x + (to > x ? by : -by)) }
+    let dx = (to.x - at.x) * way.width, dy = (to.y - at.y) * way.height, left = (dx * dx + dy * dy).squareRoot(), part = left > 0 ? passed * speed / left : 1
+    if part >= 1 { stand(to); end(); steps.removeFirst(); next() } else { stand(MascotSpot(at.x + (to.x - at.x) * part, at.y + (to.y - at.y) * part)) }
   }
   private func end() { link?.invalidate(); link = nil }
   /// it stays where it is now
-  func stop() { if link != nil { end(); of.stopped(at: x) }; (steps, then) = ([], {}) }
+  func stop() { if link != nil { end(); of.stopped(at: at) }; (steps, then) = ([], {}) }
   func show(_ p: Parts.Mascot.Pose, _ say: String?) {
-    draw(p.rawValue)
+    draw(Kittens.look(p, kind))
     view.body.removeAnimation(forKey: "pose")
-    if !Mascot.isStill, let a = Kittens.moves(p, colour) { view.body.add(a, forKey: "pose") }
+    if !Mascot.isStill, let a = Kittens.moves(p, colour, kind) { view.body.add(a, forKey: "pose") }
     if let say { speak(say) } else { hush() } }
   private func draw(_ name: String) { guard name != picture else { return }; picture = name; if name.hasPrefix("walk") { view.body.removeAnimation(forKey: "pose") }; view.body.contents = Kittens.picture(name, colour) }
   /// whose it is
+  private var kind: Doing.Kind?
+  func says(_ does: String?, _ kind: Doing.Kind?) {
+    if does != self.does { self.does = does; tag() }
+    guard kind != self.kind else { return }
+    self.kind = kind
+    if bin == nil, link == nil, let p = of.mind.pose { show(p, said) }
+  }
   func dress(name: String?, colour: String?) {
     guard name != self.name || colour != self.colour else { return }
     (self.name, self.colour) = (name, colour)
@@ -94,7 +99,7 @@ import SwiftUI
     if said == nil { hush() }
   }
   /// its name; while it speaks, its words say that
-  private func tag() { view.wears(said == nil ? name.flatMap { Kittens.words($0, says: false, isDark: NSApp.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua) } : nil) }
+  private func tag() { view.wears(said == nil ? name.flatMap { Kittens.words($0, does: does, says: false, isDark: NSApp.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua) } : nil) }
 
   // ── its words ──
   private func speak(_ s: String) {
@@ -115,14 +120,42 @@ import SwiftUI
 
   // ── from the hand ──
   func pressed() { of.pressed() }
-  func taken() { of.taken(); hush(); draw("idle") }
-  func dragged(_ by: CGFloat) { stand(x + by / way) }
-  func letGo() { of.put(x) }
+  func taken() {
+    of.taken(); hush(); draw("held")
+    view.body.removeAnimation(forKey: "pose")
+    if !Motion.isLess { view.body.add(Kittens.swings(colour), forKey: "pose") }
+    // (the mouse has it by the neck)
+    if !Boot.shared.isStage {
+      let m = NSEvent.mouseLocation, k = Kittens.size
+      stand(MascotSpot((m.x - (Self.size.width - k.width) / 2 - Kittens.nape.x * k.width - room.minX) / way.width, (m.y - (1 - Kittens.nape.y) * k.height - room.minY) / way.height))
+    }
+    let p = NSPanel.clear(CGSize(width: Kittens.binSize, height: Kittens.binSize)), v = NSView(frame: CGRect(origin: .zero, size: p.frame.size))
+    v.wantsLayer = true
+    (p.contentView, p.ignoresMouseEvents) = (v, true)
+    bin = p
+    (isOver, isArmed) = (false, false)
+    v.layer?.contents = Kittens.bin(isOpen: false)
+    binned()
+    p.order(.below, relativeTo: body.windowNumber)
+  }
+  /// The bin is there while one is in the hand, in the middle of the lower edge. It counts only after the kitten was somewhere else: one that stood right there is not thrown away by a small push
+  private var bin: NSPanel?, isOver = false, isArmed = false
+  private func binned() {
+    guard let bin else { return }
+    let r = its?.visibleFrame ?? .zero, c = CGPoint(x: r.midX, y: r.minY + 20 + Kittens.binSize / 2), far = hypot(body.frame.midX - c.x, body.frame.minY + Kittens.size.height / 2 - c.y)
+    bin.setFrameOrigin(CGPoint(x: c.x - Kittens.binSize / 2, y: c.y - Kittens.binSize / 2))
+    if far > Kittens.near { isArmed = true }
+    let now = isArmed && far < Kittens.near
+    if now != isOver { isOver = now; bin.contentView?.layer?.contents = Kittens.bin(isOpen: now) }
+  }
+  func dragged(_ x: CGFloat, _ y: CGFloat) { stand(MascotSpot(at.x + x / way.width, at.y + y / way.height)); binned() }
+  func letGo() { view.body.removeAnimation(forKey: "pose"); bin?.orderOut(nil); bin = nil; if isOver { of.threw() } else { of.put(at) } }
   func menu() -> NSMenu {
     let m = NSMenu()
-    for (t, a) in [(L("พักหนึ่งชั่วโมง", "Rest for an hour"), #selector(rest)), (L("เก็บแหมว", "Put away"), #selector(away))] { let i = NSMenuItem(title: t, action: a, keyEquivalent: ""); i.target = self; m.addItem(i) }
+    for (t, a) in [(L("เก็บตัวนี้วันนี้", "Put this one away for today"), #selector(throwsAway)), (L("พักทุกตัวหนึ่งชั่วโมง", "All rest for an hour"), #selector(rest)), (L("เก็บแหมวทุกตัว", "Put all away"), #selector(away))] { let i = NSMenuItem(title: t, action: a, keyEquivalent: ""); i.target = self; m.addItem(i) }
     return m
   }
+  @objc private func throwsAway() { of.threw() }
   @objc private func rest() { of.rest() }
   @objc private func away() { of.putAway() }
 
@@ -156,8 +189,8 @@ private final class MascotView: NSView {
   override func mouseDragged(with e: NSEvent) {
     guard let was = from else { return }
     let now = NSEvent.mouseLocation
-    if !isHeld { guard abs(now.x - was.x) > 4 else { return }; isHeld = true; stage?.taken() }
-    stage?.dragged(now.x - was.x)
+    if !isHeld { guard max(abs(now.x - was.x), abs(now.y - was.y)) > 4 else { return }; isHeld = true; stage?.taken() }
+    stage?.dragged(now.x - was.x, now.y - was.y)
     from = now
   }
   override func mouseUp(with e: NSEvent) { if isHeld { stage?.letGo() } else if from != nil { stage?.pressed() }; (from, isHeld) = (nil, false) }

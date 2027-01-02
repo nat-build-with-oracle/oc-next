@@ -127,6 +127,8 @@ public final class Reach: Reaching, @unchecked Sendable {
   /// more of a transcript's end than usual, when somebody asked for older messages; what the last reading had; and the person's last
   /// words there, which stay known when the oracle works on for hours and they are no longer in the part that is read
   private var wants: [String: Int] = [:], had: [String: Int] = [:], lastWords: [String: WireMessage?] = [:]
+  /// where a transcript stood at the last `glance`
+  private var glanced: [String: String] = [:]
   static let usual = 4_000_000
 
   /// a purrbot, and what it said last
@@ -503,6 +505,14 @@ public final class Reach: Reaching, @unchecked Sendable {
     guard let r = try await read(s, etag: same ? etag : nil, bytes: bytes) else { return nil }
     if let b = body(s) { lock.withLock { had[b.session] = bytes } }
     return r
+  }
+  /// (It looks at the same place as `read`, but keeps nothing of it and looks for nobody's last words: 200 kB, and one line when nothing has changed)
+  public func glance(_ s: String) async -> Glance? {
+    guard let b = body(s), !b.pane.isEmpty else { return nil }
+    let had = lock.withLock { glanced[b.session] }
+    guard let d = try? await shell.run(Scripts.transcript(b.session, had: had, bytes: 200_000), in: b.account, wait: 8), let got = try? Reading.transcript(d, had: had) else { return nil }
+    lock.withLock { glanced[b.session] = got.etag }
+    return Glance(Transcript.messages(got.messages))
   }
   /// so many bytes of its end. nil: the same as at `etag`
   func read(_ s: String, etag: String?, bytes: Int) async throws -> (messages: [WireMessage], etag: String?)? {

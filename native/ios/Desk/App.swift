@@ -33,7 +33,6 @@ struct Root: View {
         // (a keyboard makes the sidebar shorter, not the page)
         .ignoresSafeArea(.keyboard)
       if let o = desk.opener { NewSession(desk: desk, o: o).transition(.opacity) }
-      KittenWalk(desk: desk)
       Sides(desk: desk).opacity(desk.opener == nil ? 1 : 0).allowsHitTesting(desk.opener == nil).ignoresSafeArea(.keyboard)
       Corner(desk: desk).opacity(desk.opener == nil ? 1 : 0).allowsHitTesting(desk.opener == nil)
       Dock(desk: desk)
@@ -48,6 +47,7 @@ struct Root: View {
       if let p = desk.plan { RoomMaker(desk: desk, p: p).transition(.opacity) }
       MenuLayer(desk: desk)
       Zones(desk: desk).ignoresSafeArea(.keyboard)
+      KittenWalk(desk: desk)
       SleepAlert(desk: desk)
       SproutCard(desk: desk)
       YesCard(desk: desk)

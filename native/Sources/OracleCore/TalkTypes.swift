@@ -41,6 +41,25 @@ public struct Step: Identifiable, Equatable, Sendable {
   }
 }
 
+/// What one does now, in short, for a place with room for a few words: the tool and the file, never a command, for one may have a key in it and the screen may be shown to others
+public struct Glance: Codable, Equatable, Sendable {
+  public var doing: Doing
+  /// of its own plan: so many are done, of so many
+  public var done: Int?, of: Int?
+  public init(_ d: Doing, done: Int? = nil, of: Int? = nil) {
+    let hasFile = ["Read", "Edit", "MultiEdit", "NotebookEdit", "Write"].contains(d.tool ?? "")
+    let name = hasFile ? d.detail.map { PluginText.short(($0 as NSString).lastPathComponent, most: 28) } : nil
+    (doing, self.done, self.of) = (Doing(d.kind, tool: d.tool, detail: name), done, of)
+  }
+  /// the last thing in a talk that goes on
+  public init?(_ all: [Message]) {
+    guard let m = all.last else { return nil }
+    let plan = all.last { !$0.plan.isEmpty }?.plan ?? [], done = plan.count { $0.state == .done }
+    let s = m.steps.last, isTool = m.author == .oracle && s?.kind == .tool && s?.state == .running
+    let d = isTool ? Doing(.tool, tool: s?.tool, detail: s?.detail) : Doing(m.author == .oracle && !m.text.isEmpty ? .write : .think)
+    self.init(d, done: plan.isEmpty ? nil : done, of: plan.isEmpty ? nil : plan.count)
+  }
+}
 /// one line of the oracle's own plan (its to-do list)
 public struct Todo: Identifiable, Equatable, Sendable {
   public enum State: String, Sendable { case todo, doing, done }
