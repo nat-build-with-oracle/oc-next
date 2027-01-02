@@ -258,7 +258,7 @@ private struct RoomSeat: View {
           // (on a phone its chat is as large as the screen anyway)
           if !slim { Button { desk.alone(w) } label: { Image(systemName: "arrow.up.left.and.arrow.down.right").font(.system(size: 12, weight: .bold)).foregroundStyle(T.text2).frame(width: Hand.level + 4, height: Hand.level + 4).background(T.ink(0.07), in: .circle).contentShape(Circle()) }.buttonStyle(.plain).hand().help(L("คุยตัวต่อตัว เต็มจอ", "Alone with it, in full screen")).accessibilityLabel(L("คุยกับ \(name) ตัวเดียว เต็มจอ", "Alone with \(name), in full screen")) }
           Button { desk.leaveRoom(); desk.look(s) } label: { Image(systemName: "arrow.up.forward").font(.system(size: 13, weight: .bold)).foregroundStyle(T.text2).frame(width: Hand.level + 4, height: Hand.level + 4).background(T.ink(0.07), in: .circle).contentShape(Circle()) }.buttonStyle(.plain).hand().help(L("เปิดแชทของมัน", "Open its chat")).accessibilityLabel(L("เปิดแชทของ \(name)", "Open the chat of \(name)"))
-        }.padding(.leading, 14).padding(.trailing, 10).padding(.vertical, 9)
+        }.padding(.leading, 14).padding(.trailing, 10).padding(.vertical, 9).contentShape(Rectangle()).modifier(FillsByTwo { if !slim { desk.alone(w) } })
         Rectangle().fill(T.line).frame(height: 1)
         WatchTalk(desk: desk, w: w, s: s).opacity(s.isAsleep ? 0.6 : 1)
         if let p = w.problem { Txt(p, .small, T.danger).lineLimit(3).fixedSize(horizontal: false, vertical: true).padding(.horizontal, 16).padding(.vertical, 8).frame(maxWidth: .infinity, alignment: .leading) }
