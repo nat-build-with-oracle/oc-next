@@ -21,15 +21,31 @@ extension Watch {
   }
 }
 
+extension Both {
+  /// the same, for the field of several
+  func takesLastShot(_ reach: any Reaching) {
+    Task {
+      guard await LastShot.allow() else { problem = L("แอปยังไม่ได้รับอนุญาตให้ดูรูป เปิดได้ที่ Settings > Apps > Oracle Desk > Photos", "This app may not see your photos yet. Settings > Apps > Oracle Desk > Photos"); return }
+      guard let f = await LastShot.file() else { problem = L("ไม่พบภาพแคปหน้าจอ", "There is no picture of the screen"); return }
+      attach(f.lastPathComponent, f, reach) { f }
+      focus.take()
+    }
+  }
+}
+
+/// over the field of one chat; and over the one of several, where nothing is asked of all of them by one touch: there it is the picture and Paste
 struct FieldMoons: ViewModifier {
-  let desk: Desk, w: Watch, s: Session
+  let desk: Desk
+  private let one: (w: Watch, s: Session)?, b: Both?, focus: ComposerFocus, draft: String, id: String, mayOpen: Bool
+  init(desk: Desk, w: Watch, s: Session) { (self.desk, one, b, focus, draft, id, mayOpen) = (desk, (w, s), nil, w.focus, w.draft, s.id, w.asks == nil) }
+  init(desk: Desk, b: Both, isOpen: Bool) { (self.desk, one, self.b, focus, draft, id, mayOpen) = (desk, nil, b, b.focus, b.draft, "", isOpen) }
   private enum Kind: String, CaseIterable { case shot, mission, tree, canvas, paste }
   @State private var isOpen = false
   @State private var over: Kind?
   @State private var places: [Kind: CGRect] = [:]
   @State private var look: UIImage?
   /// (a worktree only where there is a repository to branch from)
-  private var known: [Kind] { Kind.allCases.filter { $0 != .tree || desk.splitsFrom(s) != nil } }
+  private var known: [Kind] { one.map { o in Kind.allCases.filter { $0 != .tree || desk.splitsFrom(o.s) != nil } } ?? [.shot, .paste] }
   private var kinds: [Kind] { known.filter { $0 != .paste || UIPasteboard.general.hasStrings || UIPasteboard.general.hasImages } }
   func body(content: Content) -> some View {
     content.overlay(alignment: .top) {
@@ -42,14 +58,14 @@ struct FieldMoons: ViewModifier {
         }.frame(height: 1, alignment: .bottom)
       }
     }
-    .onAppear { w.focus.held = held }.onChange(of: s.id) { close(); w.focus.held = held }.onChange(of: w.draft) { if isOpen { close() } }.onDisappear { w.focus.held = nil }
+    .onAppear { focus.held = held }.onChange(of: id) { close(); focus.held = held }.onChange(of: draft) { if isOpen { close() } }.onDisappear { focus.held = nil }
     .sensoryFeedback(.selection, trigger: over) { _, new in new != nil }.sensoryFeedback(.impact(weight: .medium), trigger: isOpen) { _, new in new }
-    .accessibilityActions { if w.asks == nil { ForEach(known, id: \.self) { k in Button(words(k).full) { takes(k) } } } }
+    .accessibilityActions { if mayOpen { ForEach(known, id: \.self) { k in Button(words(k).full) { takes(k) } } } }
   }
   private func held(_ state: UIGestureRecognizer.State, _ p: CGPoint) {
     switch state {
     case .began:
-      guard w.asks == nil else { return }
+      guard mayOpen else { return }
       (over, look) = (nil, nil)
       withAnimation(Motion.isLess ? nil : .spring(duration: 0.3, bounce: 0.28)) { isOpen = true }
       Task { look = await LastShot.look() }
@@ -71,7 +87,7 @@ struct FieldMoons: ViewModifier {
     }
   }
   private func moon(_ k: Kind, _ i: Int) -> some View {
-    let t = words(k), on = over == k, last = kinds.count - 1, lift = CGFloat(min(i, last - i)) * 16, isDim = s.isAsleep && (k == .mission || k == .canvas)
+    let t = words(k), on = over == k, last = kinds.count - 1, lift = CGFloat(min(i, last - i)) * 16, isDim = one?.s.isAsleep == true && (k == .mission || k == .canvas)
     return Button { takes(k) } label: {
       VStack(spacing: 6) {
         ZStack {
@@ -86,6 +102,8 @@ struct FieldMoons: ViewModifier {
   }
   private func takes(_ k: Kind) {
     close()
+    if let b { if k == .shot { b.takesLastShot(desk.reach) } else { b.focus.pastes() }; return }
+    guard let (w, s) = one else { return }
     switch k {
     case .shot:
       w.takesLastShot(desk.reach)

@@ -103,6 +103,8 @@ final class Taps: XCTestCase {
     app.launchArguments = (env["ARGUMENTS"] ?? "--demo").split(separator: " ").map(String.init)
     // with a test purrbot (SIMCTL_CHILD_OC_NEXT_ENGINE, as for an app that is not opened by a test)
     if let e = env["ENGINE"], !e.isEmpty { app.launchEnvironment["OC_NEXT_ENGINE"] = e }
+    // (made-up oracles who sit together: TEST_RUNNER_ROOM=1)
+    if let r = env["ROOM"], !r.isEmpty { app.launchEnvironment["OC_NEXT_ROOM"] = r }
     app.launch()
     XCTAssert(app.wait(for: .runningForeground, timeout: 20))
     if XCUIDevice.shared.orientation != .portrait { XCUIDevice.shared.orientation = .portrait; try await Task.sleep(for: .seconds(1)) }

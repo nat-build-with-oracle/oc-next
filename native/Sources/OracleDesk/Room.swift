@@ -85,14 +85,10 @@ extension Desk {
   }
   func tellRoom() {
     guard let t = seats else { return }
-    let text = t.both.draft.trimmingCharacters(in: .whitespacesAndNewlines), to = t.hears
-    guard !text.isEmpty, !to.isEmpty else { return }
-    if Horn.isCommand(text), to.count > 1, !t.both.isAsked { t.both.isAsked = true; return }
-    // (words say who else hears them: so nobody answers as if it were the only one)
-    let all = to.map(called).joined(separator: " + "), whom = "room \(t.name)" + (all.count + t.name.count < 52 ? ": " + all : ", \(to.count) oracles")
-    let words = Horn.isCommand(text) || to.count == 1 ? text : "[⌘J from Oracle Desk → \(whom)] \(text)"
-    t.both.draft = ""
-    for w in to { w.says(words, reach) }
+    tells(t.both, t.hears) { to in
+      let all = to.map(self.called).joined(separator: " + ")
+      return "room \(t.name)" + (all.count + t.name.count < 52 ? ": " + all : ", \(to.count) oracles")
+    }
   }
 }
 

@@ -1,6 +1,6 @@
 #!/bin/bash
 # Rooms in Oracle Desk: who sits together in herdr stands together in the app, side by side, and hears one word. On made-up computers, without a mouse. After a release build:   scripts/rooms.sh
-# EXE= another binary. Fourteen runs at the same time, about 30 seconds
+# EXE= another binary. Seventeen runs at the same time, about 30 seconds
 set -uo pipefail
 cd "$(dirname "$0")/.."
 exe="${EXE:-.build-release/release/OracleDesk}"; out="$(mktemp -d)"; n=0; bad=0
@@ -14,6 +14,10 @@ go say "room=evening;wait=2;rooms;note=said;roomsay=Good night;wait=6;rooms" $R
 go one "room=evening;wait=2;roomout=Kettle;rooms;roomsay=Only you three;wait=6;rooms" $R
 go command "room=evening;wait=2;roomsay=/recap;rooms;note=again;roomsay=/recap;wait=1;rooms" $R
 go pack "tree=$out/pack0.tree;room=evening;wait=1;roomsay=Good night;room=;wait=.7;tree=$out/pack.tree;press=Room evening-table, 4 working;wait=.6;rooms" $R
+sips -s format png /System/Library/CoreServices/DefaultDesktop.heic --resampleWidth 300 --out "$out/a.png" > /dev/null 2>&1 || cp "$(ls ../docs/pictures/*.png | head -1)" "$out/a.png"
+go bag "room=evening;wait=2;tree=$out/empty.tree;roombag=$out/a.png;wait=1;tree=$out/bag.tree;roomsay=Look at this;wait=6;tree=$out/sent.tree;rooms" $R
+go lost "room=evening;wait=2;roombag=$out/nowhere.png;wait=1;roomsay=Look at this;wait=2;tree=$out/lost.tree;rooms" $R
+go speak "room=evening;wait=1;roomspeak;wait=.5;tree=$out/speak.tree" $R
 go shape "room=evening;wait=1;tree=$out/shape.tree;shape=grid;shape=columns;shape=large;roomturn=1;wait=.5;tree=$out/shaped.tree;press=Make Lantern large;wait=.5;shape=;rooms" $R
 go out "room=evening;wait=1;room=;wait=.3;note=out;rooms" $R
 go night "room=evening;wait=2;roomsleep;wait=6;rooms;note=morning;roomwake;wait=1.5;rooms" $R
@@ -46,6 +50,9 @@ check "it stands on the page with its name" page.tree 'Room evening-table, Atlas
 check "inside everybody has a seat, and what was said is read" in '^SEATS evening-table: Atlas read [2-9], Kettle read [2-9], Lantern read [2-9], Harbor read [2-9] [|] hear it: Atlas, Kettle, Lantern, Harbor$'
 check "with one field for all of them" in.tree 'Say it to the whole room'
 check "a word goes to everybody" say '^SEATS evening-table: Atlas read ([4-9]|3)' && check "and each one of them has it" say 'Harbor read ([4-9]|3) [|] hear it'
+check "its field does what the one of a chat does: a picture, and the voice" empty.tree 'Button "Attach a picture or a file"' && check "  while it listens one can throw it away" speak.tree 'Button "Throw it away"' && check "  a picture waits in it" bag.tree 'Button "Remove a.png"'
+n=$((n + 1)); if [ "$(grep -c 'Button "Look at a.png"' "$out/sent.tree")" = 4 ] && ! grep -q 'Remove a.png' "$out/sent.tree"; then echo "ok     and goes to all four"; else echo "NOT    and goes to all four"; bad=$((bad + 1)); fi
+check "  one that does not get there keeps the words back from everybody" lost 'Atlas read 2, Kettle read 2, Lantern read 2, Harbor read 2' && check "  and says so" lost.tree 'Nothing was sent yet'
 check "one that is left out does not hear it" one 'hear it: Atlas, Lantern, Harbor$'
 check "and has nothing new" one '^SEATS evening-table: Atlas read ([4-9]|3), Kettle read 2,'
 check "a command waits for the second press" command 'Harbor read 2 [|] hear it: .*[|] asked$'
