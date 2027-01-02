@@ -36,6 +36,11 @@ public protocol Reaching: PurrAPI {
   func upload(_ file: URL, name: String, for chat: String?, tells: @escaping @Sendable (Double) -> Void) async throws -> WireUpload
   /// what stands in an issue, by "owner/repo#12"
   func issueText(_ id: String) async throws -> IssueText
+  /// its inbox, its labs and what is open in its repository; a paper of it; its notes by their words; what stands in a pull request or an issue (HomeFiles.swift)
+  func home(_ s: String) async throws -> OracleHome
+  func homeRead(_ s: String, _ path: String) async throws -> HomeText
+  func homeSeek(_ s: String, _ question: String) async throws -> [HomePaper]
+  func homeWork(_ s: String, _ id: String) async throws -> IssueText
   /// which token this one runs on, by its name, and what is left of each (Tokens.swift)
   func tokens(_ s: String) async throws -> TokenBook
   /// the turns that these had between two moments, in seconds: a day where the person is (Turns.swift)

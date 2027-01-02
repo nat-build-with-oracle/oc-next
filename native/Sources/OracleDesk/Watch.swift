@@ -49,15 +49,21 @@ import SwiftUI
   /// a message, where it was said, and when
   struct Line: Identifiable { let message: Message, from: Session, at: Date; var id: String { message.id } }
   /// its terminal instead of what was said, until one goes back to the chat: of the place the words go to, also while all of them are looked at
-  var isScreen = false { didSet { if isScreen { (isCanvas, isMission) = (false, false) } } }
+  var isScreen = false { didSet { if isScreen { (isCanvas, isMission, isHome) = (false, false, false) } } }
   /// what it is after, and how far it is (MissionView.swift)
-  var isMission = false { didSet { if isMission { (isScreen, isCanvas) = (false, false) } } }
-  func toChat() { (isScreen, isCanvas, isMission) = (false, false, false) }
+  var isMission = false { didSet { if isMission { (isScreen, isCanvas, isHome) = (false, false, false) } } }
+  /// its inbox, its notes, its pull requests and issues: in the app of one oracle (HomePage.swift)
+  var isHome = false { didSet { if isHome { (isScreen, isCanvas, isMission) = (false, false, false) } } }
+  /// which part of that is looked at
+  var homePart = "inbox"
+  /// it has no app of its own yet, and the person is asked (OwnApp.swift)
+  var offersApp = false
+  func toChat() { (isScreen, isCanvas, isMission, isHome) = (false, false, false, false) }
   /// What is written under the mission, the canvas or the screen is read in the chat: sent, it opens there, at its end (Nat, 2 Jan 2027, #148). A command written on the screen stays there, for only the
   /// screen shows what it brings; and an empty field sends nothing
   func followsWords() {
     let text = draft.trimmingCharacters(in: .whitespacesAndNewlines)
-    guard isScreen || isCanvas || isMission, !text.isEmpty || !bags.isEmpty, !(isScreen && text.hasPrefix("/")) else { return }
+    guard isScreen || isCanvas || isMission || isHome, !text.isEmpty || !bags.isEmpty, !(isScreen && text.hasPrefix("/")) else { return }
     toChat(); scroller.jump(animated: false)
   }
   /// its card about tokens was asked for by hand (TokenCard.swift)
@@ -68,10 +74,10 @@ import SwiftUI
   var slide: CGFloat = 0
   @ObservationIgnored var turning = 0
   /// what lies on its canvas, in the place of what was said
-  var isCanvas = false { didSet { if isCanvas { (isScreen, isMission) = (false, false) } } }
+  var isCanvas = false { didSet { if isCanvas { (isScreen, isMission, isHome) = (false, false, false) } } }
   /// How far each chat was read on this screen, for Oracle One may note it later (Unread.swift). One is read here while its words stand open, and not its canvas or its mission in their place
   static var readTo: [String: String] = [:]
-  func shows(_ id: String) -> Bool { stand == .open && !isCanvas && !isMission && (session?.id == id || isAll && others[id] != nil) }
+  func shows(_ id: String) -> Bool { stand == .open && !isCanvas && !isMission && !isHome && (session?.id == id || isAll && others[id] != nil) }
   private func reads(_ id: String, _ all: [Message]) { if shows(id), Boot.shared.store.isFront { Self.readTo[id] = Transcript.mark(all) } }
   func turn(all: Bool) {
     guard all != isAll else { return }
@@ -223,7 +229,7 @@ import SwiftUI
     if trouble != nil || isSending || !mine.isEmpty { return 0 }
     guard let s = session, stand == .open else { return 300 }
     if Mood(s) == .needs { return 20 }
-    return Mood(s) == .works && !isScreen && !isCanvas && !isMission && !Thrift.shared.saves ? 0 : 300
+    return Mood(s) == .works && !isScreen && !isCanvas && !isMission && !isHome && !Thrift.shared.saves ? 0 : 300
   }
 
   /// reads it again and again, for as long as somebody looks: often while it works, seldom while only its face is there
@@ -914,7 +920,7 @@ private struct WatchCard: View {
   private static let low: CGFloat = 60, phone: CGFloat = 200
   var body: some View {
     // (while all its places are read together, the head says how all of them are, and where it goes on: one of them may be at work when the one that hears us is not)
-    let all = desk.spots(of: s), together = w.isAll && !w.isScreen && !w.isCanvas && !w.isMission && all.count > 1, moods = together ? all.map { $0.id == s.id && w.isAtWork ? .works : Mood($0.session) } : [w.isAtWork ? .works : Mood(s)], name = desk.names[s.id] ?? s.soul, two = desk.areTwo
+    let all = desk.spots(of: s), together = w.isAll && !w.isScreen && !w.isCanvas && !w.isMission && !w.isHome && all.count > 1, moods = together ? all.map { $0.id == s.id && w.isAtWork ? .works : Mood($0.session) } : [w.isAtWork ? .works : Mood(s)], name = desk.names[s.id] ?? s.soul, two = desk.areTwo
     let mood = moods.min { $0.rawValue < $1.rawValue } ?? .free, these = together ? all.filter { Mood($0.session) == mood } : []
     let said = these.isEmpty || these.count == all.count ? mood.words : mood.words + " · " + (these.count == 1 ? desk.at(these[0].session) : L("\(these.count) ใน \(all.count) ที่", "\(these.count) of \(all.count)"))
     return VStack(spacing: 0) {
@@ -959,6 +965,7 @@ private struct WatchCard: View {
             }
             Spacer(minLength: 6)
             // (seldom wanted: so not beside the field, where a finger that sends would hit it)
+            if OwnApp.canHave(desk.soul(s)) { OpensOwnApp(desk: desk, w: w, s: s) }
             if Sister.one.canOpen { OpensInOne(s: s) }
           }
         }.padding(.horizontal, 20).padding(.bottom, 10)
@@ -967,12 +974,13 @@ private struct WatchCard: View {
       if all.count > 1, !isTight { places(all) }
       friends
       Group {
-        if w.isScreen, !s.isAsleep { WatchScreen(desk: desk, w: w, s: s, held: torn.map { ($0.talk == $0.base ? $0.base : $0.full) - 24 }, hides: torn?.hides == true) } else if w.isMission { MissionView(desk: desk, w: w, s: s, name: name).frame(maxWidth: column).frame(width: torn?.talk).opacity(torn?.hides == true ? 0 : 1).frame(minWidth: 0, maxWidth: .infinity) } else if w.isCanvas, let of = canvas { WatchCanvas(desk: desk, w: w, s: s, of: of, width: isBar ? wide : nil, name: name) { w.asksForPicture(desk.reach) } } else { WatchTalk(desk: desk, w: w, s: s).frame(maxWidth: column).frame(width: torn?.talk).opacity(torn?.hides == true ? 0 : 1).frame(minWidth: 0, maxWidth: .infinity) }
+        if w.isScreen, !s.isAsleep { WatchScreen(desk: desk, w: w, s: s, held: torn.map { ($0.talk == $0.base ? $0.base : $0.full) - 24 }, hides: torn?.hides == true) } else if w.isHome { HomePage(desk: desk, w: w, s: s, name: name).id(s.id).frame(maxWidth: column).frame(minWidth: 0, maxWidth: .infinity) } else if w.isMission { MissionView(desk: desk, w: w, s: s, name: name).frame(maxWidth: column).frame(width: torn?.talk).opacity(torn?.hides == true ? 0 : 1).frame(minWidth: 0, maxWidth: .infinity) } else if w.isCanvas, let of = canvas { WatchCanvas(desk: desk, w: w, s: s, of: of, width: isBar ? wide : nil, name: name) { w.asksForPicture(desk.reach) } } else { WatchTalk(desk: desk, w: w, s: s).frame(maxWidth: column).frame(width: torn?.talk).opacity(torn?.hides == true ? 0 : 1).frame(minWidth: 0, maxWidth: .infinity) }
       }.modifier(Slides(w: w)).overlay { if let r = w.recall, s.isAsleep { RecallView(w: w, name: name, r: r).frame(maxWidth: column) } }
       Rectangle().fill(T.line).frame(height: 1)
       if s.isAsleep || Resting.shared.stands[s.id] != nil { WakeStrip(desk: desk, w: w, s: s) }
       WriteBack(desk: desk, w: w, s: s, name: name, most: isTight || Hand.hasTouch ? lines(all.count > 1 && !isTight) : 6).frame(maxWidth: column).onGeometryChange(for: CGFloat.self) { $0.size.height } action: { foot = $0 }
     }
+    .offersOwnApp(desk, w, s, name)
     .takesFiles(over: $dropping) { w.attach($0, desk.reach); w.focus.take() }
     .overlay { if dropping { RoundedRectangle(cornerRadius: 34, style: .continuous).fill(T.float.opacity(0.92)).overlay { VStack(spacing: 8) { Image(systemName: "photo.badge.plus").font(.system(size: 28, weight: .medium)); Txt(L("วางเพื่อส่งให้ \(name)", "Drop to send to \(name)"), .row, T.text) }.foregroundStyle(T.text) }.allowsHitTesting(false) } }
     // (cut to its round shape as a whole only in two hands, when its words are wider than it is. At rest its ground is round, and its picture: a card that is cut is put together apart for every step of the smallest ring in it)
@@ -996,11 +1004,11 @@ private struct WatchCard: View {
   }
   /// everybody has one; where nothing lies yet it says how something gets there
   private var canvas: String? { desk.folder(of: s) }
-  private enum Tab { case chat, mission, canvas, screen }
+  private enum Tab { case chat, home, mission, canvas, screen }
   /// as they stand in the head, from the left to the right
-  private var tabs: [Tab] { [.chat, .mission] + (canvas == nil ? [] : [.canvas]) + (s.isAsleep ? [] : [.screen]) }
-  private var tab: Tab { w.isScreen && !s.isAsleep ? .screen : w.isMission ? .mission : w.isCanvas && canvas != nil ? .canvas : .chat }
-  private func show(_ t: Tab) { switch t { case .chat: w.toChat(); case .mission: w.isMission = true; case .canvas: w.isCanvas = true; case .screen: w.isScreen = true } }
+  private var tabs: [Tab] { (Solo.isOn ? [.chat, .home, .mission] : [.chat, .mission]) + (canvas == nil ? [] : [.canvas]) + (s.isAsleep ? [] : [.screen]) }
+  private var tab: Tab { w.isScreen && !s.isAsleep ? .screen : w.isHome ? .home : w.isMission ? .mission : w.isCanvas && canvas != nil ? .canvas : .chat }
+  private func show(_ t: Tab) { switch t { case .chat: w.toChat(); case .home: w.isHome = true; case .mission: w.isMission = true; case .canvas: w.isCanvas = true; case .screen: w.isScreen = true } }
   /// Under the head a finger goes to the next place in the row over the chat, or from tab to tab, or nowhere: that is for the person to say (Swipe). Past the last one, on the head and on the field it takes the card
   private func turns(_ hasPlaces: Bool, _ told: [Spot]) -> Turns {
     let all = told.filter { !$0.isJob } + told.filter(\.isJob), here = w.isAll && !w.isScreen ? -1 : all.firstIndex { $0.id == s.id } ?? -1
@@ -1086,7 +1094,7 @@ private struct WatchCard: View {
     Image(systemName: symbol).font(.system(size: 15, weight: .bold)).foregroundStyle(isDark ? .white : T.text).frame(width: 44, height: 44).overlay { if isGoing { SpinArc(.white, width: 2, part: 0.35, seconds: 1.4) } }.background(isDark ? .black.opacity(0.5) : T.ink(0.08), in: .circle).contentShape(Circle())
   }
   private func wide(_ t: Tab) -> some View {
-    let on = tab == t, words = switch t { case .chat: L("แชท", "Chat"); case .mission: L("ภารกิจ", "Mission"); case .canvas: Level.canvas.words; case .screen: L("หน้าจอ", "Screen") }
+    let on = tab == t, words = switch t { case .chat: L("แชท", "Chat"); case .home: L("บ้าน", "Home"); case .mission: L("ภารกิจ", "Mission"); case .canvas: Level.canvas.words; case .screen: L("หน้าจอ", "Screen") }
     let asks = switch t { case .mission: desk.mission(of: s).map { $0.ask != nil && desk.said(to: $0) == nil } ?? false; case .canvas: canvas.map { desk.files.slateHeads[$0]?.asks == true } ?? false; default: false }
     return Button { show(t) } label: {
       Txt(words, .small.weight(.semibold), on ? T.onText : T.text).lineLimit(1).minimumScaleFactor(0.8).frame(maxWidth: .infinity).frame(height: 44).background(on ? T.text : .clear, in: .capsule)
@@ -1102,6 +1110,7 @@ private struct WatchCard: View {
     Button { desk.pin(s, !desk.isPinned(s)) } label: { Label(desk.isPinned(s) ? L("เลิกปักหมุด", "Unpin") : L("ปักหมุดไว้ด้านบน", "Pin to the top"), systemImage: desk.isPinned(s) ? "pin.slash" : "pin") }
     if desk.canShare(s) { let f = desk.shared(s)?.friend; Button { desk.invites(s) } label: { Label(f.map { L(around("แชร์กับ", $0, "อยู่"), "Shared with \($0)") } ?? L("แชร์ให้เพื่อน…", "Share with a friend…"), systemImage: f == nil ? "person.badge.plus" : "eye") } }
     if desk.face(s).image == nil, !s.isAsleep, w.asks == nil, !w.hasAskedForFace { Button { w.asksForFace(desk.reach) } label: { Label(L("ขอรูปประจำตัว", "Ask for a picture"), systemImage: "person.crop.circle.badge.plus") } }
+    if OwnApp.canHave(desk.soul(s)) { Button { w.goesToApp(desk.soul(s)) } label: { Label(L("เปิดแอปของมันเอง", "Open its own app"), systemImage: "arrow.up.forward.app") } }
     if Sister.one.canOpen { Button { Sister.one.open(s.chat) } label: { Label(L("เปิดแชทใน Oracle One", "Open its chat in Oracle One"), systemImage: "arrow.up.right") } }
   }
   /// its name, and the switch between what was said, its canvas and its terminal
@@ -1110,7 +1119,8 @@ private struct WatchCard: View {
       Txt(name, .title, T.text).lineLimit(1)
       Spacer(minLength: 0)
       HStack(spacing: 0) {
-        half("bubble.left.fill", L("แชท", "Chat"), isTight, !w.isScreen && !w.isMission && !(w.isCanvas && canvas != nil)) { w.toChat() }
+        half("bubble.left.fill", L("แชท", "Chat"), isTight, !w.isScreen && !w.isMission && !w.isHome && !(w.isCanvas && canvas != nil)) { w.toChat() }
+        if Solo.isOn { half("house.fill", L("บ้าน", "Home"), isTight, w.isHome) { w.isHome = true } }
         half("flag.fill", L("ภารกิจ", "Mission"), isTight, w.isMission, asks: desk.mission(of: s).map { $0.ask != nil && desk.said(to: $0) == nil } ?? false) { w.isMission = true }
         if let canvas { half(Level.canvas.symbol, Level.canvas.words, isTight, w.isCanvas, asks: desk.files.slateHeads[canvas]?.asks == true) { w.isCanvas = true } }
         // (one that sleeps has none)

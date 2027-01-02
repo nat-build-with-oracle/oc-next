@@ -3,20 +3,41 @@
 #   scripts/solo.sh ORG/REPO [--name NAME] [--picture FILE] [--install]    →  dist/NAME.app, or ~/Applications/NAME.app, too
 #   scripts/solo.sh ORG/REPO --ios DIR  for an iPad and an iPhone: DIR (a new or an empty folder) gets the project, ready to build, and build.sh, which makes the signed app and puts it on a device:
 #                                       TEAM=ABCDE12345 DIR/build.sh [DEVICE]     (any account that holds the certificate may run it)
+#   scripts/solo.sh ORG/REPO --ipad     makes it and puts it on the person's own iPad, paired with this Mac. How that is done here stands in ~/.config/oc-next/ipad.env:
+#                                       TEAM=… DEVICE=… and AS=user@host, when another account holds the certificate. Goes together with --install
 #   scripts/solo.sh solis-oracle        the repository alone does as well: of any owner
 # Name and picture are those the oracle has set itself (~/.config/oc-next/avatars); without a picture it wears the mark of Oracle Desk.
 # Run it again for a newer version, or after the oracle has another picture. An app that is no solo app is never written over.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-solo="${1:-}"; [[ "$solo" =~ ^[A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)?$ ]] || { sed -n '2,8p' "$0" | cut -c3- >&2; exit 2; }; shift
-name=""; picture=""; install=""; ios=""
-while [ $# -gt 0 ]; do case "$1" in --name) name="$2"; shift 2 ;; --picture) picture="$2"; shift 2 ;; --install) install=1; shift ;; --ios) ios="$2"; shift 2 ;; *) echo "solo.sh: what is $1?" >&2; exit 2 ;; esac; done
+solo="${1:-}"; [[ "$solo" =~ ^[A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)?$ ]] || { sed -n '2,10p' "$0" | cut -c3- >&2; exit 2; }; shift
+name=""; picture=""; install=""; ios=""; ipad=""
+while [ $# -gt 0 ]; do case "$1" in --name) name="$2"; shift 2 ;; --picture) picture="$2"; shift 2 ;; --install) install=1; shift ;; --ios) ios="$2"; shift 2 ;; --ipad) ipad=1; shift ;; *) echo "solo.sh: what is $1?" >&2; exit 2 ;; esac; done
 repo="${solo##*/}"; own="${OC_NEXT_DATA:-$HOME/.config/oc-next}/avatars"
 if [ -z "$name" ] && [ -f "$own/$repo.name" ]; then IFS= read -r name < "$own/$repo.name" || true; fi
 # "solis-oracle" is Solis
 if [ -z "$name" ]; then name="$(awk '{ sub(/-oracle$/, ""); gsub(/[-_]/, " "); for (i = 1; i <= NF; i++) $i = toupper(substr($i, 1, 1)) substr($i, 2); print }' <<< "$repo")"; fi
 case "$name" in ""|.*|*/*|*:*) echo "solo.sh: \"$name\" cannot be the name of an app: say another one with --name" >&2; exit 2 ;; esac
 if [ -z "$picture" ]; then for e in png jpg jpeg webp; do [ ! -f "$own/$repo.$e" ] || { picture="$own/$repo.$e"; break; }; done; fi
+if [ -n "$ipad" ]; then
+  conf="$HOME/.config/oc-next/ipad.env"; TEAM=""; DEVICE=""; AS=""; [ ! -f "$conf" ] || . "$conf"
+  [ -n "$TEAM" ] && [ -n "$DEVICE" ] || { echo "solo.sh: $conf has to say TEAM and DEVICE" >&2; exit 2; }
+  # (the Mac first, when both are wanted. One after the other for the iPad, whoever asks: they share the folder, so that the next one is made in a minute)
+  [ -z "$install" ] || "$0" "$solo" --name "$name" ${picture:+--picture "$picture"} --install
+  exec 9> /tmp/oc-solo-ios.lock; for _ in $(seq 1200); do lockf -s -t 0 9 && got=1 && break; sleep 2; done; [ -n "${got:-}" ] || { echo "solo.sh: somebody else has been making one for 40 minutes" >&2; exit 4; }
+  make="$("$0" "$solo" --name "$name" ${picture:+--picture "$picture"} --ios /tmp/oc-solo-ios | tail -1)"
+  run="mkdir -p /tmp/oc-solo-out; f=\$HOME/.local/share/oc-next/fast.sh; [ -x \$f ] || f=; TEAM=$TEAM OUT=/tmp/oc-solo-out FAST=\$f $make $DEVICE"
+  there() { if [ -n "$AS" ]; then ssh -o BatchMode=yes "$AS" "$1"; else bash -c "$1"; fi; }
+  there "$run" < /dev/null
+  id="com.buildwithoracle.ocnext.solo.$(tr '[:upper:]' '[:lower:]' <<< "$solo" | tr -c 'a-z0-9\n' '-')"
+  there "xcrun devicectl device info apps --device $DEVICE --timeout 40 2>&1" < /dev/null | grep -F "$id " || { echo "solo.sh: it is not on the iPad" >&2; exit 1; }
+  # paired with the Oracle One of this Mac. The key goes through a pipe, and nobody prints it. The app starts behind what is open
+  python3 -I -c 'import json, os, subprocess
+d = json.load(open(os.path.expanduser("~/.config/oc-next/door.json"))); assert d["isOn"], "the door for an iPad is off: Oracle One, Settings > iPad"
+print("https://" + json.loads(subprocess.run(["tailscale", "status", "--json"], capture_output=True).stdout)["Self"]["DNSName"].rstrip(".") + ":4749/?pair=" + d["key"])' \
+    | there "read -r L; export DEVICECTL_CHILD_OC_NEXT_PAIR=\"\$L\"; xcrun devicectl device process launch --no-activate --timeout 40 --device $DEVICE $id > /dev/null 2>&1 && echo paired || echo 'not paired: open it once and scan the code in Oracle One'"
+  exit 0
+fi
 whole() { echo "$(cd "$(dirname "$1")" && pwd)/$(basename "$1")"; }
 if [ -n "$ios" ]; then
   # (the folder is filled anew each time, so it has to be one of ours)

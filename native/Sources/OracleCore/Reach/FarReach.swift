@@ -433,6 +433,10 @@ public final class FarReach: Reaching, @unchecked Sendable {
   public func hear(_ wav: Data) async throws -> Heard { try await known { try await line.send(wav, to: "/one/hear", wait: 60) } }
   public func speak(_ text: String) async throws -> Data { try await known { try await line.post("/one/speak", DoorSpeech(text: text), wait: 60) } }
   public func recall(_ s: String, _ question: String) async throws -> Recall { try await known { try JSONDecoder().decode(Recall.self, from: await line.post("/one/recall", DoorRecall(id: s, words: question), wait: 60)) } }
+  public func home(_ s: String) async throws -> OracleHome { try await known { try JSONDecoder().decode(OracleHome.self, from: await line.post("/one/home", DoorWords(id: s), wait: 60)) } }
+  public func homeRead(_ s: String, _ path: String) async throws -> HomeText { try await known { try JSONDecoder().decode(HomeText.self, from: await line.post("/one/home/read", DoorWords(id: s, text: path), wait: 60)) } }
+  public func homeSeek(_ s: String, _ question: String) async throws -> [HomePaper] { try await known { try JSONDecoder().decode([HomePaper].self, from: await line.post("/one/home/seek", DoorWords(id: s, text: question), wait: 60)) } }
+  public func homeWork(_ s: String, _ id: String) async throws -> IssueText { try await known { try JSONDecoder().decode(IssueText.self, from: await line.post("/one/home/work", DoorWords(id: s, text: id), wait: 60)) } }
   public func think(_ s: String, model: String, effort: String?) async throws -> Mind { try await known { try JSONDecoder().decode(Mind.self, from: await line.post("/one/think", DoorMind(id: s, model: model, effort: effort), wait: 60)) } }
   public func gather(_ ids: [String], called name: String) async throws { try await known { _ = try await line.post("/one/gather", DoorGather(ids: ids, name: name), wait: 80) } }
   public func part(_ ids: [String]) async throws { try await known { _ = try await line.post("/one/part", DoorIDs(ids: ids), wait: 80) } }
