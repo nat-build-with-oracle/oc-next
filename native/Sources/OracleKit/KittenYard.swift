@@ -14,10 +14,10 @@ public struct KittenYard: Equatable {
   public struct One: Equatable, Identifiable {
     /// name: on its tag; say: in place of it, when it calls
     /// does: what it does now, under its name
-    public var id: String, pose: Parts.Mascot.Pose, say: String?, name: String?, colour: String?, does: String?, thinks: Bool
+    public var id: String, pose: Parts.Mascot.Pose, say: String?, name: String?, colour: String?, does: String?, kind: Doing.Kind?
     /// Where its feet are, from the upper left, while its chat stands open
     public var perch: CGPoint?
-    public init(id: String, pose: Parts.Mascot.Pose, say: String?, name: String?, colour: String?, does: String?, thinks: Bool, perch: CGPoint? = nil) { (self.id, self.pose, self.say, self.name, self.colour, self.does, self.thinks, self.perch) = (id, pose, say, name, colour, does, thinks, perch) }
+    public init(id: String, pose: Parts.Mascot.Pose, say: String?, name: String?, colour: String?, does: String?, kind: Doing.Kind?, perch: CGPoint? = nil) { (self.id, self.pose, self.say, self.name, self.colour, self.does, self.kind, self.perch) = (id, pose, say, name, colour, does, kind, perch) }
   }
   let all: [One], isDark: Bool, pressed: (String) -> Void
   @MainActor public init(_ all: [One], isDark: Bool, pressed: @escaping (String) -> Void) { (self.all, self.isDark, self.pressed) = (all.filter { !Kittens.isAway($0.id) }, isDark, pressed) }
@@ -76,11 +76,11 @@ public final class KittenGround: YardBase {
     for o in all {
       if let w = walkers[o.id] {
         guard w.one != o || w.mind.pose == nil || isNew else { continue }
-        let moves = w.one.perch != o.perch, thinks = w.one.thinks != o.thinks
+        let moves = w.one.perch != o.perch, isOther = w.one.kind != o.kind
         w.one = o
         dress(w)
         if held === w { continue }
-        if w.mind.pose != o.pose { halt(w); _ = w.mind.sits(perch(o)); w.mind.stands(back(w.body.position)); play(w, w.mind.wants(o.pose)) } else if moves { halt(w); play(w, w.mind.sits(perch(o))) } else if thinks, w.task == nil { show(w, o.pose) }
+        if w.mind.pose != o.pose { halt(w); _ = w.mind.sits(perch(o)); w.mind.stands(back(w.body.position)); play(w, w.mind.wants(o.pose)) } else if moves { halt(w); play(w, w.mind.sits(perch(o))) } else if isOther, w.task == nil { show(w, o.pose) }
       } else {
         guard bounds.width > 0 else { later = all; return }
         let w = Walker(o, (Boot.shared.isStage ? nil : Kittens.place(o.id)) ?? Kittens.free(walkers.values.map(\.mind.home), way: way, isRight: false, high: 78))
@@ -168,9 +168,9 @@ public final class KittenGround: YardBase {
     }
   }
   private func show(_ w: Walker, _ p: Parts.Mascot.Pose) {
-    quietly { w.body.contents = Kittens.picture(Kittens.look(p, thinks: w.one.thinks), w.one.colour) }
+    quietly { w.body.contents = Kittens.picture(Kittens.look(p, w.one.kind), w.one.colour) }
     w.body.removeAnimation(forKey: "pose")
-    if !Rings.isStill, window != nil, !(p == .works && w.one.thinks), let a = Kittens.moves(p, w.one.colour) { w.body.add(a, forKey: "pose") }
+    if !Rings.isStill, window != nil, let a = Kittens.moves(p, w.one.colour, w.one.kind) { w.body.add(a, forKey: "pose") }
   }
   /// it stays where it is now
   private func halt(_ w: Walker, keeps: Bool = true) {

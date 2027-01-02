@@ -78,17 +78,17 @@ import SwiftUI
   /// it stays where it is now
   func stop() { if link != nil { end(); of.stopped(at: at) }; (steps, then) = ([], {}) }
   func show(_ p: Parts.Mascot.Pose, _ say: String?) {
-    draw(Kittens.look(p, thinks: thinks))
+    draw(Kittens.look(p, kind))
     view.body.removeAnimation(forKey: "pose")
-    if !Mascot.isStill, !(p == .works && thinks), let a = Kittens.moves(p, colour) { view.body.add(a, forKey: "pose") }
+    if !Mascot.isStill, let a = Kittens.moves(p, colour, kind) { view.body.add(a, forKey: "pose") }
     if let say { speak(say) } else { hush() } }
   private func draw(_ name: String) { guard name != picture else { return }; picture = name; if name.hasPrefix("walk") { view.body.removeAnimation(forKey: "pose") }; view.body.contents = Kittens.picture(name, colour) }
   /// whose it is
-  private var thinks = false
-  func says(_ does: String?, thinks: Bool) {
+  private var kind: Doing.Kind?
+  func says(_ does: String?, _ kind: Doing.Kind?) {
     if does != self.does { self.does = does; tag() }
-    guard thinks != self.thinks else { return }
-    self.thinks = thinks
+    guard kind != self.kind else { return }
+    self.kind = kind
     if bin == nil, link == nil, let p = of.mind.pose { show(p, said) }
   }
   func dress(name: String?, colour: String?) {

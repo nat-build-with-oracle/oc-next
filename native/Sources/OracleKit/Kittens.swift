@@ -48,10 +48,11 @@ import SwiftUI
   /// pictures in a second
   public static let pace = 10.0
   /// What it does where it stands: a few rounds, and then it holds still. nil: this pose has one picture
-  public static func moves(_ p: Parts.Mascot.Pose, _ colour: String?) -> CAAnimation? {
-    let f = frames(p.rawValue, colour)
+  public static func moves(_ p: Parts.Mascot.Pose, _ colour: String?, _ kind: Doing.Kind? = nil) -> CAAnimation? {
+    // (who thinks sits still: that picture has no frames)
+    let name = look(p, kind), f = frames(name, colour)
     guard f.count > 1 else { return nil }
-    let a = loop(f, 8)
+    let a = loop(f, name == "writes" ? 2.5 : 8)
     a.repeatCount = p == .works ? 4 : 3
     return a
   }
@@ -59,8 +60,8 @@ import SwiftUI
   public static func swings(_ colour: String?) -> CAAnimation { let a = loop(frames("held", colour), 7); a.repeatCount = .infinity; return a }
   /// where the fingers have it in that picture, from the upper left, of its width and height
   public static let nape = CGPoint(x: 0.425, y: 0.388)
-  /// what it looks like: who thinks sits still with three dots over its head
-  public static func look(_ p: Parts.Mascot.Pose, thinks: Bool) -> String { p == .works && thinks ? "thinks" : p.rawValue }
+  /// what it looks like: who thinks sits still with three dots over its head, who writes an answer has lines there that grow, and who uses a tool has the laptop
+  public static func look(_ p: Parts.Mascot.Pose, _ kind: Doing.Kind?) -> String { p != .works ? p.rawValue : kind == .think ? "thinks" : kind == .write ? "writes" : p.rawValue }
   /// The first place where nobody stands. way: so far can they go, in points; from the right end or from the left; high: points over the lower edge
   public static func free(_ taken: [MascotSpot], way: CGSize, isRight: Bool, high: Double) -> MascotSpot {
     let all = (0..<8).map { n in let x = (24 + 188 * Double(n)) / max(1, way.width); return MascotSpot(isRight ? 1 - x : x, high / max(1, way.height)) }

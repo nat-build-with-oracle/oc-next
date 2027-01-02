@@ -45,7 +45,7 @@ struct KittenWalk: View {
     return parts.compactMap { p in
       guard case .mascot(let m) = p else { return nil }
       let w = m.agent.flatMap { a in seen.who.first { $0.id == a } }
-      return KittenYard.One(id: m.agent ?? "", pose: m.pose, say: m.say, name: w?.name, colour: w.flatMap { desk.reach.board.soul(of: $0.chat) }?.face(desk.reach.board).color, does: m.pose == .works ? w?.glance.map(Say.glance) : nil, thinks: w?.glance?.doing.kind == .think, perch: w.flatMap { perch($0.chat) })
+      return KittenYard.One(id: m.agent ?? "", pose: m.pose, say: m.say, name: w?.name, colour: w.flatMap { desk.reach.board.soul(of: $0.chat) }?.face(desk.reach.board).color, does: m.pose == .works ? w?.glance.map(Say.glance) : nil, kind: w?.glance?.doing.kind, perch: w.flatMap { perch($0.chat) })
     }
   }
 }

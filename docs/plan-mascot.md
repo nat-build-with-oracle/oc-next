@@ -144,6 +144,6 @@ Nat had them walk for an hour and wants them quiet: three are enough, and where 
 
 - **Three**, those whose work began last (the plugin sorts by `since`).
 - **None walks by itself.** A new one stands in the first free place at the lower edge: from the right on a Mac, from the left over the buttons in Oracle Desk. Dragged, it stays there. Only to the corner of its open chat does it still walk, and home again.
-- **Who thinks sits still** with three dots over its head (`thinks.png`).
-- **In the hand it hangs by the skin of its neck** and swings: `held-1` to `held-6`, made by `kitten-frames.py` from our own picture, like the others.
+- **Who thinks sits still** with three dots over its head (`thinks.png`); who writes its answer has lines there that grow three times and then stand (`writes`); who uses a tool has the laptop; who asks or waits for the person waves (`calls`).
+- **In the hand it hangs by the skin of its neck** and swings: `held-1` to `held-6`, a white glove has it by the neck, made by `kitten-frames.py` from our own picture, like the others.
 - What was written above about walking to and fro, resting between two ways and five at a time holds no more. Nothing is drawn while nothing happens.

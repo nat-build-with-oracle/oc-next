@@ -22,7 +22,7 @@ go walk "mascot=say;mascot=look;wait=.5;mascot=say;wait=.5;mascot=say;wait=3;mas
 OC_NEXT_DATA="$out/desk.data" OC_NEXT_MOTION=1 "$desk" --demo --plugins plugins --mascot icons/mascot --lang en --size 1180x820 --limit 45 --do "settled;wait=4;kittens;shot=$out/desk.png;kittens=0.3,0.6;kittens;kittens=bin;kittens;level=apps;wait=1;kittens;motion=less;wait=6;kittens;wait=3;kittens" > "$out/desk" 2>&1 &
 go high "mascot=look;wait=.5;mascot=put=0.3,0.6;mascot=say;mascot=bin;mascot=all;mascot=look;wait=.5;mascot=all" &
 OC_NEXT_DATA="$out/perch.data" OC_NEXT_MOTION=1 "$desk" --demo --plugins plugins --mascot icons/mascot --lang en --size 1180x820 --limit 45 --do "settled;wait=3;watch=homekeeper;wait=17;kittens;shot=$out/perch.png;watch.close;wait=2;kittens" > "$out/perch" 2>&1 &
-go crowd "mascot=look;wait=8;mascot=all;mascot=think;mascot=all;mascot=take;mascot=say;mascot=shot=$out/held.png" &
+go crowd "mascot=look;wait=8;mascot=all;mascot=think;mascot=all;mascot=write;mascot=all;mascot=take;mascot=say;mascot=shot=$out/held.png" &
 go still "motion=less;mascot=look;mascot=say" &
 lang=th yes=เปิดใช้ go thai "mascot=look;wait=.5;mascot=away;mascot=say;plugins" &
 wait
@@ -39,6 +39,7 @@ check "  those that began last" many '"agent":"b7".*"agent":"b6".*"agent":"b5"' 
 [ "$(workers crowd)" = 2 ] && echo "ok    beside the one that calls stand two" || { echo "FAIL  beside the one that calls stand two   (crowd: $(workers crowd))"; n=$((n + 1)); }
 [ "$(sed -nE "s/^MASCOT there who .* at ([0-9.]+) high.*/\1/p" "$out/crowd" | head -n 3 | sort -u | wc -l | tr -d " ")" = 3 ] && echo "ok      each in a place of its own" || { echo "FAIL    each in a place of its own   (crowd)"; n=$((n + 1)); }
 check "  who thinks sits still and thinks" crowd "pose works shows thinks .* does \[Thinking\].* moves false frames 0 " "shows thinks .* does \[[^T]"
+check "  who writes its answer has lines over its head, and who uses a tool the laptop" crowd "shows writes .* does \[Writing\].* say" && check "  (the laptop)" crowd "shows works .* does \[(Running|Reading)"
 check "in the hand it hangs by its neck" crowd "shows held "
 [ "$(/usr/bin/grep -o '"pose":"works"' "$out/twice" | wc -l | tr -d " ")" = 1 ] && echo "ok    an oracle at work in two places has one" || { echo "FAIL  an oracle at work in two places has one   (twice)"; n=$((n + 1)); }
 check "in Oracle Desk (as on an iPad) they stand on the page, over the buttons at its foot" desk "^KITTENS .*Homekeeper calls at 0\.[0-9]+ high 0\.1[0-9]" "^KITTENS none"

@@ -37,7 +37,7 @@ import OracleRun
     defer { eyes.look(who, working: working) }
     // (only what they do is another thing: the words on their tags change, and nobody stops for that)
     func bare(_ w: [PluginWho]) -> [PluginWho] { w.map { var w = $0; w.glance = nil; return w } }
-    for w in seen.who { all[w.id]?.stage.says(new.contains { $0.agent == w.id && $0.pose == .works } ? w.glance.map(Say.glance) : nil, thinks: w.glance?.doing.kind == .think) }
+    for w in seen.who { all[w.id]?.stage.says(new.contains { $0.agent == w.id && $0.pose == .works } ? w.glance.map(Say.glance) : nil, w.glance?.doing.kind) }
     guard new != wish || bare(seen.who) != bare(who) else { return }
     (wish, who) = (new, seen.who)
     turn += 1
@@ -49,7 +49,7 @@ import OracleRun
       let one = all[key] ?? MascotOne(self, key, home: Boot.shared.isStage ? nil : Kittens.place(key))
       all[key] = one
       one.be(m, name: w?.name, chat: w?.chat, taken: all.values.filter { $0 !== one }.map(\.mind.home))
-      one.stage.says(m.pose == .works ? w?.glance.map(Say.glance) : nil, thinks: w?.glance?.doing.kind == .think)
+      one.stage.says(m.pose == .works ? w?.glance.map(Say.glance) : nil, w?.glance?.doing.kind)
     }
     let keys = Set(new.map { $0.agent ?? "" })
     for (k, o) in all where !keys.contains(k) { o.close(); all[k] = nil }
@@ -78,8 +78,9 @@ import OracleRun
     case "rest": rest()
     case "bin": first?.threw()
     case "take": first?.stage.taken()
-    // (on the made-up computers nobody thinks: one of those at work is told that it does)
-    case "think": sorted.first { $0.mind.pose == .works }?.stage.says("Thinking", thinks: true)
+    // (on the made-up computers nobody thinks or writes: one of those at work is told that it does)
+    case "think": sorted.first { $0.mind.pose == .works }?.stage.says("Thinking", .think)
+    case "write": sorted.first { $0.mind.pose == .works }?.stage.says("Writing", .write)
     case "away": putAway()
     case _ where v.hasPrefix("put="): let p = v.dropFirst(4).split(separator: ",").compactMap { Double($0) }; if let x = p.first { first?.put(MascotSpot(x, p.count > 1 ? p[1] : 0)) }
     case _ where v.hasPrefix("shot="): first?.stage.shoot(String(v.dropFirst(5)))
