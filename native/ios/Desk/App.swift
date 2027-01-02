@@ -78,7 +78,7 @@ private struct SoloPad: View {
     ZStack {
       SoloGround(desk: desk).ignoresSafeArea(.keyboard)
       if desk.corner.session == nil { Button { desk.showsSettings = true } label: { Image(systemName: "gearshape").font(.system(size: 17, weight: .medium)).foregroundStyle(T.text2).touchable() }.buttonStyle(.plain).accessibilityLabel(L("ตั้งค่า", "Settings")).padding(12).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing) }
-      Corner(desk: desk)
+      SoloSplit(desk) { Corner(desk: desk) }
       Idea(desk: desk)
       SlateCamera(desk: desk)
       SlateOver(desk: desk)

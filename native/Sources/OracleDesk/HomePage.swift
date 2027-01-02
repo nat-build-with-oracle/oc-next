@@ -21,14 +21,16 @@ struct HomePage: View {
   enum Part: String, CaseIterable {
     case inbox, pulls, issues, notes, labs
     @MainActor var words: String { switch self { case .inbox: L("กล่องเข้า", "Inbox"); case .pulls: "PR"; case .issues: "Issue"; case .notes: L("ความจำ", "Memory"); case .labs: "Labs" } }
+    /// in the menu at the side there is room for the whole word
+    @MainActor var long: String { switch self { case .pulls: "Pull requests"; case .issues: "Issues"; default: words } }
+    var symbol: String { switch self { case .inbox: "tray"; case .pulls: "arrow.triangle.pull"; case .issues: "circle.dotted"; case .notes: "brain"; case .labs: "flask" } }
   }
   enum Open: Equatable { case paper(HomePaper), work(HomeWork) }
   let desk: Desk, w: Watch, s: Session, name: String
-  @State private var home: OracleHome?
-  @State private var trouble: String?
-  @State private var tries = 0
+  private var own: OwnHome { desk.own }
+  private var home: OracleHome? { own.home }
+  private var trouble: String? { own.trouble }
   @State private var open: Open?
-  @State private var seen = Desk.HomeRead(from: 0)
   @State private var words = ""
   @State private var hits: [HomePaper]?
   @State private var isLooking = false
@@ -41,31 +43,20 @@ struct HomePage: View {
 
   var body: some View {
     VStack(spacing: 0) {
-      if let open { Opened(desk: desk, w: w, s: s, repo: home?.repo, o: open, back: { self.open = nil }, goes: { self.open = .paper($0) }).id(key(open)) } else { parts; list }
+      if let open { Opened(desk: desk, w: w, s: s, repo: home?.repo, o: open, back: { self.open = nil }, goes: { self.open = .paper($0) }).id(key(open)) } else { if desk.hasMenu { Color.clear.frame(height: 12) } else { parts }; list }
     }.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-      .onAppear { seen = Desk.homeRead(id); isOn = true }.onDisappear { isOn = false }
+      .onAppear { isOn = true }.onChange(of: w.homeTurn) { open = nil }.onDisappear { isOn = false }
       .onChange(of: w.homeAsk, initial: true) { if let q = w.homeAsk { w.homeAsk = nil; open = nil; words = q; look() } }
-      .task(id: "\(s.id) \(tries)") {
-        // (again every two minutes while somebody looks: GitHub counts what it is asked)
-        while !Task.isCancelled {
-          if desk.isSeen || home == nil {
-            do { let h = try await desk.reach.home(s.id); if Task.isCancelled { return }; if h != home { home = h }; trouble = nil } catch { if Task.isCancelled { return }; trouble = Say.problem(error.localizedDescription) }
-          }
-          try? await Task.sleep(for: .seconds(trouble == nil ? 120 : 30))
-        }
-      }
+      // (the menu at the side reads it, where there is one)
+      .task(id: "\(s.id) \(own.tries) \(desk.hasMenu)") { if !desk.hasMenu { await own.follows(desk, s, looks: true) } }
   }
   private func key(_ o: Open) -> String { switch o { case .paper(let p): p.path; case .work(let x): x.id } }
-  private func isNew(_ p: HomePaper) -> Bool { p.at > seen.from && !seen.read.contains(p.path) }
-  private func many(_ p: Part) -> Int? {
-    guard let h = home else { return nil }
-    return switch p { case .inbox: h.inbox.count(where: isNew); case .pulls: h.work.count(where: \.isPull); case .issues: h.work.count { !$0.isPull }; case .notes: nil; case .labs: h.labs.count }
-  }
+  private func isNew(_ p: HomePaper) -> Bool { own.isNew(p) }
   private var parts: some View {
     ScrollView(.horizontal) {
       HStack(spacing: 6) {
         ForEach(Part.allCases, id: \.self) { p in
-          let on = p == part, n = many(p) ?? 0
+          let on = p == part, n = own.many(p) ?? 0
           Button { w.homePart = p.rawValue } label: {
             HStack(spacing: 6) { Txt(p.words, .small.weight(.semibold), on ? T.onText : T.text); if n > 0 { Txt("\(n)", .small, on ? T.onText : p == .inbox ? T.needsText : T.text2).monospacedDigit() } }
               .fixedSize().padding(.horizontal, 14).frame(height: Hand.hasTouch ? 40 : 30).background(on ? T.text : T.ink(0.07), in: .capsule).contentShape(Capsule())
@@ -103,7 +94,7 @@ struct HomePage: View {
     }
   }
   private var noFolder: String { L("\(name) ไม่มีโฟลเดอร์ ψ", "\(name) has no folder ψ") }
-  private func reads(_ all: [HomePaper]) { seen.read.formUnion(all.map(\.path)); Desk.keep(seen, id) }
+  private func reads(_ all: [HomePaper]) { own.reads(all, id) }
 
   // ── its memory ──
   @ViewBuilder private func notes(_ h: OracleHome) -> some View {
@@ -137,7 +128,7 @@ struct HomePage: View {
       meant = await near
       if let m = meant, m.isThere { wrong = nil }
       hits = HomeMeant.blend(exact, meant?.papers ?? [])
-      if let wrong, hits?.isEmpty != false { trouble = wrong }
+      if let wrong, hits?.isEmpty != false { own.trouble = wrong }
       isLooking = false
       var pause = 2.0
       while let m = meant, m.isThere, m.read < m.all, asked == q, isOn {
@@ -172,7 +163,7 @@ struct HomePage: View {
     VStack(spacing: 10) { Image(systemName: symbol).font(.system(size: 26, weight: .medium)).foregroundStyle(T.text3); Txt(words, .body, T.text2).multilineTextAlignment(.center) }.frame(maxWidth: .infinity).padding(.vertical, 50).padding(.horizontal, 24)
   }
   private func failed(_ t: String) -> some View {
-    VStack(spacing: 10) { Txt(t, .body, T.danger).multilineTextAlignment(.center); Button(L("ลองอีกครั้ง", "Try again")) { trouble = nil; tries += 1 }.buttonStyle(Pill(height: 36)) }.frame(maxWidth: .infinity).padding(24)
+    VStack(spacing: 10) { Txt(t, .body, T.danger).multilineTextAlignment(.center); Button(L("ลองอีกครั้ง", "Try again")) { own.trouble = nil; own.tries += 1 }.buttonStyle(Pill(height: 36)) }.frame(maxWidth: .infinity).padding(24)
   }
 }
 
