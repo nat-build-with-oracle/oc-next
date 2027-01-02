@@ -143,6 +143,8 @@ enum Level: String, CaseIterable {
   @ObservationIgnored let ear = OrbEar(isMadeUp: Boot.shared.isStage || Boot.shared.store.isDemo)
   /// a new session on its way; nil: everything there is
   private(set) var opener: Opener?
+  /// whose card lies over the page (Agents.swift)
+  var showsKind: AgentKind?
   /// one that was just opened, or that somebody wants to be seen: marked for a moment
   private(set) var fresh: String?
   #if os(iOS)

@@ -6,7 +6,7 @@
 # One at a time on a computer: two of them have a herdr session of the same name and panes of the same numbers, and each then counts the servers of the other one, too.
 set -uo pipefail
 cd "$(dirname "$0")/.."
-exe="$PWD/${EXE:-.build-one/debug/OracleDesk}"; one="${ONE:-}"; [ -z "$one" ] || one="$PWD/$one"; old="${OLD:-}"; out="$(mktemp -d /tmp/oc-sleep.XXXXXX)" || exit 2; n=0; 
+exe="${EXE:-.build-one/debug/OracleDesk}"; case "$exe" in /*) ;; *) exe="$PWD/$exe";; esac; one="${ONE:-}"; case "$one" in /*|"") ;; *) one="$PWD/$one";; esac; old="${OLD:-}"; out="$(mktemp -d /tmp/oc-sleep.XXXXXX)" || exit 2; n=0; 
 command -v herdr > /dev/null || { echo "herdr is not there" >&2; exit 2; }; herdr="$(command -v herdr)"
 export HOME="$out/home" CFFIXED_USER_HOME="$out/home" SHELL=/bin/bash
 for v in $(/usr/bin/env | grep -oE '^(HERDR|CLAUDE|ANTHROPIC|XDG)[A-Z_]*'); do unset "$v"; done
@@ -100,7 +100,7 @@ check "one at work: one short question" sleep2 '^DOZE Kettle asks: It is at work
 check "something in the background is asked about, too" two.lantern '^DOZE Lantern asks: It is at work' && check "and ends with the second press" two.lantern '^DOZE Lantern sleeps' && check "answered on its way out" heard2 "END $(id lantern)"
 check "one that asks the person something" two.harbor '^DOZE Harbor asks: It asks you something' && check "sleeps with the second press" two.harbor '^DOZE Harbor sleeps'
 check "one with a bot" two.ember '^DOZE Ember asks: Its bot goes offline\. Let it sleep anyway\?' && check "sleeps with the second press" two.ember '^DOZE Ember sleeps'
-check "one that does not end stays as it was, and says so" sleep3 '^DOZE Tide trouble: Claude Code did not end' && check "nothing is written down of it" nap.tide '^none$' && check "and its field is empty" tide '^❯.Try'
+check "one that does not end stays as it was, and says so" sleep3 '^DOZE Tide trouble: Its program did not end' && check "nothing is written down of it" nap.tide '^none$' && check "and its field is empty" tide '^❯.Try'
 check "those who sleep stand with nobody at work" sleep1 '^NAPS .*Solis@.*\| awake [0-9]+' && check "but in the last line of their list" sleep1.tree 'Button "1 asleep"'
 
 # ── awake again ──
@@ -188,7 +188,7 @@ check "a pane that cannot be closed is told of" stuck '^NAPS .*TOLD Maple .*It s
 
 # each look at the screen takes long, and Tide does not go: the app hears of it while it still listens
 touch "$HOME/dull"; limit=170 desk dull "doze=Tide;naps"; rm "$HOME/dull"; nap tide > "$out/nap.dull"
-check "one that does not end says so in time on a slow computer, too" dull '^DOZE Tide trouble: Claude Code did not end' && check "  and is not written down as asleep" nap.dull '^none$'
+check "one that does not end says so in time on a slow computer, too" dull '^DOZE Tide trouble: Its program did not end' && check "  and is not written down as asleep" nap.dull '^none$'
 
 # ── what else stands in its space ──
 # an empty shell goes with the last agent of a space, and what stood in it is kept; a pane in which something runs or is typed stays

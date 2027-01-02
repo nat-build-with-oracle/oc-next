@@ -66,9 +66,12 @@ public protocol Reaching: PurrAPI {
   func folders(of a: Account) async throws -> [Folder]
   /// what Claude Code can be told to do there by its name (Skills.swift)
   func skills(of a: Account) async throws -> [Skill]
-  func open(_ f: Folder, in session: String, of a: Account) async throws -> NewPane
+  /// with what one can begin there (AgentKind.ways)
+  func ways(of a: Account) async throws -> AgentKind.Found
+  func open(_ f: Folder, in session: String, of a: Account, with way: String) async throws -> NewPane
   func settle(_ r: NewPane) async throws -> Opened
   func trust(_ r: NewPane) async throws
+  func take(_ r: NewPane, _ words: String) async throws
   func discard(_ r: NewPane) async throws
   // a worktree of an oracle: a new one, what is in it only, and the end of its session (Worktrees.swift)
   func branch(off s: String, called name: String) async throws -> NewPane

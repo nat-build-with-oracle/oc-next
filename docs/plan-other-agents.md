@@ -59,26 +59,27 @@ in and type.
 
 ### A better road for Codex, tried
 
-Codex has a server of its own (`codex app-server --listen …`), and a Codex in a terminal can join it (`codex --remote …`). Both of them together are t3code's road *with* a terminal. On 2 January a person's Codex in herdr and a
-second program were at the same conversation, with Codex 0.180.0:
+Codex has a server of its own, and since 0.180.0 a plain `codex` starts it by itself and joins it. Its socket lies in the home of Codex (`app-server-control/app-server-control.sock`). That is t3code's road *with* a terminal: on
+2 January a small program of ours sat down at the conversation of a Codex that ran in herdr, and nothing had to be started for it.
 
-- what the second one said stood in the terminal as if it had been typed there, and the answer came to both;
-- a question stood in the terminal and arrived as a record (`item/tool/requestUserInput`, with its choices). The second one answered with the word "Blue": the question went away in the terminal and Codex went on. No key, no
-  screen;
-- the state comes by itself: `active`, `active` and `waitingOnUserInput`, `idle`;
-- herdr still knew the state, and no longer which conversation it was: Codex' hooks run in the server then, outside the terminal.
+- What it said stood in the terminal as if it had been typed there, and the answer came to both.
+- A question stood in the terminal and arrived as a record (`item/tool/requestUserInput`, with its choices). It was answered with the word "Blue": the question went away in the terminal and Codex went on. No key, no screen.
+- The state comes by itself: `active`, `active` and `waitingOnUserInput`, `idle`.
 
-Not tried: omx over it, a yes or no to a command, and what happens when one of the two ends. It is marked experimental, and somebody has to start that server. So it is no step yet, but the place where reading screens could end
-for Codex one day (#198). omp has `/collab` for the same wish; that one goes through a relay, by default one on the internet, and so it is for a person to decide.
+**An omx is not on it**: it hands settings of its own to Codex, and such a Codex keeps to itself. That is also why an omx holds the lock of its conversation itself, and for a plain Codex the server does: that one is in the list
+from its first message on.
+
+Not tried: a yes or no to a command, and what happens when the terminal closes. Its makers call it experimental. So it is no step yet, but the place where reading screens could end for Codex one day (#198). omp has `/collab` for
+the same wish; that one goes through a relay, by default one on the internet, and so it is for a person to decide.
 
 ## What works, and what it takes
 
-**today**: worked already · **built**: works now, steps 1 to 3 and most of 4 · **small**: a small change · **work**: real work · **no**: not possible. File names are in `native/Sources/OracleCore/Reach` unless another
+**today**: worked already · **built**: works now, steps 1 to 6 and 8 · **small**: a small change · **work**: real work · **no**: not possible. File names are in `native/Sources/OracleCore/Reach` unless another
 folder is named.
 
 | | Claude Code | omx | omp |
 |---|---|---|---|
-| **listed** | **today.** By the id that herdr tells; without herdr's hook by the newest file of its folder | **built**, also before its first message, where herdr knows of no conversation yet: Codex holds `<CODEX_HOME>/thread-writer-locks/<id>.lock` open from the start, and `held` in `Scripts.swift` looks which files a program has open | **built.** herdr tells it as a path, `{"kind":"path","value":"…/sessions/<folder>/<time>_<id>.jsonl"}`, or not at all (below): then the open file says it, and before anything was said its note `~/.omp/agent/terminal-sessions/<tty>` |
+| **listed** | **today.** By the id that herdr tells; without herdr's hook by the newest file of its folder | **built**, also before its first message, where herdr knows of no conversation yet: the Codex of an omx holds `<CODEX_HOME>/thread-writer-locks/<id>.lock` open from the start, and `held` in `Scripts.swift` looks which files a program has open | **built.** herdr tells it as a path, `{"kind":"path","value":"…/sessions/<folder>/<time>_<id>.jsonl"}`, or not at all (below): then the open file says it, and before anything was said its note `~/.omp/agent/terminal-sessions/<tty>` |
 | **state**: at work, asks, done | **today** | **built** with `--direct`; in tmux **no**. What herdr says is not always right (below), so the end of its file counts, too: `task_started`, `task_complete`, `turn_aborted` | **built**, with herdr's extension and without it: omp writes its state into its title, `π > …` rests, `π ! …` asks, a wheel in that place is work |
 | **chat read** | **today** | **today.** What omx tells the model itself comes as `developer` and is left out | **built.** One JSON object in a line: `message` with `role` and `content` (`text`, `thinking`, `toolCall`), `toolResult` with `toolCallId`. `model_usage` and `custom` are not for reading |
 | **message sent**, also while it works | **today** | **built** with `--direct`; while it works it goes into the running answer. A last word like `@name` or `$skill` opens a list, and the list takes the Return: a space behind it closes the list | **built.** At work it shows `Steering · 1` and takes it when the answer ends. The same space behind `@README.md` or a path |
@@ -86,9 +87,9 @@ folder is named.
 | **question answered** | **today** | **built**, `Questions.swift`: one or several, and words of one's own (Tab on the last row opens a field). In a narrow terminal its keys stand in two lines | **built**: one or several in one box, boxes to tick, words of one's own right on `Other`. A Return on an empty `Other` would send "(no answer)", and a letter on any other row is a command, so the app presses neither. An Esc only takes the keys away from the question, and a second one ends it; one that somebody left that way can still be answered, an Up gives the keys back |
 | **Allow and Deny** | **today** | **built**, the same reader: `Yes, proceed`, `Yes, and don't ask again …`, `No, and tell Codex what to do differently` | **built**: `Approve`, `Approve bash for this session`, `Deny`. In a narrow terminal omp cuts a long command off; the whole one stands in the chat above it |
 | **picture sent** | **today**, `Reach.swift:636` | **small.** Its path goes along as words today. Alone through `herdr pane send-text` it became `[Image #1]`, and the model got the picture | **small.** `@<path>` with words behind it: `Read … (image)`. A bare path stays words |
-| **started** | **today**, `Starting.swift:126` | **work.** herdr starts `codex`, not omx: omx has to be typed into the new terminal. Before it is ready it may ask for trust in the folder (herdr: `blocked` or `working`), for a look at its hooks (`unknown`), or show news of a model (`idle`). A second omx in the same folder never came up | **small.** `herdr agent start NAME --kind omp --pane P` gave `idle`, `interactive_ready` and the path at once. The first start of all asks about its settings |
-| **put to sleep** | **today**, `Sleeping.swift:275` | **small.** `/quit` and Return: the program ended, herdr says `agent_not_found` | **small.** `/exit` and Return, the same |
-| **woken in the same conversation** | **today**, `--resume <id>` | **small.** `omx resume --direct <id>`, plain Codex `codex resume <id>`: same file, and it answered | **small.** `omp --resume <id>`: same file, and it answered |
+| **started** | **today**, `Starting.swift` | **built.** herdr starts `codex`, not omx: omx is typed into the new terminal, a plain Codex gets `--no-daemon`. Before it is ready it may ask for trust in the folder (herdr: `blocked` or `working`), for a look at its hooks (`unknown`), or show news of a model (`idle`): each is answered on the page for a new session. A second omx in the same folder does not come up, and the page says why | **built.** `herdr agent start NAME --kind omp --pane P` gave `idle`, `interactive_ready` and the path at once. The first start of all asks about its settings: that is answered in its terminal |
+| **put to sleep** | **today**, `Sleeping.swift` | **built**, `SleepingOthers.swift`: `/quit` and Return. Half-written words are taken out with Ctrl+C and kept: Codex writes them into its history, word for word. At work, or with a question open, only when the person says so; then an Esc comes first. **No** for an omx that was set up for one project alone (below) | **built**, the same with `/exit`. Half-written words are read off its screen; where the screen does not show all of them (something pasted, a picture, a very tall draft) it stays awake, and the app says why |
+| **woken in the same conversation** | **today**, `--resume <id>` | **built.** herdr does not know omx, so `omx resume --direct <id>` and its old switches are typed into the new terminal, and then it gets its name; a plain Codex is started by herdr, `codex resume <id>`. Same file, and it knows what was said | **built.** herdr starts `omp --resume <id>`. Same file, and it knows what was said |
 | **model and effort** | **today**, shown and changed, `Minds.swift` | **small** to show: each turn begins with `turn_context` that has `model` and `effort`. **Work** to change: a list as in Claude Code (read, not tried) | **small**, both. The file has `model_change` and `thinking_level_change`; `/switch PROVIDER/MODEL` said "Session-only model", `/effort low` "Thinking set to low" |
 | **weight and tokens** | **today**, `Weigh.swift`, `Tokens.swift` | weight **small**: `herdr pane process-info` has the process. How much of the limits is used stands in the conversation (`token_count`, `rate_limits`): **small**. Another token for one oracle alone: **no**, Codex signs in once for the account | weight **small**, the same way. What an answer used and cost stands beside it (`usage`). Another token: **no**, as with Codex |
 | **turns counted** | **today** | **today**, `Turns.swift`: `task_started`, `task_complete`, `turn_aborted` | **built.** From the person's message to the answer with `stopReason: stop` |
@@ -122,6 +123,13 @@ omp with herdr's extension: ready `idle`, at work `working`, a yes or a question
 | omp, which conversation | from the extension | **nobody knows**: the extension's report is answered with "ok" and dropped, as soon as that signal has come |
 | omx, state | `working` for ever: the report that omx makes at its start stays | right |
 | omx, which conversation | after the first message | after the first message |
+
+**omp guesses what one will write next** and shows that in the empty field after every turn, as it comes (`composer.predictions`; each guess is one more request that is paid for). It has the grey of omp's theme, and by that the app tells it from
+half-written words. The grey is read from the `π` in the line above, and that one has another colour for 0.3 s after each turn: what looks like words is looked at twice.
+
+**An omx that is cut off closes its folder.** When the terminal of an `omx --direct` is closed under it, or its computer goes off, its note about itself stays in the folder (`.omx/state/session.json`), and from then on omx
+starts nobody there: "Selected session pointer is stale-dead and is preserved". That is its own rule: a person shall look, and move the file away. So the app ends each of them with its own key before its terminal goes, and when omx
+refuses a folder for that reason it says which file it is.
 
 So the app believes herdr and looks for itself where herdr cannot know: the title, the end of the file, the files that a program holds open. `native/scripts/agents.sh` was green with both.
 
@@ -157,10 +165,10 @@ public struct AgentKind {
 | 2: #182 | **One table in place of the names** | `scripts/kinds.sh` finds no name outside the table, and every check of Claude Code is as green as before | **built** |
 | 3: #183 | **A question and a yes or no of Codex and omp are answered from the app** | real screens of both are read right; keys from the app answer them; what does not fit is no question | **built** |
 | 4: #184 | **omx is there before its first message**, and a message that ends in `@name` goes out | a fresh omx and one just woken stand in the list; the last word of a message never stays behind | **built**, also for an omx that was set up for one project alone. Left: an omx inside its own tmux |
-| 5: #185 | **Sleep and wake** for Codex, omx and omp | each ends, is listed as asleep, and comes up again in the same conversation, omx as omx |  |
-| 6: #186 | **New session** with Claude Code, omx or omp | the choice is there where the program is; trust and other first questions come back to the person |  |
+| 5: #185 | **Sleep and wake** for Codex, omx and omp | each ends, is listed as asleep, and comes up again in the same conversation, omx as omx | **built**, except an omx that was set up for one project alone |
+| 6: #186 | **New session** with Claude Code, omx, Codex or omp | the choice is there where the program is; trust and other first questions come back to the person | **built**, on the page for a new session, on the iPad, and as `desk new … --with omx` |
 | 7: #187 | **Model, effort, weight, turns, search, pictures, sharing** | each cell above that says "small" is built, and a check holds it |  |
-| 8: #188 | **A card for each kind under Apps** | the card says what works, what does not, and on which computers it was found |  |
+| 8: #188 | **A card for each kind under Apps** | the card says what works, what does not, and on which computers it was found | **built**: *What runs the oracles*, on the Mac and the iPad |
 
 omx in tmux stays as it is: seen, read, and said so. It is not a step, because the answer to question 1 makes it rare.
 
@@ -173,6 +181,13 @@ Real screens of both lie in `native/scripts/real/screens` (`codex-…`, `omp-…
 Found on the way, for whoever goes on:
 
 - Ctrl+C in an empty field **ends** Codex. To leave it, only `/quit`.
+- An omx that was set up for one project alone cannot take up a conversation again, by nobody's hand. While it runs, its Codex notes where the conversation lies, and that is in a home which omx makes for this one run
+  (`.omx/runtime/codex-home/<run>`) and clears away at the end. A resume looks there: "no rollout found". So the app does not let such a one sleep, and says so.
+- omx lets only one run in a folder. When another one was opened there meanwhile, the one that sleeps cannot wake ("session_pointer_owner_conflict"); the app says that, too.
+- A plain Codex leaves its conversation to the server beside it, and that one may hold it for a while after `/quit`. Whoever looks whether somebody has it already must not count `codex … app-server`.
+- Taken up by its id, Codex goes on with the model, the effort, the rights and the sandbox of its last turn.
+- Of a program that has ended again a newer herdr says "idle", for ever, when somebody had given that terminal a name. Whether it still runs is asked of the processes: `herdr pane process-info`, and there is only the shell.
+- omp scrolls a draft that is taller than its field, and nothing on the screen says so.
 - An omx that was killed with its terminal does not start again in that folder: "session pointer … is stale-dead and is preserved". `omx session lock inspect` and `recover` are its own way out.
 - omx may ask at its start whether it shall update itself; `OMX_AUTO_UPDATE=0` keeps it quiet.
 - omp as it comes needs a newer bun (1.4.4) than some computers have.

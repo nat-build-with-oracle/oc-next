@@ -9,7 +9,8 @@ import OracleKit
 // with notes is in NoteWords.swift, with the cards of the board in CardWords.swift, and with its canvas in SlateWords.swift.
 
 /// what is asked for. from: the folder of the one who asks, and by that its name
-struct Wish: Codable, Sendable { var `do`: String; var who: String?; var level: String?; var on: String?; var team: String?; var oracle: String?; var first: String?; var from: String?; var note: NoteWords?; var card: CardWords?; var canvas: SlateWords?; var chat: String?; var beside: Bool?; var wakes: Bool?; var now: Bool? }
+struct Wish: Codable, Sendable { var `do`: String; var who: String?; var level: String?; var on: String?; var team: String?; var oracle: String?; var first: String?; var from: String?; var note: NoteWords?; var card: CardWords?; var canvas: SlateWords?; var chat: String?; var beside: Bool?; var wakes: Bool?; var now: Bool?; /// with what a new one runs (AgentKind.Way)
+  var runs: String? }
 
 /// What became of words for somebody (`desk tell`), for a program that does not read sentences. session: the id of the conversation in which they are, and the answer will be
 struct Handed: Codable, Sendable {
@@ -143,6 +144,11 @@ extension Desk {
     start(m, crew)
     guard let page = opener else { return .no("not now", []) }
     for _ in 0..<150 where page.isLooking { try? await Task.sleep(for: .milliseconds(100)) }
+    if let r = w.runs, !r.isEmpty {
+      for _ in 0..<150 where !page.knowsWays { try? await Task.sleep(for: .milliseconds(100)) }
+      guard let way = page.ways.first(where: { $0.id == r.lowercased() || $0.name.lowercased() == r.lowercased() }) else { let all = page.ways.map(\.id); leave(); return .no("\(r) is not on \(m.id): with what then?", all) }
+      page.pick(way: way.id)
+    }
     page.search = o
     let hits = page.found, exact = hits.filter { $0.soul.lowercased() == o.lowercased() || ($0.soul as NSString).lastPathComponent.lowercased() == o.lowercased() || $0.name.lowercased() == o.lowercased() }
     guard let f = exact.count == 1 ? exact[0] : hits.count == 1 ? hits[0] : nil else { leave(); return .no(hits.isEmpty ? "\(m.id) has no folder of \(o)" : "\(o) is more than one: say which", hits.prefix(12).map(\.soul)) }
@@ -150,7 +156,7 @@ extension Desk {
     NSApp.requestUserAttention(.informationalRequest)
     guard Allow.shared.opens else {
       tell(L("เตรียม session ของ \(f.name) บน \(m.id) ไว้ให้ กดเปิดเมื่อพร้อม", "prepared a session of \(f.name) on \(m.id). Press Open when you are ready"))
-      return .fine("the page is filled in: \(f.soul) on \(m.id). The person opens it, or not")
+      return .fine("the page is filled in: \(f.soul) on \(m.id)\(page.way == AgentKind.way(nil) ? "" : ", with \(page.way.name)"). The person opens it, or not")
     }
     page.open()
     tell(L("เปิด session ของ \(f.name) บน \(m.id)", "opens a session of \(f.name) on \(m.id)"))
@@ -163,7 +169,7 @@ extension Desk {
     let all = machines.flatMap { m in m.sessions.map { Placed(session: $0, machine: m) } }, me = w.chat.flatMap { c in all.first { $0.session.session == c } }
     let word = w.who ?? "", hits = word.isEmpty || word == "me" ? me.map { [$0] } ?? [] : find(word)
     guard let p = hits.count == 1 ? hits[0] : hits.first(where: { $0.id == me?.id }) else { return hits.isEmpty ? .no(word.isEmpty || word == "me" ? "whom? You are nobody this app sees at work" : "nobody awake is called \(word)", []) : .no("\(word) is more than one: say which", hits.map { "\(address($0)) \($0.id)" }) }
-    guard canSleep(p.session) else { return .no("\(address(p)) cannot sleep: only Claude Code can", []) }
+    guard canSleep(p.session) else { return .no("\(address(p)) cannot be let sleep from here", []) }
     if p.id == me?.id {
       Task { [weak self] in
         for _ in 0..<600 {

@@ -22,7 +22,7 @@ enum Scripts {
       $f = codex($s); return ($f, "codex") if $f; ($f) = glob("$ENV{HOME}/.omp/agent/sessions/*/*_$s.jsonl"); return $f ? ($f, "omp") : () }
   """#
   /// Which conversation goes on in a pane of Codex or omp where herdr does not say it: `held("session", pane => "omp", ...)` gives pane => [id, file]. (Codex tells it with its first message, and a
-  /// newer herdr loses what omp tells it, 2 Jan 2027.) Both have a file open that names it: Codex a lock, from the first moment on, and omp the conversation itself. Before omp has written there its
+  /// newer herdr loses what omp tells it, 2 Jan 2027.) Both have a file open that names it: Codex a lock (one with the server beside it, as it is without "--no-daemon", leaves that to the server: it is known from its first message on), and omp the conversation itself. Before omp has written there its
   /// own note for that terminal says it, if it is about the folder it runs in. No "'" in here: it stands in between two of them
   static let held = #"""
   sub held { my ($h, %kind) = @_; my $id = qr/[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}/; my (%at, %in, %open, %told, %out, $who); my $same = sub { my @a = stat $_[0]; @a ? "$a[0] $a[1]" : "" };
@@ -248,9 +248,9 @@ enum Scripts {
     func field(_ f: AgentKind.Field) -> String {
       switch f {
       case .lines: ""
-      case .arrow: #"my ($i) = grep { $p[$_] =~ /^\x{203a}/ } reverse 0 .. $#p; my $r = defined $i ? $l[$i] : ""; $r =~ s/\e\[2m.*?(?=\e\[0m)//g; $r =~ s/\e\[[0-9;]*m//g; print $r =~ /^\x{203a}\s*\S/ ? "words hidden\n" : "empty\n"; exit;"#
+      case .arrow: #"my ($i) = grep { $p[$_] =~ /^\x{203a}/ } reverse 0 .. $#p; if ($i && $p[$i] =~ /^\x{203a} \d+\. / && $p[$i - 1] !~ /^\x{2500}{10}/) { print "none\n"; exit } my $r = defined $i ? $l[$i] : ""; $r =~ s/\e\[2m.*?(?=\e\[0m)//g; $r =~ s/\e\[[0-9;]*m//g; print $r =~ /^\x{203a}\s*\S/ ? "words hidden\n" : "empty\n"; exit;"#
       // Its usual shape has the corner "╰─ " before the words, others the mark "❯ "; two have neither, and there nobody can tell. What it guesses itself, and its hints far to the right, are no
-      // draft: they have the grey of its theme, and so has the first sign of the line over the field. (At work that is a wheel in another colour, and it guesses nothing)
+      // draft: they have the grey of its theme, and so has the first sign of the line over the field. (At work that is a wheel in another colour, and it guesses nothing. For a moment after each turn it has a colour in between: what looks like words is looked at again, below)
       case .corner: #"""
         my ($i) = grep { $p[$_] =~ /^\x{2570}\x{2500}(?: |$)/ } reverse 0 .. $#p; my $is = defined $i; ($i) = grep { $p[$_] =~ /^\x{276f}(?: |$)/ } reverse 0 .. $#p unless $is;
         unless (defined $i) { print "none\n"; exit } my ($grey) = ($i ? $l[$i - 1] : "") =~ /\e\[(38;[0-9;]+)m(?:\e\[[0-9;]*m)*\x{3c0}/;

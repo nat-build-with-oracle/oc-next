@@ -1,7 +1,7 @@
 import Foundation
 
 // An oracle that sleeps: its Claude Code has ended and its pane is closed, and the conversation lies on the disk. What brings back the very same one is
-// written down here, beside the other notes of the apps. A word to it wakes it.
+// written down here, beside the other notes of the apps. A word to it wakes it. (Codex, omx and omp end and come back in their own way: SleepingOthers.swift)
 
 /// what is known of one that sleeps
 public struct Nap: Codable, Equatable, Sendable {
@@ -33,6 +33,8 @@ public struct Nap: Codable, Equatable, Sendable {
   /// what runs it, as herdr calls it. nil: Claude Code, as it was with all of them once; and where its conversation lies, when that was told
   var agent: String?
   var file: String?
+  /// what had started it, when that is another program: omx, for Codex. It comes up again through that one
+  var by: String?
   /// since when, ms
   public var at: Double
   public var size = 0.0, changed = 0.0
@@ -80,8 +82,21 @@ public struct Woken: Codable, Sendable { public var opened: Opened; public var p
 
 extension PurrError {
   static let taken = "somebody else has taken it up", lost = "its conversation is not there any more", noTeam = "its herdr session does not run"
-  static let stays = "it did not end", noClaude = "only Claude Code can sleep"
+  static let stays = "it did not end"
+  /// one of a kind that cannot do this, in the answer: "codex cannot: tokens"
+  static func cannot(_ k: AgentKind, _ it: AgentKind.Can) -> String { "\(k.id) cannot: \(it.rawValue)" }
+  /// nil: the trouble is another one
+  public static func cannot(_ message: String) -> (AgentKind, AgentKind.Can)? {
+    let w = message.components(separatedBy: " cannot: ")
+    return w.count == 2 ? AgentKind.Can(rawValue: w[1]).map { (.of(w[0]), $0) } : nil
+  }
   public static let notReady = "it did not wake"
+  /// it came up and was gone again, with what it said itself on the way ("…: no rollout found")
+  public static let wentAgain = "its program ended again"
+  /// what was typed into its field cannot be kept; something else stands in the place of the field
+  public static let wordsStand = "half-written words stand in its field, it stays awake", listStands = "its field is not there, it stays awake"
+  /// An omx that was set up for its project only keeps its conversations in there, and cannot take up one of them again itself: Codex looks for it where omx has cleared away by then (0.20.5, 2 Jan 2027)
+  public static let noWayBack = "omx could not take up this conversation again"
   /// (it sleeps all the same)
   public static let paneStays = "it sleeps, and its pane stays"
 }
@@ -144,11 +159,13 @@ extension Reach {
   public func sleep(_ s: String, anyway: Bool) async throws {
     // (one that a purrbot alone knows about)
     guard let b = try? pane(s) else { let b = try pane(s); return try await helper(b).sleep(b.session) }
-    guard b.can(.sleeps) else { throw PurrError(status: 422, message: PurrError.noClaude) }
+    guard b.can(.sleeps) else { throw PurrError(status: 422, message: PurrError.cannot(b.kind, .sleeps)) }
     let l = try await peep(b)
+    if l.by != nil, b.file?.hasPrefix(b.cwd + "/.codex/") == true { throw PurrError(status: 422, message: PurrError.noWayBack) }
     if !anyway, !l.stirs.isEmpty { throw PurrError(status: 409, message: Stir.words(l.stirs)) }
     var nap = Nap(account: b.account, user: b.user, host: b.host, session: b.session, cwd: b.cwd, folder: l.folder, hsession: b.hsession, space: l.space, label: l.label, number: l.number, isTree: l.isTree ? true : nil, name: b.name, flags: l.flags, without: l.without.isEmpty ? nil : l.without, title: b.title, at: Self.now)
     (nap.size, nap.changed, nap.isBlank, nap.keeps, nap.isGoing) = (b.size, b.changed, l.hasTalk ? nil : true, l.keeps, true)
+    (nap.agent, nap.file, nap.by) = (b.kind == .claude ? nil : b.agent, b.file, l.by)
     nap.den = den(of: b, l)
     nap.beside = awake(b.account).filter { $0.cwd == b.cwd && $0.session != b.session }.map(\.session)
     // (first of all it is written down: whatever happens to this app on the way, its conversation is found again)
@@ -201,17 +218,26 @@ extension Reach {
       r = p
       remember(p)
     }
-    var picked = 0, pressed = 0
+    var picked = 0, pressed = 0, calm = 0, asks = 0, gone = 0, ran = false
     for n in 0..<200 {
       await look(a)
-      let s = String(decoding: try await shell.run(Scripts.glance(r), in: a, wait: 10), as: UTF8.self)
-      if let b = awake(a).first(where: { $0.hsession == r.session && $0.pane == r.pane }), Reading.hasField(s) || Reading.isSignedOut(s) {
+      let s = String(decoding: try await shell.run(nap.kind.holds ? Scripts.glanceOrGone(r) : Scripts.glance(r), in: a, wait: 10), as: UTF8.self)
+      // (it could not take up its conversation, and has ended again: its terminal goes, and it sleeps on)
+      if s.hasSuffix(Scripts.gone + "\n") { gone += 1 } else { (ran, gone) = (true, 0) }
+      if gone > 2, ran || n > 12 { book.change { $0[nap.session]?.opened = nil }; _ = try await shell.run(Scripts.ended(r), in: a, wait: 15); gone = 0 }
+      // (Codex draws its field first, and then what it has to ask over it. There it has to stand for a moment)
+      calm = Reading.hasField(s, nap.kind.field) ? calm + 1 : 0
+      // (or it asks something before it takes words, as Codex does about its hooks after an update. It is awake then, and the question stands in its chat like any other)
+      asks = nap.kind.holds && !Reading.asksForTrust(s) && Reading.menu(s, nap.kind.field) != nil ? asks + 1 : 0
+      if let b = awake(a).first(where: { $0.hsession == r.session && $0.pane == r.pane }), calm > (nap.kind.holds ? 2 : 0) || asks > 2 || Reading.isSignedOut(s) {
         // (its launch script may have taken up another conversation)
         guard b.session == nap.session || nap.isBlank == true else { book.change { $0[nap.session]?.opened = nil }; throw PurrError(status: 409, message: PurrError.taken) }
         // (words that are sent go in before what stood in its field, and herdr takes them some seconds later than a person could type them)
-        if lock.withLock({ words[nap.session] ?? 0 > 0 }) { _ = try? await shell.run(Scripts.ready(r), in: a, wait: 60) }
+        // (one that was typed in, as omx is, herdr never calls ready)
+        if nap.by == nil, lock.withLock({ words[nap.session] ?? 0 > 0 }) { _ = try? await shell.run(Scripts.ready(r), in: a, wait: 60) }
         if lock.withLock({ let waits = words[nap.session] ?? 0 > 0; if waits { due[nap.session] = nap.draft }; return !waits }) { await writes(nap.draft, b) }
         settles(nap, b)
+        if asks > 2 { asksFirst(b.session) }
         return Woken(opened: Reading.isSignedOut(s) ? .signedOut(b) : .ready(b), pane: r)
       }
       // a long talk of some days ago: Claude Code offers a summary in its place. It is the same talk or none
@@ -226,7 +252,13 @@ extension Reach {
   }
   private func stands(_ nap: Nap, _ r: NewPane, _ o: Opened) -> Woken { book.change { $0[nap.session]?.opened = r }; return Woken(opened: o, pane: r) }
   /// what stood in its field, without a Return after it
-  func writes(_ draft: String?, _ b: Body) async { if let d = draft, !d.isEmpty { _ = try? await shell.run(Scripts.type(b, d), in: b.account, wait: 15) } }
+  func writes(_ draft: String?, _ b: Body) async {
+    guard let d = draft, !d.isEmpty else { return }
+    guard b.kind.holds else { _ = try? await shell.run(Scripts.type(b, d), in: b.account, wait: 15); return }
+    if (try? await shell.run(Scripts.puts(b, d), in: b.account, wait: 20)) != nil { return }
+    // (something is asked there first, about its hooks after an update: it goes in when the person has answered)
+    Task { for _ in 0..<60 { try? await Task.sleep(for: .seconds(10)); if (try? await shell.run(Scripts.puts(b, d), in: b.account, wait: 20)) != nil { return } } }
+  }
   private func settles(_ nap: Nap, _ b: Body) {
     book.change { all in all[nap.session] = nil; for k in all.keys where all[k]!.account == b.account && all[k]!.cwd == nap.cwd { all[k]!.beside.append(b.session) } }
     if let m = nap.keeps { Task { _ = try? await shell.run(Scripts.keeps(b, minutes: m), in: b.account, wait: 20) } }
@@ -276,7 +308,7 @@ extension Scripts {
     echo "@@SPACE $(\#(herdr(b)) workspace get "$W" </dev/null)"
     echo "@@LAYOUT $(\#(herdr(b)) pane layout --pane \#(b.pane) </dev/null 2>/dev/null)"
     d=$(cd \#(quoted(b.cwd)) 2>/dev/null && pwd -P); echo "@@REAL $d"
-    for f in "$HOME"/.claude/projects/*/\#(b.session).jsonl; do [ -f "$f" ] && echo '@@TALK'; done
+    \#(b.kind.holds ? "perl -e '\(talks) my ($f) = talk($ARGV[0]); print qq{\\@\\@TALK\\n} if $f' \(b.talk)" : #"for f in "$HOME"/.claude/projects/*/\#(b.session).jsonl; do [ -f "$f" ] && echo '@@TALK'; done"#)
     perl -0777 -ne 'if (/"\#(b.session)"\s*:\s*\{([^{}]*)/) { my $k = $1; if ($k =~ /"sleep"\s*:\s*"longrun"/) { print "\@\@KEEP ", $k =~ /"quietMin"\s*:\s*(\d+)/ ? $1 : 0, "\n" } }' "$HOME/.config/purrbot/keep.json" 2>/dev/null
     echo '@@SCREEN'; \#(herdr(b)) pane read \#(b.pane) --source visible </dev/null
     """# + "\n"
@@ -284,10 +316,12 @@ extension Scripts {
   /// Esc until it stands still, what was typed is told and its field emptied, "/exit" as a person would type it, and when its process is gone its pane is closed. What it
   /// asks on the way out is answered only when the person knows of it (anyway); else it stays as it was
   static func doze(_ b: Body, _ pid: Int, _ space: String, anyway: Bool) -> String {
-    let h = herdr(b), p = b.pane
-    return still(b) + #"""
-    h() { \#(h) "$@" </dev/null; }
-    see() { h pane read \#(p) --source visible; }
+    still(b) + "h() { \(herdr(b)) \"$@\" </dev/null; }\nsee() { h pane read \(b.pane) --source visible; }\n" + (b.kind.holds ? ends(b, pid, anyway: anyway) : exits(b, pid, anyway: anyway)) + closes(b) + beside(space) + "printf '@@SLEPT\\n%s\\n' \"$T\"\n"
+  }
+  /// Claude Code. T: what stood in its field, and how wide that is
+  private static func exits(_ b: Body, _ pid: Int, anyway: Bool) -> String {
+    let p = b.pane
+    return #"""
     does() { h agent get \#(p) | grep -oE '"agent_status":"[a-z]+"' | cut -d'"' -f4; }
     # the rows of its field, between the last two rules, without the grey words that stand in an empty one
     rows() { h pane read \#(p) --source visible --format ansi | perl -CS -0777 -ne '
@@ -323,26 +357,30 @@ extension Scripts {
       sleep 0.2
     done
     \#(tell(b.session, #"{"sleep":"adhoc"}"#, only: true))
+
+    """#
+  }
+  private static func closes(_ b: Body) -> String {
+    #"""
     # Its pane goes, and it is looked at until it is gone. herdr takes a moment to see that the program has ended, on a busy computer a long one: so each look is one answer, and what it says
     # is held against itself. (It was asked twice once, "is somebody there" and "is it still this one": between the two it had seen the end, that read as somebody else, and an empty pane stayed.)
     # Whoever has started something else in it meanwhile keeps it, and where herdr gives no answer nothing is closed unseen
     i=0; X=
     while :; do
-      i=$((i + 1)); g=$(h agent get \#(p) 2>&1)
+      i=$((i + 1)); g=$(h agent get \#(b.pane) 2>&1)
       case "$g" in
-        *'"agent_session":{'*) case "$g" in *'"\#(b.session)"'*) ;; *) break;; esac;;
+        *'"agent_session":{'*) case "$g" in \#(cases(b.session))) ;; *) break;; esac;;
         *'"result"'*|*agent_not_found*) ;;
         *) [ $i -gt 25 ] && { X=1; break; }; sleep 0.3; continue;;
       esac
-      h pane close \#(p) >/dev/null 2>&1
-      case "$(h pane get \#(p) 2>&1)" in *pane_not_found*) break;; esac
+      h pane close \#(b.pane) >/dev/null 2>&1
+      case "$(h pane get \#(b.pane) 2>&1)" in *pane_not_found*) break;; esac
       [ $i -gt 25 ] && { X=1; break; }
       sleep 0.3
     done
     [ -z "$X" ] || echo '@@PANE stays'
-    \#(beside(space))
-    printf '@@SLEPT\n%s\n' "$T"
-    """# + "\n"
+
+    """#
   }
   /// A purrbot of that computer that keeps this one as a long run hears of it. Only now, when Claude Code has ended: its own answer to this word is to close the pane at once
   private static func tell(_ s: String, _ words: String, only long: Bool) -> String {
@@ -359,15 +397,12 @@ extension Scripts {
   static func rise(_ n: Nap, _ name: String) -> String {
     path + #"""
     S='\#(n.session)'; N='\#(name)'; D=\#(quoted(n.folder)); L=\#(quoted(n.label.isEmpty ? name : n.label))
-    F=(\#((n.flags + (n.isBlank == true ? [] : ["--resume", n.session])).map(quoted).joined(separator: " ")))
     h() { herdr --session \#(n.hsession) "$@" </dev/null; }
     why() { m=$(printf '%s' "$1" | sed -nE 's/.*"message":"([^"]*)".*/\1/p' | head -n 1); printf '%s\n' "${m:-$1}" >&2; }
     run=$(herdr session list </dev/null | awk '$2=="running"{print $1}')
-    for s in $run; do herdr --session "$s" agent list </dev/null | grep -q "\"$S\"" && { echo '@@AWAKE'; exit 0; }; done
+    for s in $run; do case "$(herdr --session "$s" agent list </dev/null)" in \#(cases(n.session))) echo '@@AWAKE'; exit 0;; esac; done
     [ -d "$D" ] || { echo 'its folder is not there any more' >&2; exit 6; }
-    \#(n.isBlank == true ? "" : #"t=; for f in "$HOME"/.claude/projects/*/"$S".jsonl; do [ -f "$f" ] && t=1; done; [ -n "$t" ] || { echo '\#(PurrError.lost)' >&2; exit 4; }"#)
-    for f in $(grep -lF "\"$S\"" "$HOME"/.claude/sessions/*.json 2>/dev/null); do p=${f##*/}; p=${p%.json}; ps -p "$p" -o args= 2>/dev/null | grep -q claude && { echo '\#(PurrError.taken)' >&2; exit 9; }; done
-    ps -axo args= 2>/dev/null | grep -F -- "$S" | grep -E '(^|/)claude ' | grep -q . && { echo '\#(PurrError.taken)' >&2; exit 9; }
+    \#(n.kind.holds ? alone(n) : untaken(n))
     printf '%s\n' "$run" | grep -qx '\#(n.hsession)' || { echo '\#(PurrError.noTeam)' >&2; exit 5; }
     first() { printf '%s' "$1" | grep -oE "\"$2\":\"[^\"]+\"" | head -n 1 | cut -d'"' -f4; }
     old=$(h workspace get '\#(isWord(n.space) ? n.space : "none")' 2>/dev/null)
@@ -381,13 +416,28 @@ extension Scripts {
     fi
     W=$(first "$w" workspace_id); P=$(first "$w" pane_id)
     [ -n "$W" ] && [ -n "$P" ] || { why "$w"; exit 5; }
+
+    """# + (n.kind.holds ? comes(n) : starts(n))
+  }
+  /// Claude Code: whether its conversation is there, and whether a program has it already
+  private static func untaken(_ n: Nap) -> String {
+    #"""
+    \#(n.isBlank == true ? "" : #"t=; for f in "$HOME"/.claude/projects/*/"$S".jsonl; do [ -f "$f" ] && t=1; done; [ -n "$t" ] || { echo '\#(PurrError.lost)' >&2; exit 4; }"#)
+    for f in $(grep -lF "\"$S\"" "$HOME"/.claude/sessions/*.json 2>/dev/null); do p=${f##*/}; p=${p%.json}; ps -p "$p" -o args= 2>/dev/null | grep -q claude && { echo '\#(PurrError.taken)' >&2; exit 9; }; done
+    ps -axo args= 2>/dev/null | grep -F -- "$S" | grep -E '(^|/)claude ' | grep -q . && { echo '\#(PurrError.taken)' >&2; exit 9; }
+    """#
+  }
+  /// Claude Code comes up in the terminal P, under the name N
+  private static func starts(_ n: Nap) -> String {
+    #"""
+    F=(\#((n.flags + (n.isBlank == true ? [] : ["--resume", n.session])).map(quoted).joined(separator: " ")))
     # (a bot comes up with its own launch script: that one has its key. As maw does it)
     \#(n.flags.contains { $0.hasPrefix("--channels") } ? #"for f in "$D/.discord/launch.sh" "$D/discord/launch.sh"; do [ -f "$f" ] && { sleep 1; h pane run "$P" "RESUME=1 '$f'" >/dev/null && echo "@@PANE $W $P $N"; exit; }; done"# : "")
     # (herdr waits some seconds until it calls an agent ready; its conversation is there in one, and that is enough to go on)
     A=$N; n=1; i=0; O=$(mktemp); trap 'rm "$O" 2>/dev/null' EXIT
     while [ $i -lt 100 ]; do
       i=$((i + 1)); : > "$O"
-      (nohup herdr --session \#(n.hsession) agent start "$A" --kind claude --pane "$P" --timeout 45000 -- "${F[@]}" </dev/null >"$O" 2>&1; echo ended >> "$O") </dev/null >/dev/null 2>&1 &
+      (nohup herdr --session \#(n.hsession) agent start "$A" --kind \#(n.kind.id) --pane "$P" --timeout 45000 -- "${F[@]}" </dev/null >"$O" 2>&1; echo ended >> "$O") </dev/null >/dev/null 2>&1 &
       j=0; o=
       while [ $j -lt 460 ]; do
         j=$((j + 1)); sleep 0.1; o=$(cat "$O")
@@ -412,8 +462,9 @@ extension Scripts {
 }
 
 extension Reading {
-  struct Peep { var stirs: [Stir], pid: Int, folder: String, space: String, label: String, number: Int?, isTree: Bool, flags: [String], without: [String], hasTalk: Bool, keeps: Int?, lies: [(pane: String, x: Int, y: Int, width: Int, height: Int)] = [] }
-  private struct Agent: Decodable { var result: R; struct R: Decodable { var agent: A }; struct A: Decodable { var agent_status: String?; var workspace_id: String? } }
+  /// by: what has started it, when that is another program than itself (omx)
+  struct Peep { var stirs: [Stir], by: String?, pid: Int, folder: String, space: String, label: String, number: Int?, isTree: Bool, flags: [String], without: [String], hasTalk: Bool, keeps: Int?, lies: [(pane: String, x: Int, y: Int, width: Int, height: Int)] = [] }
+  private struct Agent: Decodable { var result: R; struct R: Decodable { var agent: A }; struct A: Decodable { var agent_status: String?; var workspace_id: String?; var terminal_title: String?; var terminal_title_stripped: String? } }
   private struct Procs: Decodable { var result: R; struct R: Decodable { var process_info: I }; struct I: Decodable { var foreground_process_group_id: Int?; var foreground_processes: [P] }; struct P: Decodable { var argv: [String]?; var argv0: String?; var name: String?; var cwd: String?; var pid: Int } }
   private struct Space: Decodable { var result: R; struct R: Decodable { var workspace: W }; struct W: Decodable { var label: String?; var number: Int?; var worktree: T? }; struct T: Decodable { var is_linked_worktree: Bool? } }
 
@@ -425,12 +476,15 @@ extension Reading {
     func base(_ s: String?) -> String { ((s ?? "") as NSString).lastPathComponent }
     // (the one that has the terminal, and not one that it has started)
     let info = p.result.process_info, procs = info.foreground_processes.filter { $0.pid == info.foreground_process_group_id } + info.foreground_processes
-    guard let me = procs.first(where: { x in base(x.argv0) == "claude" || (x.argv ?? []).prefix(3).contains { base($0) == "claude" } }), me.pid > 1 else { return nil }
-    let args = me.argv ?? [], from = args.prefix(3).firstIndex { base($0) == "claude" } ?? 0, how = flags(Array(args.dropFirst(from + 1)))
+    let k = b.kind, called = [k.program.starter, k.program.name].compactMap { $0 }
+    guard let by = called.first(where: { n in procs.contains { x in base(x.argv0) == n || (x.argv ?? []).prefix(3).contains { base($0) == n } } }),
+      let me = procs.first(where: { x in base(x.argv0) == by || (x.argv ?? []).prefix(3).contains { base($0) == by } }), me.pid > 1 else { return nil }
+    let args = me.argv ?? [], from = args.prefix(3).firstIndex { base($0) == by } ?? 0, how = flags(Array(args.dropFirst(from + 1)), k.program.switches)
     var stirs: [Stir] = []
-    if a.result.agent.agent_status == "blocked" || menu(screen) != nil { stirs.append(.asks) } else if a.result.agent.agent_status == "working" || runsBehind(screen) { stirs.append(.works) }
+    let now = a.result.agent, told = k.status(now.agent_status ?? "", now.terminal_title_stripped ?? now.terminal_title ?? "")
+    if told == "blocked" || menu(screen, k.field) != nil { stirs.append(.asks) } else if k.holds ? isAtWork(screen, k, told) : told == "working" || runsBehind(screen) { stirs.append(.works) }
     if how.kept.contains(where: { $0.hasPrefix("--channels") || $0.hasPrefix("--dangerously-load-development-channels") }) { stirs.append(.bot) }
-    return Peep(stirs: stirs, pid: me.pid, folder: me.cwd.flatMap { c in head.contains("@@REAL " + c) ? nil : c } ?? b.cwd, space: a.result.agent.workspace_id ?? "", label: s?.result.workspace.label ?? "", number: s?.result.workspace.number, isTree: s?.result.workspace.worktree?.is_linked_worktree == true,
+    return Peep(stirs: stirs, by: by == k.program.name ? nil : by, pid: me.pid, folder: me.cwd.flatMap { c in head.contains("@@REAL " + c) ? nil : c } ?? b.cwd, space: a.result.agent.workspace_id ?? "", label: s?.result.workspace.label ?? "", number: s?.result.workspace.number, isTree: s?.result.workspace.worktree?.is_linked_worktree == true,
       flags: how.kept, without: how.without, hasTalk: head.contains("@@TALK"), keeps: head.first { $0.hasPrefix("@@KEEP ") }.flatMap { Int($0.dropFirst(7)) }, lies: lies(head))
   }
   /// under its field stands how many things of it run in the background: "1 shell · ↓ to manage"
@@ -452,10 +506,7 @@ extension Reading {
   static func isAwake(_ d: Data) -> Bool { String(decoding: d, as: UTF8.self).split(separator: "\n").contains("@@AWAKE") }
 
   /// How it is started again. Which conversation it was, and words that were given at its start, are left out: they would be said once more. So is whatever may hold a key
-  static func flags(_ args: [String]) -> (kept: [String], without: [String]) {
-    let gone: Set<String> = ["--continue", "-c", "--fork-session", "--print", "-p"], goneWith: Set<String> = ["--resume", "-r", "--session-id", "--worktree", "-w", "--from-pr", "--prefill"]
-    let one: Set<String> = ["--model", "--permission-mode", "--effort", "--name", "-n", "--agent", "--agents", "--settings", "--setting-sources", "--system-prompt", "--system-prompt-file", "--append-system-prompt", "--append-system-prompt-file", "--fallback-model", "--autocompact", "--debug-file"]
-    let many: Set<String> = ["--add-dir", "--allowedTools", "--allowed-tools", "--disallowedTools", "--disallowed-tools", "--tools", "--mcp-config", "--plugin-dir", "--channels", "--dangerously-load-development-channels", "--betas"]
+  static func flags(_ args: [String], _ k: AgentKind.Switches) -> (kept: [String], without: [String]) {
     var kept: [String] = [], without: [String] = [], seen: Set<String> = [], i = 0
     while i < args.count {
       let a = args[i], name = String(a.prefix { $0 != "=" }), isJoined = a.contains("=")
@@ -464,10 +515,10 @@ extension Reading {
       guard a.hasPrefix("-"), a != "-", a != "--" else { continue }
       var values: [String] = []
       if !isJoined {
-        if many.contains(name) { while i < args.count, !args[i].hasPrefix("-") { values.append(args[i]); i += 1 } }
-        else if one.contains(name) || goneWith.contains(name), i < args.count, !args[i].hasPrefix("-") || one.contains(name) { values.append(args[i]); i += 1 }
+        if k.many.contains(name) { while i < args.count, !args[i].hasPrefix("-") { values.append(args[i]); i += 1 } }
+        else if k.one.contains(name) || k.goneWith.contains(name), i < args.count, !args[i].hasPrefix("-") || k.one.contains(name) { values.append(args[i]); i += 1 }
       }
-      if gone.contains(name) || goneWith.contains(name) { continue }
+      if k.gone.contains(name) || k.goneWith.contains(name) { continue }
       let all = ([a] + values).joined(separator: " ")
       guard !hasKey(name, all) else { without.append(name); continue }
       // (an alias of the shell adds its own each time)
@@ -486,6 +537,8 @@ extension Reading {
   /// What stood in its field: the first line says how wide it is, and a row that went on in the next one because it was full is one with it
   static func draft(_ d: Data) -> String? {
     let l = String(decoding: d, as: UTF8.self).components(separatedBy: "@@SLEPT\n").dropFirst().joined().components(separatedBy: "\n")
+    // (of Codex and omp it was put together there already)
+    if l.first == "=" { let t = l.dropFirst().joined(separator: "\n").trimmingCharacters(in: .whitespacesAndNewlines); return t.isEmpty ? nil : t }
     guard let wide = l.first.flatMap({ Int($0) }), l.count > 1 else { return nil }
     return joined(Array(l.dropFirst()), wide: wide - 3)
   }

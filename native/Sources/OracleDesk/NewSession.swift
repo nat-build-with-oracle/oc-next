@@ -18,6 +18,7 @@ struct NewSession: View {
           part(L("เครื่องไหน", "On which computer")) { machines }
           if let m = o.at, m.crews.count > 1 { part(L("ทีมไหน", "In which team")) { crews(m) } }
           part(L("oracle ตัวไหน", "Which oracle")) { oracle }.id("who")
+          if o.ways.count > 1 { part(L("ใช้อะไรรัน", "What runs it")) { ways } }
           part(L("งานแรก (ไม่ใส่ก็ได้)", "Its first task (you may leave it empty)")) { words }
         }.disabled(isFixed).opacity(isFixed ? 0.45 : 1).padding(.horizontal, narrow ? 20 : 40).padding(.top, 8).padding(.bottom, 24).frame(maxWidth: 900, alignment: .leading).frame(maxWidth: .infinity).thinScrollers()
       }.scrollBounceBehavior(.basedOnSize)
@@ -55,6 +56,17 @@ struct NewSession: View {
           HStack(spacing: 6) { Txt(called.name, .row, T.text); if let u = called.user { Txt(u, .small, T.text2) }; Txt("\(c.sessions.count)", .small, T.text2).monospacedDigit() }.padding(.horizontal, 14).frame(height: 38)
         }.accessibilityLabel([called.name, called.user ?? "", "\(c.sessions.count) session"].filter { !$0.isEmpty }.joined(separator: " "))
       }
+    }
+  }
+
+  private var ways: some View {
+    VStack(alignment: .leading, spacing: 10) {
+      FlowRow(spacing: 8) {
+        ForEach(o.ways) { w in
+          Choice(on: o.way == w, Capsule(style: .circular)) { o.pick(way: w.id) } label: { Txt(w.name, .row, T.text).padding(.horizontal, 14).frame(height: 38) }
+        }
+      }
+      if let s = Say.about(o.way) { Txt(s, .small, T.text2).fixedSize(horizontal: false, vertical: true) }
     }
   }
 
@@ -118,9 +130,27 @@ struct NewSession: View {
         case .opening: busy(L("กำลังเปิดบน \(o.machine ?? "")", "Opening it on \(o.machine ?? "")"))
         case .saying: busy(L("เปิดแล้ว กำลังส่งงานแรก", "It is open. Sending its first task"))
         case .trust(let r):
-          ask(L("Claude ยังไม่เคยเปิดโฟลเดอร์นี้ เชื่อไฟล์ในนี้ไหม", "Claude was never in this folder. Do you trust the files in it?"), L("ไฟล์ในโฟลเดอร์นี้สั่งให้โปรแกรมทำงานได้เองโดยไม่ถาม", "Files in it can make programs run without asking."), o.folder?.path) {
+          let name = r.way == nil ? "Claude" : r.kind.name
+          ask(L("\(name) ยังไม่เคยเปิดโฟลเดอร์นี้ เชื่อไฟล์ในนี้ไหม", "\(name) was never in this folder. Do you trust the files in it?"), L("ไฟล์ในโฟลเดอร์นี้สั่งให้โปรแกรมทำงานได้เองโดยไม่ถาม", "Files in it can make programs run without asking."), o.folder?.path) {
             Button(L("ไม่เชื่อ ปิดทิ้ง", "No, close it")) { o.drop(r) }.buttonStyle(Pill())
             Button(L("เชื่อ เปิดต่อ", "Yes, go on")) { o.trust(r) }.buttonStyle(Pill(kind: .primary))
+          }
+        // (what it asks before anything else, about its hooks or an update, is answered here. Nobody has to walk to its terminal)
+        case .asks(let r, let screen) where r.kind.question(on: screen) != nil:
+          if let q = r.kind.question(on: screen) {
+            VStack(alignment: .leading, spacing: 12) {
+              head(L("\(r.kind.name) ถามก่อนเริ่ม", "\(r.kind.name) asks something first"), (q.question ?? []).joined(separator: "\n"))
+              VStack(spacing: 8) { ForEach(q.options, id: \.n) { c in
+                Choice(on: false, RoundedRectangle(cornerRadius: 13, style: .continuous)) { o.take(r, c.label) } label: {
+                  HStack(alignment: .firstTextBaseline, spacing: 10) {
+                    Txt("\(c.n)", .small.weight(.semibold), T.text2).frame(width: 24, height: 24).background(T.ink(0.09), in: .circle)
+                    VStack(alignment: .leading, spacing: 1) { Txt(c.label, .row, T.text).fixedSize(horizontal: false, vertical: true); if let sub = c.sub, !sub.isEmpty { Txt(sub, .small, T.text2).fixedSize(horizontal: false, vertical: true) } }
+                    Spacer(minLength: 0)
+                  }.padding(.horizontal, 10).padding(.vertical, 9).frame(minHeight: 44)
+                }
+              } }
+              HStack { Spacer(minLength: 0); Button(L("ปิดทิ้ง", "Close it")) { o.drop(r) }.buttonStyle(Pill(kind: .plain)) }
+            }
           }
         case .asks(let r, let screen):
           ask(L("เปิดแล้ว แต่ยังไม่พร้อมคุย", "It is open, but not ready to talk"), L("ไปดูที่เทอร์มินัล \(r.session) บน \(o.machine ?? "") แล้วกดดูอีกครั้ง", "See to it in the terminal \(r.session) on \(o.machine ?? ""), then look again."), screen.split(separator: "\n").filter { !$0.allSatisfy { " ─━".contains($0) } }.suffix(8).joined(separator: "\n")) {
@@ -136,12 +166,15 @@ struct NewSession: View {
   private var cancel: some View { Button(L("ยกเลิก", "Cancel")) { o.leave() }.buttonStyle(Pill(kind: .plain)) }
   private var go: some View { Button(o.machine.map { L("เปิดบน \($0)", "Open on \($0)") } ?? L("เปิด", "Open")) { o.open() }.buttonStyle(Pill(kind: .primary)).keyboardShortcut(.return, modifiers: .command).disabled(!o.canOpen).help("⌘↩") }
   private func busy(_ s: String) -> some View { HStack(spacing: 10) { SpinArc(T.accent, width: 2).frame(width: 14, height: 14); Txt(s, .body, T.text); Spacer(minLength: 0) }.frame(minHeight: 40).accessibilityElement(children: .combine) }
+  private func head(_ title: String, _ more: String) -> some View {
+    HStack(alignment: .top, spacing: 14) {
+      Image(systemName: "exclamationmark.shield").font(.system(size: 22)).foregroundStyle(T.needsText).frame(width: 28).accessibilityHidden(true)
+      VStack(alignment: .leading, spacing: 3) { Txt(title, .crew, T.text).fixedSize(horizontal: false, vertical: true); Txt(more, .body, T.text2).fixedSize(horizontal: false, vertical: true) }
+    }
+  }
   private func ask(_ title: String, _ more: String, _ mono: String?, @ViewBuilder _ buttons: () -> some View) -> some View {
     VStack(alignment: .leading, spacing: 12) {
-      HStack(alignment: .top, spacing: 14) {
-        Image(systemName: "exclamationmark.shield").font(.system(size: 22)).foregroundStyle(T.needsText).frame(width: 28).accessibilityHidden(true)
-        VStack(alignment: .leading, spacing: 3) { Txt(title, .crew, T.text).fixedSize(horizontal: false, vertical: true); Txt(more, .body, T.text2).fixedSize(horizontal: false, vertical: true) }
-      }
+      head(title, more)
       if let mono, !mono.isEmpty { Txt(mono, .mono, T.text).fixedSize(horizontal: false, vertical: true).textSelection(.enabled).padding(12).frame(maxWidth: .infinity, alignment: .leading).background(T.card, in: .rect(cornerRadius: 10, style: .continuous)) }
       HStack(spacing: 8) { Spacer(minLength: 0); buttons() }
     }

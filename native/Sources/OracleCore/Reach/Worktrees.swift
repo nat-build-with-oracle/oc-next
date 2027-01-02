@@ -140,7 +140,7 @@ extension Scripts {
     """# + "\n"
   }
   /// (a space goes with its last pane)
-  static func close(_ b: Body) -> String { still(b) + "herdr --session \(b.hsession) pane close \(b.pane) </dev/null\n" }
+  static func close(_ b: Body) -> String { still(b) + leaves(b.kind, in: b.pane, of: b.hsession) + "herdr --session \(b.hsession) pane close \(b.pane) </dev/null\n" }
 }
 
 extension Reading {

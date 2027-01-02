@@ -48,6 +48,10 @@ those at work and the computers, and one app in the bar, when the person puts it
 stands *Plugin* and its id, drawn by us. A note that a button of one wrote stands at the foot of the page, word for word, with Undo. Oracle One runs them and has the yes ([design-one.md](design-one.md)).
 At the first visit one sentence says what an app is. The page asks it every two seconds whether there is something new, and only while somebody can see the page. On an iPad and an iPhone the same stands there, by way of the Mac, and a sheet says where the yes is.
 
+**What runs the oracles** stands below the apps (`Agents.swift`): a line for Claude Code, for Codex (also as omx) and for omp, with how many run now and on which computers. Each has a card: what works with it here, as large beside
+it what does not and why, what one has to know of it, and on each computer under which names it is there. Where herdr has no hook or extension for it, the one line that helps is ready to be copied. Nothing of this is written by hand: it
+comes from the table of the kinds (`OracleCore/Reach/AgentKind.swift`) and from the computers ([what was tried with each of them](../../docs/plan-other-agents.md)).
+
 ## The one that is looked at
 
 **A click on anybody** (at work, a pin, a box) brings them into a **sidebar**: their picture, what they do, and their last words. The page makes room for it, so nothing is covered, and
@@ -402,12 +406,15 @@ beside each name stands what became of it there: on its way, there, or why not.
 | Step | On that computer (`Reach/Starting.swift`) |
 |---|---|
 | which oracles there are | the repos under `ghq root`, the one used last on top, and every folder an oracle runs in now |
-| open | `herdr workspace create --no-focus` in that folder, then `herdr agent start --kind claude`. The shell needs a moment and a name may be taken: it is tried again for both. What does not start leaves nothing behind |
-| a folder Claude Code was never in | it asks whether the files there may be trusted, and so does the app. A no closes the terminal again, and Esc is a no |
+| what runs it | Claude Code. Where `omx`, `codex` or `omp` is installed as well, a row asks for it, with what one has to know of it. They are looked for in the folders in which such programs lie; no shell of the person is asked |
+| open | `herdr workspace create --no-focus` in that folder, then `herdr agent start --kind claude`. The shell needs a moment and a name may be taken: it is tried again for both. What does not start leaves nothing behind. Codex and omp are started by herdr, too; omx, which herdr does not know, is typed into the new terminal (`SleepingOthers.swift`) |
+| a folder it was never in | it asks whether the files there may be trusted, and so does the app. A no closes the terminal again, and Esc is a no |
+| something else it asks first | Codex about hooks, or an update: its question stands on the page with its choices, and the one that is pressed is taken in the terminal, when it still stands there. What is no such question is seen to at the terminal |
 | nobody is signed in there | the app says so, and sends nothing |
 | the first task | goes the way of every message (`herdr agent prompt`) |
 
-Claude Code starts with the settings of that account: the app adds no permission of its own.
+Each of them starts with the settings of that account: the app adds no permission of its own. Before the terminal of an omx, a Codex or an omp is closed it ends by its own key: an omx that is cut off leaves a note in its folder, and then
+starts nobody there any more.
 
 ## An AI works it
 
@@ -422,7 +429,7 @@ your `PATH`), or the same as tools, `claude mcp add desk -- desk mcp`.
 | `desk sleep [WHO]`, `desk wake WHO ["WORDS"]` | [asleep, and awake again](#asleep): itself when its turn is over, somebody else only when the person says yes; waking is free |
 | `desk tell WHO "WORDS"` | [words for somebody who is awake](#words-for-somebody-who-is-awake) |
 | `desk level computers`, `teams`, `sessions` | how far everything is unfolded |
-| `desk new --on studio --oracle solis --first "…"` | the page for a new session, filled in |
+| `desk new --on studio --oracle solis --first "…"` | the page for a new session, filled in. `--with omx`, `codex` or `omp`: what runs it, where that is installed |
 
 Whatever an AI does is told at the foot of the window with its name, and can be taken back there. **It opens nothing**: the person presses *Open*, unless they allow more
 in the settings. It never says that a folder may be trusted, and it closes nobody's session. All of it can be switched off.

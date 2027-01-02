@@ -5,7 +5,7 @@
 # A minute and a half: what does not hang together runs at the same time. KEEP=1 leaves its home there.
 set -uo pipefail
 cd "$(dirname "$0")/.."
-exe="$PWD/${EXE:-.build-one/debug/OracleDesk}"; out="$(mktemp -d /tmp/oc-ignored.XXXXXX)" || exit 2; n=0
+exe="${EXE:-.build-one/debug/OracleDesk}"; case "$exe" in /*) ;; *) exe="$PWD/$exe";; esac; out="$(mktemp -d /tmp/oc-ignored.XXXXXX)" || exit 2; n=0
 herdr="$(command -v herdr)" || { echo "herdr is not there" >&2; exit 2; }
 export HOME="$out/home" CFFIXED_USER_HOME="$out/home" SHELL=/bin/bash
 for v in $(/usr/bin/env | grep -oE '^(HERDR|CLAUDE|ANTHROPIC|XDG|GIT)[A-Z_]*'); do unset "$v"; done

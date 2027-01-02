@@ -63,7 +63,9 @@ struct DoorRestart: Codable, Sendable { var id: String; var token: String?; var 
 /// menu: the question it answers. Another one may stand there when it arrives
 struct DoorChoice: Codable, Sendable { var id: String; var menu: WireMenu; var option: Int?; var several: [Int]?; var text: String?; var cancel: Bool }
 /// a new session: in which herdr session of which account, and in which of the folders that `/one/folders` told
-struct DoorOpen: Codable, Sendable { var account: String; var session: String; var folder: String }
+/// way: with what. An older iPad does not say it: Claude Code
+struct DoorOpen: Codable, Sendable { var account: String; var session: String; var folder: String; var way: String? }
+struct DoorTake: Codable, Sendable { var pane: NewPane; var words: String }
 struct DoorVerdict: Codable, Sendable { var id: String; var allow: Bool; var always: Bool; var reason: String? }
 struct DoorStop: Codable, Sendable { var turn: String; var id: String? }
 /// POST /one/sent: all pictures older than the last so many are offered to be cleared away, 0 for none

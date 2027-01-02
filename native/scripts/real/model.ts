@@ -1,5 +1,5 @@
 // Stands in for the model of Codex (Responses) and of omp (chat completions), for ../agents.sh: bun model.ts PORT LOG. It answers by the person's last words: "work N" takes N seconds, "run CMD" wants to
-// run that, "ask one" has a question with two answers, "ask many" one with boxes, "ask two" both, "fail" is a limit. Anything else comes back as "You said: …". No account, and nothing leaves this computer
+// run that, "ask one" has a question with two answers, "ask many" one with boxes, "ask two" both, "fail" is a limit, "recall" tells all "remember …" that were ever said there. Else it is "You said: …". No account, and nothing leaves this computer
 import { appendFileSync } from "fs"
 const [port = "0", log = ""] = process.argv.slice(2)
 let n = 0
@@ -10,10 +10,12 @@ const stream = (wait: number, head: string, rest: string) => new Response(new Re
 type Deed = { say: string } | { run: string } | { ask: { id: string; header: string; question: string; options: { label: string; description: string }[]; multi: boolean }[] }
 const Q = (id: string, question: string, options: string[], multi = false) => ({ id, header: id, question, options: options.map(label => ({ label, description: "about " + label.toLowerCase() })), multi })
 const colour = Q("colour", "Which colour?", ["Red", "Blue"]), sizes = Q("sizes", "Which sizes?", ["Small", "Large"], true)
-function deed(said: string): [Deed, number] {
-  // (omp puts what somebody said meanwhile between two tags, and the day before the first words)
-  const s = said.replace(/<system-[a-z]+>[\s\S]*?<\/system-[a-z]+>/g, "").trim(), m = /^work (\d+)/.exec(s)
+// (omp puts what somebody said meanwhile between two tags, and the day before the first words)
+const plain = (s: string) => s.replace(/<system-[a-z]+>[\s\S]*?<\/system-[a-z]+>/g, "").trim()
+function deed(said: string, before: string[]): [Deed, number] {
+  const s = plain(said), m = /^work (\d+)/.exec(s)
   if (m) return [{ say: "Worked." }, Number(m[1]) * 1000]
+  if (s === "recall") return [{ say: "You told me: " + before.map(plain).filter(x => x.startsWith("remember ")).join(", and ") }, 300]
   if (s.startsWith("run ")) return [{ run: s.slice(4) }, 300]
   if (s.startsWith("ask two")) return [{ ask: [colour, sizes] }, 300]
   if (s.startsWith("ask many")) return [{ ask: [sizes] }, 300]
@@ -28,7 +30,7 @@ Bun.serve({ hostname: "127.0.0.1", port: Number(port), idleTimeout: 120, async f
   if (log) appendFileSync(log, JSON.stringify({ path, model: b.model, effort: b.reasoning?.effort ?? b.reasoning_effort, said: said.slice(-200), pictures }) + "\n")
   if (said === "fail") return Response.json({ error: { message: "You've hit your usage limit. Resets at 6pm", type: "usage_limit_reached" } }, { status: 429 })
   const isBack = isCodex ? String(last?.type).endsWith("_output") : last?.role === "tool"
-  const [d, wait] = isBack ? [{ say: "Came back: " + (isCodex ? JSON.stringify(last.output) : text(last)).slice(0, 200) }, 300] as [Deed, number] : deed(said)
+  const [d, wait] = isBack ? [{ say: "Came back: " + (isCodex ? JSON.stringify(last.output) : text(last)).slice(0, 200) }, 300] as [Deed, number] : deed(said, all.filter(i => i.role === "user").map(text))
   if (isCodex) {
     const item = (i: any) => ({ type: "response.output_item.done", item: i }), call = (name: string, args: any) => item({ type: "function_call", id: `f${n}`, call_id: `c${n}`, name, arguments: JSON.stringify(args) })
     const sse = (...e: any[]) => e.map(x => `event: ${x.type}\ndata: ${JSON.stringify(x)}\n\n`).join("")

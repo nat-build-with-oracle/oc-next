@@ -112,7 +112,7 @@ import SwiftUI
       for (i, why) in r.wrong { trouble[i] = Say.problem(why) }
     } catch { for i in ids { trouble[i] = Say.problem(error.localizedDescription) } }
   }
-  /// Claude Code asks whether it may trust the files there. No: its terminal goes again, and it sleeps on
+  /// Its program asks whether it may trust the files there. No: its terminal goes again, and it sleeps on
   public func trust(_ id: String, _ yes: Bool, _ reach: any Reaching) async {
     guard let p = stands[id]?.pane else { return }
     stands[id] = nil
@@ -184,7 +184,7 @@ public struct RestNote<S: ButtonStyle>: View {
       else if r.going.contains(b.id) { SpinArc(soft, width: 2, part: 0.7).frame(width: size, height: size); words(L("กำลังหลับ…", "falling asleep …"), text) }
       else if let w = r.stands[b.id] {
         if case .trust = w.opened {
-          words(L("Claude Code ถามว่าเชื่อถือไฟล์ในโฟลเดอร์นี้ไหม", "Claude Code asks whether it may trust the files in this folder"), alarm)
+          words(Say.asksForTrust(b.kind), alarm)
           Button(L("เชื่อถือ", "Trust them")) { Task { await r.trust(b.id, true, reach) } }.buttonStyle(style); Button(L("ไม่", "No")) { Task { await r.trust(b.id, false, reach) } }.buttonStyle(style)
         } else { words(Say.problem("it did not wake"), alarm) }
       }

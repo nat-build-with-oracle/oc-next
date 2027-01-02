@@ -1537,7 +1537,6 @@ struct FieldPlus: View {
   }
 }
 
-extension WireMenu { var takesSeveral: Bool { options.contains { $0.on != nil } } }
 
 #if os(macOS)
 /// (no keyboard comes up on a Mac: to put the cursor there and to want it there is the same)

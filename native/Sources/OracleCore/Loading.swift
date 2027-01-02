@@ -99,7 +99,12 @@ extension OracleStore {
       for id in busy where states[id] == nil { states[id] = WireSessionState(session: id, state: "work", title: nil, bot: nil, cwd: nil, pane: nil, hsession: nil, since: nil) }
     }
     for (id, at) in ended where at > asked && states[id]?.state == "work" && states[id]?.pane == nil { states[id]?.state = "idle" }
-    if let rows = try? await a { agents = Dictionary(rows.compactMap { r in r.sessionId.map { ($0, r) } }, uniquingKeysWith: { x, _ in x }) }
+    if let rows = try? await a {
+      let was = agents
+      agents = Dictionary(rows.compactMap { r in r.sessionId.map { ($0, r) } }, uniquingKeysWith: { x, _ in x })
+      // (one that was let sleep right after a message: nobody is at work on the answer any more)
+      for c in conversations.values where c.expecting != nil { if let s = chats[c.id]?.session, was[s] != nil, agents[s] == nil { c.expecting = nil } }
+    }
     for (id, st) in states { if st.state == "work" { since[id] = st.since.map { Date(timeIntervalSince1970: $0 / 1000) } ?? since[id] ?? unseen } else { since[id] = nil; doing[id] = nil } }
     // a group's clock is kept under its chat id ("g:…"): it is not a session's
     for id in since.keys where states[id] == nil && !id.hasPrefix("g:") { since[id] = nil; doing[id] = nil }

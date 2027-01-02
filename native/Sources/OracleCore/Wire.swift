@@ -158,6 +158,8 @@ public struct WireMenu: Codable, Equatable, Sendable {
   public var options: [WireAskOption]
   /// seconds until Claude Code answers it with a no by itself
   public var left: Int?
+  /// one may tick more than one of them
+  public var takesSeveral: Bool { options.contains { $0.on != nil } }
   /// the same question, whatever is ticked by now, and wherever its lines break
   public func asks(_ m: WireMenu?) -> Bool {
     // (words of one's own are typed into their choice, and an answered question gets a tick: it is the same one)
