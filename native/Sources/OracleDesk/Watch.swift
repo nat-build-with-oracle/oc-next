@@ -58,6 +58,8 @@ import SwiftUI
   var homePart = "inbox"
   /// its part was pressed in the menu, perhaps once more: what is open there closes
   var homeTurn = 0
+  /// the plugin that is open in its home (SoloApps.swift)
+  var homeApp: String?
   /// what somebody else wants to have looked up in its memory (a check, the widget)
   var homeAsk: String?
   /// it has no app of its own yet, and the person is asked (OwnApp.swift)

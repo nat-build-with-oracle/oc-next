@@ -85,6 +85,7 @@ private struct SoloPad: View {
       MenuLayer(desk: desk)
       SleepAlert(desk: desk)
       SproutCard(desk: desk)
+      YesCard(desk: desk)
       ToldBar(desk: desk)
     }
     .safeAreaInset(edge: .top, spacing: 0) { if let trouble { Line(t: trouble).padding(.top, 10) } }

@@ -47,6 +47,7 @@ struct SoloRoot: View {
       SleepAlert(desk: desk)
       SproutCard(desk: desk)
       ToldBar(desk: desk)
+      if desk.askedApp != nil, desk.shelf.card != nil { Veil() }
       SpeedLine().padding(.top, 8).padding(.horizontal, 90).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
     }.onAppear { Speed.shared.wakes() }
     .coordinateSpace(.named(Desk.space))
@@ -54,7 +55,7 @@ struct SoloRoot: View {
     .ignoresSafeArea()
     .onChange(of: reach.board.looked, initial: true) { desk.keepsOwn() }.onChange(of: reach.board.souls) { desk.keepsOwn() }
     .onChange(of: desk.ownNeeds, initial: true) { if !Boot.shared.isStage { NSApp.dockTile.badgeLabel = desk.ownNeeds > 0 ? "\(desk.ownNeeds)" : nil } }
-    .task { await desk.watch() }
+    .task { await desk.watch() }.task { await desk.followShelf() }
     .modifier(TellsWidget(desk: desk))
     .task { try? await Task.sleep(for: .seconds(6)); desk.keepsOwn(patient: false) }
     .task { while !Task.isCancelled { if desk.isSeen { await Boot.shared.store.rereadLasts() }; try? await Task.sleep(for: .seconds(8)) } }

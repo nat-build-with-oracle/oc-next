@@ -16,7 +16,7 @@ import SwiftUI
   func reads(_ all: [HomePaper], _ id: String) { seen.read.formUnion(all.map(\.path)); Desk.keep(seen, id) }
   func many(_ p: HomePage.Part) -> Int? {
     guard let h = home else { return nil }
-    return switch p { case .inbox: h.inbox.count(where: isNew); case .pulls: h.work.count(where: \.isPull); case .issues: h.work.count { !$0.isPull }; case .notes: nil; case .labs: h.labs.count }
+    return switch p { case .inbox: h.inbox.count(where: isNew); case .pulls: h.work.count(where: \.isPull); case .issues: h.work.count { !$0.isPull }; case .notes: nil; case .labs: h.labs.count; case .apps: nil }
   }
   /// Again every two minutes while somebody looks at it, and every ten for the numbers alone: GitHub counts what it is asked
   func follows(_ desk: Desk, _ s: Session, looks: Bool) async {
@@ -70,10 +70,16 @@ private struct SoloSide: View {
           if let canvas { line(Level.canvas.symbol, Level.canvas.words, on: at == .canvas, asks: desk.files.slateHeads[canvas]?.asks == true) { w.isCanvas = true } }
           if !s.isAsleep { line("terminal", L("หน้าจอ", "Screen"), on: at == .screen) { w.isScreen = true } }
           head(L("บ้าน", "Home")).padding(.top, 14)
-          ForEach(HomePage.Part.allCases, id: \.self) { p in
+          ForEach(HomePage.Part.home, id: \.self) { p in
             let n = desk.own.many(p) ?? 0
             line(p.symbol, p.long, on: at == .home(p), many: n, isNews: p == .inbox) { w.homePart = p.rawValue; w.homeTurn += 1; w.isHome = true }
           }
+          // (without a plugin that is on there is one line, the way to them)
+          let apps = desk.ownApps(s)
+          head(L("แอป", "Apps")).padding(.top, 14)
+          // (the first four, and whichever is open: the way to all of them stays in sight)
+          ForEach(Array(apps.enumerated()).filter { $0.offset < 4 || at == .home(.apps) && $0.element.id == w.homeApp }.map(\.element)) { p in app(p) }
+          line(HomePage.Part.apps.symbol, apps.isEmpty ? L("เปิดใช้แอป", "Activate one") : L("แอปทั้งหมด", "All apps"), on: at == .home(.apps) && !apps.contains { $0.id == w.homeApp }, many: desk.otherApps(s).count(where: \.waits) > 0 ? desk.otherApps(s).count(where: \.waits) : apps.count > 4 ? apps.count : 0, isNews: desk.otherApps(s).contains(where: \.waits)) { goes(nil) }
         }.padding(.horizontal, 10).padding(.bottom, 12)
       }.scrollIndicators(.hidden).scrollBounceBehavior(.basedOnSize)
       foot
@@ -129,6 +135,20 @@ private struct SoloSide: View {
           if many > 0 { Txt("\(many)", .small.weight(isNews ? .semibold : .regular), on ? T.onText.opacity(0.75) : isNews ? T.needsText : T.text2).monospacedDigit() }
         }.padding(.horizontal, 12).frame(minHeight: Hand.hasTouch ? 42 : 34).background(ground(on, over), in: .rect(cornerRadius: 14, style: .continuous)).contentShape(Rectangle())
       }.buttonStyle(.plain).hand().accessibilityLabel(asks ? L("\(words) รอคำตอบ", "\(words), waits for an answer") : many > 0 ? "\(words), \(many)" : words).accessibilityAddTraits(on ? .isSelected : [])
+    }
+  }
+  private func goes(_ id: String?) { (w.homePart, w.homeApp) = (HomePage.Part.apps.rawValue, id); w.isHome = true }
+  private func app(_ p: Pack) -> some View {
+    let on = at == .home(.apps) && w.homeApp == p.id
+    return Hover("side:app:" + p.id) { over in
+      Button { goes(p.id) } label: {
+        HStack(spacing: 11) {
+          PackIcon(p.symbol, p.colour, size: Hand.hasTouch ? 24 : 20)
+          Txt(p.name, .row, on ? T.onText : T.text).lineLimit(1)
+          Spacer(minLength: 4)
+          if p.badge > 0 { Txt("\(p.badge)", .small.weight(.semibold), on ? T.onText.opacity(0.75) : T.needsText).monospacedDigit() }
+        }.padding(.leading, Hand.hasTouch ? 10 : 12).padding(.trailing, 12).frame(minHeight: Hand.hasTouch ? 42 : 34).background(ground(on, over), in: .rect(cornerRadius: 14, style: .continuous)).contentShape(Rectangle())
+      }.buttonStyle(.plain).hand().accessibilityLabel(p.heard).accessibilityAddTraits(on ? .isSelected : [])
     }
   }
   private func ground(_ on: Bool, _ over: Bool) -> Color { on ? T.text : T.ink(over ? 0.06 : 0) }

@@ -24,6 +24,9 @@ go asksday demo-co/solis-oracle "ownasks=sunshine forecast;wait=1.5;tree=$out/as
 for w in one two; do for k in a b.part; do mkdir -p "$out/handed-$w/$k"; done; printf 'see https://example.com/gate' > "$out/handed-$w/a/-words.txt"; echo "six o'clock" > "$out/handed-$w/a/gate times.txt"; cp icons/desk.png "$out/handed-$w/a/gate.png"; echo half > "$out/handed-$w/b.part/half.txt"; done
 go handed demo-co/solis-oracle "handed=$out/handed-one;wait=1.5;tree=$out/handed1.tree;shot=$out/handed1.png;two"
 go handeddesk - "handed=$out/handed-two;wait=1;tree=$out/handed2.tree;shot=$out/handed2.png;press=River;wait=1.5;two;tree=$out/handed3.tree"
+# (plugins: run by the program itself, as in the made-up Oracle Desk. With a socket named it would ask that one)
+apps() { local name="$1" steps="$2"; shift 2; mkdir -p "$out/$name.data"; OC_NEXT_DATA="$out/$name.data" OC_NEXT_DESK_SOCK="$out/$name.sock" env -u OC_NEXT_ONE_SOCK "$exe" --solo demo-co/solis-oracle --lang en --size 1180x900 --limit 50 --plugins plugins --do "settled;wait=2.5;$steps" > "$out/$name" 2>&1 & }
+apps plug "ownpack;wait=1;tree=$out/plug1.tree;ownpack=deploys;wait=1.5;tree=$out/plug2.tree;press=Apps;wait=.5;ownpack=bud;wait=1.5;tree=$out/plug3.tree;press=Give it a name;wait=.4;type=Kettle;key=return;wait=1.5;sent;note=before;press=Send to Solis;wait=2.5;sent;tree=$out/plug4.tree"
 go ownapp - "watch=Solis;wait=.6;tree=$out/ownapp.tree;shot=$out/ownapp.png;ownapp;wait=1;shot=$out/ownask.png"
 go none demo-co/nobody-oracle "two;tree=$out/none.tree"
 go like demo-co/sol-oracle "two"
@@ -62,6 +65,8 @@ check "what another app shared waits in the field of this oracle" handed1.tree '
 ls "$out/handed-one" > "$out/handed.left"; check "  that stays there, and the rest is taken" handed.left '^b.part$' && check "  once" handed.left '^a$' not
 check "in Oracle Desk it asks for whom" handed2.tree 'Image "Forward"' && check "  and then it waits in that field" handed3.tree 'gate times.txt' && check "  of the one that was chosen" handeddesk '^TWO (left|right) River@'
 check "Oracle Desk has a way to its own app" ownapp.tree 'Open its own app' && check "  and looks for the right one" ownapp '^OWNAPP demo-co-solis-oracle' && check "  which is not in such an app itself" own.tree 'Open its own app' not && [ "$(grep -c 'Button "Home"' "$out/ownapp.tree")" = 1 ] && echo ok > "$out/onehome"; check "  nor is there a home on the card in Oracle Desk" onehome ok
+check "plugins are in its menu: those about an oracle, and those with a page" plug '^OWNPACKS bring bud .*deploys' && check "  the others wait under them" plug1.tree 'Activate Sun on the roof' && check "  a figure for the screen is not among them" plug '^OWNPACKS.*mascot' not
+check "  the page of one" plug2.tree 'api 3.9' && check "  one that speaks of this oracle" plug3.tree 'out of Solis' && check "  sends nothing by itself" plug '^SENT 0' && check "  and with a press what it offered" plug 'bud kettle --dry-run' && check "  then the chat is there" plug4.tree 'The start of this chat'
 check "one that is nowhere: the window says so" none.tree 'It is open on no computer' && check "  and has no button for an idea" none.tree 'Idea' not
 check "a name that only begins like it is another oracle" like 'Solis' not
 # (Oracle Desk asks every computer every four seconds. In twenty seconds that is five times)

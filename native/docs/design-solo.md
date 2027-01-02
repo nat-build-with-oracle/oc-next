@@ -70,3 +70,7 @@ On an iPad or iPhone the apps that ask the Mac's Oracle One share its login: who
 ## The menu at the side
 
 From 820 points on, an oracle's own app has a menu at its side (`OracleDesk/SoloSide.swift`): its places, mission, canvas and screen, and its home (inbox, pull requests, issues, memory, labs) with how many there are. The card then leaves out its tabs, the row of places and the parts of the home. Narrower, and on a phone, it is as before. `ios/Walk/SideWalk.swift` presses through it.
+
+## Plugins
+
+An oracle's own app has the plugins of Oracle Desk (`OracleDesk/SoloApps.swift`), as lines in the menu at the side and as the part Apps of its home. The Oracle One of the Mac runs them, and a yes that was given once counts here, too. One with the place `oracle` speaks of this oracle; one with a `page` shows its page; the others wait under "Not in use", and are allowed on the card of Oracle One or with Face ID, never by the list itself. What a plugin offers to say is sent by our own button alone. Proof: `scripts/solo-check.sh`, `ios/Walk/AppsWalk.swift`.

@@ -524,6 +524,8 @@ enum Level: String, CaseIterable {
   /// in the app of one oracle: its menu stands at the side (SoloSide.swift), and the card leaves out what that says
   var hasMenu = false
   @ObservationIgnored let own = OwnHome()
+  /// whose card was asked for in this app: Oracle One says "Open" to every window, and only this one has to go there
+  var askedApp: String?
   var width: CGFloat = 0 { didSet { if (oldValue == 0 || oldValue >= Self.twoFrom) != fitsTwo { widens() } } }
   /// the one that had to go because the window became too small for two, and whether it had a face before; and the two that were open when the app ended and were not seen yet
   @ObservationIgnored var parted: (Watch, Bool)?
