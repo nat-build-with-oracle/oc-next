@@ -66,3 +66,7 @@ On an iPad the widget and "Share" are programs of their own, and have one folder
 ## One login on a device
 
 On an iPad or iPhone the apps that ask the Mac's Oracle One share its login: whoever is paired leaves it in the keychain of the app group, and an oracle's own app is in without a code, from its card (`oracle-solo-<slug>://in`) or by its icon. The address never carries the key. Who disconnects in one app stays out there until they press the card again. An app made without the app group still asks for the link. `ios/Walk/LoginWalk.swift` proves it against a made-up Oracle One.
+
+## The menu at the side
+
+From 820 points on, an oracle's own app has a menu at its side (`OracleDesk/SoloSide.swift`): its places, mission, canvas and screen, and its home (inbox, pull requests, issues, memory, labs) with how many there are. The card then leaves out its tabs, the row of places and the parts of the home. Narrower, and on a phone, it is as before. `ios/Walk/SideWalk.swift` presses through it.

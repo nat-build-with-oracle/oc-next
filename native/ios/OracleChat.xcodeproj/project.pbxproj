@@ -19,6 +19,7 @@
 		0860A72AE606D01F47C2FCE5 /* DockLow.swift in Sources */ = {isa = PBXBuildFile; fileRef = DF8C14F0CB8643ECB4DF9859 /* DockLow.swift */; };
 		08D85699B0CB8053D65C8EC4 /* NewSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7D3CAA8E3B700150D280DC03 /* NewSession.swift */; };
 		0958C280EBBA0FACF8FC7F04 /* Finder.swift in Sources */ = {isa = PBXBuildFile; fileRef = 522360D51126461A33A31309 /* Finder.swift */; };
+		0968237CFCB67889AFF5CF04 /* SoloSide.swift in Sources */ = {isa = PBXBuildFile; fileRef = 459017179E1F7B397B4EFAFD /* SoloSide.swift */; };
 		0A3BD4F2A5DC347B7F8F68CC /* Sides.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6F94FE631FA6447AE10EB37D /* Sides.swift */; };
 		0A567F37ABA00771F40E289A /* UnreadPage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6296406F55EF477E10901708 /* UnreadPage.swift */; };
 		0A95D538057C1C3FDA1FAF7B /* OracleGlance in Frameworks */ = {isa = PBXBuildFile; productRef = CA3F813C8C09DE0E289BD25A /* OracleGlance */; };
@@ -42,7 +43,9 @@
 		12668EA216B23E82D259031C /* SoloRoot.swift in Sources */ = {isa = PBXBuildFile; fileRef = B605CB862063967AA8C2ADC1 /* SoloRoot.swift */; };
 		12B82B537AF67B9D7E7F3F8D /* OracleMenuView.swift in Sources */ = {isa = PBXBuildFile; fileRef = FBEA649B43D052B20D585324 /* OracleMenuView.swift */; };
 		12C011038D01A334FBEF464F /* DockApps.swift in Sources */ = {isa = PBXBuildFile; fileRef = F7473CBD6241B654D66BFC40 /* DockApps.swift */; };
+		1428695075607AF1CD028299 /* SoloSide.swift in Sources */ = {isa = PBXBuildFile; fileRef = 459017179E1F7B397B4EFAFD /* SoloSide.swift */; };
 		1654593EFA5D7CAF5A12283D /* Kittens.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6E2814C11261F2D445B5DC00 /* Kittens.swift */; };
+		175B546A5AAAE097A344F0A8 /* SoloSide.swift in Sources */ = {isa = PBXBuildFile; fileRef = 459017179E1F7B397B4EFAFD /* SoloSide.swift */; };
 		17E6E3F79D4A074B83FDD818 /* VoiceIn.swift in Sources */ = {isa = PBXBuildFile; fileRef = EBC67AEF808B597EEA313456 /* VoiceIn.swift */; };
 		1828625C50D75A04B7FA4B83 /* RoomMaker.swift in Sources */ = {isa = PBXBuildFile; fileRef = 321C27AEA34E9FC3D29F8406 /* RoomMaker.swift */; };
 		187779E90C035932AB091616 /* Overview.swift in Sources */ = {isa = PBXBuildFile; fileRef = 82D07C64C521F7C6143FE559 /* Overview.swift */; };
@@ -355,6 +358,7 @@
 		D94E2CF9EFA5AD98251113B6 /* Signs.swift in Sources */ = {isa = PBXBuildFile; fileRef = ED3EE917EB142F49D2E8A528 /* Signs.swift */; };
 		D978021C53CC1BA0E0862F42 /* FailureCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = AD4959E3ED232AD33B686860 /* FailureCard.swift */; };
 		DA131E8BCCDB7616E52EC9C5 /* Aloud.swift in Sources */ = {isa = PBXBuildFile; fileRef = D0A8D6A2060778D6E0A41EAA /* Aloud.swift */; };
+		DA3E4786785CE6A7287A3807 /* SoloSide.swift in Sources */ = {isa = PBXBuildFile; fileRef = 459017179E1F7B397B4EFAFD /* SoloSide.swift */; };
 		DA88F50DC74A264C83D200DB /* ThumbGrid.swift in Sources */ = {isa = PBXBuildFile; fileRef = 27B1263D97317729545753AD /* ThumbGrid.swift */; };
 		DB72D053B9D30B6A95ED3AE1 /* Bucket.swift in Sources */ = {isa = PBXBuildFile; fileRef = 34898F7EC20292D528317D89 /* Bucket.swift */; };
 		DC012EB3736AAF47763BBDEB /* OracleCore in Frameworks */ = {isa = PBXBuildFile; productRef = 7AD4B852E734982716D2BB4A /* OracleCore */; };
@@ -529,6 +533,7 @@
 		3E0393E4BB89D61A5B860076 /* MindLine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MindLine.swift; sourceTree = "<group>"; };
 		403F8D724BBD51F0C79D2CC1 /* Packs.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Packs.swift; sourceTree = "<group>"; };
 		457128BA1956FD15F0966CEF /* OracleGrok.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = OracleGrok.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		459017179E1F7B397B4EFAFD /* SoloSide.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SoloSide.swift; sourceTree = "<group>"; };
 		49B6368825037A3BA63241A1 /* Recalled.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Recalled.swift; sourceTree = "<group>"; };
 		4AF4735386BBFD4A02453C86 /* SharedNote.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SharedNote.swift; sourceTree = "<group>"; };
 		4B5A8E675EDA5D2EB590C744 /* Shelf.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Shelf.swift; sourceTree = "<group>"; };
@@ -968,6 +973,7 @@
 				9B8050DFB70F698C1CA68DE6 /* Smart.swift */,
 				A1B900FFD3D147A7FFAD81C4 /* SoloGlance.swift */,
 				B605CB862063967AA8C2ADC1 /* SoloRoot.swift */,
+				459017179E1F7B397B4EFAFD /* SoloSide.swift */,
 				CFAC4BB815AA360A11E86EEB /* SplitPage.swift */,
 				1DF89E87718A98280BD7112C /* Sprout.swift */,
 				4EEA61137BFC432F760AC61A /* Steplines.swift */,
@@ -1650,6 +1656,7 @@
 				C21A76CA397AC7869933C50F /* Smart.swift in Sources */,
 				F83B55CCB216E5CB3A5F3A03 /* SoloGlance.swift in Sources */,
 				A3E482A1B4862E1916889FAB /* SoloRoot.swift in Sources */,
+				1428695075607AF1CD028299 /* SoloSide.swift in Sources */,
 				F428A0F54356C94D7A9C6894 /* SplitPage.swift in Sources */,
 				A057F0ACD0FF27A58C95C06B /* Sprout.swift in Sources */,
 				2AD714AB971C14DDDD1D362F /* Steplines.swift in Sources */,
@@ -1748,6 +1755,7 @@
 				D62C5B3C8D3677BC6A54757B /* Smart.swift in Sources */,
 				53C9392C7BFCA0AA72831E64 /* SoloGlance.swift in Sources */,
 				12668EA216B23E82D259031C /* SoloRoot.swift in Sources */,
+				DA3E4786785CE6A7287A3807 /* SoloSide.swift in Sources */,
 				2D75E2AED42318D483F45614 /* SplitPage.swift in Sources */,
 				BAFBDA4DB92F9D07332ECD75 /* Sprout.swift in Sources */,
 				0F74C0D618E11E561370CD98 /* Steplines.swift in Sources */,
@@ -1853,6 +1861,7 @@
 				4D464165E3939F8511743D0B /* Smart.swift in Sources */,
 				6AD028428E45957C687F54A2 /* SoloGlance.swift in Sources */,
 				88D3D575EE16649ED1978D3C /* SoloRoot.swift in Sources */,
+				0968237CFCB67889AFF5CF04 /* SoloSide.swift in Sources */,
 				8DCCA35CC78B930FEF82BECB /* SplitPage.swift in Sources */,
 				225188F4BAEBEFFF94936338 /* Sprout.swift in Sources */,
 				4E3FFA83011D211AF4F942BB /* Steplines.swift in Sources */,
@@ -2001,6 +2010,7 @@
 				E7941D21E510E773899045AB /* Smart.swift in Sources */,
 				4B639A7EDDC022F62E7B032D /* SoloGlance.swift in Sources */,
 				94918C506A157455D2744EB9 /* SoloRoot.swift in Sources */,
+				175B546A5AAAE097A344F0A8 /* SoloSide.swift in Sources */,
 				EFE4A9DD3381AE51E539BFF1 /* SplitPage.swift in Sources */,
 				4CE83A860F88084E64F5984F /* Sprout.swift in Sources */,
 				58AE7B389A25FB80298A1B65 /* Steplines.swift in Sources */,

@@ -39,7 +39,7 @@ struct SoloRoot: View {
     ZStack {
       // (behind the card: nothing was found yet, or words go to all its places at once)
       SoloGround(desk: desk)
-      Corner(desk: desk)
+      SoloSplit(desk) { Corner(desk: desk) }
       SoloKeys(desk: desk)
       Idea(desk: desk)
       SlateOver(desk: desk)
