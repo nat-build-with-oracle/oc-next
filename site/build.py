@@ -13,7 +13,7 @@ film = lambda f, about: f'<figure class="film"><video controls playsinline prelo
 HERDR = ("curl -fsSL https://herdr.dev/install.sh | sh", 'PATH="$HOME/.local/bin:/opt/homebrew/bin:$PATH" herdr')
 ZIP = "https://github.com/nat-build-with-oracle/oc-next/releases"
 # the public release that the buttons fetch. (GitHub's own "latest" leaves out what is marked as a pre-release, and all of ours are: after a release this line is changed)
-REL = "v27.1.2-alpha.1620"
+REL = "v27.1.2-alpha.1644"
 FILE = f"{ZIP}/download/{REL}/Oracle-Desk-mac-arm64.zip"
 W = {"en": dict(
   root="", path="", other="th/", other_lang="th", other_name="ไทย",
