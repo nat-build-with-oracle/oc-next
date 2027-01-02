@@ -7,7 +7,7 @@ extension Desk {
   var metered: String? {
     guard isSeen else { return nil }
     let w = cards.last { $0.stand == .open }
-    return page.id + (w.map { $0.isScreen ? "+screen" : $0.isMission ? "+mission" : $0.isCanvas ? "+canvas" : "+chat" } ?? (horn != nil ? "+horn" : ""))
+    return page.id + (w.map { $0.isScreen ? "+screen" : $0.isHome ? "+home" : $0.isMission ? "+mission" : $0.isCanvas ? "+canvas" : "+chat" } ?? (horn != nil ? "+horn" : ""))
   }
   /// in words: "Sessions, with a chat"
   func meterWords(_ id: String) -> String {

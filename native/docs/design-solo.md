@@ -22,6 +22,14 @@ chat, these apps have with the next build, and there is no second chat to look a
 - **A number on the icon** says how many of its places wait for an answer. With the window out of sight it is up to a minute old.
 - **It is nowhere:** the window says so, and finds it as soon as somebody opens it in herdr.
 
+- **Its home is a tab** (`OracleDesk/HomePage.swift`, `OracleCore/Reach/HomeFiles.swift`): its inbox with what is new, the open pull requests and issues of its repository, its notes to look through by words, and its labs.
+  The files are those of its folder `ψ`, read on its own computer and never written; nothing hidden is shown, and nothing outside of that folder. "Talk about it" puts a beginning into the field of the chat.
+
+## The way there from Oracle Desk
+
+Every card has **App ↗** in its head. It opens the app of that oracle. Where there is none yet it asks once, and then tells the oracle in its chat how to make and install it: one command, which ends in
+`scripts/solo.sh ORG/REPO --install --ipad`.
+
 ## What it leaves alone
 
 - The command `desk` and the address `oracle-desk://` are Oracle Desk's. An app for one oracle takes neither, so both can be open.
@@ -38,6 +46,8 @@ chat, these apps have with the next build, and there is no second chat to look a
 scripts/solo.sh demo-co/solis-oracle --ios /tmp/solis-ios     # a folder ready to build: project, icon, build.sh
 TEAM=ABCDE12345 /tmp/solis-ios/build.sh DEVICE                # the signed app, and onto the device (without DEVICE: built only)
 ```
+
+For one's own iPad there is `--ipad`, which does all of it and pairs the app with this Mac. `~/.config/oc-next/ipad.env` says how: `TEAM=`, `DEVICE=`, and `AS=user@host` when another account holds the certificate.
 
 The target `OracleSolo` in `ios/project.yml` is Oracle Desk's files with another name, icon and bundle id. Like Oracle Desk there it asks the Oracle One of a Mac, and is paired with it by itself: Settings > iPad on the
 Mac, and scan the code. The card fills the screen; the settings are the gear on it (on an iPhone in its menu), for there is no page behind. A swipe does not fold the card away.

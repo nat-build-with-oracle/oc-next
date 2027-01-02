@@ -17,6 +17,9 @@ go keys demo-co/solis-oracle "key=cmd+1;wait=.5;two;key=cmd+2;wait=.5;two;key=cm
 go other demo-co/solis-oracle "watch=River;wait=.6;two;faces"
 go says demo-co/solis-oracle "reply=how is the sun;wait=1.5;sent;two"
 go every demo-co/solis-oracle "call=oracle:Solis;wait=.8;tree=$out/every.tree;press=Close;wait=.8;two"
+go home demo-co/solis-oracle "where;ownhome;wait=1;where;tree=$out/home1.tree;shot=$out/home1.png;ownhome=issues;wait=.3;tree=$out/home2.tree;press=Three days of the meter are missing;wait=.8;tree=$out/home3.tree;shot=$out/home3.png;press=Talk about it;wait=.5;where;goes"
+go paper demo-co/solis-oracle "ownhome=pulls;wait=1;tree=$out/home5.tree;ownhome=labs;wait=.3;tree=$out/home6.tree;ownhome=inbox;wait=.3;press=the roof gate;wait=.8;tree=$out/home7.tree;press=Back;wait=.3;press=All read;wait=.3;tree=$out/home8.tree"
+go ownapp - "watch=Solis;wait=.6;tree=$out/ownapp.tree;shot=$out/ownapp.png;ownapp;wait=1;shot=$out/ownask.png"
 go none demo-co/nobody-oracle "two;tree=$out/none.tree"
 go like demo-co/sol-oracle "two"
 go quiet demo-co/river-oracle "two;wait=20" --looks "$out/quiet.looks"
@@ -43,6 +46,10 @@ check "Esc leaves it where it is, and another of its places opens in the same ca
 check "somebody else opens in Oracle Desk" other '^OPENED oracle-desk://chat/' && check "  and not here" other '^TWO (left|right) Solis@' && check "  never here" other 'River@' not
 check "words go to it" says 'how is the sun'
 check "words to all its places have their card" every.tree 'Solis' && check "  and then it is there again" every '^TWO (left|right) Solis@'
+check "its home is a tab" home '^TAB home' && check "  with what came into its inbox" home1.tree 'the roof gate' && check "  the issues of its repository" home2.tree 'Three days of the meter' && check "  and no pull request among them" home2.tree "comes from two models" not
+check "  an issue is read there" home3.tree 'ask the meter again' && check "  and talked about in the chat, in words that wait in the field" home '^GOES chat About issue #38'
+check "  pull requests" home5.tree "comes from two models" && check "  labs" home6.tree 'sun from pictures' && check "  a letter is read" home7.tree 'six' && check "  and then none is new" home8.tree 'All read' not
+check "Oracle Desk has a way to its own app" ownapp.tree 'Open its own app' && check "  and looks for the right one" ownapp '^OWNAPP demo-co-solis-oracle' && check "  which is not in such an app itself" own.tree 'Open its own app' not && [ "$(grep -c 'Button "Home"' "$out/ownapp.tree")" = 1 ] && echo ok > "$out/onehome"; check "  nor is there a home on the card in Oracle Desk" onehome ok
 check "one that is nowhere: the window says so" none.tree 'It is open on no computer' && check "  and has no button for an idea" none.tree 'Idea' not
 check "a name that only begins like it is another oracle" like 'Solis' not
 # (Oracle Desk asks every computer every four seconds. In twenty seconds that is five times)
