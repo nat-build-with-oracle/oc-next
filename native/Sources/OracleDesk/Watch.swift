@@ -60,6 +60,8 @@ import SwiftUI
   var homeTurn = 0
   /// the plugin that is open in its home (SoloApps.swift)
   var homeApp: String?
+  /// what the map is asked from outside
+  var mapAsk: String?
   /// what somebody else wants to have looked up in its memory (a check, the widget)
   var homeAsk: String?
   /// it has no app of its own yet, and the person is asked (OwnApp.swift)
@@ -930,7 +932,7 @@ private struct WatchCard: View {
     let mood = moods.min { $0.rawValue < $1.rawValue } ?? .free, these = together ? all.filter { Mood($0.session) == mood } : []
     let said = these.isEmpty || these.count == all.count ? mood.words : mood.words + " · " + (these.count == 1 ? desk.at(these[0].session) : L("\(these.count) ใน \(all.count) ที่", "\(these.count) of \(all.count)"))
     return VStack(spacing: 0) {
-      if isTight { lowHead(name).headText().contentShape(Rectangle()).holds(desk, s, from: .card) }
+      if isTight { lowHead(name).headText().contentShape(Rectangle()).modifier(FillsByTwo { desk.opens(w) }).holds(desk, s, from: .card) }
       else if desk.isPhone { phoneHead(name, said, mood, together ? all.count : 1).headText().contentShape(Rectangle()).holds(desk, s, from: .card) } else {
       Art(face: desk.face(s), height: art).overlay(alignment: .top) {
         HStack(spacing: 8) {
@@ -975,7 +977,7 @@ private struct WatchCard: View {
             if Sister.one.canOpen { OpensInOne(s: s) }
           }
         }.padding(.horizontal, 20).padding(.bottom, 10)
-      }.contentShape(Rectangle()).holds(desk, s, from: .card)
+      }.contentShape(Rectangle()).modifier(FillsByTwo { desk.opens(w) }).holds(desk, s, from: .card)
       }
       if hasRow { places(all) }
       friends
@@ -1543,3 +1545,9 @@ extension ComposerFocus {
   func drop() { NSApp.keyWindow?.makeFirstResponder(nil) }
 }
 #endif
+
+/// Two taps on the picture of a card, or a double click: full screen, and the same again makes it small (Nat, 2 Jan 2027). Inside of the hold, and a button that lies on the picture has its own taps first
+struct FillsByTwo: ViewModifier {
+  let fills: () -> Void
+  func body(content: Content) -> some View { content.onTapGesture(count: 2, perform: fills) }
+}

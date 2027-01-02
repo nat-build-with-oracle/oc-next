@@ -43,6 +43,7 @@ public protocol Reaching: PurrAPI {
   func homeWork(_ s: String, _ id: String) async throws -> IssueText
   /// its notes by what they mean, as far as they are read: whoever asks again hears more (HomeMind.swift)
   func homeMean(_ s: String, _ question: String) async throws -> HomeMeant
+  func homeMap(_ s: String) async throws -> HomeMap
   /// which token this one runs on, by its name, and what is left of each (Tokens.swift)
   func tokens(_ s: String) async throws -> TokenBook
   /// the turns that these had between two moments, in seconds: a day where the person is (Turns.swift)

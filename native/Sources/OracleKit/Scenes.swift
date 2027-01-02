@@ -189,6 +189,8 @@ extension Stage {
     case "jobs": print(store.jobs.map { "JOB \($0.state) canStop=\($0.canStop) session=\($0.session?.prefix(8) ?? "-") \($0.title) => \(Transcript.oneLine($0.result ?? "-", 50))" }.joined(separator: "\n"))
     case "dump": print(dump(nav, store))
     #if os(macOS)
+    // who a folder belongs to: whose=FOLDER
+    case "whose": print("WHOSE \(v) -> \(Soul.key(v)), work \(Soul.work(v) ?? "-")")
     // a screen of Claude Code out of a file: menu=FILE
     case "menu": print(readsScreen(v)); print("SHOWS \(showsQuestion(v))")
     // the addresses a line of a chat leads to
