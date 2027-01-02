@@ -29,8 +29,10 @@ struct AppsPage: View {
         Tiles(least: narrow ? 84 : Self.pitch, gap: 0) { ForEach(icons) { AppIcon(desk: desk, p: $0, size: narrow ? 60 : Self.icon, space: space) } }.padding(.horizontal, narrow ? 10 : 36).padding(.top, 28)
       }
       if shelf.count > Self.fewOnShelf { shelved(shelf, side) }
+      let kinds = AgentKind.all.filter(find.fits)
+      if !kinds.isEmpty { AgentShelf(desk: desk, kinds: kinds, side: side) }
       if !isSought, !find.asksForOne, desk.isNewcomer(whole) { newcomer(side) }
-      if all.isEmpty { Txt(L("ไม่มี “\(find.words)”", "No “\(find.words)” here"), .crew.weight(.regular), T.text2).frame(maxWidth: .infinity).padding(.vertical, 60) }
+      if all.isEmpty, kinds.isEmpty { Txt(L("ไม่มี “\(find.words)”", "No “\(find.words)” here"), .crew.weight(.regular), T.text2).frame(maxWidth: .infinity).padding(.vertical, 60) }
     }.padding(.bottom, 24).overlay(alignment: .top) { Rectangle().fill(T.line).frame(height: 1).padding(.horizontal, narrow ? 8 : 24) }
   }
   /// One or two stand on top, where they are seen: what has just come with a new version lay below everything, and nobody found it. More than that would push away what the person uses every day
@@ -68,7 +70,7 @@ private struct AppIcon: View {
 private struct Sinks: ButtonStyle { func makeBody(configuration c: Configuration) -> some View { Hover { over in c.label.scaleEffect(c.isPressed ? 0.94 : 1).brightness(over ? 0.04 : 0).animation(Motion.isLess ? nil : .easeOut(duration: 0.12), value: c.isPressed) } } }
 
 /// a line of this page: icon, name and what there is to say, and a button. One of them for all three kinds
-private struct AppLine<Icon: View, Button: View>: View {
+struct AppLine<Icon: View, Button: View>: View {
   let title: String, beside: String?, words: String, least: CGFloat
   var isStrong = true
   @ViewBuilder let icon: () -> Icon

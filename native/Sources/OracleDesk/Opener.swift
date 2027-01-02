@@ -22,8 +22,7 @@ import SwiftUI
   var folder: Folder?
   var words = ""
   private(set) var folders: [Account: [Folder]] = [:]
-  /// with what one can begin on each account, and what was picked
-  private(set) var has: [Account: [String]] = [:]
+  /// with what it begins
   private var picked = AgentKind.way(nil).id
   private(set) var troubles: [Account: String] = [:]
 
@@ -56,7 +55,7 @@ import SwiftUI
   private func changed() {
     if case .failed = step { step = .choosing }
     guard let a = to?.account else { folder = nil; return }
-    if has[a] == nil { Task { has[a] = try? await desk.reach.ways(of: a) } }
+    Runs.shared.look([a], desk.reach)
     let was = folder?.soul
     if let all = folders[a] { folder = was.flatMap { w in all.first { $0.soul == w } }; return }
     folder = nil
@@ -76,9 +75,9 @@ import SwiftUI
   /// it has so many sessions on this computer already
   func already(_ f: Folder) -> Int { at?.sessions.count { $0.soul == f.soul } ?? 0 }
 
-  var ways: [AgentKind.Way] { let a = to.flatMap { has[$0.account] } ?? []; return AgentKind.ways.filter { a.contains($0.id) } }
+  var ways: [AgentKind.Way] { let a = to.flatMap { Runs.shared.on[$0.account]?.ways } ?? []; return AgentKind.ways.filter { a.contains($0.id) } }
   /// it has been asked there
-  var knowsWays: Bool { to.map { has[$0.account] != nil } ?? false }
+  var knowsWays: Bool { to.map { Runs.shared.on[$0.account] != nil } ?? false }
   /// (what is not on that computer is not picked there)
   var way: AgentKind.Way { ways.first { $0.id == picked } ?? AgentKind.way(nil) }
   func pick(way id: String) { picked = id; if isFailed { step = .choosing } }

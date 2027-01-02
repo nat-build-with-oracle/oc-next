@@ -74,7 +74,7 @@ the same wish; that one goes through a relay, by default one on the internet, an
 
 ## What works, and what it takes
 
-**today**: worked already · **built**: works now, steps 1 to 6 · **small**: a small change · **work**: real work · **no**: not possible. File names are in `native/Sources/OracleCore/Reach` unless another
+**today**: worked already · **built**: works now, steps 1 to 6 and 8 · **small**: a small change · **work**: real work · **no**: not possible. File names are in `native/Sources/OracleCore/Reach` unless another
 folder is named.
 
 | | Claude Code | omx | omp |
@@ -124,6 +124,9 @@ omp with herdr's extension: ready `idle`, at work `working`, a yes or a question
 | omx, state | `working` for ever: the report that omx makes at its start stays | right |
 | omx, which conversation | after the first message | after the first message |
 
+**omp guesses what one will write next** and shows that in the empty field after every turn, as it comes (`composer.predictions`; each guess is one more request that is paid for). It has the grey of omp's theme, and by that the app tells it from
+half-written words. The grey is read from the `π` in the line above, and that one has another colour for 0.3 s after each turn: what looks like words is looked at twice.
+
 **An omx that is cut off closes its folder.** When the terminal of an `omx --direct` is closed under it, or its computer goes off, its note about itself stays in the folder (`.omx/state/session.json`), and from then on omx
 starts nobody there: "Selected session pointer is stale-dead and is preserved". That is its own rule: a person shall look, and move the file away. So the app ends each of them with its own key before its terminal goes, and when omx
 refuses a folder for that reason it says which file it is.
@@ -165,7 +168,7 @@ public struct AgentKind {
 | 5: #185 | **Sleep and wake** for Codex, omx and omp | each ends, is listed as asleep, and comes up again in the same conversation, omx as omx | **built**, except an omx that was set up for one project alone |
 | 6: #186 | **New session** with Claude Code, omx, Codex or omp | the choice is there where the program is; trust and other first questions come back to the person | **built**, on the page for a new session, on the iPad, and as `desk new … --with omx` |
 | 7: #187 | **Model, effort, weight, turns, search, pictures, sharing** | each cell above that says "small" is built, and a check holds it |  |
-| 8: #188 | **A card for each kind under Apps** | the card says what works, what does not, and on which computers it was found |  |
+| 8: #188 | **A card for each kind under Apps** | the card says what works, what does not, and on which computers it was found | **built**: *What runs the oracles*, on the Mac and the iPad |
 
 omx in tmux stays as it is: seen, read, and said so. It is not a step, because the answer to question 1 makes it rare.
 

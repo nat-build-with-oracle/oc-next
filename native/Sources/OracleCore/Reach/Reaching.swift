@@ -67,7 +67,7 @@ public protocol Reaching: PurrAPI {
   /// what Claude Code can be told to do there by its name (Skills.swift)
   func skills(of a: Account) async throws -> [Skill]
   /// with what one can begin there (AgentKind.ways)
-  func ways(of a: Account) async throws -> [String]
+  func ways(of a: Account) async throws -> AgentKind.Found
   func open(_ f: Folder, in session: String, of a: Account, with way: String) async throws -> NewPane
   func settle(_ r: NewPane) async throws -> Opened
   func trust(_ r: NewPane) async throws

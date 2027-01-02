@@ -8,6 +8,8 @@ public struct AgentKind: Identifiable, Equatable, Sendable {
   public let id: String
   /// as people call it
   public let name: String
+  /// the sign of its card, and the colour behind it
+  public let sign: String, colour: PackColour
   /// what a button, a menu or a script needs of it
   public enum Can: String, CaseIterable, Sendable {
     /// it ends and comes up again in the same conversation
@@ -66,16 +68,16 @@ public struct AgentKind: Identifiable, Equatable, Sendable {
     let one: Set<String>, many: Set<String>
   }
 
-  static let claude = AgentKind(id: "claude", name: "Claude Code", can: Set(Can.allCases), field: .lines, program: Program(name: "claude", bye: "/exit", again: "--resume", switches: Switches(
+  static let claude = AgentKind(id: "claude", name: "Claude Code", sign: "asterisk", colour: .copper, can: Set(Can.allCases), field: .lines, program: Program(name: "claude", bye: "/exit", again: "--resume", switches: Switches(
     gone: ["--continue", "-c", "--fork-session", "--print", "-p"], goneWith: ["--resume", "-r", "--session-id", "--worktree", "-w", "--from-pr", "--prefill"],
     one: ["--model", "--permission-mode", "--effort", "--name", "-n", "--agent", "--agents", "--settings", "--setting-sources", "--system-prompt", "--system-prompt-file", "--append-system-prompt", "--append-system-prompt-file", "--fallback-model", "--autocompact", "--debug-file"],
     many: ["--add-dir", "--allowedTools", "--allowed-tools", "--disallowedTools", "--disallowed-tools", "--tools", "--mcp-config", "--plugin-dir", "--channels", "--dangerously-load-development-channels", "--betas"])))
   /// omx (oh-my-codex) is this one, too: it starts Codex, and herdr sees Codex. Its own switches stand here with those of Codex
-  static let codex = AgentKind(id: "codex", name: "Codex", can: [.sleeps, .hides], field: .arrow, program: Program(name: "codex", starter: "omx", bye: "/quit", again: "resume", alone: "--no-daemon", switches: Switches(
+  static let codex = AgentKind(id: "codex", name: "Codex", sign: "chevron.left.forwardslash.chevron.right", colour: .teal, can: [.sleeps, .hides], field: .arrow, program: Program(name: "codex", starter: "omx", bye: "/quit", again: "resume", alone: "--no-daemon", switches: Switches(
     gone: ["--last", "--all", "--include-non-interactive", "--direct", "--tmux", "--hotswap"], goneWith: ["--image", "-i", "--worktree", "-w"],
     one: ["--config", "-c", "--enable", "--disable", "--remote", "--remote-auth-token-env", "--env", "--model", "-m", "--local-provider", "--profile", "-p", "--sandbox", "-s", "--cd", "-C", "--add-dir", "--ask-for-approval", "-a", "--custom"], many: [])))
   /// oh-my-pi
-  static let omp = AgentKind(id: "omp", name: "omp", can: [.sleeps, .hides], field: .corner, asksNothing: true, program: Program(name: "omp", bye: "/exit", again: "--resume", switches: Switches(
+  static let omp = AgentKind(id: "omp", name: "omp", sign: "pi", colour: .purple, can: [.sleeps, .hides], field: .corner, asksNothing: true, program: Program(name: "omp", bye: "/exit", again: "--resume", switches: Switches(
     gone: ["--continue", "-c", "--from-claude", "--from-codex", "--from-agy", "--print", "-p"], goneWith: ["--resume", "-r", "--session", "--restore", "--session-id", "--resume-prefix", "--fork", "--goal", "--export", "--alias"],
     one: ["--model", "--smol", "--slow", "--plan", "--provider", "--api-key", "--system-prompt", "--system-prompt-template", "--append-system-prompt", "--agent-name", "--provider-session-id", "--prompt-cache-key", "--session-dir", "--output-schema",
       "--output-schema-mode", "--config", "--add-dir", "--hook", "--skill", "--skills", "--extension", "-e", "--trusted-extension", "--plugin-dir", "--profile", "--cwd", "--mode", "--models", "--tools", "--only-mcp", "--thinking", "--approval-mode",
@@ -83,7 +85,7 @@ public struct AgentKind: Identifiable, Equatable, Sendable {
   public static let all = [claude, codex, omp]
   /// one that nobody here knows is seen and read as far as that goes, and nothing more is offered
   public static func of(_ agent: String) -> AgentKind {
-    all.first { $0.id == agent } ?? AgentKind(id: agent, name: agent, can: [], field: .unknown, program: Program(name: agent, bye: "", again: "", switches: Switches(gone: [], goneWith: [], one: [], many: [])))
+    all.first { $0.id == agent } ?? AgentKind(id: agent, name: agent, sign: "questionmark", colour: .slate, can: [], field: .unknown, program: Program(name: agent, bye: "", again: "", switches: Switches(gone: [], goneWith: [], one: [], many: [])))
   }
 
   /// One way to begin with somebody new: the program that is typed for it, and what runs then. (omx starts Codex)
@@ -105,6 +107,18 @@ public struct AgentKind: Identifiable, Equatable, Sendable {
     public var traits: [Trait] { by != nil ? [.alone] : kind.asksNothing ? [.asksNothing] : [] }
   }
   public static let ways: [Way] = all.flatMap { k in [k.program.starter, k.program.name].compactMap { $0 }.map { Way(id: $0, kind: k, name: $0 == k.program.name ? k.name : $0) } }
+  /// What was found on one account of a computer
+  public struct Found: Codable, Equatable, Sendable {
+    /// with what one can begin there (Way.id)
+    public var ways: [String]
+    /// Which kinds tell herdr themselves how they are, by the hook or the extension that herdr has for them. nil: nobody could say
+    public var told: [String]?
+    public init(ways: [String], told: [String]?) { (self.ways, self.told) = (ways, told) }
+    /// the programs for this kind that are there, as people call them
+    public func names(_ k: AgentKind) -> [String] { AgentKind.ways.filter { $0.kind == k && ways.contains($0.id) }.map(\.name) }
+    /// the one line that helps there, in a terminal. nil: it is not needed
+    public func helps(_ k: AgentKind) -> String? { told.flatMap { $0.contains(k.id) || names(k).isEmpty ? nil : "herdr integration install \(k.id)" } }
+  }
   /// nil, and whatever nobody knows here: Claude Code, as it was before there was a choice
   public static func way(_ id: String?) -> Way { ways.first { $0.id == id } ?? ways[0] }
 

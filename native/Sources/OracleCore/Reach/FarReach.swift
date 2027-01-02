@@ -410,8 +410,8 @@ public final class FarReach: Reaching, @unchecked Sendable {
   public func unsaved(in s: String) async throws -> Unsaved { try await known { try await line.get("/one/unsaved?id=\(line.esc(s))", wait: 25) } }
   public func close(_ s: String) async throws { try await known { _ = try await line.post("/one/close", DoorWords(id: s), wait: 30) } }
   /// (an older Mac begins with Claude Code)
-  public func ways(of a: Account) async throws -> [String] {
-    do { return try await line.get("/one/ways?account=\(line.esc(a.target))", wait: 20) } catch let e as PurrError where e.status == 404 && e.message == "not here" { return [AgentKind.ways[0].id] }
+  public func ways(of a: Account) async throws -> AgentKind.Found {
+    do { return try await line.get("/one/ways?account=\(line.esc(a.target))", wait: 20) } catch let e as PurrError where e.status == 404 && e.message == "not here" { return AgentKind.Found(ways: [AgentKind.ways[0].id], told: nil) }
   }
   public func open(_ f: Folder, in session: String, of a: Account, with way: String) async throws -> NewPane { try JSONDecoder().decode(NewPane.self, from: await line.post("/one/open", DoorOpen(account: a.target, session: session, folder: f.path, way: way), wait: 110)) }
   public func settle(_ r: NewPane) async throws -> Opened { try JSONDecoder().decode(Opened.self, from: await line.post("/one/settle", r, wait: 90)) }

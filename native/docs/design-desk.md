@@ -48,6 +48,10 @@ those at work and the computers, and one app in the bar, when the person puts it
 stands *Plugin* and its id, drawn by us. A note that a button of one wrote stands at the foot of the page, word for word, with Undo. Oracle One runs them and has the yes ([design-one.md](design-one.md)).
 At the first visit one sentence says what an app is. The page asks it every two seconds whether there is something new, and only while somebody can see the page. On an iPad and an iPhone the same stands there, by way of the Mac, and a sheet says where the yes is.
 
+**What runs the oracles** stands below the apps (`Agents.swift`): a line for Claude Code, for Codex (also as omx) and for omp, with how many run now and on which computers. Each has a card: what works with it here, as large beside
+it what does not and why, what one has to know of it, and on each computer under which names it is there. Where herdr has no hook or extension for it, the one line that helps is ready to be copied. Nothing of this is written by hand: it
+comes from the table of the kinds (`OracleCore/Reach/AgentKind.swift`) and from the computers ([what was tried with each of them](../../docs/plan-other-agents.md)).
+
 ## The one that is looked at
 
 **A click on anybody** (at work, a pin, a box) brings them into a **sidebar**: their picture, what they do, and their last words. The page makes room for it, so nothing is covered, and

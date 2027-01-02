@@ -62,10 +62,10 @@ extension Reach {
     return all
   }
   /// With what one can begin there, as AgentKind.ways calls them. Claude Code always: where it is not installed its terminal says so, as ever
-  public func ways(of a: Account) async throws -> [String] {
+  public func ways(of a: Account) async throws -> AgentKind.Found {
     guard accounts().contains(a) else { throw PurrError(status: 404, message: PurrError.noPlace) }
-    let there = Set(String(decoding: try await shell.run(Scripts.ways, in: a, wait: 12), as: UTF8.self).split(separator: "\n").map(String.init))
-    return AgentKind.ways.map(\.id).filter { $0 == AgentKind.ways[0].id || there.contains($0) }
+    let l = String(decoding: try await shell.run(Scripts.ways, in: a, wait: 12), as: UTF8.self).split(separator: "\n").map(String.init)
+    return AgentKind.Found(ways: AgentKind.ways.map(\.id).filter { $0 == AgentKind.ways[0].id || l.contains($0) }, told: l.contains("@@ASKED") ? AgentKind.all.map(\.id).filter { l.contains("@@TOLD \($0)") } : nil)
   }
   /// a terminal for that folder, with its program on its way up in it
   public func open(_ f: Folder, in session: String, of a: Account, with way: String) async throws -> NewPane {
@@ -140,7 +140,9 @@ extension Scripts {
   static let ways = path + #"""
   P="$PATH:$HOME/.bun/bin:$HOME/.npm-global/bin:$HOME/.volta/bin:$HOME/.asdf/shims:$HOME/.local/share/mise/shims"
   for d in "$HOME"/.nvm/versions/node/*/bin "$HOME"/.local/share/fnm/node-versions/*/installation/bin; do [ -d "$d" ] && P="$P:$d"; done
-  for x in \#(AgentKind.ways.map(\.id).joined(separator: " ")); do (PATH=$P; command -v "$x" >/dev/null 2>&1) && echo "$x"; done; true
+  for x in \#(AgentKind.ways.map(\.id).joined(separator: " ")); do (PATH=$P; command -v "$x" >/dev/null 2>&1) && echo "$x"; done
+  # (which of them tell herdr themselves how they are: by a hook or an extension that it has put there, also an older one)
+  s=$(herdr integration status 2>/dev/null </dev/null) && { echo @@ASKED; printf '%s\n' "$s" | grep -v 'not installed' | sed -nE 's/^(\#(AgentKind.all.map(\.id).joined(separator: "|"))): .*/@@TOLD \1/p'; }; true
   """# + "\n"
   /// A new workspace in that herdr session, without taking the focus, and its program in it. The shell in it needs a moment before herdr lets an agent
   /// start there, and a name may be taken: it is tried again for both. What did not start leaves nothing behind

@@ -217,7 +217,7 @@ public final class DemoShell: Shell, @unchecked Sendable {
   private func start(_ script: String, _ at: String) throws -> Data? {
     if script == Scripts.folders { return Data(folders().utf8) }
     // (on one of them there is more than Claude Code)
-    if script == Scripts.ways { return Data((at.contains("garden") ? "claude\n" : "claude\nomx\ncodex\nomp\n").utf8) }
+    if script == Scripts.ways { return Data((at.contains("garden") ? "claude\n@@ASKED\n@@TOLD claude\n" : "claude\nomx\ncodex\nomp\n@@ASKED\n@@TOLD claude\n@@TOLD codex\n" + (at.contains("attic") ? "" : "@@TOLD omp\n")).utf8) }
     if script == Scripts.skills { return Data(["900\trecap\t" + T("เล่าว่าวันนี้ทำอะไรไปแล้ว", "Tells what was done today"), "0\trelease-notes\t" + T("เขียนว่ารุ่นนี้มีอะไรใหม่", "Writes what is new in this version"), "40\therdr-done\t" + T("ปิดงานนี้: ตรวจ เขียนรายงาน แล้วเก็บกวาด", "Ends this work: checks, reports and clears up"), "300\treview\t" + T("อ่านโค้ดที่แก้แล้วหาจุดผิด", "Reads the changes and looks for mistakes"), "100\ttests\t" + T("รันเทสต์ทั้งหมดแล้วสรุปผล", "Runs all tests and tells the result"), "0\tweather\t" + T("ดูอากาศพรุ่งนี้", "Looks up tomorrow's weather")].joined(separator: "\n").utf8) }
     if script.contains("workspace create"), let d = script.firstMatch(of: /D=\$\(printf %s '([A-Za-z0-9+\/=]*)'/), let n = script.firstMatch(of: /N='([^']*)'/), let s = script.firstMatch(of: /--session (\S+) "\$@"/) {
       let cwd = String(decoding: Data(base64Encoded: String(d.1)) ?? Data(), as: UTF8.self), pane = "w\(90 + rooms.count):p1"

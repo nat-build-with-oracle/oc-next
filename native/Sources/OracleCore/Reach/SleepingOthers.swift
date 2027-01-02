@@ -25,10 +25,12 @@ extension Scripts {
       print $t !~ /\S/ ? "empty\n" : !$is || $list || @r > 1 && @r > $all / 4 || $t =~ /[\x{1f4c4}\x{1f4f7}\x{1f5bc}] ?#\d|\[(?:Image|Paste)/ ? "odd\n$r[0]\n" : "words\n$t\n";
       """#
   }
-  /// S: how its field stands, W: what stands in it
+  /// S: how its field stands, W: what stands in it. (omp guesses the next message and shows it there, in the grey of its theme, by which it is told from real words: the first sign of its line has
+  /// that, too, but not for a moment after each turn. What looks like words is looked at again)
   private static func reads(_ b: Body) -> String {
     #"""
-    reads() { W=$(h pane read \#(b.pane) --source visible --format ansi | perl -CS -0777 -ne 's/\r//g; my @l = split /\n/; my @p = map { s/\e\[[0-9;]*m//gr } @l;
+    reads() { glance\#(b.kind.field == .corner ? "; case $S in words|odd) sleep 0.6; glance;; esac" : ""); }
+    glance() { W=$(h pane read \#(b.pane) --source visible --format ansi | perl -CS -0777 -ne 's/\r//g; my @l = split /\n/; my @p = map { s/\e\[[0-9;]*m//gr } @l;
       \#(field(b.kind.field))'); S=${W%%$'\n'*}; W=${W#"$S"}; W=${W#$'\n'}; }
 
     """#

@@ -230,10 +230,33 @@ import OracleCore
   }
   /// what one of its kind cannot do, and why, where there is a reason
   public static func cannot(_ k: AgentKind, _ it: AgentKind.Can) -> String {
+    let n = k.name
+    return switch it {
+    case .sleeps: L("ยังให้ \(n) หลับจากแอปนี้ไม่ได้", "\(n) cannot be let sleep from here.")
+    case .minds: L("โมเดลของ \(n) เปลี่ยนได้ที่เทอร์มินัลของมันเท่านั้น", "The model of \(n) is changed in its terminal only.")
+    case .tokens: L("\(n) ล็อกอินครั้งเดียวทั้งบัญชี ตั้ง token แยกให้ตัวเดียวไม่ได้", "\(n) signs in once for the whole account: one alone cannot have a token of its own.")
+    case .weighs: L("ยังไม่เห็นว่า \(n) กินแรงเครื่องเท่าไร", "What \(n) weighs is not seen yet.")
+    case .serves: L("ยังไม่เห็นเซิร์ฟเวอร์ที่ \(n) เปิดทิ้งไว้", "Servers that \(n) leaves behind are not seen yet.")
+    case .shares: L("ยังแชร์แชทของ \(n) ให้เพื่อนไม่ได้", "A chat of \(n) cannot be shared with a friend yet.")
+    case .sprouts: L("ยังแตกตัวใหม่จาก \(n) ไปทำงานแยกใน worktree ไม่ได้", "Nobody new can be cut from \(n) in a worktree yet.")
+    case .mail: L("ข้อความจากบอตยังส่งต่อให้ \(n) ไม่ได้", "What people write to a bot cannot be handed to \(n) yet.")
+    case .pictures: L("รูปไปถึง \(n) เป็นที่อยู่ของไฟล์ มันต้องเปิดเอง", "A picture reaches \(n) as the path of a file, and it has to open that itself.")
+    case .hides: L("\(n) ยังทำแบบนี้จากแอปนี้ไม่ได้", "\(n) cannot do this from here.")
+    }
+  }
+  /// what it can do, for its card. nil: nothing that a person would look for
+  public static func can(_ it: AgentKind.Can) -> String? {
     switch it {
-    case .sleeps: L("ยังให้ \(k.name) หลับจากแอปนี้ไม่ได้", "\(k.name) cannot be let sleep from here.")
-    case .tokens: L("\(k.name) ล็อกอินครั้งเดียวทั้งบัญชี ตั้ง token แยกให้ตัวเดียวไม่ได้", "\(k.name) signs in once for the whole account: one alone cannot have a token of its own.")
-    default: L("\(k.name) ยังทำแบบนี้จากแอปนี้ไม่ได้", "\(k.name) cannot do this from here.")
+    case .sleeps: L("หลับได้ และตื่นในบทสนทนาเดิม", "It sleeps, and wakes in the same conversation")
+    case .minds: L("เปลี่ยนโมเดลและระดับการคิดของตัวเดียวได้", "Its model, and how hard it thinks, can be changed for it alone")
+    case .tokens: L("ใช้ token ของตัวเองได้", "It can have a token of its own")
+    case .weighs: L("เห็นว่ามันกินแรงเครื่องเท่าไร", "One sees what it weighs")
+    case .serves: L("เห็นเซิร์ฟเวอร์ที่มันเปิดทิ้งไว้", "One sees the servers that it leaves behind")
+    case .shares: L("แชร์แชทให้เพื่อนด้วยลิงก์ได้", "Its chat can be shared with a friend by a link")
+    case .sprouts: L("แตกตัวใหม่ไปทำงานแยกใน worktree ได้", "Somebody new can be cut from it, in a worktree")
+    case .mail: L("รับข้อความที่คนเขียนถึงบอตของมันได้", "What people write to its bot can be handed to it")
+    case .pictures: L("รูปที่ส่งไปถึงมันเป็นรูป", "A picture arrives as a picture")
+    case .hides: nil
     }
   }
   public static func asksForTrust(_ k: AgentKind) -> String { L("\(k.name) ถามว่าเชื่อถือไฟล์ในโฟลเดอร์นี้ไหม", "\(k.name) asks whether it may trust the files in this folder") }

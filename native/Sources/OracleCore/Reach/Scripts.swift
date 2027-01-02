@@ -250,7 +250,7 @@ enum Scripts {
       case .lines: ""
       case .arrow: #"my ($i) = grep { $p[$_] =~ /^\x{203a}/ } reverse 0 .. $#p; if ($i && $p[$i] =~ /^\x{203a} \d+\. / && $p[$i - 1] !~ /^\x{2500}{10}/) { print "none\n"; exit } my $r = defined $i ? $l[$i] : ""; $r =~ s/\e\[2m.*?(?=\e\[0m)//g; $r =~ s/\e\[[0-9;]*m//g; print $r =~ /^\x{203a}\s*\S/ ? "words hidden\n" : "empty\n"; exit;"#
       // Its usual shape has the corner "╰─ " before the words, others the mark "❯ "; two have neither, and there nobody can tell. What it guesses itself, and its hints far to the right, are no
-      // draft: they have the grey of its theme, and so has the first sign of the line over the field. (At work that is a wheel in another colour, and it guesses nothing)
+      // draft: they have the grey of its theme, and so has the first sign of the line over the field. (At work that is a wheel in another colour, and it guesses nothing. For a moment after each turn it has a colour in between: what looks like words is looked at again, below)
       case .corner: #"""
         my ($i) = grep { $p[$_] =~ /^\x{2570}\x{2500}(?: |$)/ } reverse 0 .. $#p; my $is = defined $i; ($i) = grep { $p[$_] =~ /^\x{276f}(?: |$)/ } reverse 0 .. $#p unless $is;
         unless (defined $i) { print "none\n"; exit } my ($grey) = ($i ? $l[$i - 1] : "") =~ /\e\[(38;[0-9;]+)m(?:\e\[[0-9;]*m)*\x{3c0}/;

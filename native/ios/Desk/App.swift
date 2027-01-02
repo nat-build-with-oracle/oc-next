@@ -51,6 +51,7 @@ struct Root: View {
       KittenWalk(desk: desk)
       SleepAlert(desk: desk)
       SproutCard(desk: desk)
+      AgentCard(desk: desk)
       YesCard(desk: desk)
       ToldBar(desk: desk)
       }
