@@ -70,8 +70,12 @@ import UserNotifications
     let connects = value("scene") == "connect", made = args.contains("--demo") || (isStage && !connects)
     // a link given to one start of the app is as good as a scanned one (`devicectl device process launch`, with it in the environment)
     let handed = isStage ? nil : ProcessInfo.processInfo.environment["OC_NEXT_PAIR"].flatMap(Server.read)
-    let isNew = handed != nil && Server.saved == nil
-    handed?.save()
+    let shares = places && !isStage && !made && value("server") == nil
+    // (another app of ours is paired already. Whoever went away from the Mac in this one is not brought back by that)
+    let given = shares && handed == nil && Server.saved == nil && !UserDefaults.standard.bool(forKey: "left") ? Server.Shared.read() : nil
+    let isNew = (handed ?? given) != nil && Server.saved == nil
+    (handed ?? given)?.save()
+    if shares, let s = handed ?? (Server.Shared.read() == nil ? Server.saved : nil) { Server.Shared.write(s) }
     let asked = value("server").flatMap(Server.read) ?? (made || isStage ? nil : handed ?? Server.saved)
     let first: (store: OracleStore, reach: (any Reaching)?)
     if let asked {
@@ -85,7 +89,7 @@ import UserNotifications
     } else { first = Self.nobody(app, places) }
     (store, reach) = first
     nav = Nav(store: first.store, remembers: asked != nil && !isStage)
-    if isNew, places, let handed { Task { if let h = try? await FarReach.hello(handed.address, token: handed.token) { Connector.start(like: h, nav) } } }
+    if isNew, places, let new = handed ?? given { Task { if let h = try? await FarReach.hello(new.address, token: new.token) { Connector.start(like: h, nav) } } }
     if isOpen { store.start() }
   }
   private static func demo(_ app: String, _ scene: String?, _ places: Bool, crowd: Bool) -> (DemoPurr?, OracleStore, (any Reaching)?) {
@@ -117,7 +121,7 @@ import UserNotifications
 
   // ── whom to talk to ──
   public func connect(_ s: Server) {
-    if !isStage { s.save() }
+    if !isStage { s.save(); UserDefaults.standard.removeObject(forKey: "left"); if places { Server.Shared.write(s) } }
     refused = nil
     server = s
     isDemo = false
@@ -134,12 +138,28 @@ import UserNotifications
   }
   /// purrbot no longer takes this device's key (`purrbot pair --new` on the computer): back to the first screen, which
   /// already has the address and says what to do. What was written and waits stays kept for that computer.
-  public func pairAgain() { refused = server; leave() }
+  public func pairAgain() {
+    let old = server
+    if let old, places, !isStage {
+      // (another app of ours has been paired anew in the meantime: its key is good here, too)
+      if let s = Server.Shared.read(), !s.isSame(old) { return connect(s) }
+      Server.Shared.forget(old)
+    }
+    refused = old
+    leave()
+    if !isStage { UserDefaults.standard.removeObject(forKey: "left") }
+  }
+  /// In with the login that another app of ours has on this device. asked: somebody pressed for it, so it counts also after they went away from the Mac here
+  private func takesShared(asked: Bool) {
+    guard places, !isOpen, !isStage, asked || !UserDefaults.standard.bool(forKey: "left"), let s = Server.Shared.read(), refused.map({ !$0.isSame(s) }) ?? true else { return }
+    connect(s)
+    Task { if let h = try? await FarReach.hello(s.address, token: s.token) { Connector.start(like: h, nav) } }
+  }
   /// the computer that wants to be paired again
   @ObservationIgnored private(set) var refused: Server?
   /// away from this computer (or the demo), back to the first screen
   public func leave() {
-    if server != nil, !isStage { Server.forget() }
+    if let server, !isStage { Server.forget(); UserDefaults.standard.set(true, forKey: "left"); if places { Server.Shared.forget(server) } }
     server = nil
     isDemo = false
     demo = nil
@@ -185,7 +205,9 @@ import UserNotifications
     // (an invitation to somebody else's chat, also on a device that knows no Mac. Nothing happens by itself)
     if !hasChats, Visits.shared.opens(u.absoluteString) { return }
     // (something was shared out of another app: it lies in a folder of ours, and the address says nothing about it)
-    if u.host() == "handed" { ownHanded?(); return }
+    if u.host() == "handed" { takesShared(asked: false); ownHanded?(); return }
+    // (from an oracle's card in Oracle Desk. The address carries no key: that lies in the keychain which our apps have in common)
+    if u.host() == "in" { takesShared(asked: true); return }
     guard isOpen, u.host() == "chat", let id = u.path(percentEncoded: true).dropFirst().removingPercentEncoding, !id.isEmpty else { return }
     if !hasChats { Visits.shared.stepsAside(); ownChat?(id); return }
     Task {
@@ -200,6 +222,7 @@ import UserNotifications
   var isJustOpened: Bool { opened.timeIntervalSinceNow > -8 }
   func cameToFront() {
     Visits.shared.comesBack()
+    takesShared(asked: false)
     store.isFront = true
     opened = .now
     guard !isPicture, let since = left else { return }
