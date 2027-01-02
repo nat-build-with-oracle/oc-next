@@ -104,7 +104,7 @@ private struct Line: View {
 
 extension ConnectStyle {
   @MainActor static var desk: ConnectStyle {
-    var s = ConnectStyle(name: "Oracle Desk", about: L("กี่เครื่อง กี่ session และเปิดเพิ่มได้จากที่นี่", "How many computers, how many sessions, and one more from here"), tint: T.accent, ground: T.page, card: T.card, text: T.text, second: T.text2, steps: [
+    var s = ConnectStyle(name: StoreEdition.desk, about: L("กี่เครื่อง กี่ session และเปิดเพิ่มได้จากที่นี่", "How many computers, how many sessions, and one more from here"), tint: T.accent, ground: T.page, card: T.card, text: T.text, second: T.text2, steps: [
       L("เปิด Oracle One บน Mac ของคุณ", "Open Oracle One on your Mac"),
       L("เปิด Tailscale ทั้งสองเครื่อง บัญชีเดียวกัน", "Turn Tailscale on, here and there, with one account"),
       L("ใน Oracle One บน Mac เปิด ตั้งค่า > iPad แล้วสแกน QR", "In Oracle One on the Mac open Settings > iPad and scan the code"),
