@@ -278,6 +278,9 @@ extension Desk {
     case "away": place(v, false)
     case "first.on", "first.off": putFirst(v, name == "first.on")
     case "bar.on", "bar.off": keepInBar(v, name == "bar.on")
+    // its weight in the ring: weigh=ID/25, 0 for not there, nothing after the stroke for what its plugin.json says; and who stands there
+    case "weigh": let p = v.split(separator: "/", omittingEmptySubsequences: false).map(String.init); if p.count == 2 { weigh(p[0], Int(p[1])) } else { print("STAGE no weight \(v)") }
+    case "ringed": print("RINGED " + ringed(packs.filter { $0.plugin?.state == .on && $0.isPlaced }).map { "\($0.id) \(weight($0) ?? 0)" }.joined(separator: ", "))
     // the card about one, out of the middle of this window; and a file, let go over it
     case "pack.card": shelf.open(v, at: nil)
     #if os(macOS)

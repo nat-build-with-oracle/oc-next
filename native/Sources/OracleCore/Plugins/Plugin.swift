@@ -117,6 +117,14 @@ public struct Plugin: Identifiable, Sendable {
   public func follows(_ old: Plugin, granted: Set<Want>, sameMaker: Bool) -> Bool { id == old.id && manifest == old.manifest && guest == old.guest && granted.isEmpty && sameMaker }
 }
 
+/// A button of its own in the ring round a face that is held: where it would like to stand, and what it says when one means it. It is a wish. Where the person puts it counts more
+public struct PluginRing: Codable, Equatable, Sendable {
+  /// the smaller stands earlier; ours have 10, 20, 30 and 40
+  public var weight: Int, about: PluginWords?
+  public static let weights = 1...99
+  public init(weight: Int, about: PluginWords? = nil) { (self.weight, self.about) = (weight, about) }
+}
+
 // ── plugin.json ──
 public struct PluginAbout: Equatable, Sendable {
   public var name: PluginWords, about: PluginWords
@@ -131,6 +139,8 @@ public struct PluginAbout: Equatable, Sendable {
   /// what it said, or what its id has: `colour(of:)`
   public var colour: PackColour?
   public var sample: [PluginSample] = []
+  /// nil: it stands in the list alone, until the person brings it into the ring
+  public var ring: PluginRing?
   /// the places its guest.swift draws; nil: its page (PluginGuest.swift)
   public var guest: [PluginPlace]?
   /// places that are skipped, and what its maker should think of: for `check`
@@ -141,7 +151,7 @@ public struct PluginAbout: Equatable, Sendable {
     let j: JSON
     do { j = try JSON.read(d) } catch { throw PluginRefused("plugin.json is no JSON: \(error)") }
     guard case .object(let o) = j else { throw PluginRefused("plugin.json holds one object: { \"api\": 1, … }") }
-    let known = ["api", "name", "about", "icon", "wants", "places", "tools", "size", "fresh", "colour", "sample", "guest"]
+    let known = ["api", "name", "about", "icon", "wants", "places", "tools", "size", "fresh", "colour", "sample", "guest", "ring"]
     if let x = o.keys.sorted().first(where: { !known.contains($0) }) { throw PluginRefused("plugin.json: nothing is called \"\(PluginText.short(x))\"; it has \(known.joined(separator: ", "))") }
     guard o["api"] == .number(1) else { throw PluginRefused("api: this app speaks 1") }
     name = try Self.words(o["name"], "name", most: 40)
@@ -177,6 +187,12 @@ public struct PluginAbout: Equatable, Sendable {
     if let v = o["size"] { guard let x = v.string.flatMap(PackSize.init), PackSize.first.contains(x) else { throw PluginRefused("size: \(v.kind); there is \(PackSize.first.map(\.rawValue).joined(separator: ", "))") }; size = x }
     if let v = o["fresh"] { guard let n = v.number, n == n.rounded(), n >= 60, n <= 2_678_400 else { throw PluginRefused("fresh: whole seconds, 60 to 2678400 (a month)") }; fresh = Int(n) }
     if let v = o["colour"] { guard let x = v.string.flatMap(PackColour.init) else { throw PluginRefused("colour: \(v.kind); there is \(PackColour.allCases.map(\.rawValue).joined(separator: ", "))") }; colour = x }
+    if let v = o["ring"] {
+      guard case .object(let x) = v, x.keys.allSatisfy({ ["weight", "about"].contains($0) }) else { throw PluginRefused("ring: { \"weight\": 45, \"about\": \"…\" }, the second only if you want one") }
+      guard let n = x["weight"]?.number, n == n.rounded(), PluginRing.weights.contains(Int(exactly: n) ?? 0) else { throw PluginRefused("ring.weight: a whole number, \(PluginRing.weights.lowerBound) to \(PluginRing.weights.upperBound). The smaller stands earlier: Chat has 10, Last shot 20, Task 30, Worktree 40") }
+      guard places.contains(.oracle) else { throw PluginRefused("ring: it stands round an oracle, so places needs \"oracle\"") }
+      ring = PluginRing(weight: Int(n), about: x["about"] == nil ? nil : try Self.words(x["about"], "ring.about", most: 40))
+    }
     let calls = try Self.list(o["sample"], "sample"), tools = tools
     guard calls.count <= 8 else { throw PluginRefused("sample: up to 8 calls, not \(calls.count)") }
     sample = try calls.enumerated().map { i, c in

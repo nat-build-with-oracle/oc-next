@@ -78,9 +78,20 @@ if part desk; then
   # round a face that is held: one press, and no list and no second More in between
   leaf="wait=2.5;stay=319,362,500;wait=.5;lines"
   go leafed "$leaf;tree=$out/l1.tree;press=A new oracle out;wait=1.5;tree=$out/l2.tree;lines;key=esc;wait=.5;lines" --plugins "$apps"; go bare "$leaf"  --plugins none
-  check "held, Bud stands round the face, before More" leafed '^RING Solis@attic .* sprout [-0-9,]+ bud [-0-9,]+ list ' && check "  a press on it is at the name" l2.tree 'Button "Give it a name"' && check "  Esc leads to the list" leafed '^MENU Solis@attic'
+  check "held, Bud stands round the face, before More" leafed '^RING Solis@attic .* sprout [-0-9,]+ app:bud [-0-9,]+ list ' && check "  a press on it is at the name" l2.tree 'Button "Give it a name"' && check "  Esc leads to the list" leafed '^MENU Solis@attic'
   check "  and there it is the first of the apps" leafed '(Pin|Oracle One), Bud, Bring,'
-  check "who has no Bud has no leaf there" bare '^RING Solis@attic .* list ' ' bud '
+  check "who has no Bud has no leaf there" bare '^RING Solis@attic .* list ' ' app:bud '
+  # its weight (plugin.json says 45): the person's word counts more, for the ring and for the list, and two stand there at most
+  one="stay=319,362,500;wait=.5;lines;key=esc;wait=.5;lines"
+  go weighed "wait=2.5;ringed;weigh=bud/5;weigh=bring/25;ringed;$one" --plugins "$apps"; go out "wait=2.5;weigh=bud/0;weigh=bring/0;ringed;$one" --plugins "$apps"; go three "wait=2.5;weigh=bring/15;weigh=who-waits/1;ringed;weigh=bud/0;ringed;weigh=bud/;ringed" --plugins "$apps"
+  check "the plugin says 45, and then the person 5 and 25" weighed '^RINGED bud 45$' && check "  both are there" weighed '^RINGED bud 5, bring 25$' && check "  before Chat, and after Last shot" weighed '^RING Solis@attic app:bud [-0-9,]+ chat [-0-9,]+ shot [-0-9,]+ app:bring [-0-9,]+ task '
+  check "taken out, the ring has none" out '^RINGED $' && check "  not one" out '^RING Solis@attic chat .* list ' ' app:' && check "  and in the list they are still" out '^MENU Solis@attic.*Bud'
+  note "one that has no line for an oracle does not get in; what the person takes back is as the plugin says" "$(/usr/bin/grep '^RINGED' "$out/three" | tr '\n' '|')" "RINGED bring 15, bud 45|RINGED bring 15|RINGED bring 15, bud 45|"
+  # one that an oracle made, with a wish of its own: it stands there only once the person brings it in
+  cp -R "$apps" "$out/more"; cp -R scripts/context/told "$out/more/"; cp plugins/deploys/json.ts "$out/more/told/"; to told.build build "$out/more/told"
+  python3 -I -c 'import json,sys; f=sys.argv[1]; j=json.load(open(f)); j["ring"]={"weight":1}; json.dump(j,open(f,"w"))' "$out/more/told/plugin.json"
+  go stranger "wait=2.5;ringed;weigh=told/5;ringed;$one" --plugins "$out/more" --ours plugins
+  check "one that did not come with the app is not in the ring by its own word" stranger '^RINGED bud 45$' && check "  by the person's it is" stranger '^RINGED told 5, bud 45$' && check "  and stands first" stranger '^RING Solis@attic app:told [-0-9,]+ chat '
   go brought "wait=2.5;hold=Solis;wait=.5;take=app:bring;wait=1.5;tree=$out/e1.tree;press=River;wait=1.5;tree=$out/e2.tree;sent;press=Send to Solis;wait=2;sent" --plugins "$apps"
   check "Bring in the menu of Solis: who there is" e1.tree 'Button "River' 'Send to Solis|Button "Solis, (attic|studio)' && check "  the line, whole" e2.tree '/herdr-bring river'
   note "  nothing before the press, and one line after it" "$(/usr/bin/grep -oE '^SENT [0-9]+|/herdr-bring.*' "$out/brought" | tr '\n' '|')" "SENT 0|SENT 1|/herdr-bring river|"

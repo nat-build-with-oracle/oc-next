@@ -84,6 +84,8 @@ struct PackPlaces: Codable, Equatable {
   var docked: [String]?
   /// the sentence in Apps that says what an app is was read, and put away
   var isTold: Bool?
+  /// Apps round a face that is held: the weight that the person gave, 0 for not there. Who is not named stands where its plugin.json says, when it came with the app, and else not at all
+  var ring: [String: Int]?
 
   func size(_ p: Pack) -> PackSize { sizes[p.id] ?? p.plugin?.size ?? .wide }
   /// Nothing changes its place by itself: what is new goes to the end

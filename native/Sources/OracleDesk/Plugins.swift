@@ -208,9 +208,32 @@ struct PackMenu: View {
           Button(isDocked ? L("เอาออกจาก Dock", "Take out of the Dock") : L("ใส่ไว้ใน Dock", "Keep in the Dock"), systemImage: isDocked ? "minus.circle" : "dock.rectangle") { desk.keepInDock(id, !isDocked) }
         }
       }
+      if p.plugin?.places.contains(.oracle) == true, p.plugin?.state == .on, p.isPlaced { RingPicker(desk: desk, p: p).pickerStyle(.menu) }
       if p.plugin != nil { Button(L("เกี่ยวกับ\(p.name)…", "About \(p.name)…"), systemImage: "info.circle") { desk.shelf.open(id, at: at()) } }
       // (what waits for the person cannot be put away: it goes with the yes or the no)
       if p.plugin?.state != .waits { Button(p.isPlaced ? L("เก็บขึ้นชั้น", "Put away") : L("วางกลับ", "Put back"), systemImage: p.isPlaced ? "tray.and.arrow.down" : "tray.and.arrow.up") { withAnimation(Motion.isLess ? nil : .easeOut(duration: 0.2)) { desk.place(id, !p.isPlaced) } } }
+    }
+  }
+}
+/// Where an app stands in the ring round a face that is held, by its weight. Said in words, with the number beside them: whoever makes plugins finds it in plugin.json again
+struct RingPicker: View {
+  let desk: Desk, p: Pack
+  var body: some View {
+    let now = desk.weight(p), all = desk.packs.filter { $0.plugin?.state == .on && $0.isPlaced }, isFull = now == nil && all.filter { desk.weight($0) != nil }.count >= Desk.mostRinged
+    Picker(L("ในวงรอบหน้า", "In the ring"), systemImage: "circle.dotted", selection: Binding(get: { now ?? 0 }, set: { desk.weigh(p.id, $0) })) {
+      Text(isFull ? L("ไม่อยู่ในวง (วงเต็ม มีได้ \(Desk.mostRinged) แอป)", "Not there (full: \(Desk.mostRinged) apps at most)") : L("ไม่อยู่ในวง", "Not there")).tag(0)
+      if !isFull { ForEach(Self.stands(now), id: \.self) { Text("\(Self.words($0)) · \($0)").tag($0) } }
+    }
+  }
+  /// one between each two of ours, and the one it has
+  static func stands(_ now: Int?) -> [Int] { Array(Set([5, 15, 25, 35, 45] + [now].compactMap(\.self))).sorted() }
+  @MainActor static func words(_ n: Int) -> String {
+    switch n {
+    case ..<10: L("ก่อน Chat", "Before Chat")
+    case ..<20: L("หลัง Chat", "After Chat")
+    case ..<30: L("หลังแคปล่าสุด", "After Last shot")
+    case ..<40: L("หลังให้งาน", "After Task")
+    default: L("หลังแตกงาน", "After Worktree")
     }
   }
 }
