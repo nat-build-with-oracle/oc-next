@@ -34,7 +34,7 @@ extension Desk {
   func tears(_ w: Watch) -> CGFloat? {
     if let t = tear { guard t.w === w else { return nil }; t.turn += 1; return t.p }
     let isFull = filled === w
-    guard cards.contains(where: { $0 === w }) else { return nil }
+    guard !Solo.isOn, cards.contains(where: { $0 === w }) else { return nil }
     let base = wide(under(width), width), full = width - 2 * Hand.inset
     guard full - base > 60 else { return nil }
     // (the page is there at once, it does not fade in under the hands)
@@ -61,6 +61,7 @@ extension Desk {
   /// They let go. push: how fast they went apart, points a second. grew: how many times as far apart as at the beginning. (Two fingers that came down close together go no long way)
   /// The button in its head, and Esc: the same way as in two hands, so its words keep their width on the way and are set once
   func opens(_ w: Watch) {
+    guard !Solo.isOn else { return }
     let to: CGFloat = filled === w ? 0 : 1
     guard !Motion.isLess, tears(w) != nil else { return fills(w) }
     letsGo(0, to: to)

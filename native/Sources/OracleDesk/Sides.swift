@@ -37,10 +37,12 @@ extension Desk {
     w.focus.take()
   }
   /// the card becomes a face, where it stood before, or at the foot of its side
-  func fold(_ w: Watch) { goes(w) { w.stand = w.rest }; lastAway = w }
+  /// (the only card of an app for one oracle stays)
+  func fold(_ w: Watch) { guard !Solo.isOn else { return }; goes(w) { w.stand = w.rest }; lastAway = w }
   /// A finger drew the card to its edge. There its face waits, half behind it and in the middle, where one finds it again; of several the last one, and the others above it. Whoever has a
   /// place of its own at that side goes back there, and a pin wherever it is
   func tuck(_ w: Watch) {
+    guard !Solo.isOn else { return }
     let isOwn = w.isPin || (w.side == w.edge && w.high != 1 && w.high != Self.middle)
     if !isOwn { (w.side, w.high) = (w.edge, Self.middle) }
     goes(w) { w.stand = .away; if !isOwn { w.came = -w.used } }
@@ -55,6 +57,7 @@ extension Desk {
   }
   /// The card is closed. Somebody who is pinned and stands at the sides goes back there
   func shut(_ w: Watch) {
+    guard !Solo.isOn else { return }
     guard !w.isPin, let s = w.session else { goes(w) { if w.isPin { w.stand = w.rest } else { leave(w) } }; if w.isPin { lastAway = w }; return }
     let edge = w.edge, all = w.isAll
     goes(w) { leave(w) }

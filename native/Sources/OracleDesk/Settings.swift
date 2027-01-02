@@ -34,6 +34,8 @@ struct SettingsView: View {
         }.background(T.card, in: .rect(cornerRadius: 12, style: .continuous))
         Txt(L("มาจาก herdr machine list และจากเครื่องที่เพิ่มไว้ใน Oracle One", "They come from herdr machine list, and from what was added in Oracle One."), .small, T.text2).fixedSize(horizontal: false, vertical: true)
       }
+      // (what follows is about Oracle Desk: an app for one oracle has neither notes nor the command)
+      if !Solo.isOn {
       VStack(alignment: .leading, spacing: 8) {
         Txt(L("โน้ต", "Notes"), .body, T.text2)
         HStack(spacing: 12) { Txt(L("ใครอ่านโน้ตที่จดไว้", "Who reads what you write down"), .body, T.text); ReaderPicker(desk: desk, words: L("คนอ่าน", "Reader")).labelsHidden().fixedSize() }
@@ -48,7 +50,8 @@ struct SettingsView: View {
         Toggle(isOn: $allow.opens) { Txt(L("ให้เปิด session ได้โดยไม่ต้องกด", "Let it open sessions without a press of the button"), .body, T.text) }.toggleStyle(.switch).controlSize(.small).disabled(!allow.commands)
         Txt(L("สั่งด้วยคำสั่ง desk ในเทอร์มินัล หรือเพิ่มเป็นเครื่องมือของ Claude Code", "With the command desk in a terminal, or as a tool of Claude Code"), .small, T.text2).fixedSize(horizontal: false, vertical: true)
       }
-      if let v = Bundle.main.object(forInfoDictionaryKey: "CalVer") as? String { Txt("Oracle Desk \(v)", .small, T.text2).textSelection(.enabled) }
+      }
+      if let v = Bundle.main.object(forInfoDictionaryKey: "CalVer") as? String { Txt("\(Solo.name ?? "Oracle Desk") \(v)", .small, T.text2).textSelection(.enabled) }
     }.padding(24).frame(width: 460, alignment: .leading).background(T.page)
   }
   private func ink(_ a: AccountState) -> Color { switch a.answer { case .ok: a.quiet == nil ? T.done : T.danger; case .asking: T.free; case .failed: T.danger } }

@@ -211,7 +211,7 @@ enum Level: String, CaseIterable {
     #if os(macOS)
     // (in a check this Mac may be a device: scripts/plugins/door.sh)
     shelf = reach is FarReach ? PluginShelf(isFar: true) { [reach] q in await reach.plugins(q) } : PluginShelf(isFar: false, ShelfWay.now())
-    shelf.houses()
+    if !Solo.isOn { shelf.houses() }
     #else
     shelf = PluginShelf(isFar: true) { [reach] q in await reach.plugins(q) }
     #endif
@@ -646,7 +646,11 @@ enum Level: String, CaseIterable {
     w.draft = ""; read(s)
     if let now = looked(s), now.draft.isEmpty { now.draft = words }
   }
-  private func reads(_ s: Session, _ beside: Bool, all: Bool) { (horn, lastAway, lastShut) = (nil, nil, nil); hears(s); if !Boot.shared.store.news.known.contains(s.id), s.status == "done" { unheard.insert(s.id) }; if lastPlace[soul(s)] != s.spot { lastPlace[soul(s)] = s.spot }; let w = card(for: s, beside: beside); w.look(s); w.turn(all: false); if all { w.turn(all: true) }; evens() }
+  private func reads(_ s: Session, _ beside: Bool, all: Bool) {
+    // (the app of one oracle has nobody else in it: that one comes up in Oracle Desk)
+    guard Solo.isMine(soul(s)) else { return Sister.desk.open(s.chat) }
+    (horn, lastAway, lastShut) = (nil, nil, nil); hears(s); if !Boot.shared.store.news.known.contains(s.id), s.status == "done" { unheard.insert(s.id) }; if lastPlace[soul(s)] != s.spot { lastPlace[soul(s)] = s.spot }; let w = card(for: s, beside: beside); w.look(s); w.turn(all: false); if all { w.turn(all: true) }; evens()
+  }
   /// Oracle One sends somebody here: their card, as soon as their computer has answered
   func shows(_ chat: ChatID) {
     Task {

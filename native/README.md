@@ -15,6 +15,8 @@ several computers itself, and so does Oracle Desk: the only one that starts an a
 **Oracle Discord** is a sixth, and a prototype: what people write to the bots of your oracles on Discord waits in it until the oracle is free, and never lands in the middle of something ([APP.md](../channel/APP.md)). It does
 not connect to the real Discord yet.
 
+**An app for one oracle alone**, with its own name and icon: `scripts/solo.sh demo-co/solis-oracle` makes it out of Oracle Desk ([design-solo.md](docs/design-solo.md)).
+
 They share pins, topics, looks and what was read (`~/.config/oc-next`), so you can change from one to the other in the
 middle of a conversation. Drafts and waiting messages stay in the app where they were typed. With several open, only the
 one you used last sends notifications.

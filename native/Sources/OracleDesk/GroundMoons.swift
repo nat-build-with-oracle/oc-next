@@ -15,7 +15,8 @@ struct GroundMoons: View {
       Moon(id: 0, symbol: "minus", short: L("ย่อ", "Small"), full: L("ย่อ \(name) ไว้ที่ขอบ", "Make \(name) small"), isDim: false) { desk.fold(w) },
       Moon(id: 1, symbol: isFull ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right", short: isFull ? L("ย่อกลับ", "Shrink") : L("เต็มจอ", "Full screen"), full: isFull ? L("ย่อกระดานกลับ", "Leave full screen from here") : L("กางกระดานเต็มจอ", "Canvas in full screen"), isDim: false) { desk.opens(w) },
       Moon(id: 2, symbol: "wand.and.stars", short: L("ขอภาพใหม่", "New picture"), full: L("ขออัปเดตภาพบนกระดาน", "Ask for a new picture on its canvas"), isDim: s.isAsleep, does: asks),
-    ]
+    // (the card of an app for one oracle is the window: it gets neither smaller nor larger)
+    ].filter { !Solo.isOn || $0.id == 2 }
   }
   var body: some View {
     GeometryReader { g in

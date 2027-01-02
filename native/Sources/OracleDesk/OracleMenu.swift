@@ -130,7 +130,7 @@ extension Desk {
     all.append(MenuRow(what: .shot, name: L("ส่งแคปล่าสุด", "Send the last shot"), symbol: "camera.viewfinder"))
     #endif
     // (somebody else is open, and there is room for two)
-    if from != .card, fitsTwo, !opened.isEmpty, looked(s) == nil { all.append(MenuRow(what: .beside, name: L("เปิดคู่กัน", "Open beside"), symbol: "rectangle.split.2x1")) }
+    if !Solo.isOn, from != .card, fitsTwo, !opened.isEmpty, looked(s) == nil { all.append(MenuRow(what: .beside, name: L("เปิดคู่กัน", "Open beside"), symbol: "rectangle.split.2x1")) }
     // (near the finger: one after the other is let sleep from here. Of somebody in several places it says which one)
     let places = spots(of: s), at = places.count > 1 ? places.first { $0.id == s.id }.map { called($0, among: places) } : nil
     if s.isAsleep { all.insert(MenuRow(what: .wake, name: Resting.wake, symbol: Resting.sun), at: 0) } else if canSleep(s) { all.append(MenuRow(what: .rest, name: Resting.sleep, symbol: Resting.moon, value: at)) }
@@ -201,7 +201,7 @@ extension Desk {
   func canvas(of s: Session) -> String? { folder(of: s).flatMap { files.slateHeads[$0] == nil ? nil : $0 } }
   private func slatesForMe(of: String) -> Int { files.slateHeads[of]?.asks == true ? max(1, rows(of: of).count(where: \.waits)) : 0 }
   /// a card at a side of a window that has room for both sides
-  private var hasSides: Bool { corner.isBeside }
+  private var hasSides: Bool { corner.isBeside && !Solo.isOn }
 
   // ── keys ──
   enum MenuKey: Equatable { case up, down, left, right, take, escape, letter(Character) }

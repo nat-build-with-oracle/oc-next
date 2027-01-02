@@ -694,6 +694,7 @@ private struct DrawnAway: ViewModifier {
   /// so far it is to the other side
   private var across: CGFloat? { wide.map { desk.width - $0 - 2 * Hand.inset }.flatMap { $0 > 80 ? $0 : nil } }
   private func moves(_ far: CGFloat) {
+    guard !Solo.isOn else { return }
     let way = across
     drawn = way == nil ? max(0, far) : max(-(way ?? 0), far)
     let to = way.flatMap { far < -28 ? Crossing(to: now().across, isOver: -far > $0 * 0.5) : nil }
@@ -701,6 +702,7 @@ private struct DrawnAway: ViewModifier {
   }
   /// push: how fast it went when it was let go, points a second
   private func ends(_ far: CGFloat, _ push: CGFloat) {
+    guard !Solo.isOn else { return }
     if desk.crossing != nil { desk.crossing = nil }
     if far > 120 || (far > 30 && far + push * 0.18 > 220) { gone(); if card != nil, wide == nil { withAnimation(Motion.isLess ? nil : .spring(duration: 0.3, bounce: 0.12)) { drawn = 0 } }; return }
     // (from where the finger left it, in one stroke to its new place: the same spring as that of the cards)
@@ -929,9 +931,11 @@ private struct WatchCard: View {
           if two, desk.joined == nil ? w.edge == .left : w.edge != desk.joined, desk.hasPage(desk.width) {
             round(desk.joined == nil ? "rectangle.righthalf.inset.filled.arrow.right" : "arrow.left.and.right", desk.joined == nil ? L("ให้ยืนชิดกันทางขวา", "Put both at the right") : L("แยกไว้คนละข้าง", "One at each side")) { desk.joined = desk.joined == nil ? .right : nil }
           }
+          if !Solo.isOn {
           round(isFilled ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right", isFilled ? smaller : two ? L("กาง \(name) เต็มจอ", "\(name) in full screen") : L("เต็มจอ", "Full screen")) { desk.opens(w) }
           round("minus", two ? L("ย่อ \(name) ไว้ที่ขอบ", "Make \(name) small") : L("ย่อไว้ที่ขอบ", "Make it small")) { desk.fold(w) }
           round("xmark", two ? L("ปิด \(name)", "Close \(name)") : L("ปิด", "Close")) { desk.shut(w) }
+          }
         }.padding(14)
       }
       // (here a card is taken: one finger draws it, two tear it open. On a canvas this is the only place for that)
