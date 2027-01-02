@@ -23,6 +23,7 @@ OC_NEXT_DATA="$out/desk.data" OC_NEXT_MOTION=1 "$desk" --demo --plugins plugins 
 go high "mascot=look;wait=.5;mascot=put=0.3,0.6;mascot=say;mascot=bin;mascot=all;mascot=look;wait=.5;mascot=all" &
 OC_NEXT_DATA="$out/perch.data" OC_NEXT_MOTION=1 "$desk" --demo --plugins plugins --mascot icons/mascot --lang en --size 1180x820 --limit 45 --do "settled;wait=3;watch=homekeeper;wait=17;kittens;shot=$out/perch.png;watch.close;wait=2;kittens" > "$out/perch" 2>&1 &
 OC_NEXT_DATA="$out/turns.data" OC_NEXT_MOTION=1 "$desk" --demo --plugins plugins --mascot icons/mascot --lang en --size 1180x820 --limit 45 --do "settled;wait=3;watch=homekeeper;wait=14;watch=mosaic;wait=.3;kittens;wait=1;kittens;wait=2;kittens;wait=3;kittens;wait=3;kittens;wait=3;kittens;wait=3;kittens;wait=3;kittens;wait=3;kittens" > "$out/turns" 2>&1 &
+OC_NEXT_DATA="$out/shelf.data" OC_NEXT_MOTION=1 "$desk" --demo --plugins plugins --mascot icons/mascot --lang en --size 1180x820 --limit 45 --do "settled;wait=4;kittens;away=mascot;wait=1;kittens;place=mascot;wait=3;kittens" > "$out/shelf" 2>&1 &
 go crowd "mascot=look;wait=8;mascot=all;mascot=think;mascot=all;mascot=write;mascot=all;mascot=take;mascot=say;mascot=shot=$out/held.png" &
 go still "motion=less;mascot=look;mascot=say" &
 lang=th yes=เปิดใช้ go thai "mascot=look;wait=.5;mascot=away;mascot=say;plugins" &
@@ -57,6 +58,7 @@ check "its chat is opened: it climbs up to the corner of that card" perch "Homek
 /usr/bin/grep "^KITTENS" "$out/turns" | tail -n 1 > "$out/turns.2"; /usr/bin/grep "^KITTENS" "$out/turns" | head -n 2 > "$out/turns.3"; check "  the one whose chat was opened goes first" turns.3 "Mosaic works at [0-9.]+ high [0-9.]+ walks"
 check "  in the end each is where it belongs" turns.2 "Mosaic works at 0\.9[0-9] high (1|0\.[6-9])" "Homekeeper calls at 0\.9"
 check "with less motion it is there at once, and does not walk" still "shows calls at 0\.9[0-9] high 0\.00 does \[-\] say Homekeeper.* moves false frames 0 "
+/usr/bin/grep '^KITTENS' "$out/shelf" | sed -E 's/^KITTENS none.*/none/; s/^KITTENS .*/some/' | tr '\n' ' ' > "$out/shelf.way"; check "put away on a device they are gone from its page, and put back they are there" shelf.way '^some none some $'
 check "put away it is gone, and its plugin is off" thai '^MASCOT nobody' && check "  that one alone" thai '^PLUGIN mascot [0-9a-f]+ off'
 [ -s "$out/k.png" ] && echo "ok    there is a picture of it" || { echo "FAIL  there is a picture of it"; n=$((n + 1)); }
 echo "$n failed   ($out)"; exit $((n > 0))

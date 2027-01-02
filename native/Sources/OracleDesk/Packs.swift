@@ -168,6 +168,10 @@ extension Desk {
     if !on, Level(rawValue: id)?.isList == true, !packs.contains(where: { $0.isPlaced && $0.isList && $0.id != id }) { return }
     // (the light first: a tile that comes in the same moment would not see it later)
     if on, Level(rawValue: id) != nil || shelf.all.contains(where: { $0.id == id && $0.state == .on }) { shelf.light(id) }
+    #if os(macOS)
+    // (what stands on the screen of a Mac is drawn by Oracle One, which knows nothing of this page: put away here it is switched off, as by its own menu. In a check this app draws it, as a device does)
+    if !on, !KittenWalk.isHere, shelf.all.contains(where: { $0.id == id && $0.state == .on && $0.places.contains(.screen) }) { return shelf.rest(id) }
+    #endif
     places.placed[id] = on
     if !on { leaves(id) }
   }

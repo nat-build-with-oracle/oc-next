@@ -9,7 +9,7 @@ struct KittenWalk: View {
   @Environment(\.colorScheme) private var scheme
   private static let key = PluginShelf.Key(id: "mascot", place: .screen, size: nil)
   /// (on a Mac for a check alone, which says where the pictures lie)
-  private static let isHere: Bool = {
+  static let isHere: Bool = {
     #if os(iOS)
     return true
     #else
@@ -18,9 +18,11 @@ struct KittenWalk: View {
     return true
     #endif
   }()
-  private var isOn: Bool { Self.isHere && desk.shelf.all.contains { $0.id == Self.key.id && $0.state == .on } }
+  /// put away on this device: its app is on at the Mac all the same, and until 2 Jan 2027 they went on walking here (Nat: "uninstalled but cat remains")
+  private var isAway: Bool { desk.places.placed[Self.key.id] == false }
+  private var isOn: Bool { Self.isHere && !isAway && desk.shelf.all.contains { $0.id == Self.key.id && $0.state == .on } }
   /// switched off in Apps, and not only out of reach
-  private var isOff: Bool { desk.shelf.all.contains { $0.id == Self.key.id && $0.state != .on } }
+  private var isOff: Bool { isAway || desk.shelf.all.contains { $0.id == Self.key.id && $0.state != .on } }
   var body: some View {
     ZStack { walk }.onChange(of: isOff, initial: true) { if Self.isHere, isOff { Kittens.allBack() } }
   }
