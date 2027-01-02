@@ -233,8 +233,12 @@ import OracleCore
     save()
     bells = (try? JSONDecoder().decode([Bell].self, from: Data(contentsOf: bellFile))) ?? []
     // when an oracle began to wait is known only to whoever looks at that moment, also while no page is open
-    watch = Task { [weak self] in while !Task.isCancelled { guard let self else { return }; if !bells.isEmpty || live.values.contains(where: { $0.seat.granted.contains(.agents) }) { ring(outside.sight()) }; try? await Task.sleep(for: .seconds(5)) } }
+    watch = Task { [weak self] in while !Task.isCancelled { guard let self else { return }; let s = !bells.isEmpty || live.values.contains(where: { $0.seat.granted.contains(.agents) }) ? outside.sight() : nil; if let s { ring(s) }; looked?(s); try? await Task.sleep(for: .seconds(5)) } }
   }
+  /// After each look at the oracles, every five seconds: for the one on the screen, which so needs no look of its own. nil: nobody here may see them
+  @ObservationIgnored public var looked: (@MainActor (PluginSight?) -> Void)?
+  /// which one stands on the screen: one that came with the app and is on
+  public var onScreen: String? { live.filter { isOurs($0.key) && $0.value.plugin.about.places.contains(.screen) }.keys.sorted().first }
   func next() -> Int { number += 1; return number }
   /// For a device beside this Mac: another number when there may be something else to see. Only a device asks for it, and then nobody else may be looking at the oracles: so it looks, now and then
   public var mark: Int {
@@ -268,6 +272,7 @@ import OracleCore
   public func add(_ p: Plugin, by: String, file: String? = nil, calls: Int? = nil) async throws -> String {
     func may() throws {
       guard !Plugin.ours.contains(p.id) else { throw PluginRefused("\"\(p.id)\" comes with Oracle One itself, and nobody puts another one in its place. Call yours something else") }
+      guard !p.about.places.contains(.screen) else { throw PluginRefused("places: on the screen stands only what comes with Oracle One itself") }
       guard isStarted, !isShut else { throw PluginRefused("plugins do not run now: Oracle One cannot read its Keychain item") }
       guard mayAdd else { throw PluginRefused("the person does not let agents put plugins in (Oracle One, Settings, Apps)") }
       guard plugins[p.id] != nil || plugins.keys.count(where: { !isOurs($0) }) < Self.most else { throw PluginRefused("there are \(Self.most) plugins already. One has to go first") }

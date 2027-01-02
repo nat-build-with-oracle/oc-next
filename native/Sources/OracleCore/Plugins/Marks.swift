@@ -100,6 +100,16 @@ extension Parts.Table.Cell {
   }
 }
 
+extension Parts {
+  /// A figure that stands on the screen. How it gets from one pose to the next is no matter of the plugin (MascotMind.swift)
+  public struct Mascot: Equatable, Sendable {
+    public enum Pose: String, CaseIterable, Sendable { case calls, works, sleeps, idle, cheers }
+    /// say: what stands in its bubble; agent: whose chat a press opens
+    public var pose: Pose, say: String?, agent: String?
+    public init(_ pose: Pose, say: String? = nil, agent: String? = nil) { (self.pose, self.say, self.agent) = (pose, say, agent) }
+  }
+}
+
 // ── the reader ──
 extension PartsReader {
   mutating func mark(_ kind: String, _ o: [String: JSON], _ at: String) -> Parts.Part? {
@@ -140,6 +150,10 @@ extension PartsReader {
       let n = number(o, "count", at)
       if let n, n != n.rounded() || n < 0 || n > 1_000_000 { no("\(at).count: \(o["count"]!.kind) where a whole number is wanted") }
       return .section(Parts.Section(title: t, count: n.flatMap { $0 == $0.rounded() && $0 >= 0 && $0 <= 1_000_000 ? Int($0) : nil }, note: words(o, "note", at, most: 40), isHalf: yes(o, "half", at) ?? false))
+    case "mascot":
+      fields(o, ["part", "pose", "say", "agent"], at)
+      let say = words(o, "say", at, most: PluginAnswer.mostSay)?.trimmingCharacters(in: .whitespaces)
+      return .mascot(Parts.Mascot(one(o, "pose", at) ?? .idle, say: say?.isEmpty == false ? say : nil, agent: agent(o, at)))
     default: return table(o, at)
     }
   }

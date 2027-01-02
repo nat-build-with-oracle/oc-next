@@ -36,6 +36,7 @@ import SwiftUI
         // Another copy of this app may still have it, for example the one that a new version takes the place of. Without the socket nothing is read and nothing written
         while control == nil { control = Control(path, most: PluginHost.mostLine) { [host] d in await host!.answer(d) }; if control == nil { try? await Task.sleep(for: .seconds(3)) } }
       }
+      Mascot.shared.begin()
       await host.start()
       if let d = boot.madeUp("plugins") { await host.seed(from: URL(fileURLWithPath: d), all: boot.madeUp("grants") != nil) }
     }
@@ -54,6 +55,7 @@ import SwiftUI
       if v != "none" { PluginCards.shared.show(v); try? await Task.sleep(for: .seconds(0.75)) }
     case "key.card": let k: (String, UInt16) = ["esc": ("\u{1b}", 53), "return": ("\r", 36), "space": (" ", 49)][v] ?? (v, 0); PluginCards.shared.key(k.0, k.1)
     case "hand": HandCard.shoot(v)
+    case "mascot": await Mascot.shared.step(v)
     case "give": if let id = PluginCards.shared.open { print("GAVE \(put(id, URL(fileURLWithPath: v)))") }
     default: return false
     }

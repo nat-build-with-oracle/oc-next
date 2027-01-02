@@ -1,0 +1,8 @@
+{ "api": 1,
+  "name": { "th": "แหมวบนจอ", "en": "Kitten" },
+  "about": { "th": "แหมวเดินอยู่ริมล่างของจอ มาเรียกเมื่อมี oracle รอคุณ", "en": "A kitten at the lower edge of the screen. It comes and calls when an oracle waits for you" },
+  "icon": "cat",
+  "colour": "gold",
+  "wants": { "agents": { "th": "ดูว่าใครรอคุณ และใครทำงานอยู่", "en": "to see who waits for you, and who works" } },
+  "places": ["screen"],
+  "tools": [] }

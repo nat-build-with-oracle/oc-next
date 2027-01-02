@@ -197,7 +197,7 @@ extension Parts {
   /// the ids of oracles that stand in it
   public var agents: Set<String> {
     var all: Set<String> = []
-    for p in parts { if case .rows(let r) = p { all.formUnion(r.compactMap(\.agent)) } else if case .faces(let f) = p { all.formUnion(f.map(\.agent)) } }
+    for p in parts { if case .rows(let r) = p { all.formUnion(r.compactMap(\.agent)) } else if case .faces(let f) = p { all.formUnion(f.map(\.agent)) } else if case .mascot(let m) = p, let a = m.agent { all.insert(a) } }
     for b in buttons { if case .open(let a) = b.deed { all.insert(a) } }
     return all
   }

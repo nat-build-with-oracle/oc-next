@@ -73,7 +73,7 @@ public struct PartsRoom: Equatable, Sendable {
     case .ticks: return 18
     case .text(let t, let l, _): return min(3, (CGFloat(t.count) * (l == .title ? 8.6 : 7) / wide).rounded(.up)) * high(l)
     case .buttons(let b): return CGFloat(lines(b, wide).count) * 38 - 8
-    case .section, .table, .say: return .infinity
+    case .section, .table, .say, .mascot: return .infinity
     }
   }
   /// a line of a text
@@ -93,7 +93,7 @@ extension Parts.Part {
   public var kind: String {
     switch self {
     case .text: "text"; case .numbers: "numbers"; case .ticks: "ticks"; case .rows: "rows"; case .buttons: "buttons"; case .big: "big"; case .ring: "ring"; case .chart: "chart"
-    case .faces: "faces"; case .steps: "steps"; case .section: "section"; case .table: "table"; case .say: "say"
+    case .faces: "faces"; case .steps: "steps"; case .mascot: "mascot"; case .section: "section"; case .table: "table"; case .say: "say"
     }
   }
 }

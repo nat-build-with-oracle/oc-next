@@ -116,7 +116,7 @@ struct PluginCardView: View {
   /// On: as it is now. Else a try with its own sample, on oracles that do not exist, in a store that is thrown away
   private func look() async {
     guard let p = it?.plugin, cards.open == id else { return }
-    let lang = Prefs.shared.lang.rawValue, size = size, places = p.about.places.filter { $0 != .oracle }
+    let lang = Prefs.shared.lang.rawValue, size = size, places = p.about.places.filter { $0 != .oracle && $0 != .screen }
     await lookAtMenu(p)
     if isOn {
       for x in places {
@@ -168,14 +168,15 @@ struct PluginCardView: View {
     return PluginWorld.made(lang: "en").agents.first { $0.id == a }.map { PartsAgent(name: $0.name, computer: $0.computer, face: PluginWorld.face(a) ?? Face(emoji: "?", color: "#4E6470")) }
   }
   @ViewBuilder private func looks(_ it: Drawn) -> some View {
-    let a = it.plugin.about, both = a.places.contains(.page) && a.places.contains(.tile), narrow: CGFloat = 168, isMenu = !a.places.contains(.page) && !a.places.contains(.tile)
+    let a = it.plugin.about, both = a.places.contains(.page) && a.places.contains(.tile), narrow: CGFloat = 168, isMenu = a.places.contains(.oracle) && !a.places.contains(.page) && !a.places.contains(.tile), isScreen = a.places.contains(.screen)
     VStack(spacing: 8) {
       HStack(spacing: 12) {
         if isMenu { frame { menuPicture } }
+        if isScreen { frame { MascotStill() } }
         if a.places.contains(.page) { frame { pagePicture(both ? Self.inner - narrow - 12 : Self.inner) } }
         if a.places.contains(.tile) { frame { tilePicture(both ? narrow : Self.inner, it) }.frame(width: both ? narrow : nil) }
       }
-      Txt(isMenu ? L("ในเมนูของ oracle ทุกตัว ตัวในรูปนี้ไม่มีจริง", "In the menu of every oracle. The one in this picture does not exist") : isOn ? L("ตอนนี้เป็นแบบนี้", "as it is now") : hasStopped ? L("ลองแล้วมันหยุดไป", "It stopped when it was tried") : isTrue ? L("ถ้าใช้รุ่นนี้จะเป็นแบบนี้ จากสิ่งที่มันจำไว้ตอนนี้", "So it would look, with what it knows now") : isMadeUp ? L("หน้าตาจะเป็นแบบนี้ เลขยังสมมติ", "So it will look. These numbers are made up") : !a.wants.isEmpty ? L("ตอนนี้ยังไม่เห็นอะไร ลองอนุญาตข้างล่าง แล้วดูว่าเปลี่ยนไปอย่างไร", "It sees nothing yet. Allow it something below, and look what changes") : L("ตอนเริ่มเป็นแบบนี้ จนกว่าจะมีใครส่งอะไรมา", "So it begins, until somebody brings it something"), .body, T.text2)
+      Txt(isScreen ? L("อยู่ริมล่างของจอ กดแล้วเปิดแชทของตัวที่รอ", "At the lower edge of the screen. A press opens the chat of the one that waits") : isMenu ? L("ในเมนูของ oracle ทุกตัว ตัวในรูปนี้ไม่มีจริง", "In the menu of every oracle. The one in this picture does not exist") : isOn ? L("ตอนนี้เป็นแบบนี้", "as it is now") : hasStopped ? L("ลองแล้วมันหยุดไป", "It stopped when it was tried") : isTrue ? L("ถ้าใช้รุ่นนี้จะเป็นแบบนี้ จากสิ่งที่มันจำไว้ตอนนี้", "So it would look, with what it knows now") : isMadeUp ? L("หน้าตาจะเป็นแบบนี้ เลขยังสมมติ", "So it will look. These numbers are made up") : !a.wants.isEmpty ? L("ตอนนี้ยังไม่เห็นอะไร ลองอนุญาตข้างล่าง แล้วดูว่าเปลี่ยนไปอย่างไร", "It sees nothing yet. Allow it something below, and look what changes") : L("ตอนเริ่มเป็นแบบนี้ จนกว่าจะมีใครส่งอะไรมา", "So it begins, until somebody brings it something"), .body, T.text2)
     }.frame(maxWidth: .infinity)
   }
   private func frame(@ViewBuilder _ c: () -> some View) -> some View { c().frame(maxWidth: .infinity).frame(height: Self.box).clipShape(.rect(cornerRadius: 14, style: .continuous)).overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(T.ink(0.12), lineWidth: 1)).allowsHitTesting(false).accessibilityHidden(true) }
@@ -262,6 +263,7 @@ struct PluginCardView: View {
       if a.places.contains(.page) { cell("rectangle", L("หน้าของตัวเอง", "A page"), L("เปิดจากหน้าแอป", "opens from Apps")) }
       if a.places.contains(.tile) { cell("square", L("แผ่น", "A tile"), L("อยู่ในหน้าแอป", "in Apps")) }
       if a.places.contains(.oracle) { cell("filemenu.and.selection", L("แถวในเมนู", "A line in a menu"), L("ของ oracle ทุกตัว", "of every oracle")) }
+      if a.places.contains(.screen) { cell("macwindow.on.rectangle", L("บนจอ", "On the screen"), L("เหนือทุกแอป", "over all apps")) }
       if n > 0 { cell("wrench.adjustable", L("เครื่องมือ \(n)", n == 1 ? "1 tool" : "\(n) tools"), isOn && day > 0 ? L("วันนี้เรียก \(day) ครั้ง", day == 1 ? "1 call today" : "\(day) calls today") : L("ให้ oracle ใช้", "for oracles")) }
     }
   }
