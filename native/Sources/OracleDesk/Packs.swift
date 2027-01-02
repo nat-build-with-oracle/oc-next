@@ -78,6 +78,9 @@ struct PackPlaces: Codable, Equatable {
   var isFolded = false
   /// Whose tile the person has put on the first page. Nothing ever stands there by itself. (nil: what an older one wrote. It put some there without being asked, and they are not in here)
   var first: [String]?
+  /// Those that stand round beside "New session", in the order in which they came: three at most, for a fourth would push the number away
+  var beside: [String]?
+  static let mostBeside = 3
   /// the one app that the person keeps in the bar
   var kept: String?
   /// those that the person keeps in the Dock, in the order in which they came (DockApps.swift)
@@ -171,6 +174,16 @@ extension Desk {
   func putFirst(_ id: String, _ on: Bool) {
     if on { shelf.light(id) }
     places.first = (places.first ?? []).filter { $0 != id } + (on ? [id] : [])
+    if on { show(.level(chosen)) }
+  }
+  /// Those beside "New session" that are on and have a tile to show
+  var beside: [Pack] { let all = packs; return (places.beside ?? []).compactMap { id in all.first { $0.id == id && $0.isPlaced && $0.hasTile && $0.plugin?.state == .on } } }
+  /// Beside "New session", or away from there, only ever by the person's own press. A fourth one does not push out another
+  func putBeside(_ id: String, _ on: Bool) {
+    let rest = (places.beside ?? []).filter { $0 != id }
+    guard !on || beside.filter({ $0.id != id }).count < PackPlaces.mostBeside else { return }
+    places.beside = rest + (on ? [id] : [])
+    if on, pack(id)?.isPlaced == false { places.placed[id] = true }
     if on { show(.level(chosen)) }
   }
   /// one app in the bar, before the dots. The next one takes its place

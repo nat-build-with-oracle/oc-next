@@ -142,6 +142,8 @@ A view is a list of up to 12 parts, one under the other. Parts do not lie in par
 - A tile shows 5 rows, then "35 more" to unfold them. A page shows all.
 - There is no motion, no link, no web view and no picture from an address: a link carries data out, and turning rings once cost an iPad a quarter of its battery.
 
+Beside "New session" on the first page of Oracle Desk up to three apps stand round (right click or hold a tile: "Put beside New session"); that is the round `tile`, so a plugin does nothing for it, and a press brings the tile itself. With little room the words of the white button go first, then the last of the three.
+
 Three places in this version: `tile` and `page` in Oracle Desk, and `oracle`, a line in the menu of every oracle there. `chat` in the details of an open chat and `button` in its "…" menu in Oracle One come later; until then they are skipped, and `check` says "not yet".
 The other parts (big, ring, chart, faces, steps, and those of a page) stand in [design-lab.md](design-lab.md).
 

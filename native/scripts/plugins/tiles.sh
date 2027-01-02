@@ -10,6 +10,12 @@ check "a tall one makes two rows" g.two.tree 'Plugin · who-waits'
 note "folded, all stand round" "$(has g.fold.tree)" "" && check "  also that one" g.fold.tree 'On its way, shop 4.2, Tests'
 check "a button in a tile takes its own press: the 25 minutes run" g.runs.tree 'Button "Stop"' && check "put away: it is gone" g.away.tree 'Plugin · deploys' 'Sun on the roof' && check "none on the page of tasks" g.tasks.tree . 'Plugin · '
 check "a press on one opens its page" g.all 'page deploys$'
+# round beside "New session": three at most, its tile comes up from there, and with little room the words go first
+by="by.on=who-waits;by.on=plan-left;by.on=one-thing;by.on=sun;wait=2.5"
+size=1024x900 made by.wide "$by;by;tree=$out/by.wide.tree;by=one-thing;wait=1;by;press=Start;wait=1;tree=$out/by.runs.tree;by.off=plan-left;wait=.5;by;level=rooms;wait=.5;tree=$out/by.rooms.tree" & size=650x900 made by.mid "$by;tree=$out/by.mid.tree" & size=480x900 made by.slim "$by;tree=$out/by.slim.tree" & wait
+check "beside New session stand three, in the order in which they came, and no fourth" by.wide '^BESIDE who-waits plan-left one-thing open -' 'BESIDE.* sun' && check "  each says its one thing in a circle of 44" by.wide.tree 'Button "What is left, 64% of this week" at [0-9,]+ size 44x44'
+check "  a press brings its tile, and the buttons in it work" by.wide 'open one-thing$' && check "  (the 25 minutes run)" by.runs.tree 'One thing, [0-9]+ min' && check "  away from there by a press" by.wide '^BESIDE who-waits one-thing open'
+check "  with little room some stand there, and the white button keeps its sign" by.mid.tree 'Button "Waits longest' && check "  with none, none" by.slim.tree 'Button "New session"' 'Waits longest'
 # the face that brings it
 data="$h/data3"; mkdir -p "$data" "$h/github.com/demo-co/solis-oracle"; export OC_NEXT_ONE_SOCK="$h/one.sock"; begin
 by solis f.add add "$here/plugins/sun"; does "wait=.2" "plugin=sun" "wait=.8" "press=Activate"

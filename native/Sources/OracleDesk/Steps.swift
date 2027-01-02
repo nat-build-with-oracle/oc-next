@@ -277,6 +277,9 @@ extension Desk {
     case "place": place(v, true)
     case "away": place(v, false)
     case "first.on", "first.off": putFirst(v, name == "first.on")
+    // beside "New session" or away from there, its tile opened from there, and what stands there
+    case "by.on", "by.off": putBeside(v, name == "by.on")
+    case "by": if v.isEmpty { print("BESIDE \(beside.map(\.id).joined(separator: " ")) open \(opensBeside ?? "-")") } else { opensBeside = v }
     case "bar.on", "bar.off": keepInBar(v, name == "bar.on")
     // the card about one, out of the middle of this window; and a file, let go over it
     case "pack.card": shelf.open(v, at: nil)
