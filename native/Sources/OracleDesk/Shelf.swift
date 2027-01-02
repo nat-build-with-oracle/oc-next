@@ -229,7 +229,7 @@ extension Desk {
   /// While the page is seen. On the Mac it is one small question to this very computer every two seconds; a device waits until its line says that something is new, and looks once a minute
   func followShelf() async {
     while !Task.isCancelled {
-      if isSeen { await shelf.look(); if let id = shelf.go { shelf.go = nil; if let p = pack(id)?.page, p != page { show(p) } } }
+      if isSeen { await shelf.look(); if let id = shelf.go { shelf.go = nil; if Solo.isOn { if id == askedApp { askedApp = nil; (corner.homePart, corner.homeApp) = (HomePage.Part.apps.rawValue, id); corner.isHome = true } } else if let p = pack(id)?.page, p != page { show(p) } } }
       #if os(macOS)
       let pause = shelf.card == nil ? 2.0 : 0.25
       #else
