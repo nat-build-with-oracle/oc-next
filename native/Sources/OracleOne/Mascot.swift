@@ -22,7 +22,7 @@ import OracleRun
     NotificationCenter.default.addObserver(forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main) { [weak self] _ in MainActor.assumeIsolated { self?.all.values.forEach { $0.stays() } } }
   }
   /// (a check runs also while somebody else sits at this Mac)
-  private func darkens(_ dark: Bool) { guard !Boot.shared.isStage else { return }; isDark = dark; for o in all.values { if dark { o.stop() } else { o.goesOn() } } }
+  private func darkens(_ dark: Bool) { guard !Boot.shared.isStage else { return }; isDark = dark; if dark { for o in all.values { o.stop() } } }
 
   /// sight: what the host has just seen. Of one that asks for nothing new it keeps the last answer, so this costs nothing while nothing changes
   func look(_ sight: PluginSight?) async {
@@ -37,7 +37,7 @@ import OracleRun
     defer { eyes.look(who, working: working) }
     // (only what they do is another thing: the words on their tags change, and nobody stops for that)
     func bare(_ w: [PluginWho]) -> [PluginWho] { w.map { var w = $0; w.glance = nil; return w } }
-    for w in seen.who { all[w.id]?.stage.says(new.contains { $0.agent == w.id && $0.pose == .works } ? w.glance.map(Say.glance) : nil) }
+    for w in seen.who { all[w.id]?.stage.says(new.contains { $0.agent == w.id && $0.pose == .works } ? w.glance.map(Say.glance) : nil, thinks: w.glance?.doing.kind == .think) }
     guard new != wish || bare(seen.who) != bare(who) else { return }
     (wish, who) = (new, seen.who)
     turn += 1
@@ -48,10 +48,11 @@ import OracleRun
       let key = m.agent ?? "", w = seen.who.first { $0.id == m.agent }
       let one = all[key] ?? MascotOne(self, key, home: Boot.shared.isStage ? nil : Kittens.place(key))
       all[key] = one
-      one.be(m, name: w?.name, chat: w?.chat)
+      one.be(m, name: w?.name, chat: w?.chat, taken: all.values.filter { $0 !== one }.map(\.mind.home))
+      one.stage.says(m.pose == .works ? w?.glance.map(Say.glance) : nil, thinks: w?.glance?.doing.kind == .think)
     }
     let keys = Set(new.map { $0.agent ?? "" })
-    for (k, o) in all where !keys.contains(k) { o.leave { [weak self] in if self?.all[k] === o { self?.all[k] = nil } } }
+    for (k, o) in all where !keys.contains(k) { o.close(); all[k] = nil }
   }
   private var working: Set<String> { Set(wish.filter { $0.pose == .works }.compactMap(\.agent)) }
   private func leave() { eyes.rest(); guard !all.isEmpty || !wish.isEmpty else { return }; turn += 1; for o in all.values { o.close() }; (all, wish, who) = ([:], [], []) }
@@ -76,6 +77,9 @@ import OracleRun
     case "press": first?.pressed()
     case "rest": rest()
     case "bin": first?.threw()
+    case "take": first?.stage.taken()
+    // (on the made-up computers nobody thinks: one of those at work is told that it does)
+    case "think": sorted.first { $0.mind.pose == .works }?.stage.says("Thinking", thinks: true)
     case "away": putAway()
     case _ where v.hasPrefix("put="): let p = v.dropFirst(4).split(separator: ",").compactMap { Double($0) }; if let x = p.first { first?.put(MascotSpot(x, p.count > 1 ? p[1] : 0)) }
     case _ where v.hasPrefix("shot="): first?.stage.shoot(String(v.dropFirst(5)))
@@ -92,51 +96,38 @@ import OracleRun
   private unowned let of: Mascot
   private let key: String
   private(set) var mind: MascotMind
+  private let isPlaced: Bool
   private(set) lazy var stage = MascotStage(self)
-  private var dice: MascotDice, wish: Parts.Mascot?, chat: ChatID?, later: Task<Void, Never>?
+  private var wish: Parts.Mascot?, chat: ChatID?
   init(_ of: Mascot, _ key: String, home: MascotSpot?) {
     (self.of, self.key) = (of, key)
-    dice = MascotDice(key)
-    let at = key.isEmpty ? MascotSpot(0.9) : dice.home()
-    mind = MascotMind(home: home ?? at, from: MascotSpot(key.isEmpty || dice.roll() < 0.5 ? 1 : 0, at.y))
+    (mind, isPlaced) = (MascotMind(home: home ?? MascotSpot(1)), home != nil)
   }
-  func be(_ m: Parts.Mascot, name: String?, chat: ChatID?) {
+  func be(_ m: Parts.Mascot, name: String?, chat: ChatID?, taken: [MascotSpot]) {
     guard m != wish || chat != self.chat || mind.pose == nil else { return }
     let isNew = wish == nil
     (wish, self.chat) = (m, chat)
     stop()
-    if stage.follows() { mind.stands(MascotSpot(1, mind.at.y)) }
+    // (to the screen with the mouse, where the person is: when it comes, and when it has something to say)
+    if isNew || m.pose == .calls { stage.follows() }
+    if isNew, !isPlaced { mind = MascotMind(home: Kittens.free(taken, way: stage.way, isRight: true, high: 0)) }
+    if !isNew { stage.stand(mind.at) }
     stage.dress(name: name, colour: chat.flatMap { Here.board.soul(of: $0) }.map { Here.face($0).color })
     if isNew { stage.stand(mind.at) }
     let steps = mind.wants(m.pose)
     // (the same pose: only the words are others)
-    if steps.isEmpty { stage.show(m.pose, m.say); goesOn() } else { play(steps) }
+    if steps.isEmpty { stage.show(m.pose, m.say) } else { play(steps) }
   }
-  private func play(_ steps: [MascotMind.Step]) { stage.play(steps, say: wish?.say, isSlow: mind.pose == .works) { [weak self] in self?.goesOn() } }
-  /// who works sets out again after a rest
-  func goesOn() {
-    later?.cancel()
-    guard mind.pose == .works else { return }
-    let pause = Boot.shared.isStage ? 0.3 : dice.rest()
-    later = Task { [weak self] in
-      try? await Task.sleep(for: .seconds(pause))
-      guard let self, !Task.isCancelled else { return }
-      if Mascot.isStill { self.goesOn(); return }
-      if self.stage.follows() { self.mind.stands(MascotSpot(1, self.mind.at.y)); self.stage.stand(self.mind.at) }
-      self.play(self.mind.wanders(to: self.dice.next(from: self.mind.at.x)))
-    }
-  }
-  func stop() { later?.cancel(); stage.stop() }
+  private func play(_ steps: [MascotMind.Step]) { stage.play(steps, say: wish?.say, isSlow: false) {} }
+  func stop() { stage.stop() }
   /// the screen is another one
-  func stays() { stop(); stage.follows(); stage.stand(mind.at); goesOn() }
-  /// its work is done: it walks out
-  func leave(_ then: @escaping () -> Void) { guard mind.pose != nil else { return }; stop(); wish = nil; stage.hush(); stage.play(mind.leaves(), say: nil, isSlow: false) { [weak self] in self?.stage.close(); then() } }
-  func close() { later?.cancel(); stage.close() }
+  func stays() { stop(); stage.follows(); stage.stand(mind.at) }
+  func close() { stage.close() }
 
   // ── from the stage ──
   func pressed() { of.opens(chat) }
   func stopped(at s: MascotSpot) { mind.stands(s) }
-  func put(_ s: MascotSpot) { stop(); mind.put(s); Kittens.keep(mind.home, key); stage.stand(mind.at); if let p = mind.pose { stage.show(p, wish?.say) }; goesOn() }
+  func put(_ s: MascotSpot) { stop(); mind.put(s); Kittens.keep(mind.home, key); stage.stand(mind.at); if let p = mind.pose { stage.show(p, wish?.say) } }
   func threw() { of.threw(key) }
   func rest() { of.rest() }
   func putAway() { of.putAway() }

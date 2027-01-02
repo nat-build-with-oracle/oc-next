@@ -33,7 +33,7 @@ import SwiftUI
   @discardableResult func follows() -> Bool { let s = Self.near(); guard s != screen, !Boot.shared.isStage else { return false }; screen = s; return true }
   private var its: NSScreen? { NSScreen.screens.first { $0.frame == screen } ?? NSScreen.screens.first }
   private var room: CGRect { its?.visibleFrame ?? .zero }
-  private var way: CGSize { CGSize(width: max(1, room.width - Self.size.width), height: max(1, room.height - Self.size.height)) }
+  var way: CGSize { CGSize(width: max(1, room.width - Self.size.width), height: max(1, room.height - Self.size.height)) }
   func stand(_ to: MascotSpot) {
     at = to
     // (a check has it past the edge of the last screen, where nobody looks)
@@ -52,7 +52,6 @@ import SwiftUI
     guard let s = steps.first else { let f = then; then = {}; f(); return }
     switch s {
     case .show(let p): steps.removeFirst(); show(p, say); next()
-    case .gone: steps.removeFirst(); next()
     case .walk(let to):
       hush()
       if Mascot.isStill { steps.removeFirst(); stand(to); next(); return }
@@ -79,13 +78,19 @@ import SwiftUI
   /// it stays where it is now
   func stop() { if link != nil { end(); of.stopped(at: at) }; (steps, then) = ([], {}) }
   func show(_ p: Parts.Mascot.Pose, _ say: String?) {
-    draw(p.rawValue)
+    draw(Kittens.look(p, thinks: thinks))
     view.body.removeAnimation(forKey: "pose")
-    if !Mascot.isStill, let a = Kittens.moves(p, colour) { view.body.add(a, forKey: "pose") }
+    if !Mascot.isStill, !(p == .works && thinks), let a = Kittens.moves(p, colour) { view.body.add(a, forKey: "pose") }
     if let say { speak(say) } else { hush() } }
   private func draw(_ name: String) { guard name != picture else { return }; picture = name; if name.hasPrefix("walk") { view.body.removeAnimation(forKey: "pose") }; view.body.contents = Kittens.picture(name, colour) }
   /// whose it is
-  func says(_ does: String?) { guard does != self.does else { return }; self.does = does; tag() }
+  private var thinks = false
+  func says(_ does: String?, thinks: Bool) {
+    if does != self.does { self.does = does; tag() }
+    guard thinks != self.thinks else { return }
+    self.thinks = thinks
+    if bin == nil, link == nil, let p = of.mind.pose { show(p, said) }
+  }
   func dress(name: String?, colour: String?) {
     guard name != self.name || colour != self.colour else { return }
     (self.name, self.colour) = (name, colour)
@@ -116,7 +121,14 @@ import SwiftUI
   // ── from the hand ──
   func pressed() { of.pressed() }
   func taken() {
-    of.taken(); hush(); draw("idle")
+    of.taken(); hush(); draw("held")
+    view.body.removeAnimation(forKey: "pose")
+    if !Motion.isLess { view.body.add(Kittens.swings(colour), forKey: "pose") }
+    // (the mouse has it by the neck)
+    if !Boot.shared.isStage {
+      let m = NSEvent.mouseLocation, k = Kittens.size
+      stand(MascotSpot((m.x - (Self.size.width - k.width) / 2 - Kittens.nape.x * k.width - room.minX) / way.width, (m.y - (1 - Kittens.nape.y) * k.height - room.minY) / way.height))
+    }
     let p = NSPanel.clear(CGSize(width: Kittens.binSize, height: Kittens.binSize)), v = NSView(frame: CGRect(origin: .zero, size: p.frame.size))
     v.wantsLayer = true
     (p.contentView, p.ignoresMouseEvents) = (v, true)
@@ -137,7 +149,7 @@ import SwiftUI
     if now != isOver { isOver = now; bin.contentView?.layer?.contents = Kittens.bin(isOpen: now) }
   }
   func dragged(_ x: CGFloat, _ y: CGFloat) { stand(MascotSpot(at.x + x / way.width, at.y + y / way.height)); binned() }
-  func letGo() { bin?.orderOut(nil); bin = nil; if isOver { of.threw() } else { of.put(at) } }
+  func letGo() { view.body.removeAnimation(forKey: "pose"); bin?.orderOut(nil); bin = nil; if isOver { of.threw() } else { of.put(at) } }
   func menu() -> NSMenu {
     let m = NSMenu()
     for (t, a) in [(L("เก็บตัวนี้วันนี้", "Put this one away for today"), #selector(throwsAway)), (L("พักทุกตัวหนึ่งชั่วโมง", "All rest for an hour"), #selector(rest)), (L("เก็บแหมวทุกตัว", "Put all away"), #selector(away))] { let i = NSMenuItem(title: t, action: a, keyEquivalent: ""); i.target = self; m.addItem(i) }

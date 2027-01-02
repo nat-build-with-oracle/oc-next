@@ -137,3 +137,13 @@ Asked for after the first try: each oracle has a kitten of its own, and it walks
 - **A bin** stands in the middle of the lower edge while one is in the hand. Let go over it, the kitten of that oracle is gone for today on this device; the app switched off and on brings all back.
 - **Under its name stands what it does**: thinking, writing, or the tool, with the name of a file. Never a command: one may have a key in it, and the screen may be shown to others. Oracle One reads the last 200 kB of the transcripts of those with a kitten, every ten seconds (`MascotEyes.swift`, `Reach.glance`), and lays it beside what the plugin said; the plugin hears nothing of it.
 - **In Oracle Desk** they stand before everything but a question that wants a yes. When the chat of its oracle is opened, it climbs to the corner of that card and works there, and walks home when the chat is closed.
+
+## It stands still (2 January 2027, noon)
+
+Nat had them walk for an hour and wants them quiet: three are enough, and where each stands is for the person to say.
+
+- **Three**, those whose work began last (the plugin sorts by `since`).
+- **None walks by itself.** A new one stands in the first free place at the lower edge: from the right on a Mac, from the left over the buttons in Oracle Desk. Dragged, it stays there. Only to the corner of its open chat does it still walk, and home again.
+- **Who thinks sits still** with three dots over its head (`thinks.png`).
+- **In the hand it hangs by the skin of its neck** and swings: `held-1` to `held-6`, made by `kitten-frames.py` from our own picture, like the others.
+- What was written above about walking to and fro, resting between two ways and five at a time holds no more. Nothing is drawn while nothing happens.

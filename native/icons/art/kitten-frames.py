@@ -109,3 +109,46 @@ for f in range(6):
 # a pose that stands still is the first picture of its movement
 for n in ('calls', 'works'):
     for x in ('', '-scarf'): Image.open(f'{O}/{n}-1{x}.png').save(f'{O}/{n}{x}.png', optimize=True)
+# ── it is carried by the scruff of its neck: it hangs from there and swings, legs and paws loose ──
+i, sc = sheet('side')
+NAPE, PEAK = (226, 408), (134, 330)     # the back of its neck, and where the fingers have the skin, in the picture at twice its size
+def fur():                              # the skin that is pulled up
+    a = Image.new('L', (W * Z, H * Z))
+    from PIL import ImageDraw
+    ImageDraw.Draw(a).polygon([(x + dx, y + dy) for x, y in [(252, 372), (196, 352), (150, 318), (128, 312), (116, 328), (128, 350), (158, 392), (180, 450), (182, 520), (240, 480)]], fill=255)
+    m = np.clip((cv2.GaussianBlur(np.asarray(a).astype(np.float32) / 255, (0, 0), 6) - .3) / .4, 0, 1)
+    g = np.array([.93, .78, .59], np.float32) * (1 + .12 * grain[..., None])
+    # folds that run to the fingers
+    xx = np.mgrid[0:H * Z, 0:W * Z][1].astype(np.float32); ang = np.arctan2(yy - dy - PEAK[1], xx - dx - PEAK[0]); g = g * (1 - .05 * (1 + np.sin(ang * 15)) / 2 - .16 * (1 - m))[..., None]
+    return np.dstack([cv2.GaussianBlur(g, (0, 0), 1.2) * m[..., None], m])
+legs_l = mask(P((120, 690), (303, 690), (303, 830), (120, 830)), 9)
+legs_r = mask(P((303, 690), (480, 690), (480, 830), (303, 830)), 9)
+tl = mask(P((-26, 335), (112, 335), (168, 384), (186, 460), (172, 560), (176, 700), (100, 700), (20, 560)), 2)
+rest = np.clip(1 - np.maximum.reduce([legs_l, legs_r, tl]), 0, 1)
+skin = fur()
+NF = 6
+for f in range(NF):
+    k = math.sin(2 * math.pi * f / NF); late = math.sin(2 * math.pi * f / NF - .9)
+    c = np.zeros((H * Z, W * Z, 4), np.float32)
+    c = over(c, turn(i * tl[..., None], (160, 660), -14 + 7 * late, (6, 0)))
+    c = over(c, turn(i * legs_r[..., None], (370, 690), 7 * late, (-10, -8)))
+    c = over(c, turn(i * legs_l[..., None], (240, 690), 7 * late, (6, -8)))
+    c = over(c, i * rest[..., None])
+    c = over(c, skin)
+    # all of it turns under the fingers, drawn out a little by its own weight
+    def hang(x):
+        t = math.radians(-(13 + 6 * k)); sx, sy = .78, .86; px, py = PEAK[0] + dx, PEAK[1] + dy
+        m = np.float32([[math.cos(t) * sx, -math.sin(t) * sy, 0], [math.sin(t) * sx, math.cos(t) * sy, 0]])
+        m[0, 2] = 272 - m[0, 0] * px - m[0, 1] * py; m[1, 2] = 318 - m[1, 0] * px - m[1, 1] * py
+        return cv2.warpAffine(x, m, (W * Z, H * Z), flags=cv2.INTER_AREA)
+    save(hang(c), f'held-{f + 1}'); save(hang(sc * (1 - skin[..., 3:])), f'held-{f + 1}-scarf')
+# ── it thinks: still, its head to one side, three dots over it ──
+i, sc = sheet('front')
+def small(x): m = cv2.getRotationMatrix2D((320, 800), 3.5, .84); m[0, 2] -= 26; return cv2.warpAffine(x, m, (W * Z, H * Z), flags=cv2.INTER_AREA)
+from PIL import ImageDraw
+q = Image.new('RGBA', (W * Z, H * Z)); d = ImageDraw.Draw(q)
+for (x0, y0, x1, y1) in [(396, 26, 620, 138), (430, 148, 466, 180), (414, 190, 434, 208)]: d.rounded_rectangle((x0, y0, x1, y1), (y1 - y0) // 2, fill=(255, 255, 255, 255), outline=(150, 154, 162, 255), width=4)
+for x in (452, 508, 564): d.ellipse((x - 13, 69, x + 13, 95), fill=(90, 94, 102, 255))
+q = np.asarray(q).astype(np.float32) / 255; q[..., :3] *= q[..., 3:]
+save(over(small(i), q), 'thinks'); save(small(sc), 'thinks-scarf')
+for x in ('', '-scarf'): Image.open(f'{O}/held-1{x}.png').save(f'{O}/held{x}.png', optimize=True)

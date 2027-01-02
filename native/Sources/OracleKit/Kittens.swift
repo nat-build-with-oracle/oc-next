@@ -55,6 +55,17 @@ import SwiftUI
     a.repeatCount = p == .works ? 4 : 3
     return a
   }
+  /// in the person's hand, for as long as it is there: held by the skin of its neck, and swinging
+  public static func swings(_ colour: String?) -> CAAnimation { let a = loop(frames("held", colour), 7); a.repeatCount = .infinity; return a }
+  /// where the fingers have it in that picture, from the upper left, of its width and height
+  public static let nape = CGPoint(x: 0.425, y: 0.388)
+  /// what it looks like: who thinks sits still with three dots over its head
+  public static func look(_ p: Parts.Mascot.Pose, thinks: Bool) -> String { p == .works && thinks ? "thinks" : p.rawValue }
+  /// The first place where nobody stands. way: so far can they go, in points; from the right end or from the left; high: points over the lower edge
+  public static func free(_ taken: [MascotSpot], way: CGSize, isRight: Bool, high: Double) -> MascotSpot {
+    let all = (0..<8).map { n in let x = (24 + 188 * Double(n)) / max(1, way.width); return MascotSpot(isRight ? 1 - x : x, high / max(1, way.height)) }
+    return all.first { s in !taken.contains { abs($0.x - s.x) * way.width < 110 && abs($0.y - s.y) * way.height < 90 } } ?? all[0]
+  }
   /// one round of them
   public static func loop(_ f: [CGImage], _ pace: Double = pace) -> CAKeyframeAnimation {
     let a = CAKeyframeAnimation(keyPath: "contents")
