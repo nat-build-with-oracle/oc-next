@@ -902,6 +902,8 @@ private struct WatchCard: View {
   /// it is in two hands: its words keep their width until it snaps
   private var torn: Tear? { desk.tear.flatMap { $0.w === w ? $0 : nil } }
   private var isFilled: Bool { desk.filled === w }
+  /// where the way out of full screen leads: beside the page, or to the room one came from
+  private var smaller: String { if let r = desk.roomBehind { L("กลับไปห้อง \(r.name)", "Back to the room \(r.name)") } else { L("ย่อกลับ", "Leave full screen") } }
   /// so far down it is the card itself that a finger takes
   private var head: CGFloat { isTight ? Self.low : desk.isPhone ? Self.phone : art }
   private static let low: CGFloat = 60, phone: CGFloat = 200
@@ -925,7 +927,7 @@ private struct WatchCard: View {
           if two, desk.joined == nil ? w.edge == .left : w.edge != desk.joined, desk.hasPage(desk.width) {
             round(desk.joined == nil ? "rectangle.righthalf.inset.filled.arrow.right" : "arrow.left.and.right", desk.joined == nil ? L("ให้ยืนชิดกันทางขวา", "Put both at the right") : L("แยกไว้คนละข้าง", "One at each side")) { desk.joined = desk.joined == nil ? .right : nil }
           }
-          round(isFilled ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right", isFilled ? L("ย่อกลับ", "Leave full screen") : two ? L("กาง \(name) เต็มจอ", "\(name) in full screen") : L("เต็มจอ", "Full screen")) { desk.opens(w) }
+          round(isFilled ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right", isFilled ? smaller : two ? L("กาง \(name) เต็มจอ", "\(name) in full screen") : L("เต็มจอ", "Full screen")) { desk.opens(w) }
           round("minus", two ? L("ย่อ \(name) ไว้ที่ขอบ", "Make \(name) small") : L("ย่อไว้ที่ขอบ", "Make it small")) { desk.fold(w) }
           round("xmark", two ? L("ปิด \(name)", "Close \(name)") : L("ปิด", "Close")) { desk.shut(w) }
         }.padding(14)

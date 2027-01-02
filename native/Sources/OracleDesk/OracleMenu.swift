@@ -61,7 +61,21 @@ struct MenuRow: Identifiable, Equatable {
   static let comes = 0.16
   static let mostPlaces = 4, mostApps = 4
 
-  func begin(_ o: Open) { spots.at = [:]; ring = nil; (over, stays, hasMoved, came, isLong, app, types) = (nil, false, false, nil, false, nil, false); open = o }
+  // ── taken by its head, and put somewhere else ──
+  private(set) var drift = CGSize.zero
+  /// where it came up, and in how large a window
+  @ObservationIgnored var lies = CGRect.zero
+  @ObservationIgnored var room = CGSize.zero
+  @ObservationIgnored private var grip: (from: CGPoint, drift: CGSize)?
+  /// so far from where this finger came down. It stays in the window with its whole width, and with its head
+  func slides(_ from: CGPoint, _ d: CGSize) {
+    if grip?.from != from { grip = (from, drift) }
+    guard let g = grip else { return }
+    func within(_ v: CGFloat, _ a: CGFloat, _ b: CGFloat) -> CGFloat { min(max(v, a), max(a, b)) }
+    drift = CGSize(width: within(g.drift.width + d.width, 8 - lies.minX, room.width - 8 - lies.maxX), height: within(g.drift.height + d.height, 8 - lies.minY, room.height - 76 - lies.minY))
+  }
+
+  func begin(_ o: Open) { spots.at = [:]; ring = nil; (drift, grip) = (.zero, nil); (over, stays, hasMoved, came, isLong, app, types) = (nil, false, false, nil, false, nil, false); open = o }
   func close() { guard open != nil else { return }; withAnimation(Motion.isLess ? .easeOut(duration: 0.12) : .easeIn(duration: 0.1)) { open = nil }; (over, app) = (nil, nil) }
   /// (a finger trembles: it goes somewhere only when it has gone some way)
   func drag(_ p: CGPoint) {

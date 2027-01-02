@@ -32,6 +32,7 @@ private struct MenuOver: View {
         if let ring { Satellites(desk: desk, o: o, ring: ring.0, all: ring.1, room: g.size) } else if o.look == .list {
           Place(s: s, isApp: menu.app != nil) {
             MenuCard(desk: desk, o: o, face: desk.face(o.session)).frame(width: min(Hand.menu, g.size.width - 24))
+              .offset(menu.drift).onGeometryChange(for: CGRect.self) { $0.frame(in: .named(Desk.space)) } action: { menu.lies = $0; menu.room = g.size }
               .scaleEffect(out || Motion.isLess ? 1 : 0.94, anchor: UnitPoint(x: left ? 1 : 0, y: 0.1)).opacity(out ? 1 : 0)
           }
         }
@@ -96,6 +97,18 @@ private struct MenuOver: View {
   }
 }
 
+/// The card of a menu is taken by its head and put somewhere else: it may lie over what one wants to read (Nat, 2 Jan 2027). A short page of an app goes along from any place of it
+struct MenuSlides: ViewModifier {
+  let menu: OracleMenu
+  var isOn = true, grip = false
+  func body(content: Content) -> some View {
+    content.contentShape(Rectangle())
+      .overlay(alignment: .top) { if grip, Hand.hasTouch { Capsule().fill(T.ink(0.28)).frame(width: 36, height: 4).accessibilityHidden(true).allowsHitTesting(false) } }
+      // (before the buttons under it: whoever draws a card away by one of them has not pressed it)
+      .highPriorityGesture(DragGesture(minimumDistance: 8, coordinateSpace: .global).onChanged { menu.slides($0.startLocation, $0.translation) }, isEnabled: isOn)
+  }
+}
+
 /// who it is, in a line of what it does and one of where it is
 @MainActor struct MenuWho {
   let mood: Mood, what: String, ink: Color, at: String, symbol: String
@@ -141,7 +154,7 @@ private struct MenuCard: View {
   private var lines: some View {
     let apps = desk.menuApps(o), thai = MenuWho(desk, o.session).what.isThai, k = Role.factor(reader), many = o.spots.count > 1
     return VStack(alignment: .leading, spacing: 0) {
-      whose.frame(height: Self.head(thai) * k)
+      whose.frame(height: Self.head(thai) * k).modifier(MenuSlides(menu: desk.menu, grip: true))
       if many { places.frame(height: Self.places * k, alignment: .top) }
       Self.line.padding(.top, many ? -6 : 0)
       ScrollView {
