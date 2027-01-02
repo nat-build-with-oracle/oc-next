@@ -44,7 +44,7 @@ public struct HomeText: Codable, Equatable, Sendable {
 
 extension Scripts {
   static let homes = #"\@\@HOMED"#
-  /// what: list, read or seek. Everything else in hex, so that nothing in it means anything to a shell
+  /// what: list, read, seek, marks (which notes there are) or texts (the beginnings of some of them, HomeMind.swift). Everything else in hex, so that nothing in it means anything to a shell
   static func home(_ what: String, _ cwd: String, _ words: [String] = []) -> String {
     #"""
     exec perl -e '
@@ -72,6 +72,15 @@ extension Scripts {
         my $t = ""; if ($r && -f $r) { open my $h, "<", $r or exit; read $h, $t, 200_001; }
         if ($t =~ /\0/) { print "\@\@BINARY\n"; $t = "" }
         print "\@\@TEXT ", (length $t > 200_000 ? 1 : 0), " ", hx(substr $t, 0, 200_000), "\n\@\@HOMED 1 0\n";
+      } elsif ($what eq "texts") {
+        for my $p (@w) { my $r = inside($p); next unless $r && -f $r; my $t = ""; open my $h, "<", $r or next; read $h, $t, 9000; close $h; $t = "" if $t =~ /\0/; print "\@\@NOTE ", hx($p), " ", hx($t), "\n" }
+        print "\@\@HOMED 1 0\n";
+      } elsif ($what eq "marks") {
+        my $n = 0; my @dirs = map { inside($_) ? [$_, "$root/$_"] : () } qw(memory inbox writing plans learn lab outbox);
+        while (my $x = shift @dirs) { last if $n >= 30000; my ($rel, $dir) = @$x; opendir my $h, $dir or next;
+          for my $e (readdir $h) { next if $e =~ /^\./ || $e eq "node_modules" || $e eq "origin"; my $f = "$dir/$e"; next if -l $f; if (-d _) { push @dirs, ["$rel/$e", $f]; next }
+            next unless $e =~ /\.(md|txt)$/i && -s _ && -s _ < 2_000_000; $n++; print "\@\@MARK ", (stat _)[9], " ", -s _, " ", hx("$rel/$e"), "\n" } }
+        print "\@\@HOMED 1 $n\n";
       } else {
         my @re = map { qr/\Q$_\E/i } @w; my @hits; my $seen = 0;
         my @dirs = map { inside($_) ? [$_, "$root/$_"] : () } qw(memory inbox writing plans learn lab outbox);
@@ -90,13 +99,13 @@ extension Scripts {
 }
 
 extension Reading {
-  private static func unhex(_ s: Substring) -> String {
+  static func unhex(_ s: Substring) -> String {
     let u = Array(s.utf8)
     func n(_ c: UInt8) -> UInt8 { c > 96 ? c - 87 : c &- 48 }
     return String(decoding: stride(from: 0, to: u.count - 1, by: 2).map { n(u[$0]) << 4 | n(u[$0 + 1]) }, as: UTF8.self)
   }
   /// the lines of such an answer, when it came to its end
-  private static func home(_ d: Data) -> (lines: [[Substring]], has: Bool, count: Int)? {
+  static func home(_ d: Data) -> (lines: [[Substring]], has: Bool, count: Int)? {
     let all = String(decoding: d, as: UTF8.self).split(separator: "\n").map { $0.split(separator: " ", omittingEmptySubsequences: false) }
     guard let end = all.last(where: { $0.first == "@@HOMED" }), end.count > 2 else { return nil }
     return (all, end[1] == "1", Int(end[2]) ?? 0)

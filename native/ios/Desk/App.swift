@@ -59,7 +59,7 @@ struct Root: View {
     .environment(\.slateFetcher, desk.slate.fetcher)
     // (the page measures itself; what lies over it, a new session and the field for an idea, did not know that a phone is narrow)
     .environment(\.isNarrow, room == .compact).environment(\.isPhone, desk.isPhone).coordinateSpace(.named(Desk.space)).moves(.easeOut(duration: 0.12), desk.seek == nil).moves(.easeOut(duration: 0.12), desk.many == nil).moves(.easeOut(duration: 0.18), desk.seats?.key)
-    .onChange(of: phase, initial: true) { desk.isSeen = phase != .background; if desk.isSeen { Task { await desk.shelf.look() } } }
+    .onChange(of: phase, initial: true) { desk.isSeen = phase != .background; if desk.isSeen { Task { await desk.shelf.look() } }; if phase == .active { desk.takesHanded() } }
     // (the Mac says with its news that something of the plugins is another one; then, and once a minute, they are asked for)
     .onChange(of: desk.reach.board.plugins) { if desk.isSeen { Task { await desk.shelf.look() } } }.task { await desk.followShelf() }
     .moves(.easeOut(duration: 0.16), desk.opener == nil)
@@ -67,7 +67,7 @@ struct Root: View {
     // (the settings are a sheet, and lie over everything)
     .onChange(of: Visits.shared.isShown) { if Visits.shared.isShown { desk.showsSettings = false } }
     .sheet(isPresented: Bindable(desk).showsSettings) { SettingsView(desk: desk) }
-    .onAppear { Self.shown = desk; Boot.shared.ownChat = { Self.shown?.shows($0) }; Boot.shared.ownWork = { Self.shown?.isSending == true }; Boot.shared.ownStep = { [desk] n, v in if n == "settings" { desk.showsSettings = true; return true }; if n == "thumb" { ThumbSpots.show(v); return true }; if await ShareSteps.step(n, v) { return true }; return await desk.step(n, v) } }
+    .onAppear { Self.shown = desk; Boot.shared.ownChat = { Self.shown?.shows($0) }; Boot.shared.ownWork = { Self.shown?.isSending == true }; Boot.shared.ownHanded = { Self.shown?.takesHanded() }; Boot.shared.ownStep = { [desk] n, v in if n == "settings" { desk.showsSettings = true; return true }; if n == "thumb" { ThumbSpots.show(v); return true }; if await ShareSteps.step(n, v) { return true }; return await desk.step(n, v) } }
   }
 }
 
@@ -89,6 +89,7 @@ private struct SoloPad: View {
     }
     .safeAreaInset(edge: .top, spacing: 0) { if let trouble { Line(t: trouble).padding(.top, 10) } }
     .onChange(of: desk.reach.board.looked, initial: true) { desk.keepsOwn() }.onChange(of: desk.reach.board.souls) { desk.keepsOwn() }
+    .modifier(TellsWidget(desk: desk))
     .task { try? await Task.sleep(for: .seconds(6)); desk.keepsOwn(patient: false) }
   }
 }

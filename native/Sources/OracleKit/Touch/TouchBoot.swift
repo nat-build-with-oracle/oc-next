@@ -177,12 +177,15 @@ import UserNotifications
   /// an app without chats shows whose it is in its own way (Oracle Desk)
   @ObservationIgnored public var ownChat: ((ChatID) -> Void)?
   /// and what it has on its way by itself: words with their pictures, a session that is being opened
+  @ObservationIgnored public var ownHanded: (() -> Void)?
   @ObservationIgnored public var ownWork: () -> Bool = { false }
   /// An address of this app: `oracle-one://chat/<id>?from=oracle-desk` opens that chat (Oracle Desk asks for it). Any app and any web page can open one, so it does
   /// nothing else, and a chat that is not there is not opened
   func open(_ u: URL) {
     // (an invitation to somebody else's chat, also on a device that knows no Mac. Nothing happens by itself)
     if !hasChats, Visits.shared.opens(u.absoluteString) { return }
+    // (something was shared out of another app: it lies in a folder of ours, and the address says nothing about it)
+    if u.host() == "handed" { ownHanded?(); return }
     guard isOpen, u.host() == "chat", let id = u.path(percentEncoded: true).dropFirst().removingPercentEncoding, !id.isEmpty else { return }
     if !hasChats { Visits.shared.stepsAside(); ownChat?(id); return }
     Task {

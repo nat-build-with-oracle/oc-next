@@ -55,6 +55,7 @@ struct SoloRoot: View {
     .onChange(of: reach.board.looked, initial: true) { desk.keepsOwn() }.onChange(of: reach.board.souls) { desk.keepsOwn() }
     .onChange(of: desk.ownNeeds, initial: true) { if !Boot.shared.isStage { NSApp.dockTile.badgeLabel = desk.ownNeeds > 0 ? "\(desk.ownNeeds)" : nil } }
     .task { await desk.watch() }
+    .modifier(TellsWidget(desk: desk))
     .task { try? await Task.sleep(for: .seconds(6)); desk.keepsOwn(patient: false) }
     .task { while !Task.isCancelled { if desk.isSeen { await Boot.shared.store.rereadLasts() }; try? await Task.sleep(for: .seconds(8)) } }
   }

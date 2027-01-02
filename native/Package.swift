@@ -13,6 +13,8 @@ let package = Package(
     .library(name: "OracleCore", targets: ["OracleCore"]),
     .library(name: "OracleKit", targets: ["OracleKit"]),
     .library(name: "OracleShare", targets: ["OracleShare"]),
+    .library(name: "OracleGlance", targets: ["OracleGlance"]),
+    .executable(name: "OracleWidget", targets: ["OracleWidget"]),
     .executable(name: "OracleMaus", targets: ["OracleMaus"]),
     .executable(name: "OracleGrok", targets: ["OracleGrok"]),
     .executable(name: "OracleOpen", targets: ["OracleOpen"]),
@@ -37,7 +39,10 @@ let package = Package(
     .executableTarget(name: "OracleGrok", dependencies: ["OracleCore", "OracleKit"], swiftSettings: settings),
     .executableTarget(name: "OracleOpen", dependencies: ["OracleCore", "OracleKit"], swiftSettings: settings),
     .executableTarget(name: "OracleOne", dependencies: ["OracleCore", "OracleKit", "OracleRun"], swiftSettings: settings),
-    .executableTarget(name: "OracleDesk", dependencies: ["OracleCore", "OracleKit", "OracleRun", "OracleGuest", "OracleShare"], swiftSettings: settings),
+    .executableTarget(name: "OracleDesk", dependencies: ["OracleCore", "OracleKit", "OracleRun", "OracleGuest", "OracleShare", "OracleGlance"], swiftSettings: settings),
+    // the widget in the app of one oracle, on the Mac: a program of its own, which the system starts by another door than main
+    .target(name: "OracleGlance", swiftSettings: settings),
+    .executableTarget(name: "OracleWidget", dependencies: ["OracleGlance"], swiftSettings: settings, linkerSettings: [.unsafeFlags(["-Xlinker", "-e", "-Xlinker", "_NSExtensionMain"])]),
     // the bots of the oracles, over channel/gateway (channel/APP.md)
     .executableTarget(name: "OracleDiscord", dependencies: ["OracleCore", "OracleKit"], swiftSettings: settings),
   ]
