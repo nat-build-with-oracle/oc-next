@@ -1,0 +1,35 @@
+#!/bin/bash
+# Proves the one that stands on the screen (docs/plan-mascot.md): what its plugin says, that no other plugin gets there, its card, the walk, the press, and that it stands still where it should.
+# On made-up computers, its windows past the edge of the last screen, nothing of the person's touched.
+#   for p in OracleDesk OracleOne; do swift build -c release --scratch-path .build-release --product $p; done; scripts/mascot.sh      under a minute; ends with the number of failures
+set -uo pipefail
+cd "$(dirname "$0")/.."
+desk="${EXE:-.build-release/release/OracleDesk}"; one="${ONE:-.build-release/release/OracleOne}"; out="$(mktemp -d)"; n=0; export OC_NEXT_DATA="$out/data"
+check() { if /usr/bin/grep -Eq -- "$3" "$out/$2" 2> /dev/null && { [ -z "${4:-}" ] || ! /usr/bin/grep -Eq -- "$4" "$out/$2"; }; then echo "ok    $1"; else echo "FAIL  $1   ($2)"; n=$((n + 1)); fi; }
+go() { local f="$1" s="$2"; shift 2; OC_NEXT_DATA="$out/$f.data" OC_NEXT_MOTION=1 "$one" --plugins none --ours plugins --mascot icons/mascot --lang "${lang:-en}" --limit 45 "$@" --do "wait=.6;plugin=mascot;wait=.8;tree=$out/$f.tree;press=${yes:-Activate};wait=.4;plugin=none;$s" > "$out/$f" 2>&1; }
+says() { echo "{\"agents\":$2}" > "$out/$1.json"; "$desk" tell plugin try "${3:-plugins/mascot}" view "${4:-screen}" --grant agents --lang en --with "$out/$1.json" > "$out/$1" 2>&1; }
+
+# ── the plugin ──
+says calls '[{"id":"a1","name":"River","state":"working","computer":"attic"},{"id":"a2","name":"Solis","state":"waiting","computer":"studio","since":200},{"id":"a3","name":"Kettle","state":"waiting","computer":"studio","since":100}]'
+says works '[{"id":"a1","name":"River","state":"working","computer":"attic"}]'; says sleeps '[{"id":"a1","name":"River","state":"free","computer":"attic"}]'
+"$desk" tell plugin try plugins/mascot view screen > "$out/blind" 2>&1
+check "it calls for the one that has waited longest, and says how many more" calls '"agent":"a3".*"pose":"calls","say":"Kettle waits for you, and 1 more"'
+check "it works while somebody works" works '"pose":"works"' '"say"|"agent"'; check "it sleeps when nobody does" sleeps '"pose":"sleeps"'; check "  and without the yes it is not there" blind '^\{"view":null\}'
+says tile '[]' plugins/mascot tile; check "it stands in no tile" tile 'does not stand in tile'
+
+# ── the app ──
+go walk "mascot=say;mascot=look;wait=.5;mascot=say;wait=.5;mascot=say;wait=${WALK:-14};mascot=say;mascot=shot=$out/k.png;wait=1.5;mascot=say;mascot=press;mascot=put=0.2;mascot=say;mascot=rest;mascot=say" &
+go still "motion=less;mascot=look;mascot=say" &
+lang=th yes=เปิดใช้ go thai "mascot=look;wait=.5;mascot=away;mascot=say;plugins" &
+wait
+check "its card shows it and says where it stands" walk.tree 'On the screen, over all apps' 'Menu of'; check "  in Thai, too" thai.tree 'บนจอ'
+line() { /usr/bin/grep '^MASCOT' "$out/walk" | sed -n "$1p" > "$out/walk.$1"; }; for i in 1 2 3 4 5 6 7 8; do line $i; done
+field() { sed -nE "s/.* $2 ([^ ]+).*/\1/p" "$out/walk.$1"; }
+check "after the yes it comes walking from the right, looks where it goes, and has no words yet" walk.2 'there pose calls shows walk-[12]-left .* say - moves true'
+check "there it stands in the middle and says who waits" walk.4 'shows calls at 0\.50 say Homekeeper waits for you.* moves false'
+[ "$(field 4 frames)" -gt 20 ] && [ "$(field 4 frames)" = "$(field 5 frames)" ] && echo "ok    then nothing is drawn any more" || { echo "FAIL  then nothing is drawn any more   ($(field 4 frames), $(field 5 frames))"; n=$((n + 1)); }
+check "a press opens the chat of that one" walk.6 '^MASCOT opens s:'; check "put down somewhere else it stays there" walk.7 'at 0\.20'; check "it rests when it is told to" walk.8 '^MASCOT nobody'
+check "with less motion it is there at once, and does not walk" still "shows calls at 0\.50 say Homekeeper.* moves false frames 0 "
+check "put away it is gone, and its plugin is off" thai '^MASCOT nobody' && check "  that one alone" thai '^PLUGIN mascot [0-9a-f]+ off'
+[ -s "$out/k.png" ] && echo "ok    there is a picture of it" || { echo "FAIL  there is a picture of it"; n=$((n + 1)); }
+echo "$n failed   ($out)"; exit $((n > 0))

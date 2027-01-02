@@ -22,7 +22,7 @@ struct PartsReader {
 
   mutating func read(_ j: JSON) -> Parts? {
     guard case .object(let o) = j, let all = o["parts"]?.array else { return nil }
-    let isPage = place == .page, most = isPage ? Self.mostOnPage : Self.most
+    let isPage = place == .page, most = isPage ? Self.mostOnPage : place == .screen ? 1 : Self.most
     fields(o, isPage ? ["parts", "head"] : ["parts"], "view", besides: isPage ? [:] : ["head": "a head is for a page alone"])
     if all.count > most { no("parts: \(all.count), only the first \(most) are kept") }
     var sections = 0
@@ -35,10 +35,11 @@ struct PartsReader {
   }
   private mutating func part(_ j: JSON, _ at: String) -> Parts.Part? {
     guard case .object(let o) = j else { no("\(at): \(j.kind) is no part"); return nil }
-    let kinds = Self.kinds + (place == .page ? Self.onPage : []) + (isMenu ? ["say"] : [])
+    let kinds = place == .screen ? ["mascot"] : Self.kinds + (place == .page ? Self.onPage : []) + (isMenu ? ["say"] : []) + (anyAgent ? ["mascot"] : [])
     guard let kind = o["part"]?.string, kinds.contains(kind) else {
       if o["part"] == .string("say") { no("\(at): a say is for the menu of an oracle alone (place \"oracle\")"); return nil }
-      if let k = o["part"]?.string, Self.onPage.contains(k) { no("\(at): a \(k) is for a page alone"); return nil }
+      if o["part"] == .string("mascot") { no("\(at): a mascot stands on the screen alone (place \"screen\")"); return nil }
+      if let k = o["part"]?.string, Self.onPage.contains(k), place != .screen { no("\(at): a \(k) is for a page alone"); return nil }
       no(o["part"] == nil ? "\(at): it does not say which \"part\" it is: \(kinds.joined(separator: ", "))" : "\(at): no part is called \(o["part"]!.kind); there is \(kinds.joined(separator: ", "))")
       return nil
     }

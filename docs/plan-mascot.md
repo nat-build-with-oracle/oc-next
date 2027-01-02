@@ -1,6 +1,6 @@
 # A mascot on the screen: the architecture
 
-A kitten that walks along the lower edge of the Mac's screen, over all apps. It calls when an oracle waits for the person, sits while they work, and sleeps when there is nothing. **Nothing of this is built yet** (issue #153).
+A kitten that walks along the lower edge of the Mac's screen, over all apps. It calls when an oracle waits for the person, sits while they work, and sleeps when there is nothing. **Steps 1 to 3 are built** (issue #153); `scripts/mascot.sh` proves them.
 It is a plugin like any other (docs/plan-plugins.md), with one new place to stand in and one new part.
 
 ## The model in six sentences
@@ -59,7 +59,7 @@ One mascot for a view, and nothing beside it. `{ "view": null }`: it goes away.
 
 ## The stage
 
-- **A small window, as large as kitten and bubble**, and no clear one over the whole width: what lies beside it then belongs to the other apps without any trick.
+- **A small window as large as the kitten, and a second one for its words** while it stands still. No clear one over the whole width: what lies beside it belongs to the other apps without any trick, and a press on the words falls through.
 - Borderless, never the key window, like `CardPanel` in PluginCard.swift. It is on every desktop, and not over an app that fills the screen: a film or a talk stays clean.
 - It stands on the Dock, on the screen with the menu bar (`visibleFrame`). Dragged by hand it stays where it was put.
 - Pictures are finished `CGImage`s in one ordinary layer, as the rings are (Rings.swift): no filter, no shadow that is calculated.
@@ -71,12 +71,12 @@ One mascot for a view, and nothing beside it. `{ "view": null }`: it goes away.
 | State | Pictures a second | |
 |---|---|---|
 | sleeps, sits, calls | 0 | no timer, no animation |
-| walks | 12 for the feet, up to 30 for the way | some seconds, then it stops |
+| walks | 6 steps of its feet, 30 for the way | some seconds, then it stops |
 | Low Power Mode, Reduce Motion | 0 | it stands in the new place at once |
 | the screen is locked or asleep | 0 | and nobody asks the plugin |
 
 **The looking is there already.** `PluginHost` looks at the oracles every 5 seconds as long as one plugin that is on may see them (its `watch`, which also rings the bells). The mascot takes that same look and asks its plugin only when something in it has changed. So for
-whoever has such a plugin on, new is only the window; for everybody else the look is new, too. In Low Power Mode it asks once a minute.
+whoever has such a plugin on, new is only the window; for everybody else the look is new, too. Without a change it is asked once a minute, as a tile is.
 To be measured at rest and while it walks: Oracle One *and* WindowServer, because moving a window costs there and not in the app (docs/heat.md).
 
 ## Walls
@@ -99,7 +99,6 @@ The part was added once for a trial, and the compiler named the places (3 files,
 | `OracleCore/Plugins/PluginWire.swift` | `Parts.agents` has to name its oracle, or a press would not know whom to open | reading |
 | `OracleCore/Plugins/Plugin.swift` | the place, `ready`, `ours`, and that only ours may use it | reading |
 | `OracleOne/PluginCardView.swift` | **a trap:** an app with neither page nor tile is taken for one of the menu, and its card would show a menu. Also the cell that says where it stands | reading |
-| `OracleDesk/Shelf.swift` | **a trap:** `round` asks an app without a tile for its page, and this one has none | reading |
 | `OracleRun/PluginHost.swift` | one line in `watch`: whoever wants to know hears that it has looked | reading |
 | `OracleOne/Plugins.swift` | starts the mascot after `host.start()` | reading |
 | `OracleDesk/PluginHelp.swift`, `scripts/app.sh` | help for agents; plugin and pictures go into the bundle | reading |

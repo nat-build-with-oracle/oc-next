@@ -99,7 +99,7 @@ public struct PartsView: View {
     case .rows: EmptyView()
     case .big, .ring, .chart, .faces, .steps: PartsMark(p, in: .page, look: look, now: now, agent: agent, does: does).frame(maxWidth: .infinity, alignment: .leading)
     // (those two are a page's: PartsPage; and words for an oracle stand in its menu: PartsMenu)
-    case .section, .table, .say: EmptyView()
+    case .section, .table, .say, .mascot: EmptyView()
     }
   }
 

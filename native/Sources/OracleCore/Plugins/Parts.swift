@@ -31,6 +31,8 @@ public struct Parts: Equatable, Sendable, Codable {
     case section(Section), table(Table)
     /// Words for the oracle whose menu is open. They stand there whole, and only our own button sends them: what one reads is what is sent
     case say([String])
+    /// who stands on the screen of the Mac (place `screen`), and alone there
+    case mascot(Mascot)
   }
   public static let mostSay = 12, longestSay = 500
   public var parts: [Part]
@@ -95,6 +97,7 @@ public struct Parts: Equatable, Sendable, Codable {
       case .ring(let all): o([("part", .string("ring")), ("all", .array(all.map(\.json)))])
       case .chart(let c): c.json
       case .faces(let all): o([("part", .string("faces")), ("all", .array(all.map { o([("agent", .string($0.agent)), ("ink", s($0.ink?.rawValue)), ("sub", s($0.sub))]) }))])
+      case .mascot(let m): o([("part", .string("mascot")), ("pose", .string(m.pose.rawValue)), ("say", s(m.say)), ("agent", s(m.agent))])
       case .say(let all): o([("part", .string("say")), ("all", .array(all.map(JSON.string)))])
       case .steps(let x): o([("part", .string("steps")), ("title", s(x.title)), ("sub", s(x.sub)), ("all", .array(x.all.map { o([("title", .string($0.title)), ("state", .string($0.state.rawValue))]) }))])
       case .section(let x): o([("part", .string("section")), ("title", .string(x.title)), ("count", x.count.map { .number(Double($0)) }), ("note", s(x.note)), ("half", x.isHalf ? .bool(true) : nil)])

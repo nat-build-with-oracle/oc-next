@@ -35,7 +35,7 @@ enum PluginHelp {
     icon      the name of an SF Symbol, like "hourglass"
     wants     what the person is asked to allow, each with your reason: { "agents": { "th": "…", "en": "to see who waits" } }. Ask for nothing you do not need:
               a plugin that wants nothing is the best. Agents have a shell, so let them bring the data with a tool
-    places    ["tile"], ["tile", "page"], ["oracle"] (in the menu of an oracle: desk plugin help menu), or [] for tools alone. One that is not known is skipped, and check says so
+    places    ["tile"], ["tile", "page"], ["oracle"] (in the menu of an oracle: desk plugin help menu), or [] for tools alone. ("screen" is for those that come with the app.) One that is not known is skipped, and check says so
     size      small, wide or tall: how large its tile begins. The person can change it, and can make it round
     fresh     seconds, 60 to 2678400: when no tool has changed anything for so long, it is shown as old
     colour    gold green blue copper purple red teal olive pink slate

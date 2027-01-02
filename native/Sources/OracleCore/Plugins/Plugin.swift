@@ -15,8 +15,10 @@ public enum PluginPlace: String, CaseIterable, Codable, Sendable {
   case tile, chat, button, page
   /// a line in the menu of an oracle, and what opens there (Oracle Desk, OracleMenu.swift)
   case oracle
+  /// a figure on the screen of the Mac, over all apps (Oracle One, Mascot.swift). Only for those that come with the app: words of a stranger there could pass for those of macOS
+  case screen
   /// the others come one day. Whoever names them, or one that nobody knows, has it said by `check`, and stands in the rest
-  public static let ready: Set<PluginPlace> = [.tile, .page, .oracle]
+  public static let ready: Set<PluginPlace> = [.tile, .page, .oracle, .screen]
 }
 /// How large a tile is. A plugin says with which it begins; the person changes it. Round is for the person alone: any tile can be made that small
 public enum PackSize: String, CaseIterable, Codable, Sendable {
@@ -57,7 +59,7 @@ public struct Plugin: Identifiable, Sendable {
   /// Oracle Desk's own pages and items: no plugin is called like one of them
   public static let taken: Set<String> = ["computers", "teams", "sessions", "works", "tasks", "canvas", "rooms", "voice", "ranks", "desk", "pins", "apps", "settings"]
   /// Those that come with the app. The host reads them out of its own bundle alone, and refuses an `add` under their names
-  public static let ours: Set<String> = ["plan-left", "who-waits", "deploys", "one-thing", "ready-words", "remind-me", "bud", "bring"]
+  public static let ours: Set<String> = ["plan-left", "who-waits", "deploys", "one-thing", "ready-words", "remind-me", "bud", "bring", "mascot"]
   /// Of ours those that are good for something with nothing allowed: they are on from the first start, as if nothing had been asked for, and what they want waits for the yes
   public static let ready: Set<String> = ["one-thing", "remind-me"]
   /// What one of ours is allowed from the first start: a wish that shows it nothing, comes only from a press, and does nothing but bring somebody to the front of this very page
