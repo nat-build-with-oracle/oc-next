@@ -171,6 +171,8 @@ import SwiftUI
   /// what came while the card was not open, and the newest of it for a moment
   private(set) var news = 0
   private(set) var word: String?
+  /// how high the bubble with that is
+  var tall: CGFloat = 0
   /// what was read last, and of whom: it is asked for again only when it has changed
   @ObservationIgnored private var mark: (of: String, etag: String?) = ("", nil)
   /// a conversation begun anew in the same pane is still the one that is looked at

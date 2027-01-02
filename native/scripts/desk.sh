@@ -34,7 +34,7 @@ size=1000x900 go spent "spent;watch=Tide;wait=2;tree=$out/spent.tree;press=Go on
 size=1000x900 go picks "smart;wait=1.5;tree=$out/picks0.tree;press=garden,;wait=.5;tree=$out/picks1.tree;press=All,;wait=.4;tree=$out/picks2.tree"; size=1000x900 go calls "level=tasks;wait=1;press=Board;wait=.6;press=Only Solis;wait=.5;tree=$out/calls.tree;press=Open Solis;wait=1;talk"
 size=1000x1100 go mission "watch=Solis;wait=2.5;mission;wait=.5;tree=$out/mission.tree;press=Yes, Friday;wait=1;sent;tree=$out/mission2.tree;watch=Tide;mission;wait=.5;tree=$out/mission3.tree;press=Ask for it;wait=1;sent"
 size=1000x860 go brim "watch=Petkeeper;stand=small;side=right;wait=.8;pull=942,802,500,12;wait=1;standing"
-size=1000x860 go under "watch=Petkeeper;stand=small;side=right;wait=.8;pull=942,802,500,120;wait=1;standing"
+size=1000x860 go brimless "watch=Petkeeper;stand=small;side=right;wait=.8;pull=942,802,500,120;wait=1;standing"
 size=834x1150 go both "watch=Solis/2;wait=.5;beside=Petkeeper;wait=.8;tree=$out/both.tree;both=Good night;wait=1;sent"
 size=834x1150 go face "watch=Solis/2;wait=.8;press=Ask for a picture;wait=1.5;sent;tree=$out/face.tree;pass=Good night;wait=.3;takes1=1;sent"
 go fold "level=computers;wait=.3;desk;press=garden, 2 teams;wait=.3;tree=$out/fold.tree;level=sessions;wait=.3;tree=$out/fold2.tree"
@@ -268,7 +268,7 @@ grep -Eo 'StaticText "((Yesterday|Today) )?[0-9]{2}:[0-9]{2}" at [0-9]+,-?[0-9]+
 check "by the clock" order '^in order 1$'
 check "what one writes there goes to all of them, and the field says so" every.tree 'TextArea "To all 3 places"' && check "  and it says how many have it" every2.tree '3 places have it'
 check "a click on a place reads that one alone" every3.tree 'move the database|Move the database' 'Button "Only '
-check "a face that is drawn to the upper edge opens as large as the window" brim '^STANDING full Petkeeper' && check "  let go under it, it stands there" under '^STANDING no one full . open  ' 
+check "a face that is drawn to the upper edge opens as large as the window" brim '^STANDING full Petkeeper' && check "  let go under it, it stands there" brimless '^STANDING no one full . open  ' 
 check "a picture is seen in the field before it goes, and can be taken out" bags1.tree '"look[.]png" at .* size 64x64' && check "all of them" bags1.tree 'Button "Remove second[.]png"' && check "a file, too" bags1.tree 'Button "Remove notes[.]txt"'
 check "they go with the words, without the one that was taken out" bags 'last: I see 1 picture[.] I am at this computer' && check "and stand in the chat as they were picked" bags2.tree 'Button "Look at look[.]png"' 'second[.]png' && check "the file by its name" bags2.tree 'StaticText "notes[.]txt"'
 check "a picture without a word goes to another computer" bag 'last: I see 1 picture[.] I am at kim@attic' && check "and the field is empty again" bag1.tree 'Look at look[.]png' 'Remove look'
@@ -280,8 +280,10 @@ check "a question there leads to its answers" screens.tree 'Button "Waits for yo
 check "whoever was written to from here stays in front of what ran after it" wrote '^RESTED Tide, Pigment, River'
 part() { awk -v n="NOTE $2" '$0 == n {on=1; next} /^NOTE /{on=0} on' "$out/$1" > "$out/$1.$2"; }
 for p in one left two third three open shut; do part faces $p; done; part crossed gone; for p in off back bar; do part pinned $p; done
-high_() { sed -nE 's/^Button "Tide, made small[.] Open" at [0-9]+,[0-9]+ size ([0-9]+)x([0-9]+).*/\1 \2/p' "$out/$1" | awk '$1 > 90 {print ($2 > 95 ? "tall" : "flat"), ($1 <= 300 ? "fits" : "wide")}' > "$out/$1.high"; }
+# (300 of words, and 17 of the tail that leads to the face)
+high_() { sed -nE 's/^Button "Tide, made small[.] Open" at [0-9]+,[0-9]+ size ([0-9]+)x([0-9]+).*/\1 \2/p' "$out/$1" | awk '$1 > 90 {print ($2 > 95 ? "tall" : "flat"), ($1 <= 317 ? "fits" : "wide")}' > "$out/$1.high"; }
 high_ sayshort.tree; high_ sayslong.tree; check "what a small one says in few words is one line" sayshort.tree.high '^flat fits$'; check "  and a long thing is not cut: its bubble grows, and stays beside the button for an idea" sayslong.tree.high '^tall fits$'
+sed -nE 's/^Button "Tide, made small[.] Open" at ([0-9]+),([0-9]+) size ([0-9]+)x([0-9]+).*/\2 \4/p' "$out/sayslong.tree" | awk '$1 + $2 > 900 {n++} END {print (NR == 0 ? "nobody" : (n > 0 ? "cut" : "whole"))}' > "$out/sayslong.foot"; check "  low down it moves up into the window, and is not cut" sayslong.foot '^whole$'
 check "three faces and no more: whoever was looked at longest ago goes" three '^FACES Harbor .* [|] Pigment .* [|] River [^|]*$' 'Tide'
 check "made small, somebody is a round face at the side" faces.one '^FACES Solis right small 1.00$' && check "the mouse takes it to the other side" faces.left '^FACES Solis left small 0[.][0-9]+$'
 high="$(sed -nE 's/^FACES Solis left small (0[.][0-9]+)$/\1/p' "$out/faces.left")"; row facesleft 'Solis, made small' > "$out/dropped"; check "  and it stands at the height where it was let go" dropped '^[0-9]+,(29[89]|30[012])$'
