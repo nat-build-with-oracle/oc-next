@@ -179,7 +179,7 @@ extension Stage {
     case "dump": print(dump(nav, store))
     #if os(macOS)
     // a screen of Claude Code out of a file: menu=FILE
-    case "menu": print(readsScreen(v))
+    case "menu": print(readsScreen(v)); print("SHOWS \(showsQuestion(v))")
     // the addresses a line of a chat leads to
     case "leads": print("LEADS \(v) => " + Markdown.inline(v).runs[\.link].compactMap { l, _ in l.map { $0.absoluteString.removingPercentEncoding ?? "" } }.joined(separator: " | "))
     // where the sessions of an account stand at the side of herdr, out of a made-up list

@@ -135,6 +135,8 @@ enum Level: String, CaseIterable {
   /// so far everything is unfolded, whatever way of grouping it is. nil: as that one has it
   private(set) var fold: Level?
   private(set) var turned: Set<String> { didSet { if remembers { UserDefaults.standard.set(turned.sorted(), forKey: "turned") } } }
+  /// by the oracle: when it was looked for and opened (sought), ms
+  var found: [String: Double] = Boot.shared.isStage ? [:] : UserDefaults.standard.dictionary(forKey: "sought") as? [String: Double] ?? [:] { didSet { if remembers { UserDefaults.standard.set(found, forKey: "sought") } } }
   /// when the line about who may sleep was put away (Smart.swift), seconds
   var hushed: Double = 0 { didSet { if remembers { UserDefaults.standard.set(hushed, forKey: "smartSleepHushed") } } }
   /// what the voice orb hears (VoicePage.swift). Only a real run opens a microphone
@@ -447,7 +449,19 @@ enum Level: String, CaseIterable {
     // Those with a rank stand in the order of it, also one that is here only because it stopped a moment ago (and is pinned, too): a second after a fifth looked like a mistake
     // Behind these the row goes on, as far as one draws it: whom one talked to last, the last one first
     let near = often + late(besides: line + often), told = Set(near.map(\.id)), all = near + recent(besides: line).filter { !told.contains($0.id) }.prefix(18).map { Busy(id: $0.id, all: [$0.all[0]]) }, heats = heats
-    return all.enumerated().sorted { (heats[$0.element.id]?.rank ?? .max, $0.offset) < (heats[$1.element.id]?.rank ?? .max, $1.offset) }.map(\.element)
+    let first = sought(besides: line), sought = Set(first.map(\.id))
+    return first + all.enumerated().filter { !sought.contains($0.element.id) }.sorted { (heats[$0.element.id]?.rank ?? .max, $0.offset) < (heats[$1.element.id]?.rank ?? .max, $1.offset) }.map(\.element)
+  }
+  /// Whom the person looked for and opened, by the oracle, and when, ms. For a day they stand first behind those at work (Nat, 2 Jan 2027: found and pressed, it should come into that row, too)
+  func sought(besides line: [Busy]) -> [Busy] {
+    let at = Set(line.map(\.id)), since = (Date.now.timeIntervalSince1970 - 86400) * 1000, now = found.filter { $0.value > since && !at.contains($0.key) }
+    guard !now.isEmpty else { return [] }
+    let all = machines.flatMap { m in m.sessions.filter { !$0.isAsleep && now[soul($0)] != nil }.map { Placed(session: $0, machine: m) } }
+    return once(all.sorted { said($0.session) > said($1.session) }).filter { now[$0.id] != nil }.sorted { now[$0.id]! > now[$1.id]! }.prefix(4).map { Busy(id: $0.id, all: [$0.all[0]]) }
+  }
+  func seeksOut(_ s: Session) {
+    let since = (Date.now.timeIntervalSince1970 - 86400) * 1000
+    found = found.filter { $0.value > since }.merging([soul(s): Date.now.timeIntervalSince1970 * 1000]) { $1 }
   }
   /// Whoever stopped last, within a day, the last one first, each at the place where that was: they stand behind those at work (Front.swift)
   func late(besides line: [Busy]) -> [Busy] {
