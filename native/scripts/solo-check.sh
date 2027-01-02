@@ -20,6 +20,7 @@ go every demo-co/solis-oracle "call=oracle:Solis;wait=.8;tree=$out/every.tree;pr
 go home demo-co/solis-oracle "where;ownhome;wait=1;where;tree=$out/home1.tree;shot=$out/home1.png;ownhome=issues;wait=.3;tree=$out/home2.tree;press=Three days of the meter are missing;wait=.8;tree=$out/home3.tree;shot=$out/home3.png;press=Talk about it;wait=.5;where;goes"
 go paper demo-co/solis-oracle "ownhome=pulls;wait=1;tree=$out/home5.tree;ownhome=labs;wait=.3;tree=$out/home6.tree;ownhome=inbox;wait=.3;press=the roof gate;wait=.8;tree=$out/home7.tree;press=Back;wait=.3;press=All read;wait=.3;tree=$out/home8.tree"
 go asks demo-co/solis-oracle "ownasks=why is my robot deaf;wait=1.5;tree=$out/asks1.tree;shot=$out/asks1.png;press=quiet bot;wait=.8;tree=$out/asks2.tree" --clerk /usr/bin/false
+go sky demo-co/solis-oracle "ownmap;wait=3;tree=$out/sky1.tree;ownmap=why is my robot deaf;wait=5;tree=$out/sky2.tree;press=Next;wait=2;tree=$out/sky3.tree;press=Read;wait=1;tree=$out/sky4.tree" --clerk /usr/bin/false --mascot icons/mascot
 go asksday demo-co/solis-oracle "ownasks=sunshine forecast;wait=1.5;tree=$out/asks3.tree"
 for w in one two; do for k in a b.part; do mkdir -p "$out/handed-$w/$k"; done; printf 'see https://example.com/gate' > "$out/handed-$w/a/-words.txt"; echo "six o'clock" > "$out/handed-$w/a/gate times.txt"; cp icons/desk.png "$out/handed-$w/a/gate.png"; echo half > "$out/handed-$w/b.part/half.txt"; done
 go handed demo-co/solis-oracle "handed=$out/handed-one;wait=1.5;tree=$out/handed1.tree;shot=$out/handed1.png;two"
@@ -61,6 +62,7 @@ check "  pull requests" home5.tree "comes from two models" && check "  labs" hom
 check "its memory is asked in a sentence, and finds what means that in other words" asks1.tree 'quiet bot' && check "  with the part that says so" asks1.tree 'hears nothing when two' && check "  and nothing that is about something else" asks1.tree 'the roof gate|roof gate opens' not && check "  a note opens from there" asks2.tree 'Talk about it'
 check "  both ways in one list, each note once" asks3.tree 'two models' && [ "$(grep -c 'Button "two models' "$out/asks3.tree")" = 1 ] && echo ok > "$out/once"; check "  once" once ok
 check "  the numbers are kept, and not the words" kept ok
+check "its notes are a sky" sky1.tree 'A map of [0-9]+ notes' && check "  asked, the kitten runs to the one that answers" sky2.tree 'quiet bot' && check "  then to the next one" sky3.tree 'Next 2/' && check "  and it is read there" sky4.tree 'Talk about it'
 check "what another app shared waits in the field of this oracle" handed1.tree 'gate times.txt' && check "  the picture, too" handed1.tree 'gate.png' && check "  and the words" handed '^TWO .*see https://example.com/gate' && check "  what is still on its way is left alone" handed1.tree 'half.txt' not
 ls "$out/handed-one" > "$out/handed.left"; check "  that stays there, and the rest is taken" handed.left '^b.part$' && check "  once" handed.left '^a$' not
 check "in Oracle Desk it asks for whom" handed2.tree 'Image "Forward"' && check "  and then it waits in that field" handed3.tree 'gate times.txt' && check "  of the one that was chosen" handeddesk '^TWO (left|right) River@'

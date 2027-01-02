@@ -60,6 +60,8 @@ import SwiftUI
   var homeTurn = 0
   /// the plugin that is open in its home (SoloApps.swift)
   var homeApp: String?
+  /// what the map is asked from outside
+  var mapAsk: String?
   /// what somebody else wants to have looked up in its memory (a check, the widget)
   var homeAsk: String?
   /// it has no app of its own yet, and the person is asked (OwnApp.swift)

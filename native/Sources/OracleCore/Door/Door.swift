@@ -154,6 +154,7 @@ import Observation
       case "POST /one/home": let w: DoorWords = try said(); return .json(try await reach.home(w.id))
       case "POST /one/home/read": let w: DoorWords = try said(); return .json(try await reach.homeRead(w.id, w.text ?? ""))
       case "POST /one/home/seek": let w: DoorWords = try said(); return .json(try await reach.homeSeek(w.id, w.text ?? ""))
+      case "POST /one/home/map": let w: DoorWords = try said(); return .json(try await reach.homeMap(w.id))
       case "POST /one/home/mean": let w: DoorWords = try said(); return .json(try await reach.homeMean(w.id, w.text ?? ""))
       // (only of the repository that is its own)
       case "POST /one/home/work": let w: DoorWords = try said(); return .json(try await reach.homeWork(w.id, w.text ?? ""))
