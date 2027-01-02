@@ -9,7 +9,7 @@ extension Scripts {
   private static func field(_ f: AgentKind.Field) -> String {
     f == .arrow ? #"""
       my ($i) = grep { $p[$_] =~ /^\x{203a}(?: |$)/ } reverse 0 .. $#p; unless (defined $i) { print "none\n"; exit }
-      my $ruled = $i && $p[$i - 1] =~ /^\x{2500}{10,}/; my ($e) = grep { $ruled ? $p[$_] =~ /^\x{2500}{10,}/ : $p[$_] !~ /\S/ } $i + 1 .. $#p; $e //= @p;
+      my $ruled = $i && $p[$i - 1] =~ /^\x{2500}{10,}/; if (!$ruled && $p[$i] =~ /^\x{203a} \d+\. /) { print "none\n"; exit } my ($e) = grep { $ruled ? $p[$_] =~ /^\x{2500}{10,}/ : $p[$_] !~ /\S/ } $i + 1 .. $#p; $e //= @p;
       my @r = @l[$i .. $e - 1]; for (@r) { s/\e\[2m.*?(?=\e\[(?:0|22)?m)//g; s/\e\[[0-9;]*m//g; s/^(?:\x{203a}| ) ?//; s/\s+(?:[\x{2191}\x{2193}]\s*)?$// }
       my $t = join "\n", @r; print $t !~ /\S/ ? "empty\n" : !$ruled || $t =~ /\[(?:Pasted Content \d|Image #\d)/ ? "odd\n$r[0]\n" : "words\n$t\n";
       """# : #"""
@@ -24,6 +24,28 @@ extension Scripts {
         $t .= ($cut ? "" : $r[$n - 1] ne "" && $next ne "" && $wide->($next) <= $w && $wide->($r[$n - 1]) + 1 + $wide->($next) > $w ? " " : "\n") . $r[$n] }
       print $t !~ /\S/ ? "empty\n" : !$is || $list || @r > 1 && @r > $all / 4 || $t =~ /[\x{1f4c4}\x{1f4f7}\x{1f5bc}] ?#\d|\[(?:Image|Paste)/ ? "odd\n$r[0]\n" : "words\n$t\n";
       """#
+  }
+  /// S: how its field stands, W: what stands in it
+  private static func reads(_ b: Body) -> String {
+    #"""
+    reads() { W=$(h pane read \#(b.pane) --source visible --format ansi | perl -CS -0777 -ne 's/\r//g; my @l = split /\n/; my @p = map { s/\e\[[0-9;]*m//gr } @l;
+      \#(field(b.kind.field))'); S=${W%%$'\n'*}; W=${W#"$S"}; W=${W#$'\n'}; }
+
+    """#
+  }
+  /// What stood in its field goes back into it, marked as pasted: there a line break would send it. Only when that field is there and empty. Typed into a list that has come up meanwhile, it would
+  /// choose something in it. (Who has begun to write there keeps what they have)
+  static func puts(_ b: Body, _ draft: String) -> String {
+    still(b) + "h() { herdr --session \(b.hsession) \"$@\" </dev/null; }\n" + reads(b) + #"""
+    i=0
+    while [ $i -lt 12 ]; do
+      i=$((i + 1)); reads
+      case $S in empty) D=\#(quoted(draft)); h pane send-text \#(b.pane) "$(printf '\033[200~%s\033[201~' "$D")" >/dev/null; exit;; words|odd) exit 0;; esac
+      sleep 0.4
+    done
+    exit 7
+
+    """#
   }
   /// Its work is stopped when the person knows of that (anyway), what was typed is told and its field emptied, its word for the end is typed as a person would type it, and its program is gone
   /// afterwards. Where anything else shows up it stays as it was. T: what stood in its field
@@ -41,11 +63,9 @@ extension Scripts {
         next if ($j->{session_id} // "") ne $id; (my $t = $j->{text} // "") =~ s/\s+//g; if (index($t, $w) >= 0) { print $j->{text}; exit 0 } } }
       exit 1' '\#(b.session)' "$N" \#(quoted(b.cwd)) '\#((b.file ?? "").utf8.map { String(format: "%02x", $0) }.joined())') || { h pane send-keys \#(p) Up >/dev/null; stop '\#(PurrError.wordsStand)' 8; }
     """# : "D=$W"
-    return #"""
+    return reads(b) + #"""
     stop() { echo "$1" >&2; exit "$2"; }
     busy() { local g="$(h agent get \#(p))"; \#(busy); }
-    reads() { W=$(h pane read \#(p) --source visible --format ansi | perl -CS -0777 -ne 's/\r//g; my @l = split /\n/; my @p = map { s/\e\[[0-9;]*m//gr } @l;
-      \#(field(k.field))'); S=${W%%$'\n'*}; W=${W#"$S"}; W=${W#$'\n'}; }
     first() { reads; printf '%s\n' "$W" | head -n 1; }
     back() { [ -z "$D" ] || h pane send-text \#(p) "$(printf '\033[200~%s\033[201~' "$D")" >/dev/null; }
     D=; i=0

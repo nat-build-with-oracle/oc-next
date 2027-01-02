@@ -471,8 +471,8 @@ public final class Reach: Reaching, @unchecked Sendable {
       herd.all = Dictionary(bodies.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
       // (who stopped just now may have stopped with a question: herdr takes some of those for a rest)
       for b in herd.all.values where Self.rests(b) && old.all[b.id].map({ $0.status == "working" }) == true { ended.append(b.id) }
-      shown = shown.filter { herd.all[$0].map(Self.rests) == true }
-      for s in shown.union(asking.keys) { if let b = herd.all[s], ["done", "idle"].contains(b.status) { herd.all[s]!.status = "blocked" } }
+      shown = shown.filter { rising[$0] != nil || herd.all[$0].map(Self.rests) == true }
+      for s in shown.union(asking.keys) { if let b = herd.all[s], Self.isStill(b) { herd.all[s]!.status = "blocked" } }
       return (old, herd, helpers.values.flatMap(\.asks), answers.values.map { var a = $0; a.lines = Reading.lines(listed, of: a.account, own: mySelf); return a }.sorted { ($0.account.isHere ? 0 : 1, $0.host, $0.user) < ($1.account.isHere ? 0 : 1, $1.host, $1.user) })
     }
     let souls = now.souls
@@ -590,10 +590,14 @@ public final class Reach: Reaching, @unchecked Sendable {
   /// Chats with a question on the screen that neither herdr nor the transcript tells of: Claude Code 2.1.358 writes several questions at once into its transcript only when they are
   /// answered, and where the session has a name herdr calls it idle (Nat, 2 Jan 2027: the chat said "ready", and no word could be sent)
   private var shown: Set<String> = []
-  private static func rests(_ b: Body) -> Bool { ["done", "idle"].contains(b.status) && b.can(.hides) && !b.pane.isEmpty }
+  /// (Codex asks about its hooks before anything else, and then herdr does not know what it does)
+  private static func isStill(_ b: Body) -> Bool { ["done", "idle"].contains(b.status) || b.kind.holds && b.status == "unknown" }
+  private static func rests(_ b: Body) -> Bool { isStill(b) && b.can(.hides) && !b.pane.isEmpty }
+  /// one that was woken, and asks something before it takes words
+  func asksFirst(_ s: String) { _ = lock.withLock { shown.insert(s) } }
   /// looks at the terminal of one that rests, once
   private func seesQuestion(_ s: String) async {
-    guard let b = lock.withLock({ herd.all[s] }), Self.rests(b), let now = try? await screen(s), Reading.showsQuestion(now) else { return }
+    guard let b = lock.withLock({ herd.all[s] }), Self.rests(b), let now = try? await screen(s), Reading.showsQuestion(now, b.kind.field) else { return }
     if lock.withLock({ shown.insert(s).inserted }) { publish() }
   }
   private func hears(_ s: String, _ asks: Bool, _ tag: String) {
@@ -626,13 +630,16 @@ public final class Reach: Reaching, @unchecked Sendable {
       case .trust: throw PurrError(status: 422, message: PurrError.trust)
       case .asks: throw PurrError(status: 409, message: PurrError.asks)
       }
-      try await types(text, files: files, into: s)
-      if let d = lock.withLock({ words[s] == 1 ? due.removeValue(forKey: s) : nil }), let b = try? pane(s) { await writes(d, b) }
-      return
+      return try await types(text, files: files, into: s)
     }
     try await types(text, files: files, into: s, onlyFree: !now)
   }
   private func types(_ text: String, files: [String], into s: String, onlyFree: Bool = false) async throws {
+    try await goes(text, files, s, onlyFree)
+    // (what stood in the field of one that was woken comes after the words that woke it)
+    if let d = lock.withLock({ (words[s] ?? 0) < 2 ? due.removeValue(forKey: s) : nil }), let b = try? pane(s) { await writes(d, b) }
+  }
+  private func goes(_ text: String, _ files: [String], _ s: String, _ onlyFree: Bool) async throws {
     let b = try pane(s)
     var paths: [String] = []
     // (status 0: the message counts as not sent, and goes out again when the person says so. In the line it would try for ever)

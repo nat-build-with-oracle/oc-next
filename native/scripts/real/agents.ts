@@ -144,6 +144,12 @@ const apps: Bun.Subprocess[] = [], uuid = /([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a
 /** which conversations Codex has open, and the one that omp has noted for its terminal */
 const locks = (w: string) => walk(w === "omx-project" ? join(folder(w), ".omx/runtime") : join(home, ".codex/thread-writer-locks")).filter(f => f.includes("/thread-writer-locks/")).map(f => f.replace(/\.lock$/, "")).filter(f => uuid.test(f))
 const noted = (w: string) => walk(join(home, ".omp/agent/terminal-sessions")).map(f => text(f).split("\n")).find(l => l[0]?.endsWith(`/${w}-oracle`))?.[1] ?? ""
+/** Codex asks first whether it may run the hooks of omx and herdr. Yes; true: its field stands there. (On a busy computer the question comes seconds after the field) */
+const greets = async (w: string) => {
+  const t = (await screen(w)).join("\n")
+  if (/Lifecycle hooks from/.test(t)) await keys(w, "Escape"); else if (/› 2\. Trust all/.test(t)) await keys(w, "Enter"); else if (/› 1\. Review hooks/.test(t)) await keys(w, "2")
+  return /^› Ask Codex to do/m.test(t)
+}
 let starting: Promise<void> = Promise.resolve()
 const end = async () => { for (const w of lanes) step(w, "quit"); await Bun.sleep(300); for (const a of apps) a.kill(9); await herdr("server", "stop"); server.kill(); brain.kill() }
 setTimeout(async () => { check("it is through in three minutes and a half", false); await end(); process.exit(failed) }, 210_000).unref()
@@ -160,15 +166,12 @@ await Promise.all(lanes.map(async w => {
     // (plain Codex without the server that it would set up beside it: that one is 400 MB in each new home, and looks for a newer one of itself)
     await herdr("pane", "run", pane[w], kind(w) === "codex" ? "codex --no-daemon -m gpt-5.5" : w === "omx-rest" ? "omx --direct --high" : "omx --direct")
     // (a new home: Codex asks first whether it may run herdr's hook. It draws its field, then the question over it, and listens to keys a moment later: a Return that comes too early takes the first line)
-    for (let calm = 0, i = 0; i < 60 && calm < 3; i++) {
-      await Bun.sleep(400); const t = (await screen(w)).join("\n"); calm = /^› Ask Codex to do/m.test(t) ? calm + 1 : 0
-      if (/Lifecycle hooks from/.test(t)) await keys(w, "Escape"); else if (/› 2\. Trust all/.test(t)) await keys(w, "Enter"); else if (/› 1\. Review hooks/.test(t)) await keys(w, "2")
-    }
+    for (let calm = 0, i = 0; i < 60 && calm < 3; i++) { await Bun.sleep(400); calm = await greets(w) ? calm + 1 : 0 }
     // (nothing is said to it here: Codex tells herdr which conversation it has with its first message, and that one shall come from the app)
     await Bun.sleep(600)
   }
   // (which conversation it is: what herdr says of it, or else what the program itself has laid down)
-  const isThere = await until(async () => { const v = (await agent(w))?.agent_session?.value ?? ""; told[w] = !!v; id[w] = uuid.exec(v || (kind(w) === "omp" ? noted(w) : locks(w).find(f => !before.includes(f)) ?? ""))?.[1] ?? ""; return !!id[w] }, 20000)
+  const isThere = await until(async () => { if (kind(w) !== "omp") await greets(w); const v = (await agent(w))?.agent_session?.value ?? ""; told[w] = !!v; id[w] = uuid.exec(v || (kind(w) === "omp" ? noted(w) : locks(w).find(f => !before.includes(f)) ?? ""))?.[1] ?? ""; return !!id[w] }, 20000)
   next(); if (!isThere) return check(`${w}: it is there`, false, { agent: await herdr("agent", "get", pane[w]), screen: await screen(w) })
   if (kind(w) === "omp") { await Bun.sleep(1500); told[w] = !!(await agent(w))?.agent_session }
   const data = join(out, w, "data"); mkdirSync(data); writeFileSync(join(data, "places.json"), '{"accounts":[],"purrbots":[],"asksHerdr":false}'); writeFileSync(join(out, w, "steps"), "")

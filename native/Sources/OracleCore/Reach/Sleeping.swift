@@ -218,7 +218,7 @@ extension Reach {
       r = p
       remember(p)
     }
-    var picked = 0, pressed = 0, calm = 0, gone = 0, ran = false
+    var picked = 0, pressed = 0, calm = 0, asks = 0, gone = 0, ran = false
     for n in 0..<200 {
       await look(a)
       let s = String(decoding: try await shell.run(nap.kind.holds ? Scripts.glanceOrGone(r) : Scripts.glance(r), in: a, wait: 10), as: UTF8.self)
@@ -227,7 +227,9 @@ extension Reach {
       if gone > 2, ran || n > 12 { book.change { $0[nap.session]?.opened = nil }; _ = try await shell.run(Scripts.ended(r), in: a, wait: 15); gone = 0 }
       // (Codex draws its field first, and then what it has to ask over it. There it has to stand for a moment)
       calm = Reading.hasField(s, nap.kind.field) ? calm + 1 : 0
-      if let b = awake(a).first(where: { $0.hsession == r.session && $0.pane == r.pane }), calm > (nap.kind.holds ? 2 : 0) || Reading.isSignedOut(s) {
+      // (or it asks something before it takes words, as Codex does about its hooks after an update. It is awake then, and the question stands in its chat like any other)
+      asks = nap.kind.holds && !Reading.asksForTrust(s) && Reading.menu(s, nap.kind.field) != nil ? asks + 1 : 0
+      if let b = awake(a).first(where: { $0.hsession == r.session && $0.pane == r.pane }), calm > (nap.kind.holds ? 2 : 0) || asks > 2 || Reading.isSignedOut(s) {
         // (its launch script may have taken up another conversation)
         guard b.session == nap.session || nap.isBlank == true else { book.change { $0[nap.session]?.opened = nil }; throw PurrError(status: 409, message: PurrError.taken) }
         // (words that are sent go in before what stood in its field, and herdr takes them some seconds later than a person could type them)
@@ -235,6 +237,7 @@ extension Reach {
         if nap.by == nil, lock.withLock({ words[nap.session] ?? 0 > 0 }) { _ = try? await shell.run(Scripts.ready(r), in: a, wait: 60) }
         if lock.withLock({ let waits = words[nap.session] ?? 0 > 0; if waits { due[nap.session] = nap.draft }; return !waits }) { await writes(nap.draft, b) }
         settles(nap, b)
+        if asks > 2 { asksFirst(b.session) }
         return Woken(opened: Reading.isSignedOut(s) ? .signedOut(b) : .ready(b), pane: r)
       }
       // a long talk of some days ago: Claude Code offers a summary in its place. It is the same talk or none
@@ -249,8 +252,13 @@ extension Reach {
   }
   private func stands(_ nap: Nap, _ r: NewPane, _ o: Opened) -> Woken { book.change { $0[nap.session]?.opened = r }; return Woken(opened: o, pane: r) }
   /// what stood in its field, without a Return after it
-  /// (Codex and omp get it marked as pasted: there a line break would send it)
-  func writes(_ draft: String?, _ b: Body) async { if let d = draft, !d.isEmpty { _ = try? await shell.run(Scripts.type(b, b.kind.holds ? "\u{1b}[200~\(d)\u{1b}[201~" : d), in: b.account, wait: 15) } }
+  func writes(_ draft: String?, _ b: Body) async {
+    guard let d = draft, !d.isEmpty else { return }
+    guard b.kind.holds else { _ = try? await shell.run(Scripts.type(b, d), in: b.account, wait: 15); return }
+    if (try? await shell.run(Scripts.puts(b, d), in: b.account, wait: 20)) != nil { return }
+    // (something is asked there first, about its hooks after an update: it goes in when the person has answered)
+    Task { for _ in 0..<60 { try? await Task.sleep(for: .seconds(10)); if (try? await shell.run(Scripts.puts(b, d), in: b.account, wait: 20)) != nil { return } } }
+  }
   private func settles(_ nap: Nap, _ b: Body) {
     book.change { all in all[nap.session] = nil; for k in all.keys where all[k]!.account == b.account && all[k]!.cwd == nap.cwd { all[k]!.beside.append(b.session) } }
     if let m = nap.keeps { Task { _ = try? await shell.run(Scripts.keeps(b, minutes: m), in: b.account, wait: 20) } }

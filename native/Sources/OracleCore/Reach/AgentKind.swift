@@ -67,11 +67,11 @@ public struct AgentKind: Identifiable, Equatable, Sendable {
     one: ["--model", "--permission-mode", "--effort", "--name", "-n", "--agent", "--agents", "--settings", "--setting-sources", "--system-prompt", "--system-prompt-file", "--append-system-prompt", "--append-system-prompt-file", "--fallback-model", "--autocompact", "--debug-file"],
     many: ["--add-dir", "--allowedTools", "--allowed-tools", "--disallowedTools", "--disallowed-tools", "--tools", "--mcp-config", "--plugin-dir", "--channels", "--dangerously-load-development-channels", "--betas"])))
   /// omx (oh-my-codex) is this one, too: it starts Codex, and herdr sees Codex. Its own switches stand here with those of Codex
-  static let codex = AgentKind(id: "codex", name: "Codex", can: [.sleeps], field: .arrow, program: Program(name: "codex", starter: "omx", bye: "/quit", again: "resume", switches: Switches(
+  static let codex = AgentKind(id: "codex", name: "Codex", can: [.sleeps, .hides], field: .arrow, program: Program(name: "codex", starter: "omx", bye: "/quit", again: "resume", switches: Switches(
     gone: ["--last", "--all", "--include-non-interactive", "--direct", "--tmux", "--hotswap"], goneWith: ["--image", "-i", "--worktree", "-w"],
     one: ["--config", "-c", "--enable", "--disable", "--remote", "--remote-auth-token-env", "--env", "--model", "-m", "--local-provider", "--profile", "-p", "--sandbox", "-s", "--cd", "-C", "--add-dir", "--ask-for-approval", "-a", "--custom"], many: [])))
   /// oh-my-pi
-  static let omp = AgentKind(id: "omp", name: "omp", can: [.sleeps], field: .corner, program: Program(name: "omp", bye: "/exit", again: "--resume", switches: Switches(
+  static let omp = AgentKind(id: "omp", name: "omp", can: [.sleeps, .hides], field: .corner, program: Program(name: "omp", bye: "/exit", again: "--resume", switches: Switches(
     gone: ["--continue", "-c", "--from-claude", "--from-codex", "--from-agy", "--print", "-p"], goneWith: ["--resume", "-r", "--session", "--restore", "--session-id", "--resume-prefix", "--fork", "--goal", "--export", "--alias"],
     one: ["--model", "--smol", "--slow", "--plan", "--provider", "--api-key", "--system-prompt", "--system-prompt-template", "--append-system-prompt", "--agent-name", "--provider-session-id", "--prompt-cache-key", "--session-dir", "--output-schema",
       "--output-schema-mode", "--config", "--add-dir", "--hook", "--skill", "--skills", "--extension", "-e", "--trusted-extension", "--plugin-dir", "--profile", "--cwd", "--mode", "--models", "--tools", "--only-mcp", "--thinking", "--approval-mode",

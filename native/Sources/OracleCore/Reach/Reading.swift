@@ -344,6 +344,8 @@ enum Reading {
     }
     return plainMenu(Array(lines[(rule.map { $0 + 1 } ?? 0)...]))
   }
+  /// (what Codex and omp ask is known by the keys under it in any case)
+  static func showsQuestion(_ screen: String, _ f: AgentKind.Field) -> Bool { switch f { case .lines, .unknown: showsQuestion(screen); case .arrow, .corner: menu(screen, f) != nil } }
   /// for one that is said to rest: besides the choices the keys that answer them have to stand in the last lines
   static func showsQuestion(_ screen: String) -> Bool {
     let end = screen.replacingOccurrences(of: "\u{1B}\\[[0-9;?]*[A-Za-z]", with: "", options: .regularExpression).components(separatedBy: "\n").filter { !$0.allSatisfy(\.isWhitespace) }.suffix(4)
