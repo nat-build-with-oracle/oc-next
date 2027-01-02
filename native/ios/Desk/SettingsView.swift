@@ -53,7 +53,7 @@ struct SettingsView: View {
           Toggle(L("Dock ในหน้าอื่น: 4 ตัวที่คุยบ่อยสุด", "Dock on the other pages: the four you talk to most"), isOn: Binding(get: { desk.docks }, set: { desk.docks = $0 }))
           Picker(L("ภาษา", "Language"), selection: $p.lang) { Text("ไทย").tag(Lang.th); Text("English").tag(Lang.en) }
           Picker(L("หน้าจอ", "Appearance"), selection: $p.look) { Text(L("ตามเครื่อง", "Automatic")).tag(Look.auto); Text(L("สว่าง", "Light")).tag(Look.light); Text(L("มืด", "Dark")).tag(Look.dark) }
-        } footer: { if let v = Bundle.main.object(forInfoDictionaryKey: "CalVer") as? String, !v.isEmpty { Text("Oracle Desk \(v)") } }
+        } footer: { if let v = Bundle.main.object(forInfoDictionaryKey: "CalVer") as? String, !v.isEmpty { Text("\(StoreEdition.desk) \(v)") } }
       }
       .navigationTitle(L("ตั้งค่า", "Settings")).navigationBarTitleDisplayMode(.inline)
       .toolbar { ToolbarItem(placement: .confirmationAction) { Button(L("เสร็จ", "Done")) { dismiss() }.mark(.close) } }
