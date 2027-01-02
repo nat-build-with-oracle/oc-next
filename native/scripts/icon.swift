@@ -39,7 +39,9 @@ let dark: [String: Look] = [
 let tinted = Look(top: rgb(0x2C2C2C), bottom: rgb(0x0E0E0E), bubble: rgb(0xE8E8E8), star: rgb(0x1A1A1A), rim: rgb(0, 0), lit: rgb(0x8A8A8A))
 let args = CommandLine.arguments
 // Oracle One and Oracle Desk wear a picture (icons/art, drawn by AI, the word set by us); the marks above are for the others, and for whoever chooses one in the settings
-let art = args.count > 2 ? NSImage(contentsOfFile: "icons/art/\(args[1]).jpg")?.cgImage(forProposedRect: nil, context: nil, hints: nil) : nil
+// (a path is the picture itself: that of an oracle with an app of its own, scripts/solo.sh)
+let isOwn = args.count > 1 && args[1].contains("/")
+let art = args.count > 2 ? NSImage(contentsOfFile: isOwn ? args[1] : "icons/art/\(args[1]).jpg")?.cgImage(forProposedRect: nil, context: nil, hints: nil) : nil
 let kind = args.count == 4 ? args[3] : "", phone = ["phone", "dark", "tinted"].contains(kind)
 guard args.count == 3 || phone, let look = kind == "tinted" ? tinted : (kind == "dark" ? dark : looks)[art == nil ? args[1] : args[1] == "one" ? "one" : "desk-gold"] else { print("usage: icon.swift maus|grok|open|one|desk|desk-gold|desk-lab|desk-teal|desk-violet|desk-paper|desk-grey out.png [phone|dark|tinted]"); exit(2) }
 
@@ -62,7 +64,9 @@ if let art {
   c.saveGState()
   c.addPath(shape); c.clip()
   c.interpolationQuality = .high
-  c.draw(art, in: phone ? tile.insetBy(dx: -2, dy: -2) : tile)
+  // (one that is not square fills the tile, and its longer side is cut)
+  let room = phone ? tile.insetBy(dx: -2, dy: -2) : tile, k = max(room.width / CGFloat(art.width), room.height / CGFloat(art.height)), w = CGFloat(art.width) * k, h = CGFloat(art.height) * k
+  c.draw(art, in: CGRect(x: room.midX - w / 2, y: room.midY - h / 2, width: w, height: h))
   // (tinted: only how light it is counts)
   if kind == "tinted" { c.setBlendMode(.saturation); c.setFillColor(rgb(0x808080)); c.fill(tile.insetBy(dx: -4, dy: -4)) }
   c.restoreGState()

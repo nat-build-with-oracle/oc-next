@@ -36,7 +36,8 @@ extension Desk {
   /// those that are seen: the megaphone stands in the place of the last one
   var cards: [Watch] { horn == nil ? laidFull.map { [$0] } ?? opened : [other].compactMap { $0 }.filter(\.isBeside) }
   /// (closed or made small it fills nothing any more)
-  var filled: Watch? { horn == nil ? opened.first { $0 === filling } : nil }
+  /// (in the app of one oracle its card is the window)
+  var filled: Watch? { horn == nil ? opened.first { Solo.isOn || $0 === filling } : nil }
   /// (on glass the keys would come up and take half of what was just won: only who writes already keeps them)
   func fills(_ w: Watch) { filling = filled === w ? nil : w; if !Hand.hasTouch || w.focus.hasCursor { w.focus.call() } }
   var areTwo: Bool { cards.count + (horn == nil ? 0 : 1) == 2 }

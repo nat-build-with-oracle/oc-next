@@ -19,9 +19,11 @@ struct OracleDeskApp: App {
     // (whoever looks around among the made-up ones sees the Dock, as at a first start. Nothing of it is kept: these are the person's own settings)
     if boot.store.isDemo, !boot.isStage { desk.docks = true }
     (self.reach, self.desk) = (reach, desk)
-    // (a run for a picture or a check has one only when it is told where)
+    // (an app for one oracle: a computer where it does not live is asked once in a while only)
+    if Solo.isOn { reach.only = { Solo.mayBeMine($0) } }
+    // (a run for a picture or a check has one only when it is told where. And the command `desk` means Oracle Desk, never the app of one oracle)
     let asked = ProcessInfo.processInfo.environment["OC_NEXT_DESK_SOCK"] != nil
-    control = !asked && (boot.isStage || boot.store.isDemo) ? nil : Control.desk(Control.path) { await desk.answer($0) }
+    control = Solo.isOn || !asked && (boot.isStage || boot.store.isDemo) ? nil : Control.desk(Control.path) { await desk.answer($0) }
     boot.ownStep = { n, v in if n == "thumb" { ThumbSpots.show(v); return true }; if n == "speed" { Self.time(desk, v); return true }; if await ShareSteps.step(n, v) { return true }; return await desk.step(n, v) }
     boot.ownChat = { desk.shows($0) }
     // Whoever closes the app ends its shares: the server and the friend hear of it before it is gone, and for that the words need a moment to leave
@@ -47,20 +49,24 @@ struct OracleDeskApp: App {
     UserDefaults.standard.setVolatileDomain(d, forName: UserDefaults.argumentDomain)
   }
   var body: some Scene {
-    Window(Lab.isOn ? "Oracle Desk Lab" : "Oracle Desk", id: "main") {
+    Window(Solo.name ?? (Lab.isOn ? "Oracle Desk Lab" : "Oracle Desk"), id: "main") {
+      if Solo.isOn { SoloRoot(desk: desk, reach: reach).frame(minWidth: 420, minHeight: 480).trafficLights(x: 20, y: 26) } else {
       // (whoever has nobody of their own on the page has nothing to go to meanwhile)
       Root(desk: desk, reach: reach).takesPacks(desk).under(visit: desk.machines.contains { !$0.sessions.isEmpty || !$0.asleep.isEmpty }).frame(minWidth: 420, minHeight: 480).trafficLights(x: 20, y: 26)
+      }
     }
     .windowStyle(.hiddenTitleBar).defaultSize(width: 760, height: 820)
     .commands {
       CommandGroup(replacing: .newItem) {
+        if !Solo.isOn {
         Button(L("เปิด session…", "New session…")) { Visits.shared.stepsAside(); if desk.opener == nil { desk.start() } }.keyboardShortcut("n")
         Button(L("หา oracle…", "Find an Oracle…")) { Visits.shared.stepsAside(); if desk.seek == nil { desk.seeks() } else { desk.seek = nil } }.keyboardShortcut("k")
         Divider()
         Button(L("เข้าแชทจากลิงก์ที่คัดลอกไว้", "Join a Chat from the Copied Link")) { Visits.shared.opensCopied() }
+        }
       }
       CommandGroup(replacing: .toolbar) {
-        PageKeys(desk: desk)
+        if !Solo.isOn { PageKeys(desk: desk) }
       }
     }
     Settings { SettingsView(desk: desk) }
@@ -112,7 +118,7 @@ struct Root: View {
 }
 
 /// is the window on the screen? One that nobody sees need not ask every computer every four seconds
-private struct Seen: NSViewRepresentable {
+struct Seen: NSViewRepresentable {
   let then: (Bool) -> Void
   final class Watcher: NSView {
     var then: (Bool) -> Void = { _ in }

@@ -10,6 +10,10 @@ calver *args:
 app name="one":
     native/scripts/app.sh {{quote(name)}}
 
+# an app for one oracle alone, with its name and its picture: just solo demo-co/solis-oracle, and --install puts it into ~/Applications
+solo oracle *args:
+    native/scripts/solo.sh {{quote(oracle)}} {{args}}
+
 # Oracle Desk on made-up computers, nothing of yours: just demo, or just demo --lang th
 demo *args:
     cd native && swift run -c release --scratch-path .build-release OracleDesk --demo {{args}}

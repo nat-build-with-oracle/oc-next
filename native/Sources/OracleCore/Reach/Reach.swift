@@ -155,6 +155,11 @@ public final class Reach: Reaching, @unchecked Sendable {
 
   public var places: Places { lock.withLock { _places } }
   /// seconds between two looks. Who asks for more of them gets the first one at once
+  /// An app for one oracle says whom it is about. A computer that answered and does not have it is then asked in every fifteenth round alone: it may have moved in there since. nil: everybody counts
+  public var only: (@Sendable (_ soul: String) -> Bool)? { get { lock.withLock { _only } } set { lock.withLock { _only = newValue } } }
+  private var _only: (@Sendable (String) -> Bool)?
+  /// inside the lock
+  private func isIdle(_ a: Account) -> Bool { guard let only = _only, answers[a]?.answer == .ok, answers[a]?.silent == nil, let all = seen[a] else { return false }; return !all.contains { only($0.soul) } }
   public var every: Double {
     get { lock.withLock { _every } }
     set { if lock.withLock({ let was = _every; _every = newValue; return newValue < was }) { Task { await lookAround(first: false) } } }
@@ -209,7 +214,7 @@ public final class Reach: Reaching, @unchecked Sendable {
     beside?.wants()
     await withTaskGroup(of: Void.self) { g in
       // (one that struggles is not helped by being asked again at once)
-      for a in now where lock.withLock({ (again[a] ?? .distantPast) <= .now }) { g.addTask { await self.look(a, isRound: true) } }
+      for a in now where lock.withLock({ (again[a] ?? .distantPast) <= .now && (first || !isIdle(a)) }) { g.addTask { await self.look(a, isRound: true) } }
       for u in places.purrbots.compactMap({ URL(string: $0) }) where ["http", "https"].contains(u.scheme) && u.host != nil { g.addTask { await self.ask(u) } }
     }
     // (now, and not when they were put on the list: those who answer at once may be there before a page has seen that they were asked)

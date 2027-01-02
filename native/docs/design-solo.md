@@ -1,0 +1,35 @@
+# An app for one oracle
+
+Oracle Desk shows everybody. Sometimes one wants one oracle alone: its own icon in the Dock, its own window, and nobody else in it. `scripts/solo.sh` makes such an app.
+
+```sh
+cd native
+scripts/solo.sh demo-co/solis-oracle              # dist/Solis.app
+scripts/solo.sh demo-co/solis-oracle --install    # and into ~/Applications
+```
+
+or `just solo demo-co/solis-oracle`. The repository alone does as well (`solis-oracle`): then it is that one of whatever owner. `--name` and `--picture` say another name and another picture; else they are those the
+oracle has set itself (`~/.config/oc-next/avatars/solis-oracle.png` and `.name`).
+
+## What it is
+
+**The same program as Oracle Desk**, with a name, an icon and a bundle id of its own, and a word in its `Info.plist` that says whose it is (`OracleSolo`; `OracleKit/Solo.swift`). So whatever Oracle Desk learns about a
+chat, these apps have with the next build, and there is no second chat to look after.
+
+- **Its card is the window** (`OracleDesk/SoloRoot.swift`): every computer and worktree it is on, chat, mission, canvas and screen. ⌘1 to ⌘9 go to its places.
+- **It opens by itself**, at the place of the last time. While that one is there, nobody is moved to another place: the words in the field are meant for that one.
+- **Nobody else comes in.** What would open another oracle opens it in Oracle Desk. Nothing makes the card smaller or closes it.
+- **A number on the icon** says how many of its places wait for an answer. With the window out of sight it is up to a minute old.
+- **It is nowhere:** the window says so, and finds it as soon as somebody opens it in herdr.
+
+## What it leaves alone
+
+- The command `desk` and the address `oracle-desk://` are Oracle Desk's. An app for one oracle takes neither, so both can be open.
+- It runs no plugins and keeps no door for an iPad.
+- **A computer where the oracle does not live is asked once a minute**, not every four seconds (`Reach.only`). With five such apps open each computer would else be asked five times as often. So an oracle
+  that moves in on another computer is seen there after a minute at the latest.
+- Pins, names, pictures and what was read are shared with the other apps, as they share them among themselves.
+
+`solo.sh` never writes over an app that is not its own, whatever that is called, and the one before goes to `~/.tombstones/oc-next`. Apps made by it do not update themselves: run it again.
+
+On the Mac alone so far. Proof: `scripts/solo-check.sh`.

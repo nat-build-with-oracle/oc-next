@@ -56,7 +56,7 @@ struct Idea: View {
         if desk.pad.jotted > 0, giving?.isBusy != true { Image(systemName: "checkmark.circle.fill").font(.system(size: 14)).foregroundStyle(T.done) }
         Txt(words, .small, T.text2).lineLimit(2).fixedSize(horizontal: false, vertical: true)
         Spacer(minLength: 8)
-        Button(L("ดูทั้งหมด", "See all")) { close(); desk.show(.tasks) }.buttonStyle(Pill(height: 32)).fixedSize()
+        if !Solo.isOn { Button(L("ดูทั้งหมด", "See all")) { close(); desk.show(.tasks) }.buttonStyle(Pill(height: 32)).fixedSize() }
       }.padding(.leading, 20).padding(.trailing, 12).padding(.vertical, 10).frame(minHeight: Hand.press + 8)
     }.background(T.bar, in: .rect(cornerRadius: 24, style: .continuous)).overlay(RoundedRectangle(cornerRadius: 24, style: .continuous).strokeBorder(T.ink(0.12), lineWidth: 0.5)).shadow(color: .black.opacity(0.35), radius: 26, y: 10)
       .accessibilityElement(children: .contain).accessibilityLabel(L("จดไอเดีย", "Write an idea down"))
@@ -80,7 +80,7 @@ extension Desk {
   /// over a face that stands at that corner, and over its bubble as long as it says something
   var thumbLift: CGFloat { isPhone ? 0 : faces.filter { $0.side == .left && $0.high > 0.8 }.map { max(Hand.bubble + 20, $0.word == nil ? 0 : $0.tall + 12) }.max() ?? 0 }
 }
-extension Desk { var showsIdea: Bool { opener == nil && slate.near == nil && !isCarrying && crossing == nil && (list != .tasks || pad.isBoard && !pad.isSplit && !pad.isOver) } }
+extension Desk { var showsIdea: Bool { !Solo.isOn && opener == nil && slate.near == nil && !isCarrying && crossing == nil && (list != .tasks || pad.isBoard && !pad.isSplit && !pad.isOver) } }
 
 /// For the left thumb: the same as the bar above. It says where one is; a press goes on to the next, and held it shows them all (ThumbGrid.swift)
 struct Turner: View {
