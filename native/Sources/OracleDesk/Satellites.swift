@@ -17,9 +17,12 @@ struct Satellite: Identifiable {
   var isHere = false
   /// in orange: so many questions wait behind it
   var asks = 0
+  /// an app in the ring has the colour of its sign
+  var ground: Color? = nil
 }
 
 extension Desk {
+  static let bud = "bud"
   /// Always the same ones in the same order, so that a hand finds them without reading. What is there only now and then stands in the list
   func satellites(_ o: OracleMenu.Open, most: Int = OracleMenu.mostPlaces) -> (deeds: [Satellite], places: [Satellite]) {
     let s = o.session, many = o.spots.count > 1, here = many ? o.spots.first { $0.id == s.id }.map { " · " + called($0, among: o.spots) } ?? "" : ""
@@ -38,6 +41,8 @@ extension Desk {
     }
     let order = ["wake", "chat", "shot", "task", "sprout"]
     deeds.sort { order.firstIndex(of: $0.id)! < order.firstIndex(of: $1.id)! }
+    // (the one app that stands here: under More, and there under More again, nobody found it. Nat, 2 Jan 2027. Its line goes into a chat, so whoever sleeps has none)
+    if !s.isAsleep, let p = packs(for: soul(s)).first(where: { $0.id == Self.bud }) { deeds.append(Satellite(id: p.id, what: .deed(p.symbol), name: p.name, full: L("แตกหน่อเป็น oracle ตัวใหม่", "A new oracle out of this one") + here, ground: p.colour.fill)) }
     deeds.append(deed("list", "ellipsis", L("เพิ่มเติม", "More"), L("เพิ่มเติม", "More"), asks: o.rows.first(where: \.asks).flatMap { Int($0.value ?? "") } ?? 0))
     guard many else { return (deeds, []) }
     let some = o.spots.count > most ? Array(o.spots.prefix(most - 1)) : o.spots
@@ -161,7 +166,7 @@ struct Satellites: View {
   @ViewBuilder private func disc(_ s: Satellite, _ isOn: Bool, _ z: CGFloat) -> some View {
     switch s.what {
     case .deed(let symbol):
-      Circle().fill(isOn ? T.accent : T.text).frame(width: z, height: z).overlay { Image(systemName: symbol).font(.system(size: z * 0.38, weight: .semibold)).foregroundStyle(isOn ? .white : T.onText) }
+      Circle().fill(isOn ? T.accent : s.ground ?? T.text).frame(width: z, height: z).overlay { Image(systemName: symbol).font(.system(size: z * 0.38, weight: .semibold)).foregroundStyle(isOn || s.ground != nil ? .white : T.onText) }
         .overlay(alignment: .topTrailing) { if s.asks > 0 { Text("\(s.asks)").font(.system(size: 12, weight: .bold)).foregroundStyle(.white).padding(.horizontal, 5).frame(minWidth: 20, minHeight: 20).background(T.needs, in: .capsule).overlay(PillRim(T.page, lineWidth: 2).padding(-1)).offset(x: 5, y: -4) } }
         .shadow(color: .black.opacity(0.3), radius: 8, y: 3)
     case .spot(let p):
