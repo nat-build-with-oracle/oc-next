@@ -163,7 +163,7 @@ extension Desk {
     let all = machines.flatMap { m in m.sessions.map { Placed(session: $0, machine: m) } }, me = w.chat.flatMap { c in all.first { $0.session.session == c } }
     let word = w.who ?? "", hits = word.isEmpty || word == "me" ? me.map { [$0] } ?? [] : find(word)
     guard let p = hits.count == 1 ? hits[0] : hits.first(where: { $0.id == me?.id }) else { return hits.isEmpty ? .no(word.isEmpty || word == "me" ? "whom? You are nobody this app sees at work" : "nobody awake is called \(word)", []) : .no("\(word) is more than one: say which", hits.map { "\(address($0)) \($0.id)" }) }
-    guard canSleep(p.session) else { return .no("\(address(p)) cannot sleep: only Claude Code can", []) }
+    guard canSleep(p.session) else { return .no("\(address(p)) cannot be let sleep from here", []) }
     if p.id == me?.id {
       Task { [weak self] in
         for _ in 0..<600 {

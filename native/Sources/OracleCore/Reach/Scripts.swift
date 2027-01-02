@@ -22,7 +22,7 @@ enum Scripts {
       $f = codex($s); return ($f, "codex") if $f; ($f) = glob("$ENV{HOME}/.omp/agent/sessions/*/*_$s.jsonl"); return $f ? ($f, "omp") : () }
   """#
   /// Which conversation goes on in a pane of Codex or omp where herdr does not say it: `held("session", pane => "omp", ...)` gives pane => [id, file]. (Codex tells it with its first message, and a
-  /// newer herdr loses what omp tells it, 2 Jan 2027.) Both have a file open that names it: Codex a lock, from the first moment on, and omp the conversation itself. Before omp has written there its
+  /// newer herdr loses what omp tells it, 2 Jan 2027.) Both have a file open that names it: Codex a lock (one with the server beside it, as it is without "--no-daemon", leaves that to the server: it is known from its first message on), and omp the conversation itself. Before omp has written there its
   /// own note for that terminal says it, if it is about the folder it runs in. No "'" in here: it stands in between two of them
   static let held = #"""
   sub held { my ($h, %kind) = @_; my $id = qr/[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}/; my (%at, %in, %open, %told, %out, $who); my $same = sub { my @a = stat $_[0]; @a ? "$a[0] $a[1]" : "" };

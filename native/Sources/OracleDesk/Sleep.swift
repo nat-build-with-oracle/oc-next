@@ -312,7 +312,7 @@ struct WakeStrip: View {
     VStack(alignment: .leading, spacing: 8) {
       if let w = r.stands[s.id] {
         if case .trust = w.opened {
-          Txt(L("Claude Code ถามว่าเชื่อถือไฟล์ในโฟลเดอร์นี้ไหม", "Claude Code asks whether it may trust the files in this folder"), .body.weight(.semibold), T.needsText).fixedSize(horizontal: false, vertical: true)
+          Txt(Say.asksForTrust(s.kind), .body.weight(.semibold), T.needsText).fixedSize(horizontal: false, vertical: true)
           HStack(spacing: 8) { Button(L("เชื่อถือ", "Trust them")) { Task { await r.trust(s.id, true, desk.reach) } }.buttonStyle(Pill(kind: .primary, height: 36)); Button(L("ไม่ ให้หลับต่อ", "No, let it sleep on")) { Task { await r.trust(s.id, false, desk.reach) } }.buttonStyle(Pill(height: 36)) }
         } else { Txt(Say.problem("it did not wake"), .body, T.needsText).fixedSize(horizontal: false, vertical: true) }
       } else if let t = r.trouble[s.id] { Txt(t, .small, T.danger).fixedSize(horizontal: false, vertical: true) }

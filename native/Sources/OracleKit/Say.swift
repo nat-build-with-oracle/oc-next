@@ -220,6 +220,15 @@ import OracleCore
     if has("herdr is not installed") { return L("เครื่องนี้ยังไม่มี herdr จึงยังไม่เห็น AI ที่นั่น", "It has no herdr yet, so its agents cannot be seen.") }
     return why
   }
+  /// what one of its kind cannot do, and why, where there is a reason
+  public static func cannot(_ k: AgentKind, _ it: AgentKind.Can) -> String {
+    switch it {
+    case .sleeps: L("ยังให้ \(k.name) หลับจากแอปนี้ไม่ได้", "\(k.name) cannot be let sleep from here.")
+    case .tokens: L("\(k.name) ล็อกอินครั้งเดียวทั้งบัญชี ตั้ง token แยกให้ตัวเดียวไม่ได้", "\(k.name) signs in once for the whole account: one alone cannot have a token of its own.")
+    default: L("\(k.name) ยังทำแบบนี้จากแอปนี้ไม่ได้", "\(k.name) cannot do this from here.")
+    }
+  }
+  public static func asksForTrust(_ k: AgentKind) -> String { L("\(k.name) ถามว่าเชื่อถือไฟล์ในโฟลเดอร์นี้ไหม", "\(k.name) asks whether it may trust the files in this folder") }
   public static func problem(_ s: String) -> String {
     switch s {
     // Oracle One: the line to one of many computers broke, or to the Mac that goes there. Nobody knows whether the words arrived
@@ -238,9 +247,13 @@ import OracleCore
     case "somebody else has taken it up": return L("มีโปรเซสอื่นเปิดบทสนทนานี้ไปแล้ว ไม่ได้เปลี่ยนอะไร", "Another process has taken up this conversation. Nothing was changed.")
     case "its conversation is not there any more": return L("ไฟล์บทสนทนานี้ไม่อยู่บนเครื่องนั้นแล้ว", "Its conversation is not on that computer any more.")
     case "its herdr session does not run": return L("herdr ของทีมนี้ไม่ได้เปิดอยู่บนเครื่องนั้น เปิดก่อนแล้วค่อยปลุก", "The herdr of its team does not run on that computer. Start it there, then wake it.")
-    case "it did not end": return L("Claude Code ยังไม่ยอมปิด มันยังตื่นอยู่เหมือนเดิม", "Claude Code did not end. It is awake as before.")
+    case "it did not end": return L("โปรแกรมของมันยังไม่ยอมปิด มันยังตื่นอยู่เหมือนเดิม", "Its program did not end. It is awake as before.")
     case PurrError.paneStays: return L("มันหลับแล้ว แต่เทอร์มินัลเปล่าของมันยังเปิดค้างอยู่ ปิดเองได้ใน herdr", "It sleeps, but its empty terminal stays open. You can close it in herdr.")
+    // (an older Oracle One on the Mac)
     case "only Claude Code can sleep": return L("ให้หลับได้เฉพาะ Claude Code", "Only Claude Code can sleep.")
+    case PurrError.wordsStand: return L("มีข้อความพิมพ์ค้างอยู่ในเทอร์มินัลของมัน และเก็บไว้ให้ไม่ได้ มันจึงยังตื่นอยู่ ส่งหรือลบข้อความนั้นก่อน", "Half-written words stand in its terminal, and they cannot be kept for it. So it stays awake: send or clear them first.")
+    case PurrError.listStands: return L("เทอร์มินัลของมันเปิดรายการหรือหน้าต่างอื่นอยู่ มันจึงยังตื่นอยู่ ปิดหน้านั้นก่อน", "Its terminal shows a list or a dialog instead of its text field. So it stays awake: close that first.")
+    case PurrError.noWayBack: return L("omx ตัวนี้ตั้งค่าไว้เฉพาะโปรเจกต์ของมัน และ omx เปิดบทสนทนาแบบนี้ต่อเองไม่ได้ จึงให้ตื่นไว้", "This omx was set up for its project only, and omx cannot take up such a conversation again. It stays awake.")
     case "it did not wake": return L("มีอะไรรอคำตอบอยู่บนจอของมัน ตอบที่เทอร์มินัลก่อน", "Something on its screen waits for an answer. Answer it in its terminal first.")
     case "needs a purrbot there": return L("ปลุกหรือให้หลับได้เมื่อมี purrbot บนเครื่องนั้น", "Only a purrbot on that computer can wake it, or let it sleep.")
     case "too long to read while it sleeps": return L("แชทนี้ยาวเกินไปที่จะอ่านตอนหลับ", "This chat is too long to read while it sleeps.")
@@ -273,7 +286,12 @@ import OracleCore
     case "the question did not take the answer": return L("เทอร์มินัลไม่รับคำตอบ ไปตอบที่เทอร์มินัลนั้นแทน", "The terminal did not take the answer. Answer it there.")
     case "no folder": return L("ยังไม่รู้ว่า oracle นี้อยู่โฟลเดอร์ไหน", "The folder of this oracle is not known")
     case "not in a team": return L("มอบงานได้เฉพาะ oracle ที่อยู่ในทีม", "Only an oracle in a team can take a task")
-    default: return s
+    default:
+      if let (k, it) = PurrError.cannot(s) { return cannot(k, it) }
+      // (omx' own rule; also one that was ended by force leaves its mark there)
+      if s.hasPrefix(PurrError.wentAgain), s.contains("session_pointer_owner_conflict") { return L("omx เปิดได้ทีละตัวต่อหนึ่งโฟลเดอร์ และมีอีกตัวถือโฟลเดอร์นี้อยู่ มันยังหลับอยู่ ปิดตัวนั้นก่อนแล้วปลุกใหม่", "omx lets only one run in a folder, and another one has this folder. It sleeps on: end that one first, then wake it.") }
+      if s.hasPrefix(PurrError.wentAgain) { let why = s.dropFirst(PurrError.wentAgain.count + 2); return L("ปลุกแล้ว แต่โปรแกรมของมันปิดตัวเองทันที มันยังหลับอยู่", "It was woken, and its program ended again at once. It sleeps on.") + (why.isEmpty ? "" : L(" โปรแกรมบอกว่า: \(why)", " Its program said: \(why)")) }
+      return s
     }
   }
 

@@ -104,6 +104,15 @@ extension Stage {
       turn.takes(id, reach, p.first ?? "", p.count > 1 ? p[1] : nil)
       for _ in 0..<900 where turn.isGoing { try? await Task.sleep(for: .milliseconds(50)) }
       print("THOUGHT \(now) | \(turn.trouble ?? "")")
+    // Oracle One: the open chat goes to sleep (sleep=anyway: also when something stops with it), and comes up again
+    case "sleep", "wake":
+      guard let id = nav.current?.session, let reach = store.api as? any Reaching else { return false }
+      let mark = name == "sleep" ? "SLEPT" : "WOKE"
+      do {
+        if name == "sleep" { try await reach.sleep(id, anyway: v == "anyway"); print(mark) } else {
+          switch try await reach.rouse(id).opened { case .ready(let b): print("\(mark) \(b.session)"); case .trust: print("\(mark) trust"); case .signedOut: print("\(mark) signed out"); case .asks(let s): print("\(mark) asks \(Transcript.oneLine(s, 300))") }
+        }
+      } catch { print("\(mark) trouble: \(error.localizedDescription)") }
     case "say": if let c = nav.chat { store.say(v, to: c) }
     case "draft": nav.conversation?.draft = v
     case "send": if let c = nav.chat { store.send(c) }

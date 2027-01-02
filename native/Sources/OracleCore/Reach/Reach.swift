@@ -381,10 +381,12 @@ public final class Reach: Reaching, @unchecked Sendable {
       // (it is not newer than what is known here: that one is fresh enough, and the next one is on its way)
       if let other, lock.withLock({ asOf[a].map { other.began <= $0 && $0 <= .now } ?? false }) { return }
       var news = other, read = other.flatMap { Reading.look($0.said, a) }
-      if read == nil {
+      // (once more when somebody was let sleep while it was on its way: it still saw that one awake)
+      for n in 0..<(read == nil ? 2 : 0) {
         let began = Date.now, d = try await shell.run(Scripts.look(known), in: a, wait: 15)
         news = Overheard.Heard(began: began, ended: .now, said: d)
         read = Reading.look(d, a)
+        guard n == 0, lock.withLock({ asOf[a].map { began < $0 && $0 <= .now } ?? false }) else { break }
       }
       guard let r = read, let news else { throw PurrError(status: 0, message: "no answer") }
       beside?.tells(a, news)

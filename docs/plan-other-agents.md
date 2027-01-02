@@ -59,17 +59,18 @@ in and type.
 
 ### A better road for Codex, tried
 
-Codex has a server of its own (`codex app-server --listen …`), and a Codex in a terminal can join it (`codex --remote …`). Both of them together are t3code's road *with* a terminal. On 2 January a person's Codex in herdr and a
-second program were at the same conversation, with Codex 0.180.0:
+Codex has a server of its own, and since 0.180.0 a plain `codex` starts it by itself and joins it. Its socket lies in the home of Codex (`app-server-control/app-server-control.sock`). That is t3code's road *with* a terminal: on
+2 January a small program of ours sat down at the conversation of a Codex that ran in herdr, and nothing had to be started for it.
 
-- what the second one said stood in the terminal as if it had been typed there, and the answer came to both;
-- a question stood in the terminal and arrived as a record (`item/tool/requestUserInput`, with its choices). The second one answered with the word "Blue": the question went away in the terminal and Codex went on. No key, no
-  screen;
-- the state comes by itself: `active`, `active` and `waitingOnUserInput`, `idle`;
-- herdr still knew the state, and no longer which conversation it was: Codex' hooks run in the server then, outside the terminal.
+- What it said stood in the terminal as if it had been typed there, and the answer came to both.
+- A question stood in the terminal and arrived as a record (`item/tool/requestUserInput`, with its choices). It was answered with the word "Blue": the question went away in the terminal and Codex went on. No key, no screen.
+- The state comes by itself: `active`, `active` and `waitingOnUserInput`, `idle`.
 
-Not tried: omx over it, a yes or no to a command, and what happens when one of the two ends. It is marked experimental, and somebody has to start that server. So it is no step yet, but the place where reading screens could end
-for Codex one day (#198). omp has `/collab` for the same wish; that one goes through a relay, by default one on the internet, and so it is for a person to decide.
+**An omx is not on it**: it hands settings of its own to Codex, and such a Codex keeps to itself. That is also why an omx holds the lock of its conversation itself, and for a plain Codex the server does: that one is in the list
+from its first message on.
+
+Not tried: a yes or no to a command, and what happens when the terminal closes. Its makers call it experimental. So it is no step yet, but the place where reading screens could end for Codex one day (#198). omp has `/collab` for
+the same wish; that one goes through a relay, by default one on the internet, and so it is for a person to decide.
 
 ## What works, and what it takes
 
@@ -78,7 +79,7 @@ folder is named.
 
 | | Claude Code | omx | omp |
 |---|---|---|---|
-| **listed** | **today.** By the id that herdr tells; without herdr's hook by the newest file of its folder | **built**, also before its first message, where herdr knows of no conversation yet: Codex holds `<CODEX_HOME>/thread-writer-locks/<id>.lock` open from the start, and `held` in `Scripts.swift` looks which files a program has open | **built.** herdr tells it as a path, `{"kind":"path","value":"…/sessions/<folder>/<time>_<id>.jsonl"}`, or not at all (below): then the open file says it, and before anything was said its note `~/.omp/agent/terminal-sessions/<tty>` |
+| **listed** | **today.** By the id that herdr tells; without herdr's hook by the newest file of its folder | **built**, also before its first message, where herdr knows of no conversation yet: the Codex of an omx holds `<CODEX_HOME>/thread-writer-locks/<id>.lock` open from the start, and `held` in `Scripts.swift` looks which files a program has open | **built.** herdr tells it as a path, `{"kind":"path","value":"…/sessions/<folder>/<time>_<id>.jsonl"}`, or not at all (below): then the open file says it, and before anything was said its note `~/.omp/agent/terminal-sessions/<tty>` |
 | **state**: at work, asks, done | **today** | **built** with `--direct`; in tmux **no**. What herdr says is not always right (below), so the end of its file counts, too: `task_started`, `task_complete`, `turn_aborted` | **built**, with herdr's extension and without it: omp writes its state into its title, `π > …` rests, `π ! …` asks, a wheel in that place is work |
 | **chat read** | **today** | **today.** What omx tells the model itself comes as `developer` and is left out | **built.** One JSON object in a line: `message` with `role` and `content` (`text`, `thinking`, `toolCall`), `toolResult` with `toolCallId`. `model_usage` and `custom` are not for reading |
 | **message sent**, also while it works | **today** | **built** with `--direct`; while it works it goes into the running answer. A last word like `@name` or `$skill` opens a list, and the list takes the Return: a space behind it closes the list | **built.** At work it shows `Steering · 1` and takes it when the answer ends. The same space behind `@README.md` or a path |

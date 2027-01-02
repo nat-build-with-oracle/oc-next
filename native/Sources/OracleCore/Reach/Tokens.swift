@@ -107,7 +107,7 @@ extension Reach {
   /// hears then. What ran in its background does not come back by itself
   public func restart(_ s: String, token: String?, words: String?) async throws -> Woken {
     let b = try pane(s), id = b.id, talk = b.session
-    guard b.can(.tokens) else { throw PurrError(status: 422, message: PurrError.noClaude) }
+    guard b.can(.tokens) else { throw PurrError(status: 422, message: PurrError.cannot(b.kind, .tokens)) }
     var was: String?
     if let token {
       guard Scripts.isWord(token) else { throw PurrError(status: 400, message: "no such token") }

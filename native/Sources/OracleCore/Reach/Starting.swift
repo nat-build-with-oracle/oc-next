@@ -138,16 +138,18 @@ extension Scripts {
   private static func herdr(_ r: NewPane) -> String { "herdr --session \(r.session)" }
   /// what stands on its screen
   static func glance(_ r: NewPane) -> String { path + "\(herdr(r)) pane read \(r.pane) --source visible </dev/null\n" }
-  /// "Yes, I trust this folder" is looked for with the cursor, and taken only when the cursor stands on it: "No, exit" is the first one
-  static func trust(_ r: NewPane) -> String { take(r, "I trust this folder") }
-  /// the choice with these words
-  static func take(_ r: NewPane, _ words: String) -> String {
-    path + #"""
+  /// "Yes, I trust this folder" is looked for with the cursor, and taken only when the cursor stands on it: "No, exit" is the first one. (Codex has other words for it)
+  static func trust(_ r: NewPane) -> String { take(r, Reading.trusts) }
+  /// the choice with these words, or with one of these
+  static func take(_ r: NewPane, _ words: String) -> String { take(r, [words]) }
+  private static func take(_ r: NewPane, _ any: [String]) -> String {
+    let words = any.map { "-e '\($0)'" }.joined(separator: " ")
+    return path + #"""
     i=0
     while [ $i -lt 8 ]; do
       i=$((i + 1)); s=$(\#(herdr(r)) pane read \#(r.pane) --source visible </dev/null)
-      printf '%s' "$s" | grep -qF '\#(words)' || { echo 'it does not ask any more' >&2; exit 9; }
-      printf '%s' "$s" | grep -F '\#(words)' | grep -qF '❯' && { \#(herdr(r)) pane send-keys \#(r.pane) Enter </dev/null; exit; }
+      printf '%s' "$s" | grep -qF \#(words) || { echo 'it does not ask any more' >&2; exit 9; }
+      printf '%s' "$s" | grep -F \#(words) | grep -qE '❯|›' && { \#(herdr(r)) pane send-keys \#(r.pane) Enter </dev/null; exit; }
       \#(herdr(r)) pane send-keys \#(r.pane) Down </dev/null; sleep 0.3
     done
     echo 'the question did not take the answer' >&2; exit 7
@@ -180,7 +182,9 @@ extension Reading {
     let w = l.split(separator: " ").map(String.init)
     return w.count == 4 && w.dropFirst().allSatisfy(Scripts.isWord) ? NewPane(account: a, session: session, workspace: w[1], pane: w[2], name: w[3]) : nil
   }
-  static func asksForTrust(_ screen: String) -> Bool { screen.contains("I trust this folder") }
+  /// how Claude Code and Codex call the yes to "may I trust the files here"
+  static let trusts = ["I trust this folder", "1. Trust and continue"]
+  static func asksForTrust(_ screen: String) -> Bool { trusts.contains { screen.contains($0) } }
   static func isSignedOut(_ screen: String) -> Bool { screen.range(of: #"Not logged in|[Rr]un /login"#, options: .regularExpression) != nil }
   /// a list with a cursor in it stands there
   static func waits(_ screen: String) -> Bool { ["esc to cancel", "enter to confirm", "enter to continue"].contains { screen.localizedCaseInsensitiveContains($0) } }

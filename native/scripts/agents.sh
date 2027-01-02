@@ -3,7 +3,7 @@
 # stand-in for the model (scripts/real/model.ts). No account; none of your oracles is touched, nothing is installed, nothing leaves this computer. What is not there is left out, and that is said.
 # Worth a run after every update of omx, Codex, omp or herdr. What was found out by hand: docs/plan-other-agents.md
 #   swift build --scratch-path .build-one --product OracleOne && scripts/agents.sh      ends with the number of failures
-# Five lanes side by side, about a minute and a half. ONLY="omp", or some of them: "omx-asks omx-project" (real/agents.ts). KEEP=1 leaves its home there.
+# Nine lanes side by side, about two minutes: what is read and sent, what it asks, and sleep and waking. ONLY="omp", or some of them: "omx-asks omx-rest" (real/agents.ts). KEEP=1 leaves its home there.
 # OMP=/where/it/is/bin/omp takes an omp that is not in the path, and HERDR=/another/herdr another herdr
 set -uo pipefail
 cd "$(dirname "$0")/.."
