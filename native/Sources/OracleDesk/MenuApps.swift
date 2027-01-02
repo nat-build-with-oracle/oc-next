@@ -60,6 +60,8 @@ struct MenuApp: View {
   @State private var gone: String?
   @State private var problem: String?
   @State private var isLate = false
+  /// all of it is seen: there is nothing to scroll
+  @State private var isShort = false
   var body: some View {
     let p = desk.pack(id), seen = desk.shelf.opened[id], isOwn = p?.plugin?.places.contains(.oracle) == true
     VStack(alignment: .leading, spacing: 0) {
@@ -68,7 +70,7 @@ struct MenuApp: View {
         if let p { PackIcon(p.symbol, p.colour, size: Hand.hasTouch ? 30 : 24); Txt(p.name, .crew, T.text).lineLimit(1) }
         Spacer(minLength: 6)
         MenuFace(face: face, mood: Mood(now), size: Hand.hasTouch ? 26 : 22)
-      }.padding(.leading, 2).padding(.trailing, 8).padding(.vertical, 6)
+      }.padding(.leading, 2).padding(.trailing, 8).padding(.vertical, 6).modifier(MenuSlides(menu: desk.menu, grip: true))
       ScrollView {
         VStack(alignment: .leading, spacing: 0) {
           if let parts = seen?.parts, !parts.parts.isEmpty {
@@ -80,7 +82,8 @@ struct MenuApp: View {
           if !isOwn, let page = p?.page { Button { desk.menu.close(); desk.show(page) } label: { HStack(spacing: 6) { Text(L("เปิดหน้าของมัน", "Open its page")); Image(systemName: "arrow.up.forward").font(.system(size: 11, weight: .bold)) }.frame(maxWidth: .infinity) }.buttonStyle(Pill(height: Hand.deed + 4)).padding(.horizontal, 8).padding(.top, 12) }
         }.frame(maxWidth: .infinity, alignment: .leading).thinScrollers()
       }.scrollBounceBehavior(.basedOnSize).scrollIndicators(.never)
-      HStack { Txt(AppSign.mark(id), Role(11.5, line: 16, thai: 18), T.text3).lineLimit(1); Spacer(minLength: 8); if !isOwn, let f = p?.plugin?.fed { Txt(Desk.ago(Double(f.at) * 1000), Role(11.5, line: 16, thai: 18), T.text3) } }.padding(.horizontal, 10).padding(.top, 8).padding(.bottom, 5)
+        .onScrollGeometryChange(for: Bool.self) { $0.contentSize.height <= $0.containerSize.height + 1 } action: { isShort = $1 }.modifier(MenuSlides(menu: desk.menu, isOn: isShort))
+      HStack { Txt(AppSign.mark(id), Role(11.5, line: 16, thai: 18), T.text3).lineLimit(1); Spacer(minLength: 8); if !isOwn, let f = p?.plugin?.fed { Txt(Desk.ago(Double(f.at) * 1000), Role(11.5, line: 16, thai: 18), T.text3) } }.padding(.horizontal, 10).padding(.top, 8).padding(.bottom, 5).modifier(MenuSlides(menu: desk.menu))
     }.padding(6)
       .task(id: id) { await desk.shelf.opens(id, isOwn: isOwn, of: o.session.chat); try? await Task.sleep(for: .seconds(1)); isLate = !Task.isCancelled }
   }

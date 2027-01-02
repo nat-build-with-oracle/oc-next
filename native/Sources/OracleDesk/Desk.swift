@@ -425,6 +425,8 @@ enum Level: String, CaseIterable {
   let both = Both()
   /// the room that is open (Room.swift)
   var seats: Seats?
+  /// the room that waits while one talks with one of them alone, in full screen (Room.swift)
+  var aside: Aside?
   /// Whoever worked within a day and rests now. In front those the person wrote to from one of the apps in that time, the last one first: what runs by itself does not push
   /// them away. Behind them the others, the last to stop first. Not those who are at work: they stand before all of these
   func recent(besides busy: [Busy]) -> [Busy] {

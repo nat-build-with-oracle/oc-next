@@ -149,8 +149,10 @@ struct Sides: View {
   @State private var pressed: UUID?
   /// it was held first: until the mouse is up again it belongs to the menu, or goes to a side of the window
   @State private var isTaken = false
-  private struct Carried: Equatable { let id: UUID; var at: CGPoint, over = false }
+  private struct Carried: Equatable { let id: UUID; var at: CGPoint, over = false, up = false }
   static let space = "sides"
+  /// a face that is carried so high touches the upper edge. (None stands higher than 58 under it)
+  private static let brim: CGFloat = 44
   private static let full = Hand.bubble + 20
   /// put away it is smaller, and all of it is in sight: half a face is hard to tell
   static let tucked: CGFloat = 0.72
@@ -193,6 +195,7 @@ struct Sides: View {
       let all = desk.isPhone ? [] : desk.faces, places = Self.places(desk.placed, last: desk.lastAway, room), cross = CGPoint(x: room.midX, y: room.maxY - 76)
       ZStack(alignment: .topLeading) {
         Color.clear.allowsHitTesting(false)
+        if let c = carried { Brim(isOver: c.up) }
         if let c = carried {
           Image(systemName: "xmark").font(.system(size: 22, weight: .bold)).foregroundStyle(c.over ? .white : T.onText).frame(width: 64, height: 64).background(c.over ? T.danger : T.text, in: .circle).scaleEffect(c.over ? 1.9 : 1).opacity(c.over ? 0.9 : 1)
             .shadow(color: .black.opacity(0.35), radius: 14, y: 5).position(cross).transition(.scale(scale: 0.4).combined(with: .opacity)).accessibilityHidden(true)
@@ -206,13 +209,15 @@ struct Sides: View {
         }
       }
       .coordinateSpace(.named(Self.space)).opacity(ground.isFull ? 0 : 1).allowsHitTesting(!ground.isFull).accessibilityHidden(ground.isFull)
-      .moves(.spring(duration: 0.42, bounce: 0.3), "\(carried?.id.uuidString ?? "") \(carried?.over == true) \(ground) \(desk.lastAway?.id.uuidString ?? "") " + all.map { "\($0.id)\($0.side)\($0.stand)\($0.high)" }.joined(separator: " "))
+      .moves(.spring(duration: 0.42, bounce: 0.3), "\(carried?.id.uuidString ?? "") \(carried?.over == true) \(carried?.up == true) \(ground) \(desk.lastAway?.id.uuidString ?? "") " + all.map { "\($0.id)\($0.side)\($0.stand)\($0.high)" }.joined(separator: " "))
     }
     .onChange(of: desk.reach.board.looked, initial: true) { desk.meets() }.onChange(of: desk.reach.board.souls) { desk.meets() }
     .onChange(of: desk.pins.map(\.id)) { desk.setPins() }
     .onChange(of: desk.placed.map { "\($0.id)\($0.side)\($0.rest)\($0.high)\($0.isPin)" } + desk.two.map { $0.side + $0.spot }) { desk.few(); desk.remember() }
     // (the cross stands where the button for an idea is)
     .onChange(of: carried == nil) { desk.isCarrying = carried != nil }
+    .onChange(of: desk.filled == nil) { desk.comesBack() }
+    .sensoryFeedback(.impact(weight: .medium), trigger: carried?.up == true) { _, new in new }
     #if os(iOS)
     .onChange(of: isDrawn) { if !isDrawn { Task { try? await Task.sleep(for: .milliseconds(80)); if !isDrawn, carried != nil { carried = nil } } } }
     #endif
@@ -221,14 +226,15 @@ struct Sides: View {
     // (held still first, its menu came up: the finger is on its way to a line of that)
     guard !desk.menu.isOpen, desk.taking.held == nil else { if carried != nil { carried = nil }; return }
     let at = CGPoint(x: home.x + d.width, y: home.y + d.height)
-    carried = Carried(id: w.id, at: at, over: hypot(at.x - cross.x, at.y - cross.y) < 80)
+    carried = Carried(id: w.id, at: at, over: hypot(at.x - cross.x, at.y - cross.y) < 80, up: at.y < Self.brim)
   }
   /// more: how much further it would go by itself, flung
   private func ends(_ w: Watch, _ home: CGPoint, _ room: CGRect, _ d: CGSize, more: CGSize) {
     guard carried?.id == w.id else { return }
-    let over = carried?.over == true, at = CGPoint(x: home.x + d.width, y: home.y + d.height), to = CGPoint(x: at.x + more.width * 0.7, y: at.y + more.height * 0.4)
+    let over = carried?.over == true, up = carried?.up == true, at = CGPoint(x: home.x + d.width, y: home.y + d.height), to = CGPoint(x: at.x + more.width * 0.7, y: at.y + more.height * 0.4)
     carried = nil
     if over { return desk.drop(w) }
+    if up, let s = w.session { return desk.fills(with: s, alone: false) }
     let side: Watch.Side = to.x < room.midX ? .left : .right, rest = Self.rest(side, false, room), span = Self.span(room), out = side == .left ? -d.width : d.width
     let past = (side == .left ? rest - at.x : at.x - rest) > 12, pushed = side == w.side && out > 20 && out > abs(d.height)
     // behind the edge it is a tab: drawn out a little way it brings its card. (Carried further it is put somewhere)

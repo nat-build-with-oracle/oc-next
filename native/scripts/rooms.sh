@@ -1,6 +1,6 @@
 #!/bin/bash
 # Rooms in Oracle Desk: who sits together in herdr stands together in the app, side by side, and hears one word. On made-up computers, without a mouse. After a release build:   scripts/rooms.sh
-# EXE= another binary. Seventeen runs at the same time, about 30 seconds
+# EXE= another binary. Nineteen runs at the same time, about 30 seconds
 set -uo pipefail
 cd "$(dirname "$0")/.."
 exe="${EXE:-.build-release/release/OracleDesk}"; out="$(mktemp -d)"; n=0; bad=0
@@ -18,6 +18,8 @@ sips -s format png /System/Library/CoreServices/DefaultDesktop.heic --resampleWi
 go bag "room=evening;wait=2;tree=$out/empty.tree;roombag=$out/a.png;wait=1;tree=$out/bag.tree;roomsay=Look at this;wait=6;tree=$out/sent.tree;rooms" $R
 go lost "room=evening;wait=2;roombag=$out/nowhere.png;wait=1;roomsay=Look at this;wait=2;tree=$out/lost.tree;rooms" $R
 go speak "room=evening;wait=1;roomspeak;wait=.5;tree=$out/speak.tree" $R
+go alone "room=evening;wait=1.5;tree=$out/seat.tree;roomalone=Kettle;wait=1.5;standing;tree=$out/alone.tree;note=back;press=Back to the room evening-table;wait=2;standing;rooms;note=closed;roomalone=Atlas;wait=1.2;press=Close;wait=1.2;standing" $R
+go gone "room=evening;wait=1.5;roomalone=Kettle;wait=1.2;press=Home;wait=1.2;standing;note=other;room=evening;wait=1;roomalone=Kettle;wait=1;watch=Solis;wait=1;standing" $R
 go shape "room=evening;wait=1;tree=$out/shape.tree;shape=grid;shape=columns;shape=large;roomturn=1;wait=.5;tree=$out/shaped.tree;press=Make Lantern large;wait=.5;shape=;rooms" $R
 go out "room=evening;wait=1;room=;wait=.3;note=out;rooms" $R
 go night "room=evening;wait=2;roomsleep;wait=6;rooms;note=morning;roomwake;wait=1.5;rooms" $R
@@ -53,6 +55,10 @@ check "a word goes to everybody" say '^SEATS evening-table: Atlas read ([4-9]|3)
 check "its field does what the one of a chat does: a picture, and the voice" empty.tree 'Button "Attach a picture or a file"' && check "  while it listens one can throw it away" speak.tree 'Button "Throw it away"' && check "  a picture waits in it" bag.tree 'Button "Remove a.png"'
 n=$((n + 1)); if [ "$(grep -c 'Button "Look at a.png"' "$out/sent.tree")" = 4 ] && ! grep -q 'Remove a.png' "$out/sent.tree"; then echo "ok     and goes to all four"; else echo "NOT    and goes to all four"; bad=$((bad + 1)); fi
 check "  one that does not get there keeps the words back from everybody" lost 'Atlas read 2, Kettle read 2, Lantern read 2, Harbor read 2' && check "  and says so" lost.tree 'Nothing was sent yet'
+check "every seat has a button for one alone, as large as the window" seat.tree 'Button "Alone with Kettle, in full screen"' && check "  then only that one is there, and the room waits" alone '^STANDING full Kettle . open Kettle . room none, evening-table waits$'
+awk '/^NOTE back/{on=1;next} /^NOTE/{on=0} on' "$out/alone" > "$out/alone.back"; awk '/^NOTE closed/{on=1;next} on' "$out/alone" > "$out/alone.closed"; awk '/^NOTE other/{on=1;next} on' "$out/gone" > "$out/gone.other"; awk '/^NOTE other/{exit} 1' "$out/gone" > "$out/gone.home"
+check "  made small it is the room again, with all that was read" alone.back '^STANDING no one full . open  . room evening-table$' 'waits' && check "  " alone.back '^SEATS evening-table: Atlas read [2-9], Kettle read [2-9]' && check "  closed, too" alone.closed '^STANDING no one full . open  . room evening-table$'
+check "  who goes home from there is not called back" gone.home '^STANDING no one full .* room none$' 'evening-table waits' && check "  nor who goes to somebody else" gone.other '^STANDING .*open .*Solis.* room none$' 'waits'
 check "one that is left out does not hear it" one 'hear it: Atlas, Lantern, Harbor$'
 check "and has nothing new" one '^SEATS evening-table: Atlas read ([4-9]|3), Kettle read 2,'
 check "a command waits for the second press" command 'Harbor read 2 [|] hear it: .*[|] asked$'

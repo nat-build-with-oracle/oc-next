@@ -161,6 +161,9 @@ extension Desk {
     case "roomsay": seats?.both.draft = v; tellRoom()
     // roombag=FILE: into the field of the room. roomspeak: its microphone is on
     case "roombag": seats?.both.attach([URL(fileURLWithPath: v)], reach)
+    // roomalone=NAME: with this one alone, in full screen. standing: what fills the window, and whether a room waits
+    case "roomalone": if let w = seats?.all.first(where: { $0.session.flatMap { names[$0.id] }?.localizedCaseInsensitiveContains(v) == true }) { alone(w) } else { print("STAGE nobody called \(v) sits here") }
+    case "standing": print("STANDING " + (filled.map { "full \(called($0))" } ?? "no one full") + " | open " + opened.map(called).joined(separator: ", ") + " | room \(seats?.name ?? "none")" + (roomBehind.map { ", \($0.name) waits" } ?? ""))
     case "roomspeak": seats?.both.voice.pretends()
     case "roomout": if let s = seats?.all.compactMap(\.session).first(where: { names[$0.id]?.localizedCaseInsensitiveContains(v) == true }) { seats?.out.formSymmetricDifference([s.session]) } else { print("STAGE nobody here is called \(v)") }
     case "rooms":
