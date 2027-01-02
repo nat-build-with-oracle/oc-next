@@ -40,7 +40,7 @@ public struct GlanceView: View {
     HStack(spacing: 7) {
       if let face, !isPlain { face.resizable().scaledToFill().frame(width: 24, height: 24).clipShape(Circle()) }
       Text(g.name).font(.system(size: 13, weight: .semibold)).lineLimit(1)
-      if size == .large { Spacer(minLength: 4); time }
+      if size != .medium, !isEmpty { Spacer(minLength: 4); time }
     }
   }
   private var number: some View {
