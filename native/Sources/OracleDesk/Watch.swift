@@ -356,7 +356,8 @@ import SwiftUI
     bags.append(Bag(p.title, nil, reach, sent: p.name, size: p.bytes) { await Boot.shared.store.shown(p.file(small: false)) })
   }
   /// those of them that wait in some field here, whoever's it is: they are not to be deleted
-  var sentAgain: Set<String> { Set((bags + Self.keptBags.values.flatMap { $0 }).compactMap(\.sent)) }
+  var sentAgain: Set<String> { Self.sentAgain(bags) }
+  static func sentAgain(_ open: [Bag]) -> Set<String> { Set((open + keptBags.values.flatMap { $0 }).compactMap(\.sent)) }
   /// the pictures that were sent stand over the page, to choose from
   var showsSent = false
   func drop(_ b: Bag) { b.stops(); bags.removeAll { $0.id == b.id } }
@@ -416,10 +417,10 @@ import SwiftUI
       "Please set a picture of your own: in the app you are only letters so far. Use \(Self.facePart). If you have a picture already, take that one. If not, draw one that is you: square, one figure in the middle, no words in it. Look at it before you set it. Without that skill, put the picture into ~/.config/oc-next/avatars/, called like the folder of your repo (.png, under 5 MB). If you cannot draw, say what is in the way."), reach)
   }
   /// words that do not come from its field. What stands there stays, unless these did not get through: then they stand there, too
-  func says(_ words: String, _ reach: any Reaching) {
+  func says(_ words: String, with files: [Bag] = [], _ reach: any Reaching) {
     guard asks == nil else { return }
     let kept = (draft, bags)
-    (draft, bags) = (words, [])
+    (draft, bags) = (words, files)
     send(reach)
     (draft, bags) = kept
   }
@@ -1375,8 +1376,8 @@ struct Shots: View {
 }
 
 /// a picture or a file that goes with the next message: how far it is, and a way to take it out again
-private struct BagView: View {
-  let w: Watch, b: Watch.Bag
+struct BagView: View {
+  let b: Watch.Bag, drop: () -> Void
   var body: some View {
     let side = Watch.Bag.side, waits = !b.isUp && b.trouble == nil
     Group {
@@ -1388,7 +1389,7 @@ private struct BagView: View {
     .contentShape(Rectangle()).onTapGesture { if b.trouble != nil { b.start() } }
     .accessibilityElement(children: .ignore).accessibilityLabel(b.trouble != nil ? L("\(b.name) ยังไปไม่ถึง แตะเพื่อลองอีกครั้ง", "\(b.name) did not get there. Try again") : waits ? L("กำลังอัปโหลด \(b.name)", "Uploading \(b.name)") : b.name).accessibilityAddTraits(b.trouble != nil ? .isButton : [])
     .overlay(alignment: .topTrailing) {
-      Button { withAnimation(Motion.isLess ? nil : .easeOut(duration: 0.16)) { w.drop(b) } } label: { Image(systemName: "xmark").font(.system(size: 9, weight: .bold)).foregroundStyle(T.onText).frame(width: 20, height: 20).background(T.text, in: .circle).padding(4).frame(width: 40, height: 40, alignment: .topTrailing).contentShape(Rectangle()) }
+      Button { withAnimation(Motion.isLess ? nil : .easeOut(duration: 0.16)) { drop() } } label: { Image(systemName: "xmark").font(.system(size: 9, weight: .bold)).foregroundStyle(T.onText).frame(width: 20, height: 20).background(T.text, in: .circle).padding(4).frame(width: 40, height: 40, alignment: .topTrailing).contentShape(Rectangle()) }
         .buttonStyle(.plain).hand().accessibilityLabel(L("เอาออก \(b.name)", "Remove \(b.name)"))
     }
   }
@@ -1432,24 +1433,24 @@ private struct WriteBack: View {
       BoxOf(desk: desk, w: w, s: s, name: name)
       MindLine(desk: desk, w: w, s: s).padding(.vertical, -4)
       SlashList(desk: desk, accounts: [s.account], slash: w.slash, focus: w.focus, words: $w.draft)
-      if !w.bags.isEmpty { ScrollView(.horizontal) { HStack(spacing: 8) { ForEach(w.bags) { BagView(w: w, b: $0) } }.padding(.horizontal, 4).thinScrollers() }.scrollIndicators(.hidden).fixedSize(horizontal: false, vertical: true) }
+      if !w.bags.isEmpty { ScrollView(.horizontal) { HStack(spacing: 8) { ForEach(w.bags) { BagView(b: $0) { [b = $0] in w.drop(b) } } }.padding(.horizontal, 4).thinScrollers() }.scrollIndicators(.hidden).fixedSize(horizontal: false, vertical: true) }
       HStack(alignment: .bottom, spacing: 8) {
         HStack(alignment: .bottom, spacing: desk.isPhone ? 0 : 4) {
           if speaks {
             Button { v.drops() } label: { Image(systemName: "xmark").font(.system(size: 13, weight: .semibold)).foregroundStyle(T.text2).frame(width: 34, height: 34).frame(width: hit, height: hit).contentShape(Circle()) }.buttonStyle(.plain).hand().padding(.bottom, low).help(L("ทิ้งที่พูด", "Throw it away")).accessibilityLabel(L("ทิ้งที่พูด", "Throw it away"))
             Listening(v: v)
           } else {
-          plus.padding(.bottom, low).disabled(w.asks != nil && !apart || isAll).opacity((w.asks == nil || apart) && !isAll ? 1 : 0.35)
+          FieldPlus(desk: desk, attach: { w.attach($0, desk.reach) }, fetch: { w.attach($0, nil, desk.reach, $1) }, done: { w.focus.take() }, sent: { w.showsSent = true }).padding(.bottom, low).disabled(w.asks != nil && !apart || isAll).opacity((w.asks == nil || apart) && !isAll ? 1 : 0.35)
           ComposerField(text: $w.draft, focus: w.focus, placeholder: apart ? L("ให้ทำอะไรใน worktree ใหม่", "What to do in a new worktree") : isAll ? L("ถึงทั้ง \(spots.count) ที่", "To all \(spots.count) places") + (too.map { L(" · ", ". ") + $0 } ?? "") : hint, size: size, color: T.text, hint: T.text3, maxHeight: line * most, keys: keys, onFiles: { w.attach($0, desk.reach) }).padding(.vertical, (tall - line) / 2)
           }
-          if speaks {} else if !isEmpty, v.hasSpoken { mic(hit).padding(.bottom, low) } else if apart {
+          if speaks {} else if !isEmpty, v.hasSpoken { FieldEar(desk: desk, v: v, hit: hit, isMore: true, says: says).padding(.bottom, low) } else if apart {
             Button { w.isApart = false; w.focus.take() } label: { Image(systemName: "xmark").font(.system(size: 12, weight: .semibold)).foregroundStyle(T.text2).frame(width: 34, height: 34).frame(width: hit, height: hit).contentShape(Circle()) }
               .buttonStyle(.plain).hand().padding(.bottom, low).help(L("ไม่แยก ส่งในแชทนี้", "Not apart: send it in this chat")).accessibilityLabel(L("ไม่แยก ส่งในแชทนี้", "Not apart: send it in this chat"))
           } else if isMany, w.asks == nil, !w.isScreen {
             Button { w.toChat(); w.turn(all: !w.isAll); w.focus.call() } label: { Image(systemName: isAll ? "xmark" : "megaphone").font(.system(size: isAll ? 12 : 14, weight: .semibold)).foregroundStyle(isAll ? T.worksText : T.text2).frame(width: 34, height: 34).frame(width: hit, height: hit).contentShape(Circle()) }
               .buttonStyle(.plain).hand().disabled(!w.bags.isEmpty).opacity(w.bags.isEmpty ? 1 : 0.35).padding(.bottom, low).help(isAll ? L("ส่งที่เดียว", "Send to one") : L("ส่งถึงทุกที่", "Send to all places")).accessibilityLabel(isAll ? L("ส่งที่เดียว", "Send to one place") : L("ส่งถึงทั้ง \(spots.count) ที่", "Send to all \(spots.count) places"))
           }
-          if speaks || isEmpty && desk.hasEar { ear(hit).padding(.bottom, low) } else {
+          if speaks || isEmpty && desk.hasEar { FieldEar(desk: desk, v: v, hit: hit, says: says).padding(.bottom, low) } else {
           Button { go() } label: { Image(systemName: apart ? "arrow.triangle.branch" : isAll ? "megaphone.fill" : "arrow.up").font(.system(size: isAll || apart ? 14 : 15, weight: .bold)).foregroundStyle(isEmpty ? T.text3 : T.onText).frame(width: 34, height: 34).background(isEmpty ? T.ink(0.1) : apart ? T.done : isAll ? T.works : T.text, in: .circle).frame(width: hit, height: hit).contentShape(Circle()) }
             .holdable().hand(!isEmpty).disabled(isEmpty).accessibilityLabel(apart ? L("เริ่มใน worktree ใหม่", "Begin it in a worktree of its own") : L("ส่ง", "Send")).modifier(SendMoons(desk: desk, w: w, s: s, isOn: !isEmpty && w.asks == nil && !apart, isMany: isMany && w.bags.isEmpty && !isAll)).padding(.bottom, low).help(L("ส่ง · กดค้างเพื่อเก็บไว้ก่อน", "Send. Hold it to keep the words for later"))
           }
@@ -1463,29 +1464,38 @@ private struct WriteBack: View {
       .modifier(FieldMoons(desk: desk, w: w, s: s))
       #endif
   }
-  /// what is said goes behind what stands there already, and waits to be read
-  private func says(_ t: String) { w.draft = w.draft.trimmingCharacters(in: .whitespaces).isEmpty ? t : w.draft.trimmingCharacters(in: .whitespaces) + " " + t }
-  /// in the place of the arrow: with nothing written there is nothing to send. While it listens, the end of it
-  private func ear(_ hit: CGFloat) -> some View {
-    let on = v.step == .listens, words = on ? L("หยุด แล้วแปลงเป็นข้อความ", "Stop, and turn it into words") : L("พูดแทนการพิมพ์", "Speak instead of typing")
-    return Button { on ? v.ends(desk.reach, says) : v.begins(desk.reach, says) } label: {
-      Image(systemName: on ? "stop.fill" : "mic.fill").font(.system(size: on ? 13 : 15, weight: .semibold)).foregroundStyle(on ? .white : T.text).frame(width: 34, height: 34).background(on ? T.danger : T.ink(0.1), in: .circle).frame(width: hit, height: hit).contentShape(Circle())
-    }.buttonStyle(.plain).hand().disabled(v.step == .reads).opacity(v.step == .reads ? 0.4 : 1).help(words).accessibilityLabel(words)
+  private func says(_ t: String) { w.draft = Voice.behind(w.draft, t) }
+}
+
+/// the microphone of a field, in the place of the arrow: with nothing written there is nothing to send. While it listens, the end of it. isMore: a little more, behind words that came by voice
+struct FieldEar: View {
+  let desk: Desk, v: Voice, hit: CGFloat
+  var isMore = false
+  let says: (String) -> Void
+  var body: some View {
+    if isMore {
+      Button { v.begins(desk.reach, says) } label: { Image(systemName: "mic").font(.system(size: 15, weight: .medium)).foregroundStyle(T.text2).frame(width: 34, height: 34).frame(width: hit, height: hit).contentShape(Circle()) }.buttonStyle(.plain).hand().help(L("พูดต่อ", "Say more")).accessibilityLabel(L("พูดต่อ", "Say more"))
+    } else {
+      let on = v.step == .listens, words = on ? L("หยุด แล้วแปลงเป็นข้อความ", "Stop, and turn it into words") : L("พูดแทนการพิมพ์", "Speak instead of typing")
+      Button { on ? v.ends(desk.reach, says) : v.begins(desk.reach, says) } label: {
+        Image(systemName: on ? "stop.fill" : "mic.fill").font(.system(size: on ? 13 : 15, weight: .semibold)).foregroundStyle(on ? .white : T.text).frame(width: 34, height: 34).background(on ? T.danger : T.ink(0.1), in: .circle).frame(width: hit, height: hit).contentShape(Circle())
+      }.buttonStyle(.plain).hand().disabled(v.step == .reads).opacity(v.step == .reads ? 0.4 : 1).help(words).accessibilityLabel(words)
+    }
   }
-  /// a little more, behind words that came by voice
-  private func mic(_ hit: CGFloat) -> some View {
-    Button { v.begins(desk.reach, says) } label: { Image(systemName: "mic").font(.system(size: 15, weight: .medium)).foregroundStyle(T.text2).frame(width: 34, height: 34).frame(width: hit, height: hit).contentShape(Circle()) }.buttonStyle(.plain).hand().help(L("พูดต่อ", "Say more")).accessibilityLabel(L("พูดต่อ", "Say more"))
-  }
-  /// a picture or a file: camera, photos and files on an iPad, a file on a Mac. Pasting one into the field, or dropping it on the card, does the same
-  private var plus: some View {
+}
+
+/// a picture or a file: camera, photos and files on an iPad, a file on a Mac. Pasting one into the field, or dropping it on the card, does the same
+struct FieldPlus: View {
+  let desk: Desk, attach: ([URL]) -> Void, fetch: (String, @escaping @Sendable () async -> URL?) -> Void, done: () -> Void, sent: () -> Void
+  var body: some View {
     let mark = Image(systemName: "plus").font(.system(size: 17, weight: .medium)).foregroundStyle(T.text).frame(width: desk.isPhone ? 44 : 34, height: desk.isPhone ? 44 : 34).contentShape(Circle())
     #if os(iOS)
-    return AttachMenu(add: { name, fetch in w.attach(name, nil, desk.reach, fetch) }, done: { w.focus.take() }, sent: { w.showsSent = true }) { mark }.tint(T.text)
+    AttachMenu(add: fetch, done: done, sent: sent) { mark }.tint(T.text)
     #else
     let words = L("แนบรูปหรือไฟล์", "Attach a picture or a file")
-    return Menu {
-      Button(L("เลือกไฟล์หรือรูป…", "Choose files or pictures…"), systemImage: "folder") { Mac.pickFiles { w.attach($0, desk.reach); w.focus.take() } }
-      Button(L("รูปและไฟล์ที่ส่งไปแล้ว…", "Sent before…"), systemImage: "clock.arrow.circlepath") { w.showsSent = true }
+    Menu {
+      Button(L("เลือกไฟล์หรือรูป…", "Choose files or pictures…"), systemImage: "folder") { Mac.pickFiles { attach($0); done() } }
+      Button(L("รูปและไฟล์ที่ส่งไปแล้ว…", "Sent before…"), systemImage: "clock.arrow.circlepath", action: sent)
     } label: { mark }.menuIndicator(.hidden).buttonStyle(.plain).hand().help(words).accessibilityLabel(words)
     #endif
   }

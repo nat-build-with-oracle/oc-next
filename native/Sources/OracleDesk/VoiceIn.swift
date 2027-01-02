@@ -45,6 +45,8 @@ import UIKit
       if let words, !words.text.isEmpty { hasSpoken = true; by = words.by; gives(words.text) } else { trouble = words == nil ? L("แปลงเสียงเป็นข้อความไม่ได้ตอนนี้", "It could not be turned into words now") : L("ฟังไม่ออก ลองอีกครั้ง", "It was not understood. Try again") }
     }
   }
+  /// what is said goes behind what stands there already, and waits to be read
+  static func behind(_ draft: String, _ t: String) -> String { let d = draft.trimmingCharacters(in: .whitespaces); return d.isEmpty ? t : d + " " + t }
   func pretends() { drops(); (step, trouble, by) = (.listens, nil, nil); ear.pretends() }
   /// thrown away: what was said is gone
   func drops() { number += 1; job?.cancel(); ear.drop(); step = .rests }

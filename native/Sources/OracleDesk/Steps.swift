@@ -159,6 +159,9 @@ extension Desk {
         print("SHAPE \(t.shape.rawValue): " + zip(t.seated, p.all).map { w, r in "\(w.session.map { names[$0.id] ?? $0.soul } ?? "?") \(Int(r.minX)),\(Int(r.minY)) \(Int(r.width))x\(Int(r.height))" }.joined(separator: " | ") + " needs \(Int(p.needs.width))x\(Int(p.needs.height))")
       } else { print("STAGE no room is open") }
     case "roomsay": seats?.both.draft = v; tellRoom()
+    // roombag=FILE: into the field of the room. roomspeak: its microphone is on
+    case "roombag": seats?.both.attach([URL(fileURLWithPath: v)], reach)
+    case "roomspeak": seats?.both.voice.pretends()
     case "roomout": if let s = seats?.all.compactMap(\.session).first(where: { names[$0.id]?.localizedCaseInsensitiveContains(v) == true }) { seats?.out.formSymmetricDifference([s.session]) } else { print("STAGE nobody here is called \(v)") }
     case "rooms":
       for r in rooms { print("ROOM \(r.name) on \(r.host): " + r.all.map { "\(names[$0.id] ?? $0.soul) \($0.isAsleep ? "asleep" : "\(Mood($0))")" }.joined(separator: ", ")) }

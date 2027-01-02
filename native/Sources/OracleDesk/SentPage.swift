@@ -6,8 +6,17 @@ import SwiftUI
 // The pictures, films and files one has sent, by day, each with its size, the newest first (Core: SentShelf.swift). One looks at them large, and puts them into the message that is being written: they are on the Mac already, nothing is
 // sent there twice. At the foot stands how many are older than the last so many. They are the person's, so none goes by itself: a list says which, how many and how large, and only that list is deleted.
 
+/// a field that takes what was sent before: the one of a chat, and the one of several (Both.swift)
+@MainActor protocol TakesSent: AnyObject {
+  var bags: [Watch.Bag] { get }
+  var sentAgain: Set<String> { get }
+  var focus: ComposerFocus { get }
+  func attach(_ p: SentPicture, _ reach: any Reaching)
+}
+extension Watch: TakesSent {}
+
 struct SentPage: View {
-  let w: Watch, reach: any Reaching
+  let w: any TakesSent, reach: any Reaching
   @Environment(\.dismiss) private var dismiss
   @State private var shelf: SentShelf?
   @State private var trouble: String?
