@@ -56,6 +56,8 @@ struct SharedRoom: Identifiable, Equatable {
   var hears: [Watch] { all.filter { w in w.asks == nil && w.session.map { Mood($0) != .needs && !out.contains($0.session) } == true } }
 }
 
+struct Aside { let seats: Seats, w: Watch, session: String, wasOpen: Bool, wasKept: Bool, before: Set<UUID> }
+
 extension Desk {
   /// Two or more in one space, or who sat in one when they went to sleep. (One conversation that is open twice is no company)
   var rooms: [SharedRoom] {
@@ -71,7 +73,27 @@ extension Desk {
     }
   }
   func wake(room all: [Session]) { let ids = all.filter(\.isAsleep).map(\.id); guard !ids.isEmpty else { return }; Task { await Resting.shared.wake(room: ids, reach) } }
-  func enter(_ r: SharedRoom) { (horn, seek) = (nil, nil); seats = Seats(r, remembers: remembers) }
+  func enter(_ r: SharedRoom) { (horn, seek, aside) = (nil, nil, nil); seats = Seats(r, remembers: remembers) }
+  /// With one of them alone, in full screen, and the others hear nothing. The room waits as it is, with what stands in its field
+  func alone(_ w: Watch) {
+    guard let t = seats, let s = w.session else { return }
+    let before = Set(opened.map(\.id)), faces = Set(kept.map(\.id))
+    leaveRoom()
+    fills(with: s, alone: true)
+    if let now = filled { aside = Aside(seats: t, w: now, session: s.id, wasOpen: before.contains(now.id), wasKept: faces.contains(now.id), before: before) }
+  }
+  /// the room one comes back to from what fills the window now. Somebody else has come into that card: then none
+  var roomBehind: Seats? { aside.flatMap { $0.w.session?.id == $0.session ? $0.seats : nil } }
+  /// Made small again or closed: back in the room. Whoever has gone somewhere else meanwhile is not called back
+  func comesBack() {
+    guard let a = aside, filled == nil, horn == nil else { return }
+    aside = nil
+    guard seats == nil, opened.allSatisfy({ $0 === a.w ? $0.session?.id == a.session : a.before.contains($0.id) }) else { return }
+    if a.w.stand == .open, !a.wasOpen, opened.contains(where: { $0 === a.w }) { goes(a.w) { if a.w.isPin || a.wasKept { a.w.stand = a.w.rest } else { leave(a.w) } } }
+    // (that it is closed needs no word here: its seat is in sight)
+    (told, seats) = (nil, a.seats)
+    meetsRoom()
+  }
   func leaveRoom() { seats?.both.focus.drop(); seats = nil }
   /// with every look at the computers
   func meetsRoom() {
@@ -231,8 +253,10 @@ private struct RoomSeat: View {
           }
           Spacer(minLength: 6)
           if !slim, t.shape == .large, t.seated.first !== w {
-            Button { withAnimation(Motion.isLess ? nil : .spring(duration: 0.34, bounce: 0.1)) { t.fronts(w) } } label: { Image(systemName: "arrow.up.left.and.arrow.down.right").font(.system(size: 12, weight: .bold)).foregroundStyle(T.text2).frame(width: Hand.level + 4, height: Hand.level + 4).background(T.ink(0.07), in: .circle).contentShape(Circle()) }.buttonStyle(.plain).hand().help(L("ให้ตัวนี้ใหญ่", "Make this one large")).accessibilityLabel(L("ให้ \(name) ใหญ่", "Make \(name) large"))
+            Button { withAnimation(Motion.isLess ? nil : .spring(duration: 0.34, bounce: 0.1)) { t.fronts(w) } } label: { Image(systemName: "rectangle.leadinghalf.inset.filled").font(.system(size: 13, weight: .bold)).foregroundStyle(T.text2).frame(width: Hand.level + 4, height: Hand.level + 4).background(T.ink(0.07), in: .circle).contentShape(Circle()) }.buttonStyle(.plain).hand().help(L("ให้ตัวนี้ใหญ่", "Make this one large")).accessibilityLabel(L("ให้ \(name) ใหญ่", "Make \(name) large"))
           }
+          // (on a phone its chat is as large as the screen anyway)
+          if !slim { Button { desk.alone(w) } label: { Image(systemName: "arrow.up.left.and.arrow.down.right").font(.system(size: 12, weight: .bold)).foregroundStyle(T.text2).frame(width: Hand.level + 4, height: Hand.level + 4).background(T.ink(0.07), in: .circle).contentShape(Circle()) }.buttonStyle(.plain).hand().help(L("คุยตัวต่อตัว เต็มจอ", "Alone with it, in full screen")).accessibilityLabel(L("คุยกับ \(name) ตัวเดียว เต็มจอ", "Alone with \(name), in full screen")) }
           Button { desk.leaveRoom(); desk.look(s) } label: { Image(systemName: "arrow.up.forward").font(.system(size: 13, weight: .bold)).foregroundStyle(T.text2).frame(width: Hand.level + 4, height: Hand.level + 4).background(T.ink(0.07), in: .circle).contentShape(Circle()) }.buttonStyle(.plain).hand().help(L("เปิดแชทของมัน", "Open its chat")).accessibilityLabel(L("เปิดแชทของ \(name)", "Open the chat of \(name)"))
         }.padding(.leading, 14).padding(.trailing, 10).padding(.vertical, 9)
         Rectangle().fill(T.line).frame(height: 1)
