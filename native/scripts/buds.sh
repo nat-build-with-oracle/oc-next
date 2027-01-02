@@ -79,6 +79,7 @@ if part desk; then
   leaf="wait=2.5;stay=319,362,500;wait=.5;lines"
   go leafed "$leaf;tree=$out/l1.tree;press=A new oracle out;wait=1.5;tree=$out/l2.tree;lines;key=esc;wait=.5;lines" --plugins "$apps"; go bare "$leaf"  --plugins none
   check "held, Bud stands round the face, before More" leafed '^RING Solis@attic .* sprout [-0-9,]+ bud [-0-9,]+ list ' && check "  a press on it is at the name" l2.tree 'Button "Give it a name"' && check "  Esc leads to the list" leafed '^MENU Solis@attic'
+  check "  and there it is the first of the apps" leafed '(Pin|Oracle One), Bud, Bring,'
   check "who has no Bud has no leaf there" bare '^RING Solis@attic .* list ' ' bud '
   go brought "wait=2.5;hold=Solis;wait=.5;take=app:bring;wait=1.5;tree=$out/e1.tree;press=River;wait=1.5;tree=$out/e2.tree;sent;press=Send to Solis;wait=2;sent" --plugins "$apps"
   check "Bring in the menu of Solis: who there is" e1.tree 'Button "River' 'Send to Solis|Button "Solis, (attic|studio)' && check "  the line, whole" e2.tree '/herdr-bring river'
