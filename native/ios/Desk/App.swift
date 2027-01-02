@@ -109,7 +109,8 @@ extension ConnectStyle {
       L("เปิด Tailscale ทั้งสองเครื่อง บัญชีเดียวกัน", "Turn Tailscale on, here and there, with one account"),
       L("ใน Oracle One บน Mac เปิด ตั้งค่า > iPad แล้วสแกน QR", "In Oracle One on the Mac open Settings > iPad and scan the code"),
     ]) { HStack(alignment: .bottom, spacing: 9) { ForEach(Array([(46.0, T.works), (70, T.done), (56, T.done), (36, T.free)].enumerated()), id: \.offset) { RoundedRectangle(cornerRadius: 5).fill($0.element.1).frame(width: 16, height: $0.element.0) } }.frame(height: 84) }
-    s.asksFriend = true
+    // (not in the App Store's one: no stranger's invitation can be opened before the meeting place is open to everybody)
+    s.asksFriend = !StoreEdition.isOn
     return s
   }
 }
