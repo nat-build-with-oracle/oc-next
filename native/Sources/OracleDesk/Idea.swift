@@ -77,8 +77,8 @@ struct Idea: View {
 }
 
 extension Desk {
-  /// over a face that stands at that corner
-  var thumbLift: CGFloat { isPhone ? 0 : faces.contains { $0.side == .left && $0.high > 0.8 } ? Hand.bubble + 20 : 0 }
+  /// over a face that stands at that corner, and over its bubble as long as it says something
+  var thumbLift: CGFloat { isPhone ? 0 : faces.filter { $0.side == .left && $0.high > 0.8 }.map { max(Hand.bubble + 20, $0.word == nil ? 0 : $0.tall + 12) }.max() ?? 0 }
 }
 extension Desk { var showsIdea: Bool { opener == nil && slate.near == nil && !isCarrying && crossing == nil && (list != .tasks || pad.isBoard && !pad.isSplit && !pad.isOver) } }
 

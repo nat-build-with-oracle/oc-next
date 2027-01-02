@@ -203,7 +203,7 @@ struct Sides: View {
         ForEach(all) { w in
           if let s = w.session, let home = places[w.id] {
             let mine = carried?.id == w.id
-            SideFace(desk: desk, w: w, s: s, isHeld: mine).carried(by: drag(w, home, room, cross))
+            SideFace(desk: desk, w: w, s: s, isHeld: mine, above: home.y, below: room.maxY - home.y).carried(by: drag(w, home, room, cross))
               .position(mine ? (carried!.over ? cross : carried!.at) : home).zIndex(mine ? 2 : w.word == nil ? 0 : 1).transition(.scale(scale: 0.4).combined(with: .opacity))
           }
         }
@@ -307,6 +307,10 @@ struct Sides: View {
 /// One of them: its picture in a ring in the colour of what it does. A click opens it; what it says meanwhile stands beside it for a moment, and a number stays
 private struct SideFace: View {
   let desk: Desk, w: Watch, s: Session, isHeld: Bool
+  /// how much of the window is over the middle of the face, and under it
+  let above: CGFloat, below: CGFloat
+  /// a bubble that would go over the edge of the window moves into it, and its tail stays at the face
+  private var slide: CGFloat { min(0, below - 12 - w.tall / 2) + max(0, w.tall / 2 + 12 - above) }
   var body: some View {
     let mood = Mood(s), name = desk.names[s.id] ?? s.soul, size = Hand.bubble, left = w.side == .left, away = w.stand == .away
     Button { desk.open(w) } label: {
@@ -337,12 +341,19 @@ private struct SideFace: View {
   /// (it stands outside the face, towards the page. Up to five lines, and the more it says the longer it stays: one line cut it in the middle of the first thought)
   @ViewBuilder private func said(_ name: String, _ left: Bool) -> some View {
     if let word = w.word {
-      Button { desk.open(w) } label: { VStack(alignment: .leading, spacing: 1) { Txt(word, .row, T.onText).lineLimit(5).multilineTextAlignment(.leading); Txt("\(name) · \(desk.at(s))", .small, T.onText.opacity(0.65)).lineLimit(1) }.padding(.horizontal, 18).padding(.vertical, 11).fixedSize(horizontal: false, vertical: true).background(T.text, in: .rect(cornerRadius: 24, style: .continuous)) }
+      Button { desk.open(w) } label: {
+        // (who it is comes first, and a tail leads to the face: of several that stand close together nobody could tell whose words these were. Nat, 2 Jan 2027)
+        VStack(alignment: .leading, spacing: 5) {
+          HStack(spacing: 7) { FaceView(desk.face(s), size: 24); Txt(name, .row.weight(.bold), T.onText).lineLimit(1).layoutPriority(1); Txt(desk.at(s), .small, T.onText.opacity(0.65)).lineLimit(1) }
+          Txt(word, .row, T.onText).lineLimit(5).multilineTextAlignment(.leading)
+        }.padding(.horizontal, 18).padding(.vertical, 12).fixedSize(horizontal: false, vertical: true).background { Tailed(left: left, off: -slide).fill(T.text) }.contentShape(Tailed(left: left, off: -slide))
+          .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { if w.tall != $0 { w.tall = $0 } }
+      }
         .buttonStyle(.plain).hand().shadow(color: .black.opacity(0.3), radius: 16, y: 6).transition(.opacity).task(id: word) { try? await Task.sleep(for: .seconds(7 + min(8, Double(word.count) / 30))); if !Task.isCancelled { w.hush() } }
         // (as wide as its words, and no wider than this: low down the button for an idea stands beside it)
         .frame(width: desk.isPhone ? 270 : w.high > 0.8 ? 300 : 400, alignment: left ? .leading : .trailing).fixedSize()
         // (it takes no width of its own and hangs from the edge of the face, away from the edge of the window)
-        .frame(width: 0, alignment: left ? .leading : .trailing).offset(x: left ? 10 : -10)
+        .frame(width: 0, alignment: left ? .leading : .trailing).offset(x: left ? 10 : -10, y: slide)
     }
   }
 }
@@ -362,5 +373,20 @@ struct PinSwitch: View {
     let words = desk.pinsAside ? L("เอาหมุดกลับขึ้นแถบ", "Pins back into the bar") : L("เอาหมุดไปไว้ที่ขอบ", "Pins to the sides")
     Button { desk.pinsAside.toggle() } label: { Image(systemName: desk.pinsAside ? "pin.circle.fill" : "pin.fill").font(.system(size: desk.pinsAside ? 19 : 12, weight: .medium)).foregroundStyle(T.text2).frame(width: 36, height: 36).contentShape(Rectangle()) }
       .buttonStyle(.plain).hand().help(words).accessibilityLabel(words)
+  }
+}
+
+/// a speech bubble: its tail stands out at the side of the face, and at its height. off: how far that is from the middle of the bubble
+private struct Tailed: Shape {
+  let left: Bool, off: CGFloat
+  static let out: CGFloat = 17, half: CGFloat = 13
+  func path(in r: CGRect) -> Path {
+    let x = left ? r.minX : r.maxX, d: CGFloat = left ? -1 : 1, round = 24 + Self.half, y = min(max(r.midY + off, r.minY + min(round, r.height / 2)), r.maxY - min(round, r.height / 2))
+    var tail = Path()
+    tail.move(to: CGPoint(x: x - d * 3, y: y - Self.half))
+    tail.addQuadCurve(to: CGPoint(x: x + d * Self.out, y: y), control: CGPoint(x: x + d * 4, y: y - 3))
+    tail.addQuadCurve(to: CGPoint(x: x - d * 3, y: y + Self.half), control: CGPoint(x: x + d * 4, y: y + 3))
+    tail.closeSubpath()
+    return Path(roundedRect: r, cornerRadius: 24, style: .continuous).union(tail)
   }
 }
