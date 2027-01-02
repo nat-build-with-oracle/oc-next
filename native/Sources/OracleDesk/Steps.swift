@@ -277,6 +277,9 @@ extension Desk {
     case "place": place(v, true)
     case "away": place(v, false)
     case "first.on", "first.off": putFirst(v, name == "first.on")
+    // beside "New session" or away from there, its tile opened from there, and what stands there
+    case "by.on", "by.off": putBeside(v, name == "by.on")
+    case "by": if v.isEmpty { print("BESIDE \(beside.map(\.id).joined(separator: " ")) open \(opensBeside ?? "-")") } else { opensBeside = v }
     case "bar.on", "bar.off": keepInBar(v, name == "bar.on")
     // its weight in the ring: weigh=ID/25, 0 for not there, nothing after the stroke for what its plugin.json says; and who stands there
     case "weigh": let p = v.split(separator: "/", omittingEmptySubsequences: false).map(String.init); if p.count == 2 { weigh(p[0], Int(p[1])) } else { print("STAGE no weight \(v)") }

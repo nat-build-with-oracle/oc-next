@@ -142,6 +142,8 @@ A view is a list of up to 12 parts, one under the other. Parts do not lie in par
 - A tile shows 5 rows, then "35 more" to unfold them. A page shows all.
 - There is no motion, no link, no web view and no picture from an address: a link carries data out, and turning rings once cost an iPad a quarter of its battery.
 
+Beside "New session" on the first page of Oracle Desk up to three apps stand round (right click or hold a tile: "Put beside New session"); that is the round `tile`, so a plugin does nothing for it, and a press brings the tile itself. With little room the words of the white button go first, then the last of the three.
+
 Three places in this version: `tile` and `page` in Oracle Desk, and `oracle`, a line in the menu of every oracle there. `chat` in the details of an open chat and `button` in its "…" menu in Oracle One come later; until then they are skipped, and `check` says "not yet".
 The other parts (big, ring, chart, faces, steps, and those of a page) stand in [design-lab.md](design-lab.md).
 
@@ -157,7 +159,7 @@ Right click or hold an oracle in Oracle Desk: under what one can do with it stan
 - **In the ring:** who is held has round buttons round the face, and an app may ask for one there: `"ring": { "weight": 45, "about": "A new oracle out of this one" }` (`about`, up to 40 letters, is what it says while one means it; else its name).
   The smaller weight stands earlier, 1 to 99. Ours have: Wake 0, Chat 10, Last shot 20, Task 30, Worktree 40; More is always the last. It is a **wish**. At most two apps stand there, the two lightest; one that did not come with the app stands there only once the
   person brings it in; and what the person chooses (right click or hold its icon: *In the ring*) counts more than the plugin. That is kept on this device, like the order in Apps, so no new yes is asked for. Whoever stands in the ring is first in the list, too, in the same order.
-  Who sleeps has none. An app older than 27.1.2-alpha.1226 refuses a plugin.json with `ring` in it.
+  Who sleeps has none. An app older than 27.1.2-alpha.1238 refuses a plugin.json with `ring` in it.
 - **Words for this oracle:** the part `say`, 1 to 12 texts. They stand there whole, and our button sends them: *Send to Solis on attic*. What is sent is what stood there; a text that would have to be cut is left out, and so is one that begins with `!` (Claude Code
   would run it as a command). The plugin does not hear of it. While the oracle asks something *Answer it first* stands there instead. Sending goes from the app that shows the menu, as from the chat there, and no word on a socket or at the door does it.
 - **To write something:** a button with `"ask": "words"`; the field is ours. A row whose button has no words is pressed as a whole. `say` and `words` are read in this place alone.

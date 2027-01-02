@@ -46,6 +46,8 @@ public final class KittenGround: YardBase {
     init(_ o: KittenYard.One, _ home: MascotSpot) { (one, mind) = (o, MascotMind(home: home)) }
   }
   private var walkers: [String: Walker] = [:], isDark = false, laidOut = CGSize.zero, later: [KittenYard.One]?
+  /// the one that walks now: never two at a time, that makes one dizzy. The next one waits where it stands
+  private weak var walks: Walker?
   var pressed: (String) -> Void = { _ in }
   /// in the person's hand
   private var held: Walker?, heldFrom = CGPoint.zero, isOver = false, isArmed = false
@@ -176,7 +178,9 @@ public final class KittenGround: YardBase {
   private func halt(_ w: Walker, keeps: Bool = true) {
     w.task?.cancel()
     w.task = nil
-    if keeps, w.body.animation(forKey: "walk") != nil, let p = w.body.presentation()?.position { let s = back(p); w.mind.stands(s); quietly { place(w, s) } }
+    if walks === w { walks = nil }
+    // (one that still waits for its turn stands where it is, and not where it wants to go)
+    if keeps { let s = back(w.body.animation(forKey: "walk") == nil ? w.body.position : w.body.presentation()?.position ?? w.body.position); w.mind.stands(s); quietly { place(w, s) } }
     w.body.removeAllAnimations()
   }
   private func play(_ w: Walker, _ steps: [MascotMind.Step]) {
@@ -185,12 +189,20 @@ public final class KittenGround: YardBase {
         guard let self, let w, !Task.isCancelled else { return }
         switch s {
         case .show(let p): self.show(w, p)
-        case .walk(let to): let t = self.walk(w, to); if t > 0 { try? await Task.sleep(for: .seconds(t)) }
+        case .walk(let to):
+          while self.waits(w), !Task.isCancelled { try? await Task.sleep(for: .milliseconds(150)) }
+          guard !Task.isCancelled else { return }
+          self.walks = w
+          let t = self.walk(w, to)
+          if t > 0 { try? await Task.sleep(for: .seconds(t)) }
+          if !Task.isCancelled, self.walks === w { self.walks = nil }
         }
       }
       if !Task.isCancelled { w?.task = nil }
     }
   }
+  /// Another one is on its way; and whoever goes to the chat that was just opened goes before one that only walks home
+  private func waits(_ w: Walker) -> Bool { (walks != nil && walks !== w) || (w.one.perch == nil && walkers.values.contains { $0 !== w && $0.one.perch != nil && $0.task != nil }) }
   /// the seconds it takes
   private func walk(_ w: Walker, _ to: MascotSpot) -> Double {
     let from = w.body.position, end = spot(to), t = hypot(end.x - from.x, end.y - from.y) / Self.speed

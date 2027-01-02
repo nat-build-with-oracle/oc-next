@@ -166,6 +166,33 @@ private struct PackRound: View {
     .onChange(of: now, initial: true) { if !comes { before = now } }.onChange(of: comes) { if !comes { before = now } }
   }
 }
+/// Beside "New session": what it says in a circle, and a press brings its tile, with its own buttons. Nothing of it is new to the plugin: it is asked for its round tile, as always
+struct PackBeside: View {
+  let desk: Desk, p: Pack
+  @State private var over = false
+  var body: some View {
+    let plugin = p.plugin!, seen = desk.shelf.anyView(p.id, .round)
+    Button { desk.opensBeside = p.id } label: { Minutes(isOn: plugin.fresh != nil || seen?.parts?.hasClock == true) { time in
+      PartsRound(name: p.name, icon: plugin.icon, state: PluginTiles.state(desk, plugin, seen), isOld: PluginTiles.isOld(plugin, time), size: Self.size, look: T.parts, now: time, agent: { desk.agent($0, in: seen) })
+    } }.buttonStyle(Pressed()).scaleEffect(over ? 1.06 : 1).animation(.easeOut(duration: 0.14), value: over).onHover { over = $0 }.hand().help(p.name)
+    .shelved(desk.shelf, p.id, .tile, .round).lifts(Circle()).contextMenu { PackMenu(desk: desk, id: p.id) }
+    .popover(isPresented: Binding(get: { desk.opensBeside == p.id }, set: { if !$0, desk.opensBeside == p.id { desk.opensBeside = nil } }), arrowEdge: .bottom) { BesideTile(desk: desk, p: p).presentationCompactAdaptation(.popover) }
+  }
+  static let size: CGFloat = 44
+}
+private struct BesideTile: View {
+  let desk: Desk, p: Pack
+  var body: some View {
+    let plugin = p.plugin!, picked = desk.places.size(p), size = picked == .round ? plugin.size : picked, k = PluginShelf.Key(id: p.id, place: .tile, size: size), seen = desk.shelf.anyView(p.id, size), who = plugin.fed.flatMap { desk.soul($0.by) }
+    VStack(spacing: 10) {
+      Minutes(isOn: plugin.fed != nil || seen?.parts?.hasClock == true) { time in
+        PartsTile(id: p.id, name: p.name, icon: plugin.icon, size: size, state: PluginTiles.state(desk, plugin, seen), fed: plugin.fed.map { PartsFed(face: who?.face, name: who?.name ?? p.name, at: Date(timeIntervalSince1970: Double($0.at)), say: $0.say) }, isNews: false, isOld: PluginTiles.isOld(plugin, time),
+          look: T.parts, now: time, agent: { desk.agent($0, in: seen) }, again: { desk.shelf.again(k) }, does: { d in if case .open = d { desk.opensBeside = nil }; desk.does(d, k) })
+      }.frame(width: size == .wide ? 324 : 156, height: size == .tall ? 348 : 168)
+      if let page = p.page { Button { desk.opensBeside = nil; desk.show(page) } label: { HStack(spacing: 6) { Text(L("เปิดหน้าของมัน", "Open its page")); Image(systemName: "arrow.up.forward").font(.system(size: 11, weight: .bold)) }.frame(maxWidth: .infinity) }.buttonStyle(Pill(height: 40)) }
+    }.padding(14).fixedSize().background(T.page).headText(.xLarge).shelved(desk.shelf, p.id, .tile, size)
+  }
+}
 extension View {
   /// what comes up under a finger that holds it, on a device
   fileprivate func lifts(_ s: some Shape) -> some View {
@@ -199,6 +226,10 @@ struct PackMenu: View {
         }.pickerStyle(.menu)
         let isFirst = desk.places.first?.contains(id) == true
         Button(isFirst ? L("เอาออกจากหน้าแรก", "Take off the first page") : L("วางไว้หน้าแรก", "Put on the first page"), systemImage: isFirst ? "minus.rectangle" : "plus.rectangle.on.rectangle") { withAnimation(Motion.isLess ? nil : .easeOut(duration: 0.2)) { desk.putFirst(id, !isFirst) } }
+      }
+      if p.plugin?.state == .on, p.hasTile {
+        let isBeside = desk.beside.contains { $0.id == id }, isFull = !isBeside && desk.beside.count >= PackPlaces.mostBeside
+        Button(isBeside ? L("เอาออกจากข้าง “เปิด session”", "Take from beside “New session”") : isFull ? L("ข้าง “เปิด session” ครบ 3 แล้ว", "Beside “New session” are 3 already") : L("วางข้าง “เปิด session”", "Put beside “New session”"), systemImage: isBeside ? "minus.circle" : "plus.circle") { withAnimation(Motion.isLess ? nil : .easeOut(duration: 0.2)) { desk.putBeside(id, !isBeside) } }.disabled(isFull)
       }
       if p.isApp, p.page != nil, p.isPlaced {
         let isKept = desk.places.kept == id

@@ -136,7 +136,7 @@ private struct Summary: View {
           if !narrow, desk.shelf.view(app, .page).map({ $0.parts?.head != nil }) ?? (desk.pack(app) != nil) { AppSign(desk: desk, id: app).padding(.bottom, 8) }
         } else if isCanvas { SlateAdd(desk: desk).padding(.bottom, narrow ? 2 : 8) }
         // (on a phone they stand beside the settings, and the words have the whole width)
-        else if !desk.isPhone { PageDeeds(desk: desk).padding(.bottom, narrow ? 2 : 8) }
+        else if !desk.isPhone { PageDeeds(desk: desk, room: inside - Everybody.width(all.count, machines.count, narrow, reader) - (desk.pinsAside || desk.pins.isEmpty ? 62 : 0) - 10).padding(.bottom, narrow ? 2 : 8) }
       }.accessibilityElement(children: .contain)
       if narrow {
         if isCanvas { SlateFaces(desk: desk) } else if !isApps { MoodLine(desk: desk, all: all, lost: lost, isShort: app != nil) }
@@ -154,6 +154,10 @@ private struct Summary: View {
 /// How many there are, and on how many computers. Pressed it is the megaphone for all of them, as a computer that is held is for its own
 private struct Everybody: View {
   let desk: Desk, count: Int, computers: Int, isKnown: Bool, role: Role
+  /// as wide as it likes to be
+  static func width(_ count: Int, _ computers: Int, _ narrow: Bool, _ reader: DynamicTypeSize) -> CGFloat {
+    CGFloat("\(count)".count) * (narrow ? 38 : 60) + 16 + max(Ruler.width(L("บน \(computers) เครื่อง", "on \(computers) computers"), .beside.scaled(reader)), Ruler.width("sessions", .beside.scaled(reader)) + 30)
+  }
   @Environment(\.isNarrow) private var narrow
   var body: some View {
     let on = L("บน \(computers) เครื่อง", computers == 1 ? "on 1 computer" : "on \(computers) computers")
@@ -175,17 +179,31 @@ private struct Everybody: View {
 /// find somebody, and open a new one; on the page of the apps the same for these
 struct PageDeeds: View {
   let desk: Desk
+  /// what is free beside the number
+  var room: CGFloat = 0
   @Environment(\.isNarrow) private var narrow
+  @Environment(\.dynamicTypeSize) private var reader
   var body: some View {
-    let known = desk.machines.contains { !$0.isAsking && !$0.isLost }
+    let known = desk.machines.contains { !$0.isAsking && !$0.isLost }, beside = desk.page.isList && desk.list != .rooms ? desk.beside : []
+    // (with an open chat beside the page the words of the white button go before one of the round ones does)
+    let words = L("เปิด session", "New session"), plan = Self.plan(beside.count, room: room, words: Ruler.width(words, Role.row.size, .semibold) + 54), isShort = narrow || !plan.hasWords
     HStack(spacing: 8) {
       if desk.page == .apps { if narrow { FindButton() }; NewApp(desk: desk) } else {
+        ForEach(beside.prefix(plan.beside)) { PackBeside(desk: desk, p: $0) }
         if known { SeekButton(desk: desk) }
         if desk.list == .rooms { NewRoom(desk: desk) } else {
-        Button { desk.start() } label: { HStack(spacing: 7) { Image(systemName: "plus").font(.system(size: 13, weight: .bold)); if !narrow { Text(L("เปิด session", "New session")) } } }.buttonStyle(Pill(kind: .primary, height: 44)).help("⌘N").accessibilityLabel(L("เปิด session", "New session")).disabled(!known)
+        Button { desk.start() } label: { HStack(spacing: 7) { Image(systemName: "plus").font(.system(size: 13, weight: .bold)); if !isShort { Text(words) } } }.buttonStyle(Pill(kind: .primary, height: 44)).help("⌘N").accessibilityLabel(L("เปิด session", "New session")).disabled(!known)
         }
       }
     }
+  }
+}
+extension PageDeeds {
+  /// How many of them fit beside the glass and the white button, and whether that one keeps its words
+  nonisolated static func plan(_ n: Int, room: CGFloat, words: CGFloat) -> (beside: Int, hasWords: Bool) {
+    guard n > 0 else { return (0, true) }
+    if CGFloat(n + 1) * 52 + words <= room { return (n, true) }
+    return (min(n, max(0, Int((room - 52 - 48) / 52))), false)
   }
 }
 /// on a phone the field to find one by its name comes in the place of the bar, when it is asked for
