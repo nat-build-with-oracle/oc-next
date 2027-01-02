@@ -66,10 +66,7 @@ public struct Body: Codable, Identifiable, Equatable, Sendable {
   /// purrbot's three words for herdr's five
   var state: String { status == "working" ? "work" : status == "blocked" ? "need" : "idle" }
   /// what runs in a worktree, "fix-login"
-  public var worktree: String? {
-    for mark in ["/wt/", "/.claude/worktrees/", "/.herdr/worktrees/"] { if let r = cwd.range(of: mark) { return (String(cwd[r.upperBound...]) as NSString).lastPathComponent } }
-    return nil
-  }
+  public var worktree: String? { Soul.work(cwd) }
   /// Where somebody is, whatever session goes on there: a pin outlives a /clear. The same in every app and on every device
   public var spot: String { "\(soul)@\(place)" + (worktree.map { "#\($0)" } ?? "") }
 }
@@ -84,8 +81,22 @@ public struct Soul: Identifiable, Equatable, Sendable {
   /// "white, m5"
   public var hosts: [String] { var seen: Set<String> = []; return bodies.map(\.host).filter { seen.insert($0).inserted } }
 
+  /// A team keeps its members in its own repo, each in a worktree that bears the member's name: "garden-team/wt/fern-oracle" is the home of fern-oracle,
+  /// with its own name and picture, and no work of the team. nil: an ordinary folder
+  static func member(_ cwd: String) -> String? {
+    let parts = cwd.split(separator: "/").map(String.init)
+    guard let i = parts.firstIndex(of: "wt"), i > 0, parts.count > i + 1, parts[i - 1].hasSuffix("-team"), parts[i + 1].hasSuffix("-oracle") else { return nil }
+    return (i > 2 && parts[i - 3] == "github.com" ? parts[i - 2] + "/" : "") + parts[i + 1]
+  }
+  /// which worktree of its owner this is, "fix-login"; nil: the owner's own folder
+  public static func work(_ cwd: String) -> String? {
+    if member(cwd) != nil { return nil }
+    for mark in ["/wt/", "/.claude/worktrees/", "/.herdr/worktrees/"] { if let r = cwd.range(of: mark) { return (String(cwd[r.upperBound...]) as NSString).lastPathComponent } }
+    return nil
+  }
   /// whose folder this is. A worktree belongs to its repo; herdr's own worktrees are named after the repo only
   public static func key(_ cwd: String) -> String {
+    if let m = member(cwd) { return m }
     let parts = cwd.split(separator: "/").map(String.init)
     if let i = parts.lastIndex(of: "github.com"), parts.count > i + 2 { return parts[i + 1] + "/" + parts[i + 2] }
     if let i = parts.firstIndex(of: "worktrees"), i > 0, parts[i - 1] == ".herdr", parts.count > i + 1 { return parts[i + 1] }

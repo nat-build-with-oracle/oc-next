@@ -23,6 +23,8 @@ go steps "open=$(s 7);wait=1.5;steps;wait=.4;tree=$out/steps1.tree;press=Read sk
 "$exe" --lang en --limit 20 --do "$(for f in scripts/real/screens/*.txt; do printf 'note=%s;menu=%s;' "$(basename "$f" .txt)" "$PWD/$f"; done)wait=.1" 2> /dev/null | awk '/^NOTE /{n = $2} /^MENU /{print n ": " $0} /^SHOWS /{print n " shows " $2}' > "$out/screens" &
 go look2 "open=$(s 1);wait=1.5;file=$out/look.png;wait=.8;key=cmd+j;key=cmd+j;key=cmd+j;wait=.3;type=Look;key=return;wait=4.5;open=$(s 3);wait=1.5;dump;pictures;retry;wait=4;note=once more;dump"
 go find "wait=2;search=river attic;wait=1"
+# who a folder belongs to: the members of a team live in worktrees of its repo and are somebody of their own; every other worktree is a work of its repo
+g=/home/kim/Code/github.com/demo-co; go whose "whose=$g/garden-team;whose=$g/garden-team/wt/fern-oracle;whose=$g/garden-team/wt/fern-oracle/docs;whose=$g/garden-team/wt/fix-gate;whose=$g/solis-oracle/wt/river-oracle;whose=/srv/garden-team/wt/fern-oracle;whose=$g/fern-oracle;wait=.1"
 go keys "open=$(s 1);wait=2;key=cmd+k;wait=.4;type=river attic;wait=.4;key=return;wait=1;note=found;nav;key=cmd+shift+i;wait=1.5;note=screen;nav;key=esc;wait=.4;note=back;nav"
 go place "wait=2;team=garden;wait=1"
 go many "open=$(s 1);wait=2;press=All 3 chats;wait=1;nav"
@@ -149,6 +151,8 @@ check "an oracle's own chat is not closed from here" main1.tree 'This is its own
 check "without a letter for a name one is made up" puts1.tree 'Button "[a-z]+ [a-z]+ [0-9a-f]{4}, ready"' && check "the side jobs of one computer can be put away" puts2.tree 'Button "Show 1 side job"' 'Button "[a-z]+ [a-z]+ [0-9a-f]{4}, ready"'
 check "Shift-Cmd-I shows its terminal, Esc brings the messages back" keys 'NAV chat=.* page=screen'
 check "one computer shows only who is there" place.tree 'Button "Homekeeper' 'Button "Petkeeper'
+check "a member of a team is somebody of its own, in the team's repo, too" whose 'garden-team/wt/fern-oracle -> demo-co/fern-oracle, work -$' && check "  the same one as in its own repo" whose 'demo-co/fern-oracle -> demo-co/fern-oracle, work -$' && check "  also deeper in, and outside of GitHub's folders" whose 'fern-oracle/docs -> demo-co/fern-oracle, work -$' && check "  there" whose '/srv/garden-team/wt/fern-oracle -> fern-oracle, work -$'
+check "any other worktree is a work of its repo" whose 'garden-team/wt/fix-gate -> demo-co/garden-team, work fix-gate$' && check "  whatever it is called" whose 'solis-oracle/wt/river-oracle -> demo-co/solis-oracle, work river-oracle$'
 check "an oracle in many places shows all its chats" many.tree 'Solis has 3 chats'
 check "and one of them opens with a click" pick "NAV chat=$(s 3) page=chat"
 check "the tree has an oracle once, and its computers under it" tree.tree 'Button "Solis, studio, attic, garden ada"'
