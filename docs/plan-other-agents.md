@@ -30,6 +30,47 @@ The kitten on the screen was built in the same way (a small contract in the pack
 does not, and where it was found. What a package can *say* but not *do* stays in the app: the reader of its conversations. A reader turns a line into a message and nothing else, so it can become WebAssembly like
 every other plugin when somebody wants a kind that we do not know.
 
+## How t3code, herdr and Orca do it
+
+Three programs that run several kinds of agents, read in their sources on 2 January 2027 (not run).
+
+| | t3code | herdr | Orca | here |
+|---|---|---|---|---|
+| **reaches an agent** | through a protocol, without a terminal: `codex app-server`, omp as `omp acp`, Claude Code through its SDK | owns the terminal | owns the terminal | through the terminal of herdr, and the files |
+| **a person sits at the same agent** | no. What was begun in a terminal can be taken over afterwards, not joined while it runs | yes | yes | yes |
+| **knows the state** | the protocol says it | a signal of the agent itself (OSC 7501), then hooks, then rules about its screen and title. An omp without herdr's extension reads as idle, always | hooks and extensions that it installs, the same signal, the title, rules about the screen, the process tree | what herdr says, and where herdr cannot know: title, file, open files |
+| **a question** | a record with its choices, answered by one command | only that there is one | presses the keys for Claude Code and Codex. omp's have to be answered in its terminal | read off the screen and answered from the app, omp's too; each key only while that question stands there |
+| **half-written words** | nothing is typed into a terminal, so there are none | not looked at | can be refused, not kept | put aside, or our message waits |
+| **a new kind** | code. From outside: any agent that speaks ACP | code; the rules about the screen are files that are renewed without a release. From outside: an agent that reports itself | code and many lists. From outside: a form with a name, a command, arguments, the process to look for | one entry in one table |
+| **what a kind cannot do** | a long table, each field decided for each kind; the refusal names what is missing | | many lists; what is missing is hidden | one table, and it is said |
+| **omx** | not known | seen as Codex; inside tmux not at all | not known | seen as Codex, also inside tmux, and started as omx |
+
+**What we take from them**
+
+- The id of a conversation is written down *before* the agent ends, and one that cannot be taken up again is not put to sleep (Orca).
+- Screens of Codex on which a Return does harm: "Update available" installs and ends, the menu after a plan owns the keyboard although the turn is over, and a Codex that still says "loading" swallows what is typed (Orca).
+  A wake must know them.
+- omp may end a turn while its work goes on in the background, and then it hands a message back (t3code, Orca). So "sent" is only what stands in its conversation.
+- The form for an agent of one's own (Orca) is the model for the package file: name, command, arguments, how it is found, how it takes up a conversation.
+- Rules that change more often than the app belong in a file that can change without it (herdr, Orca). Ours are still code, with real screens that hold them.
+
+**What we do not take**: starting agents with every permission (Orca's usual mode), writing down beforehand that a folder is trusted, or a life without a terminal (t3code). Our oracles sit in terminals where people look
+in and type.
+
+### A better road for Codex, tried
+
+Codex has a server of its own (`codex app-server --listen …`), and a Codex in a terminal can join it (`codex --remote …`). Both of them together are t3code's road *with* a terminal. On 2 January a person's Codex in herdr and a
+second program were at the same conversation, with Codex 0.180.0:
+
+- what the second one said stood in the terminal as if it had been typed there, and the answer came to both;
+- a question stood in the terminal and arrived as a record (`item/tool/requestUserInput`, with its choices). The second one answered with the word "Blue": the question went away in the terminal and Codex went on. No key, no
+  screen;
+- the state comes by itself: `active`, `active` and `waitingOnUserInput`, `idle`;
+- herdr still knew the state, and no longer which conversation it was: Codex' hooks run in the server then, outside the terminal.
+
+Not tried: omx over it, a yes or no to a command, and what happens when one of the two ends. It is marked experimental, and somebody has to start that server. So it is no step yet, but the place where reading screens could end
+for Codex one day (#198). omp has `/collab` for the same wish; that one goes through a relay, by default one on the internet, and so it is for a person to decide.
+
 ## What works, and what it takes
 
 **today**: worked already · **built**: works now, steps 1 to 3 and most of 4 · **small**: a small change · **work**: real work · **no**: not possible. File names are in `native/Sources/OracleCore/Reach` unless another
@@ -115,7 +156,7 @@ public struct AgentKind {
 | 1: #181 | **omp is listed, and its chat can be read and written to**: the id out of the path, a reader, the draft in its field respected | an omp oracle stands in the list with its state; its real conversation reads as it was said; a message arrives, also at work; a draft in its terminal is never sent along | **built** |
 | 2: #182 | **One table in place of the names** | `scripts/kinds.sh` finds no name outside the table, and every check of Claude Code is as green as before | **built** |
 | 3: #183 | **A question and a yes or no of Codex and omp are answered from the app** | real screens of both are read right; keys from the app answer them; what does not fit is no question | **built** |
-| 4: #184 | **omx is there before its first message**, and a message that ends in `@name` goes out | a fresh omx and one just woken stand in the list; the last word of a message never stays behind | **built**, but for a Codex whose home is in the project, and for the words about omx in tmux |
+| 4: #184 | **omx is there before its first message**, and a message that ends in `@name` goes out | a fresh omx and one just woken stand in the list; the last word of a message never stays behind | **built**, also for an omx that was set up for one project alone. Left: an omx inside its own tmux |
 | 5: #185 | **Sleep and wake** for Codex, omx and omp | each ends, is listed as asleep, and comes up again in the same conversation, omx as omx |  |
 | 6: #186 | **New session** with Claude Code, omx or omp | the choice is there where the program is; trust and other first questions come back to the person |  |
 | 7: #187 | **Model, effort, weight, turns, search, pictures, sharing** | each cell above that says "small" is built, and a check holds it |  |
