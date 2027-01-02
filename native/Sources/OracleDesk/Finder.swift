@@ -104,8 +104,8 @@ extension Desk {
     seek = nil
     defer { if let carries, let w = lands(f) { w.draft = w.draft.isEmpty ? carries : w.draft + "\n\n" + carries; w.toChat(); w.focus.take() } }
     switch f.what {
-    case .asleep(let s): read(s, beside: beside)
-    case .oracle(let b): if horn == nil, let w = looked(b) { w.focus.call() } else { readMain(b.first, beside: beside) }
+    case .asleep(let s): seeksOut(s); read(s, beside: beside)
+    case .oracle(let b): seeksOut(b.first); if horn == nil, let w = looked(b) { w.focus.call() } else { readMain(b.first, beside: beside) }
     case .app(let p): if let page = p.page { show(page) } else { shelf.open(p.id, at: nil) }
     case .visit(let r): Visits.shared.shows(r)
     }
