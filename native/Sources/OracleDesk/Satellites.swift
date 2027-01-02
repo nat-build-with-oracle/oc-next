@@ -22,7 +22,22 @@ struct Satellite: Identifiable {
 }
 
 extension Desk {
-  static let bud = "bud"
+  /// So many apps stand in the ring at most: with more of them the finger misses
+  static let mostRinged = 2
+  /// the weight of ours: the smaller stands earlier, and More is always the last. An app stands among them by its own (docs/plan-plugins.md, "In the ring")
+  static let weights = ["wake": 0, "chat": 10, "shot": 20, "task": 30, "sprout": 40]
+  /// What the person said counts; else what its plugin.json says, but only of one that came with the app. nil: not in the ring
+  func weight(_ p: Pack) -> Int? {
+    guard let s = p.plugin, s.places.contains(.oracle) else { return nil }
+    if let n = places.ring?[p.id] { return n > 0 ? n : nil }
+    return s.isOurs ? s.ring?.weight : nil
+  }
+  /// the apps that stand in it, out of these
+  func ringed(_ all: [Pack]) -> [Pack] {
+    Array(all.enumerated().compactMap { i, p in weight(p).map { (p, $0, i) } }.sorted { ($0.1, $0.2) < ($1.1, $1.2) }.prefix(Self.mostRinged).map(\.0))
+  }
+  /// nil: as its plugin.json says; 0: not there
+  func weigh(_ id: String, _ n: Int?) { var all = places.ring ?? [:]; all[id] = n.map { min(max($0, 0), PluginRing.weights.upperBound) }; places.ring = all.isEmpty ? nil : all }
   /// Always the same ones in the same order, so that a hand finds them without reading. What is there only now and then stands in the list
   func satellites(_ o: OracleMenu.Open, most: Int = OracleMenu.mostPlaces) -> (deeds: [Satellite], places: [Satellite]) {
     let s = o.session, many = o.spots.count > 1, here = many ? o.spots.first { $0.id == s.id }.map { " · " + called($0, among: o.spots) } ?? "" : ""
@@ -39,10 +54,12 @@ extension Desk {
       default: break
       }
     }
-    let order = ["wake", "chat", "shot", "task", "sprout"]
-    deeds.sort { order.firstIndex(of: $0.id)! < order.firstIndex(of: $1.id)! }
-    // (the one app that stands here: under More, and there under More again, nobody found it. Nat, 2 Jan 2027. Its line goes into a chat, so whoever sleeps has none)
-    if !s.isAsleep, let p = packs(for: soul(s)).first(where: { $0.id == Self.bud }) { deeds.append(Satellite(id: p.id, what: .deed(p.symbol), name: p.name, full: L("แตกหน่อเป็น oracle ตัวใหม่", "A new oracle out of this one") + here, ground: p.colour.fill)) }
+    // (Bud was under More, and there under More again, and nobody found it. Nat, 2 Jan 2027. What an app offers goes into a chat, so whoever sleeps has none)
+    let apps = s.isAsleep ? [] : ringed(packs(for: soul(s)))
+    let lang = Prefs.shared.lang.rawValue
+    // (of two with one weight ours stands first)
+    deeds = (deeds.map { ($0, Self.weights[$0.id] ?? 0, 0) } + apps.enumerated().map { i, p in (Satellite(id: "app:" + p.id, what: .deed(p.symbol), name: p.name, full: (p.plugin?.ring?.about?.said(lang) ?? p.name) + here, ground: p.colour.fill), weight(p) ?? 0, i + 1) })
+      .sorted { ($0.1, $0.2) < ($1.1, $1.2) }.map(\.0)
     deeds.append(deed("list", "ellipsis", L("เพิ่มเติม", "More"), L("เพิ่มเติม", "More"), asks: o.rows.first(where: \.asks).flatMap { Int($0.value ?? "") } ?? 0))
     guard many else { return (deeds, []) }
     let some = o.spots.count > most ? Array(o.spots.prefix(most - 1)) : o.spots

@@ -3,7 +3,8 @@
 # ── plugin.json ──
 wrong "no place that is known, and no tool" 'nothing could ever call it. places: no place is called .*dock' 'j["places"]=["dock"];j["tools"]=[]'
 wrong "a size there is none of" 'size: .*huge.*; there is small, wide, tall' 'j["size"]="huge"'; wrong "round: that is for the person" 'there is small, wide, tall' 'j["size"]="round"'
-wrong "fresh for a second" 'fresh: whole seconds, 60 to' 'j["fresh"]=1'; wrong "a colour of its own" 'there is gold, green, blue' 'j["colour"]="#FF00FF"'
+wrong "fresh for a second" 'fresh: whole seconds, 60 to' 'j["fresh"]=1'; wrong "a ring that is no object" 'ring: .*weight.*45' 'j["ring"]=45'; wrong "the weight 0" 'ring.weight: a whole number, 1 to 99' 'j["ring"]={"weight":0}'; wrong "a weight of a half" 'ring.weight: a whole number' 'j["ring"]={"weight":4.5}'; wrong "a weight beyond all numbers" 'ring.weight: a whole number' 'j["ring"]={"weight":1e300}'
+wrong "in the ring, and not round an oracle" 'ring: it stands round an oracle, so places needs' 'j["ring"]={"weight":45}; j["places"]=["tile"]'; wrong "a colour of its own" 'there is gold, green, blue' 'j["colour"]="#FF00FF"'
 wrong "a sample of no tool" 'sample.0.: it has no tool' 'j["sample"]=[{"tool":"x"}]'; wrong "one that its tool does not take" 'sample.0.: app is missing' 'j["tools"][0]["input"].update({"properties":{"app":{}},"required":["app"]});j["sample"]=[{"tool":"t"}]'; wrong "nine of them" 'up to 8 calls, not 9' 'j["sample"]=[{"tool":"t"}]*9'
 for p in computers apps pins; do mkdir "$out/$p"; cp "$m/plugin.json" "$m/plugin.wasm" "$out/$p/"; to "id.$p" check "$out/$p"; check "refused: the name $p" "id.$p" 'is a part of Oracle Desk itself'; done
 mark="$out/marks"; mkdir "$mark"

@@ -102,21 +102,23 @@ public struct PluginShown: Codable, Equatable, Identifiable, Sendable {
   public var isOurs = false
   /// It draws by itself on a Mac. (A device hears nothing of it: there the parts stand)
   public var guest: PluginGuest?
+  /// where it would like to stand in the ring of an oracle
+  public var ring: PluginRing?
   /// Never off: Activate places it on a screen, and nobody has to say yes
   public var isFree: Bool { isOurs && wants.isEmpty }
 
   public init(_ p: Plugin, rev: Int) {
     let a = p.about
-    (id, name, icon, places, self.rev, about, colour, size, fresh, wants, tools, guest) = (p.id, a.name, a.icon, a.places, rev, a.about, a.colour(of: p.id), a.size, a.fresh, a.wants.keys.sorted(), a.tools.count, PluginGuest(p))
+    (id, name, icon, places, self.rev, about, colour, size, fresh, wants, tools, guest, ring) = (p.id, a.name, a.icon, a.places, rev, a.about, a.colour(of: p.id), a.size, a.fresh, a.wants.keys.sorted(), a.tools.count, PluginGuest(p), a.ring)
   }
-  private enum CodingKeys: String, CodingKey { case id, name, icon, places, rev, about, state, version, next, badge, colour, maker, file, size, fresh, fed, wants, tools, stopped, heavy, isOurs, guest }
+  private enum CodingKeys: String, CodingKey { case id, name, icon, places, rev, about, state, version, next, badge, colour, maker, file, size, fresh, fed, wants, tools, stopped, heavy, isOurs, guest, ring }
   public init(from d: Decoder) throws {
     let c = try d.container(keyedBy: CodingKeys.self)
     func kind<T: Decodable>(_ k: CodingKeys) -> T? { (try? c.decodeIfPresent(T.self, forKey: k)) ?? nil }
     id = try c.decode(String.self, forKey: .id)
     (name, icon, rev) = (kind(.name) ?? PluginWords(th: id, en: id), kind(.icon) ?? "puzzlepiece", kind(.rev) ?? 0)
     places = (kind(.places) as [String]? ?? []).compactMap(PluginPlace.init)
-    (about, version, next, badge, maker, file, fresh, fed, heavy, stopped, guest) = (kind(.about), kind(.version), kind(.next), kind(.badge), kind(.maker), kind(.file), kind(.fresh), kind(.fed), kind(.heavy), kind(.stopped), kind(.guest))
+    (about, version, next, badge, maker, file, fresh, fed, heavy, stopped, guest, ring) = (kind(.about), kind(.version), kind(.next), kind(.badge), kind(.maker), kind(.file), kind(.fresh), kind(.fed), kind(.heavy), kind(.stopped), kind(.guest), kind(.ring))
     // (a state nobody knows here is not taken for a yes)
     state = c.contains(.state) ? kind(.state) ?? .off : .on
     (colour, size, wants, tools, isOurs) = (kind(.colour) ?? .of(id), kind(.size) ?? .small, (kind(.wants) as [String]? ?? []).compactMap(Want.init), kind(.tools) ?? 0, kind(.isOurs) ?? false)
