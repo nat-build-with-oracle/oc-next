@@ -30,7 +30,7 @@ struct Root: View {
     let trouble = LineTrouble.now(Boot.shared.store)
     ZStack {
       if Solo.isOn { SoloPad(desk: desk, trouble: trouble) } else {
-      Overview(desk: desk) { VStack(spacing: 0) { Bar(desk: desk); if let trouble { Line(t: trouble) } } }.opacity(desk.opener == nil ? 1 : 0).allowsHitTesting(desk.opener == nil).accessibilityHidden(desk.opener != nil)
+      Overview(desk: desk) { VStack(spacing: 0) { Bar(desk: desk); if let trouble, !desk.showsWait { Line(t: trouble) } } }.opacity(desk.opener == nil ? 1 : 0).allowsHitTesting(desk.opener == nil).accessibilityHidden(desk.opener != nil)
         // (a keyboard makes the sidebar shorter, not the page)
         .ignoresSafeArea(.keyboard)
       if let o = desk.opener { NewSession(desk: desk, o: o).transition(.opacity) }
@@ -106,7 +106,7 @@ private struct Bar: View {
       Spacer(minLength: 0)
       if desk.pinsAside, !desk.pins.isEmpty, !isCanvas { PinSwitch(desk: desk) }
       // (a phone: this line was empty but for the settings, and the words of the page were cut for want of room)
-      if desk.isPhone, !isCanvas, !isApp { PageDeeds(desk: desk) }
+      if desk.isPhone, !isCanvas, !isApp, !desk.showsWait { PageDeeds(desk: desk) }
       // (which build this is, at a glance; on a phone there is no room, and it stands in the settings. Not in a film)
       if !desk.isPhone, !isCanvas, !Boot.shared.isStage, let v = Bundle.main.object(forInfoDictionaryKey: "CalVer") as? String, !v.isEmpty { Txt(v, .small, T.text2).monospacedDigit().lineLimit(1).fixedSize().textSelection(.enabled).accessibilityLabel(L("เวอร์ชัน \(v)", "Version \(v)")) }
       Button { desk.showsSettings = true } label: { Image(systemName: "gearshape").font(.system(size: 17, weight: .medium)).foregroundStyle(T.text2).touchable() }.buttonStyle(.plain).mark(.settings).accessibilityLabel(L("ตั้งค่า", "Settings"))
