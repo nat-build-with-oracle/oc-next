@@ -176,9 +176,15 @@ struct PackBeside: View {
       PartsRound(name: p.name, icon: plugin.icon, state: PluginTiles.state(desk, plugin, seen), isOld: PluginTiles.isOld(plugin, time), size: Self.size, look: T.parts, now: time, agent: { desk.agent($0, in: seen) })
     } }.buttonStyle(Pressed()).scaleEffect(over ? 1.06 : 1).animation(.easeOut(duration: 0.14), value: over).onHover { over = $0 }.hand().help(p.name)
     .shelved(desk.shelf, p.id, .tile, .round).lifts(Circle()).contextMenu { PackMenu(desk: desk, id: p.id) }
-    .popover(isPresented: Binding(get: { desk.opensBeside == p.id }, set: { if !$0, desk.opensBeside == p.id { desk.opensBeside = nil } }), arrowEdge: .bottom) { BesideTile(desk: desk, p: p).presentationCompactAdaptation(.popover) }
+    .popover(isPresented: Binding(get: { desk.opensBeside == p.id }, set: { if !$0, desk.opensBeside == p.id { desk.opensBeside = nil } }), arrowEdge: Self.edge) { BesideTile(desk: desk, p: p).presentationCompactAdaptation(.popover) }
   }
   static let size: CGFloat = 44
+  // The card hangs under the circle: above it there is no room, and it was cut off at the edge of the screen (Nat, 2 Jan 2027). On a Mac this names the side of the circle, on an iPad the side of the card the arrow comes out of
+  #if os(iOS)
+  static let edge = Edge.top
+  #else
+  static let edge = Edge.bottom
+  #endif
 }
 private struct BesideTile: View {
   let desk: Desk, p: Pack
