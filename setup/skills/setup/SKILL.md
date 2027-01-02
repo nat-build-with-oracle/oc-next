@@ -45,7 +45,7 @@ claude
 
 They say hello to it there. It has to be started **inside herdr** and **after the hook**: one that was open before stays unseen until it is closed and started again (`claude --continue` goes on with the same conversation).
 
-**Opening the app the first time.** Apple has not checked this download, so the Mac stops it. The person decides: System Settings, Privacy & Security, *Open Anyway*. Never take the quarantine mark off or switch Gatekeeper off for them.
+**Opening the app the first time.** The Mac asks once whether to open something from the internet: the person presses *Open*. From v27.1.2-alpha.1620 on Apple has checked the download. An older one is stopped: then take the newer one. Never take the quarantine mark off or switch Gatekeeper off for them.
 
 **The first answer.** The agent stands on the page, called after its folder. They press its face, write something and send. Ask them what they see; that is the proof.
 

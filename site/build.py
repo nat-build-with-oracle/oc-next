@@ -13,7 +13,7 @@ film = lambda f, about: f'<figure class="film"><video controls playsinline prelo
 HERDR = ("curl -fsSL https://herdr.dev/install.sh | sh", 'PATH="$HOME/.local/bin:/opt/homebrew/bin:$PATH" herdr')
 ZIP = "https://github.com/nat-build-with-oracle/oc-next/releases"
 # the public release that the buttons fetch. (GitHub's own "latest" leaves out what is marked as a pre-release, and all of ours are: after a release this line is changed)
-REL = "v26.12.31-alpha.1808"
+REL = "v27.1.2-alpha.1620"
 FILE = f"{ZIP}/download/{REL}/Oracle-Desk-mac-arm64.zip"
 W = {"en": dict(
   root="", path="", other="th/", other_lang="th", other_name="ไทย",
@@ -34,7 +34,7 @@ W = {"en": dict(
   steps=step("Get herdr", 'Oracle Desk shows the agents that run in <a href="https://herdr.dev">herdr</a>, a window for AI agents. Open the Terminal app, paste the first line and press Return. When it is through, paste the second. That one opens herdr, today and any other day.', "A window with a list at the left opens.", *HERDR)
     + step("Start one agent in it", f'In herdr, start <a href="{CLAUDE}">Claude Code</a> in the folder of something you work on. The first line installs it; leave it out if you have it. In the second, put your own folder. The first time it asks you to sign in. Then say hello to it.', "It answers you there.", "curl -fsSL https://claude.ai/install.sh | bash", "cd ~/my-project", "claude")
     + step("Download Oracle Desk", f'<a href="{FILE}"><b>Download Oracle-Desk-mac-arm64.zip</b></a>. Open the zip and move Oracle Desk into Applications. Oracle One can wait, unless you want your iPad or iPhone in it: then take <a href="{FILE.replace("Oracle-Desk","Oracle-One")}">Oracle-One-mac-arm64.zip</a>, too. Turn on Tailscale on both with the same account, and in Oracle One open Settings, iPad, and turn on the switch: the code to scan and a button that copies the link come up there.', "The kitten that waves is in your Applications.")
-    + step("Open it, and allow it once", "Double-click it. The Mac stops it, because Apple has not checked this download. Go to System Settings, Privacy &amp; Security, and press <b>Open Anyway</b> at the bottom.", "Oracle Desk opens, and stays allowed.")
+    + step("Open it", "Double-click it. The Mac asks once whether you want to open something from the internet: press <b>Open</b>. Apple has checked this download.", "Oracle Desk opens.")
     + step("Say hello from the Desk", "Your agent stands on the page, called after its folder. Press its face, write to it, and send. A ring turns while it works. Orange means it waits for you.", "The answer comes up in Oracle Desk. You are done."),
   odd="If something looks odd", odd_l=odd(("I see Pigment and Petkeeper, whom I do not know", "Those are made up. The app was opened with <code>--demo</code>. Quit it and open it from Applications."), ("It says “asking” and nothing else", "It does not find herdr on this Mac. Do step 1, then open Oracle Desk again."), ("Terminal says “command not found: herdr”", "Use the second line of step 1 as it stands. It tells Terminal where herdr is."), ("The page is empty", "Nobody runs in herdr yet. Do step 2 again and leave herdr open."), ("My agent runs, but not here", "It was started in an ordinary terminal. Start it inside herdr."), ("I have another Mac", "Add it in the settings of Oracle One. It is read over ssh, and nothing is installed there.")),
   ins="You do not have to install it yourself", ins_p="Copy this and give it to Claude Code on your Mac. It reads the code, tells you what the apps do, and asks before each step.", copy="Copy for my AI", copied="Copied",
@@ -49,7 +49,7 @@ https://github.com/nat-build-with-oracle/oc-next
 6. Show me the basics: open a chat, hold a face, see who waits for an answer.
 7. If something fails, find out why and tell me.""",
   need="What you need", need_l=li("A Mac with Apple silicon and macOS 26 or later", '<a href="https://herdr.dev">herdr</a> with Claude Code in it', "Xcode 27, only if you build it yourself", "Other computers are read over ssh"),
-  know="Good to know", know_l=li("It is an alpha, tried on a few computers of one person", "Apple has not checked the download. The first time, allow it in System Settings, Privacy &amp; Security, Open Anyway", "The iPad app has to be built with your own Apple account", "There is no Windows version"),
+  know="Good to know", know_l=li("It is an alpha, tried on a few computers of one person", "The download is signed and notarized by Apple", "The iPad app has to be built with your own Apple account", "There is no Windows version"),
   download_zip="All files and older versions", foot="Free and open source.", source="Read the code on GitHub"),
 "th": dict(
   root="../", path="th/", other="../", other_lang="en", other_name="English",
@@ -71,7 +71,7 @@ https://github.com/nat-build-with-oracle/oc-next
   steps=step("ลง herdr", 'Oracle Desk แสดง AI ที่เปิดอยู่ใน <a href="https://herdr.dev">herdr</a> ซึ่งเป็นหน้าต่างรวม AI เปิดแอป Terminal วางบรรทัดแรกแล้วกด Return เสร็จแล้ววางบรรทัดที่สอง herdr จะเปิดขึ้นมา วันหลังอยากเปิดอีกก็ใช้บรรทัดที่สองนี้', "มีหน้าต่างที่มีรายชื่ออยู่ทางซ้ายเปิดขึ้นมา", *HERDR)
     + step("เปิด AI หนึ่งตัวในนั้น", f'ใน herdr เปิด <a href="{CLAUDE}">Claude Code</a> ในโฟลเดอร์งานของคุณ บรรทัดแรกคือลง Claude Code ถ้ามีแล้วข้ามได้ บรรทัดที่สองเปลี่ยนเป็นโฟลเดอร์ของคุณเอง ครั้งแรกมันจะให้ลงชื่อเข้าใช้ก่อน เสร็จแล้วลองทักมันดู', "มันตอบคุณกลับมาในหน้าต่างนั้น", "curl -fsSL https://claude.ai/install.sh | bash", "cd ~/my-project", "claude")
     + step("โหลด Oracle Desk", f'<a href="{FILE}"><b>โหลด Oracle-Desk-mac-arm64.zip</b></a> เปิด zip แล้วลาก Oracle Desk ไปไว้ใน Applications ส่วน Oracle One ไว้ทีหลังได้ ยกเว้นอยากต่อ iPad หรือ iPhone ให้โหลด <a href="{FILE.replace("Oracle-Desk","Oracle-One")}">Oracle-One-mac-arm64.zip</a> ด้วย เปิด Tailscale ทั้งสองเครื่องด้วยบัญชีเดียวกัน แล้วใน Oracle One ไปที่ ตั้งค่า, iPad แล้วเปิดสวิตช์ จะมี QR ให้สแกนกับปุ่มคัดลอกลิงก์ขึ้นมาตรงนั้น', "มีไอคอนแมวโบกมืออยู่ใน Applications")
-    + step("เปิดแอป แล้วอนุญาตครั้งเดียว", "ดับเบิลคลิก ครั้งแรก Mac จะไม่ให้เปิด เพราะไฟล์นี้ยังไม่ผ่านการตรวจของ Apple ไปที่ System Settings, Privacy &amp; Security เลื่อนลงล่างสุดแล้วกด <b>Open Anyway</b>", "Oracle Desk เปิดขึ้นมา และครั้งต่อไปไม่ถามอีก")
+    + step("เปิดแอป", "ดับเบิลคลิก ครั้งแรก Mac จะถามว่าจะเปิดไฟล์จากอินเทอร์เน็ตไหม กด <b>Open</b> ไฟล์นี้ผ่านการตรวจของ Apple แล้ว", "Oracle Desk เปิดขึ้นมา")
     + step("ทัก AI จาก Oracle Desk", "AI ของคุณจะอยู่บนหน้าจอ ใช้ชื่อตามโฟลเดอร์ กดที่หน้า พิมพ์ แล้วส่ง วงแหวนหมุนแปลว่ากำลังทำ สีส้มแปลว่ารอคุณตอบ", "คำตอบขึ้นใน Oracle Desk เสร็จแล้ว ใช้ได้เลย"),
   odd="ถ้าเจอแบบนี้", odd_l=odd(("เห็น Pigment กับ Petkeeper ที่ไม่รู้จัก", "เป็นตัวละครสมมติ แอปถูกเปิดแบบ <code>--demo</code> ปิดแล้วเปิดใหม่จาก Applications"), ("ขึ้นว่า “กำลังถาม” ค้างอยู่อย่างนั้น", "แอปหา herdr ใน Mac เครื่องนี้ไม่เจอ ทำขั้นที่ 1 แล้วเปิด Oracle Desk ใหม่"), ("Terminal ขึ้นว่า “command not found: herdr”", "ใช้บรรทัดที่สองของขั้นที่ 1 ตามนั้นเลย บรรทัดนั้นบอก Terminal ว่า herdr อยู่ที่ไหน"), ("หน้าว่าง ไม่มีใครเลย", "ยังไม่มี AI เปิดอยู่ใน herdr ทำขั้นที่ 2 อีกครั้ง แล้วเปิด herdr ทิ้งไว้"), ("AI เปิดอยู่ แต่ไม่ขึ้นที่นี่", "เปิดไว้ในเทอร์มินัลธรรมดา ให้เปิดใน herdr แทน"), ("มี Mac อีกเครื่อง", "เพิ่มได้ในตั้งค่าของ Oracle One แอปอ่านผ่าน ssh ไม่ต้องลงอะไรที่เครื่องนั้น")),
   ins="ไม่ต้อง|ติดตั้งเอง", ins_p="ก๊อปข้อความนี้ไปวางใน Claude Code บน Mac ของคุณ AI จะอ่านโค้ด เล่าให้ฟังว่าแอปทำอะไร และถามก่อนทำทุกขั้น", copy="คัดลอกให้ AI", copied="คัดลอกแล้ว",
@@ -86,7 +86,7 @@ https://github.com/nat-build-with-oracle/oc-next
 6. สอนใช้สั้นๆ: เปิดแชท กดค้างที่หน้า และดูว่าใครรอคำตอบ
 7. ติดตรงไหนหาสาเหตุแล้วบอกผม""",
   need="ต้องมีอะไรบ้าง", need_l=li("Mac ชิป Apple และ macOS 26 ขึ้นไป", '<a href="https://herdr.dev">herdr</a> ที่มี Claude Code อยู่ข้างใน', "Xcode 27 เฉพาะเมื่อสร้างจากโค้ดเอง", "เครื่องอื่นอ่านผ่าน ssh"),
-  know="ควรรู้ก่อน", know_l=li("ยังเป็นรุ่นทดลอง ใช้จริงอยู่ไม่กี่เครื่องของคนคนเดียว", "ไฟล์ที่โหลดยังไม่ผ่านการตรวจของ Apple ครั้งแรกให้ไปที่ System Settings, Privacy &amp; Security แล้วกด Open Anyway", "แอปบน iPad ต้องสร้างเองด้วยบัญชี Apple ของคุณ", "ยังไม่มีรุ่นสำหรับ Windows"),
+  know="ควรรู้ก่อน", know_l=li("ยังเป็นรุ่นทดลอง ใช้จริงอยู่ไม่กี่เครื่องของคนคนเดียว", "ไฟล์ที่โหลดผ่านการตรวจของ Apple แล้ว", "แอปบน iPad ต้องสร้างเองด้วยบัญชี Apple ของคุณ", "ยังไม่มีรุ่นสำหรับ Windows"),
   download_zip="ไฟล์ทั้งหมดและรุ่นก่อนๆ", foot="ฟรีและเปิดโค้ดทั้งหมด", source="อ่านโค้ดบน GitHub")}
 page = (here / "page.html").read_text()
 for lang, w in W.items():
