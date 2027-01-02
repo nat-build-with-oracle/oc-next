@@ -70,7 +70,7 @@ PLIST
       mkdir -p "$to/Resources/apps/$p"; cp plugins/$p/plugin.json plugins/$p/plugin.wasm plugins/$p/*.ts "$to/Resources/apps/$p/"
     done
   fi
-  if [ "$app" = one ]; then mkdir -p "$to/Resources/mascot"; cp icons/mascot/*.png "$to/Resources/mascot/"; fi
+  if [ "$app" = one ] || [ -n "${solo:-}" ]; then mkdir -p "$to/Resources/mascot"; cp icons/mascot/*.png "$to/Resources/mascot/"; fi
   # the command `desk`, for a terminal and for an AI (Tell.swift)
   if [ "$app" = desk ] && [ -z "$solo" ]; then printf '%s\n' '#!/bin/sh' '# asks the Oracle Desk that is open on this Mac: desk help' 'me="$0"; [ ! -L "$me" ] || me="$(readlink "$me")"' 'exec "$(cd "$(dirname "$me")" && pwd)/../MacOS/OracleDesk" tell "$@"' > "$to/Resources/desk"; chmod +x "$to/Resources/desk"; fi
   # the gateway it runs, as it is

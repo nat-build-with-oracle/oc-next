@@ -9,6 +9,8 @@ import SwiftUI
 @MainActor @Observable final class OwnHome {
   private(set) var home: OracleHome?
   var trouble: String?
+  /// its notes as a sky (MapPage.swift)
+  var map: HomeMap?
   var tries = 0
   var seen = Desk.HomeRead(from: 0)
   @ObservationIgnored private var place = ""
@@ -16,11 +18,11 @@ import SwiftUI
   func reads(_ all: [HomePaper], _ id: String) { seen.read.formUnion(all.map(\.path)); Desk.keep(seen, id) }
   func many(_ p: HomePage.Part) -> Int? {
     guard let h = home else { return nil }
-    return switch p { case .inbox: h.inbox.count(where: isNew); case .pulls: h.work.count(where: \.isPull); case .issues: h.work.count { !$0.isPull }; case .notes: nil; case .labs: h.labs.count; case .apps: nil }
+    return switch p { case .inbox: h.inbox.count(where: isNew); case .pulls: h.work.count(where: \.isPull); case .issues: h.work.count { !$0.isPull }; case .notes, .map: nil; case .labs: h.labs.count; case .apps: nil }
   }
   /// Again every two minutes while somebody looks at it, and every ten for the numbers alone: GitHub counts what it is asked
   func follows(_ desk: Desk, _ s: Session, looks: Bool) async {
-    if place != s.id { (place, home, trouble) = (s.id, nil, nil) }
+    if place != s.id { (place, home, trouble, map) = (s.id, nil, nil, nil) }
     seen = Desk.homeRead(desk.soul(s))
     while !Task.isCancelled {
       if desk.isSeen || home == nil {
