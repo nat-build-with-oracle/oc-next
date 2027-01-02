@@ -74,6 +74,7 @@ struct Root: View {
     ZStack {
       Overview(desk: desk) { Color.clear.frame(height: 52).dragsWindow().overlay(alignment: .trailing) { if desk.pinsAside, !desk.pins.isEmpty { PinSwitch(desk: desk).padding(.trailing, 22) } } }.opacity(desk.opener == nil ? 1 : 0).allowsHitTesting(desk.opener == nil).accessibilityHidden(desk.opener != nil)
       if let o = desk.opener { NewSession(desk: desk, o: o).transition(.opacity) }
+      KittenWalk(desk: desk)
       Sides(desk: desk).opacity(desk.opener == nil ? 1 : 0).allowsHitTesting(desk.opener == nil)
       Corner(desk: desk).opacity(desk.opener == nil ? 1 : 0).allowsHitTesting(desk.opener == nil)
       Dock(desk: desk)

@@ -24,7 +24,8 @@ if [ "${1:-}" = pictures ]; then
 fi
 t="tree=$out"
 # ── Apps ──
-go apps "level=apps;wait=.5;packs;$t/apps.tree;press=Activate Kiln;wait=.4;press=Look at version 3 of Sun;wait=2.4;press=My week;wait=2.4;press=Activate Waits longest;wait=.4"
+# (what lies on the shelf stands above the tiles, and only a tile that is seen asks)
+size=760x1100 go apps "level=apps;wait=.5;packs;$t/apps.tree;press=Activate Kiln;wait=.4;press=Look at version 3 of Sun;wait=2.4;press=My week;wait=2.4;press=Activate Waits longest;wait=.4"
 go free "level=apps;wait=.5;press=Activate Deploys;wait=.7;packs;$t/free.tree;press=Deploys, 1 waiting;wait=.6;packs;$t/free2.tree"
 go glide "level=apps;wait=.8;wheel=380,600,-3000;wait=.6;press=Activate Deploys;wait=1.5;$t/glide.tree"
 go rest "level=apps;wait=.5;press=Let Cat;wait=.8;$t/rest.tree;away=rain;away=works;wait=.4;packs;$t/rest2.tree;press=Put Rain back;press=Put Projects back;wait=.4;packs"
@@ -124,7 +125,7 @@ check "without Oracle One there are our own pages" none 'PACKS computers, teams,
 nth thumb 1; nth thumb 2; nth thumb 3; check "held, the button shows all of them" thumb.tree 'Button "All apps"' && check "  a tap goes there" thumb.1 'page works$' && check "  Esc puts them away" thumb2.tree . 'Button "All apps" at [0-9]+,[4-9]' && check "a press goes to the next one" thumb.2 'page tasks$' && check "  after Tasks it begins again" thumb.3 'page computers$'
 nth canvas 1; nth canvas 2; nth canvas 3; nth canvas-press 1; nth no-canvas 1; nth no-canvas 2
 check "Canvas stands in the bar, with the number of those that ask, and the dots do not count them again" canvas.1 'tasks 2, canvas 1, .*bar teams tasks canvas [+] 1 ' && check "  and in Apps, the first of the tiles, wide" canvas1.tree 'canvas, Which one[?], 3 drafts wait for you" at 2[34],[0-9]+ size 350x168' && check "  beside the others" canvas1.tree 'Plugin · bills'
-check "it can be small" canvas2.tree 'canvas, Which one[?], 3 drafts wait for you" at 2[34],[0-9]+ size 169x168' && check "  with its name whole" canvas2.tree 'StaticText "Pigment"' && check "or round, in the line of the title" canvas3.tree 'canvas, Which one[?], 3 drafts wait for you" at [0-9]+,[0-9]+ size 36x36' && check "with two wide ones the third stands under them" canvas4.tree 'Plugin · bills" at [0-9]+,[5-9]'
+check "it can be small" canvas2.tree 'canvas, Which one[?], 3 drafts wait for you" at 2[34],[0-9]+ size 169x168' && check "  with its name whole" canvas2.tree 'StaticText "Pigment"' && check "or round, in the line of the title" canvas3.tree 'canvas, Which one[?], 3 drafts wait for you" at [0-9]+,[0-9]+ size 36x36' && check "with two wide ones the third stands under them" canvas4.tree 'Plugin · bills" at [0-9]+,([5-9]|1[0-9]{3})'
 check "put away it leaves the bar" canvas.2 'canvas away 1, .*bar teams tasks [+] 1 ' && check "  and the tiles" canvas5.tree 'Plugin · bills' 'canvas, Which one' && check "  and lies on the shelf" canvas5.tree 'Button "Put Canvas back"' && check "back it stands where it was" canvas.3 'tasks canvas ' && check "  its tile, too" canvas7.tree 'canvas, Which one'
 for w in small small2; do check "in a narrow window the title of the tiles stands whole beside the round ones" $w.tree 'Heading "Apps" at 24,[0-9]+ size (3[5-9]|4[0-9])x' && check "  with a place that says how many more there are" $w.tree 'more apps"'; if over $w.tree 420; then echo "ok      and nothing past the edge"; else echo "FAIL    something past the edge: $(head -1 "$out/over")"; n=$((n + 1)); fi; done
 check "a press on its tile opens the canvas" canvas-press.1 'page canvas$' && check "  of that oracle" canvasp.tree 'Pigment.s canvas' && check "coming back it leads to who asks" canvasq.tree '3 drafts wait for you'

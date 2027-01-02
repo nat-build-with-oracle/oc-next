@@ -2,8 +2,8 @@ import OracleCore
 import OracleKit
 import SwiftUI
 
-// The home of all apps (docs/design-lab.md, "Apps"): what waits for the person and what takes too much; "Yours", the living tiles of all that are on; the icons of all, in one order with them;
-// and the shelf, in grey, each with a button.
+// The home of all apps (docs/design-lab.md, "Apps"): what waits for the person and what takes too much; "Yours", the living tiles of all that are on; the icons of all, in one order with
+// them; and the shelf, in grey, each with a button: on top while there are only one or two.
 
 struct AppsPage: View {
   let desk: Desk, width: CGFloat
@@ -22,18 +22,24 @@ struct AppsPage: View {
           ForEach(heavy) { Heavy(desk: desk, p: $0) }
         }.padding(.horizontal, side).padding(.top, 18)
       }
+      if !shelf.isEmpty, shelf.count <= Self.fewOnShelf { shelved(shelf, side) }
       if !isSought { PluginTiles(desk: desk, width: width, isAll: true) }
       if !icons.isEmpty {
         // (six across in a window of 760, nine from 1100 on, four on a phone)
         Tiles(least: narrow ? 84 : Self.pitch, gap: 0) { ForEach(icons) { AppIcon(desk: desk, p: $0, size: narrow ? 60 : Self.icon, space: space) } }.padding(.horizontal, narrow ? 10 : 36).padding(.top, 28)
       }
-      if !shelf.isEmpty {
-        HStack(spacing: 8) { Txt(L("บนชั้น", "On the shelf"), .crew, T.text); Txt("\(shelf.count)", .crew.weight(.regular), T.text2).monospacedDigit() }.accessibilityElement(children: .combine).accessibilityAddTraits(.isHeader).padding(.horizontal, side + 16).padding(.top, 8)
-        Tiles(least: 310, gap: 12) { ForEach(shelf) { Shelved(desk: desk, p: $0, space: space) } }.padding(.horizontal, side).padding(.top, 11)
-      }
+      if shelf.count > Self.fewOnShelf { shelved(shelf, side) }
       if !isSought, !find.asksForOne, desk.isNewcomer(whole) { newcomer(side) }
       if all.isEmpty { Txt(L("ไม่มี “\(find.words)”", "No “\(find.words)” here"), .crew.weight(.regular), T.text2).frame(maxWidth: .infinity).padding(.vertical, 60) }
     }.padding(.bottom, 24).overlay(alignment: .top) { Rectangle().fill(T.line).frame(height: 1).padding(.horizontal, narrow ? 8 : 24) }
+  }
+  /// One or two stand on top, where they are seen: what has just come with a new version lay below everything, and nobody found it. More than that would push away what the person uses every day
+  private static let fewOnShelf = 2
+  private func shelved(_ shelf: [Pack], _ side: CGFloat) -> some View {
+    VStack(alignment: .leading, spacing: 0) {
+      HStack(spacing: 8) { Txt(L("บนชั้น", "On the shelf"), .crew, T.text); Txt("\(shelf.count)", .crew.weight(.regular), T.text2).monospacedDigit() }.accessibilityElement(children: .combine).accessibilityAddTraits(.isHeader).padding(.horizontal, side + 16).padding(.top, 20)
+      Tiles(least: 310, gap: 12) { ForEach(shelf) { Shelved(desk: desk, p: $0, space: space) } }.padding(.horizontal, side).padding(.top, 11)
+    }
   }
   /// on top when somebody asks for it, else below everything, while all there is came with the app
   private func newcomer(_ side: CGFloat) -> some View { Newcomer(desk: desk).fixedSize(horizontal: false, vertical: true).padding(.horizontal, side).padding(.top, 18) }

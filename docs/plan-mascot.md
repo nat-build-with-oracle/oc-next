@@ -120,3 +120,13 @@ No app may draw over others there. The same part can later stand in a tile of Or
 5. The tile, for the iPad.
 
 Each step can be stopped after, and what stands then is whole.
+
+## One for each oracle, and on the iPad (2 January 2027)
+
+Asked for after the first try: each oracle has a kitten of its own, and it walks while that one works.
+
+- **The plugin** names up to six: the one that calls, then one for each oracle at work (five in all), or one that sleeps. `agent` says whose it is.
+- **Whose it is** one sees by the scarf, in the colour of the oracle, and by the name on its tag. `OracleKit/Kittens.swift` dyes each picture once.
+- **On the Mac** each has a small window of its own, on the screen where the mouse is. Until then it stood on the main one, and with four screens nobody found it.
+- **On the iPad** no app may stand over the others. So they walk at the foot of Oracle Desk (`OracleKit/KittenYard.swift`, `OracleDesk/Kittens.swift`), behind its buttons. The system moves finished pictures, and the app does nothing meanwhile.
+- **Each rests 4 to 10 seconds after each way.** With less motion, in Low Power Mode and with the rings set to Still they stand. What it costs on a real iPad has to be measured.
