@@ -174,6 +174,8 @@ public struct PluginSeen: Codable, Equatable, Sendable {
 }
 public struct PluginWho: Codable, Equatable, Sendable {
   public var id: String, chat: ChatID, name: String, computer: String
+  /// what it does now, on the screen alone: the app says it, and the plugin hears nothing of it
+  public var glance: Glance?
   public init(id: String, chat: ChatID, name: String, computer: String) { (self.id, self.chat, self.name, self.computer) = (id, chat, name, computer) }
 }
 extension Encodable {

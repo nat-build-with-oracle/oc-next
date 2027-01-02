@@ -83,6 +83,8 @@ import OracleCore
     case .tool: return [tool(d.tool).now, d.detail ?? ""].filter { !$0.isEmpty }.joined(separator: " ")
     }
   }
+  /// "Editing Fence.swift · 2/5"
+  public static func glance(_ g: Glance) -> String { [doing(g.doing), g.of.map { "\(g.done ?? 0)/\($0)" }].compactMap { $0 }.joined(separator: " · ") }
   /// one line of the opened steps: words and a symbol
   public static func step(_ s: Step) -> (text: String, symbol: String) {
     switch s.kind {

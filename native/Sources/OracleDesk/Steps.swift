@@ -27,9 +27,12 @@ extension Desk {
   func step(_ name: String, _ v: String) async -> Bool {
     let p = v.split(separator: "/").map(String.init), m = machines.first { $0.id == p.first }, c = p.count > 1 ? m?.crews.first { $0.session == p[1] } : nil
     switch name {
+    case "kittens" where v == "bin": KittenGround.shown?.throwsOne()
+    case "kittens" where !v.isEmpty: let p = v.split(separator: ",").compactMap { Double($0) }; if p.count == 2 { KittenGround.shown?.put(MascotSpot(p[0], p[1])) }
     case "kittens": print("KITTENS " + (KittenGround.shown?.told ?? "none"))
     case "pin", "unpin": if let s = machines.flatMap(\.sessions).first(where: { names[$0.id]?.lowercased() == v.lowercased() }) { pin(s, name == "pin") } else { print("STAGE nobody called \(v)") }
     case "spots": if let s = machines.flatMap(\.sessions).first(where: { names[$0.id]?.lowercased() == v.lowercased() }) { print("SPOTS " + spots(of: s).map { "\($0.words) (\($0.about))" }.joined(separator: " | ")) } else { print("STAGE nobody called \(v)") }
+    case "watch.close": corner.stand = .small
     case "watch", "beside":
       let who = p.first ?? "", n = p.count > 1 ? Int(p[1]) ?? 1 : 1
       if let s = machines.flatMap(\.sessions).first(where: { names[$0.id]?.lowercased() == who.lowercased() }) { let all = spots(of: s); let to = p.count > 1 && all.indices.contains(n - 1) ? all[n - 1].session : s; if name == "watch" { read(to, beside: false) } else { beside(to) } } else { print("STAGE nobody called \(who)") }

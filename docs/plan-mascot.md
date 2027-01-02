@@ -130,3 +130,10 @@ Asked for after the first try: each oracle has a kitten of its own, and it walks
 - **On the Mac** each has a small window of its own, on the screen where the mouse is. Until then it stood on the main one, and with four screens nobody found it.
 - **On the iPad** no app may stand over the others. So they walk at the foot of Oracle Desk (`OracleKit/KittenYard.swift`, `OracleDesk/Kittens.swift`), behind its buttons. The system moves finished pictures, and the app does nothing meanwhile.
 - **Each rests 4 to 10 seconds after each way.** With less motion, in Low Power Mode and with the rings set to Still they stand. What it costs on a real iPad has to be measured.
+
+## In the hand (2 January 2027, later)
+
+- **It walks at the lower edge** until the person drags it: where it is let go, it walks at that height from then on, and it is there again the next time.
+- **A bin** stands in the middle of the lower edge while one is in the hand. Let go over it, the kitten of that oracle is gone for today on this device; the app switched off and on brings all back.
+- **Under its name stands what it does**: thinking, writing, or the tool, with the name of a file. Never a command: one may have a key in it, and the screen may be shown to others. Oracle One reads the last 200 kB of the transcripts of those with a kitten, every ten seconds (`MascotEyes.swift`, `Reach.glance`), and lays it beside what the plugin said; the plugin hears nothing of it.
+- **In Oracle Desk** they stand before everything but a question that wants a yes. When the chat of its oracle is opened, it climbs to the corner of that card and works there, and walks home when the chat is closed.

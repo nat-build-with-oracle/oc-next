@@ -237,6 +237,10 @@ import OracleCore
   }
   /// After each look at the oracles, every five seconds: for the one on the screen, which so needs no look of its own. nil: nobody here may see them
   @ObservationIgnored public var looked: (@MainActor (PluginSight?) -> Void)?
+  /// What those on the screen do now, by their chats (MascotEyes.swift): a device hears that something is new
+  @ObservationIgnored public var glances: [ChatID: Glance] = [:] { didSet { if glances != oldValue { _ = next() } } }
+  /// when somebody asked last who stands on the screen
+  @ObservationIgnored public internal(set) var deviceLooked = Date.distantPast
   /// which one stands on the screen: one that came with the app and is on
   public var onScreen: String? { live.filter { isOurs($0.key) && $0.value.plugin.about.places.contains(.screen) }.keys.sorted().first }
   func next() -> Int { number += 1; return number }

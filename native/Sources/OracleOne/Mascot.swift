@@ -7,10 +7,9 @@ import OracleRun
 @MainActor final class Mascot {
   static let shared = Mascot()
   /// by the oracle it belongs to; "" is the one that sleeps when nobody works
-  private var all: [String: MascotOne] = [:], wish: [Parts.Mascot] = [], who: [PluginWho] = [], rests = Date.distantPast, isDark = false, turn = 0, asks = 0
+  private var all: [String: MascotOne] = [:], wish: [Parts.Mascot] = [], who: [PluginWho] = [], eyes = MascotEyes(), rests = Date.distantPast, isDark = false, turn = 0, asks = 0
   /// It has to hold for so long: an oracle that changes all the time does not make its kitten run in and out
   private var hold: Duration { Boot.shared.isStage ? .milliseconds(50) : .seconds(3) }
-  private static let place = "mascot.home"
   /// It stands where it is at once: the person wants less motion, or the Mac saves power
   static var isStill: Bool { Motion.isLess || ProcessInfo.processInfo.isLowPowerModeEnabled }
 
@@ -27,14 +26,19 @@ import OracleRun
 
   /// sight: what the host has just seen. Of one that asks for nothing new it keeps the last answer, so this costs nothing while nothing changes
   func look(_ sight: PluginSight?) async {
-    guard !isDark else { return }
-    guard let host = Plugins.host, let id = host.onScreen, rests < .now else { leave(); return }
+    // (on a device somebody may look while nobody sits at this Mac)
+    guard !isDark else { if let h = Plugins.host, h.deviceLooked.timeIntervalSinceNow > -90 { eyes.look(who, working: working) }; return }
+    guard let host = Plugins.host, let id = host.onScreen, rests < .now else { if Plugins.host != nil, Plugins.host.onScreen == nil { Kittens.allBack() }; leave(); return }
     asks += 1
     guard let seen = try? await host.view(id, .screen, lang: Prefs.shared.lang.rawValue, sight), let parts = seen.parts?.parts else { leave(); return }
     // (it may have been switched off meanwhile)
     guard host.onScreen == id else { leave(); return }
-    let new = parts.compactMap { p in if case .mascot(let m) = p { m } else { nil } }
-    guard new != wish || seen.who != who else { return }
+    let new = parts.compactMap { p -> Parts.Mascot? in if case .mascot(let m) = p, !Kittens.isAway(m.agent ?? "") { m } else { nil } }
+    defer { eyes.look(who, working: working) }
+    // (only what they do is another thing: the words on their tags change, and nobody stops for that)
+    func bare(_ w: [PluginWho]) -> [PluginWho] { w.map { var w = $0; w.glance = nil; return w } }
+    for w in seen.who { all[w.id]?.stage.says(new.contains { $0.agent == w.id && $0.pose == .works } ? w.glance.map(Say.glance) : nil) }
+    guard new != wish || bare(seen.who) != bare(who) else { return }
     (wish, who) = (new, seen.who)
     turn += 1
     let mine = turn
@@ -42,14 +46,15 @@ import OracleRun
     guard mine == turn else { return }
     for m in new {
       let key = m.agent ?? "", w = seen.who.first { $0.id == m.agent }
-      let one = all[key] ?? MascotOne(self, key, home: key.isEmpty && !Boot.shared.isStage ? UserDefaults.standard.object(forKey: Self.place) as? Double : nil)
+      let one = all[key] ?? MascotOne(self, key, home: Boot.shared.isStage ? nil : Kittens.place(key))
       all[key] = one
       one.be(m, name: w?.name, chat: w?.chat)
     }
     let keys = Set(new.map { $0.agent ?? "" })
     for (k, o) in all where !keys.contains(k) { o.leave { [weak self] in if self?.all[k] === o { self?.all[k] = nil } } }
   }
-  private func leave() { guard !all.isEmpty || !wish.isEmpty else { return }; turn += 1; for o in all.values { o.close() }; (all, wish, who) = ([:], [], []) }
+  private var working: Set<String> { Set(wish.filter { $0.pose == .works }.compactMap(\.agent)) }
+  private func leave() { eyes.rest(); guard !all.isEmpty || !wish.isEmpty else { return }; turn += 1; for o in all.values { o.close() }; (all, wish, who) = ([:], [], []) }
 
   // ── from one of them ──
   /// It opens the chat of whom it belongs to, and nothing else
@@ -58,8 +63,8 @@ import OracleRun
     Boot.shared.nav.go(chat)
     if Boot.shared.isStage { print("MASCOT opens \(chat)") } else { Boot.showMain() }
   }
-  /// only of the one that is there without an oracle the place is kept
-  func put(_ x: Double, _ key: String) { if key.isEmpty, !Boot.shared.isStage { UserDefaults.standard.set(x, forKey: Self.place) } }
+  /// into the bin with this one alone
+  func threw(_ key: String) { Kittens.throwAway(key); all[key]?.close(); all[key] = nil; wish.removeAll { ($0.agent ?? "") == key } }
   func rest() { rests = .now.addingTimeInterval(3600); leave() }
   func putAway() { let id = Plugins.host.onScreen; leave(); if let id { Plugins.host.off(id) } }
 
@@ -70,8 +75,9 @@ import OracleRun
     case "look": await look(nil)
     case "press": first?.pressed()
     case "rest": rest()
+    case "bin": first?.threw()
     case "away": putAway()
-    case _ where v.hasPrefix("put="): if let x = Double(v.dropFirst(4)) { first?.put(x) }
+    case _ where v.hasPrefix("put="): let p = v.dropFirst(4).split(separator: ",").compactMap { Double($0) }; if let x = p.first { first?.put(MascotSpot(x, p.count > 1 ? p[1] : 0)) }
     case _ where v.hasPrefix("shot="): first?.stage.shoot(String(v.dropFirst(5)))
     default:
       if sorted.isEmpty { print("MASCOT nobody") }
@@ -88,18 +94,18 @@ import OracleRun
   private(set) var mind: MascotMind
   private(set) lazy var stage = MascotStage(self)
   private var dice: MascotDice, wish: Parts.Mascot?, chat: ChatID?, later: Task<Void, Never>?
-  init(_ of: Mascot, _ key: String, home: Double?) {
+  init(_ of: Mascot, _ key: String, home: MascotSpot?) {
     (self.of, self.key) = (of, key)
     dice = MascotDice(key)
-    let at = key.isEmpty ? 0.9 : dice.home()
-    mind = MascotMind(home: min(1, max(0, home ?? at)), from: key.isEmpty || dice.roll() < 0.5 ? 1 : 0)
+    let at = key.isEmpty ? MascotSpot(0.9) : dice.home()
+    mind = MascotMind(home: home ?? at, from: MascotSpot(key.isEmpty || dice.roll() < 0.5 ? 1 : 0, at.y))
   }
   func be(_ m: Parts.Mascot, name: String?, chat: ChatID?) {
     guard m != wish || chat != self.chat || mind.pose == nil else { return }
     let isNew = wish == nil
     (wish, self.chat) = (m, chat)
     stop()
-    if stage.follows() { mind.stands(1) }
+    if stage.follows() { mind.stands(MascotSpot(1, mind.at.y)) }
     stage.dress(name: name, colour: chat.flatMap { Here.board.soul(of: $0) }.map { Here.face($0).color })
     if isNew { stage.stand(mind.at) }
     let steps = mind.wants(m.pose)
@@ -116,8 +122,8 @@ import OracleRun
       try? await Task.sleep(for: .seconds(pause))
       guard let self, !Task.isCancelled else { return }
       if Mascot.isStill { self.goesOn(); return }
-      if self.stage.follows() { self.mind.stands(1); self.stage.stand(1) }
-      self.play(self.mind.wanders(self.dice.leg()))
+      if self.stage.follows() { self.mind.stands(MascotSpot(1, self.mind.at.y)); self.stage.stand(self.mind.at) }
+      self.play(self.mind.wanders(to: self.dice.next(from: self.mind.at.x)))
     }
   }
   func stop() { later?.cancel(); stage.stop() }
@@ -129,10 +135,11 @@ import OracleRun
 
   // ── from the stage ──
   func pressed() { of.opens(chat) }
-  func stopped(at x: Double) { mind.stands(x) }
-  func put(_ x: Double) { stop(); mind.put(x); of.put(mind.home, key); stage.stand(mind.at); if let p = mind.pose { stage.show(p, wish?.say) }; goesOn() }
+  func stopped(at s: MascotSpot) { mind.stands(s) }
+  func put(_ s: MascotSpot) { stop(); mind.put(s); Kittens.keep(mind.home, key); stage.stand(mind.at); if let p = mind.pose { stage.show(p, wish?.say) }; goesOn() }
+  func threw() { of.threw(key) }
   func rest() { of.rest() }
   func putAway() { of.putAway() }
   func taken() { stop() }
-  var told: String { "who \(stage.name ?? "-") \(stage.colour ?? "-") pose \(mind.pose?.rawValue ?? "-") shows \(stage.picture) at \(String(format: "%.2f", stage.x)) say \(stage.said ?? "-") moves \(stage.isMoving) frames \(stage.frames)" }
+  var told: String { "who \(stage.name ?? "-") \(stage.colour ?? "-") pose \(mind.pose?.rawValue ?? "-") shows \(stage.picture) at \(String(format: "%.2f", stage.at.x)) high \(String(format: "%.2f", stage.at.y)) does [\(stage.does ?? "-")] say \(stage.said ?? "-") moves \(stage.isMoving) frames \(stage.frames)" }
 }

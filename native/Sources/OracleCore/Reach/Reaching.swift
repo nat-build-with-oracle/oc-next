@@ -5,6 +5,8 @@ import Foundation
 public protocol Reaching: PurrAPI {
   /// what the views read
   var board: ReachBoard { get }
+  /// What it does now, out of the last bit of its transcript. nil: nothing new since the last look, or nobody knows
+  func glance(_ s: String) async -> Glance?
   /// what the pane of this body shows right now
   func screen(_ s: String) async throws -> String
   /// `type` for a program, which cannot see what it would disturb. wakes: one that sleeps is woken for it; now: one that works gets the words all the same. Else an error says "it sleeps", or PurrError.atWork
@@ -76,6 +78,7 @@ public protocol Reaching: PurrAPI {
 
 // one purrbot has these; many places together do not (yet)
 extension Reaching {
+  public func glance(_ s: String) async -> Glance? { nil }
   private var none: PurrError { PurrError(status: 501, message: "not here") }
   public func tell(_ text: String, into s: String, wakes: Bool, now: Bool) async throws { throw none }
   public func rename(_ s: String, to title: String) async throws { throw none }

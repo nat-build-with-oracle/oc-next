@@ -1,37 +1,47 @@
 import Foundation
 
+/// A place on the screen: x from 0, the left end, to 1; y from 0, the lower edge, to 1
+public struct MascotSpot: Equatable, Sendable {
+  public var x: Double, y: Double
+  public init(_ x: Double, _ y: Double = 0) { (self.x, self.y) = (min(1, max(0, x)), min(1, max(0, y))) }
+}
+
 /// How one on the screen gets from one pose to the next: it is told what to be, and says which steps lead there. It has no window, no clock and no chance in it, so the same words give the
-/// same steps (docs/plan-mascot.md). Places run from 0, the left end of its way, to 1
+/// same steps (docs/plan-mascot.md)
 public struct MascotMind: Equatable, Sendable {
   public typealias Pose = Parts.Mascot.Pose
-  public enum Step: Equatable, Sendable { case walk(to: Double), show(Pose), gone }
+  public enum Step: Equatable, Sendable { case walk(to: MascotSpot), show(Pose), gone }
   /// where it stands when it has nothing to say: where the person put it
-  public var home: Double
-  public private(set) var at: Double, pose: Pose?
+  public var home: MascotSpot
+  public private(set) var at: MascotSpot, pose: Pose?
   /// where it goes to call
   public var front = 0.5
+  /// where it sits while the chat of its oracle stands open
+  public private(set) var perch: MascotSpot?
   /// It comes in from one end
-  public init(home: Double = 0.9, from: Double = 1) { (self.home, at) = (home, from) }
+  public init(home: MascotSpot, from: MascotSpot) { (self.home, at) = (home, from) }
 
   /// The same pose again is no reason to move
   public mutating func wants(_ new: Pose) -> [Step] {
     guard new != pose else { return [] }
     pose = new
-    return goes(to: new == .calls ? front : home) + [.show(new)]
+    return goes(to: perch ?? (new == .calls ? MascotSpot(front, home.y) : home)) + [.show(new)]
   }
-  /// Who works walks to and fro: so far to the right, or to the left when it is less than nothing, and the other way where there is no room
-  public mutating func wanders(_ by: Double) -> [Step] {
-    guard pose == .works else { return [] }
-    let x = at + by
-    return goes(to: min(0.97, max(0.03, x < 0.03 || x > 0.97 ? at - by : x))) + [.show(.works)]
+  /// Who works walks to and fro, as high as it has its place: at the lower edge, until the person puts it higher
+  public mutating func wanders(to x: Double) -> [Step] { pose == .works && perch == nil ? goes(to: MascotSpot(x, home.y)) + [.show(.works)] : [] }
+  /// the chat is opened, and it climbs up there; nil: it is closed, and it walks home
+  public mutating func sits(_ p: MascotSpot?) -> [Step] {
+    perch = p
+    guard let pose else { return [] }
+    return goes(to: p ?? (pose == .calls ? MascotSpot(front, home.y) : home)) + [.show(pose)]
   }
   /// its work is done: out at the nearer end
-  public mutating func leaves() -> [Step] { pose = nil; return goes(to: at < 0.5 ? 0 : 1) + [.gone] }
+  public mutating func leaves() -> [Step] { (pose, perch) = (nil, nil); return goes(to: MascotSpot(at.x < 0.5 ? 0 : 1, at.y)) + [.gone] }
   /// the person took it in the hand and put it down here
-  public mutating func put(_ x: Double) { home = min(1, max(0, x)); at = home }
+  public mutating func put(_ s: MascotSpot) { home = s; at = s; perch = nil }
   /// it was stopped on its way
-  public mutating func stands(_ x: Double) { at = min(1, max(0, x)) }
-  private mutating func goes(to x: Double) -> [Step] { guard abs(x - at) > 0.005 else { return [] }; at = x; return [.walk(to: x)] }
+  public mutating func stands(_ s: MascotSpot) { at = s }
+  private mutating func goes(to s: MascotSpot) -> [Step] { guard max(abs(s.x - at.x), abs(s.y - at.y)) > 0.005 else { return [] }; at = s; return [.walk(to: s)] }
 }
 
 /// Where each has its place, how far it goes and how long it rests: other numbers for each oracle, and the same ones again for the same
@@ -46,8 +56,9 @@ public struct MascotDice: Sendable {
     z = (z ^ (z >> 27)) &* 0x94d0_49bb_1331_11eb
     return Double((z ^ (z >> 31)) >> 11) / Double(1 << 53)
   }
-  public mutating func home() -> Double { 0.1 + 0.8 * roll() }
-  public mutating func leg() -> Double { (roll() < 0.5 ? -1 : 1) * (0.15 + 0.3 * roll()) }
+  public mutating func home() -> MascotSpot { MascotSpot(0.1 + 0.8 * roll()) }
+  /// how far to a side it goes next, and the other way where there is no room
+  public mutating func next(from x: Double) -> Double { let by = (roll() < 0.5 ? -1 : 1) * (0.12 + 0.33 * roll()); return x + by < 0.02 || x + by > 0.98 ? x - by : x + by }
   /// seconds. Most of the time it stands: what moves keeps the screen at work
   public mutating func rest() -> Double { 4 + 6 * roll() }
 }
