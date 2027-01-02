@@ -74,3 +74,11 @@ From 820 points on, an oracle's own app has a menu at its side (`OracleDesk/Solo
 ## Plugins
 
 An oracle's own app has the plugins of Oracle Desk (`OracleDesk/SoloApps.swift`), as lines in the menu at the side and as the part Apps of its home. The Oracle One of the Mac runs them, and a yes that was given once counts here, too. One with the place `oracle` speaks of this oracle; one with a `page` shows its page; the others wait under "Not in use", and are allowed on the card of Oracle One or with Face ID, never by the list itself. What a plugin offers to say is sent by our own button alone. Proof: `scripts/solo-check.sh`, `ios/Walk/AppsWalk.swift`.
+
+## The sky of its notes
+
+**Map** in the menu (`MapPage.swift`, `HomeMap.swift`) shows each note as a star; who means nearly the same stands nearby. A question lights the stars that answer it, and the oracle's kitten runs to the best one; from there one reads it or goes on to the next. While nothing is asked the kitten does what its oracle does: it works, waves, sleeps.
+
+- The sheet is laid on the Mac, out of the numbers that the search by meaning keeps anyway (`POST /one/home/map`). A device gets titles, places and the words of nine regions, never a text. The same notes always give the same sheet.
+- Measured on 6,400 notes of a real oracle: 31 of the 100 nearest notes are nearest on the sheet, too. UMAP keeps 40, and would be a library more.
+- Nothing moves by itself. The sky is drawn when somebody moves it, and the kitten is a still picture as soon as it is there.

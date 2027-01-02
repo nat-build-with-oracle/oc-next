@@ -19,13 +19,13 @@ extension Desk {
 
 struct HomePage: View {
   enum Part: String, CaseIterable {
-    case inbox, pulls, issues, notes, labs, apps
+    case inbox, pulls, issues, notes, map, labs, apps
     /// what is read from its folder and from GitHub
-    static let home: [Part] = [.inbox, .pulls, .issues, .notes, .labs]
-    @MainActor var words: String { switch self { case .inbox: L("กล่องเข้า", "Inbox"); case .pulls: "PR"; case .issues: "Issue"; case .notes: L("ความจำ", "Memory"); case .labs: "Labs"; case .apps: L("แอป", "Apps") } }
+    static let home: [Part] = [.inbox, .pulls, .issues, .notes, .map, .labs]
+    @MainActor var words: String { switch self { case .inbox: L("กล่องเข้า", "Inbox"); case .pulls: "PR"; case .issues: "Issue"; case .notes: L("ความจำ", "Memory"); case .map: L("แผนที่ความจำ", "Map"); case .labs: "Labs"; case .apps: L("แอป", "Apps") } }
     /// in the menu at the side there is room for the whole word
     @MainActor var long: String { switch self { case .pulls: "Pull requests"; case .issues: "Issues"; default: words } }
-    var symbol: String { switch self { case .inbox: "tray"; case .pulls: "arrow.triangle.pull"; case .issues: "circle.dotted"; case .notes: "brain"; case .labs: "flask"; case .apps: "circle.grid.3x3.fill" } }
+    var symbol: String { switch self { case .inbox: "tray"; case .pulls: "arrow.triangle.pull"; case .issues: "circle.dotted"; case .notes: "brain"; case .map: "sparkles"; case .labs: "flask"; case .apps: "circle.grid.3x3.fill" } }
   }
   enum Open: Equatable { case paper(HomePaper), work(HomeWork) }
   let desk: Desk, w: Watch, s: Session, name: String
@@ -45,7 +45,7 @@ struct HomePage: View {
 
   var body: some View {
     VStack(spacing: 0) {
-      if part == .apps { if desk.hasMenu { Color.clear.frame(height: 12) } else if w.homeApp == nil { parts } else { Color.clear.frame(height: 12) }; SoloApps(desk: desk, w: w, s: s, name: name) } else if let open { Opened(desk: desk, w: w, s: s, repo: home?.repo, o: open, back: { self.open = nil }, goes: { self.open = .paper($0) }).id(key(open)) } else { if desk.hasMenu { Color.clear.frame(height: 12) } else { parts }; list }
+      if part == .map, open == nil { if desk.hasMenu { Color.clear.frame(height: 12) } else { parts }; MapPage(desk: desk, w: w, s: s, name: name) { open = .paper($0) } } else if part == .apps { if desk.hasMenu { Color.clear.frame(height: 12) } else if w.homeApp == nil { parts } else { Color.clear.frame(height: 12) }; SoloApps(desk: desk, w: w, s: s, name: name) } else if let open { Opened(desk: desk, w: w, s: s, repo: home?.repo, o: open, back: { self.open = nil }, goes: { self.open = .paper($0) }).id(key(open)) } else { if desk.hasMenu { Color.clear.frame(height: 12) } else { parts }; list }
     }.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
       .onAppear { isOn = true }.onChange(of: w.homeTurn) { open = nil }.onDisappear { isOn = false }
       .onChange(of: w.homeAsk, initial: true) { if let q = w.homeAsk { w.homeAsk = nil; open = nil; words = q; look() } }
@@ -85,7 +85,7 @@ struct HomePage: View {
             case .labs:
               ForEach(h.labs) { p in row(p.title, [Desk.ago(p.at)], symbol: "flask") { open = .paper(p) } }
               if h.labs.isEmpty { nothing("flask", h.hasFolder ? L("ยังไม่มี lab", "No labs yet") : noFolder) }
-            case .notes, .apps: EmptyView()
+            case .notes, .map, .apps: EmptyView()
             }
           }.padding(.horizontal, 12).padding(.bottom, 20)
         }
