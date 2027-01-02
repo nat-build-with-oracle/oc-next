@@ -5,9 +5,11 @@ small server. It introduces them, carries their words sealed until they have a l
 One file, `signal.ts`, without a library. It runs in [Bun](https://bun.sh) on one computer, or as a Cloudflare Worker with a Durable Object for each room.
 
 **What it sees:** the addresses of the two (the network brings them), when they come and go, how much they send, and the name of a room that was made out of the link and leads back to
-nothing. **What it does not see:** the link, the names, the chat, a word of it, the six figures. **What it writes down:** when a room ends, and whether it is over. No log; an address is kept
-only as a sum that cannot be turned round, for as long as the line is open. **What a bad one could do:** refuse, delay, count. Whoever swaps the key in a link shows other figures on the
-friend's screen than the Mac expects, and gets nowhere. The app that shares trusts it with nothing (native/Sources/OracleShare).
+nothing. **What it does not see:** the link, the names, the chat, a word of it, the six figures. **What it writes down:** when a room ends, whether it is over, and as a Worker whether its host has been alone. No log. An address is kept
+with a line only as a sum that cannot be turned round, for as long as the line is open. To count how often somebody knocks, the address itself is used, shortened to its home network: in
+memory for about a minute, or given to Cloudflare's own counter. **What a bad one could do:** refuse, delay, count. Whoever swaps the key in a link shows other figures on the friend's
+screen than the Mac expects. They may hope for the right ones, twice: after that the friend's app stops, and says to ask for a new link by another way. The app that shares trusts the
+server with nothing (native/Sources/OracleShare).
 
 ## Try it
 

@@ -78,6 +78,11 @@ moved() {
 asks() {
   host asks "watch=Homekeeper;wait=1"; opens asks Homekeeper || return; tells asks_f "Everything"; say asks "appears=Ann suggests" "wait=1.2" "press=Send to Homekeeper" "wait=.6" "tree=$out/asks.tree" "sent" "$(shot 22-asks)" "note=asked"; sees asks '^NOTE asked'
 }
+# ── forty others have the link, too: the strip says so, and what helps ──
+crowd() {
+  host crowd "watch=River/1;wait=1;invite=River/1;type=Ann;wait=.3;press=Copy the link"; local l; l="$(link crowd)" || return; "$try" --crowd "$l" > "$out/others" 2> /dev/null
+  say crowd "appears=Others have this link" "wait=.4" "tree=$out/crowd.tree" "$(shot 32-crowd)" "shares" "note=crowd"; sees crowd '^NOTE crowd'; say crowd "press=Cancel" "wait=1" "shares" "quit"
+}
 # ── an oracle at work, from the next words on: what the person writes now does not go out yet, and it says so ──
 begins() {
   host begins "watch=Petkeeper;wait=1;invite=Petkeeper;inviting=next;type=Ann;wait=.3;press=Copy the link"; local l c; l="$(link begins)" || return; friend begins_f "$l"; c="$(code begins_f)" || return
@@ -96,11 +101,12 @@ thai() {
   say thai "appears=แอนเสนอ" "wait=1" "tree=$out/th-says.tree" "$(shot 28-th-says)" "strip=pause" "wait=1" "$(shot 29-th-pause)" "strip=stop" "wait=.5" "tree=$out/th-over.tree" "$(shot 30-th-over)" "note=over"; sees thai '^NOTE over'
 }
 # (two at a time: each is a whole app or two, and somebody works on this Mac)
-way & a=$!; two & b=$!; wait $b; page & b=$!; wait $b; quits & b=$!; wait $b; server2 & b=$!; wait $b; moved & b=$!; wait $b; asks & b=$!; wait $b; begins & b=$!; wait $b; direct & b=$!; wait $b; thai & b=$!; wait $b; wait $a
+way & a=$!; two & b=$!; wait $b; page & b=$!; wait $b; quits & b=$!; wait $b; server2 & b=$!; wait $b; moved & b=$!; wait $b; asks & b=$!; wait $b; begins & b=$!; wait $b; crowd & b=$!; wait $b; direct & b=$!; wait $b; thai & b=$!; wait $b; wait $a
 # (what stood in the made-up terminals at that note)
 part() { awk -v n="NOTE $3" '$0 ~ "^" n { on = 1; next } on && /^SENT/ { got = 1; print; next } got && /^  SENT/ { print; next } got { exit }' "$out/$1" > "$out/$2"; }
 part way deaf.sent deaf; part way keys.sent keys; part way pressed.sent pressed; part way unread.sent unread
 
+check "a crowd with the same link: the strip says that others have it, and to send a new one" crowd.tree 'So many opened it that Ann cannot come in. Cancel it'
 check "the row stands in the menu of a chat" way '^MENU .*Share with a friend…'
 check "without a name there is no link" card0.tree 'Copy the link' 'from my next'; is "  and none is made" "$(sed '/^NOTE nameless/q' "$out/way" | /usr/bin/grep -c COPIED)" 0
 check "the card shows the person's own last words, and how many the friend gets after them" card.tree '“Fill in the missing days too” and 1 more'

@@ -413,7 +413,7 @@ extension Desk {
     default:
       for sh in shares {
         var said = ["SHARE \(sh.friend) \(session(of: sh).map { "\(names[$0.id] ?? $0.soul)@\(at($0))" } ?? "?") \(sh.stand)"]
-        if sh.isDirect == true { said.append("direct") }; if sh.isCutOff == true { said.append("cut") }; if sh.types == true { said.append("types") }; if let n = sh.came { said.append("came \(n)") }; if sh.free != nil { said.append("free") }
+        if sh.isDirect == true { said.append("direct") }; if sh.isCutOff == true { said.append("cut") }; if sh.types == true { said.append("types") }; if let n = sh.came { said.append("came \(n)") }; if sh.isFull == true { said.append("full") }; if sh.free != nil { said.append("free") }
         if sh.left != nil { said.append("left") }; if sh.rested != nil { said.append("rested") }; if let n = sh.seen { said.append("seen \(n)") }; if let w = sh.why { said.append("why \(w)") }; if let e = sh.eyes { said.append("eyes \(e.map { $0.sees ? "on" : "off" }.joined(separator: ","))") }
         print(said.joined(separator: " ") + sh.words.map { " | \($0.isGoing == true ? "GOES " : "")\(Transcript.oneLine($0.text, 60))\($0.trouble.map { " TROUBLE \($0)" } ?? "")" }.joined())
       }

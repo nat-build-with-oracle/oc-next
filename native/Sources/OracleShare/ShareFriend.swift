@@ -45,7 +45,12 @@ import Observation
     return first!
   }
   /// somebody else, with other figures
-  private func anew() { (word, first, salt, root, state) = (ShareCode.word(), nil, Data(), nil, .knocks) }
+  private func anew() {
+    (word, first, salt, root, state) = (ShareCode.word(), nil, Data(), nil, .knocks)
+    // (That Mac keeps to its salt, so somebody stands between. Each time they may hope for the figures they want: once is one chance in a million, and for ever is a door)
+    again += 1; if again > 1 { state = .over("swapped") }
+  }
+  @ObservationIgnored private var again = 0
   /// what the Mac says at the door; and what to answer
   public func answered(_ d: Data) -> Data? {
     guard let root else { return nil }

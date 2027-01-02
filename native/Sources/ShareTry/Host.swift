@@ -18,7 +18,7 @@ let secret = "BEFORE-THE-FRIEND-CAME"
 @MainActor final class Last { private var was: [String: String] = [:]; func tells(_ what: String, _ now: String, _ f: (String) -> String?) { if was[what] != now { let first = was[what] == nil; was[what] = now; if let s = f(now), !(first && now.isEmpty) { tell(s) } } } }
 func argument(_ n: String) -> String? { let a = CommandLine.arguments; return a.firstIndex(of: n).flatMap { $0 + 1 < a.count ? a[$0 + 1] : nil } }
 /// WebKit wants the loop of an app. No window, nothing in the Dock
-@MainActor func runs(_ hears: @escaping @MainActor (String) async -> Void, _ looks: @escaping @MainActor () async -> Void) {
+@MainActor func runs(_ hears: @escaping @MainActor (String) async -> Void, _ looks: @escaping @MainActor () async -> Void, first: (@MainActor () -> Void)? = nil) {
   if ProcessInfo.processInfo.environment["OC_NEXT_NODIRECT"] == nil { ShareLines.straight = { ShareDirect() } }
   ShareLines.pace = argument("--pace").flatMap(Double.init) ?? 1
   NSApplication.shared.setActivationPolicy(.prohibited)
@@ -27,7 +27,7 @@ func argument(_ n: String) -> String? { let a = CommandLine.arguments; return a.
   Thread.detachNewThread { while let l = readLine() { says.yield(l) } }
   Task { for await l in lines { await hears(l) } }
   Task { while true { await looks(); try? await Task.sleep(for: .milliseconds(40)) } }
-  NSApplication.shared.run()
+  first?(); NSApplication.shared.run()
 }
 extension String { var oneLine: String { replacing("\\", with: "\\\\").replacing("\n", with: "\\n") } }
 
@@ -81,6 +81,7 @@ extension String { var oneLine: String { replacing("\\", with: "\\\\").replacing
     if free { for s in h.suggestions { sends(s.id) } }
     last.tells("knocks", h.state == .waits ? "\(h.waiting)" : "", { $0.isEmpty ? nil : "KNOCKS \($0)" })
     last.tells("here", !h.isThere ? "" : h.isDirect ? "direct" : "server", { $0.isEmpty ? "AWAY" : "HERE \($0)" })
+    if h.isFull { last.tells("full", "1", { _ in "FULL" }) }
     last.tells("cut", g.isCutOff ? "1" : "", { $0.isEmpty ? "REACHES" : "CUTOFF" })
     for s in h.suggestions where told.insert(s.id).inserted { tell("SUGGESTS \(s.id) \(s.text.oneLine)") }
     last.tells("rests", h.state == .rests ? "1" : "", { $0.isEmpty ? nil : "RESTS" })

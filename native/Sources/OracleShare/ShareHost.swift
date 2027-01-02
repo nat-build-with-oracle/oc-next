@@ -86,7 +86,14 @@ struct ShareBook {
   /// seat: where they stand now. nil: their line is broken, and they come back to the same place with the same figures
   private struct Knock { var enc: Data, promise: Data, salt: Data, root: SymmetricKey, code: String? = nil, seat: Int? }
   private var knocks: [Knock] = []
+  /// those that opened: each is taken once
   @ObservationIgnored private var heard: Set<Data> = []
+  /// What does not open costs work, and nothing else: it is not counted against the link, or whoever knows its room could keep the friend outside with rubbish. Forty at once, then one a second
+  @ObservationIgnored private var junk = (left: 40.0, at: Date.distantPast)
+  private func mayLook() -> Bool { let n = world.now(); junk = (min(40, junk.left + max(0, n.timeIntervalSince(junk.at))), n); return junk.left >= 1 }
+  private func wasJunk() { junk.left -= 1 }
+  /// so many different ones have knocked who do have the link
+  private var came = 0
   @ObservationIgnored private var wrong = 0
   /// The one who was let in, and the word that says so, until they are inside: on a phone the app may lie behind another one just then, because the figures had to be passed on
   @ObservationIgnored private var admitted: (knock: Knock, word: Data)?
@@ -101,9 +108,11 @@ struct ShareBook {
       guard state == .waits else { return nil }
       for i in knocks.indices where knocks[i].seat == seat { knocks[i].seat = nil }
       if let i = knocks.firstIndex(where: { $0.enc == enc }) { knocks[i].seat = seat; return Data([2]) + knocks[i].salt }
-      guard heard.count < limits.knocks, heard.insert(enc).inserted, let r = try? HPKE.Recipient(privateKey: key, ciphersuite: .Curve25519_SHA256_ChachaPoly, info: link.info, encapsulatedKey: enc), let root = try? r.exportSecret(context: Data("root".utf8), outputByteCount: 32) else { return nil }
+      guard came < limits.knocks, !heard.contains(enc), mayLook() else { return nil }
+      guard let r = try? HPKE.Recipient(privateKey: key, ciphersuite: .Curve25519_SHA256_ChachaPoly, info: link.info, encapsulatedKey: enc), let root = try? r.exportSecret(context: Data("root".utf8), outputByteCount: 32) else { wasJunk(); return nil }
       var s = ShareKeys(root, salt: Data()).seal("guest", "promise")
-      guard let promise = try? s.open(Data(d.dropFirst(33))) else { return nil }
+      guard let promise = try? s.open(Data(d.dropFirst(33))) else { wasJunk(); return nil }
+      heard.insert(enc); came += 1
       let salt = ShareCode.word()
       knocks.append(Knock(enc: enc, promise: promise, salt: salt, root: root, seat: seat))
       return Data([2]) + salt
@@ -122,7 +131,9 @@ struct ShareBook {
   /// this Mac's own line to the server is broken: nobody stands anywhere until they come again
   public func leavesAll() { for i in knocks.indices { knocks[i].seat = nil }; admitted?.knock.seat = nil }
   /// how many have come at all: more than one, and the link is in other hands, too
-  public var cameByLink: Int { knocks.count }
+  public var cameByLink: Int { came }
+  /// So many have come that it takes no more: whoever is not at the door yet stays outside, the friend, too. Only a new link helps
+  public var isFull: Bool { state == .waits && came >= limits.knocks }
   /// The figures the friend reads out. They find the right one by themselves, whoever else stands there. nil: nobody has them. There is no other way in, and no button for it.
   /// seat nil: they are not at the door at this moment, and hear it when they come back
   public func types(_ said: String) -> (seat: Int?, word: Data)? {
@@ -157,11 +168,12 @@ struct ShareBook {
   public func enters(_ d: Data, on way: any ShareWay) -> Bool {
     guard isOpen, let ticket, d.first == 5, d.count == 49, heard.count < 2000 else { return false }
     let enc = Data(d.dropFirst().prefix(32))
-    guard heard.insert(enc).inserted, let r = try? HPKE.Recipient(privateKey: key, ciphersuite: .Curve25519_SHA256_ChachaPoly, info: link.info, encapsulatedKey: enc, presharedKey: ticket, presharedKeyIdentifier: Data("ticket".utf8)),
-      let root = try? r.exportSecret(context: Data("root".utf8), outputByteCount: 32) else { return false }
+    guard !heard.contains(enc), mayLook() else { return false }
+    guard let r = try? HPKE.Recipient(privateKey: key, ciphersuite: .Curve25519_SHA256_ChachaPoly, info: link.info, encapsulatedKey: enc, presharedKey: ticket, presharedKeyIdentifier: Data("ticket".utf8)),
+      let root = try? r.exportSecret(context: Data("root".utf8), outputByteCount: 32) else { wasJunk(); return false }
     var proof = ShareKeys(root, salt: Data()).seal("guest", "promise")
-    guard (try? proof.open(Data(d.dropFirst(33)))) != nil else { return false }
-    admitted = nil
+    guard (try? proof.open(Data(d.dropFirst(33)))) != nil else { wasJunk(); return false }
+    heard.insert(enc); admitted = nil
     // (one friend, one visit: the lines of the one before are over)
     for l in lines.values where l.way !== way { l.way.close() }
     let salt = ShareCode.word(), k = ShareKeys(root, salt: salt)

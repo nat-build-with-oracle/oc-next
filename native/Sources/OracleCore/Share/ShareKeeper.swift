@@ -176,7 +176,7 @@ import OracleShare
     }
     n.isDirect = h.isDirect ? true : nil; n.isCutOff = o.hosting.isCutOff ? true : nil
     n.types = h.typed.map { $0.timeIntervalSinceNow > -5 } == true ? true : nil
-    n.came = h.cameByLink > 1 ? h.cameByLink : nil
+    n.came = h.state == .waits && h.cameByLink > 1 ? h.cameByLink : nil; n.isFull = h.isFull ? true : nil
     n.since = h.began?.timeIntervalSince1970; n.until = h.state == .waits ? h.link.card?.until : nil
     n.opens = o.opens && (n.stand == .here || n.stand == .away) ? true : nil
     if h.isThere { (o.wasIn, o.left) = (true, nil) } else if o.wasIn, o.left == nil { o.left = .now }

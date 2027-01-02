@@ -22,6 +22,8 @@ public struct ShareNow: Codable, Equatable, Identifiable, Sendable {
   public var types: Bool?
   /// how many have come with this link: more than one, and it is in other hands, too
   public var came: Int?
+  /// so many that the link takes nobody else: the friend needs a new one
+  public var isFull: Bool?
   /// since when the friend is in, and until when the link is good; seconds
   public var since: Double?, until: Double?
   /// It begins, or goes on, only when the oracle rests: until then nothing that is said here goes out, also not the words that the person writes now

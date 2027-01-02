@@ -107,6 +107,16 @@ twins() {
   hosts host; hosts host2 --name Ann; visits kim host; visits ann host2; says host "code $(code kim)"; says host2 "code $(code ann)"; sees kim '^HERE direct'; sees ann '^HERE direct'; says host "say to Kim"; says host2 "say to Ann"; sees kim '^ROW'; sees ann '^ROW'; says host stop; sees kim '^OVER'; says host2 "say still here"; sees ann '^ROW host: still'
   check "two shares at the same time: each has its own" kim '^ROW host: to Kim' Ann; check "  and the end of one is not the end of the other" ann '^ROW host: still here' '^OVER'
 }
+# forty others knock with the same link, and go: whoever stood there is found, and who comes now stays outside
+crowd() {
+  hosts; visits; c="$(code kim)"; "$exe" --crowd "$(sed -n 's/^LINK //p' "$d/host")" > "$d/others" 2> /dev/null; visits late; sees host '^FULL' 5; sleep 2; says host "code $c"; sees kim '^HERE'; sees late '^OVER'
+  check "a crowd with the same link: the Mac says that it takes nobody else" host '^FULL'; check "  who comes now gets no number" late '^OVER used' '^(CODE|HERE)'; check "  and who stood there before comes in" kim '^HERE'
+}
+# a Mac that is none, and tries number after number
+liar() {
+  OC_NEXT_SHARE="http://127.0.0.1:$port" starts host --liar; sees host '^LINK '; visits; sees kim '^OVER' 20
+  check "somebody in between who tries number after number: after two it is over, and the friend's app says so" kim '^OVER swapped' '^HERE'; [ "$(grep -c '^ROUND' "$d/host")" = 2 ] && echo "ok      two rounds, and no more" || echo "FAIL    $(grep -c '^ROUND' "$d/host") rounds"
+}
 # an hour in which nobody says a word, twenty times as fast: the pings, the late answers and the ends all go by that clock
 silent() {
   export OC_NEXT_NODIRECT="${1:-}"; [ -n "$1" ] || unset OC_NEXT_NODIRECT; together --pace 0.05; [ -n "$1" ] || direct; says host "say one"; sees kim '^ROW host: one'; sleep 180; says host "say two"; sees kim '^ROW host: two'
@@ -129,7 +139,7 @@ keeper() { OC_NEXT_SHARE="http://127.0.0.1:$port" "$exe" --keeper 2>/dev/null | 
 real() { local box; box="$(mktemp -d /tmp/oc-share.XXXXXX)"; echo "NOTE  $box"; CLAUDE="$(type -P claude)" TRY="$exe" "$bun" scripts/real/shares.ts "$box" | grep -vE '^[0-9]+ failed$'; }
 
 echo "── the ground"; "$exe" > "$out/ground"; grep -E '^FAIL' "$out/ground"; tail -1 "$out/ground"; n="$(grep -c '^FAIL' "$out/ground")"
-all=(silent_alone silent_direct keeper review steady way behind lost server_alone server_direct went killed vanished sleeps_alone sleeps_direct much torn halts leaves cleared twins); [ $# = 0 ] || all=("$@")
+all=(silent_alone silent_direct keeper review steady way behind lost server_alone server_direct went killed vanished sleeps_alone sleeps_direct much torn halts leaves cleared twins crowd liar); [ $# = 0 ] || all=("$@")
 # (some at a time, each with a server of its own: they hardly need the computer, they wait)
 for s in "${all[@]}"; do while [ "$(jobs -rp | wc -l)" -ge "${AT_ONCE:-4}" ]; do sleep 0.3; done; ( d="$out/$s"; mkdir "$d"; port="$(free)"; serves; $s > "$d/said" 2> "$d/err"; ends 2>/dev/null ) & done; wait
 for s in "${all[@]}"; do echo; echo "── $s"; grep -qE '^ok|^FAIL' "$out/$s/said" || { echo "FAIL  it ended before it began"; head -5 "$out/$s/err"; n=$((n + 1)); }; cat "$out/$s/said"; [ ! -f "$out/$s/vain" ] || sed 's/^/      in vain: /' "$out/$s/vain"; n=$((n + $(grep -c '^FAIL' "$out/$s/said"))); done
