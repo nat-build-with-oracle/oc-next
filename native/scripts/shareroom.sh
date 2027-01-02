@@ -1,10 +1,10 @@
 #!/bin/bash
 # The friend's side of a shared chat: the real Oracle Desk with an invitation, a made-up host (ShareTry --host) and the real server (signal/signal.ts), in both languages. No network, and nobody's chat.
 #   swift build --product ShareTry && swift build --product OracleDesk && EXE=.build/debug/OracleDesk scripts/shareroom.sh      about four minutes; ends with the number of failures
-# TRY= ShareTry, BUN= bun, PICS= a folder that keeps the pictures (every state, -th and -en), PORT= six ports from here on are used, ONLY= some of: talk lines odd hostile lost bare
+# TRY= ShareTry, BUN= bun, PICS= a folder that keeps the pictures (every state, -th and -en), PORT= six ports from here on are used, ONLY= some of: talk lines odd hostile lost bare liar
 set -uo pipefail
 cd "$(dirname "$0")/.."
-exe="${EXE:-.build/debug/OracleDesk}"; try="${TRY:-$(dirname "$exe")/ShareTry}"; bun="${BUN:-bun}"; port="${PORT:-47930}"; top="${PICS:-$(mktemp -d)}"; mkdir -p "$top"; top="$(cd "$top" && pwd)"; only="${ONLY:-talk lines odd hostile lost bare}"
+exe="${EXE:-.build/debug/OracleDesk}"; try="${TRY:-$(dirname "$exe")/ShareTry}"; bun="${BUN:-bun}"; port="${PORT:-47930}"; top="${PICS:-$(mktemp -d)}"; mkdir -p "$top"; top="$(cd "$top" && pwd)"; only="${ONLY:-talk lines odd hostile lost bare liar}"
 [ -x "$try" ] && command -v "$bun" > /dev/null || { echo "ShareTry and bun are needed" >&2; exit 2; }
 KNOCKS=100000 "$bun" ../signal/signal.ts "$port" > "$top/server.log" 2>&1 & server=$!; pipes=(); trap 'kill $server $(cat "$top"/*.pipe 2>/dev/null) 2>/dev/null' EXIT; sleep 1
 kill -0 $server 2>/dev/null || { echo "the server did not start: is port $port in use?" >&2; exit 2; }
@@ -116,6 +116,11 @@ hostile() { # a host who is no friend
 lost() { # the other Mac never comes back: two hours of it, two hundred times as fast
   near=; far=; begin lost "$1" || return; enters; does pace=0.005; host vanish; for _ in $(seq 120); do visit | grep -q '^VISIT over' && break; sleep .5; done
   sees lost "the other Mac did not come back in two hours: it says so, and nobody is said to have closed it" "$(w 'หายไปตั้งแต่ [0-9:]+ แชทนี้จึงจบ' 'It was gone since [0-9:]+, so this chat is over')" "$(w ปิดแชทนี้แล้ว 'has closed this chat')"; over
+}
+liar() { # a Mac that is none, and tries number after number
+  near=; far=; begin liar "$1" || return; OC_NEXT_SHARE="http://127.0.0.1:$port" "$try" --liar --lang "$1" < "$o/in" > "$o/lies" 2> /dev/null & local lies=$!; for _ in $(seq 100); do grep -q '^LINK' "$o/lies" && break; sleep .05; done
+  opens "$(sed -n 's/^LINK [^#]*#//p' "$o/lies")"; does visit=ask; sees swapped "the number changed by itself twice: it has stopped, and says what to do" "$(w 'อย่าบอกเลขใคร แล้วขอลิงก์ใหม่ด้วยทางอื่น' 'Tell nobody the number, and ask for a new link')" 'StaticText "[0-9]( [0-9]){5}"'; note "  after two of them" "$(grep -c '^ROUND' "$o/lies")" 2
+  kill $lies; host stop; over
 }
 bare() { # a Mac that has no herdr and nobody on it
   near=; far=; nobody=1; size=420x480; begin bare en || return; does "wait=1" "tree=$o/before.tree"; note "(a Mac without herdr, that says so)" "$(grep -c 'no herdr yet' "$o/before.tree")" 1

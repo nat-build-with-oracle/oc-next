@@ -185,7 +185,7 @@ private struct OverPage: View {
       Button(why == .used ? ShareSays.close : ShareSays.done) { Visits.shared.closes() }.buttonStyle(Broad()).keyboardShortcut(.defaultAction).padding(.top, 24)
       // (words that somebody was writing when it ended are theirs)
       if !draft.allSatisfy(\.isWhitespace) { Button { Clip.copy(draft); hasCopied = true } label: { Quiet(hasCopied ? ShareSays.copied : ShareSays.copyDraft) }.buttonStyle(.plain).hand() }
-      else if why != .used, !hasOwn { Link(destination: ShareSays.home) { Quiet(ShareSays.ownAI) }.buttonStyle(.plain).hand() }
+      else if why != .used, why != .swapped, !hasOwn { Link(destination: ShareSays.home) { Quiet(ShareSays.ownAI) }.buttonStyle(.plain).hand() }
     }.background { Button("") { Visits.shared.closes() }.keyboardShortcut(.cancelAction).opacity(0).accessibilityHidden(true) }
   }
 }

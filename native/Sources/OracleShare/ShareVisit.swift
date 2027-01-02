@@ -6,7 +6,8 @@ import Observation
   /// invited: the link was opened. door: with the six figures, as soon as the Mac has answered
   public enum Stand: Equatable, Sendable { case invited, door(String?), inside, over(Over) }
   /// used: the link opens nothing any more. stopped: whoever shared it has ended it. moved: they began a new chat. time: it was open as long as it may be. left: the friend went
-  public enum Over: Equatable, Sendable { case used, stopped, moved, time, left }
+  /// swapped: at the door the figures began anew twice, and nobody but somebody in between does that
+  public enum Over: Equatable, Sendable { case used, stopped, moved, time, left, swapped }
   /// Why nobody answers. away: the app of the one who shares is not there, since then
   public enum Quiet: Equatable, Sendable { case noNet, away(Date), full }
   public nonisolated let id = UUID()
@@ -61,8 +62,8 @@ import Observation
       // (somebody between the two tried other figures: those on the screen are worth nothing any more)
       case .knocks: stand = .door(nil); if let k = try? friend.knock() { d.send(k) }
       case .code(let c): stand = .door(c)
+      case .over: ends(.swapped)
       case .inside: door = nil; d.gone = nil; d.close(); (stand, isIn) = (.inside, .now); enters()
-      default: break
       }
     }
     d.gone = { [weak self] status in

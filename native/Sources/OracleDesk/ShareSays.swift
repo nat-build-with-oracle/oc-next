@@ -100,6 +100,7 @@ import OracleKit
     case .stopped: (L("\(who) ปิดแชทนี้แล้ว", "\(who) has closed this chat"), thanks)
     case .moved: (L("\(who) เริ่มแชทใหม่ แชทนี้จบแล้ว", "\(who) began a new chat. This one is over"), thanks)
     case .time: (L("แชทนี้เปิดมาครบเวลาแล้ว", "This chat was open for as long as it may be"), L("ถ้ายังคุยกันไม่จบ ขอลิงก์ใหม่จาก \(who) ได้เลย ไม่มีอะไรของแชทนี้เก็บไว้ในเครื่องคุณ", "Not done yet? Ask \(h ?? "your friend") for a new link. Nothing of it is kept on this device"))
+    case .swapped: (L("หยุดไว้ก่อน เลขเปลี่ยนเอง", "Stopped: the number changed by itself"), L("อาจมีคนแทรกอยู่ระหว่างคุณกับ\(h.map { " \($0)" } ?? "เพื่อน") อย่าบอกเลขใคร แล้วขอลิงก์ใหม่ด้วยทางอื่นที่ไม่ใช่ทางเดิม", "Somebody may stand between you and \(h ?? "your friend"). Tell nobody the number, and ask for a new link by another way than this one came"))
     case .left: (L("คุณออกจากแชทแล้ว", "You have left the chat"), thanks)
     }
   }

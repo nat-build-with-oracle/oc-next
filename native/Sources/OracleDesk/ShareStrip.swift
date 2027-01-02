@@ -113,6 +113,7 @@ struct ShareStrip: View {
     let of = w == nil && !name.isEmpty ? L("แชทกับ \(name) · ", "Your chat with \(name) · ") : ""
     if w == nil, sh.stand != .rests, let first = sh.words.first(where: { $0.isGoing != true }) { return says(L(around("", f, "เสนอข้อความให้ \(name)"), "\(f) suggests something for \(name)"), "“\(Transcript.oneLine(first.text, 90))”", T.needsText) }
     switch sh.stand {
+    case .waits where sh.isFull == true: return says(L("คนอื่นมีลิงก์นี้ด้วย", "Others have this link, too"), of + L(around("", f, "เข้าไม่ได้ ยกเลิก แล้วส่งลิงก์ใหม่ทางอื่น"), "\(f) cannot get in. Cancel, and send a new link another way"), T.danger, true)
     case .waits: return says(L(around("รอ", f), "Waiting for \(f)"), of + (desk.copiedLink == sh.id ? L(around("คัดลอกแล้ว ส่งให้", f, "ได้เลย"), "Copied. Now send it to \(f)") : sh.until.map { L("ลิงก์ใช้ได้ถึง\(Say.until(Date(timeIntervalSince1970: $0))) ถ้าไม่ปิดแอป", "The link is good until \(Say.until(Date(timeIntervalSince1970: $0))), while \(Inviting.app) is open") } ?? ""))
     case .knocks: return says(L(around("", f, "อยู่หน้าประตู"), "\(f) is at the door"), isWrong ? L("เลขไม่ตรง ถามอีกครั้ง", "That is not the number. Ask again") : of + (isOpening ? L("กำลังเปิดประตู", "Opening the door") : L(around("พิมพ์เลขหกตัวที่", f, "บอกคุณ"), "Type the six figures \(f) tells you")), T.needsText, isWrong)
     case .here:

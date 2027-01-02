@@ -293,5 +293,7 @@ if CommandLine.arguments.contains("--review") { reviews() }
 if let f = argument("--shares") { shares(f) }
 if CommandLine.arguments.contains("--host") { hosts() }
 if let l = argument("--friend") { visits(l) }
-try await all(); net(); sites(); try await faults()
+if let l = argument("--crowd") { crowds(l) }
+if CommandLine.arguments.contains("--liar") { lies() }
+try await all(); try doors(); net(); sites(); try await faults()
 print("\n\(good) ok, \(bad) failed"); exit(Int32(bad))
