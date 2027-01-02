@@ -42,6 +42,8 @@ public struct AgentKind: Identifiable, Equatable, Sendable {
     case unknown
   }
   let field: Field
+  /// it runs commands without asking, as it comes
+  var asksNothing = false
   /// its program: how it is found, ended, and brought back to a conversation
   struct Program: Equatable, Sendable {
     /// as it stands in the list of processes, and who may have started it in its place. What a starter began is taken up again through it
@@ -51,6 +53,8 @@ public struct AgentKind: Identifiable, Equatable, Sendable {
     let bye: String
     /// the word in front of a conversation's id: it goes on with that one
     let again: String
+    /// With this switch it keeps its conversation itself. Without it Codex leaves that to a server beside it, and then nobody knows which one it has before something was said
+    var alone: String?
     let switches: Switches
   }
   let program: Program
@@ -67,11 +71,11 @@ public struct AgentKind: Identifiable, Equatable, Sendable {
     one: ["--model", "--permission-mode", "--effort", "--name", "-n", "--agent", "--agents", "--settings", "--setting-sources", "--system-prompt", "--system-prompt-file", "--append-system-prompt", "--append-system-prompt-file", "--fallback-model", "--autocompact", "--debug-file"],
     many: ["--add-dir", "--allowedTools", "--allowed-tools", "--disallowedTools", "--disallowed-tools", "--tools", "--mcp-config", "--plugin-dir", "--channels", "--dangerously-load-development-channels", "--betas"])))
   /// omx (oh-my-codex) is this one, too: it starts Codex, and herdr sees Codex. Its own switches stand here with those of Codex
-  static let codex = AgentKind(id: "codex", name: "Codex", can: [.sleeps, .hides], field: .arrow, program: Program(name: "codex", starter: "omx", bye: "/quit", again: "resume", switches: Switches(
+  static let codex = AgentKind(id: "codex", name: "Codex", can: [.sleeps, .hides], field: .arrow, program: Program(name: "codex", starter: "omx", bye: "/quit", again: "resume", alone: "--no-daemon", switches: Switches(
     gone: ["--last", "--all", "--include-non-interactive", "--direct", "--tmux", "--hotswap"], goneWith: ["--image", "-i", "--worktree", "-w"],
     one: ["--config", "-c", "--enable", "--disable", "--remote", "--remote-auth-token-env", "--env", "--model", "-m", "--local-provider", "--profile", "-p", "--sandbox", "-s", "--cd", "-C", "--add-dir", "--ask-for-approval", "-a", "--custom"], many: [])))
   /// oh-my-pi
-  static let omp = AgentKind(id: "omp", name: "omp", can: [.sleeps, .hides], field: .corner, program: Program(name: "omp", bye: "/exit", again: "--resume", switches: Switches(
+  static let omp = AgentKind(id: "omp", name: "omp", can: [.sleeps, .hides], field: .corner, asksNothing: true, program: Program(name: "omp", bye: "/exit", again: "--resume", switches: Switches(
     gone: ["--continue", "-c", "--from-claude", "--from-codex", "--from-agy", "--print", "-p"], goneWith: ["--resume", "-r", "--session", "--restore", "--session-id", "--resume-prefix", "--fork", "--goal", "--export", "--alias"],
     one: ["--model", "--smol", "--slow", "--plan", "--provider", "--api-key", "--system-prompt", "--system-prompt-template", "--append-system-prompt", "--agent-name", "--provider-session-id", "--prompt-cache-key", "--session-dir", "--output-schema",
       "--output-schema-mode", "--config", "--add-dir", "--hook", "--skill", "--skills", "--extension", "-e", "--trusted-extension", "--plugin-dir", "--profile", "--cwd", "--mode", "--models", "--tools", "--only-mcp", "--thinking", "--approval-mode",
@@ -81,6 +85,28 @@ public struct AgentKind: Identifiable, Equatable, Sendable {
   public static func of(_ agent: String) -> AgentKind {
     all.first { $0.id == agent } ?? AgentKind(id: agent, name: agent, can: [], field: .unknown, program: Program(name: agent, bye: "", again: "", switches: Switches(gone: [], goneWith: [], one: [], many: [])))
   }
+
+  /// One way to begin with somebody new: the program that is typed for it, and what runs then. (omx starts Codex)
+  public struct Way: Identifiable, Equatable, Sendable {
+    /// what that program is called on a computer: "claude", "omx", "codex", "omp"
+    public let id: String
+    public let kind: AgentKind
+    /// what people call it
+    public let name: String
+    /// the program that starts it, when that is another one
+    var by: String? { id == kind.program.name ? nil : id }
+    /// what somebody has to know who begins with it
+    public enum Trait: Sendable {
+      /// a second one in the same folder does not come up
+      case alone
+      /// it runs whatever it wants to run without asking, unless it was told otherwise
+      case asksNothing
+    }
+    public var traits: [Trait] { by != nil ? [.alone] : kind.asksNothing ? [.asksNothing] : [] }
+  }
+  public static let ways: [Way] = all.flatMap { k in [k.program.starter, k.program.name].compactMap { $0 }.map { Way(id: $0, kind: k, name: $0 == k.program.name ? k.name : $0) } }
+  /// nil, and whatever nobody knows here: Claude Code, as it was before there was a choice
+  public static func way(_ id: String?) -> Way { ways.first { $0.id == id } ?? ways[0] }
 
   /// Words as it wants them typed. In Codex and in omp a last word like "@notes.md", "$skill" or a path opens a list, and the list takes the Return: a space closes it, and the message goes out.
   /// (A command stays as it is: there the list is what runs it)
@@ -121,6 +147,11 @@ public struct AgentKind: Identifiable, Equatable, Sendable {
     }
     return t
   }
+}
+
+extension AgentKind {
+  /// what it asks in the place of its field, before it takes words. nil: nothing that one can answer with one of several lines
+  public func question(on screen: String) -> WireMenu? { Reading.menu(screen, field).flatMap { $0.wire.takesSeveral ? nil : $0.wire } }
 }
 
 extension Body {

@@ -5,8 +5,12 @@ const here = import.meta.dir, out = realpathSync(process.argv[2]), home = join(o
 // The lanes, side by side: each has a terminal, a folder and an app of its own. What runs there, and what is tried with it. (omx can be set up for one project alone: then its settings and its
 // conversations lie in there)
 const hasOmx = !!Bun.which("omx") && !!Bun.which("codex") && !!Bun.which("node"), isThere: Record<string, boolean> = { omp: !!omp, omx: hasOmx, codex: !!Bun.which("codex") }
-const all: Record<string, string> = { omp: "life", "omp-asks": "asks", "omp-rest": "rest", omx: "life", "omx-asks": "asks", "omx-rest": "rest", "omx-project": "life", codex: "life", "codex-rest": "rest" }, kind = (w: string) => w.split("-")[0]!
-const wanted = (process.env.ONLY ?? "omp omx codex").split(" "), only = Object.keys(all).filter(w => wanted.includes(w) || wanted.includes(kind(w)) && !wanted.some(x => x.startsWith(kind(w) + "-"))), lanes = only.filter(w => isThere[kind(w)])
+const all: Record<string, string> = { omp: "life", "omp-asks": "asks", "omp-rest": "rest", omx: "life", "omx-asks": "asks", "omx-rest": "rest", "omx-project": "life", codex: "life", "codex-rest": "rest",
+  "omp-new": "fresh", "omx-new": "fresh", "codex-new": "fresh" }, kind = (w: string) => w.split("-")[0]!
+const wanted = (process.env.ONLY ?? "omp omx codex").split(" "), only = Object.keys(all).filter(w => wanted.includes(w) || wanted.includes(kind(w)) && !wanted.some(x => x.startsWith(kind(w) + "-")))
+// (a new one is opened on the page of Oracle Desk, by Oracle Desk. The others are there already, and Oracle One finds them)
+const desk = process.env.DESK || join(dirname(process.env.EXE!), "OracleDesk"), isNew = (w: string) => all[w] === "fresh", lanes = only.filter(w => isThere[kind(w)] && (!isNew(w) || existsSync(desk)))
+if (!existsSync(desk) && only.some(isNew)) console.log("      OracleDesk is not built: opening a new one is left out")
 for (const k of ["omp", "omx", "codex"]) if (!isThere[k] && only.some(w => kind(w) === k)) console.log(`      ${k} is not on this computer: left out`)
 let failed = 0
 const check = (w: string, ok: boolean, more?: unknown) => { console.log(`${ok ? "ok   " : "FAIL "} ${w}${ok ? "" : `\n${typeof more === "string" ? more : JSON.stringify(more)}`.slice(0, 1800)}`); if (!ok) failed++; return ok }
@@ -27,10 +31,12 @@ const rules = join(process.env.HOME!, ".local/state/herdr/agent-detection"); if 
 writeFileSync(join(home, ".config/herdr/config.toml"), "onboarding = false\n[update]\nmanifest_check = false\nversion_check = false\n")
 const settings = `model = "gpt-5.5"\nmodel_provider = "fake"\nmodel_reasoning_effort = "low"\napproval_policy = "on-request"\nsandbox_mode = "workspace-write"\ncheck_for_update_on_startup = false
 [model_providers.fake]\nname = "fake"\nbase_url = "http://127.0.0.1:${port}/v1"\nwire_api = "responses"\nrequires_openai_auth = false\n[features]\ndefault_mode_request_user_input = true\n[tui]\nscreen_reader_detection_done = true
-[notice.model_migrations]\n"gpt-5.5" = "gpt-6-sol"\n${lanes.map(w => `[projects."${folder(w)}"]\ntrust_level = "trusted"\n`).join("")}`
+[notice.model_migrations]\n"gpt-5.5" = "gpt-6-sol"\n${lanes.filter(w => !isNew(w)).map(w => `[projects."${folder(w)}"]\ntrust_level = "trusted"\n`).join("")}`
 for (const d of [home, ...lanes.filter(w => w === "omx-project").map(folder)]) { mkdirSync(join(d, ".codex"), { recursive: true }); writeFileSync(join(d, ".codex/config.toml"), settings) }
 writeFileSync(join(home, ".omp/agent/models.yml"), `providers:\n  stub:\n    baseUrl: http://127.0.0.1:${port}/v1\n    api: openai-completions\n    auth: none\n    models:\n      - id: stub-model\n        reasoning: true\n      - id: stub-other\n        reasoning: true\n`)
-writeFileSync(join(home, ".omp/agent/config.yml"), "disabledProviders: [ollama, lm-studio, llama.cpp]\nstartup:\n  setupWizard: false\n  checkUpdate: false\n")
+// (a hook of the project's own: whoever comes up in there for the first time asks about it)
+for (const w of lanes) if (isNew(w) && kind(w) !== "omp") { mkdirSync(join(folder(w), ".codex"), { recursive: true }); writeFileSync(join(folder(w), ".codex/hooks.json"), '{"hooks":{"SessionStart":[{"hooks":[{"type":"command","command":"true"}]}]}}') }
+writeFileSync(join(home, ".omp/agent/config.yml"), "modelRoles:\n  default: stub/stub-model\ndisabledProviders: [ollama, lm-studio, llama.cpp]\nstartup:\n  setupWizard: false\n  checkUpdate: false\n")
 writeFileSync(join(home, ".bash_profile"), `export PATH="$HOME/.local/bin:/usr/bin:/bin:/usr/sbin:/sbin" BASH_SILENCE_DEPRECATION_WARNING=1 PS1="$ " OMP_SKIP_SETUP=1 PI_NO_TITLE=1 OMX_AUTO_UPDATE=0\n`)
 const brain = Bun.spawn([process.execPath, join(here, "model.ts"), String(port), join(out, "asked")], { stdin: "ignore", stdout: "ignore", stderr: "ignore" })
 const herdr = async (...a: string[]) => { const p = Bun.spawn([herdrs, "--session", "kinds", ...a], { env, stdin: "ignore", stdout: "pipe", stderr: "pipe" }), t = await new Response(p.stdout).text(); await p.exited; return t }
@@ -140,6 +146,29 @@ const rest = async (w: string) => {
   writeFileSync(talk, all); await wakes("  and with its conversation back it wakes as ever")
 }
 
+/** step 6: opened on the page of Oracle Desk. With what it runs, what it asks first, and its first task */
+const fresh = async (w: string) => {
+  const way = kind(w), isOmp = way === "omp", name = { omp: "omp", omx: "omx", codex: "Codex" }[way]!, tree = join(out, w, "tree"), mine = async () => JSON.parse(await herdr("agent", "list")).result.agents.filter((a: any) => a.cwd?.endsWith(`/${w}-oracle`))
+  const state = async (...s: string[]) => { step(w, ...s); const l = (await tell(w, "desk", "DESK ", 90000)).split("\n")[0]!; return l.includes(" STEP ") ? l.replace(/^.* STEP /, "STEP ") : /FRESH (\S+)/.exec(l)?.[1] ?? l }, begins = [`runs=${way}`, `oracle=${w}`]
+  step(w, "new", "wait=1", ...begins, `tree=${tree}`); await until(() => text(tree).includes("Its first task"), 15000); await Bun.sleep(300)
+  check(`${w}: the page offers what is on this computer, and ${name} is chosen`, ["Claude Code", ...isThere.omx ? ["omx"] : [], ...isThere.codex ? ["Codex"] : [], ...isThere.omp ? ["omp"] : []].every(x => text(tree).includes(`Button "${x}"`)) && !said(w).includes("is not there"), { tree: text(tree).slice(0, 1500), app: said(w).slice(-300) })
+  let s = await state(...isOmp ? ["first=hello from the page"] : [], "go")
+  if (!isOmp) {
+    check(`${w}: it was never in this folder: the page asks whether the files there are trusted`, /^STEP trust/.test(s), { s, screen: await screenOf(w) })
+    s = await state("no"); await Bun.sleep(600); check(`${w}:   after a no nothing stays`, /^STEP choosing/.test(s) && !(await herdr("pane", "list")).includes(`/${w}-oracle`), { s, panes: await herdr("pane", "list") })
+    s = await state("leave", "new", "wait=1", ...begins, "first=hello from the page", "go"); check(`${w}:   asked again the next time`, /^STEP trust/.test(s), { s, screen: await screenOf(w) })
+    s = await state("yes"); check(`${w}:   after a yes its next question stands on the page, too: about the hooks`, /^STEP asks\(.*Hooks need review/.test(s), { s, screen: await screenOf(w) })
+    s = await state("says=Trust all and continue")
+  }
+  if (!check(`${w}: it is there`, /^[0-9a-f-]{36}$/.test(s), { s, screen: await screenOf(w), app: said(w).slice(-400) })) return
+  await goes(w, "  its first task arrives", "hello from the page", 20000); const a = (await mine())[0], run = JSON.parse(await herdr("pane", "process-info", "--pane", a?.pane_id ?? "-"))?.result?.process_info?.foreground_processes?.map((p: any) => (p.argv ?? [p.name]).join(" ")).join("\n") ?? ""
+  check(`${w}:   under its own name, in its own space, and started as it should be`, a?.name === w && (isOmp ? /omp/ : way === "omx" ? /omx --direct/ : /codex --no-daemon/).test(run), { a, run })
+  if (way !== "omx") return
+  s = await state("new", "wait=1", ...begins, "go"); check(`${w}: a second one in the same folder does not come up: the page says why, and nothing stays of it`, /^STEP failed\(.*omx lets only one run in a folder/.test(s) && (await herdr("pane", "list")).split(`/${w}-oracle"`).length <= (await herdr("pane", "get", a.pane_id)).split(`/${w}-oracle"`).length, { s, panes: await herdr("pane", "list") })
+}
+/** what stands in the terminal that the app has opened in that folder */
+const screenOf = async (w: string) => { const p = JSON.parse(await herdr("pane", "list")).result.panes.find((p: any) => p.cwd?.endsWith(`/${w}-oracle`)); pane[w] = p?.pane_id ?? "-"; return p ? (await screen(w)).slice(-24) : "no terminal" }
+
 const apps: Bun.Subprocess[] = [], uuid = /([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})(?:\.jsonl)?$/
 /** which conversations Codex has open, and the one that omp has noted for its terminal */
 const locks = (w: string) => walk(w === "omx-project" ? join(folder(w), ".omx/runtime") : join(home, ".codex/thread-writer-locks")).filter(f => f.includes("/thread-writer-locks/")).map(f => f.replace(/\.lock$/, "")).filter(f => uuid.test(f))
@@ -157,6 +186,14 @@ await until(async () => (await herdr("pane", "list")).includes("panes"))
 const version = (x: string) => (Bun.spawnSync([join(bin, x), "--version"], { env }).stdout.toString().trim().split("\n")[0] ?? "").slice(0, 40)
 console.log(`      ${[...lanes.some(w => kind(w) === "omp") ? [version("omp")] : [], ...lanes.some(w => kind(w) === "omx") ? [version("omx")] : [], ...lanes.some(w => kind(w) !== "omp") ? [version("codex")] : [], version("herdr")].join(", ")}`)
 await Promise.all(lanes.map(async w => {
+  const data = join(out, w, "data"); mkdirSync(data); writeFileSync(join(data, "places.json"), '{"accounts":[],"purrbots":[],"asksHerdr":false}'); writeFileSync(join(out, w, "steps"), "")
+  const runs = (exe: string, size: string, steps: string) => apps.push(Bun.spawn([exe, "--live", "--lang", "en", "--size", size, "--limit", "230", "--do", `${steps};note=READY;follow=${join(out, w, "steps")}`], { env: { ...env, OC_NEXT_DATA: data }, stdin: "ignore", stdout: Bun.file(join(out, w, "app.txt")), stderr: "ignore" }))
+  if (isNew(w)) {
+    // (a Codex that comes up in the moment in which another one does would take its lock for its own, see below)
+    let next = () => {}; if (kind(w) !== "omp") { const last = starting; starting = new Promise<void>(r => next = r); await last }
+    runs(desk, "1000x1000", "settled"); if (await until(() => said(w).includes("NOTE READY"), 40000)) await fresh(w); else check(`${w}: Oracle Desk is there`, false, said(w))
+    return next()
+  }
   pane[w] = JSON.parse(await herdr("workspace", "create", "--cwd", folder(w), "--label", w, "--no-focus")).result.root_pane.pane_id; await shows(w, /\$ $/)
   // (two Codex in one home at the same moment: which lock is whose? One after the other)
   let next = () => {}; if (kind(w) !== "omp" && w !== "omx-project") { const last = starting; starting = new Promise<void>(r => next = r); await last }
@@ -174,8 +211,7 @@ await Promise.all(lanes.map(async w => {
   const isThere = await until(async () => { if (kind(w) !== "omp") await greets(w); const v = (await agent(w))?.agent_session?.value ?? ""; told[w] = !!v; id[w] = uuid.exec(v || (kind(w) === "omp" ? noted(w) : locks(w).find(f => !before.includes(f)) ?? ""))?.[1] ?? ""; return !!id[w] }, 20000)
   next(); if (!isThere) return check(`${w}: it is there`, false, { agent: await herdr("agent", "get", pane[w]), screen: await screen(w) })
   if (kind(w) === "omp") { await Bun.sleep(1500); told[w] = !!(await agent(w))?.agent_session }
-  const data = join(out, w, "data"); mkdirSync(data); writeFileSync(join(data, "places.json"), '{"accounts":[],"purrbots":[],"asksHerdr":false}'); writeFileSync(join(out, w, "steps"), "")
-  apps.push(Bun.spawn([process.env.EXE!, "--live", "--lang", "en", "--size", "900x760", "--limit", "230", "--do", `until=listed;open=s:${id[w]};wait=1;only=s:${id[w]};note=READY;follow=${join(out, w, "steps")}`], { env: { ...env, OC_NEXT_DATA: data }, stdin: "ignore", stdout: Bun.file(join(out, w, "app.txt")), stderr: "ignore" }))
+  runs(process.env.EXE!, "900x760", `until=listed;open=s:${id[w]};wait=1;only=s:${id[w]}`)
   if (!await until(() => said(w).includes("NOTE READY"), 40000)) return check(`${w}: the app shows that chat`, false, said(w))
   const parts: Record<string, (w: string) => Promise<unknown>> = { life, asks, rest }
   await parts[all[w]!]!(w)

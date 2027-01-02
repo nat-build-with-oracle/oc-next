@@ -220,6 +220,14 @@ import OracleCore
     if has("herdr is not installed") { return L("เครื่องนี้ยังไม่มี herdr จึงยังไม่เห็น AI ที่นั่น", "It has no herdr yet, so its agents cannot be seen.") }
     return why
   }
+  /// what one has to know who begins with it. nil: nothing
+  public static func about(_ w: AgentKind.Way) -> String? {
+    let all = w.traits.map { t in switch t {
+    case .alone: L("\(w.name) รัน \(w.kind.name) และเปิดได้ทีละตัวต่อหนึ่งโฟลเดอร์", "\(w.name) runs \(w.kind.name), and lets only one run in a folder.")
+    case .asksNothing: L("\(w.name) รันคำสั่งเองโดยไม่ถามก่อน เว้นแต่ตั้งไว้ให้ถาม", "\(w.name) runs commands without asking first, unless it was set up to ask.")
+    } }
+    return all.isEmpty ? nil : all.joined(separator: " ")
+  }
   /// what one of its kind cannot do, and why, where there is a reason
   public static func cannot(_ k: AgentKind, _ it: AgentKind.Can) -> String {
     switch it {
@@ -289,8 +297,10 @@ import OracleCore
     default:
       if let (k, it) = PurrError.cannot(s) { return cannot(k, it) }
       // (omx' own rule; also one that was ended by force leaves its mark there)
-      if s.hasPrefix(PurrError.wentAgain), s.contains("session_pointer_owner_conflict") { return L("omx เปิดได้ทีละตัวต่อหนึ่งโฟลเดอร์ และมีอีกตัวถือโฟลเดอร์นี้อยู่ มันยังหลับอยู่ ปิดตัวนั้นก่อนแล้วปลุกใหม่", "omx lets only one run in a folder, and another one has this folder. It sleeps on: end that one first, then wake it.") }
-      if s.hasPrefix(PurrError.wentAgain) { let why = s.dropFirst(PurrError.wentAgain.count + 2); return L("ปลุกแล้ว แต่โปรแกรมของมันปิดตัวเองทันที มันยังหลับอยู่", "It was woken, and its program ended again at once. It sleeps on.") + (why.isEmpty ? "" : L(" โปรแกรมบอกว่า: \(why)", " Its program said: \(why)")) }
+      if s.hasPrefix(PurrError.wentAgain), s.contains("session_pointer_owner_conflict") { return L("omx เปิดได้ทีละตัวต่อหนึ่งโฟลเดอร์ และมีอีกตัวถือโฟลเดอร์นี้อยู่แล้ว ปิดตัวนั้นก่อนแล้วลองใหม่", "omx lets only one run in a folder, and another one has this folder already. End that one first, then try again.") }
+      // (and its note about the last one that it had there, whose terminal was closed under it or whose computer went off)
+      if s.hasPrefix(PurrError.wentAgain), s.contains("session pointer is") { return L("omx ไม่ยอมเปิดในโฟลเดอร์นี้ เพราะตัวก่อนหน้าถูกปิดกะทันหัน เช่นเครื่องดับหรือปิดเทอร์มินัลทิ้ง ถ้าไม่มี omx รันในโฟลเดอร์นี้แล้ว ให้ย้ายไฟล์ .omx/state/session.json ในโฟลเดอร์นั้นออก แล้วลองใหม่", "omx does not start in this folder, because the last one there was cut off: its terminal was closed, or the computer went off. When no omx runs there, move the file .omx/state/session.json of that folder away, then try again.") }
+      if s.hasPrefix(PurrError.wentAgain) { let why = s.dropFirst(PurrError.wentAgain.count + 2); return L("เปิดแล้ว แต่โปรแกรมของมันปิดตัวเองทันที", "It came up, and its program ended again at once.") + (why.isEmpty ? "" : L(" โปรแกรมบอกว่า: \(why)", " Its program said: \(why)")) }
       return s
     }
   }

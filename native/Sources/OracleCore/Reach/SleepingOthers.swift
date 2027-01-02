@@ -112,15 +112,17 @@ extension Scripts {
     """#)
   }
   /// It comes up in the terminal P, under the name N. herdr starts Codex and omp itself. It does not know omx: that one is typed in, as a person does it, and gets its name when herdr sees Codex there
-  static func comes(_ n: Nap) -> String {
-    let k = n.kind, all = (n.isBlank == true ? [] : [k.program.again, n.session]) + n.flags
-    guard let by = n.by else {
+  static func comes(_ n: Nap) -> String { comes(n.kind, by: n.by, in: n.hsession, (n.isBlank == true ? [] : [n.kind.program.again, n.session]) + n.flags) }
+  /// words: what stands behind its name. isNew: somebody new, who shall be known before anything was said (Program.alone. Where the program does not know that switch yet it goes without)
+  static func comes(_ k: AgentKind, by: String?, in hsession: String, _ words: [String], isNew: Bool = false) -> String {
+    guard let by else {
       return ends + #"""
-      F=(\#(all.map(quoted).joined(separator: " ")))
+      F=(\#(words.map(quoted).joined(separator: " ")))
+      \#(isNew ? k.program.alone.map { #"\#(k.program.name) --help 2>/dev/null </dev/null | grep -q -e '\#($0)' && F+=('\#($0)')"# } ?? "" : "")
       A=$N; n=1; i=0; O=$(mktemp); trap 'rm "$O" 2>/dev/null' EXIT
       while [ $i -lt 100 ]; do
         i=$((i + 1)); : > "$O"
-        (nohup herdr --session \#(n.hsession) agent start "$A" --kind \#(k.id) --pane "$P" --timeout 45000 -- "${F[@]}" </dev/null >"$O" 2>&1; echo ended >> "$O") </dev/null >/dev/null 2>&1 &
+        (nohup herdr --session \#(hsession) agent start "$A" --kind \#(k.id) --pane "$P" --timeout 45000 -- "${F[@]}" </dev/null >"$O" 2>&1; echo ended >> "$O") </dev/null >/dev/null 2>&1 &
         j=0; o=; up=; q=0
         # (as soon as herdr sees it there: what its screen shows is looked at by the app, and herdr would wait for more than that. Of one that is gone again in a second it says nothing for 45)
         while [ $j -lt 460 ]; do
@@ -140,7 +142,7 @@ extension Scripts {
       """# + "\n"
     }
     // ("resume" is its word, and not a switch: it stands in front. It may ask at its start whether it shall bring itself up to date, and nobody sits there)
-    let line = (["env", "OMX_AUTO_UPDATE=0", by] + (n.isBlank == true ? [] : [k.program.again]) + ["--direct"] + all.drop { $0 == k.program.again }).map(typed).joined(separator: " ")
+    let line = (["env", "OMX_AUTO_UPDATE=0", by] + words.prefix { $0 == k.program.again } + ["--direct"] + words.drop { $0 == k.program.again }).map(typed).joined(separator: " ")
     return ends + #"""
     L=\#(quoted(line)); i=0; s=
     while [ $i -lt 50 ]; do i=$((i + 1)); t=$(h pane read "$P" --source visible | grep -v '^ *$'); [ -n "$t" ] && [ "$t" = "$s" ] && break; s=$t; sleep 0.3; done
@@ -167,6 +169,13 @@ extension Scripts {
     }
 
     """#
+  /// It ends by its own key before its terminal goes. An omx whose terminal is closed under it leaves a note in its folder, and then omx starts nobody there any more until a person has looked at that
+  static func leaves(_ k: AgentKind, in pane: String, of hsession: String) -> String {
+    k.holds ? "P='\(pane)'\nh() { herdr --session \(hsession) \"$@\" </dev/null; }\n" + ends + #"""
+    i=0; while [ $i -lt 20 ] && ! idle; do i=$((i + 1)); h pane send-keys "$P" ctrl+c >/dev/null 2>&1 || break; sleep 0.5; done
+
+    """# : ""
+  }
   static let gone = "@@GONE"
   private static func at(_ r: NewPane) -> String { path + "P='\(r.pane)'\nh() { herdr --session \(r.session) \"$@\" </dev/null; }\n" + ends }
   /// its screen, and behind it whether nobody is there any more

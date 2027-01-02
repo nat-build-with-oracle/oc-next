@@ -409,9 +409,14 @@ public final class FarReach: Reaching, @unchecked Sendable {
   }
   public func unsaved(in s: String) async throws -> Unsaved { try await known { try await line.get("/one/unsaved?id=\(line.esc(s))", wait: 25) } }
   public func close(_ s: String) async throws { try await known { _ = try await line.post("/one/close", DoorWords(id: s), wait: 30) } }
-  public func open(_ f: Folder, in session: String, of a: Account) async throws -> NewPane { try JSONDecoder().decode(NewPane.self, from: await line.post("/one/open", DoorOpen(account: a.target, session: session, folder: f.path), wait: 110)) }
+  /// (an older Mac begins with Claude Code)
+  public func ways(of a: Account) async throws -> [String] {
+    do { return try await line.get("/one/ways?account=\(line.esc(a.target))", wait: 20) } catch let e as PurrError where e.status == 404 && e.message == "not here" { return [AgentKind.ways[0].id] }
+  }
+  public func open(_ f: Folder, in session: String, of a: Account, with way: String) async throws -> NewPane { try JSONDecoder().decode(NewPane.self, from: await line.post("/one/open", DoorOpen(account: a.target, session: session, folder: f.path, way: way), wait: 110)) }
   public func settle(_ r: NewPane) async throws -> Opened { try JSONDecoder().decode(Opened.self, from: await line.post("/one/settle", r, wait: 90)) }
   public func trust(_ r: NewPane) async throws { try await line.post("/one/trust", r) }
+  public func take(_ r: NewPane, _ words: String) async throws { try await known { _ = try await line.post("/one/take", DoorTake(pane: r, words: words), wait: 30) } }
   public func discard(_ r: NewPane) async throws { try await line.post("/one/discard", r) }
   public func interrupt(_ s: String) async throws { try await line.post("/one/esc", DoorWords(id: s), wait: 20) }
   public func wake(_ s: String) async throws { try await line.post("/one/wake", DoorWords(id: s), wait: 240) }

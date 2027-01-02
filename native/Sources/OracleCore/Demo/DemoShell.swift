@@ -3,7 +3,7 @@ import Foundation
 /// Made-up computers for Reach: four accounts, herdr sessions in them, and oracles that live in more than one. It answers the same scripts as
 /// a real computer does, so everything above it is the real thing. Nobody here exists.
 public final class DemoShell: Shell, @unchecked Sendable {
-  private struct Agent { var sid: String; var at: String; var session: String; var pane: String; var name: String?; var title: String; var status: String; var cwd: String }
+  private struct Agent { var sid: String; var at: String; var session: String; var pane: String; var name: String?; var title: String; var status: String; var cwd: String; var kind = "claude" }
   private let lock = NSLock()
   private var agents: [Agent] = []
   private var talks: [String: [String]] = [:]
@@ -194,8 +194,8 @@ public final class DemoShell: Shell, @unchecked Sendable {
   }
 
   // ── a new session ──
-  /// one that was opened here: its pane, and whether Claude Code still asks about its folder
-  private struct Room { var at: String; var session: String; var pane: String; var name: String?; var cwd: String; var asks: Bool }
+  /// One that was opened here: its pane, and whether it still asks about its folder. way: with what. Codex asks about its hooks, too, when it has been answered
+  private struct Room { var at: String; var session: String; var pane: String; var name: String?; var cwd: String; var asks: Bool; var way = AgentKind.way(nil); var hooks = false }
   private var rooms: [Room] = []
   /// what a space of herdr is called
   private var spaces: [String: String] = [:]
@@ -216,11 +216,14 @@ public final class DemoShell: Shell, @unchecked Sendable {
   /// the scripts of Starting.swift. nil: it is none of them
   private func start(_ script: String, _ at: String) throws -> Data? {
     if script == Scripts.folders { return Data(folders().utf8) }
+    // (on one of them there is more than Claude Code)
+    if script == Scripts.ways { return Data((at.contains("garden") ? "claude\n" : "claude\nomx\ncodex\nomp\n").utf8) }
     if script == Scripts.skills { return Data(["900\trecap\t" + T("เล่าว่าวันนี้ทำอะไรไปแล้ว", "Tells what was done today"), "0\trelease-notes\t" + T("เขียนว่ารุ่นนี้มีอะไรใหม่", "Writes what is new in this version"), "40\therdr-done\t" + T("ปิดงานนี้: ตรวจ เขียนรายงาน แล้วเก็บกวาด", "Ends this work: checks, reports and clears up"), "300\treview\t" + T("อ่านโค้ดที่แก้แล้วหาจุดผิด", "Reads the changes and looks for mistakes"), "100\ttests\t" + T("รันเทสต์ทั้งหมดแล้วสรุปผล", "Runs all tests and tells the result"), "0\tweather\t" + T("ดูอากาศพรุ่งนี้", "Looks up tomorrow's weather")].joined(separator: "\n").utf8) }
     if script.contains("workspace create"), let d = script.firstMatch(of: /D=\$\(printf %s '([A-Za-z0-9+\/=]*)'/), let n = script.firstMatch(of: /N='([^']*)'/), let s = script.firstMatch(of: /--session (\S+) "\$@"/) {
       let cwd = String(decoding: Data(base64Encoded: String(d.1)) ?? Data(), as: UTF8.self), pane = "w\(90 + rooms.count):p1"
       guard folders().contains(cwd + "\n") else { throw PurrError(status: 6, message: "there is no such folder") }
-      let r = Room(at: at, session: String(s.1), pane: pane, name: String(n.1), cwd: cwd, asks: cwd.contains("night-watch"))
+      let way = AgentKind.ways.first { script.contains("# with \($0.id)\n") } ?? AgentKind.way(nil)
+      let r = Room(at: at, session: String(s.1), pane: pane, name: String(n.1), cwd: cwd, asks: cwd.contains("night-watch"), way: way, hooks: way.kind == .codex && cwd.contains("night-watch"))
       rooms.append(r)
       if !r.asks { move(r) }
       return Data("@@PANE \(pane.split(separator: ":")[0]) \(pane) \(n.1)\n".utf8)
@@ -238,14 +241,27 @@ public final class DemoShell: Shell, @unchecked Sendable {
     // (the folder of one whose terminal is closed)
     if script.contains("@@TIDY"), let n = script.firstMatch(of: /N='([^']*)'/) { if agents.contains(where: { $0.at == at && $0.cwd.hasSuffix("/wt/\(n.1)") }) { throw PurrError(status: 5, message: "somebody is in it") }; let i = Self.ignores(String(n.1)); if !i.contains("IGNORED 0"), !script.contains("A='\(Self.mark)'") { return Data(i.utf8) }; return Data("@@TIDY\n".utf8) }
     if let m = script.firstMatch(of: /agent rename (\S+) (\S+) </), let i = agents.firstIndex(where: { $0.at == at && $0.pane == m.1 && $0.cwd.contains("/wt/") }) { agents[i].name = String(m.2); return Data() }
-    guard let i = rooms.firstIndex(where: { $0.at == at && script.contains("--session \($0.session) ") && script.contains(" \($0.pane) ") }), !script.contains("agent prompt"), !script.contains("agent get \(rooms[i].pane) </dev/null)") else { return nil }
+    guard let i = rooms.firstIndex(where: { $0.at == at && script.contains("--session \($0.session) ") && (script.contains(" \($0.pane) ") || script.contains("\nP='\($0.pane)'\n")) }), !script.contains("agent prompt"), !script.contains("agent get \(rooms[i].pane) </dev/null)") else { return nil }
+    // (a look at one of the others brings along what could end it, too)
+    if rooms[i].way.kind.holds, script.contains("printf '\\n\(Scripts.gone)") { return Data(Self.face(rooms[i].way.kind, rooms[i].cwd, rooms[i].asks, rooms[i].hooks).utf8) }
     if script.contains("pane close") { rooms.remove(at: i); return Data() }
-    if script.contains("send-keys") { rooms[i].asks = false; move(rooms[i]); return Data() }
+    if script.contains("send-keys") {
+      if rooms[i].asks { rooms[i].asks = false; if rooms[i].hooks { return Data() } } else { rooms[i].hooks = false }
+      move(rooms[i]); return Data()
+    }
+    if rooms[i].way.kind.holds { return Data(Self.face(rooms[i].way.kind, rooms[i].cwd, rooms[i].asks, rooms[i].hooks).utf8) }
     return Data((rooms[i].asks ? "\(String(repeating: "─", count: 60))\n Trust this folder?\n \(rooms[i].cwd)\n\n ❯ No, exit\n   Yes, I trust this folder\n\n enter to confirm · esc to cancel\n" : "❯ \n").utf8)
   }
-  /// Claude Code runs in it now
+  /// its program runs in it now
   private func move(_ r: Room) {
-    agents.append(Agent(sid: Self.sid(200 + agents.count), at: r.at, session: r.session, pane: r.pane, name: r.name, title: r.name ?? "Claude Code", status: "idle", cwd: r.cwd))
+    agents.append(Agent(sid: Self.sid(200 + agents.count), at: r.at, session: r.session, pane: r.pane, name: r.name, title: r.name ?? "Claude Code", status: "idle", cwd: r.cwd, kind: r.way.kind.id))
+  }
+  /// how the other agents stand there, as their real screens do (scripts/real/screens)
+  private static func face(_ k: AgentKind, _ cwd: String, _ asks: Bool, _ hooks: Bool) -> String {
+    let rule = String(repeating: "─", count: 60)
+    if asks { return "  Folder access\n  \(cwd)\n\n  Trust this folder? Codex can read, edit, and run files here.\n\n› 1. Trust and continue\n  2. Back to Agent Command Center\n\n  enter continue · esc back · ⌃c quit\n" }
+    if hooks { return "  Hooks need review\n  1 hook is new or changed.\n  Hooks can run outside the sandbox after you trust them.\n\n› 1. Review hooks\n  2. Trust all and continue\n  3. Continue without trusting (hooks won't run)\n\n  enter confirm · esc skip\n" }
+    return k.field == .corner ? "\n π > ◒ stub > ~/\((cwd as NSString).lastPathComponent)\n╰─ \n" : "\(rule)\n› \n\(rule)\n  ? for shortcuts\n"
   }
   // ── to sleep and awake again (Sleeping.swift) ──
   private var dozing: [Agent] = []
@@ -632,7 +648,7 @@ public final class DemoShell: Shell, @unchecked Sendable {
     let user = a.isHere ? "kim" : a.target.components(separatedBy: "@")[0], host = a.isHere ? "studio" : a.target.components(separatedBy: "@")[1].components(separatedBy: ".")[0]
     var out = ["@@WHO \(user) \(host)"]
     for (s, all) in Dictionary(grouping: these.filter { $0.at == a.target }, by: \.session).sorted(by: { $0.key < $1.key }) {
-      out += ["@@IN \(s)", Self.text(["result": ["agents": all.map { ["pane_id": $0.pane, "agent": "claude", "agent_status": $0.status, "cwd": Self.hasTwin ? $0.cwd.replacing("demo-co/petkeeper-oracle", with: "zeta-co/pigment-oracle") : $0.cwd, "terminal_title_stripped": $0.title, "agent_session": ["kind": "id", "value": $0.sid]] as [String: Any] }.enumerated().map { i, a in all[i].pane.hasPrefix("w70:") ? a.merging(["name": all[i].name ?? all[i].pane]) { $1 } : a }]])]
+      out += ["@@IN \(s)", Self.text(["result": ["agents": all.map { ["pane_id": $0.pane, "agent": $0.kind, "agent_status": $0.status, "cwd": Self.hasTwin ? $0.cwd.replacing("demo-co/petkeeper-oracle", with: "zeta-co/pigment-oracle") : $0.cwd, "terminal_title_stripped": $0.title, "agent_session": ["kind": "id", "value": $0.sid]] as [String: Any] }.enumerated().map { i, a in all[i].pane.hasPrefix("w70:") ? a.merging(["name": all[i].name ?? all[i].pane]) { $1 } : a }]])]
       let many = Dictionary(grouping: all) { String($0.pane.prefix { $0 != ":" }) }.filter { $0.value.count > 1 }.keys.sorted()
       if !many.isEmpty { out.append("@@SPACES " + Self.text(["result": ["workspaces": many.map { ["workspace_id": $0, "label": spaces[$0] ?? ""] }]])) }
     }

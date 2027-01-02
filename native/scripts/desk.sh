@@ -48,6 +48,9 @@ go no "new=attic/library;wait=.6;oracle=night;go;no;desk;leave;wait=1.2;note=aft
 go esc "new=attic/library;wait=.6;oracle=night;go;key=esc;wait=1;note=left;desk;new=attic/library;wait=.6;oracle=night;go;desk"
 # everything is an app: our own pages and those of plugins in one list. In the bar stand the list, Tasks, Canvas and the nine dots
 go packs "packs;level=apps;wait=.4;packs;tree=$out/packs.tree;press=Projects;wait=.4;packs;away=works;packs;away=teams;away=sessions;away=tasks;away=computers;packs;place=works;level=works;packs"
+# with another agent than Claude Code, where it is installed: what it asks first, its trust and then its hooks, is answered on the page. On a computer that has only Claude Code nothing is asked
+size=1000x900 go runs "new=attic/library;wait=.8;runs=omx;oracle=night;first=Say hello;tree=$out/runs.tree;go;desk;tree=$out/runs1.tree;yes;desk;tree=$out/runs2.tree;says=Trust all and continue;wait=.6;desk"
+go plain "new=attic/library;wait=.8;runs=omp;oracle=solis;tree=$out/plain.tree;computer=garden;wait=.8;tree=$out/plain1.tree;runs=omp;go;wait=.8;desk"
 go known "new=garden/spare;wait=.6;oracle=homekeeper;first=What is left from last night?;go;desk;wait=.5;desk;wait=.9;desk"
 go same "new=attic;wait=.8;oracle=solis;computer=studio;wait=.8;desk;tree=$out/same.tree"
 go pins "pin=Homekeeper;pin=Solis;wait=.3;desk;tree=$out/pins.tree;unpin=Homekeeper;wait=.2;note=less;desk"
@@ -167,7 +170,7 @@ export OC_NEXT_DESK_SOCK="$out/ai.sock"; go ai "wait=9;tree=$out/ai.tree;desk"; 
 tell() { OC_NEXT_DESK_SOCK="$out/ai.sock" "$exe" tell "$@"; echo "rc=$?"; }
 { for _ in $(seq 50); do [ -S "$out/ai.sock" ] && break; sleep 0.1; done; sleep 2; ls -l "$out/ai.sock" > "$out/sock"
   tell list > "$out/list"; tell pin homekeeper > "$out/pin"; tell pin harbor > "$out/many"; tell pin nobody > "$out/none"; tell show lantern@attic > "$out/show"; tell level x > "$out/level"
-  tell new --on attic --oracle night-watch --first "Look after the harbour" > "$out/new"; tell new --on studio --oracle solis > "$out/new2"
+  tell new --on garden --oracle homekeeper --with omp > "$out/new0"; tell new --on attic --oracle night-watch --with omx --first "Look after the harbour" > "$out/new"; tell new --on studio --oracle solis > "$out/new2"
   printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}' '{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"desk_unpin","arguments":{"who":"homekeeper"}}}' | OC_NEXT_DESK_SOCK="$out/ai.sock" "$exe" mcp > "$out/mcp"; } &
 # what an AI does with notes: some lie there already, in the folder of a made-up app (it is a temporary one, by the number of its process), and it asks out of the
 # folder of an oracle. In the second app somebody takes back whatever can be taken back
@@ -236,6 +239,11 @@ check "and stands in that herdr session" trust 'library kim 12 open: .*Night Wat
 check "after a no nothing is left behind" no 'STEP choosing'
 awk '/^NOTE after/{on=1} on' "$out/no" > "$out/no2"; check "not in the list either" no2 '^DESK 38 sessions'
 awk '/^NOTE left/{on=1} on' "$out/esc" > "$out/esc2"; check "Esc is a no, too, and leaves no terminal behind" esc2 'STEP trust.*pane: "w90:p1"' 'w91:p1'
+check "what runs it can be chosen where there is more than one" runs.tree 'What runs it' && check "  with what one has to know of it" runs.tree 'omx runs Codex, and lets only one run in a folder'
+check "another agent asks whether it may trust the folder, under its own name" runs1.tree 'Codex was never in this folder'
+check "what it asks next stands on the page, too" runs2.tree 'Codex asks something first' && check "  each choice is one line to press" runs2.tree 'Button "2, Trust all and continue' && check "  and answered there it comes up with its first task" runs 'DESK 39 sessions .*works 8 .* FRESH'
+check "the next one says that it asks for nothing" plain.tree 'omp runs commands without asking first'
+check "where only Claude Code is installed nothing is asked" plain1.tree 'Its first task' 'What runs it' && check "  and it is Claude Code that comes" plain 'omp is not there' && check "  on that computer" plain 'DESK 39 sessions .* FRESH'
 check "a herdr session without anybody can be chosen" known 'spare ada 1 open: Homekeeper/works'
 check "another computer keeps the oracle that was chosen" same.tree 'demo-co/solis-oracle' 'Find an oracle'
 check "Cmd-N opens the page, Esc leaves it" keys '^DESK 38 sessions on 4 computers, needs 1 works 7 done 16 free 14$'
@@ -418,6 +426,7 @@ grep -q 'rc=1' "$out/many" && grep -q 'rc=1' "$out/none" && grep -q 'rc=1' "$out
 check "it shows somebody" show 'showing lantern@attic/library'
 check "it fills in a new session, and leaves the button to the person" new 'The person opens it, or not'
 check "nothing was opened" ai '^DESK 38 sessions .* STEP choosing'
+check "  with the agent that it names" new 'night-watch-oracle on attic, with omx' && check "  one that is not installed there is not taken for another" new0 'omp is not on garden: with what then[?].*claude'
 check "it does not disturb a page that is open" new2 'right now'
 check "the same as tools" mcp 'unpinned homekeeper@garden/studio'
 check "an AI reads what waits, with the person's answer" note.list '"answer":"Tue",.*"question":"When[?]","state":"waiting"' 'Long ago|Taken back' && check "and what the person said yes to" note.list '"approved":true,.*"id":"cccccc11-1"' && check "and the issues that are there" note.list '"issues":\[[{]"id":"demo-co/solis-oracle#7","title":"The gate"[}]\]'

@@ -6,7 +6,7 @@ import SwiftUI
 @MainActor @Observable final class Opener {
   enum Step: Equatable {
     case choosing, opening, saying
-    /// Claude Code asks whether it may trust the folder
+    /// its program asks whether it may trust the folder
     case trust(NewPane)
     /// something else stands on its screen, or nobody could look: that is seen to at the terminal
     case asks(NewPane, String)
@@ -22,6 +22,9 @@ import SwiftUI
   var folder: Folder?
   var words = ""
   private(set) var folders: [Account: [Folder]] = [:]
+  /// with what one can begin on each account, and what was picked
+  private(set) var has: [Account: [String]] = [:]
+  private var picked = AgentKind.way(nil).id
   private(set) var troubles: [Account: String] = [:]
 
   init(_ desk: Desk, _ machine: String?, _ crew: String?) {
@@ -53,6 +56,7 @@ import SwiftUI
   private func changed() {
     if case .failed = step { step = .choosing }
     guard let a = to?.account else { folder = nil; return }
+    if has[a] == nil { Task { has[a] = try? await desk.reach.ways(of: a) } }
     let was = folder?.soul
     if let all = folders[a] { folder = was.flatMap { w in all.first { $0.soul == w } }; return }
     folder = nil
@@ -72,12 +76,21 @@ import SwiftUI
   /// it has so many sessions on this computer already
   func already(_ f: Folder) -> Int { at?.sessions.count { $0.soul == f.soul } ?? 0 }
 
+  var ways: [AgentKind.Way] { let a = to.flatMap { has[$0.account] } ?? []; return AgentKind.ways.filter { a.contains($0.id) } }
+  /// it has been asked there
+  var knowsWays: Bool { to.map { has[$0.account] != nil } ?? false }
+  /// (what is not on that computer is not picked there)
+  var way: AgentKind.Way { ways.first { $0.id == picked } ?? AgentKind.way(nil) }
+  func pick(way id: String) { picked = id; if isFailed { step = .choosing } }
+
   // ── doing it ──
   func open() {
     guard canOpen, let c = to, let f = folder else { return }
     step = .opening
-    run { try await self.go(on: self.desk.reach.open(f, in: c.session, of: c.account)) }
+    run { try await self.go(on: self.desk.reach.open(f, in: c.session, of: c.account, with: self.way.id)) }
   }
+  /// one of the choices of what it asks before it takes words
+  func take(_ r: NewPane, _ words: String) { step = .opening; run { try await self.desk.reach.take(r, words); try await self.go(on: r) } }
   func trust(_ r: NewPane) { step = .opening; run { try await self.desk.reach.trust(r); try await self.go(on: r) } }
   func again(_ r: NewPane) { step = .opening; run { try await self.go(on: r) } }
   /// the terminal that was made for it goes again, and one is back at the choices

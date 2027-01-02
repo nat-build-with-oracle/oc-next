@@ -12,6 +12,7 @@ enum Tell {
   desk level computers|teams|sessions|works                   how far everything is unfolded
   desk level tasks|canvas|apps|ID                             another page: the tasks, what lies on the canvases, all apps, or that of an app
   desk new --on COMPUTER [--team TEAM] --oracle NAME [--first "WORDS"]     fill in a new session; the person opens it
+           [--with omx|codex|omp]     what runs it, where that is installed (else Claude Code)
   desk sleep [WHO]                                            you sleep when this turn is over: your program ends, your conversation stays. For somebody else (WHO) the person is asked first
   desk wake WHO ["WORDS"]                                     somebody who sleeps wakes in the same conversation, and hears your words. Who sleeps stands in desk list (asleep)
   desk tell WHO "WORDS" [--wake] [--now] [--json]             your words, to somebody who is awake and free, marked as yours. What a person has begun to write there stays. One who asks the person
@@ -96,7 +97,7 @@ enum Tell {
     case ("card", 2...), ("board", 2...):
       guard let c = CardWords.typed(a) else { print(help); return 2 }
       d = c.wrong.map { Reply.no($0, []).data } ?? card(c.name, c.words)
-    case ("new", 2...): d = ask(Wish(do: "new", on: value("on"), team: value("team"), oracle: value("oracle"), first: value("first")))
+    case ("new", 2...): d = ask(Wish(do: "new", on: value("on"), team: value("team"), oracle: value("oracle"), first: value("first"), runs: value("with")))
     default: print(help); return a.isEmpty || a[0] == "help" || a[0] == "--help" ? 0 : 2
     }
     print(String(decoding: d, as: UTF8.self).trimmingCharacters(in: .newlines))
@@ -139,7 +140,7 @@ enum Tell {
     tool("desk_unpin", "Take that pin away", ["who"], ["who": who]),
     tool("desk_show", "Point the person to a session: its team opens and it is marked. With beside its chat opens, beside the one that is open: two at most", ["who"], ["who": who], flags: ["beside": "open its chat beside the one that is open"]),
     tool("desk_level", "How far everything is unfolded, or another page. The person sees it, and who did it, with a way back", ["level"], ["level": "computers, teams, sessions; works: by what one works on, across all computers; tasks; canvas; rooms; voice; ranks: who works most, day by day; apps: all of them; or the id of an app that has a page"]),
-    tool("desk_new", "Fill in the page for a new session. The person presses Open, unless they allowed more in the settings", ["on", "oracle"], ["on": "the computer", "team": "the herdr session there", "oracle": "its name or its repo", "first": "its first task"]),
+    tool("desk_new", "Fill in the page for a new session. The person presses Open, unless they allowed more in the settings", ["on", "oracle"], ["on": "the computer", "team": "the herdr session there", "oracle": "its name or its repo", "first": "its first task", "with": "what runs it: claude, omx, codex or omp, where that is installed. Claude Code when nothing is said"]),
     tool("desk_sleep", "Let yourself sleep when this turn is over: your program ends, the conversation stays, and whoever writes to you wakes you in it. For somebody else the person is asked first, and decides", [], ["who": who + ". Without it: yourself"]),
     tool("desk_wake", "Wake somebody who sleeps (asleep in desk_list), in the same conversation. With words they hear them at once, as yours", ["who"], ["who": who, "words": "what you want to tell them"]),
     tool("desk_tell", "Tell somebody something: your words, marked as yours, go to one who is awake and free, and what a person has begun to write there stays. The answer is JSON: did is told or woken when they have arrived; else works, asks (something the person has to answer: never try to get around that), asleep, nobody, several (these: say which), failed (nothing was sent), unknown (they may be there: look before you send them again), off or closed. session is the conversation in which the answer will be", ["who", "words"], ["who": who, "words": "what you want to tell them"], flags: ["wake": "one who sleeps is woken for it", "now": "also to one who is at work, who reads it in between: only when it cannot wait"]),
@@ -210,7 +211,7 @@ enum Tell {
           }
           // (a number may come as one)
           let c = !name.hasPrefix("desk_card_") && name != "desk_board_share" ? nil : CardWords(card: s("card"), column: s("column"), oracle: s("oracle"), repo: s("repo"), title: s("title"), body: s("body"), name: s("as"), why: s("why"), pr: s("pr") ?? (a["pr"] as? Int).map(String.init), out: s("out"), isPrivateToo: a["private"] as? Bool, without: s("without"))
-          let d = c.map { card(String(name.dropFirst(5)), $0) } ?? ask(Wish(do: String(name.dropFirst(5)), who: s("who"), level: s("level"), on: s("on"), team: s("team"), oracle: s("oracle"), first: s("first") ?? s("words"), note: n, beside: a["beside"] as? Bool))
+          let d = c.map { card(String(name.dropFirst(5)), $0) } ?? ask(Wish(do: String(name.dropFirst(5)), who: s("who"), level: s("level"), on: s("on"), team: s("team"), oracle: s("oracle"), first: s("first") ?? s("words"), note: n, beside: a["beside"] as? Bool, runs: s("with")))
           said(d)
         } else { out["error"] = ["code": -32602, "message": "no such tool"] as [String: Any] }
       default: out["error"] = ["code": -32601, "message": "not known"] as [String: Any]

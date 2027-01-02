@@ -1,6 +1,6 @@
 import Foundation
 
-// A new session: an oracle's folder on some computer, opened in a herdr session there with Claude Code in it. A terminal of its own is made for it, so
+// A new session: an oracle's folder on some computer, opened in a herdr session there with Claude Code in it, or with another agent that is installed there (AgentKind.ways). A terminal of its own is made for it, so
 // nobody who is at work there notices. Each step says what it found, and what only a person may answer is brought back to them.
 
 /// a folder on a computer that an oracle can be opened in
@@ -26,12 +26,15 @@ public struct NewPane: Codable, Equatable, Sendable {
   public var name: String
   /// the folder of the worktree that was made for it (Worktrees.swift)
   public var made: String?
+  /// with what it was opened (AgentKind.Way). nil: Claude Code
+  public var way: String?
+  public var kind: AgentKind { AgentKind.way(way).kind }
 }
 
 /// what became of it
 public enum Opened: Codable, Equatable, Sendable {
   case ready(Body)
-  /// Claude Code was never in this folder and asks whether it may trust the files there
+  /// its program was never in this folder and asks whether it may trust the files there
   case trust
   /// it runs, but nobody is signed in to it on that computer
   case signedOut(Body)
@@ -58,24 +61,41 @@ extension Reach {
     remember(Set(all.map(\.path)), of: a)
     return all
   }
-  /// a terminal for that folder, with Claude Code on its way up in it
-  public func open(_ f: Folder, in session: String, of a: Account) async throws -> NewPane {
+  /// With what one can begin there, as AgentKind.ways calls them. Claude Code always: where it is not installed its terminal says so, as ever
+  public func ways(of a: Account) async throws -> [String] {
+    guard accounts().contains(a) else { throw PurrError(status: 404, message: PurrError.noPlace) }
+    let there = Set(String(decoding: try await shell.run(Scripts.ways, in: a, wait: 12), as: UTF8.self).split(separator: "\n").map(String.init))
+    return AgentKind.ways.map(\.id).filter { $0 == AgentKind.ways[0].id || there.contains($0) }
+  }
+  /// a terminal for that folder, with its program on its way up in it
+  public func open(_ f: Folder, in session: String, of a: Account, with way: String) async throws -> NewPane {
     guard Scripts.isWord(session), await board.accounts.contains(where: { $0.account == a && $0.sessions?.contains(session) == true }) else { throw PurrError(status: 404, message: PurrError.noPlace) }
     if !hasTold(f.path, of: a) { _ = try await folders(of: a) }
     guard hasTold(f.path, of: a) else { throw PurrError(status: 404, message: "there is no such folder") }
     hush(f.path, of: a)
-    let d = try await shell.run(Scripts.open(session, f.path, Self.name(f)), in: a, wait: 100)
-    guard let r = Reading.pane(d, a, session) else { throw PurrError(status: 502, message: "no answer") }
+    let w = AgentKind.way(way), d = try await shell.run(Scripts.open(session, f.path, Self.name(f), w), in: a, wait: 100)
+    guard var r = Reading.pane(d, a, session) else { throw PurrError(status: 502, message: "no answer") }
+    if w.kind != .claude { r.way = w.id }
     remember(r)
     return r
   }
   /// waits until the talk in it can begin, or something stands in the way
   public func settle(_ r: NewPane) async throws -> Opened {
     try isMine(r)
-    for n in 0..<40 {
+    let k = r.kind
+    var calm = 0, asks = 0, gone = 0
+    for n in 0..<(k.holds ? 70 : 40) {
       await look(r.account)
-      let s = String(decoding: try await shell.run(Scripts.glance(r), in: r.account, wait: 10), as: UTF8.self)
-      if let b = body(in: r.pane, r.session, of: r.account) {
+      var s = String(decoding: try await shell.run(k.holds ? Scripts.glanceOrGone(r) : Scripts.glance(r), in: r.account, wait: 10), as: UTF8.self)
+      if k.holds {
+        // (it has ended again already: what it said is the reason, and its terminal goes)
+        if let end = s.range(of: "\n\(Scripts.gone)\n") { s.removeSubrange(end); gone += 1; if gone > 2 { _ = try await shell.run(Scripts.ended(r), in: r.account, wait: 15) } } else { gone = 0 }
+        // (Codex draws its field first, and then what it has to ask over it: about its hooks, or whether it shall bring itself up to date. Each has to stand there for a moment)
+        calm = Reading.hasField(s, k.field) ? calm + 1 : 0
+        asks = !Reading.asksForTrust(s) && k.question(on: s) != nil ? asks + 1 : 0
+        if asks > 2 { return .asks(s) }
+      }
+      if let b = body(in: r.pane, r.session, of: r.account), !k.holds || calm > 2 {
         greets(b)
         if r.made != nil, b.name == nil { _ = try? await shell.run(Scripts.call(r), in: r.account, wait: 10) }
         return Reading.isSignedOut(s) ? .signedOut(b) : .ready(b)
@@ -89,6 +109,13 @@ extension Reach {
   }
   /// the person said that the files there may be trusted
   public func trust(_ r: NewPane) async throws { try isMine(r); _ = try await shell.run(Scripts.trust(r), in: r.account, wait: 15) }
+  /// One of the choices of what it asks before it takes words, as they stand on its screen
+  public func take(_ r: NewPane, _ words: String) async throws {
+    try isMine(r)
+    let s = String(decoding: try await shell.run(Scripts.glance(r), in: r.account, wait: 10), as: UTF8.self)
+    guard r.kind.question(on: s)?.options.contains(where: { $0.label == words }) == true else { throw PurrError(status: 409, message: "it does not ask any more") }
+    _ = try await shell.run(Scripts.take(r, words), in: r.account, wait: 15)
+  }
   /// the terminal goes again, as long as nobody has talked in it
   public func discard(_ r: NewPane) async throws { try isMine(r); _ = try await shell.run(Scripts.discard(r), in: r.account, wait: 15); await look(r.account) }
 
@@ -103,16 +130,23 @@ extension Reach {
 }
 
 extension Scripts {
-  /// every repo of the account under ghq's folder, and when Claude Code was used there last. Without ghq the usual places are tried
+  /// every repo of the account under ghq's folder, and when Claude Code was used there last. Without ghq, or with nothing in its folder, the usual places are tried
   static let folders = path + #"""
-  R=$(ghq root </dev/null 2>/dev/null); [ -n "$R" ] || for d in "$HOME/ghq" "$HOME/Code" /opt/Code; do [ -d "$d/github.com" ] && { R=$d; break; }; done
+  R=$(ghq root </dev/null 2>/dev/null); [ -d "$R/github.com" ] || for d in "$HOME/ghq" "$HOME/Code" /opt/Code; do [ -d "$d/github.com" ] && { R=$d; break; }; done
   [ -n "$R" ] || exit 0
   perl -e 'for my $d (glob("\Q$ARGV[0]\E/github.com/*/*")) { next unless -d $d; (my $k = $d) =~ s{[^A-Za-z0-9]}{-}g; print +((stat "$ENV{HOME}/.claude/projects/$k")[9] || 0), "\t$d\n" }' "$R"
   """# + "\n"
-  /// A new workspace in that herdr session, without taking the focus, and Claude Code in it. The shell in it needs a moment before herdr lets an agent
+  /// Which programs one can begin with are on that computer. Looked for where people's shells find them: no shell of theirs is asked, for that one may ask something itself
+  static let ways = path + #"""
+  P="$PATH:$HOME/.bun/bin:$HOME/.npm-global/bin:$HOME/.volta/bin:$HOME/.asdf/shims:$HOME/.local/share/mise/shims"
+  for d in "$HOME"/.nvm/versions/node/*/bin "$HOME"/.local/share/fnm/node-versions/*/installation/bin; do [ -d "$d" ] && P="$P:$d"; done
+  for x in \#(AgentKind.ways.map(\.id).joined(separator: " ")); do (PATH=$P; command -v "$x" >/dev/null 2>&1) && echo "$x"; done; true
+  """# + "\n"
+  /// A new workspace in that herdr session, without taking the focus, and its program in it. The shell in it needs a moment before herdr lets an agent
   /// start there, and a name may be taken: it is tried again for both. What did not start leaves nothing behind
-  static func open(_ session: String, _ folder: String, _ name: String) -> String {
+  static func open(_ session: String, _ folder: String, _ name: String, _ way: AgentKind.Way) -> String {
     path + #"""
+    # with \#(way.id)
     D=$(printf %s '\#(Data(folder.utf8).base64EncodedString())' | base64 --decode); N='\#(name)'
     [ -d "$D" ] || { echo 'there is no such folder' >&2; exit 6; }
     h() { herdr --session \#(session) "$@" </dev/null; }
@@ -120,10 +154,12 @@ extension Scripts {
     w=$(h workspace create --cwd "$D" --label "$N" --no-focus 2>&1) || { why "$w"; exit 5; }
     W=$(printf '%s' "$w" | grep -oE '"workspace_id":"[^"]+"' | head -n 1 | cut -d'"' -f4); P=$(printf '%s' "$w" | grep -oE '"pane_id":"[^"]+"' | head -n 1 | cut -d'"' -f4)
     [ -n "$W" ] && [ -n "$P" ] || { why "$w"; exit 5; }
+
+    """# + (way.kind.holds ? comes(way.kind, by: way.by, in: session, [], isNew: true) : #"""
     A=$N; n=1; i=0
     while [ $i -lt 100 ]; do
       i=$((i + 1))
-      o=$(h agent start "$A" --kind claude --pane "$P" --timeout 45000 2>&1) && { echo "@@PANE $W $P $A"; exit 0; }
+      o=$(h agent start "$A" --kind \#(way.kind.id) --pane "$P" --timeout 45000 2>&1) && { echo "@@PANE $W $P $A"; exit 0; }
       case "$o" in
         *agent_not_ready*) echo "@@PANE $W $P $A"; exit 0;;
         *agent_name_taken*) n=$((n + 1)); A="$N-$n";;
@@ -133,7 +169,7 @@ extension Scripts {
     done
     h workspace close "$W" >/dev/null 2>&1
     why "$o"; exit 5
-    """# + "\n"
+    """# + "\n")
   }
   private static func herdr(_ r: NewPane) -> String { "herdr --session \(r.session)" }
   /// what stands on its screen
@@ -143,7 +179,7 @@ extension Scripts {
   /// the choice with these words, or with one of these
   static func take(_ r: NewPane, _ words: String) -> String { take(r, [words]) }
   private static func take(_ r: NewPane, _ any: [String]) -> String {
-    let words = any.map { "-e '\($0)'" }.joined(separator: " ")
+    let words = any.map { "-e " + quoted($0) }.joined(separator: " ")
     return path + #"""
     i=0
     while [ $i -lt 8 ]; do
@@ -158,7 +194,7 @@ extension Scripts {
   /// Closes the pane that was made for it, and with it its workspace, unless others are in there; but never one in which there is a conversation. A worktree that was made for it goes, too: git keeps
   /// one in which anything was written, this one in which git ignores something (Ignored.swift), and git a branch that has something of its own
   static func discard(_ r: NewPane) -> String {
-    path + left + "\(herdr(r)) agent get \(r.pane) </dev/null 2>/dev/null | grep -q '\"agent_session\":{' && { echo 'somebody talks there already' >&2; exit 9; }\n" + (r.made.map { made in #"""
+    path + left + "\(herdr(r)) agent get \(r.pane) </dev/null 2>/dev/null | grep -q '\"agent_session\":{' && { echo 'somebody talks there already' >&2; exit 9; }\n" + leaves(r.kind, in: r.pane, of: r.session) + (r.made.map { made in #"""
     w=$(\#(herdr(r)) workspace get \#(r.workspace) </dev/null); T=$(printf '%s' "$w" | grep -oE '"checkout_path":"[^"]+"' | head -n 1 | cut -d'"' -f4)
     case "$T" in */wt/\#(made))
       M=${T%/wt/*}

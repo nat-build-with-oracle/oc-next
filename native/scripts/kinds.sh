@@ -6,7 +6,6 @@ cd "$(dirname "$0")/.."
 allowed() {
   case $1 in
     */Reach/AgentKind.swift|*/Demo/*) echo 999;; # the table, and the made-up computers, which play an agent
-    */Reach/Starting.swift) echo 1;;             # #186: what a new session starts
     *) echo 0;;
   esac
 }

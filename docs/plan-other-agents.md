@@ -74,7 +74,7 @@ the same wish; that one goes through a relay, by default one on the internet, an
 
 ## What works, and what it takes
 
-**today**: worked already · **built**: works now, steps 1 to 5 · **small**: a small change · **work**: real work · **no**: not possible. File names are in `native/Sources/OracleCore/Reach` unless another
+**today**: worked already · **built**: works now, steps 1 to 6 · **small**: a small change · **work**: real work · **no**: not possible. File names are in `native/Sources/OracleCore/Reach` unless another
 folder is named.
 
 | | Claude Code | omx | omp |
@@ -87,7 +87,7 @@ folder is named.
 | **question answered** | **today** | **built**, `Questions.swift`: one or several, and words of one's own (Tab on the last row opens a field). In a narrow terminal its keys stand in two lines | **built**: one or several in one box, boxes to tick, words of one's own right on `Other`. A Return on an empty `Other` would send "(no answer)", and a letter on any other row is a command, so the app presses neither. An Esc only takes the keys away from the question, and a second one ends it; one that somebody left that way can still be answered, an Up gives the keys back |
 | **Allow and Deny** | **today** | **built**, the same reader: `Yes, proceed`, `Yes, and don't ask again …`, `No, and tell Codex what to do differently` | **built**: `Approve`, `Approve bash for this session`, `Deny`. In a narrow terminal omp cuts a long command off; the whole one stands in the chat above it |
 | **picture sent** | **today**, `Reach.swift:636` | **small.** Its path goes along as words today. Alone through `herdr pane send-text` it became `[Image #1]`, and the model got the picture | **small.** `@<path>` with words behind it: `Read … (image)`. A bare path stays words |
-| **started** | **today**, `Starting.swift:126` | **work.** herdr starts `codex`, not omx: omx has to be typed into the new terminal. Before it is ready it may ask for trust in the folder (herdr: `blocked` or `working`), for a look at its hooks (`unknown`), or show news of a model (`idle`). A second omx in the same folder never came up | **small.** `herdr agent start NAME --kind omp --pane P` gave `idle`, `interactive_ready` and the path at once. The first start of all asks about its settings |
+| **started** | **today**, `Starting.swift` | **built.** herdr starts `codex`, not omx: omx is typed into the new terminal, a plain Codex gets `--no-daemon`. Before it is ready it may ask for trust in the folder (herdr: `blocked` or `working`), for a look at its hooks (`unknown`), or show news of a model (`idle`): each is answered on the page for a new session. A second omx in the same folder does not come up, and the page says why | **built.** `herdr agent start NAME --kind omp --pane P` gave `idle`, `interactive_ready` and the path at once. The first start of all asks about its settings: that is answered in its terminal |
 | **put to sleep** | **today**, `Sleeping.swift` | **built**, `SleepingOthers.swift`: `/quit` and Return. Half-written words are taken out with Ctrl+C and kept: Codex writes them into its history, word for word. At work, or with a question open, only when the person says so; then an Esc comes first. **No** for an omx that was set up for one project alone (below) | **built**, the same with `/exit`. Half-written words are read off its screen; where the screen does not show all of them (something pasted, a picture, a very tall draft) it stays awake, and the app says why |
 | **woken in the same conversation** | **today**, `--resume <id>` | **built.** herdr does not know omx, so `omx resume --direct <id>` and its old switches are typed into the new terminal, and then it gets its name; a plain Codex is started by herdr, `codex resume <id>`. Same file, and it knows what was said | **built.** herdr starts `omp --resume <id>`. Same file, and it knows what was said |
 | **model and effort** | **today**, shown and changed, `Minds.swift` | **small** to show: each turn begins with `turn_context` that has `model` and `effort`. **Work** to change: a list as in Claude Code (read, not tried) | **small**, both. The file has `model_change` and `thinking_level_change`; `/switch PROVIDER/MODEL` said "Session-only model", `/effort low` "Thinking set to low" |
@@ -124,6 +124,10 @@ omp with herdr's extension: ready `idle`, at work `working`, a yes or a question
 | omx, state | `working` for ever: the report that omx makes at its start stays | right |
 | omx, which conversation | after the first message | after the first message |
 
+**An omx that is cut off closes its folder.** When the terminal of an `omx --direct` is closed under it, or its computer goes off, its note about itself stays in the folder (`.omx/state/session.json`), and from then on omx
+starts nobody there: "Selected session pointer is stale-dead and is preserved". That is its own rule: a person shall look, and move the file away. So the app ends each of them with its own key before its terminal goes, and when omx
+refuses a folder for that reason it says which file it is.
+
 So the app believes herdr and looks for itself where herdr cannot know: the title, the end of the file, the files that a program holds open. `native/scripts/agents.sh` was green with both.
 
 ## One place in place of twenty
@@ -159,7 +163,7 @@ public struct AgentKind {
 | 3: #183 | **A question and a yes or no of Codex and omp are answered from the app** | real screens of both are read right; keys from the app answer them; what does not fit is no question | **built** |
 | 4: #184 | **omx is there before its first message**, and a message that ends in `@name` goes out | a fresh omx and one just woken stand in the list; the last word of a message never stays behind | **built**, also for an omx that was set up for one project alone. Left: an omx inside its own tmux |
 | 5: #185 | **Sleep and wake** for Codex, omx and omp | each ends, is listed as asleep, and comes up again in the same conversation, omx as omx | **built**, except an omx that was set up for one project alone |
-| 6: #186 | **New session** with Claude Code, omx or omp | the choice is there where the program is; trust and other first questions come back to the person |  |
+| 6: #186 | **New session** with Claude Code, omx, Codex or omp | the choice is there where the program is; trust and other first questions come back to the person | **built**, on the page for a new session, on the iPad, and as `desk new … --with omx` |
 | 7: #187 | **Model, effort, weight, turns, search, pictures, sharing** | each cell above that says "small" is built, and a check holds it |  |
 | 8: #188 | **A card for each kind under Apps** | the card says what works, what does not, and on which computers it was found |  |
 

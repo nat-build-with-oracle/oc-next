@@ -6,7 +6,7 @@
 # One at a time on a computer: two of them have a herdr session of the same name and panes of the same numbers, and each then counts the servers of the other one, too.
 set -uo pipefail
 cd "$(dirname "$0")/.."
-exe="$PWD/${EXE:-.build-one/debug/OracleDesk}"; one="${ONE:-}"; [ -z "$one" ] || one="$PWD/$one"; old="${OLD:-}"; out="$(mktemp -d /tmp/oc-sleep.XXXXXX)" || exit 2; n=0; 
+exe="${EXE:-.build-one/debug/OracleDesk}"; case "$exe" in /*) ;; *) exe="$PWD/$exe";; esac; one="${ONE:-}"; case "$one" in /*|"") ;; *) one="$PWD/$one";; esac; old="${OLD:-}"; out="$(mktemp -d /tmp/oc-sleep.XXXXXX)" || exit 2; n=0; 
 command -v herdr > /dev/null || { echo "herdr is not there" >&2; exit 2; }; herdr="$(command -v herdr)"
 export HOME="$out/home" CFFIXED_USER_HOME="$out/home" SHELL=/bin/bash
 for v in $(/usr/bin/env | grep -oE '^(HERDR|CLAUDE|ANTHROPIC|XDG)[A-Z_]*'); do unset "$v"; done

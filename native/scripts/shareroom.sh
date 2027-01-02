@@ -4,7 +4,7 @@
 # TRY= ShareTry, BUN= bun, PICS= a folder that keeps the pictures (every state, -th and -en), PORT= six ports from here on are used, ONLY= some of: talk lines odd hostile lost bare liar
 set -uo pipefail
 cd "$(dirname "$0")/.."
-exe="${EXE:-.build/debug/OracleDesk}"; try="${TRY:-$(dirname "$exe")/ShareTry}"; bun="${BUN:-bun}"; port="${PORT:-47930}"; top="${PICS:-$(mktemp -d)}"; mkdir -p "$top"; top="$(cd "$top" && pwd)"; only="${ONLY:-talk lines odd hostile lost bare liar}"
+exe="${EXE:-.build/debug/OracleDesk}"; case "$exe" in /*) ;; *) exe="$PWD/$exe";; esac; try="${TRY:-$(dirname "$exe")/ShareTry}"; case "$try" in /*) ;; *) try="$PWD/$try";; esac; bun="${BUN:-bun}"; port="${PORT:-47930}"; top="${PICS:-$(mktemp -d)}"; mkdir -p "$top"; top="$(cd "$top" && pwd)"; only="${ONLY:-talk lines odd hostile lost bare liar}"
 [ -x "$try" ] && command -v "$bun" > /dev/null || { echo "ShareTry and bun are needed" >&2; exit 2; }
 KNOCKS=100000 "$bun" ../signal/signal.ts "$port" > "$top/server.log" 2>&1 & server=$!; pipes=(); trap 'kill $server $(cat "$top"/*.pipe 2>/dev/null) 2>/dev/null' EXIT; sleep 1
 kill -0 $server 2>/dev/null || { echo "the server did not start: is port $port in use?" >&2; exit 2; }

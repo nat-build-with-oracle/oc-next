@@ -298,6 +298,12 @@ extension Desk {
       for _ in 0..<60 where opener?.to.map({ opener?.folders[$0.account] == nil }) ?? false { try? await Task.sleep(for: .milliseconds(100)) }
       opener?.search = v
       if let f = opener?.found.first { opener?.folder = f } else { print("STAGE no oracle \(v)") }
+    // with what it begins; and what is answered to something it asks first
+    case "runs": if opener?.ways.contains(where: { $0.id == v }) == true { opener?.pick(way: v) } else { print("STAGE \(v) is not there") }
+    case "says":
+      guard case .asks(let r, _)? = opener?.step else { print("STAGE nothing asks"); return true }
+      opener?.take(r, v)
+      for _ in 0..<600 where opener?.isBusy == true { try? await Task.sleep(for: .milliseconds(100)) }
     case "first": opener?.words = v
     case "go":
       if opener?.canOpen != true { print("STAGE cannot open") }
