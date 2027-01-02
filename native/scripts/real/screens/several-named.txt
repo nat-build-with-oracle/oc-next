@@ -1,0 +1,17 @@
+✻ Brewed for 7s · done 1:46 PM
+
+❯ popup
+
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  Ask  Colour   Fruit   How often   Submit
+
+  │ Which colour shall the gate have? The garden opens on Saturday, and the paint needs a day to dry
+  │ I wait for your word
+  ❯ 1. Green (Recommended)
+       It is there already, two tins of it. One coat is enough, and it goes with the leaves
+    2. Not yet
+       The gate stays as it is, and nothing else waits for it
+    3. Type something else
+
+  ↑/↓ to navigate · ←/→ to switch · enter to select · esc to cancel
+───────────────────────────────────────────────────────────────────────────────────────────── river-oracle ─

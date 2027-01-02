@@ -281,6 +281,11 @@ enum Reading {
     }
     return plainMenu(Array(lines[(rule.map { $0 + 1 } ?? 0)...]))
   }
+  /// for one that is said to rest: besides the choices the keys that answer them have to stand in the last lines
+  static func showsQuestion(_ screen: String) -> Bool {
+    let end = screen.replacingOccurrences(of: "\u{1B}\\[[0-9;?]*[A-Za-z]", with: "", options: .regularExpression).components(separatedBy: "\n").filter { !$0.allSatisfy(\.isWhitespace) }.suffix(4)
+    return end.contains { $0.range(of: #"\b(esc to cancel|enter to (confirm|continue|select))\b"#, options: [.regularExpression, .caseInsensitive]) != nil } && menu(screen) != nil
+  }
   /// A few of Claude Code's own questions have no numbers: may it trust this folder, may it run without asking. They end with the keys that answer them, and right over
   /// those stand a few lines that begin in one column, one of them behind the cursor. Anything else is no question: a list one can scroll in, or words that happen to look so
   private static func plainMenu(_ lines: [String]) -> Menu? {

@@ -20,7 +20,7 @@ echo '<html>not here</html>' > "$out/fake.jpg"; echo 'at,kwh' > "$out/data.csv"
 go files "open=$(s 4);wait=1.5;file=$out/fake.jpg;file=$out/data.csv;file=$out/look.png;wait=.8;type=All three;key=return;until=here=I see 1;wait=.5;dump"
 go steps "open=$(s 7);wait=1.5;steps;wait=.4;tree=$out/steps1.tree;press=Read sketch.png;wait=1.2;tree=$out/steps2.tree;press=Ran render --draft 2;wait=1.2;tree=$out/steps3.tree;press=Ran render --draft 9;wait=1.2"
 # screens of a real Claude Code 2.1.358 (scripts/real/screens; the narrow ones are 58 columns wide), each as it is read
-"$exe" --lang en --limit 20 --do "$(for f in scripts/real/screens/*.txt; do printf 'note=%s;menu=%s;' "$(basename "$f" .txt)" "$PWD/$f"; done)wait=.1" 2> /dev/null | awk '/^NOTE /{n = $2} /^MENU /{print n ": " $0}' > "$out/screens" &
+"$exe" --lang en --limit 20 --do "$(for f in scripts/real/screens/*.txt; do printf 'note=%s;menu=%s;' "$(basename "$f" .txt)" "$PWD/$f"; done)wait=.1" 2> /dev/null | awk '/^NOTE /{n = $2} /^MENU /{print n ": " $0} /^SHOWS /{print n " shows " $2}' > "$out/screens" &
 go look2 "open=$(s 1);wait=1.5;file=$out/look.png;wait=.8;key=cmd+j;key=cmd+j;key=cmd+j;wait=.3;type=Look;key=return;wait=4.5;open=$(s 3);wait=1.5;dump;pictures;retry;wait=4;note=once more;dump"
 go find "wait=2;search=river attic;wait=1"
 go keys "open=$(s 1);wait=2;key=cmd+k;wait=.4;type=river attic;wait=.4;key=return;wait=1;note=found;nav;key=cmd+shift+i;wait=1.5;note=screen;nav;key=esc;wait=.4;note=back;nav"
@@ -112,6 +112,8 @@ check "one of several questions, also while it plans" screens '^planning: MENU a
 check "what is no such question is none" screens '^answered: MENU none$' && check "nor are words that look like one" screens '^keys-in-words: MENU none$' && check "nor a list to scroll in" screens '^list-to-scroll: MENU none$'
 check "a question of a chat with a name, which has a line with that name under it" screens '^permission-named: MENU at 1 left 118 .* Do you want to proceed[?] [?] 1 Yes [|] 2 No$' && check "also where it is taller than its terminal" screens '^permission-tall-named: MENU at 1 left 118 .* Do you want to proceed[?] [?] 1 Yes [|] 2 No$'
 check "and with choices, and with boxes" screens '^one-answer-named: MENU at 1 [?] Which colour do you like[?] [?] 1 Red' && check "what somebody only types there is none" screens '^typed-list-named: MENU none$'
+check "several questions in a chat with a name" screens '^several-named: MENU at 1 [?] Which colour shall the gate have.* / Colour · Fruit · How often [?] 1 Green .* [|] 3 Type something else \(words\)$' && check "and that is seen of one that is said to rest" screens '^several-named shows true$'
+check "what only looks like a question is not seen of one that rests" screens '^answered shows false$' '^(keys-in-words|list-to-scroll|typed-list-named) shows true$'
 check "a question without numbers is one, by the keys under it" screens '^trust: MENU at 1 [?] Trust this folder[?] / .* [?] 1 No, exit [|] 2 Yes, I trust this folder$' && check "also in a narrow terminal" screens '^trust-repository: MENU at 1 [?] Trust this repository[?] / .* [?] 1 No, exit [|] 2 Yes, I trust this repository$'
 check "and it is answered from here: the cursor goes to the choice first" trust 'All right, done as you chose[.] .Yes, I trust this repository.'
 check "and to a whole session" look2 'I see 1 picture\. I am at ada@garden\.example'
