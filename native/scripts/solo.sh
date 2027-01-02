@@ -21,9 +21,9 @@ case "$name" in ""|.*|*/*|*:*) echo "solo.sh: \"$name\" cannot be the name of an
 if [ -z "$picture" ]; then for e in png jpg jpeg webp; do [ ! -f "$own/$repo.$e" ] || { picture="$own/$repo.$e"; break; }; done; fi
 if [ -n "$ipad" ]; then
   conf="$HOME/.config/oc-next/ipad.env"; TEAM=""; DEVICE=""; AS=""; [ ! -f "$conf" ] || . "$conf"
-  [ -n "$TEAM" ] && [ -n "$DEVICE" ] || { echo "solo.sh: $conf has to say TEAM and DEVICE" >&2; exit 2; }
-  # (the Mac first, when both are wanted. One after the other for the iPad, whoever asks: they share the folder, so that the next one is made in a minute)
+  # (the Mac first, when both are wanted: whoever has no iPad set up gets that one all the same. One after the other for the iPad, whoever asks: they share the folder, so that the next one is made in a minute)
   [ -z "$install" ] || "$0" "$solo" --name "$name" ${picture:+--picture "$picture"} --install
+  [ -n "$TEAM" ] && [ -n "$DEVICE" ] || { echo "solo.sh: not on an iPad: $conf does not say TEAM and DEVICE (docs/design-solo.md)" >&2; [ -n "$install" ] && exit 0; exit 2; }
   exec 9> /tmp/oc-solo-ios.lock; for _ in $(seq 1200); do lockf -s -t 0 9 && got=1 && break; sleep 2; done; [ -n "${got:-}" ] || { echo "solo.sh: somebody else has been making one for 40 minutes" >&2; exit 4; }
   make="$("$0" "$solo" --name "$name" ${picture:+--picture "$picture"} --ios /tmp/oc-solo-ios | tail -1)"
   run="mkdir -p /tmp/oc-solo-out; f=\$HOME/.local/share/oc-next/fast.sh; [ -x \$f ] || f=; TEAM=$TEAM OUT=/tmp/oc-solo-out FAST=\$f $make $DEVICE"
