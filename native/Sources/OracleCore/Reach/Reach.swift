@@ -449,6 +449,7 @@ public final class Reach: Reaching, @unchecked Sendable {
 
   func publish() {
     let there = Set(accounts()), naps = book.naps.values.filter { $0.isGoing != true && there.contains($0.account) }
+    var ended: [String] = []
     let (old, now, asks, states) = lock.withLock { () -> (Herd, Herd, [WireApproval], [AccountState]) in
       let old = herd
       var bodies = Reading.apart(seen.values.flatMap { $0 })
@@ -458,7 +459,10 @@ public final class Reach: Reaching, @unchecked Sendable {
       bodies += naps.filter { !up.contains("\($0.account.target) \($0.session)") }.map { n in var b = n.body; if rising[n.session] != nil { b.status = "waking" }; return b }
       for (u, h) in helpers { bodies += Self.asleep(h, u, bodies) }
       herd.all = Dictionary(bodies.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
-      for s in asking.keys { if let b = herd.all[s], ["done", "idle"].contains(b.status) { herd.all[s]!.status = "blocked" } }
+      // (who stopped just now may have stopped with a question: herdr takes some of those for a rest)
+      for b in herd.all.values where Self.rests(b) && old.all[b.id].map({ $0.status == "working" }) == true { ended.append(b.id) }
+      shown = shown.filter { herd.all[$0].map(Self.rests) == true }
+      for s in shown.union(asking.keys) { if let b = herd.all[s], ["done", "idle"].contains(b.status) { herd.all[s]!.status = "blocked" } }
       return (old, herd, helpers.values.flatMap(\.asks), answers.values.map { var a = $0; a.lines = Reading.lines(listed, of: a.account, own: mySelf); return a }.sorted { ($0.account.isHere ? 0 : 1, $0.host, $0.user) < ($1.account.isHere ? 0 : 1, $1.host, $1.user) })
     }
     let souls = now.souls
@@ -470,6 +474,7 @@ public final class Reach: Reaching, @unchecked Sendable {
     let ids = asks.map(\.id).sorted()
     let news = now.news(since: old) + (lock.withLock({ let was = lastAsks; lastAsks = ids; return was != ids }) ? [WireEvent(type: "approvals.changed")] : [])
     for c in lock.withLock({ Array(ears.values) }) { news.forEach { c.yield($0) } }
+    for s in ended { Task { try? await Task.sleep(for: .seconds(1.5)); await self.seesQuestion(s) } }
   }
   private var lastAsks: [String] = []
 
@@ -533,6 +538,8 @@ public final class Reach: Reaching, @unchecked Sendable {
       keep(r)
     } else if let known, known.etag != etag { r = known } else { return nil }
     hears(chat, Reading.asks(r.messages), r.etag)
+    // (somebody wrote, and there is no answer: it may have asked back)
+    if let last = r.messages.last, Reading.isPerson(last), Self.rests(b) { Task { await seesQuestion(chat) } }
     let mine = r.messages.last(where: Reading.isPerson)
     let old = lock.withLock { () -> WireMessage? in
       if let mine { lastWords[s] = .some(mine) } else if back { lastWords[s] = .some(r.old) }
@@ -570,6 +577,15 @@ public final class Reach: Reaching, @unchecked Sendable {
   private var asking: [String: (since: Date, tag: String)] = [:]
   /// the transcript ends with a question, but none stands on the screen: the agent was stopped, or another pane has it
   private var vain: [String: String] = [:]
+  /// Chats with a question on the screen that neither herdr nor the transcript tells of: Claude Code 2.1.358 writes several questions at once into its transcript only when they are
+  /// answered, and where the session has a name herdr calls it idle (Nat, 2 Jan 2027: the chat said "ready", and no word could be sent)
+  private var shown: Set<String> = []
+  private static func rests(_ b: Body) -> Bool { ["done", "idle"].contains(b.status) && b.agent == "claude" && !b.pane.isEmpty }
+  /// looks at the terminal of one that rests, once
+  private func seesQuestion(_ s: String) async {
+    guard let b = lock.withLock({ herd.all[s] }), Self.rests(b), let now = try? await screen(s), Reading.showsQuestion(now) else { return }
+    if lock.withLock({ shown.insert(s).inserted }) { publish() }
+  }
   private func hears(_ s: String, _ asks: Bool, _ tag: String) {
     let changed = lock.withLock { () -> Bool in
       let was = asking[s] != nil
@@ -623,6 +639,8 @@ public final class Reach: Reaching, @unchecked Sendable {
       if e.message.contains("agent_blocked") { throw PurrError(status: 409, message: PurrError.asks) }
       // the words may stand in the terminal's field: a second try would put them there twice
       if e.message.contains(PurrError.noPicture) { throw PurrError(status: 0, message: PurrError.noPicture) }
+      // (no field: perhaps because it asks something, and then that is to be shown)
+      if e.message == PurrError.noField { await seesQuestion(s); if body(s)?.status == "blocked" { throw PurrError(status: 409, message: PurrError.asks) } }
       // (nothing went in. The line keeps the message, and tries it again)
       if PurrError.passing.contains(e.message) { throw PurrError(status: 409, message: e.message) }
       // the line broke while it was sent: it may be there all the same. Status 0 is "nobody knows", and it is not sent again by itself
@@ -725,6 +743,7 @@ public final class Reach: Reaching, @unchecked Sendable {
   public func menu(_ s: String) async throws -> WireMenu? {
     guard let b = body(s), b.status == "blocked" else { return nil }
     let m = Reading.menu(try await screen(s))?.wire
+    if m == nil, lock.withLock({ shown.remove(s) != nil }) { publish() }
     // (a moment is given: the transcript is written before the question is drawn)
     if m == nil, lock.withLock({ () -> Bool in
       guard let a = asking[s], a.since.timeIntervalSinceNow < -5 else { return false }
