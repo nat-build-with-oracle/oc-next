@@ -35,7 +35,7 @@ struct TellsWidget: ViewModifier {
           if Task.isCancelled { return }
           let g = desk.glance(home?.it), isNew = told.map { !$0.says(g) } ?? true
           if isNew { face(folder) }
-          if (try? g.write(folder)) != nil, isNew || told.map({ $0.at.timeIntervalSinceNow < -590 }) ?? true { told = g; if !Boot.shared.isStage, !Boot.shared.store.isDemo { WidgetCenter.shared.reloadAllTimelines() } }
+          if (try? g.write(folder)) != nil, isNew || told.map({ $0.at.timeIntervalSinceNow < -590 }) ?? true { told = g; if !Boot.shared.isStage, !Boot.shared.store.isDemo || CommandLine.arguments.contains("--tells-widget") { WidgetCenter.shared.reloadAllTimelines() } }
         }
         try? await Task.sleep(for: .seconds(600))
       }
@@ -44,6 +44,8 @@ struct TellsWidget: ViewModifier {
   /// (a check has a folder of its own)
   private func place(_ id: String) -> URL? {
     if let d = ProcessInfo.processInfo.environment["OC_NEXT_DATA"] { return URL(fileURLWithPath: d).appending(path: "glance") }
+    // (ios/Walk/WidgetWalk.swift puts the widget of a made-up oracle on a Home Screen)
+    if CommandLine.arguments.contains("--tells-widget") { return GlanceNote.folder(id) }
     return Boot.shared.isStage || Boot.shared.store.isDemo ? nil : GlanceNote.folder(id)
   }
   /// its face, small: the widget gets little memory
