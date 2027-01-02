@@ -50,11 +50,14 @@ enum Reading {
   }
   static func look(_ d: Data, _ account: Account) -> (user: String, host: String, bodies: [Body], sessions: [String], pictures: [Own], folders: [String: String])? {
     var user = "", host = "", at = "", isFiles = false, sessions: [String] = [], pictures: [Own] = []
-    var out: [Body] = [], files: [String: (Double, Double)] = [:], folders: [String: String] = [:]
+    var out: [Body] = [], files: [String: (Double, Double)] = [:], folders: [String: String] = [:], lies: [String: String] = [:]
     /// those of this herdr session of whom it does not say which conversation they have
     var mute: [String: (Agent, Int)] = [:]
+    /// those whose own file says that their last turn is over
+    var rests: Set<String> = []
     func takes(_ a: Agent, _ s: String, _ seat: Int) {
-      var b = Body(id: s, session: s, account: account, user: user, host: host, hsession: at, pane: a.pane_id, name: a.name, title: a.terminal_title_stripped ?? "", agent: a.agent ?? "", status: a.agent_status ?? "unknown", cwd: a.cwd ?? "")
+      let kind = AgentKind.of(a.agent ?? "")
+      var b = Body(id: s, session: s, account: account, user: user, host: host, hsession: at, pane: a.pane_id, name: a.name, title: kind.title(a.terminal_title_stripped ?? "", in: a.cwd ?? ""), agent: kind.id, status: kind.status(a.agent_status ?? "unknown", a.terminal_title_stripped ?? ""), cwd: a.cwd ?? "")
       b.seat = seat
       out.append(b)
     }
@@ -62,6 +65,7 @@ enum Reading {
       if line.hasPrefix("@@WHO ") { let w = line.split(separator: " "); if w.count > 2 { (user, host) = (String(w[1]), account.called ?? String(w[2]).lowercased()) }; continue }
       if line.hasPrefix("@@IN ") { at = String(line.dropFirst(5)); mute = [:]; if Scripts.isWord(at) { sessions.append(at) }; continue }
       if line == "@@FILES" { isFiles = true; continue }
+      if line.hasPrefix("@@RESTS ") { rests.insert(String(line.dropFirst(8))); continue }
       if line.hasPrefix("@@TALKS ") { let w = line.split(separator: " ").map(String.init); if w.count == 3, Scripts.isSession(w[2]), let (a, seat) = mute[w[1]] { mute[w[1]] = nil; takes(a, w[2], seat) }; continue }
       if line.hasPrefix("@@SPACES ") {
         for w in (try? JSONDecoder().decode(Spaces.self, from: Data(line.dropFirst(9).utf8)))?.result?.workspaces ?? [] {
@@ -81,18 +85,26 @@ enum Reading {
         continue
       }
       if isFiles {
-        let w = line.split(separator: " ")
-        if w.count > 2, let size = Double(w[1]), let time = Double(w[2]) { files[String(w[0])] = (size, time * 1000); if w.count > 3 { folders[String(w[0])] = String(w[3]) } }
+        // (behind them the folder of Claude Code in which it lies, or of omp the whole path)
+        let w = line.split(separator: " ", maxSplits: 3).map(String.init)
+        if w.count > 2, let size = Double(w[1]), let time = Double(w[2]) { files[w[0]] = (size, time * 1000); if w.count > 3 { if w[3].hasPrefix("/") { lies[w[0]] = w[3] } else { folders[w[0]] = w[3] } } }
       } else if let rows = try? JSONDecoder().decode(Agents.self, from: Data(line.utf8)).result?.agents, Scripts.isWord(at) {
         for (i, a) in rows.enumerated() where Scripts.isWord(a.pane_id) {
-          // an agent without a Claude Code conversation (a shell, another tool) has nothing to read here. (Of one that only herdr cannot name the next line may say it)
-          if let s = a.agent_session?.value, Scripts.isSession(s) { takes(a, s, i + 1) } else { mute[a.pane_id] = (a, i + 1) }
+          // an agent without a conversation (a shell, another tool) has nothing to read here. (Of one that only herdr cannot name the next line may say it)
+          if let s = session(a.agent_session?.value) { takes(a, s, i + 1) } else { mute[a.pane_id] = (a, i + 1) }
         }
       }
     }
     guard !user.isEmpty else { return nil }
-    for i in out.indices { if let f = files[out[i].session] { (out[i].size, out[i].changed) = f } }
+    for i in out.indices { if let f = files[out[i].session] { (out[i].size, out[i].changed) = f }; out[i].file = lies[out[i].session]; if out[i].status == "working", rests.contains(out[i].session) { out[i].status = "idle" } }
     return (user, host, out, sessions, pictures, folders)
+  }
+  /// Claude Code and Codex are told by the id of their conversation, and omp by its file: ".../2027-01-02T09-53-14-622Z_01a2d5d1-517e-70b4-983d-3fc7f6333ad0.jsonl"
+  private static func session(_ told: String?) -> String? {
+    guard let told, !Scripts.isSession(told) else { return told }
+    guard told.hasPrefix("/"), told.hasSuffix(".jsonl") else { return nil }
+    let s = String(told.dropLast(6).suffix(36))
+    return Scripts.isSession(s) ? s : nil
   }
   static func kind(_ d: Data) -> AccountState.Kind? {
     let s = String(decoding: d, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
@@ -136,8 +148,7 @@ enum Reading {
         if s == "@@CUT" { (cut, isOld) = (true, false) }
         continue
       }
-      guard let m = message(Data(line)) else { continue }
-      if isOld { old = m.lean } else { out.append(m.lean) }
+      for m in messages(Data(line)) { if isOld { old = m.lean } else { out.append(m.lean) } }
     }
     guard tag != nil else { throw PurrError.noConnection }
     return (out, tag, cut, old, more)
@@ -165,7 +176,12 @@ enum Reading {
       return Double(((days * 24 + h) * 60 + min) * 60 + sec) * 1000 + Double(f)
     }
   }
-  /// one line of Claude Code's JSONL
+  /// One line of what an agent writes down. Mostly that is one message. What omp writes of an answer that somebody stopped is two here: as far as it came, and that it was stopped
+  static func messages(_ line: Data) -> [WireMessage] {
+    guard let m = message(line) else { return [] }
+    return m.role == "assistant" && m.isStopped ? (m.blocks.isEmpty ? [] : [m]) + [WireMessage(role: "user", uuid: m.uuid.map { $0 + "-stopped" }, at: m.at, blocks: [WireBlock(type: "text", text: "[Request interrupted by user]")])] : [m]
+  }
+  /// one line of Claude Code's JSONL, or of another's
   static func message(_ line: Data) -> WireMessage? {
     guard let o = try? JSONSerialization.jsonObject(with: line) as? [String: Any], o["isSidechain"] as? Bool != true, o["isMeta"] as? Bool != true else { return nil }
     let at = (o["timestamp"] as? String).flatMap { s in ms(s) ?? time.date(from: s).map { $0.timeIntervalSince1970 * 1000 } }, id = o["uuid"] as? String
@@ -175,6 +191,7 @@ enum Reading {
       guard a["type"] as? String == "queued_command", a["commandMode"] as? String == "prompt", let p = a["prompt"] else { return nil }
       return WireMessage(role: "user", uuid: id, at: at, blocks: blocks(p))
     }
+    if o["type"] as? String == "message", let m = o["message"] as? [String: Any] { return omp(m, o["id"] as? String, at) }
     guard let role = o["type"] as? String, role == "user" || role == "assistant", let m = o["message"] as? [String: Any], let c = m["content"] else { return nil }
     return WireMessage(role: role, uuid: id, model: m["model"] as? String, effort: o["effort"] as? String, at: at, blocks: blocks(c))
   }
@@ -201,6 +218,50 @@ enum Reading {
     default: return nil
     }
   }
+  /// One message of omp's. What it puts there itself (synthetic, or said by another agent) is not for reading
+  private static func omp(_ m: [String: Any], _ id: String?, _ at: Double?) -> WireMessage? {
+    let c = m["content"]
+    switch m["role"] as? String {
+    case "user":
+      guard m["synthetic"] as? Bool != true, m["attribution"] as? String != "agent", let c else { return nil }
+      return WireMessage(role: "user", uuid: id, at: at, blocks: blocks(c))
+    case "assistant":
+      // (why there was no answer: a limit, a login. Claude Code writes that down as a line of its own, too)
+      if m["stopReason"] as? String == "error", let why = m["errorMessage"] as? String { return WireMessage(role: "assistant", uuid: id, model: "<synthetic>", at: at, blocks: [WireBlock(type: "text", text: why)]) }
+      var out = WireMessage(role: "assistant", uuid: id, model: m["model"] as? String, at: at, blocks: (c as? [[String: Any]] ?? []).flatMap { b -> [WireBlock] in
+        guard b["type"] as? String == "toolCall" else { return blocks([b]) }
+        let (name, input) = ompTool(b["name"] as? String ?? "", b["arguments"] as? [String: Any] ?? [:])
+        return [WireBlock(type: "tool_use", id: b["id"] as? String, name: name, input: json(input))]
+      })
+      out.isStopped = m["stopReason"] as? String == "aborted"
+      return out.blocks.isEmpty && !out.isStopped ? nil : out
+    case "toolResult":
+      let all = c as? [[String: Any]] ?? []
+      return WireMessage(role: "user", uuid: id, at: at, blocks: [WireBlock(type: "tool_result", text: all.compactMap { $0["text"] as? String }.joined(separator: "\n"), toolUseId: m["toolCallId"] as? String, isError: m["isError"] as? Bool)])
+    default: return nil
+    }
+  }
+  /// by the names that Claude Code has for the same. ("_i" is what omp says to the person while it runs)
+  private static func ompTool(_ name: String, _ a: [String: Any]) -> (String, [String: Any]) {
+    let file = a["path"] ?? (a["input"] as? String).flatMap { $0.firstMatch(of: /(?m)^(?:\[|@@:open |\*\*\* (?:Update|Add|Delete) File: )([^\]#\n]+)/).map { String($0.1) } } ?? ""
+    switch name {
+    case "bash": return ("Bash", ["command": a["command"] ?? "", "description": a["_i"] ?? ""])
+    case "read": return ("Read", ["file_path": file])
+    case "write": return ("Write", ["file_path": file, "content": a["content"] ?? ""])
+    case "edit": return ("Edit", ["file_path": file, "old_string": a["old_string"] ?? "", "new_string": a["new_string"] ?? a["input"] ?? json(a["edits"] ?? "").line])
+    case "grep": return ("Grep", a)
+    case "glob", "find": return ("Glob", ["pattern": a["path"] ?? a["pattern"] ?? ""])
+    case "web_search": return ("WebSearch", a)
+    case "task": return ("Task", ["description": a["name"] ?? a["agent"] ?? "", "prompt": a["task"] ?? json(a["tasks"] ?? "").line])
+    case "ask": return ("AskUserQuestion", asked(a))
+    default: return (name, a.filter { $0.key != "_i" })
+    }
+  }
+  /// A question as Claude Code writes it. Codex and omp have the same under nearly the same names; a later omp writes one form in HTML: its words without the marks
+  private static func asked(_ a: [String: Any]) -> [String: Any] {
+    if let form = a["html"] as? String { return ["questions": [["question": form.replacing(/<[^>]*>/, with: " ").replacing(/\s+/, with: " ").trimmingCharacters(in: .whitespaces)]]] }
+    return ["questions": (a["questions"] as? [[String: Any]] ?? []).map { q in ["question": q["question"] ?? "", "header": q["header"] ?? q["id"] ?? "", "multiSelect": q["multi"] ?? q["multiSelect"] ?? false, "options": (q["options"] as? [Any] ?? []).map { o in o as? [String: Any] ?? ["label": o] }] as [String: Any] }]
+  }
   /// by the names that Claude Code has for the same
   private static func tool(_ p: [String: Any]) -> (String, [String: Any]) {
     let name = p["name"] as? String ?? "shell", raw = p["arguments"] as? String ?? p["input"] as? String ?? "", action = p["action"] as? [String: Any]
@@ -214,6 +275,7 @@ enum Reading {
     case "shell", "shell_command", "exec_command": return ("Bash", ["command": command(args["command"] ?? args["cmd"]) ?? raw])
     case "apply_patch": return ("Edit", ["file_path": raw.firstMatch(of: /\*\*\* (?:Update|Add|Delete) File: ([^\n]+)/).map { String($0.1) } ?? "", "new_string": raw])
     case "view_image": return ("Read", ["file_path": args["path"] ?? ""])
+    case "request_user_input": return ("AskUserQuestion", asked(args))
     case "spawn_agent": return ("Task", ["description": args["task_name"] ?? args["agent_type"] ?? "", "prompt": args["message"] ?? ""])
     default: return (name, args.isEmpty ? ["input": raw] : args)
     }
@@ -252,10 +314,11 @@ enum Reading {
   }
 
   /// cursor: the number it stands at, one more than the last for the line under the boxes that sends them. sends: there is such a line. marks: by which lines, as they are drawn, one sees that
-  /// this question stands there, where the cursor is, and what is ticked (Scripts.alone)
-  struct Menu { var wire: WireMenu; var cursor: Int; var sends = false; var marks: [String] = [] }
+  /// this question stands there, where the cursor is, and what is ticked (Scripts.alone). hasNotes: words of one's own go into a field that Tab opens (Codex); notes: it is open, and that stands in it.
+  /// isLeft: no choice has the cursor, for the keys go to the field under the question (omp, after an Esc), until an Up gives them back
+  struct Menu { var wire: WireMenu; var cursor: Int; var sends = false; var marks: [String] = []; var notes: String?; var hasNotes = false; var isLeft = false }
   /// The last lines of what is asked, and the choices. (What counts down is another line every second)
-  private static func marks(_ asked: some Sequence<String>, _ rows: [String]) -> [String] {
+  static func marks(_ asked: some Sequence<String>, _ rows: [String]) -> [String] {
     let still = asked.prefix { !$0.contains("⚠") }.map { $0.trimmingCharacters(in: .whitespaces) }.filter { l in !l.isEmpty && l.firstMatch(of: /\d:\d\d/) == nil && l.contains { $0.isLetter || $0.isNumber } }
     return still.suffix(12) + rows.map { $0.trimmingCharacters(in: .whitespaces) }
   }
@@ -370,7 +433,7 @@ enum Reading {
   static func told(_ m: Menu?) -> String {
     guard let m else { return "MENU none" }
     let all = m.wire.options.map { o in "\(o.n)\(o.on.map { $0 ? "[x]" : "[ ]" } ?? "") \(o.label)\(o.text == true ? " (words)" : "")\(o.sub.map { " -- \($0)" } ?? "")" }
-    return "MENU at \(m.cursor)\(m.sends ? " sends" : "")\(m.wire.left.map { " left \($0)" } ?? "") ? \((m.wire.question ?? []).joined(separator: " / ")) ? " + all.joined(separator: " | ")
+    return "MENU at \(m.isLeft ? "no choice" : "\(m.cursor)")\(m.sends ? " sends" : "")\(m.notes.map { " notes '\($0)'" } ?? "")\(m.wire.left.map { " left \($0)" } ?? "") ? \((m.wire.question ?? []).joined(separator: " / ")) ? " + all.joined(separator: " | ")
   }
   /// its last word is a question nobody has answered yet
   static func asks(_ all: [WireMessage]) -> Bool {

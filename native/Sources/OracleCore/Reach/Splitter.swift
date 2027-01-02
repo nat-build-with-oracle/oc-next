@@ -101,7 +101,7 @@ extension Worktree {
 
   /// the chat it is cut from, or another one of that oracle on the same computer when it is gone
   private func home(_ s: Split) -> Body? {
-    let all = reach.board.souls.flatMap(\.bodies).filter { !$0.pane.isEmpty && $0.agent == "claude" }
+    let all = reach.board.souls.flatMap(\.bodies).filter { !$0.pane.isEmpty && $0.can(.sprouts) }
     if let b = all.first(where: { $0.spot == s.home }) { return b }
     return all.first { s.home.hasPrefix($0.soul + "@" + $0.account.target) && $0.worktree == nil }
   }

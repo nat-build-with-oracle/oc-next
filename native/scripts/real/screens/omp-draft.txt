@@ -1,0 +1,34 @@
+│  ✔ Small — about small                                                                                              │
+╰─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+
+ Came back: User answers:
+ {
+   "sizes": [
+     "Small"
+   ]
+ }
+
+
+ ask2
+
+
+╭─── ? Ask ───────────────────────────────────────────────────────────────────────────────────────────────────────────╮
+│  Which colour?                                                                                                      │
+│    (no answer)                                                                                                      │
+│  Which sizes?                                                                                                       │
+│  ✔ Small — about small, Large — about large                                                                         │
+│    ✎ Small — about small: colour                                                                                    │
+╰─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+
+ Came back: User answers:
+ {
+   "sizes": [
+     "Small",
+     "Large"
+   ]
+ }
+ Option notes:
+ - Which sizes?: Small — about small [sizes="Small"] — colour
+
+ π > ◒ stub-model > 🗑 democo/demo-oracle > ⑂ main ?1 ▶─0.9%────────────────────────────────────────╎─────┃────────128K─
+╰─ a draft of a personal

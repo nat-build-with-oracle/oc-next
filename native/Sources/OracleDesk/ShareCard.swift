@@ -19,7 +19,7 @@ extension Desk {
   var shares: [ShareNow] { sharing?.shares ?? [] }
   /// (one that sleeps would have to be woken for the friend, and only of Claude Code do we know how its transcript is to be read)
   /// (not in the App Store's one before the meeting place is open to everybody: a link made there would lead nowhere)
-  func canShare(_ s: Session) -> Bool { !StoreEdition.isOn && !s.isAsleep && s.agent == "claude" && !s.pane.isEmpty && sharing != nil }
+  func canShare(_ s: Session) -> Bool { !StoreEdition.isOn && !s.isAsleep && s.can(.shares) && !s.pane.isEmpty && sharing != nil }
   /// the one that goes on at this place; nil: this chat is the person's own
   func shared(_ s: Session) -> ShareNow? { shares.first { $0.stand != .over && $0.chat == s.id } }
   /// The row in its menu. A chat is open to one friend at a time: while it is, the row leads to it, where the strip says all the rest

@@ -61,7 +61,7 @@ final class Counting: Shell, @unchecked Sendable {
       // that computer does not answer for a while: a Mac that wakes before its network does
       one.isAway = true; let gone = await until(14) { now(s)?.stand == .over }; one.isAway = false
       check("a computer that does not answer for some seconds: nobody says that the chat is gone", !gone, now(s)?.why ?? "")
-      let far = Counting(), (r2, k2) = world(far); func away() -> Body? { r2.told().herd.all.values.first { !$0.account.isHere && $0.agent == "claude" && !$0.pane.isEmpty } }
+      let far = Counting(), (r2, k2) = world(far); func away() -> Body? { r2.told().herd.all.values.first { !$0.account.isHere && $0.can(.shares) && !$0.pane.isEmpty } }
       _ = await until(20) { away() != nil }; let f = try await k2.share(ask(away()!.id, nil)); try await Task.sleep(for: .seconds(3)); far.isAway = true; Reach.patience = 500; let lost = await until(16) { k2.shares.first?.stand == .over }, wasGone = away() == nil; far.isAway = false; Reach.patience = 600_000; let isBack = await until(40) { away() != nil }
       check("  nor when this Mac has slept so long that nobody stands in its list any more", !lost && wasGone && isBack && k2.shares.first?.stand != .over, "\(k2.shares.first?.why ?? "") gone \(wasGone) back \(isBack)"); try? await k2.does(ShareDeed(.stops, f.id))
       try? await keeper.does(ShareDeed(.stops, s.id))

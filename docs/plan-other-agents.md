@@ -32,25 +32,26 @@ every other plugin when somebody wants a kind that we do not know.
 
 ## What works, and what it takes
 
-**today**: works now, nothing to do · **small**: a small change · **work**: real work · **no**: not possible. File names are in `native/Sources/OracleCore/Reach` unless another folder is named, as of `b7e509f`.
+**today**: worked already · **built**: works now, steps 1 to 3 and most of 4 · **small**: a small change · **work**: real work · **no**: not possible. File names are in `native/Sources/OracleCore/Reach` unless another
+folder is named.
 
 | | Claude Code | omx | omp |
 |---|---|---|---|
-| **listed** | **today.** By the id that herdr tells, `Reading.swift:90`; without herdr's hook by the newest file of its folder, `Scripts.swift:33` | **today, after its first message.** herdr: `agent_session {"kind":"id","source":"herdr:codex"}`. Before that `agent_session` is missing, also after `omx resume`: **small.** Codex holds `<CODEX_HOME>/thread-writer-locks/<id>.lock` open from the start; `lsof -p PID` told it in 0.07 s | **small.** herdr tells it from the start, but as a path: `{"kind":"path","value":"…/sessions/<folder>/<time>_<id>.jsonl"}`, and `Reading.swift:90` takes only an id. So omp is not in our list at all today |
-| **state**: at work, asks, done | **today** | **today** with `--direct`; in tmux **no**. The next table has all that was seen | **today** with herdr's extension (`herdr integration install omp`). Without it herdr said `unknown`, then `idle`, also while it worked |
-| **chat read** | **today** | **today.** `Scripts.swift:12` finds the file, `Reading.swift:186` reads it. What omx tells the model itself comes as `developer` and is left out, `Scripts.swift:111` | **small.** One JSON object in a line: `message` with `role` and `content` (`text`, `thinking`, `toolCall`), `toolResult` with `toolCallId`. `model_usage` and `custom` are not for reading |
-| **message sent**, also while it works | **today** | **today** with `--direct`: `herdr agent prompt` was answered, also with three lines, and while it worked it went into the running answer. **Small:** a message whose last word is `@name` or `$skill` stays in the field, a list takes the Return | **small** once it is listed. At work it shows `Steering · 1` and takes it when the answer ends. The same trap: `see @README.md`, and a path at the end of several lines, stayed in the field |
-| **half-written words** respected | **today.** Put aside with Ctrl+S and brought back, `Scripts.swift:228` | **today, by waiting.** Codex has no such key. The message stays in our line until the field is empty, `Scripts.swift:209`. Its grey words are told apart from real ones | **small, and it has to come first.** `Scripts.swift:209` takes the field of every other program for empty: our words would go out together with somebody's draft. Its field is what stands behind `╰─`; its own guess of the next message is grey, a draft is not |
-| **question answered** | **today** | **small.** Seen: `Question 1/1 (1 unanswered)`, `› 1. Red`, `enter to submit answer`. Our reader finds the choices, but takes the whole chat over them for the question, as no line stands between. Arrows and Return answered it; words of one's own: Tab on the last row, type, Return | **work.** A box without numbers: `╭─ Ask ─╮`, `❯ ○ Red`, `☐`/`☑`, `Submit`. Arrows, Space and Return answered it; words of one's own are typed right on `Other`. Return on an empty `Other` sends "(no answer)", and a letter on any other row is a command |
-| **Allow and Deny** | **today** | **small**, the same reader: `› 1. Yes, proceed (y)`, `2. Yes, and don't ask again …`, `3. No, and tell Codex what to do differently (esc)`. Yes: the file was made. No: it was not, and Codex stood still | **work**, the same reader as above: `❯ Approve`, `Approve bash for this session`, `Deny`. Return allowed it, Escape denied it |
+| **listed** | **today.** By the id that herdr tells; without herdr's hook by the newest file of its folder | **built**, also before its first message, where herdr knows of no conversation yet: Codex holds `<CODEX_HOME>/thread-writer-locks/<id>.lock` open from the start, and `held` in `Scripts.swift` looks which files a program has open | **built.** herdr tells it as a path, `{"kind":"path","value":"…/sessions/<folder>/<time>_<id>.jsonl"}`, or not at all (below): then the open file says it, and before anything was said its note `~/.omp/agent/terminal-sessions/<tty>` |
+| **state**: at work, asks, done | **today** | **built** with `--direct`; in tmux **no**. What herdr says is not always right (below), so the end of its file counts, too: `task_started`, `task_complete`, `turn_aborted` | **built**, with herdr's extension and without it: omp writes its state into its title, `π > …` rests, `π ! …` asks, a wheel in that place is work |
+| **chat read** | **today** | **today.** What omx tells the model itself comes as `developer` and is left out | **built.** One JSON object in a line: `message` with `role` and `content` (`text`, `thinking`, `toolCall`), `toolResult` with `toolCallId`. `model_usage` and `custom` are not for reading |
+| **message sent**, also while it works | **today** | **built** with `--direct`; while it works it goes into the running answer. A last word like `@name` or `$skill` opens a list, and the list takes the Return: a space behind it closes the list | **built.** At work it shows `Steering · 1` and takes it when the answer ends. The same space behind `@README.md` or a path |
+| **half-written words** respected | **today.** Put aside with Ctrl+S and brought back | **today, by waiting.** Codex has no such key: the message stays in our line until the field is empty. Its grey words are told apart from real ones | **built, by waiting.** Its field is what stands behind `╰─` or `❯`; its own guess of the next message is grey, a draft is not. It has eight shapes of a field, and where ours is not one of those two nobody can say what stands in it: then the message waits, and the app says so |
+| **question answered** | **today** | **built**, `Questions.swift`: one or several, and words of one's own (Tab on the last row opens a field). In a narrow terminal its keys stand in two lines | **built**: one or several in one box, boxes to tick, words of one's own right on `Other`. A Return on an empty `Other` would send "(no answer)", and a letter on any other row is a command, so the app presses neither. An Esc only takes the keys away from the question, and a second one ends it; one that somebody left that way can still be answered, an Up gives the keys back |
+| **Allow and Deny** | **today** | **built**, the same reader: `Yes, proceed`, `Yes, and don't ask again …`, `No, and tell Codex what to do differently` | **built**: `Approve`, `Approve bash for this session`, `Deny`. In a narrow terminal omp cuts a long command off; the whole one stands in the chat above it |
 | **picture sent** | **today**, `Reach.swift:636` | **small.** Its path goes along as words today. Alone through `herdr pane send-text` it became `[Image #1]`, and the model got the picture | **small.** `@<path>` with words behind it: `Read … (image)`. A bare path stays words |
 | **started** | **today**, `Starting.swift:126` | **work.** herdr starts `codex`, not omx: omx has to be typed into the new terminal. Before it is ready it may ask for trust in the folder (herdr: `blocked` or `working`), for a look at its hooks (`unknown`), or show news of a model (`idle`). A second omx in the same folder never came up | **small.** `herdr agent start NAME --kind omp --pane P` gave `idle`, `interactive_ready` and the path at once. The first start of all asks about its settings |
 | **put to sleep** | **today**, `Sleeping.swift:275` | **small.** `/quit` and Return: the program ended, herdr says `agent_not_found` | **small.** `/exit` and Return, the same |
 | **woken in the same conversation** | **today**, `--resume <id>` | **small.** `omx resume --direct <id>`, plain Codex `codex resume <id>`: same file, and it answered | **small.** `omp --resume <id>`: same file, and it answered |
 | **model and effort** | **today**, shown and changed, `Minds.swift` | **small** to show: each turn begins with `turn_context` that has `model` and `effort`. **Work** to change: a list as in Claude Code (read, not tried) | **small**, both. The file has `model_change` and `thinking_level_change`; `/switch PROVIDER/MODEL` said "Session-only model", `/effort low` "Thinking set to low" |
 | **weight and tokens** | **today**, `Weigh.swift`, `Tokens.swift` | weight **small**: `herdr pane process-info` has the process. How much of the limits is used stands in the conversation (`token_count`, `rate_limits`): **small**. Another token for one oracle alone: **no**, Codex signs in once for the account | weight **small**, the same way. What an answer used and cost stands beside it (`usage`). Another token: **no**, as with Codex |
-| **turns counted** | **today** | **today**, `Turns.swift:51`: `task_started`, `task_complete`, `turn_aborted` | **small.** From the person's message to the answer with `stopReason: stop` |
-| **found in the search** | **today** | **today**, `Recalling.swift:85`, in its own conversation | **small**, the same script with another reader |
+| **turns counted** | **today** | **today**, `Turns.swift`: `task_started`, `task_complete`, `turn_aborted` | **built.** From the person's message to the answer with `stopReason: stop` |
+| **found in the search** | **today** | **today**, `Recalling.swift`, in its own conversation | **built**, the same script with another reader |
 | **shared** | **today** | **small.** `Share/ShareKeeper.swift:79` and `Door/Door.swift:237` ask for `claude`, since only of that one the words were known to be read right | **small**, after "chat read" |
 | **its helpers** | **today**: a step "Had a helper do …", what they say among themselves is left out | **today** for the step: `spawn_agent` is told as one, `Reading.swift:217`. Each helper has a file of its own, so nothing of it gets into the chat (read, not tried) | **small** for the step: its tool is called `task`. The helpers' files lie in a folder beside the conversation (read, not tried) |
 
@@ -72,26 +73,35 @@ omx, started both ways in the same minute, with all its hooks:
 
 omp with herdr's extension: ready `idle`, at work `working`, a yes or a question `blocked`, finished `idle`, and the conversation is known from the first moment.
 
+**herdr 0.9.5 is not one program.** The same number stands on the official one of December and on builds from the newest sources, and the two differ where it matters here:
+
+| | official, 9 December | built from the sources of 1 January |
+|---|---|---|
+| omp, state | right with the extension; without it `idle` or `unknown`, always | right, from a signal that omp sends to its terminal (OSC 7501) |
+| omp, which conversation | from the extension | **nobody knows**: the extension's report is answered with "ok" and dropped, as soon as that signal has come |
+| omx, state | `working` for ever: the report that omx makes at its start stays | right |
+| omx, which conversation | after the first message | after the first message |
+
+So the app believes herdr and looks for itself where herdr cannot know: the title, the end of the file, the files that a program holds open. `native/scripts/agents.sh` was green with both.
+
 ## One place in place of twenty
 
 Today 36 lines name a kind (`agent == "claude"`, `--kind claude`). Each of them means something else: "has a field that can put a draft aside", "its end is known", "its file can be read". So the question is asked by
 what is meant, and one table answers:
 
 ```swift
-/// What runs an oracle, and what we can do with it. Nothing else in the apps asks for a name
-public struct AgentKind: Codable, Sendable {
-  public var id: String          // as herdr calls it: "claude", "codex", "omp"
-  public var name: String        // as people call it: "Claude Code", "Codex", "omp"
-  public enum Can: String, Codable, CaseIterable { case reads, asks, pictures, starts, sleeps, minds, weighs, tokens, serves, shares, … }
-  public var can: Set<Can>       // what a button asks
-  var starts, resumes: [String]  // ["omp"], ["--resume", "{id}"]
-  var ends: String               // "/exit", "/quit"
-  var talks: Talks               // where its conversations lie, and which reader knows them
-  var field: Field               // how its field looks, what in it is grey, whether a key puts a draft aside
+/// Nothing else in the apps asks for a name
+public struct AgentKind {
+  let id: String                 // as herdr calls it: "claude", "codex", "omp"
+  let name: String               // as people call it: "Claude Code", "Codex", "omp"
+  enum Can { case sleeps, minds, tokens, weighs, serves, shares, sprouts, mail, pictures, hides }
+  let can: Set<Can>              // what a button, a menu or a script needs
+  enum Field { case lines, arrow, corner, unknown }
+  let field: Field               // how its field and its questions look, and whether a key puts a draft aside
 }
 ```
 
-- `body.kind.can(.sleeps)` stands where `b.agent == "claude"` stood. A kind that nobody knows can do nothing but be seen, and no button offers more.
+- `body.can(.sleeps)` stands where `b.agent == "claude"` stood. A kind that nobody knows can do nothing but be seen, and no button offers more.
 - omx is not a kind of its own for herdr, and not for us: it is `codex` with another way to start. Which way it was started is seen from its parent process (`node …/omx --direct`) and kept with one that sleeps, so that it wakes
   the same way.
 - What a kind cannot do is said where a person looks for it: on its card under Apps, and in the words of the refusal ("Codex has one sign-in for all: no token of its own").
@@ -100,20 +110,28 @@ public struct AgentKind: Codable, Sendable {
 
 ## The steps, the smallest useful one first
 
-| issue | | done when |
-|---|---|---|
-| 1: #181 | **omp is listed, and its chat can be read and written to**: the id out of the path, a reader, the draft in its field respected | an omp oracle stands in the list with its state; its real conversation reads as it was said; a message arrives, also at work; a draft in its terminal is never sent along |
-| 2: #182 | **One table in place of the names** | `scripts/kinds.sh` finds no name outside the table, and every check of Claude Code is as green as before |
-| 3: #183 | **A question and a yes or no of Codex and omp are answered from the app** | real screens of both are read right; keys from the app answer them; what does not fit is no question |
-| 4: #184 | **omx is there before its first message**, and a message that ends in `@name` goes out | a fresh omx and one just woken stand in the list; the last word of a message never stays behind |
-| 5: #185 | **Sleep and wake** for Codex, omx and omp | each ends, is listed as asleep, and comes up again in the same conversation, omx as omx |
-| 6: #186 | **New session** with Claude Code, omx or omp | the choice is there where the program is; trust and other first questions come back to the person |
-| 7: #187 | **Model, effort, weight, turns, search, pictures, sharing** | each cell above that says "small" is built, and a check holds it |
-| 8: #188 | **A card for each kind under Apps** | the card says what works, what does not, and on which computers it was found |
+| issue | | done when | |
+|---|---|---|---|
+| 1: #181 | **omp is listed, and its chat can be read and written to**: the id out of the path, a reader, the draft in its field respected | an omp oracle stands in the list with its state; its real conversation reads as it was said; a message arrives, also at work; a draft in its terminal is never sent along | **built** |
+| 2: #182 | **One table in place of the names** | `scripts/kinds.sh` finds no name outside the table, and every check of Claude Code is as green as before | **built** |
+| 3: #183 | **A question and a yes or no of Codex and omp are answered from the app** | real screens of both are read right; keys from the app answer them; what does not fit is no question | **built** |
+| 4: #184 | **omx is there before its first message**, and a message that ends in `@name` goes out | a fresh omx and one just woken stand in the list; the last word of a message never stays behind | **built**, but for a Codex whose home is in the project, and for the words about omx in tmux |
+| 5: #185 | **Sleep and wake** for Codex, omx and omp | each ends, is listed as asleep, and comes up again in the same conversation, omx as omx |  |
+| 6: #186 | **New session** with Claude Code, omx or omp | the choice is there where the program is; trust and other first questions come back to the person |  |
+| 7: #187 | **Model, effort, weight, turns, search, pictures, sharing** | each cell above that says "small" is built, and a check holds it |  |
+| 8: #188 | **A card for each kind under Apps** | the card says what works, what does not, and on which computers it was found |  |
 
 omx in tmux stays as it is: seen, read, and said so. It is not a step, because the answer to question 1 makes it rare.
 
 ## What a trial needs
 
 `native/scripts/agents.sh` starts a real omx and a real omp, when they are installed, in a herdr session of its own, with an empty home and a stand-in for the model (`native/scripts/real/model.ts`): it can answer, work, run a command and
-ask, on a word. Nothing is signed in, nothing is paid, and the session is closed afterwards. The screens it saw lie in `native/scripts/real/screens`, and `reach.sh` reads each of them on every run.
+ask, on a word. Nothing is signed in, nothing is paid, and the session is closed afterwards. Oracle One reads both, writes to them and answers them there. Worth a run after every update of omx, Codex, omp or herdr.
+Real screens of both lie in `native/scripts/real/screens` (`codex-…`, `omp-…`, also from a terminal of 58 columns), and `reach.sh` reads each of them on every run.
+
+Found on the way, for whoever goes on:
+
+- Ctrl+C in an empty field **ends** Codex. To leave it, only `/quit`.
+- An omx that was killed with its terminal does not start again in that folder: "session pointer … is stale-dead and is preserved". `omx session lock inspect` and `recover` are its own way out.
+- omx may ask at its start whether it shall update itself; `OMX_AUTO_UPDATE=0` keeps it quiet.
+- omp as it comes needs a newer bun (1.4.4) than some computers have.

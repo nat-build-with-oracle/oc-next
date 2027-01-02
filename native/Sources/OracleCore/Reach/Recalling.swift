@@ -76,15 +76,13 @@ extension Scripts {
   /// (as it stands in the script, where perl wants it so)
   static let recalls = #"\@\@RECALLED"#
   /// words: in hex, so that nothing in them means anything to a shell
-  static func recall(_ session: String, _ words: [String], most: Int = 24) -> String {
+  static func recall(_ talk: String, _ words: [String], most: Int = 24) -> String {
     #"""
     exec perl -e '
       use JSON::PP; alarm 40;
-    """# + "\n" + codex + #"""
+    """# + "\n" + talks + #"""
       my ($s, $most, @w) = @ARGV; @w = map { pack "H*", $_ } @w;
-      my ($f) = sort { (stat $b)[9] <=> (stat $a)[9] } glob("$ENV{HOME}/.claude/projects/*/$s.jsonl"); my $cx = 0;
-      unless ($f) { $f = codex($s); $cx = 1 if $f }
-      unless ($f) { print "\@\@NONE\n"; exit }
+      my ($f, $kind) = talk($s); unless ($f) { print "\@\@NONE\n"; exit } my ($cx, $omp) = ($kind eq "codex", $kind eq "omp");
       # its own conversation first, then the others in that folder, the newest first, as far as it goes in a few seconds
       my ($dir) = $f =~ m{(.*)/}; my @all = ($f, $cx ? () : sort { (stat $b)[9] <=> (stat $a)[9] } grep { $_ ne $f } glob("$dir/*.jsonl"));
       # (an English word begins where a word begins, and a short one ends there, too: "id" does not stand in "did". Before it there may be a \n as it is written in the file. Thai knows no such borders)
@@ -94,7 +92,8 @@ extension Scripts {
         last if time - $^T > 12; open my $h, "<", $all[$i] or next; $talks++; my $at = 0;
         while (my $l = <$h>) {
           my $p = $at; $at += length $l; next if length $l > 600_000;
-          my $is = $cx ? index($l, "\"type\":\"message\"") >= 0 || index($l, "\"type\":\"agent_message\"") >= 0 || index($l, "\"type\":\"user_message\"") >= 0
+          my $is = $omp ? index($l, "\"type\":\"message\"") >= 0 && index($l, "\"type\":\"text\"") >= 0 && $l =~ /"role":"(?:user|assistant)"/ && $l !~ /"synthetic":true|"attribution":"agent"/
+            : $cx ? index($l, "\"type\":\"message\"") >= 0 || index($l, "\"type\":\"agent_message\"") >= 0 || index($l, "\"type\":\"user_message\"") >= 0
             : index($l, "\"type\":\"assistant\"") >= 0 ? index($l, "\"type\":\"text\"") >= 0 : index($l, "\"type\":\"user\"") >= 0 && index($l, "\"tool_use_id\"") < 0;
           next unless $is; $n++; last FILE if !($n % 500) && time - $^T > 20;
           next unless $l =~ $any; next if index($l, "\"isSidechain\":true") >= 0 || index($l, "\"isMeta\":true") >= 0;
@@ -110,19 +109,19 @@ extension Scripts {
       my @wide = map { my $x = $_; utf8::decode($x); looks($x) } @w; my (%seen, @out);
       for (@best) {
         my ($i, $p, undef, $v) = @$_; open my $h, "<", $all[$i] or next; seek $h, $p, 0; my $o = eval { decode_json(scalar <$h>) } or next;
-        my $x = $cx ? $o->{payload} : $o->{message}; my $c = ref $x eq "HASH" ? $x->{content} // $x->{message} : undef; my $who = $cx ? ($x->{role} // ($x->{type} eq "user_message" ? "user" : "assistant")) : $o->{type};
+        my $x = $cx ? $o->{payload} : $o->{message}; my $c = ref $x eq "HASH" ? $x->{content} // $x->{message} : undef; my $who = $cx ? ($x->{role} // ($x->{type} eq "user_message" ? "user" : "assistant")) : $omp ? $x->{role} : $o->{type};
         my $t = ref $c eq "ARRAY" ? join "\n", map { $_->{text} // "" } grep { ref $_ eq "HASH" && ($_->{type} // "") =~ /text$/ } @$c : $c // "";
         next if ref $t || $t !~ /\S/ || $t =~ /^\s*(<|Caveat:|\[Request interrupted|This session is being continued|Another Claude session sent a message)/;
         my $m = 0; for (0 .. $#wide) { $m |= 1 << $_ if $t =~ $wide[$_] } next unless $m;
-        (my $same = substr $t, 0, 200) =~ s/\s+//g; next if $seen{$same}++ || $seen{$o->{uuid} // "-$p"}++;
+        (my $same = substr $t, 0, 200) =~ s/\s+//g; next if $seen{$same}++ || $seen{$o->{uuid} // ($omp ? $o->{id} : undef) // "-$p"}++;
         # (of a very long one the part around the word that says most)
         if (length $t > 6000) { my ($j) = sort { $idf[$b] <=> $idf[$a] } grep { $m & 1 << $_ } 0 .. $#wide; my $x = $t =~ $wide[$j] ? $-[0] : 0; $t = ($x > 2500 ? "\x{2026}" . substr($t, $x - 2500, 6000) : substr $t, 0, 6000) }
-        push @out, [$worth->($m) + $v / 100, { id => $o->{uuid} // "$i-$p", role => $who, when => $o->{timestamp} // "", text => $t, here => $i ? 0 : 1 }];
+        push @out, [$worth->($m) + $v / 100, { id => $o->{uuid} // ($omp ? $o->{id} : undef) // "$i-$p", role => $who, when => $o->{timestamp} // "", text => $t, here => $i ? 0 : 1 }];
       }
       @out = sort { $b->[0] <=> $a->[0] } @out; splice @out, $most if @out > $most;
       print "\@\@RECALL ", encode_json($_->[1]), "\n" for @out; print "\@\@RECALLED $talks $n\n";
     '
-    """# + " \(session) \(most) \(words.map { $0.utf8.map { String(format: "%02x", $0) }.joined() }.joined(separator: " "))\n"
+    """# + " \(talk) \(most) \(words.map { $0.utf8.map { String(format: "%02x", $0) }.joined() }.joined(separator: " "))\n"
   }
 }
 extension Reading {
@@ -147,7 +146,7 @@ extension Reach {
     guard let b = body(s) else { throw PurrError(status: 404, message: "it is not there any more") }
     let words = Recalling.words(String(question.prefix(400)))
     guard !words.isEmpty, Scripts.isSession(b.session) else { throw PurrError(status: 400, message: "not understood") }
-    guard let r = Reading.recall(try await shell.run(Scripts.recall(b.session, words), in: b.account, wait: 45), words) else { throw PurrError(status: 404, message: "it is not there any more") }
+    guard let r = Reading.recall(try await shell.run(Scripts.recall(b.talk, words), in: b.account, wait: 45), words) else { throw PurrError(status: 404, message: "it is not there any more") }
     return r
   }
 }

@@ -449,7 +449,7 @@ public final class Reach: Reaching, @unchecked Sendable {
       if (newest[Soul.key(cwd)]?.lastModified ?? 0) < s.lastModified { newest[Soul.key(cwd)] = s }
     }
     return newest.values.map { s in
-      var b = Body(id: s.sessionId, session: s.sessionId, account: Account(u.absoluteString), user: "purrbot", host: h.host, hsession: "", pane: "", title: s.title, agent: "claude", status: "asleep", cwd: s.cwd ?? "")
+      var b = Body(id: s.sessionId, session: s.sessionId, account: Account(u.absoluteString), user: "purrbot", host: h.host, hsession: "", pane: "", title: s.title, agent: AgentKind.claude.id, status: "asleep", cwd: s.cwd ?? "")
       (b.size, b.changed) = (s.fileSize ?? 0, s.lastModified)
       return b
     }
@@ -523,7 +523,7 @@ public final class Reach: Reaching, @unchecked Sendable {
   public func glance(_ s: String) async -> Glance? {
     guard let b = body(s), !b.pane.isEmpty else { return nil }
     let had = lock.withLock { glanced[b.session] }
-    guard let d = try? await shell.run(Scripts.transcript(b.session, had: had, bytes: 200_000), in: b.account, wait: 8), let got = try? Reading.transcript(d, had: had) else { return nil }
+    guard let d = try? await shell.run(Scripts.transcript(b.talk, had: had, bytes: 200_000), in: b.account, wait: 8), let got = try? Reading.transcript(d, had: had) else { return nil }
     lock.withLock { glanced[b.session] = got.etag }
     return Glance(Transcript.messages(got.messages))
   }
@@ -538,7 +538,7 @@ public final class Reach: Reaching, @unchecked Sendable {
     }
     let chat = s, s = b.session, back = lock.withLock { lastWords[s] == nil }
     let key = "\(b.account.target) \(s) \(bytes)", known = back ? nil : lock.withLock { ends.first { $0.key == key } }
-    let d = try await shell.run(Scripts.transcript(s, had: known?.etag ?? etag, bytes: bytes, back: back, more: known != nil), in: b.account, wait: 40), got = try Reading.transcript(d, had: known?.etag ?? etag)
+    let d = try await shell.run(Scripts.transcript(b.talk, had: known?.etag ?? etag, bytes: bytes, back: back, more: known != nil), in: b.account, wait: 40), got = try Reading.transcript(d, had: known?.etag ?? etag)
     let r: End
     if let got, let tag = got.etag {
       let new = got.more ? known : nil
@@ -588,7 +588,7 @@ public final class Reach: Reaching, @unchecked Sendable {
   /// Chats with a question on the screen that neither herdr nor the transcript tells of: Claude Code 2.1.358 writes several questions at once into its transcript only when they are
   /// answered, and where the session has a name herdr calls it idle (Nat, 2 Jan 2027: the chat said "ready", and no word could be sent)
   private var shown: Set<String> = []
-  private static func rests(_ b: Body) -> Bool { ["done", "idle"].contains(b.status) && b.agent == "claude" && !b.pane.isEmpty }
+  private static func rests(_ b: Body) -> Bool { ["done", "idle"].contains(b.status) && b.can(.hides) && !b.pane.isEmpty }
   /// looks at the terminal of one that rests, once
   private func seesQuestion(_ s: String) async {
     guard let b = lock.withLock({ herd.all[s] }), Self.rests(b), let now = try? await screen(s), Reading.showsQuestion(now) else { return }
@@ -636,7 +636,7 @@ public final class Reach: Reaching, @unchecked Sendable {
     // (status 0: the message counts as not sent, and goes out again when the person says so. In the line it would try for ever)
     for f in files { do { paths.append(try await place(try await known(f), in: b.account)) } catch let e as PurrError { throw e.status == 503 || e.status == 504 ? .noConnection : PurrError(status: 0, message: e.message) } }
     // (another agent than Claude Code knows nothing of paths on lines of their own)
-    let pictures = b.agent == "claude" && paths.contains(where: SentFile.isPicture)
+    let pictures = b.can(.pictures) && paths.contains(where: SentFile.isPicture)
     func go(_ tries: Int = 0) async throws {
       do { _ = try await shell.run(Scripts.prompt(b, SentFile.words(text, paths, pictures: pictures), pictures: pictures, onlyFree: onlyFree), in: b.account, wait: pictures ? 50 : 25) } catch let e as PurrError where e.message.contains("agent_not_ready") && tries < 40 || e.message == PurrError.noField && tries < 6 {
         // (it has just come up: nothing went in)
@@ -737,7 +737,7 @@ public final class Reach: Reaching, @unchecked Sendable {
   public func picture(_ path: String) async throws -> Data {
     if let (id, file) = SentFile.onDisk(path) {
       guard let b = body(id), Scripts.isSession(b.session) else { throw PurrError(status: 404, message: "no picture") }
-      do { if let p = Data(base64Encoded: try await shell.run(Scripts.disk(b.session, file), in: b.account, wait: 60)) { return p } } catch let e as PurrError where e.status != 4 { throw e } catch {}
+      do { if let p = Data(base64Encoded: try await shell.run(Scripts.disk(b.talk, file), in: b.account, wait: 60)) { return p } } catch let e as PurrError where e.status != 4 { throw e } catch {}
       throw PurrError(status: 404, message: "no picture")
     }
     if let (name, small) = SentRoom.asked(path) { let r = room; return try await Task.detached { try r.picture(name, small: small) }.value }
@@ -750,7 +750,7 @@ public final class Reach: Reaching, @unchecked Sendable {
 
   public func menu(_ s: String) async throws -> WireMenu? {
     guard let b = body(s), b.status == "blocked" else { return nil }
-    let m = Reading.menu(try await screen(s))?.wire
+    let m = Reading.menu(try await screen(s), b.kind.field)?.wire
     if m == nil, lock.withLock({ shown.remove(s) != nil }) { publish() }
     // (a moment is given: the transcript is written before the question is drawn)
     if m == nil, lock.withLock({ () -> Bool in
@@ -771,11 +771,17 @@ public final class Reach: Reaching, @unchecked Sendable {
     for i in 0..<12 {
       if i > 0 { try await Task.sleep(for: .milliseconds(120)) }
       // (it may be drawn anew just now)
-      guard let now = Reading.menu(try await screen(s)) else { continue }
+      guard let now = try await Reading.menu(screen(s), pane(s).kind.field) else { continue }
       guard now.wire.asks(was.wire), now.sends == was.sends else { throw PurrError.another }
       if fits(now) { return now }
     }
     throw PurrError.another
+  }
+  /// omp: a question that somebody left with an Esc gets the keys back
+  private func held(_ s: String, _ b: Body, _ m: Reading.Menu) async throws -> Reading.Menu {
+    guard m.isLeft else { return m }
+    try await press(b, ["Up"], at: m)
+    return try await seen(s, m) { !$0.isLeft }
   }
   /// the cursor onto line n; the line that sends is one after the last choice
   private func go(_ s: String, _ b: Body, _ m: Reading.Menu, to n: Int) async throws -> Reading.Menu {
@@ -788,7 +794,7 @@ public final class Reach: Reaching, @unchecked Sendable {
   /// The question as it stands there now. q: the one that is answered, and no other. Whoever answers has looked a moment ago, an iPad through the network: meanwhile somebody else may have answered it,
   /// and their first choice would go to a question that they have never seen
   private func asked(_ s: String, _ q: WireMenu?) async throws -> Reading.Menu {
-    guard let m = Reading.menu(try await screen(s)) else { throw PurrError(status: 409, message: "it does not ask any more") }
+    guard let m = try await Reading.menu(screen(s), pane(s).kind.field) else { throw PurrError(status: 409, message: "it does not ask any more") }
     guard q == nil || m.wire.asks(q) else { throw PurrError.another }
     return m
   }
@@ -798,24 +804,51 @@ public final class Reach: Reaching, @unchecked Sendable {
     if let several, !cancel { try await choose(s, several: several, text: text, of: q) } else { try await choose(s, option: option, text: text, cancel: cancel, of: q) }
   }
   private func choose(_ s: String, option: Int?, text: String?, cancel: Bool, of q: WireMenu?) async throws {
-    let b = try pane(s), m = try await asked(s, q)
+    let b = try pane(s); var m = try await asked(s, q)
     // (an Esc that comes too late would stop its work)
-    if cancel { try await press(b, ["esc"], at: m) } else {
+    if cancel {
+      try await press(b, ["esc"], at: m)
+      // omp: the first one takes the keys away from a question, and the next one ends it
+      if b.kind.field == .corner, !m.isLeft, m.wire.options.last?.text == true, let left = try? await seen(s, m, \.isLeft) { try await press(b, ["esc"], at: left) }
+    } else {
+      m = try await held(s, b, m)
       guard let n = option, let o = m.wire.options.first(where: { $0.n == n }) else { throw PurrError(status: 409, message: "it does not ask any more") }
       // of several this one alone
       if m.sends { return try await choose(s, several: [n], text: text, of: m.wire) }
-      let at = try await go(s, b, m, to: n)
-      if o.text == true, let text, !text.isEmpty { try await goes(Scripts.words(b, Self.line(text), at: at), b, wait: 20) } else { try await press(b, ["Enter"], at: at) }
+      // (in a field that is open the arrows belong to the words in it)
+      guard m.notes == nil || m.cursor == n else { throw PurrError.another }
+      var at = try await go(s, b, m, to: n)
+      if o.text == true, let words = text.map(Self.line), !words.isEmpty {
+        if at.hasNotes, at.notes == nil { try await press(b, ["Tab"], at: at); at = try await seen(s, m) { $0.notes != nil } }
+        // (what somebody has begun to write there is not ours to send)
+        guard (at.notes ?? "").isEmpty, b.kind.field != .corner || at.wire.options.last?.label == Reading.own else { throw PurrError.another }
+        try await goes(Scripts.words(b, words, at: at), b, wait: 20)
+      } else {
+        // (omp goes on without an answer there, or calls it a mistake)
+        guard o.text != true || b.kind.field != .corner else { throw PurrError(status: 409, message: "that one needs words") }
+        try await press(b, ["Enter"], at: at)
+      }
+      if b.kind.field == .corner { try await sends(s, b) }
     }
     Task { await look(b.account) }
   }
+  /// omp asks several questions in one box. With the last answer the cursor stands on the line that sends them all, and nothing is left to be asked
+  private func sends(_ s: String, _ b: Body) async throws {
+    for _ in 0..<8 {
+      try await Task.sleep(for: .milliseconds(120))
+      let now = try await screen(s)
+      if Reading.isAnswered(now) { return try await press(b, ["Enter"], at: Reading.Menu(wire: WireMenu(question: nil, options: [], left: nil), cursor: 0, marks: ["❯ Submit"])) }
+      if Reading.menu(now, b.kind.field) == nil { return }
+    }
+  }
   /// the boxes as they are wanted, words of one's own into theirs, and then the line that sends all of it
   private func choose(_ s: String, several: [Int], text: String?, of q: WireMenu?) async throws {
-    let b = try pane(s), wanted = Set(several), words = Self.line(text ?? ""), m = try await asked(s, q)
-    guard m.sends, let own = m.wire.options.last?.n else { throw PurrError(status: 409, message: "it does not ask any more") }
+    let b = try pane(s), wanted = Set(several), words = Self.line(text ?? ""), m = try await held(s, b, asked(s, q))
+    guard m.sends, let last = m.wire.options.last else { throw PurrError(status: 409, message: "it does not ask any more") }
+    let own = last.text == true ? last.n : 0
     func right(_ m: Reading.Menu) -> Bool { m.wire.options.allSatisfy { $0.n == own || $0.on == wanted.contains($0.n) } }
     // (that box is ticked for as long as words are in it)
-    func isOwn(_ m: Reading.Menu) -> Bool { m.wire.options.last?.on == true }
+    func isOwn(_ m: Reading.Menu) -> Bool { own > 0 && m.wire.options.last?.on == true }
     var at = m
     let (keys, end) = Reading.ticks(m, wanted)
     if !keys.isEmpty { try await press(b, keys, at: m); at = try await seen(s, m) { $0.cursor == end && right($0) } }
@@ -830,9 +863,12 @@ public final class Reach: Reaching, @unchecked Sendable {
         do { at = try await seen(s, m, isOwn) } catch { _ = try? await shell.run(Scripts.keys(b, Reading.wipe(words)), in: b.account, wait: 10); throw error }
       }
     }
-    at = try await go(s, b, at, to: own + 1)
+    // omp takes a Return at any choice for the end of it, and where nothing is ticked it ticks that one: so it is pressed at one that is wanted
+    guard let end = b.kind.field == .corner ? (isOwn(at) ? own : wanted.subtracting([own]).min()) : last.n + 1 else { throw PurrError(status: 409, message: "nothing is ticked") }
+    at = try await go(s, b, at, to: end)
     guard right(at), isOwn(at) == wanted.contains(own) else { throw PurrError.another }
     try await press(b, ["Enter"], at: at)
+    if b.kind.field == .corner { try await sends(s, b) }
     Task { await look(b.account) }
   }
   /// a line break would send the words before they are all there
@@ -858,7 +894,7 @@ public final class Reach: Reaching, @unchecked Sendable {
   public func session(of b: Body) -> [Body] { lock.withLock { herd }.session(of: b) }
   public func canRest(_ s: String) -> Bool { body(s).map(rests) ?? false }
   /// Claude Code in a pane, one that sleeps, or one that a purrbot there knows how to wake
-  private func rests(_ b: Body) -> Bool { b.slept != nil || (!b.pane.isEmpty && b.agent == "claude") || (try? helper(b)) != nil }
+  private func rests(_ b: Body) -> Bool { b.slept != nil || (!b.pane.isEmpty && b.can(.sleeps)) || (try? helper(b)) != nil }
   public func wake(_ s: String) async throws {
     switch try await rouse(s).opened {
     case .ready, .signedOut: break

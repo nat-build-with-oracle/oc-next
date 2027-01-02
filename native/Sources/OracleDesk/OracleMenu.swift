@@ -141,7 +141,7 @@ extension Desk {
     if canShare(s) { let f = shared(s)?.friend; all.append(MenuRow(what: .share, name: f.map { L(around("แชร์กับ", $0, "อยู่"), "Shared with \($0)") } ?? L("แชร์ให้เพื่อน…", "Share with a friend…"), symbol: f == nil ? "person.badge.plus" : "eye")) }
     all.append(MenuRow(what: .pin(!pinned), name: pinned ? L("เลิกปัก", "Unpin") : L("ปักหมุด", "Pin"), symbol: pinned ? "pin.slash" : "pin"))
     // (in the short menu of a tile it would push the first line away from the pointer: there the card has it)
-    if from == .face || from == .card, !s.isAsleep, s.agent == "claude" { all.append(MenuRow(what: .token, name: L("Token และเริ่มใหม่…", "Token and restart…"), symbol: "arrow.triangle.2.circlepath")) }
+    if from == .face || from == .card, !s.isAsleep, s.can(.tokens) { all.append(MenuRow(what: .token, name: L("Token และเริ่มใหม่…", "Token and restart…"), symbol: "arrow.triangle.2.circlepath")) }
     if from == .face, Sister.one.canOpen { all.append(MenuRow(what: .one, name: L("เปิดใน Oracle One", "Open in Oracle One"), symbol: "arrow.up.right")) }
     if from != .card, !pinned, isOften(s) { all.append(MenuRow(what: .unoften, name: L("เอาออกจากที่คุยบ่อย", "Not one I talk to a lot"), symbol: "rectangle.portrait.and.arrow.right")) }
     if from == .card, hasSides { all.append(MenuRow(what: .side, name: L("ย้ายไปอีกฝั่ง", "To the other side"), symbol: looked(s)?.edge == .left ? "sidebar.right" : "sidebar.left")) }

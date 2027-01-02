@@ -25,7 +25,7 @@ import OracleCore
     if real[a] == nil { real[a] = realpath(a, nil).map { p in defer { free(p) }; return String(cString: p) } ?? a }
     return real[a] == folder
   }
-  private func bodies(_ b: Bot) -> [Body] { reach.board.souls.flatMap(\.bodies).filter { $0.account.isHere && $0.agent == "claude" && same($0.cwd, b.folder) } }
+  private func bodies(_ b: Bot) -> [Body] { reach.board.souls.flatMap(\.bodies).filter { $0.account.isHere && $0.can(.mail) && same($0.cwd, b.folder) } }
   /// The one that lives in this folder. Where there are two it is the one that had the last piece, as long as it is there: else one would be asked, and another one hears the rest
   func body(_ b: Bot) -> Body? {
     let all = bodies(b), awake = all.filter { !$0.pane.isEmpty }, had = (holder[b.id] ?? "").split(separator: " ").map(String.init)

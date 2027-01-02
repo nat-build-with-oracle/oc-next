@@ -1,0 +1,34 @@
+
+
+• You said: hello there
+
+  Worked for 1s • 16:52
+
+
+› work 9
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+Working (0s • esc to interrupt)
+
+───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+› Ask Codex to do anything
+───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  GPT-5.5 low · /home/kim/Code/demo/demo-oracle · hello there
+  ← for agents · ? for shortcuts                                                             ⚠ 2 warnings · f2 to view

@@ -97,7 +97,7 @@ extension Reach {
   /// This one alone, from now on. The choice for new sessions stays what it was
   public func think(_ s: String, model: String, effort: String?) async throws -> Mind {
     let b = try pane(s)
-    guard b.agent == "claude", Mind.families.contains(model), effort.map(Mind.efforts.contains) ?? true else { throw PurrError(status: 400, message: "not understood") }
+    guard b.can(.minds), Mind.families.contains(model), effort.map(Mind.efforts.contains) ?? true else { throw PurrError(status: 400, message: "not understood") }
     guard var m = Reading.mind(try await shell.run(Scripts.thinks(b, model, effort), in: b.account, wait: 45)) else { throw PurrError(status: 5, message: PurrError.noList) }
     m.at = Date.now.timeIntervalSince1970 * 1000
     return m

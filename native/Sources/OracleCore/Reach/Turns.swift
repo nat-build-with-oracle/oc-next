@@ -1,7 +1,7 @@
 import Foundation
 
-// Who works how much: the turns of a day, and how long they took, out of what Claude Code and Codex write down themselves at the end of each. A transcript may have gigabytes: the beginning of the day is
-// looked for in it by halves, and nothing before it is read (80 of them, 8.6 GB in all, took 1.5 s). Nothing is kept on that computer
+// Who works how much: the turns of a day, and how long they took, out of what Claude Code and Codex write down themselves at the end of each (omp does not: there a turn goes from the person's words to
+// the last answer). A transcript may have gigabytes: the beginning of the day is looked for in it by halves, and nothing before it is read (80 of them, 8.6 GB in all, took 1.5 s). Nothing is kept on that computer
 
 /// what one conversation did within a day
 public struct TurnTally: Codable, Equatable, Sendable {
@@ -26,17 +26,18 @@ extension Scripts {
   /// (as it stands in the script, where perl wants it so)
   static let hasTurns = #"\@\@TURNS"#
   /// from, to: seconds. The clock is that of whoever asks: a day begins where the person is
-  static func turns(_ sessions: [String], from: Int, to: Int) -> String {
+  static func turns(_ talks: [String], from: Int, to: Int) -> String {
     #"""
     exec perl -e '
       use JSON::PP; use Time::Local; alarm 50;
-    """# + "\n" + codex + #"""
+    """# + "\n" + Self.talks + #"""
       my ($from, $to, @all) = @ARGV; my @dirs = glob("$ENV{HOME}/.claude/projects/*/");
       sub iso { my @t = gmtime $_[0]; sprintf "%04d-%02d-%02dT%02d:%02d:%02d", $t[5] + 1900, $t[4] + 1, @t[3, 2, 1, 0] }
       sub secs { $_[0] =~ /^(\d+)-(\d+)-(\d+)T(\d+):(\d+):(\d+)(\.\d+)?/ ? timegm($6, $5, $4, $3, $2 - 1, $1) + ($7 // 0) : 0 }
       my ($begin, $end) = (iso($from), iso($to));
       for my $s (@all) {
-        my ($f) = sort { (stat $b)[9] <=> (stat $a)[9] } grep { -e } map { "$_$s.jsonl" } @dirs; my $cx = !$f; $f = codex($s) if $cx;
+        # (the folders of Claude Code are listed once for all of them)
+        my ($f) = $s =~ /:/ ? () : sort { (stat $b)[9] <=> (stat $a)[9] } grep { -e } map { "$_$s.jsonl" } @dirs; my $kind = "claude"; ($f, $kind) = talk($s) unless $f; my ($cx, $omp) = (($kind // "") eq "codex", ($kind // "") eq "omp");
         next unless $f && (stat $f)[9] >= $from && open my $h, "<", $f;
         my ($lo, $hi) = (0, -s $f);
         while ($hi - $lo > 2e6) {
@@ -49,6 +50,7 @@ extension Scripts {
         my $add = sub { my ($x, $y) = @_; $x = $from if $x < $from; push @spans, [$x, $y] if $y > $x };
         while (<$h>) {
           my $k = $cx ? (/"type":"task_complete"/ ? 1 : /"type":"task_started"/ ? 2 : /"type":"turn_aborted"/ ? 3 : 0)
+            : $omp ? (!/"type":"message"/ ? 0 : /"role":"user"/ && !/"synthetic":true|"steering":true/ ? 2 : !/"role":"assistant"/ ? 0 : /"stopReason":"(?:stop|length|error)"/ ? 1 : /"stopReason":"aborted"/ ? 3 : 2)
             : index($_, "\"subtype\":\"turn_duration\"") >= 0 ? 1 : index($_, "\"type\":\"assistant\"") >= 0 ? 2 : index($_, "\"text\":\"[Request interrupted by user") >= 0 ? 3 : 0;
           next if !$k || index($_, "\"isSidechain\":true") >= 0;
           my ($t) = /"timestamp":"(\d{4}-[0-9T:.-]+)/ or next; next if $t lt $begin;
@@ -56,11 +58,12 @@ extension Scripts {
           if ($t ge $end) {
             # (one that goes on over midnight: what lies before it belongs to this day, and the turn itself to the next)
             last unless $open; next if $k == 2;
-            $add->($open, $to) if $k == 3 || secs($t) - ($d // 0) / 1000 < $to; $open = 0; last
+            $add->($open, $to) if $omp || $k == 3 || secs($t) - ($d // 0) / 1000 < $to; $open = 0; last
           }
-          if ($k == 1) { $n++; $add->(secs($t) - ($d // 0) / 1000, secs($t)); $open = 0; ($say, $at) = ($_, $t) if $cx && /"last_agent_message":"/ }
+          if ($omp && $k == 1) { $n++; $add->($open || secs($t), secs($t)); $open = 0; ($say, $at) = ($_, $t) if /"type":"text"/ }
+          elsif ($k == 1) { $n++; $add->(secs($t) - ($d // 0) / 1000, secs($t)); $open = 0; ($say, $at) = ($_, $t) if $cx && /"last_agent_message":"/ }
           elsif ($k == 3) { if ($open) { $n++; $add->($open, secs($t)); $open = 0 } }
-          else { $open ||= secs($t); ($say, $at) = ($_, $t) if !$cx && index($_, "\"type\":\"text\"") >= 0 && index($_, "\"isApiErrorMessage\":true") < 0 }
+          else { $open ||= secs($t); ($say, $at) = ($_, $t) if !$cx && !$omp && index($_, "\"type\":\"text\"") >= 0 && index($_, "\"isApiErrorMessage\":true") < 0 }
         }
         next unless $n || $open || @spans;
         # (Claude Code reckons some turns from an earlier prompt, so that they lie over others: 22 hours in a day of 16. A minute counts once)
@@ -68,11 +71,11 @@ extension Scripts {
         for (sort { $a->[0] <=> $b->[0] } @spans) { my ($x, $y) = @$_; $longest = ($y - $x) * 1000 if ($y - $x) * 1000 > $longest; $x = $till if $x < $till; if ($y > $x) { $ms += ($y - $x) * 1000; $till = $y } }
         my $w = "";
         if ($say ne "" && (my $o = eval { decode_json($say) })) { $w = $cx ? $o->{payload}{last_agent_message} // "" : join "\n", map { $_->{text} // "" } grep { ref $_ eq "HASH" && ($_->{type} // "") eq "text" } @{$o->{message}{content}} }
-        print "\@\@TURNS ", encode_json({ id => $s, turns => $n, ms => int $ms, longest => int $longest, $open ? (open => int($open * 1000)) : (), $w ne "" ? (say => substr($w, 0, 600), at => int(secs($at) * 1000)) : () }), "\n";
+        print "\@\@TURNS ", encode_json({ id => substr($s, 0, 36), turns => $n, ms => int $ms, longest => int $longest, $open ? (open => int($open * 1000)) : (), $w ne "" ? (say => substr($w, 0, 600), at => int(secs($at) * 1000)) : () }), "\n";
       }
       print "\@\@TURNED\n";
     '
-    """# + " \(from) \(to) \(sessions.filter(isSession).joined(separator: " "))\n"
+    """# + " \(from) \(to) \(talks.filter(isTalk).joined(separator: " "))\n"
   }
 }
 extension Reading {
@@ -103,7 +106,7 @@ extension Reach {
     }
     // (only yes or no comes out of the group: InTurn.swift says why)
     let found = Shelf<Account, [String: TurnTally]>(), by = Dictionary(grouping: asked, by: \.body.account)
-    await inTurn(by.map { ($0, $1.map(\.body.session)) }, most: 8) { a, some in
+    await inTurn(by.map { ($0, $1.map(\.body.talk)) }, most: 8) { a, some in
       if let d = try? await self.shell.run(Scripts.turns(some, from: Int(from), to: Int(to)), in: a, wait: 55), let r = Reading.turns(d) { found.put(a, r) }
       return true
     }

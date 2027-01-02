@@ -11,8 +11,8 @@ python3 - "$out" <<'P'
 import json, os, re, subprocess, sys, time
 out = sys.argv[1]; home = out + "/home"; day = 1798650000; here = "Sources/OracleCore/Reach/"
 turns = open(here + "Turns.swift").read(); parts = re.findall(r'#"""\n(.*?)\n    """#', turns, re.S)[:2]
-codex = re.search(r'static let codex = #"""\n(.*?)\n  """#', open(here + "Scripts.swift").read(), re.S)[1]
-script = parts[0] + "\n" + codex + "\n" + parts[1]
+talks = re.search(r'static let talks = #"""\n(.*?)\n  """#', open(here + "Scripts.swift").read(), re.S)[1]
+script = parts[0] + "\n" + talks + "\n" + parts[1]
 iso = lambda t: time.strftime("%Y-%m-%dT%H:%M:%S", time.gmtime(t)) + ".000Z"
 said = lambda t, s, **k: {"type": "assistant", "timestamp": iso(t), "message": {"content": [{"type": "text", "text": s}]}, **k}
 over = lambda t, s: {"type": "system", "subtype": "turn_duration", "durationMs": s * 1000, "timestamp": iso(t)}
@@ -34,9 +34,16 @@ for i, rows in all.items(): open(f"{home}/.claude/projects/-a/{sid(i)}.jsonl", "
 cx = "%08x-%04x-7000-8000-000000000001" % (day * 1000 >> 16, day * 1000 & 0xffff); f = home + time.strftime("/.codex/sessions/%Y/%m/%d", time.localtime(day)); os.makedirs(f)
 ev = lambda t, **p: {"timestamp": iso(t), "type": "event_msg", "payload": p}
 open(f"{f}/rollout-x-{cx}.jsonl", "w").write("".join(json.dumps(r, separators=(",", ":")) + "\n" for r in [ev(day + 10, type="task_started"), ev(day + 50, type="task_complete", last_agent_message="codex says", duration_ms=40000)]))
-r = subprocess.run(["bash", "-c", script + f" {day} {day + 86400} " + " ".join(map(sid, [*all, 9])) + " " + cx], env={**os.environ, "HOME": home}, capture_output=True, text=True)
+# (omp writes no end of a turn: it goes from the person's words to the answer that stops. What was said meanwhile begins none, and its own notes are no words of a person)
+def omp(at, rows): os.makedirs(os.path.dirname(at), exist_ok=True); open(at, "w").write("".join(json.dumps(r, separators=(",", ":"), ensure_ascii=False) + "\n" for r in [{"type": "session", "version": 3, "id": at[-42:-6], "timestamp": iso(day), "cwd": "/a"}, *rows]))
+person = lambda t, s, **k: {"type": "message", "id": "u", "parentId": None, "timestamp": iso(t), "message": {"role": "user", "content": [{"type": "text", "text": s}], **k, "timestamp": t * 1000}}
+it = lambda t, s, why: {"type": "message", "id": "a", "parentId": "u", "timestamp": iso(t), "message": {"role": "assistant", "content": [{"type": "text", "text": s}] if s else [], "model": "m", "stopReason": why, "timestamp": t * 1000}}
+mp, far = "00000000-0000-7000-8000-00000000000a", "00000000-0000-7000-8000-00000000000b"; where = f"{out}/kept elsewhere/2027_{far}.jsonl"
+omp(f"{home}/.omp/agent/sessions/-a/2027-01-01T00-00-00-000Z_{mp}.jsonl", [person(day + 100, "go"), it(day + 110, "looking", "toolUse"), person(day + 120, "and this", steering=True), it(day + 160, "omp says", "stop"), person(day + 200, "more"), it(day + 230, "", "aborted"), person(day + 300, "a note", synthetic=True)])
+omp(where, [person(day + 10, "x"), it(day + 30, "from elsewhere", "stop"), person(day + 500, "still")])
+r = subprocess.run(["bash", "-c", script + f" {day} {day + 86400} " + " ".join(map(sid, [*all, 9])) + f" {cx} {mp} {far}:{where.encode().hex()}"], env={**os.environ, "HOME": home}, capture_output=True, text=True)
 rows = {json.loads(l[8:])["id"]: json.loads(l[8:]) for l in r.stdout.splitlines() if l.startswith("@@TURNS ")}
-names = {**{sid(i): str(i) for i in [*all, 9]}, cx: "codex"}
+names = {**{sid(i): str(i) for i in [*all, 9]}, cx: "codex", mp: "omp", far: "far"}
 with open(out + "/reader", "w") as o:
   for i, x in rows.items(): o.write(f"{names[i]}: {x['turns']} turns {x['ms'] // 1000} s longest {x['longest'] // 1000}{' open ' + str(x['open'] // 1000 - day) if 'open' in x else ''} | {x.get('say', '')}\n")
   o.write("whole\n" if r.stdout.endswith("@@TURNED\n") else "broken\n"); o.write(r.stderr)
@@ -48,7 +55,8 @@ check "one that was stopped counts, too; what runs still is told apart; helpers 
 check "turns that lie over one another: each minute counts once" reader '^7: 4 turns 370 s longest 350 '
 check "whoever did nothing, or has no transcript, is not in it" reader '^whole$' '^(5|9):|broken'
 check "the day is found behind much that is older" reader '^6: 1 turns 30 s .* behind much$'
-check "Codex counts as well" reader '^codex: 1 turns 40 s longest 40 [|] codex says$'
+check "Codex counts as well" reader '^codex: 1 turns 40 s longest 40 [|] codex says$' && check "  and omp, from the words to the last answer, and one that was stopped" reader '^omp: 2 turns 90 s longest 60 [|] omp says$'
+check "  also where its file lies elsewhere, and at work" reader '^far: 1 turns 20 s longest 20 open 500 [|] from elsewhere$'
 
 # ── the page ──
 go() { local name="$1" steps="$2"; shift 2; (env "$@" OC_NEXT_DATA="$out/$name.data" perl -e 'alarm 60; exec @ARGV' "$exe" --lang "${LANG_:-en}" --look "${LOOK:-dark}" --size "${SIZE:-1000x900}" --do "settled;$steps;wait=.1" > "$out/$name" 2>&1) & }

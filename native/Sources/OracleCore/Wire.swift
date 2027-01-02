@@ -74,6 +74,9 @@ public struct WireMessage: Codable, Sendable, Equatable {
   /// ms since epoch; purrbot does not send it yet
   public var at: Double?
   public var blocks: [WireBlock]
+  /// somebody stopped it (omp writes that beside the answer itself). Only for whoever reads the line (Reading.messages)
+  var isStopped = false
+  private enum CodingKeys: String, CodingKey { case role, uuid, model, effort, at, blocks }
 }
 
 /// one line of the POST /api/turn stream

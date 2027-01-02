@@ -140,6 +140,8 @@ extension Stage {
     case "stop": if let c = nav.chat { store.stopTurn(c) }
     case "nav": print("NAV chat=\(nav.chat ?? "-") page=\(nav.page) panel=\(nav.panel.map { "\($0)" } ?? "-") sheet=\(nav.sheet.map { "\($0)" } ?? "-") palette=\(nav.palette) find=\(nav.find ?? "-") asks=\(nav.current?.asks.count ?? 0) \(nav.scroller.numbers)")
     case "allow", "deny": if let c = nav.current, let a = c.asks.first { store.answer(a, in: c.id, name == "allow" ? .allow : .deny(reason: v.isEmpty ? nil : v), sure: true) } else { print("NO ASK") }
+    // the question of a terminal, away with it: an Esc there
+    case "cancel": if let c = nav.current, let a = c.asks.first { store.answer(a, in: c.id, .cancel, sure: true) } else { print("NO ASK") }
     // with real chats: ends the app unless this one is open, so that nothing is ever written into another
     case "only": if nav.chat != v { print("ONLY \(v), but \(nav.chat ?? "nothing") is open: stopped"); exit(3) }
     // tick=Umbrella,Map or tick=Map+some words of one's own: on the card of a question with boxes; boxes=… sends them, too

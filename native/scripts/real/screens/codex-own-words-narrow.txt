@@ -1,0 +1,34 @@
+
+
+■ Conversation interrupted - use /feedback if something
+went wrong
+
+
+› run touch /home/kim/Code/demo/outside-narrow-and-a-
+  rather-long-name
+
+
+✗ You canceled the request to run touch /private/tmp/
+  code/x/outside-narrow-and-a-rather-long-name
+    ▸ Ran touch /home/kim/Code/demo/outside-narrow-and-a-r
+
+■ Conversation interrupted - use /feedback if something
+went wrong
+
+
+› ask two
+
+
+
+  Question 1/1 (1 unanswered)
+  Which colour?
+
+    1. Red                warm
+    2. Blue               cold
+  › 3. None of the above  Optionally, add details in
+                          notes (tab)
+  ──────────────────────────────────────────────────────
+  › a rather long answer that does not fit into one
+    line of a narrow terminal at all
+  ──────────────────────────────────────────────────────
+  tab or esc to clear notes | enter to submit answer

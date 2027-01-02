@@ -88,7 +88,11 @@ public final class RealShell: Shell {
 
 /// for a check: a terminal's screen out of a file, as it is read
 public func showsQuestion(_ file: String) -> Bool { (try? String(contentsOfFile: file, encoding: .utf8)).map(Reading.showsQuestion) ?? false }
-public func readsScreen(_ file: String) -> String { (try? String(contentsOfFile: file, encoding: .utf8)).map { Reading.told(Reading.menu($0)) } ?? "MENU no file" }
+/// (whose it is stands in front of its name: "codex-", "omp-")
+public func readsScreen(_ file: String) -> String {
+  let kind = AgentKind.all.first { (file as NSString).lastPathComponent.hasPrefix($0.id + "-") } ?? .claude
+  return (try? String(contentsOfFile: file, encoding: .utf8)).map { Reading.told(Reading.menu($0, kind.field)) } ?? "MENU no file"
+}
 /// for a check: what the script that every computer gets reads of a conversation of this account, a message in each line
 public func readsHere(_ session: String) async throws -> [String] {
   let d = try await RealShell().run(Scripts.transcript(session, had: nil), in: Account(""), wait: 20)
