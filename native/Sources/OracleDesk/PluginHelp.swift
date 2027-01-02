@@ -39,6 +39,8 @@ enum PluginHelp {
     size      small, wide or tall: how large its tile begins. The person can change it, and can make it round
     fresh     seconds, 60 to 2678400: when no tool has changed anything for so long, it is shown as old
     colour    gold green blue copper purple red teal olive pink slate
+    ring      { "weight": 45, "about": "…" }: with the place "oracle", a round button of its own round the face that is held. 1 to 99, the smaller stands earlier: Chat has 10, Last shot 20, Task 30,
+              Worktree 40. It is a wish: the person brings it in, and can give it another weight; two apps stand there at most
     sample    up to 8 calls of its own tools with made-up numbers, [{ "tool": "set", "input": {…} }]: so the person sees what it will look like before the yes
     tools     up to 8: { "name": a-z 0-9 _ up to 20, "about": "…", "input": JSON Schema with "type": "object" }. about and all descriptions together: 200 characters.
               The host checks type, required and enum of the top level before you are called; pattern and the rest are your own work. Other words a schema may use here:

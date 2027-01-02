@@ -4,4 +4,5 @@
   "icon": "leaf",
   "colour": "green",
   "wants": { "oracle": { "th": "จำชื่อที่คุณตั้งไว้แยกกันในเมนูของแต่ละตัว", "en": "to keep the name you chose in the menu of this one alone" } },
-  "places": ["oracle"] }
+  "places": ["oracle"],
+  "ring": { "weight": 45, "about": { "th": "แตกหน่อเป็น oracle ตัวใหม่", "en": "A new oracle out of this one" } } }
