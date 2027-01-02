@@ -19,7 +19,7 @@ import SwiftUI
     return (try? await NSWorkspace.shared.openApplication(at: app, configuration: NSWorkspace.OpenConfiguration())) != nil
     #else
     if Boot.shared.isStage { print("OWNAPP \(slug(soul))"); return false }
-    guard let u = URL(string: "oracle-solo-\(slug(soul))://") else { return false }
+    guard let u = URL(string: "oracle-solo-\(slug(soul))://in") else { return false }
     return await UIApplication.shared.open(u)
     #endif
   }

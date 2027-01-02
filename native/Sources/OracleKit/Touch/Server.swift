@@ -58,6 +58,30 @@ public struct Server: Equatable, Sendable {
     UserDefaults.standard.removeObject(forKey: "machine")
     Key.write(nil)
   }
+  /// The apps of ours on this device that ask the Mac's Oracle One have one login: whoever is paired leaves it in the keychain of their app group, and the next one (an oracle's own app, from its card) is in without a
+  /// code. Never in a link: any app may say that it opens such an address. An app that was made without the group has none of this
+  enum Shared {
+    private struct Kept: Codable { var address: URL, token: String, machine: String? }
+    private static let place: [CFString: Any]? = (Bundle.main.object(forInfoDictionaryKey: "OCGroup") as? String).flatMap {
+      guard !$0.isEmpty, FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: $0) != nil else { return nil }
+      return [kSecClass: kSecClassGenericPassword, kSecAttrService: "oracle-one", kSecAttrAccount: "pair", kSecAttrAccessGroup: $0]
+    }
+    static func read() -> Server? {
+      guard let place else { return nil }
+      var out: CFTypeRef?
+      guard SecItemCopyMatching(place.merging([kSecReturnData: true, kSecMatchLimit: kSecMatchLimitOne]) { $1 } as CFDictionary, &out) == errSecSuccess,
+        let d = out as? Data, let k = try? JSONDecoder().decode(Kept.self, from: d) else { return nil }
+      return Server(address: k.address, token: k.token, machine: k.machine)
+    }
+    static func write(_ s: Server) {
+      guard let place, let token = s.token, let d = try? JSONEncoder().encode(Kept(address: s.address, token: token, machine: s.machine)) else { return }
+      SecItemDelete(place as CFDictionary)
+      SecItemAdd(place.merging([kSecValueData: d, kSecAttrAccessible: kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly]) { $1 } as CFDictionary, nil)
+    }
+    /// only when it is still this one: another app may have been paired anew since
+    static func forget(_ s: Server) { if let place, let k = read(), k.isSame(s) { SecItemDelete(place as CFDictionary) } }
+  }
+  func isSame(_ o: Server) -> Bool { address == o.address && token == o.token }
   private enum Key {
     private static let place: [CFString: Any] = [kSecClass: kSecClassGenericPassword, kSecAttrService: "purrbot", kSecAttrAccount: "pair"]
     static func read() -> String? {

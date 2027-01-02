@@ -62,3 +62,7 @@ Proof: `scripts/solo-check.sh` for the Mac. For the iPad so far only pictures: `
 ## The app group
 
 On an iPad the widget and "Share" are programs of their own, and have one folder in common with the app: an app group, `OC_GROUP` in `ios/project.yml`. Apple wants it entered once at developer.apple.com (Identifiers, App Groups) and ticked for each app id: the app's, and the same with `.share` and `.widget` behind it. Until that is done for an oracle, `scripts/solo.sh` makes its app without the two and says so. With an Apple ID in Xcode and `-allowProvisioningUpdates` Xcode does it by itself.
+
+## One login on a device
+
+On an iPad or iPhone the apps that ask the Mac's Oracle One share its login: whoever is paired leaves it in the keychain of the app group, and an oracle's own app is in without a code, from its card (`oracle-solo-<slug>://in`) or by its icon. The address never carries the key. Who disconnects in one app stays out there until they press the card again. An app made without the app group still asks for the link. `ios/Walk/LoginWalk.swift` proves it against a made-up Oracle One.
