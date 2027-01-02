@@ -39,7 +39,7 @@ import SwiftUI
   struct Slot: Equatable { let i: Int, x: CGFloat }
   private(set) var slot: Slot?
   /// where somebody can be let go to be pinned; without pins a line comes up at the top
-  func field(_ width: CGFloat) -> CGRect { bar.map { $0.insetBy(dx: -6, dy: -5) } ?? CGRect(x: 16, y: Zones.top, width: max(0, width - 32), height: Hand.pin + 14) }
+  func field(_ width: CGFloat) -> CGRect { bar.map { $0.insetBy(dx: -6, dy: -5) } ?? CGRect(x: 16, y: max(Zones.top, Zones.brim + 10), width: max(0, width - 32), height: Hand.pin + 14) }
   private func slot(_ p: CGPoint, _ width: CGFloat, _ mine: Set<String>) -> Slot? {
     let f = field(width)
     // (a finger is thick, and above the line there is nothing else to mean)
