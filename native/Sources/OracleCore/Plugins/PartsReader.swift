@@ -15,14 +15,14 @@ struct PartsReader {
   private(set) var left: [String] = []
   init(now: Double, agents: Set<String>?, anyAgent: Bool = false, place: PluginPlace = .tile, hasIcon: @escaping (String) -> Bool = { _ in true }) { (self.now, self.agents, self.anyAgent, self.place, self.hasIcon) = (now, agents, anyAgent, place, hasIcon) }
 
-  static let most = 12, mostOnPage = 40, kinds = ["text", "numbers", "ticks", "rows", "buttons", "big", "ring", "chart", "faces", "steps"], onPage = ["section", "table"]
+  static let most = 12, mostOnPage = 40, mostOnScreen = 6, kinds = ["text", "numbers", "ticks", "rows", "buttons", "big", "ring", "chart", "faces", "steps"], onPage = ["section", "table"]
   /// the menu of an oracle has a word of its own: words for that one
   private var isMenu: Bool { place == .oracle || anyAgent }
   mutating func no(_ s: String) { if left.count < 40 { left.append(s) } else if left.count == 40 { left.append("and more") } }
 
   mutating func read(_ j: JSON) -> Parts? {
     guard case .object(let o) = j, let all = o["parts"]?.array else { return nil }
-    let isPage = place == .page, most = isPage ? Self.mostOnPage : place == .screen ? 1 : Self.most
+    let isPage = place == .page, most = isPage ? Self.mostOnPage : place == .screen ? Self.mostOnScreen : Self.most
     fields(o, isPage ? ["parts", "head"] : ["parts"], "view", besides: isPage ? [:] : ["head": "a head is for a page alone"])
     if all.count > most { no("parts: \(all.count), only the first \(most) are kept") }
     var sections = 0

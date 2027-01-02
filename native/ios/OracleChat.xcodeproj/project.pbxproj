@@ -23,6 +23,7 @@
 		108056F9CF9BC00FAD749C29 /* NewSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7D3CAA8E3B700150D280DC03 /* NewSession.swift */; };
 		12B82B537AF67B9D7E7F3F8D /* OracleMenuView.swift in Sources */ = {isa = PBXBuildFile; fileRef = FBEA649B43D052B20D585324 /* OracleMenuView.swift */; };
 		12C011038D01A334FBEF464F /* DockApps.swift in Sources */ = {isa = PBXBuildFile; fileRef = F7473CBD6241B654D66BFC40 /* DockApps.swift */; };
+		1654593EFA5D7CAF5A12283D /* Kittens.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6E2814C11261F2D445B5DC00 /* Kittens.swift */; };
 		20368063290C4B8A653365F5 /* MessageParts.swift in Sources */ = {isa = PBXBuildFile; fileRef = 96A99190049B93851C186ADA /* MessageParts.swift */; };
 		2046D591FD9763A75DD89CCA /* TwoZones.swift in Sources */ = {isa = PBXBuildFile; fileRef = 11474FCC7B9527B4BEAAE262 /* TwoZones.swift */; };
 		20550C48ACD96ECFDF67FB9D /* RoomShape.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB99663E3313E43B5C6884F6 /* RoomShape.swift */; };
@@ -73,6 +74,7 @@
 		5FE33EBC9BEAE460F081BEC5 /* GroundMoons.swift in Sources */ = {isa = PBXBuildFile; fileRef = C6374F10D02045FD2F79B151 /* GroundMoons.swift */; };
 		61056D353A542C450F819F6C /* Bar.swift in Sources */ = {isa = PBXBuildFile; fileRef = 10D2A8DB79E328EC74D3D914 /* Bar.swift */; };
 		615B02C0869DB522CBBAF392 /* Sides.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6F94FE631FA6447AE10EB37D /* Sides.swift */; };
+		61787326266CE240B13FA5AF /* mascot in Resources */ = {isa = PBXBuildFile; fileRef = 3A3CC7B2A7CB9EF365AF59E7 /* mascot */; };
 		61D5BF9EC756B150C28AA9E5 /* Horn.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5F431D1C2D29F633FAC8909A /* Horn.swift */; };
 		61F7389C31CF678A2E9D6796 /* BoardPage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1AE631769F6CE7AC533C389E /* BoardPage.swift */; };
 		61FD4D17CCFFD67B8108E7D1 /* Sleep.swift in Sources */ = {isa = PBXBuildFile; fileRef = 78A155996254EBA2E7879011 /* Sleep.swift */; };
@@ -141,6 +143,7 @@
 		B9AB0E00F430E9293328EEEB /* TwoZones.swift in Sources */ = {isa = PBXBuildFile; fileRef = 11474FCC7B9527B4BEAAE262 /* TwoZones.swift */; };
 		BB3BCD5FF94DB1CC7D33BD11 /* Meter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6D37C45D69E39D2B97BEF6BA /* Meter.swift */; };
 		BC4C5CB41FCEA7187246AE8E /* SlatePage.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10997D30518D74F88F723D0 /* SlatePage.swift */; };
+		BD7B8DECDC9AFBDE2BF26F62 /* Kittens.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6E2814C11261F2D445B5DC00 /* Kittens.swift */; };
 		BE9C1CFAF97B86E07CA42D84 /* Tasks.swift in Sources */ = {isa = PBXBuildFile; fileRef = ABF18EE7DEA67255EC623864 /* Tasks.swift */; };
 		BFB32C232276D93696927218 /* MissionView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 10DEF44EE0C107F21B4839ED /* MissionView.swift */; };
 		C0FF6C85430003E280287EAD /* Both.swift in Sources */ = {isa = PBXBuildFile; fileRef = 189CF51482D7D4FDDDFC96F9 /* Both.swift */; };
@@ -188,6 +191,7 @@
 		E7941D21E510E773899045AB /* Smart.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9B8050DFB70F698C1CA68DE6 /* Smart.swift */; };
 		E7E664A478BDD0AB94F44149 /* Sleep.swift in Sources */ = {isa = PBXBuildFile; fileRef = 78A155996254EBA2E7879011 /* Sleep.swift */; };
 		E91E40D67E84D98A41D346D1 /* Satellites.swift in Sources */ = {isa = PBXBuildFile; fileRef = C5EC0AA9DCFE9BB6BB753F11 /* Satellites.swift */; };
+		E93F4368F4B8C1A886D767BB /* mascot in Resources */ = {isa = PBXBuildFile; fileRef = 3A3CC7B2A7CB9EF365AF59E7 /* mascot */; };
 		EDD505D045C7C2ECC970C8C0 /* ThumbGrid.swift in Sources */ = {isa = PBXBuildFile; fileRef = 27B1263D97317729545753AD /* ThumbGrid.swift */; };
 		EE9E1DA3E0010D0A2258FA86 /* VoiceIn.swift in Sources */ = {isa = PBXBuildFile; fileRef = EBC67AEF808B597EEA313456 /* VoiceIn.swift */; };
 		EFE4A9DD3381AE51E539BFF1 /* SplitPage.swift in Sources */ = {isa = PBXBuildFile; fileRef = CFAC4BB815AA360A11E86EEB /* SplitPage.swift */; };
@@ -244,6 +248,7 @@
 		34898F7EC20292D528317D89 /* Bucket.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Bucket.swift; sourceTree = "<group>"; };
 		37D0634D73E3EA0B494A1B8F /* Heat.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Heat.swift; sourceTree = "<group>"; };
 		385BFD4D9C4BEBE7C7E8616D /* Walk.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = Walk.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		3A3CC7B2A7CB9EF365AF59E7 /* mascot */ = {isa = PBXFileReference; lastKnownFileType = folder; name = mascot; path = Icons/mascot; sourceTree = SOURCE_ROOT; };
 		3E0393E4BB89D61A5B860076 /* MindLine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MindLine.swift; sourceTree = "<group>"; };
 		403F8D724BBD51F0C79D2CC1 /* Packs.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Packs.swift; sourceTree = "<group>"; };
 		457128BA1956FD15F0966CEF /* OracleGrok.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = OracleGrok.app; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -266,6 +271,7 @@
 		64122E0B70F69687375E31D2 /* MenuApps.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MenuApps.swift; sourceTree = "<group>"; };
 		6D37C45D69E39D2B97BEF6BA /* Meter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Meter.swift; sourceTree = "<group>"; };
 		6D987A94E977AD2E98238B42 /* RoomAtWork.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RoomAtWork.swift; sourceTree = "<group>"; };
+		6E2814C11261F2D445B5DC00 /* Kittens.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Kittens.swift; sourceTree = "<group>"; };
 		6EF7C99EE4DE93C81C367BA4 /* MoonRing.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MoonRing.swift; sourceTree = "<group>"; };
 		6F94FE631FA6447AE10EB37D /* Sides.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sides.swift; sourceTree = "<group>"; };
 		78A155996254EBA2E7879011 /* Sleep.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sleep.swift; sourceTree = "<group>"; };
@@ -502,6 +508,7 @@
 				F91CE710A0919BF9E7DCF295 /* Packages */,
 				D0A675A2D08D35DE06756555 /* Shared */,
 				DABFC2744577542D65B9C008 /* Walk */,
+				3A3CC7B2A7CB9EF365AF59E7 /* mascot */,
 				AD2809CCCE00927592AA0091 /* Products */,
 			);
 			sourceTree = "<group>";
@@ -534,6 +541,7 @@
 				DC842EE7CA74EEF451313B2A /* Home.swift */,
 				5F431D1C2D29F633FAC8909A /* Horn.swift */,
 				A0D403A9D5D2D57474B64EAA /* Idea.swift */,
+				6E2814C11261F2D445B5DC00 /* Kittens.swift */,
 				64122E0B70F69687375E31D2 /* MenuApps.swift */,
 				6D37C45D69E39D2B97BEF6BA /* Meter.swift */,
 				3E0393E4BB89D61A5B860076 /* MindLine.swift */,
@@ -895,6 +903,7 @@
 				2CCF3DD258B8F666476B1B4A /* Desk.xcassets in Resources */,
 				F27F3A58C23E1724B97B68D5 /* DeskLab.xcassets in Resources */,
 				B4279A5EA1DB985443E33EE3 /* DeskSigns.xcassets in Resources */,
+				E93F4368F4B8C1A886D767BB /* mascot in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -912,6 +921,7 @@
 				AAA2E83EEAFFAF979CB1B19C /* Desk.xcassets in Resources */,
 				73669C24DC815701B576F7CB /* DeskLab.xcassets in Resources */,
 				F0BA3AAFC746DDE3661D25CD /* DeskSigns.xcassets in Resources */,
+				61787326266CE240B13FA5AF /* mascot in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -971,6 +981,7 @@
 				96B134906A54C17D5CE33777 /* Home.swift in Sources */,
 				61D5BF9EC756B150C28AA9E5 /* Horn.swift in Sources */,
 				2770EB7C01A4EE725BAB5A45 /* Idea.swift in Sources */,
+				1654593EFA5D7CAF5A12283D /* Kittens.swift in Sources */,
 				6622676EC4FDEF60B45F7B1F /* MenuApps.swift in Sources */,
 				BB3BCD5FF94DB1CC7D33BD11 /* Meter.swift in Sources */,
 				65607994C290F74C83959F1E /* MindLine.swift in Sources */,
@@ -1112,6 +1123,7 @@
 				3EB8E9B568A85B5F2732F8F0 /* Home.swift in Sources */,
 				9A2E8911637EA04CA589BB06 /* Horn.swift in Sources */,
 				4B7D4A2C36E51CB74D63FD3F /* Idea.swift in Sources */,
+				BD7B8DECDC9AFBDE2BF26F62 /* Kittens.swift in Sources */,
 				39037306F0F33F096D08766D /* MenuApps.swift in Sources */,
 				375C5396336116C40286E4E5 /* Meter.swift in Sources */,
 				792F0797F3C7DC50175DA52D /* MindLine.swift in Sources */,

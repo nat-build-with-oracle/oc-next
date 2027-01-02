@@ -27,6 +27,7 @@ extension Desk {
   func step(_ name: String, _ v: String) async -> Bool {
     let p = v.split(separator: "/").map(String.init), m = machines.first { $0.id == p.first }, c = p.count > 1 ? m?.crews.first { $0.session == p[1] } : nil
     switch name {
+    case "kittens": print("KITTENS " + (KittenGround.shown?.told ?? "none"))
     case "pin", "unpin": if let s = machines.flatMap(\.sessions).first(where: { names[$0.id]?.lowercased() == v.lowercased() }) { pin(s, name == "pin") } else { print("STAGE nobody called \(v)") }
     case "spots": if let s = machines.flatMap(\.sessions).first(where: { names[$0.id]?.lowercased() == v.lowercased() }) { print("SPOTS " + spots(of: s).map { "\($0.words) (\($0.about))" }.joined(separator: " | ")) } else { print("STAGE nobody called \(v)") }
     case "watch", "beside":

@@ -64,14 +64,15 @@ targets:
         # what one can choose in the settings (Signs.swift), beside the app's own
         ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES: AppIconLab AppIconGold AppIconTeal AppIconViolet AppIconPaper AppIconGrey
     sources:
-      - &deskFiles { path: ../Sources/OracleDesk, name: From the Mac, includes: [Apps.swift, Bar.swift, Board.swift, BoardFile.swift, BoardPage.swift, Both.swift, Box.swift, Bucket.swift, Claim.swift, Desk.swift, Dock.swift, DockApps.swift, DockLow.swift, EdgePull.swift, Finder.swift, Flight.swift, Front.swift, Heat.swift, Holding.swift, Home.swift, Horn.swift, Idea.swift, MenuApps.swift, Meter.swift, MissionView.swift, FieldMoons.swift, GroundMoons.swift, TokenCard.swift, RowSwipe.swift, MoonRing.swift, NewSession.swift, Opener.swift, OracleMenu.swift, OracleMenuView.swift, Overview.swift, Room.swift, RoomsPage.swift, RoomMaker.swift, RoomShape.swift, RoomAtWork.swift, VoiceIn.swift, PackPage.swift, Packs.swift, Plugins.swift, Satellites.swift, Shelf.swift, Sides.swift, Signs.swift, SlateDemo.swift, SlateItem.swift, SlatePad.swift, SlatePage.swift, Sleep.swift, Smart.swift, SplitPage.swift, Sprout.swift, Steplines.swift, Steps.swift, Tasks.swift, TasksPage.swift, Tear.swift, Theme.swift, ThumbGrid.swift, Two.swift, TwoZones.swift, Watch.swift, VoicePage.swift, MindLine.swift, Recalled.swift, Aloud.swift, SentPage.swift, RanksPage.swift, ShareCard.swift, ShareStrip.swift, ShareRoom.swift, ShareSays.swift, UnreadPage.swift] }
+      - &deskFiles { path: ../Sources/OracleDesk, name: From the Mac, includes: [Apps.swift, Bar.swift, Board.swift, BoardFile.swift, BoardPage.swift, Both.swift, Box.swift, Bucket.swift, Claim.swift, Desk.swift, Dock.swift, DockApps.swift, DockLow.swift, EdgePull.swift, Finder.swift, Flight.swift, Front.swift, Heat.swift, Holding.swift, Home.swift, Horn.swift, Idea.swift, Kittens.swift, MenuApps.swift, Meter.swift, MissionView.swift, FieldMoons.swift, GroundMoons.swift, TokenCard.swift, RowSwipe.swift, MoonRing.swift, NewSession.swift, Opener.swift, OracleMenu.swift, OracleMenuView.swift, Overview.swift, Room.swift, RoomsPage.swift, RoomMaker.swift, RoomShape.swift, RoomAtWork.swift, VoiceIn.swift, PackPage.swift, Packs.swift, Plugins.swift, Satellites.swift, Shelf.swift, Sides.swift, Signs.swift, SlateDemo.swift, SlateItem.swift, SlatePad.swift, SlatePage.swift, Sleep.swift, Smart.swift, SplitPage.swift, Sprout.swift, Steplines.swift, Steps.swift, Tasks.swift, TasksPage.swift, Tear.swift, Theme.swift, ThumbGrid.swift, Two.swift, TwoZones.swift, Watch.swift, VoicePage.swift, MindLine.swift, Recalled.swift, Aloud.swift, SentPage.swift, RanksPage.swift, ShareCard.swift, ShareStrip.swift, ShareRoom.swift, ShareSays.swift, UnreadPage.swift] }
       - &labIcon { path: Icons/DeskLab.xcassets }
       - &signs { path: Icons/DeskSigns.xcassets }
+      - &mascot { path: Icons/mascot, type: folder, buildPhase: resources }
   # the same beside it, to try what is new, with an id, an address, a name and a sign of its own (Lab.swift)
   OracleDeskLab:
     templates: [App]
     templateAttributes: { look: Desk, id: desk }
-    sources: [*deskFiles, *labIcon, *signs]
+    sources: [*deskFiles, *labIcon, *signs, *mascot]
     settings:
       base:
         PRODUCT_NAME: OracleDeskLab
