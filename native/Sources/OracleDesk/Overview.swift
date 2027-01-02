@@ -35,6 +35,10 @@ struct Overview<Top: View>: View {
           ScrollView {
             VStack(alignment: .leading, spacing: 0) {
               Color.clear.frame(height: 0).id("top")
+              #if os(iOS)
+              if desk.showsWait { WaitPage(desk: desk, high: max(300, g.size.height - 190)).transition(.opacity) }
+              #endif
+              if !desk.showsWait {
               // (both as wide as on every other page, also over a canvas or a board that takes the whole window: nothing of them moves when one goes there)
               VStack(alignment: .leading, spacing: 0) {
                 Summary(desk: desk, machines: all, width: width).headText(desk.isPhone ? .xxLarge : .accessibility5).padding(.top, pins.isEmpty ? 0 : 12)
@@ -61,6 +65,7 @@ struct Overview<Top: View>: View {
               if desk.page == .apps { AppsPage(desk: desk, width: min(1100, width)) }
               if case .pack(let id) = desk.page { PackPage(desk: desk, id: id, width: min(1100, width)).id(id) }
               if !all.isEmpty { foot(narrow) }
+              }
             }.overlayPreferenceValue(FaceSpots.self) { Flight(desk: desk, spots: $0) }.frame(minWidth: 0, maxWidth: desk.list == .tasks && desk.pad.isBoard && !desk.pad.isSplit || desk.list == .canvas ? 1680 : 1100, alignment: .leading).frame(minWidth: 0, maxWidth: .infinity).thinScrollers()
               // (on a Mac it belongs to the page: what stands in a margin of AppKit's scroll view takes no click there, and that was every line at the foot of the window)
               #if os(macOS)
@@ -139,11 +144,11 @@ private struct Summary: View {
         else if !desk.isPhone { PageDeeds(desk: desk, room: inside - Everybody.width(all.count, machines.count, narrow, reader) - (desk.pinsAside || desk.pins.isEmpty ? 62 : 0) - 10).padding(.bottom, narrow ? 2 : 8) }
       }.accessibilityElement(children: .contain)
       if narrow {
-        if isCanvas { SlateFaces(desk: desk) } else if !isApps { MoodLine(desk: desk, all: all, lost: lost, isShort: app != nil) }
+        if isCanvas { SlateFaces(desk: desk) } else if !isApps, !desk.isWaiting { MoodLine(desk: desk, all: all, lost: lost, isShort: app != nil) }
         if isApps, AppFind.one.isOpen { FindField(desk: desk) } else if !all.isEmpty { PackSwitch(desk: desk, plan: plan) }
       } else {
         // (in Apps the field stands where the moods are, on the page of canvases the faces, and as high: so the bar never goes up or down)
-        let moods = MoodLine(desk: desk, all: all, lost: lost).opacity(isApps || isCanvas ? 0 : 1).allowsHitTesting(!isApps && !isCanvas).accessibilityHidden(isApps || isCanvas).frame(width: plan.isBelow ? nil : max(0, plan.beside), alignment: .leading).frame(maxWidth: plan.isBelow ? .infinity : nil, alignment: .leading)
+        let moods = MoodLine(desk: desk, all: all, lost: lost).opacity(isApps || isCanvas || desk.isWaiting ? 0 : 1).allowsHitTesting(!isApps && !isCanvas).accessibilityHidden(isApps || isCanvas).frame(width: plan.isBelow ? nil : max(0, plan.beside), alignment: .leading).frame(maxWidth: plan.isBelow ? .infinity : nil, alignment: .leading)
           .overlay(alignment: .leading) { if isApps { FindField(desk: desk).frame(maxWidth: 440) } else if isCanvas { SlateFaces(desk: desk).padding(.trailing, plan.isBelow ? 0 : 8) } }
         if plan.isBelow { moods; if !all.isEmpty { PackSwitch(desk: desk, plan: plan) } }
         else { HStack(alignment: .center, spacing: 0) { moods; Spacer(minLength: 0); if !all.isEmpty { PackSwitch(desk: desk, plan: plan) } } }
