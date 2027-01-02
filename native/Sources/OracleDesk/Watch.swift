@@ -713,6 +713,7 @@ private struct DrawnAway: ViewModifier {
   @State private var fallen = CGPoint.zero
   /// By its head it comes along downwards. A little further, and it is a face under the finger, which stays at the nearer edge when it is let go. (Closed it is from there, over the cross)
   private func falls(_ state: UIGestureRecognizer.State, _ far: CGPoint, _ at: CGPoint, _ push: CGFloat) {
+    guard !Solo.isOn else { return }
     let isFace = far.y > 110
     switch state {
     case .began, .changed: fallen = CGPoint(x: far.x, y: max(0, far.y)); desk.falling = isFace ? card.map { ($0, at) } : nil
@@ -931,6 +932,10 @@ private struct WatchCard: View {
           if two, desk.joined == nil ? w.edge == .left : w.edge != desk.joined, desk.hasPage(desk.width) {
             round(desk.joined == nil ? "rectangle.righthalf.inset.filled.arrow.right" : "arrow.left.and.right", desk.joined == nil ? L("ให้ยืนชิดกันทางขวา", "Put both at the right") : L("แยกไว้คนละข้าง", "One at each side")) { desk.joined = desk.joined == nil ? .right : nil }
           }
+          #if os(iOS)
+          // (there is no page behind it where the settings could be)
+          if Solo.isOn { round("gearshape", L("ตั้งค่า", "Settings")) { desk.showsSettings = true } }
+          #endif
           if !Solo.isOn {
           round(isFilled ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right", isFilled ? smaller : two ? L("กาง \(name) เต็มจอ", "\(name) in full screen") : L("เต็มจอ", "Full screen")) { desk.opens(w) }
           round("minus", two ? L("ย่อ \(name) ไว้ที่ขอบ", "Make \(name) small") : L("ย่อไว้ที่ขอบ", "Make it small")) { desk.fold(w) }
@@ -939,7 +944,7 @@ private struct WatchCard: View {
         }.padding(14)
       }
       // (here a card is taken: one finger draws it, two tear it open. On a canvas this is the only place for that)
-      .overlay(alignment: .top) { if Hand.hasTouch { Capsule().fill(.white.opacity(0.55)).frame(width: 40, height: 5).padding(.top, 5).allowsHitTesting(false).accessibilityHidden(true) } }
+      .overlay(alignment: .top) { if Hand.hasTouch, !Solo.isOn { Capsule().fill(.white.opacity(0.55)).frame(width: 40, height: 5).padding(.top, 5).allowsHitTesting(false).accessibilityHidden(true) } }
       .saturation(s.isAsleep ? 0.35 : 1).overlay(alignment: .top) { RestTrouble(desk: desk, s: s).padding(.horizontal, 12).padding(.top, 14 + Hand.level + 4 + 8).moves(.easeOut(duration: 0.16), Resting.shared.trouble[s.id]) }.overlay(alignment: .top) {
         if art >= 160, !s.isAsleep, Resting.shared.trouble[s.id] == nil, desk.face(s).image == nil { AskForFace(w: w, name: name) { w.asksForFace(desk.reach) }.frame(height: art - 134).padding(.top, 14 + Hand.level + 4) }
       }.overlay(alignment: .bottomLeading) {
@@ -1032,7 +1037,7 @@ private struct WatchCard: View {
   /// Its name has a line of its own and stands whole; what one presses is as large as a finger, so the seldom things are behind one button; and the tabs say in words what they are
   private func phoneHead(_ name: String, _ said: String, _ mood: Mood, _ places: Int) -> some View {
     Art(face: desk.face(s), height: Self.phone)
-      .overlay(alignment: .top) { Capsule().fill(.white.opacity(0.55)).frame(width: 40, height: 5).padding(.top, 5).allowsHitTesting(false).accessibilityHidden(true) }
+      .overlay(alignment: .top) { if !Solo.isOn { Capsule().fill(.white.opacity(0.55)).frame(width: 40, height: 5).padding(.top, 5).allowsHitTesting(false).accessibilityHidden(true) } }
       .saturation(s.isAsleep ? 0.35 : 1)
       .overlay {
         VStack(alignment: .leading, spacing: 0) {
@@ -1043,8 +1048,10 @@ private struct WatchCard: View {
             }.padding(.horizontal, 12).frame(height: 36).background(.black.opacity(0.5), in: .capsule)
             Spacer(minLength: 0)
             Menu { others } label: { large("ellipsis", isGoing: Resting.shared.going.contains(s.id)) }.menuIndicator(.hidden).buttonStyle(.plain).accessibilityLabel(L("เพิ่มเติม", "More"))
+            if !Solo.isOn {
             Button { desk.fold(w) } label: { large("minus") }.buttonStyle(.plain).accessibilityLabel(L("ย่อไว้ในแถบล่าง", "Make it small"))
             Button { desk.shut(w) } label: { large("xmark") }.buttonStyle(.plain).accessibilityLabel(L("ปิด", "Close"))
+            }
           }
           Spacer(minLength: 0)
           // (a smaller size where the name is long. Not `minimumScaleFactor`: with larger text iOS then gave it the room of the small letters and drew the large ones, cut)
@@ -1072,7 +1079,7 @@ private struct WatchCard: View {
       }
       Spacer(minLength: 0)
       Button { w.focus.drop() } label: { large("keyboard.chevron.compact.down", isDark: false) }.buttonStyle(.plain).accessibilityLabel(L("เก็บคีย์บอร์ด", "Put the keyboard away"))
-      Button { desk.shut(w) } label: { large("xmark", isDark: false) }.buttonStyle(.plain).accessibilityLabel(L("ปิด", "Close"))
+      if !Solo.isOn { Button { desk.shut(w) } label: { large("xmark", isDark: false) }.buttonStyle(.plain).accessibilityLabel(L("ปิด", "Close")) }
     }.padding(.leading, 16).padding(.trailing, 10).frame(height: Self.low - 1).overlay(alignment: .bottom) { Rectangle().fill(T.line).frame(height: 1).offset(y: 1) }.padding(.bottom, 1)
   }
   private func large(_ symbol: String, isDark: Bool = true, isGoing: Bool = false) -> some View {
@@ -1088,7 +1095,10 @@ private struct WatchCard: View {
   }
   @ViewBuilder private var others: some View {
     if desk.canSleep(s) { Button { desk.letSleep(s) } label: { Label(desk.place(of: s).map { L("ให้ \($0) หลับ", "Let \($0) sleep") } ?? Resting.sleep, systemImage: Resting.moon) } }
-    Button { desk.opens(w) } label: { Label(isFilled ? L("ย่อกลับ", "Leave full screen") : L("เต็มจอ", "Full screen"), systemImage: isFilled ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right") }
+    #if os(iOS)
+    if Solo.isOn { Button { desk.showsSettings = true } label: { Label(L("ตั้งค่า", "Settings"), systemImage: "gearshape") } }
+    #endif
+    if !Solo.isOn { Button { desk.opens(w) } label: { Label(isFilled ? L("ย่อกลับ", "Leave full screen") : L("เต็มจอ", "Full screen"), systemImage: isFilled ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right") } }
     Button { desk.pin(s, !desk.isPinned(s)) } label: { Label(desk.isPinned(s) ? L("เลิกปักหมุด", "Unpin") : L("ปักหมุดไว้ด้านบน", "Pin to the top"), systemImage: desk.isPinned(s) ? "pin.slash" : "pin") }
     if desk.canShare(s) { let f = desk.shared(s)?.friend; Button { desk.invites(s) } label: { Label(f.map { L(around("แชร์กับ", $0, "อยู่"), "Shared with \($0)") } ?? L("แชร์ให้เพื่อน…", "Share with a friend…"), systemImage: f == nil ? "person.badge.plus" : "eye") } }
     if desk.face(s).image == nil, !s.isAsleep, w.asks == nil, !w.hasAskedForFace { Button { w.asksForFace(desk.reach) } label: { Label(L("ขอรูปประจำตัว", "Ask for a picture"), systemImage: "person.crop.circle.badge.plus") } }

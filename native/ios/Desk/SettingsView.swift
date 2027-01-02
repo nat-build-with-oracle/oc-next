@@ -24,9 +24,11 @@ struct SettingsView: View {
             LabeledContent { Text(words(a)).lineLimit(2) } label: { HStack(spacing: 10) { Circle().fill(ink(a)).frame(width: 8, height: 8); Text("\(a.user)@\(a.host)").lineLimit(1) } }
           }
         } header: { Text(L("เครื่องที่ Mac นี้ต่อถึง", "What this Mac reaches")) } footer: { Text(L("เพิ่มหรือเอาออกได้ใน Oracle One บน Mac", "Add or remove them in Oracle One on the Mac")) }
+        if !Solo.isOn {
         Section {
           ReaderPicker(desk: desk, words: L("ใครอ่านโน้ตที่จดไว้", "Who reads what you write down"))
         } header: { Text(L("โน้ต", "Notes")) } footer: { Text(L("คนอ่านแยกว่าอันไหนเป็น issue อันไหนเป็นสิ่งที่ต้องทำ ใน repo ที่คนอื่นเห็นได้จะถามคุณก่อน", "It makes each an issue or a task. Where others can see it, it asks you first.")) }
+        }
         Section {
           Picker(L("วงหมุน", "Rings"), selection: $turning) { Text(L("ลื่น", "Smooth")).tag(Turning.smooth); Text(L("ประหยัด", "Save")).tag(Turning.saver); Text(L("นิ่ง", "Still")).tag(Turning.still) }.pickerStyle(.segmented)
             .onChange(of: turning) { Calm.shared.turning = turning }
@@ -46,14 +48,14 @@ struct SettingsView: View {
         Section { DiaryRows() } header: { Text(L("สุขภาพของแอป", "How the app is doing")) } footer: {
           Text(L("iPadOS เป็นคนจด ไม่มีเนื้อหาแชท เก็บในเครื่องนี้และส่งสำเนาไป Mac ของคุณเท่านั้น", "iPadOS writes this down. Nothing of a chat is in it. It stays here, and a copy goes to your Mac, nowhere else"))
         }
-        if Signs.shared.canChange {
+        if Signs.shared.canChange, !Solo.isOn {
           Section { SignPicker().padding(.vertical, 6) } header: { Text(L("ไอคอนแอป", "App icon")) } footer: { Text(L("บนหน้าจอโฮมแบบมืดหรือย้อมสี iOS จะปรับสีให้เอง", "On a dark or tinted home screen iOS changes its colours by itself.")) }
         }
         Section {
-          Toggle(L("Dock ในหน้าอื่น: 4 ตัวที่คุยบ่อยสุด", "Dock on the other pages: the four you talk to most"), isOn: Binding(get: { desk.docks }, set: { desk.docks = $0 }))
+          if !Solo.isOn { Toggle(L("Dock ในหน้าอื่น: 4 ตัวที่คุยบ่อยสุด", "Dock on the other pages: the four you talk to most"), isOn: Binding(get: { desk.docks }, set: { desk.docks = $0 })) }
           Picker(L("ภาษา", "Language"), selection: $p.lang) { Text("ไทย").tag(Lang.th); Text("English").tag(Lang.en) }
           Picker(L("หน้าจอ", "Appearance"), selection: $p.look) { Text(L("ตามเครื่อง", "Automatic")).tag(Look.auto); Text(L("สว่าง", "Light")).tag(Look.light); Text(L("มืด", "Dark")).tag(Look.dark) }
-        } footer: { if let v = Bundle.main.object(forInfoDictionaryKey: "CalVer") as? String, !v.isEmpty { Text("\(StoreEdition.desk) \(v)") } }
+        } footer: { if let v = Bundle.main.object(forInfoDictionaryKey: "CalVer") as? String, !v.isEmpty { Text("\(Solo.name ?? StoreEdition.desk) \(v)") } }
       }
       .navigationTitle(L("ตั้งค่า", "Settings")).navigationBarTitleDisplayMode(.inline)
       .toolbar { ToolbarItem(placement: .confirmationAction) { Button(L("เสร็จ", "Done")) { dismiss() }.mark(.close) } }

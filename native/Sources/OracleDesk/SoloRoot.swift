@@ -1,8 +1,9 @@
-#if os(macOS)
-import AppKit
 import OracleCore
 import OracleKit
 import SwiftUI
+#if os(macOS)
+import AppKit
+#endif
 
 // The window of an app for one oracle (Solo.swift): its card, as large as the window, with its places, chat, mission, canvas and screen. The list of computers, the Dock, the faces at the sides and the
 // pages of Oracle Desk are not there: who wants to go to somebody else has Oracle Desk for that.
@@ -31,6 +32,7 @@ extension Desk {
   var ownNeeds: Int { ownPlaces.count { Mood($0) == .needs } }
 }
 
+#if os(macOS)
 struct SoloRoot: View {
   let desk: Desk, reach: Reach
   var body: some View {
@@ -58,8 +60,20 @@ struct SoloRoot: View {
   }
 }
 
+/// ⌘1 to ⌘9: its places, as they stand over the chat
+private struct SoloKeys: View {
+  let desk: Desk
+  var body: some View {
+    let all = desk.corner.session.map { desk.spots(of: $0) } ?? [], rows = all.filter { !$0.isJob } + all.filter(\.isJob)
+    ForEach(Array(rows.prefix(9).enumerated()), id: \.element.id) { i, p in
+      Button("") { desk.read(p.session, beside: false) }.keyboardShortcut(KeyEquivalent(Character("\(i + 1)")), modifiers: .command).opacity(0).accessibilityHidden(true)
+    }
+  }
+}
+#endif
+
 /// whose app this is, while its card is not there: it is looked for, or it is nowhere
-private struct SoloGround: View {
+struct SoloGround: View {
   let desk: Desk
   var body: some View {
     let b = desk.reach.board, soul = b.souls.first { Solo.isMine($0.id) }, name = soul?.name ?? Solo.name ?? "", face = (soul ?? Soul(id: Solo.id ?? "", name: name, bodies: [])).face(b)
@@ -73,21 +87,11 @@ private struct SoloGround: View {
         }
       }
     }.padding(40).frame(maxWidth: .infinity, maxHeight: .infinity)
+    #if os(macOS)
     .overlay(alignment: .top) { Color.clear.frame(height: 46).dragsWindow() }
+    #endif
   }
   private func words(_ asks: Bool) -> String {
     asks ? L("กำลังหาในทุกเครื่อง", "Looking on every computer") : L("ยังไม่ได้เปิดอยู่ที่เครื่องไหน เปิดใน herdr แล้วหน้านี้จะเจอเอง", "It is open on no computer. Open it in herdr, and this window finds it by itself.")
   }
 }
-
-/// ⌘1 to ⌘9: its places, as they stand over the chat
-private struct SoloKeys: View {
-  let desk: Desk
-  var body: some View {
-    let all = desk.corner.session.map { desk.spots(of: $0) } ?? [], rows = all.filter { !$0.isJob } + all.filter(\.isJob)
-    ForEach(Array(rows.prefix(9).enumerated()), id: \.element.id) { i, p in
-      Button("") { desk.read(p.session, beside: false) }.keyboardShortcut(KeyEquivalent(Character("\(i + 1)")), modifiers: .command).opacity(0).accessibilityHidden(true)
-    }
-  }
-}
-#endif

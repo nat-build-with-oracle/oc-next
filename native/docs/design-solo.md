@@ -32,4 +32,16 @@ chat, these apps have with the next build, and there is no second chat to look a
 
 `solo.sh` never writes over an app that is not its own, whatever that is called, and the one before goes to `~/.tombstones/oc-next`. Apps made by it do not update themselves: run it again.
 
-On the Mac alone so far. Proof: `scripts/solo-check.sh`.
+## On an iPad and an iPhone
+
+```sh
+scripts/solo.sh demo-co/solis-oracle --ios /tmp/solis-ios     # a folder ready to build: project, icon, build.sh
+TEAM=ABCDE12345 /tmp/solis-ios/build.sh DEVICE                # the signed app, and onto the device (without DEVICE: built only)
+```
+
+The target `OracleSolo` in `ios/project.yml` is Oracle Desk's files with another name, icon and bundle id. Like Oracle Desk there it asks the Oracle One of a Mac, and is paired with it by itself: Settings > iPad on the
+Mac, and scan the code. The card fills the screen; the settings are the gear on it (on an iPhone in its menu), for there is no page behind. A swipe does not fold the card away.
+
+Not yet: a number on the icon there, and what would open another oracle does nothing useful unless Oracle Desk is installed.
+
+Proof: `scripts/solo-check.sh` for the Mac. For the iPad so far only pictures: `scripts/ios.sh shot desk DEVICE OUT.png home --solo demo-co/solis-oracle`.

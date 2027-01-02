@@ -3,6 +3,7 @@
 <plist version="1.0">
 <dict>
   <key>CalVer</key><string>$(CALVER)</string>
+  <key>OracleSolo</key><string>$(OC_SOLO)</string>
   <key>CFBundleDevelopmentRegion</key><string>en</string>
   <key>CFBundleLocalizations</key><array><string>th</string><string>en</string></array>
   <key>CFBundleURLTypes</key><array><dict><key>CFBundleURLName</key><string>$(PRODUCT_BUNDLE_IDENTIFIER)</string><key>CFBundleURLSchemes</key><array><string>$(OC_SCHEME)</string></array></dict></array>
